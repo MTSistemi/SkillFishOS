@@ -32,9 +32,9 @@ Build host: AMD BC-250 (Debian). Tool: https://github.com/Frogging-Family/linux-
 `userpatches/` is not the only set in here, and picking the wrong one gives a
 kernel that boots and is not the one we ship. What each directory is:
 
-- **`userpatches-350/` — the current recipe.** 49 patches; this is what builds
-  `7.3.4-skillfishos`, the published kernel. (It built the 7.2 series before;
-  7.3.4 needed 0207/0208 rewritten and 0212 added.) The numbering says where
+- **`userpatches-350/` — the current recipe.** 50 patches; this is what builds
+  `7.3.7-skillfishos`. (It built the 7.2 series before; 7.3.4 needed 0207/0208
+  rewritten and 0212 added; 7.3.7 needed 0131 rebased and gained 0133.) The numbering says where
   each patch comes from:
   - `0100-0126` — Project Ariel (cachenetics): SMU/PMFW message enums, forced
     GFX clock and DPM levels, PMFW telemetry, the race-free GFXCLK query, the
@@ -44,6 +44,10 @@ kernel that boots and is not the one we ship. What each directory is:
     the Mesa half is worth +4.2% on Cyberpunk, the kernel half about +0.6% on
     Wukong. The +20.8% claimed upstream did not reproduce.
   - `0132` — the per-shader-array WGP mask, see below.
+  - `0133` — MastaG's 0039: two 7.4 display fixes (Cc stable) for the pink
+    screen and the `Unsupported screen format RA24` modeset failure when the
+    board boots headless and a monitor is plugged in later. Drop it once a
+    7.3.x stable release carries both.
   - `0200-0212` and `0299` — our own series, renumbered from `0001-0016` so it
     applies after Ariel's.
   - `0300` — gpu_busy_percent for gfx1013, see below.
@@ -105,7 +109,7 @@ stops itself two seconds after the last read.
 
 ### The x64 twin
 
-The same 49 patches build `-skillfishos-x64` for machines that are not a
+The same 50 patches build `-skillfishos-x64` for machines that are not a
 BC-250: the BC-250 patches are inert elsewhere because they hook that device.
 What changes is `_processor_opt="x86-64"`, the localversion, and
 `config-fragments/skillfish-generic-cpu.myfrag`, which **must** be in place or
@@ -215,3 +219,13 @@ while the plain name stays with the board the distribution is built around.
 
 `scripts/iso-prep-kernel.sh` matches `*skillfishos*`, so it keeps working for
 both without changes.
+
+### Not in the recipe yet: MastaG's KytyPS5 patches
+
+MastaG 0032-0038 (GEM_VA deferred TLB flush, partial-unmap remainders, live
+VM flush) are written on a tree that already has the 7.4 amdgpu VM rework
+(`struct amdgpu_vm_update_ctx`, `amdgpu_vm_delayed_free`,
+`AMDGPU_VM_EXPLICIT_SYNC`), none of which 7.3.x has, and 0036 relies on their
+MMIO PASID flush (their 0006/0028) where we flush through the runlist (Ariel
+21/25). They wait for the 7.4 series, where only 0036/0038 need porting onto
+our flush path.
