@@ -2,7 +2,7 @@
 # Package our Mesa: the whole driver, not only the Vulkan half.
 #
 #     pacchetto-mesa.sh [versione-pacchetto] [versione-mesa] [versione-llvm]
-#         esempio: pacchetto-mesa.sh 26.11.1 26.2.7 22
+#         esempio: pacchetto-mesa.sh 26.12.1 26.3.1 22
 #
 # ⚠️ FROM 26.09.4 THIS SHIPS THE WHOLE STACK. Until 26.09.3 the package held one
 # file, libvulkan_radeon.so, and the machine kept Debian's Mesa for everything
@@ -14,7 +14,7 @@
 # pacchetto, la seconda la Mesa che ci mettiamo dentro.
 set -u
 VER="${1:-$(date +%y.%m).4}"
-MESA="${2:-26.2.7}"
+MESA="${2:-26.3.1}"
 LLVM="${3:-22}"
 CORTO=$(echo "$MESA" | tr -d .)
 ALBERO=~/mesa-completa-$CORTO/opt/skillfish-gfx1013
@@ -193,7 +193,7 @@ The GFX1013 compute-queue change carried on top of it comes from
 
 The FSR 4 INT8 lowering for GFX1013 (V3) comes from
   David Moraza Sanchez, bc250-fsr4 — Copyright (c) 2026 dmorazasanchez
-  https://github.com/dmorazasanchez/bc250-fsr4 (branch v3)
+  https://github.com/dmorazasanchez/bc250-fsr4 (branch v3, rebased onto Mesa 26.3 by SkillFishOS)
   License: MIT (added upstream on 2026-09-11)
 COPY
 sed -i "s/@MESA@/$MESA/" "$P/usr/share/doc/skillfish-mesa-gfx1013/copyright"

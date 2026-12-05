@@ -1,4 +1,4 @@
-Upstream: Mesa (https://gitlab.freedesktop.org/mesa/mesa), tag mesa-26.2.2
+Upstream: Mesa (https://gitlab.freedesktop.org/mesa/mesa), tag mesa-26.3.1
 License: MIT
 
 The GFX1013 compute-queue change carried on top of it comes from
@@ -10,3 +10,5 @@ The FSR 4 INT8 lowering for GFX1013 (V3) comes from
   David Moraza Sanchez, bc250-fsr4 — Copyright (c) 2026 dmorazasanchez
   https://github.com/dmorazasanchez/bc250-fsr4 (branch v3)
   License: MIT (added upstream on 2026-09-11)
+  Rebased onto Mesa 26.3 by SkillFishOS (bc250-fsr4-v3-26.3.patch): only the
+  context of one radv_shader.c hunk changed, the code is upstream v3 as is.
