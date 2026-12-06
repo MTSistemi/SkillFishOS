@@ -86,7 +86,17 @@ costruisci() {
     cp DEBS/*.deb ~/DEBS-$V/$1/ 2>/dev/null
     echo "$1: uscita $esito, $(ls ~/DEBS-$V/$1/*.deb 2>/dev/null | wc -l) pacchetti"
     grep -iE "hunk.*FAILED|patch failed|^make.*Error" ~/build-$V-$1.log | head -5
+    # A kfunc missing from BTF builds fine and then breaks sched_ext at boot
+    # ("Failed to register kfunc sets (-22)"). On 7.3.7 it came back because
+    # 0212 applied cleanly into the wrong function (scx_bpf_exit_bstr starts
+    # with the same three lines as scx_bpf_error_bstr). Treat it as a failure.
+    if grep -q "no BTF func for kfunc" ~/build-$V-$1.log; then
+        echo "!!! $1: resolve_btfids dropped a kfunc from BTF:" >&2
+        grep "no BTF func for kfunc" ~/build-$V-$1.log | sort -u | sed 's/^/    /' >&2
+        BTF_KO="$BTF_KO $1"
+    fi
 }
+BTF_KO=""
 
 echo "=== BC-250 (znver2) $(date +%H:%M:%S) ==="
 imposta znver2 skillfishos
@@ -102,6 +112,10 @@ ls -la ~/DEBS-$V/bc250/ ~/DEBS-$V/x64/ 2>/dev/null | grep -E 'linux-image|linux-
 # when both builds failed, so anything waiting on it read a failure as done.
 # A stale marker from an earlier attempt is removed for the same reason.
 rm -f ~/build-$V.fatto
+if [ -n "$BTF_KO" ]; then
+    echo "!!! kfunc missing from BTF in:$BTF_KO -- not writing ~/build-$V.fatto" >&2
+    exit 1
+fi
 if ls ~/DEBS-$V/bc250/linux-image-*.deb ~/DEBS-$V/x64/linux-image-*.deb >/dev/null 2>&1; then
     echo
     echo "poi si firma, e solo dopo si pubblica:"
