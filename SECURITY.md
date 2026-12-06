@@ -13,10 +13,11 @@ report those to their respective projects.
 | SkillFishOS release | **26.06.5 "Aetherium"** | security fixes |
 | SkillFishOS release | 26.06 / 26.06.1 / 26.06.2 / 26.06.3 / 26.06.4 | superseded — upgrade to 26.06.5 |
 | SkillFishOS release | < 26.06 (pre-release) | no |
-| Kernel | `7.3.4-skillfishos` (+ `-x64`) | yes |
+| Kernel | `7.3.7-skillfishos` (+ `-x64`) | yes |
+| Kernel | `7.3.4-skillfishos` | previous release, best effort |
 | Kernel | `7.2.9-skillfishos` | previous series, end of life upstream, best effort |
 | Kernel | `7.2.6-skillfishos` and older | no |
-| Apps | `skillfish-*` `26.11.4` or newer | yes |
+| Apps | `skillfish-*` `26.12.1` or newer | yes |
 
 Fixes are delivered through the signed APT repository — `sudo apt update && sudo apt upgrade`.
 The installed system does not point at a single address: it carries a mirror list
