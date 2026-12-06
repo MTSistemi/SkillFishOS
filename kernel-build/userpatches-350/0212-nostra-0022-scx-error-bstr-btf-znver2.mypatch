@@ -28,10 +28,13 @@ Signed-off-by: Mattia Tadini <info@mtsistemi.it>
  1 file changed, 7 insertions(+)
 
 diff --git a/kernel/sched/ext/ext.c b/kernel/sched/ext/ext.c
-index 84774147a..3e953836b 100644
+index cc8d09924..49f306eaa 100644
 --- a/kernel/sched/ext/ext.c
 +++ b/kernel/sched/ext/ext.c
-@@ -10241,6 +10241,13 @@ __bpf_kfunc void scx_bpf_error_bstr(char *fmt, unsigned long long *data,
+@@ -10492,12 +10492,19 @@ __bpf_kfunc void scx_bpf_exit_bstr(s64 exit_code, char *fmt,
+ __printf(1, 0)
+ __bpf_kfunc void scx_bpf_error_bstr(char *fmt, unsigned long long *data,
+ 				    u32 data__sz, const struct bpf_prog_aux *aux)
  {
  	struct scx_sched *sch;
  
@@ -45,6 +48,8 @@ index 84774147a..3e953836b 100644
  	guard(rcu)();
  
  	sch = scx_prog_sched(aux);
+ 	if (likely(sch))
+ 		scx_exit_bstr(sch, SCX_EXIT_ERROR_BPF, 0, sch, fmt, data,
+ 			      data__sz);
 -- 
 2.55.0
-
