@@ -399,6 +399,34 @@ export interface Post {
 
 export const news: Post[] = [
   {
+    // aggiornamento-26-12-1-2026-12-06
+    data: '2026-12-06',
+    quando: {"it": "6 dicembre 2026", "en": "6 December 2026", "pl": "6 grudnia 2026", "uk": "6 грудня 2026", "ru": "6 декабря 2026", "es": "6 de diciembre de 2026", "pt": "6 de dezembro de 2026", "de": "6. Dezember 2026", "fr": "6 décembre 2026"},
+    etichetta: { it: "aggiornamento", en: "update", pl: "aktualizacja", uk: "оновлення", ru: "обновление", es: "actualización", pt: "atualização", de: "Aktualisierung", fr: "mise à jour" },
+    titolo: {
+      it: "Mesa 26.3 e kernel 7.3.7",
+      en: "Mesa 26.3 and kernel 7.3.7",
+      pl: "Mesa 26.3 i jądro 7.3.7",
+      uk: "Mesa 26.3 і ядро 7.3.7",
+      ru: "Mesa 26.3 и ядро 7.3.7",
+      es: "Mesa 26.3 y núcleo 7.3.7",
+      pt: "Mesa 26.3 e núcleo 7.3.7",
+      de: "Mesa 26.3 und Kernel 7.3.7",
+      fr: "Mesa 26.3 et noyau 7.3.7"
+    },
+    testo: {
+      it: "SkillFishOS passa a <strong>Mesa 26.3.1</strong> e al kernel <strong>7.3.7</strong>. La nuova Mesa porta AMD Anti-Lag nativo nei giochi Vulkan, e le nostre modifiche per FSR 4 vengono con lei: in Cyberpunk a 1080p con FSR 4 la BC-250 fa <strong>90 fps</strong>. Con il nuovo kernel la scheda si può accendere senza monitor e collegarlo dopo. Aggiornate dall'Hub.",
+      en: "SkillFishOS moves to <strong>Mesa 26.3.1</strong> and kernel <strong>7.3.7</strong>. The new Mesa brings native AMD Anti-Lag to Vulkan games, and our FSR 4 changes come along: in Cyberpunk at 1080p with FSR 4 the BC-250 runs at <strong>90 fps</strong>. With the new kernel the board can be started without a monitor and have one plugged in later. Update from the Hub.",
+      pl: "SkillFishOS przechodzi na <strong>Mesa 26.3.1</strong> i jądro <strong>7.3.7</strong>. Nowa Mesa przynosi natywne AMD Anti-Lag w grach Vulkan, a nasze zmiany dla FSR 4 idą razem z nią: w Cyberpunku w 1080p z FSR 4 BC-250 osiąga <strong>90 fps</strong>. Z nowym jądrem płytę można uruchomić bez monitora i podłączyć go później. Zaktualizujcie system z Huba.",
+      uk: "SkillFishOS переходить на <strong>Mesa 26.3.1</strong> і ядро <strong>7.3.7</strong>. Нова Mesa приносить вбудований AMD Anti-Lag в ігри на Vulkan, а наші зміни для FSR 4 переходять разом із нею: у Cyberpunk при 1080p з FSR 4 BC-250 видає <strong>90 fps</strong>. З новим ядром плату можна запустити без монітора й під'єднати його пізніше. Оновіться через Hub.",
+      ru: "SkillFishOS переходит на <strong>Mesa 26.3.1</strong> и ядро <strong>7.3.7</strong>. Новая Mesa приносит встроенный AMD Anti-Lag в игры на Vulkan, а наши изменения для FSR 4 переходят вместе с ней: в Cyberpunk при 1080p с FSR 4 BC-250 выдаёт <strong>90 fps</strong>. С новым ядром плату можно запустить без монитора и подключить его позже. Обновитесь через Hub.",
+      es: "SkillFishOS pasa a <strong>Mesa 26.3.1</strong> y al núcleo <strong>7.3.7</strong>. La nueva Mesa trae AMD Anti-Lag nativo a los juegos Vulkan, y nuestros cambios para FSR 4 vienen con ella: en Cyberpunk a 1080p con FSR 4 la BC-250 da <strong>90 fps</strong>. Con el nuevo núcleo la placa se puede arrancar sin monitor y conectarlo después. Actualizad desde el Hub.",
+      pt: "O SkillFishOS passa para o <strong>Mesa 26.3.1</strong> e para o núcleo <strong>7.3.7</strong>. O novo Mesa traz o AMD Anti-Lag nativo aos jogos Vulkan, e as nossas alterações para o FSR 4 vêm com ele: no Cyberpunk a 1080p com FSR 4 a BC-250 faz <strong>90 fps</strong>. Com o novo núcleo a placa pode arrancar sem monitor e recebê-lo mais tarde. Atualizem a partir do Hub.",
+      de: "SkillFishOS wechselt auf <strong>Mesa 26.3.1</strong> und Kernel <strong>7.3.7</strong>. Das neue Mesa bringt natives AMD Anti-Lag in Vulkan-Spiele, und unsere Änderungen für FSR 4 kommen mit: In Cyberpunk bei 1080p mit FSR 4 schafft die BC-250 <strong>90 fps</strong>. Mit dem neuen Kernel lässt sich die Platine ohne Monitor starten und einer später anschließen. Aktualisiert im Hub.",
+      fr: "SkillFishOS passe à <strong>Mesa 26.3.1</strong> et au noyau <strong>7.3.7</strong>. La nouvelle Mesa apporte AMD Anti-Lag en natif aux jeux Vulkan, et nos modifications pour FSR 4 suivent : dans Cyberpunk en 1080p avec FSR 4, la BC-250 tourne à <strong>90 fps</strong>. Avec le nouveau noyau, la carte peut démarrer sans écran et en recevoir un plus tard. Mettez à jour depuis le Hub."
+    },
+  },
+  {
     // aggiornamento-26-11-3-2026-11-15
     data: '2026-11-15',
     quando: {"it": "15 novembre 2026", "en": "15 November 2026", "pl": "15 listopada 2026", "uk": "15 листопада 2026", "ru": "15 ноября 2026", "es": "15 de noviembre de 2026", "pt": "15 de novembro de 2026", "de": "15. November 2026", "fr": "15 novembre 2026"},
