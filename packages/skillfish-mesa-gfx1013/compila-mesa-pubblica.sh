@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build the Mesa we ship: the WHOLE driver with our patches, not only RADV.
 #
-#     compila-mesa-pubblica.sh [versione] [versione-llvm]     esempio: 26.2.7 22
+#     compila-mesa-pubblica.sh [versione] [versione-llvm]     esempio: 26.3.1 22
 #
 # Why: until now we shipped one file, libvulkan_radeon.so, and the rest of the
 # machine kept Debian's Mesa. Two drivers on one board, and the desktop never
@@ -25,7 +25,7 @@
 # 32-bit process looking for libvulkan_radeon.so skips ours and keeps finding
 # Debian's i386 one. That is what lets 32-bit Proton games keep working.
 set -u
-VER="${1:-26.2.7}"
+VER="${1:-26.3.1}"
 # ⚠️ THE LLVM IS CHOSEN, NOT FOUND. meson takes whatever `llvm-config` answers,
 # and on the build VM that was LLVM 21 while Debian had moved its own Mesa to
 # 22 (21/09/2026). Our libraries then pinned libllvm21 on every board, an
@@ -41,15 +41,21 @@ BUILD=~/mesa-completa-$CORTO-build
 STAGE=~/mesa-completa-$CORTO
 PREFISSO=/opt/skillfish-gfx1013
 TAG=mesa-$VER
+# The FSR4 patch comes from dmorazasanchez/bc250-fsr4 (v3, written on Mesa
+# 26.2). When Mesa moves the code around it, we keep a rebased copy next to
+# this script, named after the Mesa series, and that copy wins.
+FSR4="$REPO/bc250-fsr4-v3.patch"
+QUI=$(cd "$(dirname "$0")" && pwd)
+[ -f "$QUI/bc250-fsr4-v3-${VER%.*}.patch" ] && FSR4="$QUI/bc250-fsr4-v3-${VER%.*}.patch"
 exec > >(tee ~/mesa-completa-$CORTO.log) 2>&1
 rm -f ~/mesa-completa-$CORTO.fatto
 
 cd "$SORG" || exit 1
 git checkout -q -- .
 git checkout -q "$TAG" || { echo "non ho il tag $TAG: serve git fetch --tags"; exit 1; }
-echo "=== $(date +%H:%M:%S) sorgente $(git describe --tags 2>/dev/null || echo $TAG), patch FSR4 $(cd $REPO && git log -1 --format=%h)"
-git apply --check --exclude=src/amd/common/ac_gpu_info.c "$REPO/bc250-fsr4-v3.patch" || { echo "la patch FSR4 non si applica: mi fermo"; exit 1; }
-git apply --exclude=src/amd/common/ac_gpu_info.c "$REPO/bc250-fsr4-v3.patch" && echo "    FSR4 v3 applicata (senza ac_gpu_info.c)"
+echo "=== $(date +%H:%M:%S) sorgente $(git describe --tags 2>/dev/null || echo $TAG), patch FSR4 $(cd $REPO && git log -1 --format=%h), file $(basename "$FSR4")"
+git apply --check --exclude=src/amd/common/ac_gpu_info.c "$FSR4" || { echo "la patch FSR4 non si applica: mi fermo"; exit 1; }
+git apply --exclude=src/amd/common/ac_gpu_info.c "$FSR4" && echo "    FSR4 v3 applicata (senza ac_gpu_info.c)"
 
 echo "=== $(date +%H:%M:%S) code compute in ac_gpu_info.c"
 python3 - <<'PY'
@@ -75,8 +81,11 @@ v3 = """            ASICREV_IS(device_info->external_rev, NAVI14)))
 n3 = """            ASICREV_IS(device_info->external_rev, NAVI14) ||
             ASICREV_IS(device_info->external_rev, GFX1013)))
          info->ip[AMD_IP_GFX].ver_minor = info->ip[AMD_IP_COMPUTE].ver_minor = 1;"""
+# Upstream took the ver_minor change in Mesa 26.3 (e3ac5454af48), with its own
+# indentation: compare without whitespace so it is recognised as already there.
+squash = lambda x: "".join(x.split())
 for v, n, nome in ((v1, n1, "code compute esposte"), (v2, n2, "bug threadgroup"), (v3, n3, "GFX10.1 (ver_minor)")):
-    if n in t:
+    if n in t or squash(n) in squash(t):
         print("    %s: gia' presente" % nome)
         continue
     if v not in t:
