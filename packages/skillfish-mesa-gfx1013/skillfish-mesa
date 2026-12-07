@@ -55,9 +55,20 @@ on, the other line has to be cleaned too.
 
 ⚠️ PERCHE' SERVE LD_LIBRARY_PATH. Our libvulkan_radeon.so is built on sid and
 wants libdisplay-info.so.3, which the org.freedesktop.Platform runtime does not
-carry. A copy sits next to the .so and is found from there. Without it the
-loader drops our ICD IN SILENCE and the game runs on the stock driver: it looks
-as if our work were worth nothing.
+carry. Without it the loader drops our ICD IN SILENCE and the game runs on the
+stock driver: it looks as if our work were worth nothing.
+
+⚠️ AND LD_LIBRARY_PATH POINTS AT DIPENDENZE, NEVER AT LIBS. DIPENDENZE holds
+only the copy of libdisplay-info. Until 26.12.2 the variable pointed at LIBS,
+which also holds our libgbm, libEGL_mesa and libGLX_mesa. Steam re-execs into
+its SteamRT container, and pressure-vessel then imported libgbm and libEGL_mesa
+from LIBS (found on LD_LIBRARY_PATH) but dri_gbm.so and the DRI drivers from
+the runtime's GL extension. Two Mesas in one process: while both were 26.2.x it
+held by luck; with ours on 26.3.1 and the runtime on 26.2.5, eglInitialize on a
+GBM display segfaulted, Steam crashed in CDesktopCapturePipeWire right after
+login, and Console mode hung at "Loading User Data". With only DIPENDENZE on
+the path, the sandbox's OpenGL/EGL/GBM is all the runtime's, consistently, and
+our RADV still comes in through VK_DRIVER_FILES.
 """
 import configparser
 import glob
@@ -70,6 +81,9 @@ import sys
 PREFISSO = "/opt/skillfish-gfx1013"
 LIBS = PREFISSO + "/lib/x86_64-linux-gnu"
 ICD = PREFISSO + "/share/vulkan/icd.d/radeon_icd.x86_64.json"
+# What the flatpaks get on LD_LIBRARY_PATH: the libraries our RADV needs that
+# the runtime lacks, and nothing of Mesa itself. Filled by the postinst.
+DIPENDENZE = PREFISSO + "/flatpak-lib"
 RADV = LIBS + "/libvulkan_radeon.so"
 CONF = "/etc/ld.so.conf.d/00-skillfish-gfx1013.conf"
 CONF_TESTO = ("# SkillFishOS: our Mesa comes first for every 64-bit process.\n"
@@ -253,8 +267,20 @@ def accendi(app, dove=None):
     aggiungi_fs(c)
     pulisci_unset(c)
     c.set("Environment", "VK_DRIVER_FILES", ICD)
-    c.set("Environment", "LD_LIBRARY_PATH", LIBS)
+    c.set("Environment", "LD_LIBRARY_PATH", DIPENDENZE)
     scrivi(c, f)
+
+
+def migra_utenti():
+    """Users' overrides written before 26.12.2 still say LD_LIBRARY_PATH=LIBS,
+    and a user override wins over the system one: as root, bring those along.
+    Only files that already carry our old value are touched."""
+    for dove in cartelle_utenti():
+        for a in APP:
+            f = os.path.join(dove, a)
+            if os.path.exists(f) and \
+                    leggi(f).get("Environment", "LD_LIBRARY_PATH", fallback="") == LIBS:
+                accendi(a, dove)
 
 
 def spegni(app, dove=None):
@@ -292,6 +318,7 @@ def accendi_tutto(zitto=False):
         return 1
     if radice():
         host_accendi()
+        migra_utenti()
     elif not zitto:
         print("il mezzo di sistema vuole i permessi di root: faccio solo i lanciatori")
     for a in APP:

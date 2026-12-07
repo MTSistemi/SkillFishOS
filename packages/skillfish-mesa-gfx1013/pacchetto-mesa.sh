@@ -149,10 +149,17 @@ fi
 # runtime flatpak dei giochi non ce l'ha. Si copia quella del sistema accanto
 # alla nostra invece di spedirne una copia nostra: cosi' resta allineata agli
 # aggiornamenti e non ridistribuiamo il binario di qualcun altro.
+# ⚠️ It goes in flatpak-lib, the only directory on the flatpaks' LD_LIBRARY_PATH,
+# NOT next to our Mesa: see "LD_LIBRARY_PATH POINTS AT DIPENDENZE" in
+# skillfish-mesa. Copies left in the Mesa directory by older versions (and the
+# libsensors copy from the 26.12.1 workaround) are taken out.
+mkdir -p /opt/skillfish-gfx1013/flatpak-lib
 for f in /usr/lib/x86_64-linux-gnu/libdisplay-info.so.*; do
     [ -e "$f" ] || continue
-    cp -a "$f" /opt/skillfish-gfx1013/lib/x86_64-linux-gnu/ 2>/dev/null || true
+    cp -a "$f" /opt/skillfish-gfx1013/flatpak-lib/ 2>/dev/null || true
 done
+rm -f /opt/skillfish-gfx1013/lib/x86_64-linux-gnu/libdisplay-info.so.* \
+      /opt/skillfish-gfx1013/lib/x86_64-linux-gnu/libsensors.so.*
 
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload >/dev/null 2>&1 || true

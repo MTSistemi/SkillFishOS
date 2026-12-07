@@ -1136,7 +1136,10 @@ def user_env():
 # desktop user from the web. Overrides are FILES in that user's home, so they
 # are written as root and handed back to the user.
 CC_MESA_ICD = "/opt/skillfish-gfx1013/share/vulkan/icd.d/radeon_icd.x86_64.json"
-CC_MESA_LIBS = "/opt/skillfish-gfx1013/lib/x86_64-linux-gnu"
+# LD_LIBRARY_PATH for the flatpaks: only what our RADV needs from outside the
+# runtime, never our Mesa directory (see "LD_LIBRARY_PATH POINTS AT DIPENDENZE"
+# in skillfish-mesa: two Mesas in SteamRT crashed Steam at login).
+CC_MESA_LIBS = "/opt/skillfish-gfx1013/flatpak-lib"
 CC_MESA_NOSTRE = ("VK_DRIVER_FILES", "LD_LIBRARY_PATH")
 CC_APP = {"steam": "com.valvesoftware.Steam", "heroic": "com.heroicgameslauncher.hgl"}
 CC_FSR4 = ("PROTON_USE_OPTISCALER", "PROTON_FSR4_UPGRADE")
