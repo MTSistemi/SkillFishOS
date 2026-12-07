@@ -2248,6 +2248,7 @@ check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-sensori  
 # due parti le rinomina l'ordine salvato non viene piu' capito — in silenzio.
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-hud-editor     'ORDINE_PREDEFINITO'
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-hud-config     'ORDINE_PREDEFINITO'
+check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-hud-config     'if_existing /sys/class/bluetooth/hci0'
 # e che il generatore non esegua una voce inventata nel file delle preferenze
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-hud-config     'type "b_\$voce"'
 check skillfish-tuner_${VER}_all.deb         ./etc/systemd/system/skillfish-sensori.service  ExecStart=/usr/local/bin/skillfish-sensori
