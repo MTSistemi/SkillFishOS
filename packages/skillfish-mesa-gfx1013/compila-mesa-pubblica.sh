@@ -100,6 +100,13 @@ echo "=== $(date +%H:%M:%S) meson setup, LLVM $("llvm-config-$LLVM" --version)"
 rm -rf "$BUILD" "$STAGE"
 NATIVE=$(mktemp --suffix=.ini)
 printf "[binaries]\nllvm-config = '%s'\n" "$(command -v "llvm-config-$LLVM")" > "$NATIVE"
+# ⚠️ -Dlmsensors=disabled, SAID OUT LOUD. meson turns lmsensors on by itself
+# whenever libsensors-dev happens to be on the build VM, and 26.12.1 (Mesa
+# 26.3.1) shipped that way: libgallium, dri_gbm, libEGL_mesa and libGLX_mesa
+# gained NEEDED libsensors.so.5, for nothing but the Gallium HUD's sensor
+# graphs. What we ship must not depend on what the build VM had installed that
+# day, and anything that loads these libraries where libsensors is absent (the
+# freedesktop runtime has none) fails to load them at all.
 meson setup "$BUILD" "$SORG" \
     --native-file "$NATIVE" \
     -Dprefix=$PREFISSO \
@@ -114,6 +121,7 @@ meson setup "$BUILD" "$SORG" \
     -Degl=enabled -Dgbm=enabled -Dglx=dri -Dopengl=true -Dgles2=enabled \
     -Dvideo-codecs=all \
     -Dgallium-va=enabled \
+    -Dlmsensors=disabled \
     -Db_ndebug=true || { echo "meson setup fallito"; exit 1; }
 
 echo "=== $(date +%H:%M:%S) compilo"
