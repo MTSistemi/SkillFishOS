@@ -33,8 +33,8 @@ Build host: AMD BC-250 (Debian). Tool: https://github.com/Frogging-Family/linux-
 kernel that boots and is not the one we ship. What each directory is:
 
 - **`userpatches-350/` — the current recipe.** 50 patches; this is what builds
-  `7.3.7-skillfishos`. (It built the 7.2 series before; 7.3.4 needed 0207/0208
-  rewritten and 0212 added; 7.3.7 needed 0131 rebased and gained 0133.) The numbering says where
+  `7.3.8-skillfishos`. (It built the 7.2 series before; 7.3.4 needed 0207/0208
+  rewritten and 0212 added; 7.3.7 needed 0131 rebased and gained 0133; 7.3.8 takes the same series unchanged.) The numbering says where
   each patch comes from:
   - `0100-0126` — Project Ariel (cachenetics): SMU/PMFW message enums, forced
     GFX clock and DPM levels, PMFW telemetry, the race-free GFXCLK query, the

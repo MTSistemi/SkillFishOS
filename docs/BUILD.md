@@ -45,12 +45,12 @@ The three userpatches:
 Output `.deb`s land in `DEBS/`. Install:
 
 ```sh
-sudo dpkg -i linux-image-7.3.7-skillfishos_*.deb linux-headers-7.3.7-skillfishos_*.deb
-sudo apt-mark hold linux-image-7.3.7-skillfishos linux-headers-7.3.7-skillfishos
+sudo dpkg -i linux-image-7.3.8-skillfishos_*.deb linux-headers-7.3.8-skillfishos_*.deb
+sudo apt-mark hold linux-image-7.3.8-skillfishos linux-headers-7.3.8-skillfishos
 sudo update-grub
 ```
 
-A prebuilt build is also published under [Releases](../../../releases/tag/kernel-7.3.7-skillfishos).
+A prebuilt build is also published under [Releases](../../../releases/tag/kernel-7.3.8-skillfishos).
 
 ### Publishing a release
 

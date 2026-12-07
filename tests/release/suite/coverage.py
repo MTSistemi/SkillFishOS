@@ -89,6 +89,10 @@ EXECUTABLES = {
     # --- skillfish-fan --------------------------------------------------------
     "/usr/local/bin/skillfish-fan": ("gui", "skillfish-fan"),
     "/usr/local/bin/skillfish-fand": ("unit", "skillfish-fand.service"),
+    # ExecStopPost of skillfish-fand.service. Run by hand while the daemon holds
+    # the PWM it really hands the fan back to the firmware, so the check leaves
+    # it alone; tests/test_fand.py exercises it against a fake sysfs.
+    "/usr/local/bin/skillfish-fand-restore": ("manual", "ExecStopPost of skillfish-fand.service: running it would hand the fan back to the firmware; covered by tests/test_fand.py"),
     "/usr/local/bin/skillfish-fan-helper": ("helper", "cc-helper ventola scrivi/etichette"),
     # --- skillfish-gddr6 ------------------------------------------------------
     "/usr/local/bin/skillfish-gddr6-helper": ("helper", "cc-helper gddr6 avvia/ferma"),
