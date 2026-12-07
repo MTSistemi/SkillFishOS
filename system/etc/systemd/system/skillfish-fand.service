@@ -15,7 +15,11 @@ ExecStart=/usr/local/bin/skillfish-fand
 # ⚠️ Il ripristino e' qui, e non solo dentro al programma, perche' questo e'
 # l'unico che gira anche dopo un SIGKILL: la ventola non deve MAI restare
 # bloccata sull'ultimo valore che abbiamo scritto noi.
-ExecStopPost=/usr/local/bin/skillfish-fand --ripristina
+#
+# The restore is a small sh script, not `skillfish-fand --ripristina`: on
+# 06/12/2026, with the bc250-dev out of memory, the Python restore could not
+# load within the stop timeout and was killed itself. See skillfish-fand-restore.
+ExecStopPost=/usr/local/bin/skillfish-fand-restore
 Restart=always
 RestartSec=2
 # Un giro dura un secondo. Se per trenta non arriva un colpetto, il ciclo e'
@@ -23,6 +27,22 @@ RestartSec=2
 # ferma sul valore di dieci minuti fa.
 WatchdogSec=30
 NotifyAccess=main
+# A hung loop is killed outright. The default, SIGABRT, writes a core dump
+# first, and dumping a Python process on a machine out of memory took 72 s on
+# 07/12/2026: 72 s with nobody on the fan, before the restore could even start.
+WatchdogSignal=SIGKILL
+# The restore must run soon after a stop, so stopping gets 30 s, not 90. This
+# also bounds ExecStopPost, which is plain sh and takes milliseconds.
+TimeoutStopSec=30
+# Starting is slow when the disk is thrashing (one start took over 90 s and 44 s
+# of CPU on 06/12/2026). A slow start is harmless, the daemon does not touch the
+# PWM before its first round; killing it at 90 s and starting over is not, it
+# only adds load. So starting gets five minutes.
+TimeoutStartSec=5min
+# Never picked by the OOM killer, and kept out of swap by the daemon itself
+# (mlockall at start; root has CAP_IPC_LOCK, the limit is lifted for clarity).
+OOMScoreAdjust=-1000
+LimitMEMLOCK=infinity
 
 # Ha bisogno di scrivere in /sys (i PWM) e in /run e /var/lib. Tutto il resto
 # glielo togliamo: un programma che gira da root per muovere una ventola non ha

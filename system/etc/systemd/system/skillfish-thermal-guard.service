@@ -9,5 +9,9 @@ Description=SkillFishOS thermal guard
 ExecCondition=/usr/local/bin/skillfish-is-bc250
 ExecStart=/usr/local/bin/skillfish-thermal-guard.sh
 Restart=always
+# A thermal safety net must not be the process the OOM killer picks when the
+# machine runs out of memory: on 07/12/2026 the bc250-dev was out of memory
+# for hours and the OOM killer was picking processes one after another.
+OOMScoreAdjust=-1000
 [Install]
 WantedBy=multi-user.target
