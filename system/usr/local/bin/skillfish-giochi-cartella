@@ -44,56 +44,63 @@ done
 # Si scrive un override solo per quello che e' davvero installato: un file per
 # un'applicazione che non c'e' non fa danni, ma confonde chi ci guarda dopo.
 ha() { flatpak info --system "$1" >/dev/null 2>&1; }
-override() { # override <id> <righe...>
+# ⚠️ SI AGGIUNGE, NON SI RISCRIVE. Prima questo script scriveva il file
+# dell'override da capo, e cancellava cio' che ci avevano messo gli altri: per
+# Steam, la cartella e il PATH di steamos-session-select e il permesso di
+# spegnere la macchina, che vengono da skillfish-console. `flatpak override`
+# aggiunge le voci e lascia il resto. Le cartelle personali clonate dalla
+# scheda (/mnt/nas) le toglie gia' igienizza-immagine.sh prima di fare l'immagine.
+override() { # override <id|global> <opzioni di flatpak override...>
     local id="$1"; shift
-    install -d -m 755 /var/lib/flatpak/overrides
-    printf '%s\n' "$@" > "/var/lib/flatpak/overrides/$id"
-    chmod 644 "/var/lib/flatpak/overrides/$id"
-    log "permessi per $id"
+    if [ "$id" = global ]; then
+        flatpak override --system "$@"
+    else
+        flatpak override --system "$@" "$id"
+    fi && log "permessi per $id" || log "ATTENZIONE: permessi per $id non scritti"
 }
 
+# ⚠️ '~/...' VA TRA APICI: non e' la casa di root (che esegue lo script), e'
+# la sintassi di flatpak per la casa di chi lancia l'applicazione.
 if ha com.valvesoftware.Steam; then
-    # ⚠️ org.freedesktop.Flatpak=talk serve a Proton per lanciare i suoi
-    # processi fuori dal contenitore: senza, parecchi giochi non partono.
+    # ⚠️ org.freedesktop.Flatpak serve a Proton per lanciare i suoi processi
+    # fuori dal contenitore: senza, parecchi giochi non partono.
     override com.valvesoftware.Steam \
-        "[Context]" \
-        "filesystems=$GIOCHI;~/Games;" \
-        "devices=all;" \
-        "" \
-        "[Session Bus Policy]" \
-        "org.freedesktop.Flatpak=talk"
+        --filesystem="$GIOCHI" --filesystem='~/Games' --device=all \
+        --talk-name=org.freedesktop.Flatpak
+    # I permessi della console (Torna al desktop, Spegni / Riavvia / Sospendi):
+    # vanno rimessi qui perche' la pulizia dell'immagine toglie le righe
+    # filesystems=, e il postinst di skillfish-console non gira di nuovo.
+    if [ -x /usr/local/bin/skillfish-console-permessi ]; then
+        /usr/local/bin/skillfish-console-permessi \
+            && log "permessi della console per Steam" \
+            || log "ATTENZIONE: permessi della console per Steam non scritti"
+    fi
 fi
 
 if ha com.heroicgameslauncher.hgl; then
     # Heroic deve vedere anche la cartella di Steam, altrimenti non riesce ad
     # aggiungere i giochi alla libreria di Steam.
     override com.heroicgameslauncher.hgl \
-        "[Context]" \
-        "filesystems=$GIOCHI;~/Games;~/.var/app/com.valvesoftware.Steam;~/.local/share/Steam;" \
-        "devices=all;"
+        --filesystem="$GIOCHI" --filesystem='~/Games' \
+        --filesystem='~/.var/app/com.valvesoftware.Steam' \
+        --filesystem='~/.local/share/Steam' --device=all
 fi
 
 for e in io.github.ryubing.Ryujinx dev.eden_emu.eden org.libretro.RetroArch; do
-    ha "$e" && override "$e" "[Context]" "filesystems=$GIOCHI;" "devices=all;"
+    ha "$e" && override "$e" --filesystem="$GIOCHI" --device=all
 done
 
 if ha net.davidotek.pupgui2; then
     # ⚠️ QT_XCB_GL_INTEGRATION=none: senza, su gfx1013 la finestra di
     # ProtonUp-Qt resta nera.
     override net.davidotek.pupgui2 \
-        "[Context]" \
-        "filesystems=$GIOCHI;" \
-        "" \
-        "[Environment]" \
-        "QT_XCB_GL_INTEGRATION=none"
+        --filesystem="$GIOCHI" --env=QT_XCB_GL_INTEGRATION=none
 fi
 
 # Il tema per le applicazioni flatpak, che vivono fuori dal sistema e delle
 # nostre impostazioni non sanno niente.
 override global \
-    "[Environment]" \
-    "GTK_THEME=Adwaita-dark" \
-    "QT_QPA_PLATFORMTHEME=xdgdesktopportal"
+    --env=GTK_THEME=Adwaita-dark --env=QT_QPA_PLATFORMTHEME=xdgdesktopportal
 
 # --- dove installa Heroic ---------------------------------------------------
 # ⚠️ Si scrive solo se il file non c'e' ancora: se l'utente ha gia' aperto

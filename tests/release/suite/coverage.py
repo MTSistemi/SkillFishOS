@@ -71,6 +71,12 @@ EXECUTABLES = {
     "/opt/skillfish/steam-bin/steamos-session-select": ("manual", "switches the login session"),
     "/usr/local/bin/steamos-session-select": ("manual", "switches the login session"),
     "/usr/local/bin/skillfish-gaming-mode": ("manual", "starts the Big Picture session"),
+    # idempotent, and the postinst already runs it as root: re-applying it and
+    # reading the override back proves Steam can reach logind (Shutdown from
+    # the console menu) and the session-select folder
+    "/usr/local/bin/skillfish-console-permessi": ("run",
+        "/usr/local/bin/skillfish-console-permessi && flatpak override --system --show com.valvesoftware.Steam",
+        {"out": r"(?s)steam-bin.*org\.freedesktop\.login1=talk"}),
     # --- skillfish-control-center ---------------------------------------------
     "/usr/local/bin/skillfish-cc-helper": ("helper", "cc-helper"),
     "/usr/local/bin/skillfish-control-center": ("gui", "skillfish-control-center"),
