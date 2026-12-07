@@ -56,6 +56,35 @@ def test_a_users_own_choice_is_left_alone():
     assert added == [] and new == old
 
 
+def test_an_empty_name_counts_as_unmapped():
+    m = _mod()
+    old = HEAD + _mapping(("0", "proton_experimental", "75"), ("620", "", "250"),
+                          ("440", "proton_9", "250")) + TAIL
+    new, added = m.add_mappings(old, {"620": "SteamLinuxRuntime_scout"})
+    assert added == ["620"]
+    assert new == HEAD + _mapping(("0", "proton_experimental", "75"),
+                                  ("620", "SteamLinuxRuntime_scout", "250"),
+                                  ("440", "proton_9", "250")) + TAIL
+
+
+def test_an_entry_without_a_name_key_counts_as_unmapped():
+    m = _mod()
+    bare = ('\t\t\t\t"CompatToolMapping"\n\t\t\t\t{\n\t\t\t\t\t"620"\n\t\t\t\t\t{\n'
+            '\t\t\t\t\t\t"priority"\t\t"250"\n\t\t\t\t\t}\n\t\t\t\t}\n')
+    new, added = m.add_mappings(HEAD + bare + TAIL, {"620": "SteamLinuxRuntime_scout"})
+    assert added == ["620"]
+    assert new == HEAD + _mapping(("620", "SteamLinuxRuntime_scout", "250")) + TAIL
+
+
+def test_empty_and_missing_together():
+    m = _mod()
+    old = HEAD + _mapping(("620", "", "250")) + TAIL
+    new, added = m.add_mappings(old, {"620": "SteamLinuxRuntime_scout", "400": "SteamLinuxRuntime_scout"})
+    assert added == ["620", "400"]
+    assert new == HEAD + _mapping(("620", "SteamLinuxRuntime_scout", "250"),
+                                  ("400", "SteamLinuxRuntime_scout", "250")) + TAIL
+
+
 def test_idempotent():
     m = _mod()
     once, _ = m.add_mappings(HEAD + TAIL, {"620": "SteamLinuxRuntime_scout"})

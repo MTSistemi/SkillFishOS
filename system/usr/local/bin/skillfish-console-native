@@ -12,8 +12,9 @@ A mapping the user picks in the game's Properties is written to config.vdf
 with priority 250 and beats both. This script writes that same entry for the
 games in NATIVE, before the Console starts Steam:
 
-- it never touches a game that already has a mapping, so a choice the user
-  made in Properties (Proton included) always wins;
+- it never touches a game that already maps to a tool, so a choice the user
+  made in Properties (Proton included) always wins; an entry with an empty
+  tool name counts as no choice and is filled in;
 - it does nothing while Steam is running, because Steam rewrites config.vdf
   on exit and would throw the change away;
 - it never fails the Console: on any problem it says why and exits 0.
@@ -53,18 +54,32 @@ def _entry(appid, tool):
 def add_mappings(text, wanted):
     """Return (new_text, added_appids) with the missing mappings put in.
 
-    `wanted` is {appid: tool}. An appid that already has any mapping is left
-    alone. Raises ValueError if config.vdf does not look like Steam's.
+    `wanted` is {appid: tool}. An appid that already maps to a tool is left
+    alone. An entry with an empty "name" (or none) maps to nothing: it may be
+    what Steam leaves behind when the box in Properties is unticked, so it is
+    replaced, not taken for the user's choice. Raises ValueError if config.vdf
+    does not look like Steam's.
     """
     block = re.search(r'^\t{4}"CompatToolMapping"\n\t{4}\{\n(.*?)^\t{4}\}\n', text, re.S | re.M)
     if block:
-        present = set(re.findall(r'^\t{5}"([^"]+)"\n', block.group(1), re.M))
-        missing = [a for a in wanted if a not in present]
-        if not missing:
+        body = block.group(1)
+        entries = {m.group(1): m for m in
+                   re.finditer(r'^\t{5}"([^"]+)"\n\t{5}\{\n(.*?)^\t{5}\}\n', body, re.S | re.M)}
+        missing, empty = [], []
+        for a in wanted:
+            m = entries.get(a)
+            if m is None:
+                missing.append(a)
+            elif not re.search(r'^\t{6}"name"\t+"[^"]+"', m.group(2), re.M):
+                empty.append(m)
+        if not missing and not empty:
             return text, []
-        new = "".join(_entry(a, wanted[a]) for a in missing)
-        at = block.end(1)
-        return text[:at] + new + text[at:], missing
+        # replace the empty entries back to front so earlier offsets stay valid
+        for m in sorted(empty, key=lambda m: m.start(), reverse=True):
+            body = body[:m.start()] + _entry(m.group(1), wanted[m.group(1)]) + body[m.end():]
+        body += "".join(_entry(a, wanted[a]) for a in missing)
+        added = [a for a in wanted if a in missing or a in {m.group(1) for m in empty}]
+        return text[:block.start(1)] + body + text[block.end(1):], added
 
     steam = re.search(r'^\t{3}"Steam"\n\t{3}\{\n', text, re.M)
     if not steam:
