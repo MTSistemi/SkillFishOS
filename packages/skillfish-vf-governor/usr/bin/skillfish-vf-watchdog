@@ -324,6 +324,26 @@ def libera(motivo):
         parcheggia()
 
 
+def lock_in_memory():
+    """Keep every page of this process in RAM: mlockall(MCL_CURRENT|MCL_FUTURE).
+
+    The watchdog has to notice a dead heartbeat within seconds. On a machine out
+    of memory (bc250-dev, 07/12/2026: hours of thrashing, OOM kills, then the
+    hardware watchdog) a process that has been swapped out notices nothing until
+    the disk gives its pages back. Cost: this process's whole mapping, 31 MB
+    measured on the bc250-dev (VmLck).
+    If it fails the watchdog carries on unlocked, as it always did."""
+    try:
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        mcl_current, mcl_future = 1, 2      # <sys/mman.h>
+        if libc.mlockall(mcl_current | mcl_future) != 0:
+            print(f"  mlockall failed: {os.strerror(ctypes.get_errno())}",
+                  flush=True)
+    except (OSError, AttributeError, ImportError) as e:
+        print(f"  mlockall not available: {e}", flush=True)
+
+
 def main():
     global traccia
 
@@ -331,6 +351,7 @@ def main():
     ap.add_argument("--soglia", type=float, default=5.0,
                     help="secondi senza battito prima di liberare")
     a = ap.parse_args()
+    lock_in_memory()
 
     traccia = Traccia()
     di_serie = "presente" if c_e_il_governor_di_serie() else "assente"

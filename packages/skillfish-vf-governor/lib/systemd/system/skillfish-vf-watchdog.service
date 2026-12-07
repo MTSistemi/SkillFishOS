@@ -20,6 +20,12 @@ ExecStart=/usr/bin/skillfish-vf-watchdog
 # governor is not.
 Restart=always
 RestartSec=2
+# Its whole job is to be alive and responsive when something has gone wrong,
+# and running out of memory is one of those things: on 07/12/2026 the bc250-dev
+# was thrashing for hours. Never picked by the OOM killer, and kept out of swap
+# by the watchdog itself (mlockall at start).
+OOMScoreAdjust=-1000
+LimitMEMLOCK=infinity
 
 [Install]
 WantedBy=multi-user.target

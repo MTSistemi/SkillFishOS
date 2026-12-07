@@ -20,6 +20,8 @@ The four that matter:
 import importlib.machinery
 import importlib.util
 import pathlib
+import shutil
+import subprocess
 import sys
 import time
 
@@ -48,6 +50,7 @@ def fand(tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "CONF", str(tmp_path / "ventola.json"))
     monkeypatch.setattr(mod, "STATO", str(tmp_path / "stato.json"))
     monkeypatch.setattr(mod, "ORIGINALE", str(tmp_path / "originale.json"))
+    monkeypatch.setattr(mod, "ORIGINALE_SH", str(tmp_path / "originale.txt"))
     monkeypatch.setattr(mod, "APPRESI", str(tmp_path / "appresi.json"))
     monkeypatch.setattr(mod, "CATALOGO", str(tmp_path / "catalogo.json"))
     return mod
@@ -285,3 +288,127 @@ def test_value_is_restored_before_the_mode(fand, tmp_path, monkeypatch):
 ])
 def test_game_name_from_command_line(fand, cmdline, expected):
     assert fand.Giochi._nome_gioco(cmdline) == expected
+
+
+# --------------------------------------------------------- memory pressure
+# On 06-07/12/2026 the bc250-dev ran out of memory for hours. The daemon missed
+# WatchdogSec eleven times, and the Python restore in ExecStopPost timed out
+# too. The tests below pin down the three things changed because of it.
+
+RESTORE = ROOT / "apps" / "fan" / "skillfish-fand-restore"
+
+
+def test_restore_line_is_written_for_the_shell_script(fand, tmp_path, monkeypatch):
+    """The sh restore cannot parse JSON: the daemon keeps a one-line copy."""
+    pwm = _fake_pwm(fand, tmp_path, monkeypatch, value=94, mode=2)
+    u = fand.Uscita("test.0:pwm2")
+    assert u.prendi()
+    assert (tmp_path / "originale.txt").read_text() == "%s 94 2\n" % pwm
+
+
+def test_restore_line_is_written_even_when_the_json_already_exists(fand, tmp_path, monkeypatch):
+    """A daemon upgraded from a version that only wrote the JSON finds the JSON
+    on restart and must still leave the line behind for the new restore."""
+    _fake_pwm(fand, tmp_path, monkeypatch, value=94, mode=2)
+    fand.Uscita("test.0:pwm2").prendi()
+    (tmp_path / "originale.txt").unlink()
+    fand.Uscita("test.0:pwm2").prendi()
+    assert (tmp_path / "originale.txt").exists()
+
+
+def test_release_forgets_both_records(fand, tmp_path, monkeypatch):
+    _fake_pwm(fand, tmp_path, monkeypatch, value=94, mode=2)
+    u = fand.Uscita("test.0:pwm2")
+    u.prendi()
+    u.rilascia()
+    assert not (tmp_path / "originale.json").exists()
+    assert not (tmp_path / "originale.txt").exists()
+
+
+@pytest.mark.skipif(sys.platform.startswith("win") or shutil.which("sh") is None,
+                    reason="needs a POSIX sh")
+def test_shell_restore_hands_the_fan_back(fand, tmp_path, monkeypatch):
+    """The real script, pointed at the test files instead of /run and /sys."""
+    _fake_pwm(fand, tmp_path, monkeypatch, value=94, mode=2)
+    u = fand.Uscita("test.0:pwm2")
+    u.prendi()
+    u.scrivi(100)
+    assert (tmp_path / "pwm2").read_text() == "255"
+
+    script = RESTORE.read_text()
+    script = script.replace("/run/skillfish/ventola-originale.txt",
+                            str(tmp_path / "originale.txt"))
+    script = script.replace("/run/skillfish/ventola-originale.json",
+                            str(tmp_path / "originale.json"))
+    script = script.replace("/sys/*) ;;", "%s/*) ;;" % tmp_path)
+    copia = tmp_path / "restore.sh"
+    copia.write_text(script)
+    r = subprocess.run(["sh", str(copia)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "pwm2").read_text().strip() == "94"
+    assert (tmp_path / "pwm2_enable").read_text().strip() == "2"
+    assert not (tmp_path / "originale.txt").exists()
+
+
+@pytest.mark.skipif(sys.platform.startswith("win") or shutil.which("sh") is None,
+                    reason="needs a POSIX sh")
+def test_shell_restore_refuses_to_write_outside_sys(tmp_path):
+    """It runs as root: a tampered record must not become a write anywhere."""
+    bersaglio = tmp_path / "not-sysfs"
+    bersaglio.write_text("keep")
+    (tmp_path / "originale.txt").write_text("%s 0 1\n" % bersaglio)
+    script = RESTORE.read_text().replace("/run/skillfish/ventola-originale.txt",
+                                         str(tmp_path / "originale.txt"))
+    copia = tmp_path / "restore.sh"
+    copia.write_text(script)
+    r = subprocess.run(["sh", str(copia)], capture_output=True, text=True)
+    assert r.returncode != 0
+    assert bersaglio.read_text() == "keep"
+
+
+def test_command_lines_are_read_once_per_process(fand, monkeypatch):
+    """Reading /proc/<pid>/cmdline reads the other process's memory, which waits
+    for the disk when that process is in swap. It used to happen for every
+    process every second; now only for processes not seen before."""
+    vivi = ["1", "200", "300"]
+    letture = []
+    vero_open = fand.io.open
+
+    class Finto(object):
+        def __init__(self, pid):
+            self.pid = pid
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return "/x/steamapps/common/Game %s/g.exe\x00" % self.pid
+
+    def finto_open(percorso, *a, **k):
+        if str(percorso).startswith("/proc/"):
+            pid = str(percorso).split("/")[2]
+            letture.append(pid)
+            return Finto(pid)
+        return vero_open(percorso, *a, **k)
+
+    monkeypatch.setattr(fand.os, "listdir",
+                        lambda p: list(vivi) + ["self", "meminfo"] if p == "/proc" else [])
+    monkeypatch.setattr(fand.io, "open", finto_open)
+
+    g = fand.Giochi(fand.CONF_PREDEFINITA)
+    assert len(g._processi()) == 3
+    assert sorted(letture) == ["1", "200", "300"]
+
+    letture.clear()
+    g._processi()
+    assert letture == [], "command lines re-read for processes already seen"
+
+    vivi.remove("200")
+    vivi.append("400")
+    righe = dict(g._processi())
+    assert letture == ["400"]
+    assert "200" not in righe and "400" in righe
+    assert "200" not in g._righe, "a dead pid must be forgotten"

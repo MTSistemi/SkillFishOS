@@ -19,8 +19,11 @@ scritto perche' non succeda.
      /run/skillfish/ventola-originale.json. Si rimettono quando il demone si
      ferma, in tre modi diversi perche' uno solo non basta: sui segnali normali
      (SIGTERM/SIGINT), su qualunque uscita (atexit), e dall'esterno con
-     `--ripristina` chiamato da ExecStopPost, che e' l'unico che sopravvive a un
-     SIGKILL.
+     skillfish-fand-restore chiamato da ExecStopPost, che e' l'unico che
+     sopravvive a un SIGKILL.
+     (The outside restore is plain sh, not this program with `--ripristina`:
+     under memory pressure Python could not even start within the stop timeout.
+     `--ripristina` stays for manual use and as the script's fallback.)
   2. NEL DUBBIO SI VA AL MASSIMO, MAI AL MINIMO.
      Sensore sparito, lettura assurda, file di configurazione rotto: 100%. Una
      ventola rumorosa e' un fastidio, una ventola ferma e' un danno.
@@ -110,6 +113,13 @@ except ImportError:
 CONF = "/etc/skillfish/ventola.json"
 STATO = "/run/skillfish/ventola.json"
 ORIGINALE = "/run/skillfish/ventola-originale.json"
+# The same record as one line, "<pwm path> <value> <mode>" with "-" for an
+# unknown field, for skillfish-fand-restore. That script is plain sh so that it
+# still runs when the machine is out of memory: on 06/12/2026 the Python restore
+# (`--ripristina`) timed out in ExecStopPost on the bc250-dev, because loading
+# the interpreter from a thrashing disk took longer than the 90 s systemd gives
+# it. The safety net failed together with what it was there to catch.
+ORIGINALE_SH = "/run/skillfish/ventola-originale.txt"
 APPRESI = "/var/lib/skillfish/ventola-appresi.json"
 CATALOGO = "/usr/share/skillfish/ventola-giochi.json"
 
@@ -167,6 +177,63 @@ def _scrivi_json(percorso, dati):
         os.rename(tmp, percorso)
         return True
     except (IOError, OSError):
+        return False
+
+
+def _scrivi_originale_sh(o):
+    """Write the saved PWM state as the single line skillfish-fand-restore reads.
+
+    Same atomic rename as _scrivi_json: a half-written line read by the restore
+    script would write garbage into a PWM register."""
+    def campo(v):
+        return "-" if v is None else "%d" % v
+    riga = "%s %s %s\n" % (o["percorso"], campo(o.get("valore")),
+                           campo(o.get("modo")))
+    tmp = ORIGINALE_SH + ".tmp"
+    try:
+        with io.open(tmp, "w", encoding="utf-8") as f:
+            f.write(riga)
+        os.rename(tmp, ORIGINALE_SH)
+        return True
+    except (IOError, OSError):
+        return False
+
+
+def _togli_originale():
+    """Forget the saved PWM state, in both formats."""
+    for p in (ORIGINALE, ORIGINALE_SH):
+        try:
+            os.unlink(p)
+        except OSError:
+            pass
+
+
+def blocca_in_memoria():
+    """Keep every page of this process in RAM: mlockall(MCL_CURRENT|MCL_FUTURE).
+
+    On 06-07/12/2026 the bc250-dev ran out of memory (a 35B language model held
+    13.3 of its 13.8 GiB of GTT). The interpreter, its libraries and the heap of
+    this daemon were pushed out to swap, every one-second round had to page them
+    back in from a thrashing disk, the round overran WatchdogSec=30 and systemd
+    killed the daemon, eleven times in a row. A process that may be the only
+    thing standing between a hot APU and a stopped fan cannot depend on the page
+    cache. The cost is the daemon's whole mapping pinned for good: 29 MB measured on
+    the bc250-dev (VmLck), against ~17 MB resident before.
+
+    Root has CAP_IPC_LOCK, and the unit sets LimitMEMLOCK=infinity as well, so
+    this only fails on an unusual setup; then the daemon carries on unlocked,
+    which is what it did before."""
+    try:
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        mcl_current, mcl_future = 1, 2      # <sys/mman.h>, same on every Linux arch we ship
+        if libc.mlockall(mcl_current | mcl_future) != 0:
+            sys.stderr.write("mlockall failed: %s\n"
+                             % os.strerror(ctypes.get_errno()))
+            return False
+        return True
+    except (OSError, AttributeError, ImportError) as e:
+        sys.stderr.write("mlockall not available: %s\n" % e)
         return False
 
 
@@ -272,6 +339,9 @@ class Uscita(object):
                               "valore": self._leggi(self.percorso),
                               "modo": self._leggi(self.percorso + "_enable")}
             _scrivi_json(ORIGINALE, self.originale)
+        # Written on both paths: a daemon upgraded from a version that only
+        # kept the JSON finds the JSON and still needs the line for the restore.
+        _scrivi_originale_sh(self.originale)
         # modo 1 = comandata da noi. Senza, molti chip ignorano la scrittura in
         # silenzio: il file accetta il valore e la ventola non cambia di un giro.
         self._scrivi(self.percorso + "_enable", 1)
@@ -303,10 +373,7 @@ class Uscita(object):
         if o.get("modo") is not None:
             self._scrivi(o["percorso"] + "_enable", o["modo"])
         self.preso = False
-        try:
-            os.unlink(ORIGINALE)
-        except OSError:
-            pass
+        _togli_originale()
 
     @staticmethod
     def _leggi(percorso):
@@ -339,10 +406,7 @@ def ripristina_da_fuori():
         Uscita._scrivi(o["percorso"], o["valore"])
     if o.get("modo") is not None:
         Uscita._scrivi(o["percorso"] + "_enable", o["modo"])
-    try:
-        os.unlink(ORIGINALE)
-    except OSError:
-        pass
+    _togli_originale()
     print("ventola rimessa come era: %s valore=%s modo=%s"
           % (o.get("chiave"), o.get("valore"), o.get("modo")))
     return 0
@@ -361,20 +425,44 @@ class Giochi(object):
         self.lancio = 0.0
         self.titolo = ""
         self.pesante = False
+        # pid -> command line, for every process already looked at
+        self._righe = {}
 
-    @staticmethod
-    def _processi():
-        u"""(pid, nome, riga di comando) di tutto quello che gira adesso."""
+    def _processi(self):
+        u"""(pid, riga di comando) di tutto quello che gira adesso.
+
+        ⚠️ The command line is read ONCE per process, when it first shows up,
+        and remembered until the pid disappears. It used to be read for every
+        process every second. Reading /proc/<pid>/cmdline makes the kernel read
+        the OTHER process's memory, and when that process is in swap the read
+        waits for the disk: with ~390 processes on a machine out of memory, one
+        round took longer than WatchdogSec (bc250-dev, 06-07/12/2026). A process
+        that has just started is in RAM, so the one read that is left is cheap,
+        and the command line of a running process does not change in a way that
+        matters here (the steamapps/common path is set at exec).
+        A pid reused within one second keeps the old line until it disappears
+        again: wrong for at most one game launch, never for the fan."""
+        try:
+            pids = [p for p in os.listdir("/proc") if p.isdigit()]
+        except OSError:
+            return []
+        vivi = set(pids)
+        for pid in list(self._righe):
+            if pid not in vivi:
+                del self._righe[pid]
         fuori = []
-        for pid in os.listdir("/proc"):
-            if not pid.isdigit():
-                continue
-            try:
-                with io.open("/proc/%s/cmdline" % pid, encoding="utf-8",
-                             errors="replace") as f:
-                    riga = f.read().replace("\x00", " ").strip()
-            except (IOError, OSError):
-                continue
+        for pid in pids:
+            riga = self._righe.get(pid)
+            if riga is None:
+                try:
+                    with io.open("/proc/%s/cmdline" % pid, encoding="utf-8",
+                                 errors="replace") as f:
+                        riga = f.read().replace("\x00", " ").strip()
+                except (IOError, OSError):
+                    continue
+                # Kernel threads have an empty command line: remembered too,
+                # so they are not read again every second.
+                self._righe[pid] = riga
             if riga:
                 fuori.append((pid, riga))
         return fuori
@@ -774,6 +862,10 @@ def main():
     signal.signal(signal.SIGINT, fermati)
     atexit.register(lambda: d.uscita.rilascia() if d.uscita else None)
 
+    # Only in daemon mode: --stato and --ripristina are short-lived and must not
+    # pin memory. Done after the imports and the first configuration read, so
+    # what is locked is what the loop actually uses.
+    blocca_in_memoria()
     pronto()
     d.esegui()
     return 0

@@ -1,0 +1,62 @@
+#!/bin/sh
+# Hand the fan back to the firmware after skillfish-fand has stopped.
+#
+#     skillfish-fand-restore
+#
+# Run by ExecStopPost of skillfish-fand.service, which is the only thing that
+# still runs after the daemon has been SIGKILLed. It writes back the PWM value
+# and mode that skillfish-fand saved before it first touched the fan.
+#
+# WHY THIS IS sh AND NOT PYTHON. The restore used to be `skillfish-fand
+# --ripristina`. On 06/12/2026 the bc250-dev ran out of memory and that call
+# timed out in ExecStopPost: loading the Python interpreter and its modules from
+# a thrashing disk took longer than the stop timeout, so systemd killed the
+# restore too. The fan was left wherever the dead daemon had put it. A safety net
+# must not need more memory than the thing it protects; /bin/sh is small and
+# almost always already in RAM.
+#
+# The record is one line, "<pwm path> <value> <mode>", "-" for an unknown field,
+# written by skillfish-fand next to the JSON copy it keeps for itself.
+set -u
+
+TXT=/run/skillfish/ventola-originale.txt
+JSON=/run/skillfish/ventola-originale.json
+
+if [ ! -r "$TXT" ]; then
+    # Saved by a skillfish-fand older than this script: only the JSON exists.
+    # Python is the only reader of that, so fall back to it.
+    if [ -r "$JSON" ]; then
+        exec /usr/local/bin/skillfish-fand --ripristina
+    fi
+    echo "nothing to restore"
+    exit 0
+fi
+
+if ! read -r path value mode < "$TXT"; then
+    echo "cannot read $TXT" >&2
+    exit 1
+fi
+
+# Never write anywhere but a sysfs attribute: this runs as root.
+case "$path" in
+    /sys/*) ;;
+    *) echo "refusing to write outside /sys: $path" >&2; exit 1 ;;
+esac
+is_number() {
+    case "$1" in
+        ''|*[!0-9]*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+
+# Value first, then mode: the other way round the chip could apply OUR value for
+# an instant with its own logic already back on (same order as the daemon).
+if is_number "$value"; then
+    echo "$value" > "$path" || echo "could not write $path" >&2
+fi
+if is_number "$mode"; then
+    echo "$mode" > "${path}_enable" || echo "could not write ${path}_enable" >&2
+fi
+rm -f "$TXT" "$JSON"
+echo "fan handed back: $path value=$value mode=$mode"
+exit 0

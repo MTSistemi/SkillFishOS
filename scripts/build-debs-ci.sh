@@ -345,6 +345,7 @@ P=skillfish-fan
 #                         gli arriva: rifa' la configurazione campo per campo.
 put $P 0755 apps/control-center/lanciatori/skillfish-fan usr/local/bin/skillfish-fan
 put $P 0755 apps/fan/skillfish-fand              usr/local/bin/skillfish-fand
+put $P 0755 apps/fan/skillfish-fand-restore      usr/local/bin/skillfish-fand-restore
 put $P 0755 apps/fan/skillfish-fan-helper        usr/local/bin/skillfish-fan-helper
 put $P 0644 system/etc/systemd/system/skillfish-fand.service etc/systemd/system/skillfish-fand.service
 put $P 0644 system/usr/share/polkit-1/actions/os.skillfish.fan.policy usr/share/polkit-1/actions/os.skillfish.fan.policy
@@ -2070,6 +2071,8 @@ check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/hwmon.py 'def
 check skillfish-fan_${VER}_all.deb           ./usr/local/bin/skillfish-fand 'emergency'
 check skillfish-fan_${VER}_all.deb           ./usr/local/bin/skillfish-fand 'ripristina_da_fuori'
 check skillfish-fan_${VER}_all.deb           ./etc/systemd/system/skillfish-fand.service 'ExecStopPost'
+check skillfish-fan_${VER}_all.deb           ./usr/local/bin/skillfish-fand-restore 'ventola-originale.txt'
+check skillfish-fan_${VER}_all.deb           ./usr/local/bin/skillfish-fand 'blocca_in_memoria'
 check skillfish-fan_${VER}_all.deb           ./usr/local/bin/skillfish-fan-helper 'MINIMO_ASSOLUTO'
 # La soglia decide se la spiegazione esce come bollicina o come riquadro:
 # se sparisse, i testi lunghi del Tuner tornerebbero in una bollicina che si
