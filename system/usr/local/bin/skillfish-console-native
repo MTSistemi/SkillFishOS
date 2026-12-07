@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Keep native Linux games native in the SkillFishOS Console.
+
+The Console starts Steam with -steamos3, so Steam believes it is on a Steam
+Deck and applies Valve's Deck compatibility mappings. For a few native games
+those mappings say Proton (priority 85), which outranks the desktop's
+"native" default (priority 75). On the BC-250 Portal 2 under Proton 11 exits
+a few seconds after launch, while its native build, the one desktop Steam
+runs, works.
+
+A mapping the user picks in the game's Properties is written to config.vdf
+with priority 250 and beats both. This script writes that same entry for the
+games in NATIVE, before the Console starts Steam:
+
+- it never touches a game that already has a mapping, so a choice the user
+  made in Properties (Proton included) always wins;
+- it does nothing while Steam is running, because Steam rewrites config.vdf
+  on exit and would throw the change away;
+- it never fails the Console: on any problem it says why and exits 0.
+
+Usage: skillfish-console-native [--dry-run] [--config PATH]
+"""
+import os
+import re
+import subprocess
+import sys
+
+# appid -> (Steam's internal tool name, game, why).
+# The tool name is the one Steam itself uses for "Steam Linux Runtime 1.0
+# (scout)" in compat_log.txt; it runs scout-on-soldier, exactly what desktop
+# Steam does for these games.
+NATIVE = {
+    "620": ("SteamLinuxRuntime_scout", "Portal 2",
+            "Deck mapping is Proton; portal2.exe exits ~8 s after launch on BC-250"),
+}
+
+PRIORITY = "250"   # what Steam writes for a choice made in the game's Properties
+
+CONFIG = os.path.expanduser(
+    "~/.var/app/com.valvesoftware.Steam/.local/share/Steam/config/config.vdf")
+
+T4, T5, T6 = "\t" * 4, "\t" * 5, "\t" * 6
+
+
+def _entry(appid, tool):
+    return (f'{T5}"{appid}"\n{T5}{{\n'
+            f'{T6}"name"\t\t"{tool}"\n'
+            f'{T6}"config"\t\t""\n'
+            f'{T6}"priority"\t\t"{PRIORITY}"\n'
+            f'{T5}}}\n')
+
+
+def add_mappings(text, wanted):
+    """Return (new_text, added_appids) with the missing mappings put in.
+
+    `wanted` is {appid: tool}. An appid that already has any mapping is left
+    alone. Raises ValueError if config.vdf does not look like Steam's.
+    """
+    block = re.search(r'^\t{4}"CompatToolMapping"\n\t{4}\{\n(.*?)^\t{4}\}\n', text, re.S | re.M)
+    if block:
+        present = set(re.findall(r'^\t{5}"([^"]+)"\n', block.group(1), re.M))
+        missing = [a for a in wanted if a not in present]
+        if not missing:
+            return text, []
+        new = "".join(_entry(a, wanted[a]) for a in missing)
+        at = block.end(1)
+        return text[:at] + new + text[at:], missing
+
+    steam = re.search(r'^\t{3}"Steam"\n\t{3}\{\n', text, re.M)
+    if not steam:
+        raise ValueError('config.vdf has no "Steam" block')
+    missing = list(wanted)
+    new = (f'{T4}"CompatToolMapping"\n{T4}{{\n'
+           + "".join(_entry(a, wanted[a]) for a in missing)
+           + f'{T4}}}\n')
+    at = steam.end()
+    return text[:at] + new + text[at:], missing
+
+
+def steam_running():
+    try:
+        out = subprocess.run(["flatpak", "ps", "--columns=application"],
+                             capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "com.valvesoftware.Steam" in out
+
+
+def main(argv):
+    dry = "--dry-run" in argv
+    path = CONFIG
+    if "--config" in argv:
+        path = argv[argv.index("--config") + 1]
+
+    def say(msg):
+        print("skillfish-console-native: " + msg, file=sys.stderr)
+
+    if not os.path.isfile(path):
+        say("no config.vdf yet (Steam never run): nothing to do")
+        return 0
+    if not dry and steam_running():
+        say("Steam is running, it would overwrite config.vdf: skipped")
+        return 0
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        new, added = add_mappings(text, {a: t for a, (t, _g, _w) in NATIVE.items()})
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        say("left config.vdf alone: %s" % e)
+        return 0
+    if not added:
+        return 0
+    names = ", ".join("%s (%s)" % (NATIVE[a][1], a) for a in added)
+    if dry:
+        say("would map to native runtime: " + names)
+        return 0
+    try:
+        bak = path + ".skillfish-console.bak"
+        if not os.path.exists(bak):
+            with open(bak, "w", encoding="utf-8") as f:
+                f.write(text)
+        tmp = path + ".skillfish-tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(new)
+        os.chmod(tmp, os.stat(path).st_mode & 0o7777)
+        os.replace(tmp, path)
+    except OSError as e:
+        say("could not write config.vdf: %s" % e)
+        return 0
+    say("mapped to native runtime: " + names)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
