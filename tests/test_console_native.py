@@ -35,24 +35,24 @@ def _mapping(*entries):
 
 def test_creates_the_block_when_steam_has_none():
     m = _mod()
-    new, added = m.add_mappings(HEAD + TAIL, {"620": "SteamLinuxRuntime_scout"})
+    new, added = m.add_mappings(HEAD + TAIL, {"620": "steamlinuxruntime"})
     assert added == ["620"]
-    assert new == HEAD + _mapping(("620", "SteamLinuxRuntime_scout", "250")) + TAIL
+    assert new == HEAD + _mapping(("620", "steamlinuxruntime", "250")) + TAIL
 
 
 def test_appends_to_an_existing_block():
     m = _mod()
     old = HEAD + _mapping(("0", "proton_experimental", "75")) + TAIL
-    new, added = m.add_mappings(old, {"620": "SteamLinuxRuntime_scout"})
+    new, added = m.add_mappings(old, {"620": "steamlinuxruntime"})
     assert added == ["620"]
     assert new == HEAD + _mapping(("0", "proton_experimental", "75"),
-                                  ("620", "SteamLinuxRuntime_scout", "250")) + TAIL
+                                  ("620", "steamlinuxruntime", "250")) + TAIL
 
 
 def test_a_users_own_choice_is_left_alone():
     m = _mod()
     old = HEAD + _mapping(("620", "proton_experimental", "250")) + TAIL
-    new, added = m.add_mappings(old, {"620": "SteamLinuxRuntime_scout"})
+    new, added = m.add_mappings(old, {"620": "steamlinuxruntime"})
     assert added == [] and new == old
 
 
@@ -60,10 +60,10 @@ def test_an_empty_name_counts_as_unmapped():
     m = _mod()
     old = HEAD + _mapping(("0", "proton_experimental", "75"), ("620", "", "250"),
                           ("440", "proton_9", "250")) + TAIL
-    new, added = m.add_mappings(old, {"620": "SteamLinuxRuntime_scout"})
+    new, added = m.add_mappings(old, {"620": "steamlinuxruntime"})
     assert added == ["620"]
     assert new == HEAD + _mapping(("0", "proton_experimental", "75"),
-                                  ("620", "SteamLinuxRuntime_scout", "250"),
+                                  ("620", "steamlinuxruntime", "250"),
                                   ("440", "proton_9", "250")) + TAIL
 
 
@@ -71,24 +71,24 @@ def test_an_entry_without_a_name_key_counts_as_unmapped():
     m = _mod()
     bare = ('\t\t\t\t"CompatToolMapping"\n\t\t\t\t{\n\t\t\t\t\t"620"\n\t\t\t\t\t{\n'
             '\t\t\t\t\t\t"priority"\t\t"250"\n\t\t\t\t\t}\n\t\t\t\t}\n')
-    new, added = m.add_mappings(HEAD + bare + TAIL, {"620": "SteamLinuxRuntime_scout"})
+    new, added = m.add_mappings(HEAD + bare + TAIL, {"620": "steamlinuxruntime"})
     assert added == ["620"]
-    assert new == HEAD + _mapping(("620", "SteamLinuxRuntime_scout", "250")) + TAIL
+    assert new == HEAD + _mapping(("620", "steamlinuxruntime", "250")) + TAIL
 
 
 def test_empty_and_missing_together():
     m = _mod()
     old = HEAD + _mapping(("620", "", "250")) + TAIL
-    new, added = m.add_mappings(old, {"620": "SteamLinuxRuntime_scout", "400": "SteamLinuxRuntime_scout"})
+    new, added = m.add_mappings(old, {"620": "steamlinuxruntime", "400": "steamlinuxruntime"})
     assert added == ["620", "400"]
-    assert new == HEAD + _mapping(("620", "SteamLinuxRuntime_scout", "250"),
-                                  ("400", "SteamLinuxRuntime_scout", "250")) + TAIL
+    assert new == HEAD + _mapping(("620", "steamlinuxruntime", "250"),
+                                  ("400", "steamlinuxruntime", "250")) + TAIL
 
 
 def test_idempotent():
     m = _mod()
-    once, _ = m.add_mappings(HEAD + TAIL, {"620": "SteamLinuxRuntime_scout"})
-    twice, added = m.add_mappings(once, {"620": "SteamLinuxRuntime_scout"})
+    once, _ = m.add_mappings(HEAD + TAIL, {"620": "steamlinuxruntime"})
+    twice, added = m.add_mappings(once, {"620": "steamlinuxruntime"})
     assert added == [] and twice == once
 
 
@@ -97,14 +97,14 @@ def test_nested_appid_keys_elsewhere_do_not_count_as_mapped():
     # "620" also appears under ShaderCacheManager etc., at a different depth
     other = '\t\t\t\t"ShaderCacheManager"\n\t\t\t\t{\n\t\t\t\t\t"620"\n\t\t\t\t\t{\n\t\t\t\t\t}\n\t\t\t\t}\n'
     old = HEAD + other + _mapping(("0", "proton_experimental", "75")) + TAIL
-    _new, added = m.add_mappings(old, {"620": "SteamLinuxRuntime_scout"})
+    _new, added = m.add_mappings(old, {"620": "steamlinuxruntime"})
     assert added == ["620"]
 
 
 def test_not_a_steam_config_is_refused():
     m = _mod()
     try:
-        m.add_mappings('"Something"\n{\n}\n', {"620": "SteamLinuxRuntime_scout"})
+        m.add_mappings('"Something"\n{\n}\n', {"620": "steamlinuxruntime"})
     except ValueError:
         return
     raise AssertionError("expected ValueError")
@@ -116,7 +116,7 @@ def test_writes_a_file_and_keeps_a_backup(tmp_path, monkeypatch):
     cfg = tmp_path / "config.vdf"
     cfg.write_text(HEAD + TAIL, encoding="utf-8")
     assert m.main(["--config", str(cfg)]) == 0
-    assert '"SteamLinuxRuntime_scout"' in cfg.read_text(encoding="utf-8")
+    assert '"steamlinuxruntime"' in cfg.read_text(encoding="utf-8")
     assert (tmp_path / "config.vdf.skillfish-console.bak").read_text(encoding="utf-8") == HEAD + TAIL
 
 

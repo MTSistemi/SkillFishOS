@@ -27,11 +27,13 @@ import subprocess
 import sys
 
 # appid -> (Steam's internal tool name, game, why).
-# The tool name is the one Steam itself uses for "Steam Linux Runtime 1.0
-# (scout)" in compat_log.txt; it runs scout-on-soldier, exactly what desktop
-# Steam does for these games.
+# The tool name is what Steam writes when "Steam Linux Runtime 1.0 (scout)" is
+# picked in Properties: the name the tool registers under (AppID 1070560). It
+# runs scout-on-soldier, exactly what desktop Steam does for these games.
+# ⚠️ Not "SteamLinuxRuntime_scout", the alias Valve's app mappings use: Steam
+# launches with it too, but the Properties dropdown shows it as empty.
 NATIVE = {
-    "620": ("SteamLinuxRuntime_scout", "Portal 2",
+    "620": ("steamlinuxruntime", "Portal 2",
             "Deck mapping is Proton; portal2.exe exits ~8 s after launch on BC-250"),
 }
 

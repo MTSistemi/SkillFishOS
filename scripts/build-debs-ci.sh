@@ -2184,7 +2184,7 @@ fi
 check skillfish-console_${VER}_all.deb       ./opt/skillfish/steam-bin/steamos-session-select flatpak-spawn
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mode    /usr/games
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mode    skillfish-console-native
-check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-native SteamLinuxRuntime_scout
+check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-native steamlinuxruntime
 check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-dashboardd     "SkillFish Remote"
 # Il motore AI non deve piu' puntare a /root: nell'immagine non esiste, e il
 # risultato era che su un'installazione fresca non partiva per nessuno.
