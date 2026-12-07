@@ -685,6 +685,9 @@ put $P 0755 system/usr/local/bin/skillfish-no-sleep                  usr/local/b
 # ripristino, snapper-boot in failed.
 put $P 0755 system/usr/local/bin/skillfish-firstboot-snapshots.sh     usr/local/bin/skillfish-firstboot-snapshots.sh
 put $P 0644 system/etc/systemd/system/skillfish-firstboot-snapshots.service etc/systemd/system/skillfish-firstboot-snapshots.service
+# The service above restarts snapperd at boot; snapper-boot must wait for it
+# or it loses the daemon mid-request (see the comment in the drop-in).
+put $P 0644 system/usr/lib/systemd/system/snapper-boot.service.d/10-skillfish-after-snapshots.conf usr/lib/systemd/system/snapper-boot.service.d/10-skillfish-after-snapshots.conf
 # Il menu di ripristino: grub-btrfsd non lo aggiorna (durante apt fallisce, a
 # riposo non reagisce), quindi lo rigeneriamo noi a fine transazione apt.
 put $P 0755 system/usr/local/bin/skillfish-snapshot-menu               usr/local/bin/skillfish-snapshot-menu
