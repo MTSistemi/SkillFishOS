@@ -48,7 +48,10 @@ set -u
 # ⚠️ Da 9 in poi la versione dipende ANCHE dalle preferenze: due macchine con
 # lo stesso hardware possono volere HUD diversi, quindi il confronto da solo
 # non basta piu' e skillfish-hud guarda anche la data del file delle scelte.
-VERSIONE=11
+#
+# 12: Bluetooth decided by conky at run time (see b_bluetooth). Raising the
+#     number is what rewrites the configurations that lost the section.
+VERSIONE=12
 VAL=/usr/local/bin/skillfish-hud-val
 OUT="${1:-$HOME/.config/conky/skillfish.conf}"
 PREF="${SKILLFISH_HUD_PREF:-$HOME/.config/skillfish/hud.json}"
@@ -237,12 +240,18 @@ b_disco(){
   printf '${color2}${execi 9999 skillfish-hud-val lbl_disk} ${color1}${fs_used /} / ${fs_size /}${color2}   ${color1}${fs_used_perc /}%%\n'
 }
 
-# --- Bluetooth: solo se la macchina ha un adattatore -------------------------
+# --- Bluetooth: only while an adapter is there ------------------------------
+# Decided by conky at run time, not here. The check used to be made when the
+# configuration was written: a machine that got its USB dongle after the first
+# login kept a HUD without the section forever, because nothing rewrites the
+# file when an adapter appears (seen on the dev board on 07/12/2026: three
+# gamepads connected, configuration from 20/09 with no Bluetooth in it).
+# hci0 is the first adapter; the kernel hands the index back when it goes away.
+# The line ending sits inside the if: on a machine without an adapter the
+# section leaves no empty line behind. The loop below knows not to add one.
 b_bluetooth(){
-  if [ -d /sys/class/bluetooth ] && [ -n "$(ls /sys/class/bluetooth 2>/dev/null)" ]; then
-    printf '${voffset 4}${color D8A849}── Bluetooth ──${color}\n'
-    printf '${execpi 15 skillfish-hud-bt}\n'
-  fi
+  printf '${if_existing /sys/class/bluetooth/hci0}${voffset 4}${color D8A849}── Bluetooth ──${color}\n'
+  printf '${execpi 15 skillfish-hud-bt}\n${endif}'
 }
 
 # la rete: non c'era, ed e' la voce che chiede chiunque non abbia una BC-250
@@ -312,7 +321,16 @@ for voce in $ORDINE; do
   esac
   if type "b_$voce" >/dev/null 2>&1; then
     prima=$( "b_$voce" )
-    [ -n "$prima" ] && { printf '%s\n' "$prima"; scritto=$((scritto+1)); }
+    [ -n "$prima" ] || continue
+    # A block that ends in ${endif} carries its own line ending inside the
+    # condition (b_bluetooth): another one here would be an empty line on the
+    # machines where the condition is false. Nor does it count as text: where
+    # the condition is false it shows nothing, and a HUD made only of it would
+    # collapse (see the check after the loop).
+    case "$prima" in
+      *'${endif}') printf '%s' "$prima" ;;
+      *)           printf '%s\n' "$prima"; scritto=$((scritto+1)) ;;
+    esac
   fi
 done
 # ⚠️ Mai una finestra senza testo: conky non riesce a misurarne l'ingombro e la
