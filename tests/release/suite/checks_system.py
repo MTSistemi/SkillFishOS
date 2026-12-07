@@ -237,6 +237,19 @@ def t_kernel_package(ctx):
     return "skillfishos-kernel %s, recommended by skillfish-base" % out.split()[-1]
 
 
+def t_snapper_boot_order(ctx):
+    """snapper-boot waits for skillfish-firstboot-snapshots, which may restart
+    snapperd at boot: run together, snapper-boot failed with DBus NoReply."""
+    rc, out, _ = sh("systemctl show snapper-boot.service -p LoadState -p After", 15)
+    if "LoadState=loaded" not in out:
+        raise Skip("snapper-boot.service is not installed here")
+    check("skillfish-firstboot-snapshots.service" in out,
+          "snapper-boot.service is not ordered after skillfish-firstboot-snapshots.service")
+    rc, state, _ = sh("systemctl is-failed snapper-boot.service", 15)
+    check(state.strip() != "failed", "snapper-boot.service failed on this boot")
+    return "ordered after skillfish-firstboot-snapshots, %s" % state.strip()
+
+
 def run(ctx):
     ctx.run("CPUs: all online before the check", t_all_cpus_online, ctx)
     ctx.run("packages: all at the release version", t_versions, ctx)
@@ -247,6 +260,7 @@ def run(ctx):
     ctx.run("systemd: our units healthy", t_units, ctx)
     ctx.run("systemd: units enabled by their package, ISO included", t_units_enabled_by_package, ctx)
     ctx.run("sleep: off on the BC-250, untouched elsewhere", t_no_sleep_on_bc250, ctx)
+    ctx.run("snapper-boot waits for the first-boot snapshot setup", t_snapper_boot_order, ctx)
     ctx.run("kernel: the package that brings new kernels is installed", t_kernel_package, ctx)
     ctx.run("AppStream cards valid", t_metainfo, ctx)
     ctx.run("menu entries point at real programs", t_desktop_entries, ctx)
