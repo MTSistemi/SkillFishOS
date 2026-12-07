@@ -71,6 +71,19 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="26.12.3" date="2026-12-07">
+      <description>
+        <p>The Bluetooth section now appears as soon as an adapter is there, also when you plug in a USB dongle after the first login, and goes away when you remove it. Before, a HUD set up on a machine without an adapter never showed it.</p>
+        <p xml:lang="it">La sezione Bluetooth adesso compare appena c'è un adattatore, anche se colleghi una chiavetta USB dopo il primo accesso, e sparisce quando la togli. Prima, un HUD configurato su una macchina senza adattatore non la mostrava mai.</p>
+        <p xml:lang="fr">La section Bluetooth apparaît maintenant dès qu'un adaptateur est présent, même si vous branchez une clé USB après la première connexion, et disparaît quand vous la retirez. Avant, un HUD configuré sur une machine sans adaptateur ne l'affichait jamais.</p>
+        <p xml:lang="es">La sección Bluetooth aparece ahora en cuanto hay un adaptador, también si conectas una llave USB después del primer inicio de sesión, y desaparece cuando la quitas. Antes, un HUD configurado en una máquina sin adaptador no la mostraba nunca.</p>
+        <p xml:lang="pt">A secção Bluetooth aparece agora assim que existe um adaptador, também se ligar uma pen USB depois do primeiro início de sessão, e desaparece quando a retira. Antes, um HUD configurado numa máquina sem adaptador nunca a mostrava.</p>
+        <p xml:lang="de">Der Bluetooth-Abschnitt erscheint jetzt, sobald ein Adapter da ist, auch wenn du einen USB-Stick nach der ersten Anmeldung einsteckst, und verschwindet, wenn du ihn abziehst. Vorher zeigte ein HUD, das auf einem Rechner ohne Adapter eingerichtet wurde, ihn nie an.</p>
+        <p xml:lang="pl">Sekcja Bluetooth pojawia się teraz, gdy tylko jest adapter, także jeśli podłączysz klucz USB po pierwszym zalogowaniu, i znika, gdy go wyjmiesz. Wcześniej HUD skonfigurowany na komputerze bez adaptera nigdy jej nie pokazywał.</p>
+        <p xml:lang="ru">Раздел Bluetooth теперь появляется, как только есть адаптер, даже если вы вставили USB-адаптер после первого входа, и исчезает, когда вы его вынимаете. Раньше HUD, настроенный на машине без адаптера, никогда его не показывал.</p>
+        <p xml:lang="uk">Розділ Bluetooth тепер з'являється, щойно є адаптер, навіть якщо ви вставили USB-адаптер після першого входу, і зникає, коли ви його виймаєте. Раніше HUD, налаштований на машині без адаптера, ніколи його не показував.</p>
+      </description>
+    </release>
     <release version="26.09.38" date="2026-09-20">
       <description>
         <p>The HUD can show three wattages instead of one. APU is the whole chip, CPU and GPU are its two halves, and all three come from the table the board already publishes. The old field kept its name and changed meaning: where the HUD used to show the whole chip under the label GPU, it now shows the GPU, and the whole chip is the new APU field. A HUD set up before this release is worth opening once in the configurator.</p>
