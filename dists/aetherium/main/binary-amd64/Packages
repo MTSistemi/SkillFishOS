@@ -1,16 +1,16 @@
 Package: skillfish-ai-panel
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: python3, python3-pyqt6, polkitd | policykit-1, skillfish-control-center
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-ai-panel/skillfish-ai-panel_26.12.3_all.deb
+Filename: pool/main/s/skillfish-ai-panel/skillfish-ai-panel_26.12.4_all.deb
 Size: 58044
-SHA256: 59fb64a59b983439c3df1a01ad4d45fbbe9b239bd6fbc8c9a8819214ef8d6361
-SHA1: 08fc4e2fa1d51003fe610351612bf29c4d21ede4
-MD5sum: 2b45c8f3b20e6ab213d5064e275e3699
+SHA256: 8a01c04f696875af85f0589f6cfac73cd4ec1f28cce0c0e47467792581d3bbfd
+SHA1: 9b0756739b2fd5fe1855a036ff8e6ed39e884a13
+MD5sum: 1161331c241583dbcf7967f2fb0f5f34
 Description: SkillFish AI - on-device LLM control panel
  Downloads a language model and runs it on the integrated GPU, about five times
  faster than on the processor. Questions and answers stay on this machine.
@@ -18,18 +18,18 @@ Description: SkillFish AI - on-device LLM control panel
  Part of SkillFishOS.
 
 Package: skillfish-audio-dolby
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: wireplumber (>= 0.5.18), wireplumber (<< 0.5.19), pipewire-audio, libasound2-plugins
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-audio-dolby/skillfish-audio-dolby_26.12.3_all.deb
-Size: 24928
-SHA256: 060b123975a0dba430343f8e0d5c7ae27d0b414118893e3916c5782141355024
-SHA1: 30cf952caa163b535c46b4ae3acdc12cd26624be
-MD5sum: 44da63b4d4d31717ef713c9b3b7e0576
+Filename: pool/main/s/skillfish-audio-dolby/skillfish-audio-dolby_26.12.4_all.deb
+Size: 24944
+SHA256: a2f379127fc53f9fdb399623421d33601e72871b60d54a54b5d44921567bd9f3
+SHA1: f51de7aa78fd2fcf2fb6e13135e64fc965cf5ba9
+MD5sum: 460e233d15b8b4a5bee4a71ae83cd26d
 Description: SkillFishOS Dolby Digital 5.1 - live AC-3 encoding over HDMI/DisplayPort
  Adds a second audio output, Dolby Digital 5.1 (AC3), that encodes the six
  channels live at 640 kbps for AV receivers, soundbars and TVs that do not take
@@ -41,7 +41,7 @@ Description: SkillFishOS Dolby Digital 5.1 - live AC-3 encoding over HDMI/Displa
  Part of SkillFishOS.
 
 Package: skillfish-base
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: systemd, libnotify-bin, python3, cpio, locales, mokutil, systemd-zram-generator, sshpass, openssh-client, skillfish-boot, skillfish-desktop-guard, fastfetch, alsa-ucm-conf, alsa-topology-conf, sane-airscan, skanlite, print-manager, usb-modeswitch, usb-modeswitch-data
@@ -49,11 +49,11 @@ Recommends: skillfishos-kernel
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-base/skillfish-base_26.12.3_all.deb
-Size: 441452
-SHA256: 088485c1df01fc8bb0c31f5b9c133dd004e4620656cad875591f125282d16801
-SHA1: f6157f96136a1c0a79a99d79d067d9317e93ebcf
-MD5sum: 610ca124f5d32911f21a988b1318f5f9
+Filename: pool/main/s/skillfish-base/skillfish-base_26.12.4_all.deb
+Size: 445436
+SHA256: 0319cd045351a62a17e6e275119bf553c46954ab6dfbf1b89aa28c3af32b9bb7
+SHA1: 4af5b26380f87a1f3b7b060c3c535f8a784ae141
+MD5sum: 65f431dbe9d58d36ba6d0ace0cfe6378
 Description: SkillFishOS base - hardware watchdog + freeze detector + 8-core unlock
  The watchdog that reboots the board if it stops answering, the freeze detector,
  the 8-core unlock, the shared translation dictionary and the sensor tables the
@@ -65,18 +65,18 @@ Description: SkillFishOS base - hardware watchdog + freeze detector + 8-core unl
  Part of SkillFishOS.
 
 Package: skillfish-boot
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: grub2-common, grub-efi-amd64-signed, shim-signed, mokutil
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-boot/skillfish-boot_26.12.3_all.deb
-Size: 1769628
-SHA256: 665095972fda2edf976e336a58321074c5e5cba649ff1176ccb7555daab0ed5a
-SHA1: edbdf11d58f5e5fde9b546d20c9fb26da1f98b92
-MD5sum: 37accb3616e63f3c18d32f1ad628fadf
+Filename: pool/main/s/skillfish-boot/skillfish-boot_26.12.4_all.deb
+Size: 1769296
+SHA256: 1f568d09af732ab74209c8b3847fefb3e79a3e4c3b8e0e305fc53045bc76791a
+SHA1: 668beafd8233a193ea6ba568cdefe3217958b15c
+MD5sum: f1482abc4d556cb0ca552ade11d58ff0
 Description: SkillFishOS boot look and kernel command line
  The GRUB theme, the boot-time kernel parameters for the BC-250 and the
  signed shim chain, so an installed system boots with Secure Boot on.
@@ -84,18 +84,18 @@ Description: SkillFishOS boot look and kernel command line
  Part of SkillFishOS.
 
 Package: skillfish-console
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: gamescope, flatpak
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-console/skillfish-console_26.12.3_all.deb
-Size: 55592
-SHA256: 7a0970444dbc4c8f392fb56844cbac3f74da82a72df7948814dbfb39932a77f0
-SHA1: 07c9f55dbde069c2fd1856310f166a597c11b078
-MD5sum: 7f69bc95e7eea1cc3c0da7ed13115b59
+Filename: pool/main/s/skillfish-console/skillfish-console_26.12.4_all.deb
+Size: 55584
+SHA256: bfffb902703a50d556d0bfcd1516f99318673447e4773f63f5db1b3f0f18ce19
+SHA1: f0085371495d18cfff0043f16b65f3ba561a5760
+MD5sum: 37d091b8b983d794117f09a3649c6a84
 Description: SkillFishOS Console - SteamOS-style Big Picture session
  A session that opens straight into a full-screen interface driven with a
  controller. Separate from the desktop session, chosen at login.
@@ -103,7 +103,7 @@ Description: SkillFishOS Console - SteamOS-style Big Picture session
  Part of SkillFishOS.
 
 Package: skillfish-control-center
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: python3, python3-pyqt6, polkitd | policykit-1, skillfish-base, skillfish-vf-governor, skillfish-smu-oc
@@ -113,11 +113,11 @@ Recommends: skillfish-tuner, skillfish-fan, skillfish-monitor, skillfish-kernel-
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-control-center/skillfish-control-center_26.12.3_all.deb
-Size: 995636
-SHA256: eac430de74836cb9a13c110db0a491764f648c3d9ce94ff251e2bc1e7c9d83cd
-SHA1: 809a6706b09bb7ffa78050ea3f23b49c14e16269
-MD5sum: f3bb47f1be3d0c6729dead1e5e1ae4e9
+Filename: pool/main/s/skillfish-control-center/skillfish-control-center_26.12.4_all.deb
+Size: 995556
+SHA256: 3030368fc6799a882434ee81d40e6db77ce79f6f206e7f60730834a7e1c771f9
+SHA1: 0d2ca6f2df5009b31903a41ff2f7083a65b2c8d1
+MD5sum: 4b4ada672d91cff2fb0d4f262f818b6a
 Description: SkillFishOS Control Center - every tool in one window
  Status, Tuner, Fan, Monitor, Games, Profiles, Kernel, Snapshots, AI, Emulators,
  Console and ISO in one window. The Tuner is built around the V/F governor
@@ -126,7 +126,7 @@ Description: SkillFishOS Control Center - every tool in one window
  Part of SkillFishOS.
 
 Package: skillfish-dashboard
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: python3, python3-pyqt6, python3-apt, gir1.2-appstream-1.0, appstream, curl, openssl, polkitd | policykit-1, skillfish-base
@@ -135,11 +135,11 @@ Suggests: zerotier-one, docker.io
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-dashboard/skillfish-dashboard_26.12.3_all.deb
-Size: 325944
-SHA256: b7e2dd0b07c7c2c1a98ab028ccad7c159f9d4dbb09799fac59926d670fd53299
-SHA1: 63d1b24d6bca23a12f55c6c1ca8d4570c2193f1d
-MD5sum: 395c47e795759cbf250d96e0fcc2bf77
+Filename: pool/main/s/skillfish-dashboard/skillfish-dashboard_26.12.4_all.deb
+Size: 325924
+SHA256: 761d27cb988b2e19f7a410efe28175452a37a2bde59af47586dd120bd3da622b
+SHA1: f8554f5d7835ff21212e5e27e583f70e6d45b9d2
+MD5sum: 52477dfb86a7961063b774b6c9b5ea2e
 Description: SkillFishOS Remote Manager - web control dashboard for the BC-250
  A modular, self-hosted web dashboard (PAM login over HTTPS) to control the
  board remotely: live telemetry, software KVM (noVNC), web terminal (ttyd),
@@ -148,7 +148,7 @@ Description: SkillFishOS Remote Manager - web control dashboard for the BC-250
  native Remote Manager toggle app.
 
 Package: skillfish-desktop-guard
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: plasma-desktop, plasma-workspace, kwin-wayland | kwin-x11, sddm, systemsettings, konsole, dolphin
@@ -156,11 +156,11 @@ Protected: yes
 Homepage: https://skillfishos.com
 Priority: important
 Section: utils
-Filename: pool/main/s/skillfish-desktop-guard/skillfish-desktop-guard_26.12.3_all.deb
+Filename: pool/main/s/skillfish-desktop-guard/skillfish-desktop-guard_26.12.4_all.deb
 Size: 1872
-SHA256: b398893a206275e68bea54bff74c00dc2c25d11206540640a29ed22607a62c7f
-SHA1: 78c99ff97c0155d12fda0964bdba15894496e0de
-MD5sum: 8785e281a9814bfeccad71a471f2fd2b
+SHA256: 13592dc3fbcdef2f32a6224ca7b4507bc2a0770ce70c7f26784052bd8a94865c
+SHA1: cec34ae794daf9db608c7981e17da291dcff6ac8
+MD5sum: 8e4ca8959e88214dba7d71637a290f75
 Description: SkillFishOS desktop guard - keeps updates from removing KDE Plasma
  Holds the KDE Plasma desktop in place. When Debian is in the middle of
  rebuilding Qt and KDE, a graphical updater can offer to remove the whole desktop
@@ -172,18 +172,18 @@ Description: SkillFishOS desktop guard - keeps updates from removing KDE Plasma
  Part of SkillFishOS.
 
 Package: skillfish-emulators
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: flatpak, curl
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-emulators/skillfish-emulators_26.12.3_all.deb
-Size: 187756
-SHA256: 7930d8212feb501e76dd67e3e031a4b3093be0b2e890337ecd220b57afd400eb
-SHA1: 46f6c4c3792987beceaade4a995eacb26c2b3fac
-MD5sum: c7b308c7f3efd2c3d397fda59e780625
+Filename: pool/main/s/skillfish-emulators/skillfish-emulators_26.12.4_all.deb
+Size: 187760
+SHA256: b2bccc64f55a1ec52789256a2c2699e08a4cc6dbfae6641dc800cd167cd27e3a
+SHA1: 09645c86fed852c301e578ab435f68134599ff53
+MD5sum: c8ac72fcc9f6f4254095f6f8f659d24b
 Description: SkillFishOS Emulators - install emulators after the installation
  Installs console emulators after the system is in place: the whole EmuDeck set
  or one at a time. Upstream installers, nothing repackaged.
@@ -191,18 +191,18 @@ Description: SkillFishOS Emulators - install emulators after the installation
  Part of SkillFishOS.
 
 Package: skillfish-fan
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: python3, python3-pyqt6, skillfish-base, polkitd | policykit-1, skillfish-control-center
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-fan/skillfish-fan_26.12.3_all.deb
-Size: 69796
-SHA256: 1f79cb97877e86b6d8a2ad066b95c75198bddc6e1da05bc7bf16591b2571fc5f
-SHA1: 6271b74ffb08f642dab53ba9a3232dc9ce596083
-MD5sum: adb44abbdced8fface120085f178824f
+Filename: pool/main/s/skillfish-fan/skillfish-fan_26.12.4_all.deb
+Size: 69804
+SHA256: cd0ec257f6422d8af2aaa35ce71ae7774ee16c045022d61fd950bfaf8fd333bb
+SHA1: 980a24498011d38a88caea5aa1acc4a755d257da
+MD5sum: 671b93c28a7f86d3d619d3e870b7cf30
 Description: SkillFishOS Fan Control - fan curve with anticipation
  The fan curve, applied every second by a controller that runs with or without
  the window. It watches how fast the temperature climbs, and the watts on the
@@ -211,18 +211,18 @@ Description: SkillFishOS Fan Control - fan curve with anticipation
  Part of SkillFishOS.
 
 Package: skillfish-gddr6
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: python3, polkitd | policykit-1
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-gddr6/skillfish-gddr6_26.12.3_all.deb
-Size: 26788
-SHA256: 777e44cfec9bad494ebb0b77f9be23f7614e1f621224ee7110398d7f6c93d0da
-SHA1: caf8cd17e2f7eb5d060ad83493630812764250bf
-MD5sum: cb6faef5ff4d7e3d2547e6f0a0f6cc51
+Filename: pool/main/s/skillfish-gddr6/skillfish-gddr6_26.12.4_all.deb
+Size: 26804
+SHA256: 50db935c623274edea1be186c516c444bf88233e93942f6447ed5ec33163f968
+SHA1: e1d3e3e81a91e39e7669f308f7b19851194b0096
+MD5sum: c1b35022380b30a52cf5bc712b922b81
 Description: SkillFishOS GDDR6 memory temperature - the eight chips, on demand
  Eight sensors inside the memory chips, one per chip, read through the SMU
  after a payload is written into its SRAM. Reading starts when you ask for it,
@@ -238,7 +238,7 @@ Description: SkillFishOS GDDR6 memory temperature - the eight chips, on demand
  Part of SkillFishOS.
 
 Package: skillfish-hub
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: python3, python3-pyqt6, python3-apt, gir1.2-appstream-1.0, appstream, curl, polkitd | policykit-1, fwupd, libnotify-bin, systemd
@@ -246,11 +246,11 @@ Conflicts: plasma-discover
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-hub/skillfish-hub_26.12.3_all.deb
-Size: 337288
-SHA256: 5d07c28cf8d83ba198140ca3ab9efb16a016da0aa975a762bbfd69b4aa0990b5
-SHA1: ae3ed21f95c3a625b22ebdbd076ea08f3b8e2c8e
-MD5sum: 74fcb644ca5f1dab4abd98bfbd9a8716
+Filename: pool/main/s/skillfish-hub/skillfish-hub_26.12.4_all.deb
+Size: 337324
+SHA256: 91fdbe1c4e59a70ab03380e2f108bb3bc230f473b5ccea970311203653891166
+SHA1: 34ffd851dc9a55d898df59a846b284beb4836c37
+MD5sum: ead935fdf36e572a265a6eecc395e6a5
 Description: SkillFishOS Hub - software centre for APT, Flatpak, Snap and firmware
  One place for apt, Flatpak, Snap and device firmware: search, categories, app
  pages, sources. Updates keep running if the window closes, because the work is
@@ -260,18 +260,18 @@ Description: SkillFishOS Hub - software centre for APT, Flatpak, Snap and firmwa
  Part of SkillFishOS.
 
 Package: skillfish-iso-mount
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: udisks2, polkitd | policykit-1
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-iso-mount/skillfish-iso-mount_26.12.3_all.deb
-Size: 54284
-SHA256: c745a70426f049d6d2c19a9799588d900b77e4cfbae01bc4b737baa41e992ab2
-SHA1: 647bbdaca9fd9e0df417ed042265388a126afe74
-MD5sum: c20e056b968929f77f78ee06bc534166
+Filename: pool/main/s/skillfish-iso-mount/skillfish-iso-mount_26.12.4_all.deb
+Size: 54276
+SHA256: 4ac7ec2af36cc57475e7424e7460589e63226448d1565d80e5c595343c2ed4c4
+SHA1: 8b5dbeb1ec5ab3070bb257c6e6ca2e22452d0ebf
+MD5sum: d8ae0654f4e105ac286d21a20f4d890b
 Description: SkillFishOS native ISO mounting for KDE
  Mounts an ISO from the file manager and releases it from the same menu,
  through udisks. No terminal, no root.
@@ -279,18 +279,18 @@ Description: SkillFishOS native ISO mounting for KDE
  Part of SkillFishOS.
 
 Package: skillfish-kernel-manager
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: python3, python3-pyqt6, polkitd | policykit-1, skillfish-control-center
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-kernel-manager/skillfish-kernel-manager_26.12.3_all.deb
+Filename: pool/main/s/skillfish-kernel-manager/skillfish-kernel-manager_26.12.4_all.deb
 Size: 48748
-SHA256: ec66168dab4e9c1b46e71e297c26c7a7e52cb320feae112785610219533012dd
-SHA1: efc11032f3d093a200c97831f60f8e3c8889665d
-MD5sum: 76f1e89a43163c5d6d4c0e3714d82d08
+SHA256: ecef5c1e63d03c13d36dbe910175602cb19bbdea045f265f2a893ddb98759fbd
+SHA1: 68660848239b378519adba648f4eea4e033863d2
+MD5sum: 4e74cffd0bc16d28cfda093de9ab615a
 Description: SkillFishOS Kernel Manager
  Shows the kernels installed, which one is running and which one GRUB will pick
  next. Choose the next boot, remove the ones you no longer want.
@@ -298,18 +298,18 @@ Description: SkillFishOS Kernel Manager
  Part of SkillFishOS.
 
 Package: skillfish-menu
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: 
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-menu/skillfish-menu_26.12.3_all.deb
-Size: 49344
-SHA256: ecb811dce2009d39a4759d5b05dd1990460b00a671da4c6f21b6146e0c5f0bac
-SHA1: fd4043f5ae70ad639ddb2080c3df9b3105230c48
-MD5sum: 2f2fc2fb0360791ea25252c5dace29a9
+Filename: pool/main/s/skillfish-menu/skillfish-menu_26.12.4_all.deb
+Size: 49340
+SHA256: e94dd5732d972101c146ef5dd98e8e8ae4142645cf580fb0d917914cc5452703
+SHA1: 8848da176e77c11e1f8992ae9f071d60ee9dd90a
+MD5sum: 4352473c334a7eee1129db69e94e3304
 Description: SkillFishOS application menu group
  One group in the application menu holding the SkillFishOS tools, instead of
  leaving them among the system entries.
@@ -358,18 +358,18 @@ Description: SkillFishOS - our Mesa for the BC-250, the whole driver
  Part of SkillFishOS.
 
 Package: skillfish-monitor
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: python3, python3-pyqt6, skillfish-control-center
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-monitor/skillfish-monitor_26.12.3_all.deb
+Filename: pool/main/s/skillfish-monitor/skillfish-monitor_26.12.4_all.deb
 Size: 49924
-SHA256: ca5909d6cc5338a77c241d6334333256c6957ce1246039c4efc004ba6bc56887
-SHA1: c24e2d8066b0bdb515fceb48d055b82bbe68411d
-MD5sum: 4404b257f55c19772defbcf632321d54
+SHA256: a1ca1e1009c9a8528be5cfac692c2786a35fbe243060db02a9ca4ec07d666828
+SHA1: 1c85eecb8354d286853867d135acc92ff3e2989a
+MD5sum: cf206916d97ad035988264e839184338
 Description: SkillFishOS Monitor - live sensor charts + .sfmon benchmark analyzer
  Live charts of temperatures, clocks, voltage, load and fan speed, and three
  separate wattages: the whole board, the CPU and the GPU. Every chart keeps an
@@ -380,18 +380,18 @@ Description: SkillFishOS Monitor - live sensor charts + .sfmon benchmark analyze
  Part of SkillFishOS.
 
 Package: skillfish-primo-avvio
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: flatpak, polkitd | policykit-1, python3-pyqt6
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-primo-avvio/skillfish-primo-avvio_26.12.3_all.deb
-Size: 17068
-SHA256: 2bbda0f13302f4d91b70ff2f13c5b710f98af8d08415c27ae93759d71c1ed198
-SHA1: c99371607753229fb7853b75220f191738e420d8
-MD5sum: 77b985d1b84235701ac317abb9a0e4c4
+Filename: pool/main/s/skillfish-primo-avvio/skillfish-primo-avvio_26.12.4_all.deb
+Size: 17076
+SHA256: 8401c65a351503aba0b4cd90ad4d389ec3aafc17ddfb49469b805bf995f7870b
+SHA1: 17ccab4d47a724f08cd715fd76cbcf7524a84070
+MD5sum: 2947d15fe53d2b7842b5b24447c61741
 Description: SkillFishOS first boot - choose what to install
  Asks which applications to install on a freshly installed system, then shows
  them being downloaded with a bar each. Nothing is preinstalled and nothing is
@@ -400,18 +400,18 @@ Description: SkillFishOS first boot - choose what to install
  Part of SkillFishOS.
 
 Package: skillfish-scx
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: systemd, gamemode
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-scx/skillfish-scx_26.12.3_all.deb
-Size: 1857912
-SHA256: 2d6d3a70799d2ae5a3877d4c7a8c9775a0ea850902d1646df19ce3875c3067b5
-SHA1: a6d9b4acac006247c76d99b9ff95ddf9539c79ee
-MD5sum: 28447e2cef387424c8b7efbc2b656a2d
+Filename: pool/main/s/skillfish-scx/skillfish-scx_26.12.4_all.deb
+Size: 1858024
+SHA256: 9e092c357cb7a10d3173c417fadbab3322b14f1397a0833e8f65d7877e94dfbb
+SHA1: e93bbee92b4575c46944621c1f98f3010dd2af72
+MD5sum: f2e4efd1e164d475e14198ce8daaecca
 Description: SkillFishOS scheduler - scx_bpfland while a game runs
  A CPU scheduler loaded into the kernel through sched_ext, the one CachyOS
  uses. It runs ONLY while a game runs: GameMode raises a flag when the game
@@ -424,18 +424,18 @@ Description: SkillFishOS scheduler - scx_bpfland while a game runs
  Part of SkillFishOS.
 
 Package: skillfish-smu-oc
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: python3
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-smu-oc/skillfish-smu-oc_26.12.3_all.deb
-Size: 12040
-SHA256: d5e7d7cbef155132ed85cce2a9719758d7a58bfbf099cfccf1d730ac7c1ced7c
-SHA1: 7eaf7991abf4bc5a511e15bee92c9a30b8689814
-MD5sum: c8cdb41738022bb34e2b3e0e2ef6cce5
+Filename: pool/main/s/skillfish-smu-oc/skillfish-smu-oc_26.12.4_all.deb
+Size: 12044
+SHA256: 54c55609ead99f9263d250307033bd775b8147db7139333b46048524628d68ff
+SHA1: c426b2ffd6b394fcb8d147ebeafe8036759dd7fe
+MD5sum: 7fcc8b2bf387bf81beae5443693ffb1f
 Description: SkillFishOS SMU backend - CPU clock and undervolt for the BC-250
  bc250_smu_oc by bc250-collective (MIT), the tool that sets the BC-250's CPU
  clock, voltage offset and thermal limit through the SMU. The Tuner's CPU panel,
@@ -445,18 +445,18 @@ Description: SkillFishOS SMU backend - CPU clock and undervolt for the BC-250
  Part of SkillFishOS.
 
 Package: skillfish-snapshots
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: python3-pyqt6, snapper, btrfs-progs, btrfsmaintenance, polkitd | policykit-1, skillfish-base, skillfish-control-center
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-snapshots/skillfish-snapshots_26.12.3_all.deb
-Size: 138800
-SHA256: 9fc51a81003910e639f1bfd61220e00cc89028d17d79358b48890720c08e7fc9
-SHA1: 660475dbc0b1b9c32458cebfcb85851244b35b8a
-MD5sum: 3896b6ef6efbd5965b551c1da13b93d3
+Filename: pool/main/s/skillfish-snapshots/skillfish-snapshots_26.12.4_all.deb
+Size: 138792
+SHA256: 446b8bfab3160b83c7eea8c6f654d38b2a90350c6afe688d7f253817d3ce3d8b
+SHA1: ca11d42cc5eb14acaf5be5b71d09e661e7ca5c36
+MD5sum: 3476be0b965ee0c15298fc8ac68b8160
 Description: SkillFishOS Snapshots - system snapshots and scheduled btrfs maintenance
  Snapshots before and after every apt operation, restored in seconds because
  btrfs swaps the subvolume. The second tab keeps btrfs in shape on a schedule.
@@ -464,18 +464,18 @@ Description: SkillFishOS Snapshots - system snapshots and scheduled btrfs mainte
  Part of SkillFishOS.
 
 Package: skillfish-theme
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: hicolor-icon-theme, plymouth, plymouth-label
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-theme/skillfish-theme_26.12.3_all.deb
-Size: 31890024
-SHA256: bf974c2fc37055879035bb41a5a3e8fdcace8c8b737f7f015d95c374ee4ac286
-SHA1: b437bbc415bbf670f2cb6c87f8e37fdb8a21a2c6
-MD5sum: fd470c870d2456b6176a4a7cb93e5f67
+Filename: pool/main/s/skillfish-theme/skillfish-theme_26.12.4_all.deb
+Size: 31888708
+SHA256: 34a84f08758233e12f91bebbc58c1dff3449a94663d8f4da346740b46f95600b
+SHA1: f8e9fde28e9a76914688ddac20f7c70dbcd9645e
+MD5sum: 33223fd82f5054b52041b422276664ab
 Description: SkillFishOS Steampunk theme - icons, cursors, Plasma theme and colours
  Icons, cursors, Plasma theme, colours and panel layout. Also puts the menu
  button back if an update changed it.
@@ -483,18 +483,18 @@ Description: SkillFishOS Steampunk theme - icons, cursors, Plasma theme and colo
  Part of SkillFishOS.
 
 Package: skillfish-tuner
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: python3, python3-pyqt6, polkitd | policykit-1, skillfish-base, libncurses6, libtinfo6, libpciaccess0, zlib1g, skillfish-control-center
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfish-tuner/skillfish-tuner_26.12.3_all.deb
-Size: 1705756
-SHA256: 3998e0a339af8cdef290d5f917c7f6f92b2099da4835fb791f61597fed5f3d4b
-SHA1: 5590d062ba24e2681790c329eeb120a9e0338f7f
-MD5sum: 8c6d683c5fd3bf8279c81e1dc6004640
+Filename: pool/main/s/skillfish-tuner/skillfish-tuner_26.12.4_all.deb
+Size: 1705476
+SHA256: 027a05eb6154c6a2f26c9df9320a9432edde44ccaf58fbdba2d634b1c43091fe
+SHA1: da10bcc7265042eebe8f27492e2fa6baea79d8dc
+MD5sum: 1a2876288d4303c25301fd164b2dddfb
 Description: SkillFishOS Tuner - BC-250 hardware control GUI
  Sets the CPU and GPU clocks, the voltage offset, how many compute units are
  in use and how much memory the graphics take. Presets from quiet to full, and
@@ -609,18 +609,18 @@ Description: vkpeak - Vulkan peak compute benchmark, for the SkillFishOS tests
  Part of SkillFishOS.
 
 Package: skillfishos-archive-keyring
-Version: 26.12.3
+Version: 26.12.4
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
 Depends: gnupg | gpgv
 Homepage: https://skillfishos.com
 Priority: optional
 Section: utils
-Filename: pool/main/s/skillfishos-archive-keyring/skillfishos-archive-keyring_26.12.3_all.deb
+Filename: pool/main/s/skillfishos-archive-keyring/skillfishos-archive-keyring_26.12.4_all.deb
 Size: 59300
-SHA256: e4a220275135ce8f2568f2bdaed97000b3b86949174c9b7ccbeefd52976a83f0
-SHA1: 6a477f11c93c559067024070a8a01611f2c470f9
-MD5sum: 079f15d06aa351a6919713364bba62e4
+SHA256: c3db592c9b00b8ed32c386a6bb3c85b81f0c47b2621b3599b2ee01fc0eb6d7c7
+SHA1: 1b36118d9e7a62a8452b46f983fa2ac2cb203c24
+MD5sum: bb8245410d0b1f263e190bd6bdeb450a
 Description: SkillFishOS archive keyring and APT source
  The signing key of our archive and the apt source that uses it. Without it apt
  cannot check where a SkillFishOS package came from.

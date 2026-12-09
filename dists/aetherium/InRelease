@@ -6,44 +6,44 @@ Label: SkillFishOS
 Suite: aetherium
 Codename: aetherium
 Version: 26.06
-Date: Mon, 07 Dec 2026 22:53:36 UTC
+Date: Wed, 09 Dec 2026 20:59:37 UTC
 Architectures: amd64 i386
 Components: main
 Description: SkillFishOS APT repository - BC-250 release "Aetherium" (Debian sid based)
 MD5Sum:
- 55ff716ef6a7f96c09abffae8c4d4b5f 28959 main/binary-amd64/Packages
- 8b4a8df5ce70f6f42098ec99dba5e6bb 10607 main/binary-amd64/Packages.gz
+ 8d76454af7804f1a74d49de3345f745c 28959 main/binary-amd64/Packages
+ e95d615437e8ba1382e1430fab50b29e 10607 main/binary-amd64/Packages.gz
  740eb052c2564f892119e2e400f417bc 197 main/binary-amd64/Release
- 9a06f4bbf3a747e85634a68530b8a7cc 22496 main/binary-i386/Packages
- 949fd7cbad75f2dfa14b767b1457f335 8038 main/binary-i386/Packages.gz
+ cb3209134df164a6c5abcb20098728ca 22496 main/binary-i386/Packages
+ a7f19e7a07a204ee4c21d8fd607019d2 8038 main/binary-i386/Packages.gz
  3a63174ed4e59b1213cd3300fe6705d2 196 main/binary-i386/Release
  d41d8cd98f00b204e9800998ecf8427e 0 main/source/Sources
  7029066c27ac6f5ef18d660d5741979a 20 main/source/Sources.gz
  e315bceffc180850e3f7028e2875cb20 198 main/source/Release
 SHA1:
- 75c118c94acf61dee454c2ff1069dd31389ce955 28959 main/binary-amd64/Packages
- 02845d969c6f959200de0ac97e37f1a8ce8c9635 10607 main/binary-amd64/Packages.gz
+ 7139cc9b16dd80bc9611ef3fac4e5d91b301fd3e 28959 main/binary-amd64/Packages
+ 9b371316ddaf54d6e3f144d0b6dcd772dda21954 10607 main/binary-amd64/Packages.gz
  6339eeeb288e039c50df9dc7e2f2a8aeef88761a 197 main/binary-amd64/Release
- 42070bac03f71a083f359b19e40e274daa8dcefc 22496 main/binary-i386/Packages
- a96da5785a5e4a537fc5df060ec049f61ad92372 8038 main/binary-i386/Packages.gz
+ feb914609f022e60f8ea8d1075169ef604a1d8e6 22496 main/binary-i386/Packages
+ 969ad289b8bcf36cdde0afd04519d1808ea84c65 8038 main/binary-i386/Packages.gz
  f85b4a9bfbcdc831ea39e52aaf0341b6ef5ad0f9 196 main/binary-i386/Release
  da39a3ee5e6b4b0d3255bfef95601890afd80709 0 main/source/Sources
  46c6643f07aa7f6bfe7118de926b86defc5087c4 20 main/source/Sources.gz
  7c8139b19f1a6b8b305960a978f57520f47b0715 198 main/source/Release
 SHA256:
- 44f6832df8c9e691509568777591761625ab8236dd256a18c0af428c4cdeac04 28959 main/binary-amd64/Packages
- 48a93ddb7dfe2852498e3a608d97df19425c6e26d82b712329250bdf0713fa01 10607 main/binary-amd64/Packages.gz
+ 7c3ec9f4e1198ee5add08fca0ba4021dad12db3c1f9dc0d218a86cf67d2872bd 28959 main/binary-amd64/Packages
+ 04379ed149187c98aa5ca2d8e4c45817fa878a3374df83e196984023b2ccd68c 10607 main/binary-amd64/Packages.gz
  0f10e06632ff5383d4a8b021720ff02d1cacc0bad500d3849087add7f4e5b222 197 main/binary-amd64/Release
- 7611ccb5650e25592c63d9979332fb16c5697d23470566e9d680851af4fef063 22496 main/binary-i386/Packages
- d243aed1d608a9d626030162a4ec28b16b6f1c70d79da7067735a16c6d03192e 8038 main/binary-i386/Packages.gz
+ 9044040813a59c10e68d3026f275368bceae444e724db5f190a5d94644244aff 22496 main/binary-i386/Packages
+ bed08c18fce2642c7ce56b10a648cf4ee494f22e4a4e2fbd539acf3a79c02cb2 8038 main/binary-i386/Packages.gz
  4d03faff90f2fb9f265f7374814bafe6af541bca9db23075e7a3c62cb49447d5 196 main/binary-i386/Release
  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 0 main/source/Sources
  59869db34853933b239f1e2219cf7d431da006aa919635478511fabbfc8849d2 20 main/source/Sources.gz
  a890d0a22cbb0a75c70b268b37cf132f51e32262580a87906d2f4cbc53a47580 198 main/source/Release
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQStG/WR5N9IFk2Tv4pWdoUJms8MlAUCaxc48AAKCRBWdoUJms8M
-lEpQAP9hvzTY/YVtPG0YHWDbsetGHXlDepua/DaEfAdrbCr/+QEAlZSDCTtKh03G
-uFpMgzw8e1J48c/sK6Fdnb1Xp2RjOQM=
-=2hSL
+iHUEARYKAB0WIQStG/WR5N9IFk2Tv4pWdoUJms8MlAUCaxnBOQAKCRBWdoUJms8M
+lPPlAQD5FFF2Px4k96OUQuZJxpImyp8srbiLcnbL3eN+tBPtYAEA66bJUlTqnAnc
+xHob7kt5rqQ9SV/4fswd1v3wk0VLugQ=
+=5zRV
 -----END PGP SIGNATURE-----
