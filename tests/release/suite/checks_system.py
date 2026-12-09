@@ -226,6 +226,51 @@ def t_no_sleep_on_bc250(ctx):
     return "not a BC-250, sleep left alone (CanSuspend=%s)" % answer
 
 
+PANIC = {"kernel.panic": "10", "kernel.panic_on_oops": "1",
+         "kernel.softlockup_panic": "1", "kernel.hardlockup_panic": "1"}
+
+
+def _show(unit, *props):
+    rc, out, _ = sh("systemctl show %s %s" % (unit, " ".join("-p " + p for p in props)), 15)
+    return dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+
+
+def t_hang_reboot(ctx):
+    """On the BC-250 a GPU/PCIe hang leaves PID 1 alive, so the hardware
+    watchdog alone never resets the board: the disk heartbeat must be running
+    and the panic values set. Elsewhere neither may touch the machine."""
+    hb = _show("skillfish-heartbeat.service", "ActiveState", "ConditionResult",
+               "WatchdogUSec", "FailureAction")
+    pn = _show("skillfish-panic.service", "ActiveState", "ConditionResult")
+    if ctx.kind == "bc250":
+        check(hb.get("ActiveState") == "active", "skillfish-heartbeat is %s" % hb.get("ActiveState"))
+        check(hb.get("FailureAction") == "reboot-immediate",
+              "skillfish-heartbeat FailureAction=%s" % hb.get("FailureAction"))
+        check(hb.get("WatchdogUSec") == "3min", "skillfish-heartbeat WatchdogUSec=%s" % hb.get("WatchdogUSec"))
+        check(pn.get("ActiveState") == "active", "skillfish-panic is %s" % pn.get("ActiveState"))
+        values = {k: read_text("/proc/sys/" + k.replace(".", "/")).strip() for k in PANIC}
+        wrong = ["%s=%s" % (k, v) for k, v in values.items() if v != PANIC[k]]
+        check(not wrong, "panic values not set: " + ", ".join(wrong))
+        return "heartbeat active (watchdog 3min, reboot-immediate), panic values set"
+    check(hb.get("ConditionResult") == "no" and hb.get("ActiveState") != "active",
+          "skillfish-heartbeat runs on a machine that is not a BC-250")
+    check(pn.get("ConditionResult") == "no" and pn.get("ActiveState") != "active",
+          "skillfish-panic ran on a machine that is not a BC-250")
+    return "not a BC-250: heartbeat and panic units skipped by their condition"
+
+
+def t_gpu_recovery(ctx):
+    """amdgpu.gpu_recovery=0 turns a GPU hang the driver would clear into a
+    power cycle (decided 02/09/2026); third-party compute recipes keep bringing
+    it back through /etc/modprobe.d."""
+    f = "/sys/module/amdgpu/parameters/gpu_recovery"
+    if not os.path.exists(f):
+        raise Skip("amdgpu is not loaded here")
+    v = read_text(f).strip()
+    check(v != "0", "amdgpu gpu_recovery=0: a GPU hang will need a power cycle")
+    return "gpu_recovery=%s" % v
+
+
 def t_kernel_package(ctx):
     """skillfishos-kernel is what apt upgrades to bring a newer kernel; a system
     with a kernel and without it never gets one (issue #103)."""
@@ -261,6 +306,8 @@ def run(ctx):
     ctx.run("systemd: units enabled by their package, ISO included", t_units_enabled_by_package, ctx)
     ctx.run("sleep: off on the BC-250, untouched elsewhere", t_no_sleep_on_bc250, ctx)
     ctx.run("snapper-boot waits for the first-boot snapshot setup", t_snapper_boot_order, ctx)
+    ctx.run("hangs: disk heartbeat and panic reboot on the BC-250 only", t_hang_reboot, ctx)
+    ctx.run("amdgpu: GPU recovery not switched off", t_gpu_recovery, ctx)
     ctx.run("kernel: the package that brings new kernels is installed", t_kernel_package, ctx)
     ctx.run("AppStream cards valid", t_metainfo, ctx)
     ctx.run("menu entries point at real programs", t_desktop_entries, ctx)

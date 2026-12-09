@@ -670,6 +670,18 @@ put $P 0644 system/etc/systemd/zram-generator.conf    etc/systemd/zram-generator
 put $P 0644 system/etc/sysctl.d/99-skillfish-zram.conf etc/sysctl.d/99-skillfish-zram.conf
 put $P 0644 system/etc/modules-load.d/skillfish-watchdog.conf         etc/modules-load.d/skillfish-watchdog.conf
 put $P 0644 system/etc/systemd/system.conf.d/10-skillfish-watchdog.conf etc/systemd/system.conf.d/10-skillfish-watchdog.conf
+# The hardware watchdog above only sees PID 1. In a BC-250 GPU/PCIe hang PID 1
+# stays alive and keeps petting it while the disk and the network are gone, so
+# the board never reset (08/12/2026). The heartbeat writes to the disk and
+# reboots when that write hangs; the panic values make a dead kernel reboot.
+# Both are BC-250 only (ConditionFirmware in the units).
+put $P 0755 system/usr/local/bin/skillfish-heartbeat                  usr/local/bin/skillfish-heartbeat
+put $P 0644 system/etc/systemd/system/skillfish-heartbeat.service    etc/systemd/system/skillfish-heartbeat.service
+put $P 0644 system/etc/systemd/system/skillfish-panic.service        etc/systemd/system/skillfish-panic.service
+put $P 0644 system/usr/local/lib/skillfish/panic.sysctl               usr/local/lib/skillfish/panic.sysctl
+# gpu_recovery=0 turns a GPU hang the driver would clear into a power cycle; a
+# third-party compute recipe brought it back on the dev board (08/12/2026).
+put $P 0644 system/etc/modprobe.d/zz-skillfish-gpu-recovery.conf     etc/modprobe.d/zz-skillfish-gpu-recovery.conf
 put $P 0644 system/etc/modules-load.d/skillfish-nct6686.conf          etc/modules-load.d/skillfish-nct6686.conf
 put $P 0644 system/etc/systemd/system/skillfish-wol.service          etc/systemd/system/skillfish-wol.service
 put $P 0755 system/usr/local/bin/skillfish-wol-arm                    usr/local/bin/skillfish-wol-arm
@@ -917,9 +929,21 @@ for u in skillfish-sshd-keygen.service skillfish-live-no-lock.service \
          skillfish-core-unlock.service skillfish-gpu-freq.service \
          skillfish-wol.service skillfish-cpu-governor.service \
          skillfish-firstboot-snapshots.service skillfish-no-sleep.service \
-         skillfish-apt-lists.service; do
+         skillfish-apt-lists.service skillfish-heartbeat.service \
+         skillfish-panic.service; do
   systemctl enable "$u" >/dev/null 2>&1 || true
 done
+# amdgpu reads its options from the initramfs too, so the gpu_recovery=-1 of
+# zz-skillfish-gpu-recovery.conf only counts at boot once the initramfs has it.
+# Rebuilt only where another file asks for gpu_recovery=0, so that an ordinary
+# upgrade does not pay for it; inside dpkg, update-initramfs just activates the
+# initramfs-tools trigger and the rebuild happens once, at the end.
+if grep -lsE '^[[:space:]]*options[[:space:]]+amdgpu[[:space:]].*gpu_recovery=0([[:space:]]|$)' \
+     /etc/modprobe.d/*.conf /usr/lib/modprobe.d/*.conf 2>/dev/null \
+     | grep -qv '/zz-skillfish-gpu-recovery.conf$' \
+   && command -v update-initramfs >/dev/null 2>&1; then
+  update-initramfs -u || true
+fi
 # The 26.06 ISOs left live-build's "no Recommends" in the installed system
 # (/etc/apt/apt.conf.d/00recommends): every apt install made there skipped the
 # Recommends, which is how alsa-ucm-conf went missing. Moved away only when it is
@@ -974,6 +998,10 @@ if [ -d /run/systemd/system ]; then
   systemctl enable skillfish-live-polkit.service || true
   [ -f /etc/ssh/ssh_host_ed25519_key ] || ssh-keygen -A || true
   systemctl enable --now skillfish-freeze-check.service || true
+  # Now, not at the next reboot: the hang they catch does not wait. Both units
+  # carry the BC-250 condition, so elsewhere starting them does nothing.
+  systemctl start skillfish-panic.service || true
+  systemctl start skillfish-heartbeat.service || true
   # Now, not at the next boot: the board that is updating may be the one that
   # goes to sleep in fifteen minutes and never comes back.
   /usr/local/bin/skillfish-no-sleep || true
@@ -2018,6 +2046,11 @@ check skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-snapshot-menu 'GRU
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-freeze-check.sh unclean-shutdown
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-no-sleep 'AllowSuspend=no'
 check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-no-sleep.service 'WantedBy=sysinit.target'
+check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-heartbeat.service 'FailureAction=reboot-immediate'
+check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-heartbeat.service 'product_name = "AMD BC-250"'
+check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-panic.service 'product_name = "AMD BC-250"'
+check skillfish-base_${VER}_all.deb          ./usr/local/lib/skillfish/panic.sysctl 'kernel.panic_on_oops = 1'
+check skillfish-base_${VER}_all.deb          ./etc/modprobe.d/zz-skillfish-gpu-recovery.conf 'options amdgpu gpu_recovery=-1'
 # Il rilevatore di blocchi decide guardando un marcatore che scrive LUI stesso
 # allo spegnimento. Le due righe qui sotto sono quelle che lo rendono possibile:
 # senza RemainAfterExit systemd non esegue mai ExecStop, il marcatore non viene

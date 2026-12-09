@@ -1,0 +1,56 @@
+#!/usr/bin/python3
+"""Storage heartbeat for the AMD BC-250, petting the systemd service watchdog.
+
+Why: a GPU hang on this board can stall the whole data fabric. On 08/12/2026
+the dev board froze twice that way: NVMe, Ethernet and the GPU were gone (no
+ping, journal stopped), but the CPU and PID 1 were alive and kept petting the
+SP5100 hardware watchdog, so the board never reset and needed the power button.
+
+Every 10 s this writes and fsyncs a tiny file on the root filesystem, then
+sends WATCHDOG=1. If the write hangs, the pings stop, systemd declares the
+service failed after WatchdogSec and FailureAction=reboot-immediate reboots
+the board. If even that reboot hangs, PID 1 is stuck in it, stops petting the
+hardware watchdog, and the SP5100 resets the board two minutes later.
+
+A write that fails with an error (disk full, read-only remount) still counts
+as alive: the storage answered. Only a hang matters. Everything is imported
+before the loop, so the loop itself never needs to read from disk.
+"""
+import os
+import socket
+import time
+
+BEAT = "/var/lib/skillfish-heartbeat/beat"
+INTERVAL = 10
+
+
+def notify(sock, addr, msg):
+    try:
+        sock.sendto(msg, addr)
+    except OSError:
+        # systemd not listening (run by hand): nothing to tell, keep beating
+        pass
+
+
+def main():
+    addr = os.environ.get("NOTIFY_SOCKET", "")
+    if addr.startswith("@"):
+        addr = "\0" + addr[1:]
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    notify(sock, addr, b"READY=1")
+    while True:
+        try:
+            fd = os.open(BEAT, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                os.write(fd, b"%d\n" % int(time.time()))
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        except OSError:
+            pass  # an error is an answer: the storage is still there
+        notify(sock, addr, b"WATCHDOG=1")
+        time.sleep(INTERVAL)
+
+
+if __name__ == "__main__":
+    main()
