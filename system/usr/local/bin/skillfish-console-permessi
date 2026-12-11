@@ -1,0 +1,33 @@
+#!/bin/sh
+# skillfish-console-permessi — i permessi che servono a Steam nella console.
+#
+# Un posto solo, chiamato da due momenti:
+#   - il postinst di skillfish-console (installazione e aggiornamenti);
+#   - skillfish-giochi-cartella al primo avvio. Serve perche' l'immagine viene
+#     ripulita da igienizza-immagine.sh, che toglie OGNI riga filesystems= dagli
+#     override: la cartella /opt/skillfish/steam-bin sparirebbe prima ancora
+#     che la macchina si accenda la prima volta.
+#
+# Cosa concede, e perche':
+#   - /opt/skillfish/steam-bin e il PATH che la contiene: li' c'e'
+#     steamos-session-select, che Steam esegue per "Torna al desktop".
+#   - org.freedesktop.Flatpak (bus di sessione): flatpak-spawn --host, con cui
+#     quello script agisce fuori dal sandbox.
+#   - org.freedesktop.login1 (bus di SISTEMA): Spegni / Riavvia / Sospendi.
+#     Con -steamos3 Steam chiude la propria interfaccia e poi esegue, dentro il
+#     sandbox, `dbus-send --system --dest=org.freedesktop.login1 ...
+#     Manager.PowerOff`. Senza permesso flatpak risponde ServiceUnknown, la
+#     macchina resta accesa e gamescope mostra uno schermo vuoto (col tasto
+#     destro: "Forward" e "Print...").
+#
+# `flatpak override` AGGIUNGE: non tocca le altre voci dell'override di Steam.
+set -u
+
+command -v flatpak >/dev/null 2>&1 || exit 0
+
+flatpak override --system \
+    --filesystem=/opt/skillfish/steam-bin:ro \
+    --talk-name=org.freedesktop.Flatpak \
+    --system-talk-name=org.freedesktop.login1 \
+    --env=PATH=/opt/skillfish/steam-bin:/app/bin:/app/utils/bin:/usr/bin \
+    com.valvesoftware.Steam

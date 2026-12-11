@@ -1352,17 +1352,19 @@ put $P 0644 system/usr/share/wayland-sessions/skillfish-gaming.desktop usr/share
 # proprio runtime e flatpak si rifiuta di montarci sopra il percorso dell'host.
 put $P 0755 system/usr/local/bin/steamos-session-select usr/local/bin/steamos-session-select
 put $P 0755 system/usr/local/bin/steamos-session-select opt/skillfish/steam-bin/steamos-session-select
+put $P 0755 system/usr/local/bin/skillfish-console-permessi usr/local/bin/skillfish-console-permessi
 ctrl $P "gamescope, flatpak" "SkillFishOS Console - SteamOS-style Big Picture session" \
   "A session that opens straight into a full-screen interface driven with a
 controller. Separate from the desktop session, chosen at login."
-# Steam deve poter trovare ed eseguire quel comando: la cartella, il PATH del
-# sandbox e il permesso di parlare col servizio Flatpak, che serve a
-# flatpak-spawn per agire sull'host.
+# Steam deve poter trovare ed eseguire quel comando, e poter spegnere la
+# macchina: i permessi stanno tutti in skillfish-console-permessi, che il
+# postinst chiama qui e skillfish-giochi-cartella di nuovo al primo avvio
+# (l'immagine perde le righe filesystems= quando viene ripulita).
 cat > "$OUT/$P/DEBIAN/postinst" <<'POSTCONS'
 #!/bin/sh
 set -e
 if command -v flatpak >/dev/null 2>&1; then
-  flatpak override --system com.valvesoftware.Steam       --filesystem=/opt/skillfish/steam-bin:ro       --talk-name=org.freedesktop.Flatpak       --env=PATH=/opt/skillfish/steam-bin:/app/bin:/app/utils/bin:/usr/bin 2>/dev/null || true
+  /usr/local/bin/skillfish-console-permessi 2>/dev/null || true
   # I lanciatori devono vedere /games appena installati. L'installatore crea
   # il sottovolume @games (compress=zstd:1, copy-on-write disattivato) ma i
   # flatpak vedono solo cio' che gli concediamo: senza questo, Steam non puo'
@@ -2213,6 +2215,22 @@ else
 fi
 check skillfish-console_${VER}_all.deb       ./opt/skillfish/steam-bin/steamos-session-select flatpak-spawn
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mode    /usr/games
+# Spegni / Riavvia / Sospendi dal menu di Steam nella console: Steam chiama
+# logind dal sandbox, e senza il permesso resta uno schermo vuoto a macchina
+# accesa. I permessi della console stanno in skillfish-console-permessi, che
+# deve girare sia dal postinst sia al primo avvio (la pulizia dell'immagine
+# toglie le righe filesystems=).
+check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-permessi 'system-talk-name=org.freedesktop.login1'
+check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-permessi '/opt/skillfish/steam-bin:ro'
+if dpkg-deb -I "$OUT/out/skillfish-console_${VER}_all.deb" postinst 2>/dev/null | grep -q 'skillfish-console-permessi'; then
+  echo "OK  skillfish-console: il postinst applica i permessi della console"
+else
+  echo "FAIL skillfish-console: il postinst non chiama skillfish-console-permessi" >&2; exit 1
+fi
+check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-giochi-cartella 'skillfish-console-permessi'
+# e che il primo avvio AGGIUNGA agli override invece di riscriverli: riscritti,
+# cancellavano i permessi messi dagli altri pacchetti.
+notcheck skillfish-dashboard_${VER}_all.deb  ./usr/local/bin/skillfish-giochi-cartella '> "/var/lib/flatpak/overrides'
 check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-dashboardd     "SkillFish Remote"
 # Il motore AI non deve piu' puntare a /root: nell'immagine non esiste, e il
 # risultato era che su un'installazione fresca non partiva per nessuno.
