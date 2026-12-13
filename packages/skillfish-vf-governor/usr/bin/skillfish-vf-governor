@@ -896,6 +896,7 @@ class Governor:
         self.fence_quota = 0.0
         self.fence_ritmo = 0.0
         self.fermare = False
+        self.ricaricare = False  # set by SIGHUP, acted on between two ticks
         self.prossimo_lento = 0.0
         self.ultima_discesa = 0.0    # when the ceiling last had to give ground
         self.storia_watt = collections.deque()   # (time, W) behind the recovery
@@ -991,8 +992,25 @@ class Governor:
             veloce = lento = self.grafica.valore
         return max(veloce, self.fence_quota), max(lento, self.fence_quota)
 
+    def fondo_curva(self):
+        """The bottom of the curve: the lowest point we know a rail for."""
+        return self.c["curva"][0][0]
+
+    def pavimento(self):
+        """freq_min, unless heat has pushed the ceiling below it.
+
+        ⚠️ freq_min USED TO BE A HARD FLOOR, under the ceiling as well. On
+        13/12/2026 bc250-dev ran stable-diffusion.cpp for an hour with freq_min at
+        1850 (the AI cluster floor set by qwen-cluster-clock): the ceiling walked
+        down on heat and stopped at 1850, the board sat at 98-99 degrees with peaks
+        of 225 W while the emergency watchdog parked the GPU again and again, and
+        in the end it hung. freq_min is a performance wish; the thermal ceiling is
+        protection, and protection wins. So the floor never sits above the ceiling.
+        """
+        return min(self.c["freq_min"], self.tetto)
+
     def applica(self, mhz):
-        mhz = max(self.c["freq_min"], min(self.c["freq_max"], int(mhz)))
+        mhz = max(self.pavimento(), min(self.c["freq_max"], int(mhz)))
         if mhz == self.applicata:
             return
         # ⚠️ THE FIRST CHANGE HAS NO "FROM", and it used to be called an ascent by
@@ -1118,7 +1136,13 @@ class Governor:
         clock on a high rail wastes watts, a high clock on a low rail hangs the
         board, and this code runs when nobody is left to pick up the pieces.
         """
-        riposo = self.c["freq_min"]
+        # ⚠️ THE BOTTOM OF THE CURVE, NOT freq_min. Everything above is about 350
+        # MHz on 700 mV, and parking used freq_min only because the two were
+        # always the same number. With the AI cluster floor they are not: on
+        # 13/12/2026 bc250-dev hung at 47 degrees right after "PARCHEGGIO
+        # (governor): vado a 1850 MHz 925 mV", the park of a plain restart --
+        # and a board parked at 1850 is left there with nobody governing it.
+        riposo = self.fondo_curva()
         mv = mv_per(self.c["curva"], riposo)
         # ⚠️ Written BEFORE the SMU is touched, and fsynced. If the park itself is
         # what hangs the board, a line written afterwards is a line nobody reads.
@@ -1213,6 +1237,12 @@ class Governor:
         while ora - self.storia_watt[0][0] > c["attesa_rientro"]:
             self.storia_watt.popleft()
 
+        # ⚠️ Heat and the breaking limits may take the ceiling BELOW freq_min,
+        # down to the bottom of the curve: see pavimento() for the hang of
+        # 13/12/2026 that this prevents. Plain watt_max does not: above it the
+        # board is not in danger, and a floor asked for on purpose (the AI
+        # cluster) should not be given up for a few watts. If heat has already
+        # taken the ceiling below the floor, watts do not lift it back up either.
         motivo = ""
         if t >= c["gradi_rottura"] or w >= c["watt_rottura"]:
             self.tetto -= c["passo_tetto_urgente"]
@@ -1223,7 +1253,8 @@ class Governor:
             self.ultima_discesa = ora
             motivo = f"caldo {t}C"
         elif w >= c["watt_max"]:
-            self.tetto -= c["passo_tetto_giu"]
+            self.tetto = max(min(self.tetto, c["freq_min"]),
+                             self.tetto - c["passo_tetto_giu"])
             self.ultima_discesa = ora
             motivo = f"watt {w}"
         elif (self.tetto < c["freq_max"]
@@ -1232,7 +1263,7 @@ class Governor:
             if t <= c["gradi_ok"] and medi <= c["watt_ok"]:
                 self.tetto += c["passo_tetto_su"]
                 motivo = f"rientro {medi:.0f}W"
-        self.tetto = max(c["freq_min"], min(c["freq_max"], self.tetto))
+        self.tetto = max(self.fondo_curva(), min(c["freq_max"], self.tetto))
         return motivo
 
     def giro(self):
@@ -1302,7 +1333,7 @@ class Governor:
                 # conferme il governor parcheggia a 350 in mezzo al gioco
                 self.giu_di_fila += 1
                 if self.giu_di_fila >= c.get("conferme_giu", 3):
-                    self.freq = c["freq_min"]
+                    self.freq = self.pavimento()
                     self.giu_di_fila = 0
                     motivo = f"fondo ({lento:.0f}%)"
                 else:
@@ -1310,7 +1341,7 @@ class Governor:
             elif lento <= c["carico_passo_giu"] and lento_ora:
                 self.giu_di_fila += 1
                 if self.giu_di_fila >= c.get("conferme_giu", 3):
-                    self.freq = max(c["freq_min"], self.freq - c["gradino"])
+                    self.freq = max(self.pavimento(), self.freq - c["gradino"])
                     self.giu_di_fila = 0
                     motivo = f"-1 ({lento:.0f}%)"
                 else:
@@ -1335,14 +1366,14 @@ class Governor:
 
         # The ceiling always wins: this is how a thermal event reaches the clock,
         # one 50 MHz step at a time instead of one 300 MHz drop.
-        self.freq = max(c["freq_min"], min(self.freq, self.tetto))
+        self.freq = max(self.pavimento(), min(self.freq, self.tetto))
 
         # --- il clock e' davvero dove lo abbiamo messo? ---------------------
         # ⚠️ Il governor puo' credere di aver applicato 2100 mentre il chip sta
         # a 350: successo l'08/09 con il governor inchiodato, e per 109 secondi
         # su 150 di banco. Senza questo controllo non se ne accorge nessuno,
         # perche' MSG_GET_FREQ ripete la richiesta invece di misurare.
-        if self.applicata and self.applicata > c["freq_min"]:
+        if self.applicata and self.applicata > self.pavimento():
             vera = frequenza_vera()
             if vera is not None and vera < self.applicata * 0.8:
                 self.crollato_da += 1
@@ -1399,8 +1430,62 @@ class Governor:
                   f"  rtop {self.grafica.valore:>3.0f}%   {motivo} {motivo_tetto}",
                   flush=True)
 
-    def corri(self):
+    def ricarica(self, percorso):
+        """Re-read the configuration on SIGHUP, without letting go of the clock.
+
+        ⚠️ WHY THIS EXISTS. Changing freq_min used to mean `systemctl restart`,
+        and a restart is a release, a park and a fresh start: three V/F
+        transitions for a number that only moves a floor. On 13/12/2026
+        bc250-dev hung at 47 degrees in exactly that sequence ("segnale 15
+        ricevuto", then "PARCHEGGIO (governor): vado a 1850 MHz 925 mV", then
+        nothing). Here the floor, the ceiling and every tunable change between
+        two ticks; the clock moves only if the next tick decides it must, like
+        any other tick.
+
+        The curve is NOT reloaded. A new curve can ask for more millivolts at
+        the point we are sitting on, and the rail would stay low until the next
+        transition: a curve change still goes through a restart (the Control
+        Center's trial does that, with the good curve kept on disk). A file
+        that cannot be read or does not hold together leaves everything as it
+        was.
+        """
+        try:
+            with open(percorso) as f:
+                nuova = dict(PREDEFINITA)
+                nuova.update(json.load(f))
+            fmin, fmax = int(nuova["freq_min"]), int(nuova["freq_max"])
+        except (OSError, ValueError, TypeError, KeyError) as e:
+            self.traccia.riga(f"ricarica rifiutata, configurazione illeggibile: {e}")
+            return
+        if [list(p) for p in nuova["curva"]] != [list(p) for p in self.c["curva"]]:
+            self.traccia.riga("ricarica: la curva e' cambiata, ma una curva nuova "
+                              "vuole un riavvio: tengo quella in uso")
+        nuova["curva"] = self.c["curva"]
+        fondo, cima = self.c["curva"][0][0], self.c["curva"][-1][0]
+        if not (fondo <= fmin <= fmax <= cima):
+            self.traccia.riga(f"ricarica rifiutata: pavimento {fmin} e tetto {fmax} "
+                              f"devono stare fra {fondo} e {cima} MHz, in ordine")
+            return
+        prima_min, prima_max = self.c["freq_min"], self.c["freq_max"]
+        # A ceiling that heat had lowered stays where it is, capped by the new
+        # freq_max; an unthrottled one follows freq_max, up or down.
+        if self.tetto >= prima_max:
+            self.tetto = fmax
+        else:
+            self.tetto = min(self.tetto, fmax)
+        nuova["freq_min"], nuova["freq_max"] = fmin, fmax
+        self.c = nuova
+        self.traccia.riga(f"ricarica: pavimento {prima_min} -> {fmin}, "
+                          f"freq_max {prima_max} -> {fmax}, tetto {self.tetto}")
+        if self.parlante:
+            print(f"  configurazione ricaricata: pavimento {fmin}, freq_max {fmax}",
+                  flush=True)
+
+    def corri(self, percorso=CONF_PREDEFINITA):
         while not self.fermare:
+            if self.ricaricare:
+                self.ricaricare = False
+                self.ricarica(percorso)
             self.giro()
             time.sleep(self.c["intervallo"])
 
@@ -1440,6 +1525,13 @@ def main():
     signal.signal(signal.SIGTERM, basta)
     signal.signal(signal.SIGINT, basta)
 
+    # `systemctl reload skillfish-vf-governor`: see Governor.ricarica. The
+    # handler only raises a flag; the work is done by the loop, between ticks,
+    # never in the middle of a transition.
+    def ricarica(*_):
+        g.ricaricare = True
+    signal.signal(signal.SIGHUP, ricarica)
+
     # ⚠️ daemon, and cancelled on the way out. A plain threading.Timer is not a
     # daemon thread, so the process stays alive until it fires even after the
     # loop has stopped and the clock has been released: on SIGTERM the board was
@@ -1451,7 +1543,7 @@ def main():
         orologio.start()
 
     try:
-        g.corri()
+        g.corri(a.config)
     except BaseException as e:
         g.traccia.riga(f"ECCEZIONE {type(e).__name__}: {e}")
         raise

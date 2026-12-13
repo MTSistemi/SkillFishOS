@@ -1,0 +1,42 @@
+#!/bin/bash
+# qwen-clock-auto -- the Qwen cluster GPU floor ONLY while the cluster works (05/10/2026).
+#
+# WHY: the 1850 MHz floor (qwen-cluster-clock on) is needed during RPC inference,
+# or the governor drops to about 630 MHz and generation collapses; kept on 24/7
+# it makes an idle board draw about 75 W instead of 59. The activity signal is
+# the traffic on the RPC connections (port 50052), the same on both boards: 1-5
+# MB/s while reading and generating, 0 at rest. Runs on every cluster board
+# (qwen-clock-auto.service).
+#
+# Every change goes through qwen-cluster-clock, which since 13/12/2026 moves the
+# floor with a governor reload instead of a restart: this loop toggles it often,
+# and each restart used to be a release, a park and a fresh start of the clock.
+#
+# This is a lab tool for the AI cluster boards. It is not in any package.
+THRESHOLD_KB=100     # above this much traffic per second the cluster is working
+OFF_AFTER=90         # seconds without traffic before the floor is removed
+CONF=/etc/skillfish-vf-governor.json
+
+total() { ss -tinH '( sport = :50052 or dport = :50052 )' | grep -oE 'bytes_(acked|received):[0-9]+' | awk -F: '{s+=$2} END {print s+0}'; }
+floor() { python3 -c "import json; print(json.load(open('$CONF')).get('freq_min', 0))" 2>/dev/null || echo 0; }
+
+[ "$(floor)" -ge 1850 ] && on=1 || on=0
+echo "start: floor $([ $on -eq 1 ] && echo ON || echo OFF) (freq_min=$(floor))"
+idle=0
+a=$(total)
+while true; do
+  sleep 1
+  b=$(total); d=$(( (b - a) / 1024 )); a=$b
+  [ $d -lt 0 ] && d=0          # RPC connection closed/reopened: the counters restart from zero
+  if [ $d -ge $THRESHOLD_KB ]; then
+    idle=0
+    if [ $on -eq 0 ]; then
+      /usr/local/sbin/qwen-cluster-clock on >/dev/null && on=1 && echo "working (${d} KB/s): floor ON"
+    fi
+  else
+    idle=$((idle + 1))
+    if [ $on -eq 1 ] && [ $idle -ge $OFF_AFTER ]; then
+      /usr/local/sbin/qwen-cluster-clock off >/dev/null && on=0 && echo "idle for ${OFF_AFTER} s: floor OFF"
+    fi
+  fi
+done
