@@ -49,6 +49,10 @@ Configuration
 
     curva        MHz -> mV, the measured floor plus margin. Clamped to 1129.
     freq_max     the ceiling the governor starts from and returns to
+    freq_min     the lowest clock asked for under load. A wish, not a guarantee:
+                 above gradi_max (and at the breaking limits) the ceiling may go
+                 below it, down to the bottom of the curve. Plain watt_max does
+                 not cross it.
     gradi_max    degrees above which the ceiling steps down
     watt_max     our own package-power limit; the firmware's is bypassed
     watt_ok      average watts below which the ceiling may climb back
@@ -63,6 +67,20 @@ Running it
 Shipped disabled, on purpose.
 
     systemctl start skillfish-vf-governor
+
+To change freq_min, freq_max or a tunable while it runs:
+
+    systemctl reload skillfish-vf-governor
+
+The file is re-read between two ticks and the clock is not let go. A restart is
+a release, a park and a new start, three V/F transitions for a number; on
+13/12/2026 bc250-dev hung in that sequence while the AI cluster script changed
+the floor. The reload keeps the curve in use: a new curve needs a restart, so a
+higher-voltage curve never meets a rail still set for the old one. A file that
+cannot be read, or a floor above the ceiling, is refused and named in the trail.
+
+Parking, on the way out, goes to the bottom of the curve (350 MHz on 700 mV, the
+point measured safe to be left on), not to freq_min.
 
 The stock governor is stopped while this runs and started again when it stops,
 including when it crashes. The watchdog is a separate process for the same

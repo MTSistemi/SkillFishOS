@@ -35,6 +35,11 @@ Type=simple
 # Idempotent, so the restarts cost a couple of systemctl calls and nothing else.
 ExecStartPre=/usr/lib/skillfish-vf-governor/stock-governor claim
 ExecStart=/usr/bin/skillfish-vf-governor
+# `systemctl reload` re-reads freq_min, freq_max and the tunables between two
+# ticks, without letting go of the clock: no release, no park, no new start.
+# Changing the floor by restart hung bc250-dev on 13/12/2026. A new curve
+# still needs a restart: the reload keeps the curve in use.
+ExecReload=/bin/kill -HUP $MAINPID
 # ...and gives it back, but ONLY if our governor has actually been turned off.
 # On a plain stop, and on the stops systemd does between a failure and a restart,
 # our unit is still enabled and the stock governor stays out of the way.

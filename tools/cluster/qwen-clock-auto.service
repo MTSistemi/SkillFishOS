@@ -1,0 +1,12 @@
+[Unit]
+Description=Qwen cluster GPU floor only during inference (saves power at rest)
+After=qwen-ai-mode.service skillfish-vf-governor.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/qwen-clock-auto
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -639,6 +639,8 @@ put $P 0755 system/usr/local/bin/skillfish-hud-gpu usr/local/bin/skillfish-hud-g
 # la finestra per accenderla e il Remote Manager per SPEGNERLA. Il secondo e'
 # quello che conta: con il desktop fermo il Control Center non esiste piu'.
 put $P 0755 system/usr/local/bin/skillfish-ai-mode usr/local/bin/skillfish-ai-mode
+# The AI mode marker is removed at boot: after a reboot it is always stale.
+put $P 0644 system/usr/lib/tmpfiles.d/skillfish-ai-mode.conf usr/lib/tmpfiles.d/skillfish-ai-mode.conf
 # Lo schermo della modalita' AI: il disegno, lo script e l'unita' che lo
 # tiene sulla tty1. ⚠️ L'unita' NON si abilita: parte solo quando
 # skillfish-ai-mode la chiama, e ha una ConditionPathExists che la ferma se
