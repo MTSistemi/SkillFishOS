@@ -1,0 +1,67 @@
+From: ebowwa <ec.arbee1@gmail.com>
+Date: Tue, 15 Dec 2026 23:58:00 +0000
+Subject: [PATCH] drm/amd/pm: BC-250 - guard the ForceGfxFreq path
+
+SMU_MSG_ForceGfxFreq does not return on PMFW 88.6.0 and wedges the whole APU
+(the SMU owns SoC power). After the Ariel clock patch, both the
+amdgpu_force_sclk debugfs write (PP_SCLK min == max) and the HIGH/LOW forced
+performance levels reach it.
+
+Return -EOPNOTSUPP from the ForceGfxFreq calls unless
+amdgpu.bc250_allow_force_sclk=1. UnForceGfxFreq remains available, so the
+normal DPM range/auto path is not changed.
+
+An earlier form of this guard was tested on a BC-250 (PMFW 88.6.0) with a
+7.3.4-skillfishos-b build: writing 2100 or 2500 to amdgpu_force_sclk wedged
+the board. This corrected form only moves the check off the UnForceGfxFreq
+path and has not been re-built on hardware yet.
+---
+
+diff --git a/drivers/gpu/drm/amd/pm/swsmu/smu11/cyan_skillfish_ppt.c b/drivers/gpu/drm/amd/pm/swsmu/smu11/cyan_skillfish_ppt.c
+index 3f92472..3dbd1a3 100644
+--- a/drivers/gpu/drm/amd/pm/swsmu/smu11/cyan_skillfish_ppt.c
++++ b/drivers/gpu/drm/amd/pm/swsmu/smu11/cyan_skillfish_ppt.c
+@@ -956,6 +956,17 @@ cyan_skillfish_get_enabled_mask(struct smu_context *smu,
+  * Frequencies in MHz, must lie within [CYAN_SKILLFISH_SCLK_MIN,
+  * CYAN_SKILLFISH_SCLK_MAX].
+  */
++
++/*
++ * BC-250: SMU_MSG_ForceGfxFreq does not return on PMFW 88.6.0 and wedges the
++ * whole APU (the SMU owns SoC power). Guard the direct ForceGfxFreq calls;
++ * the UnForceGfxFreq path is safe and remains available.
++ */
++static bool bc250_allow_force_sclk;
++module_param(bc250_allow_force_sclk, bool, 0444);
++MODULE_PARM_DESC(bc250_allow_force_sclk,
++	"BC-250: allow SMU_MSG_ForceGfxFreq (can wedge the APU); default off");
++
+ static int cyan_skillfish_set_soft_freq_limited_range(struct smu_context *smu,
+ 						      enum smu_clk_type clk_type,
+ 						      uint32_t min,
+@@ -971,6 +982,9 @@ static int cyan_skillfish_set_soft_freq_limited_range(struct smu_context *smu,
+ 	if (min < CYAN_SKILLFISH_SCLK_MIN || min > CYAN_SKILLFISH_SCLK_MAX)
+ 		return -EINVAL;
+ 
++	if (!bc250_allow_force_sclk)
++		return -EOPNOTSUPP;
++
+ 	return smu_cmn_send_smc_msg_with_param(smu, SMU_MSG_ForceGfxFreq,
+ 					       min, NULL);
+ }
+@@ -994,11 +1008,15 @@ static int cyan_skillfish_set_performance_level(struct smu_context *smu,
+ 	switch (level) {
+ 	case AMD_DPM_FORCED_LEVEL_HIGH:
+ 	case AMD_DPM_FORCED_LEVEL_PROFILE_PEAK:
++		if (!bc250_allow_force_sclk)
++			return -EOPNOTSUPP;
+ 		ret = smu_cmn_send_smc_msg_with_param(smu, SMU_MSG_ForceGfxFreq,
+ 						      CYAN_SKILLFISH_SCLK_MAX, NULL);
+ 		break;
+ 	case AMD_DPM_FORCED_LEVEL_LOW:
+ 	case AMD_DPM_FORCED_LEVEL_PROFILE_MIN_SCLK:
++		if (!bc250_allow_force_sclk)
++			return -EOPNOTSUPP;
+ 		ret = smu_cmn_send_smc_msg_with_param(smu, SMU_MSG_ForceGfxFreq,
+ 						      CYAN_SKILLFISH_SCLK_MIN, NULL);
+ 		break;
