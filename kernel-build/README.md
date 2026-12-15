@@ -32,7 +32,7 @@ Build host: AMD BC-250 (Debian). Tool: https://github.com/Frogging-Family/linux-
 `userpatches/` is not the only set in here, and picking the wrong one gives a
 kernel that boots and is not the one we ship. What each directory is:
 
-- **`userpatches-350/` — the current recipe.** 50 patches; this is what builds
+- **`userpatches-350/` — the current recipe.** 51 patches; this is what builds
   `7.3.8-skillfishos`. (It built the 7.2 series before; 7.3.4 needed 0207/0208
   rewritten and 0212 added; 7.3.7 needed 0131 rebased and gained 0133; 7.3.8 takes the same series unchanged.) The numbering says where
   each patch comes from:
@@ -53,6 +53,9 @@ kernel that boots and is not the one we ship. What each directory is:
   - `0300` — gpu_busy_percent for gfx1013, see below.
   - `0310-0313` — our ccp/PSP fixes and the display HPD fix (0313 is upstream
     from 7.4: drop it there).
+  - `0320` — guard the BC-250 `ForceGfxFreq` path behind
+    `amdgpu.bc250_allow_force_sclk=1`; forcing HIGH/LOW or writing
+    `amdgpu_force_sclk` on PMFW 88.6.0 otherwise wedges the APU.
 - **`userpatches/`** — the legacy 16-patch set that built the published 7.2.0
   and 7.2.2 kernels. Kept because it documents what users currently get from
   the APT archive.
@@ -109,7 +112,7 @@ stops itself two seconds after the last read.
 
 ### The x64 twin
 
-The same 50 patches build `-skillfishos-x64` for machines that are not a
+The same 51 patches build `-skillfishos-x64` for machines that are not a
 BC-250: the BC-250 patches are inert elsewhere because they hook that device.
 What changes is `_processor_opt="x86-64"`, the localversion, and
 `config-fragments/skillfish-generic-cpu.myfrag`, which **must** be in place or
