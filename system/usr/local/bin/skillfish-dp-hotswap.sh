@@ -30,6 +30,11 @@ last=$(edid_hash)
 
 # RUNTIME: poll SILENZIOSO dell'EDID; trigger + riapri HUD solo al cambio verso un monitor presente
 while true; do
+  # Schermo acceso DOPO la scheda (TV spenta all'avvio): senza l'interrupt HPD
+  # il kernel non guarda piu' e l'EDID resta vuoto, quindi glielo chiediamo
+  # finche' non c'e' niente di collegato. A schermo davvero spento il driver
+  # legge il pin HPD, non trova nulla e si ferma li': nessun blink, nessun evento.
+  [ "$(cat /sys/class/drm/card0-DP-1/status 2>/dev/null)" = connected ] || do_trig
   cur=$(edid_hash)
   if [ "$cur" != "$last" ]; then
     if [ "$(edid_size)" -gt 0 ]; then
