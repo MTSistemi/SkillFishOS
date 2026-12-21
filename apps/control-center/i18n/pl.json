@@ -436,6 +436,8 @@
  "The clock the governor is forcing this instant and the ceiling it has set itself: under load the clock jumps to the ceiling in one step, and the ceiling drifts down when the board gets hot or draws too many watts.": "Zegar, który governor wymusza w tej chwili, i sufit, który sobie wyznaczył: pod obciążeniem zegar skacze do sufitu w jednym kroku, a sufit powoli opada, gdy płyta się grzeje lub pobiera za dużo watów.",
  "The clock under load. Above 3500 with eight cores heat is in charge.": "Zegar pod obciążeniem. Powyżej 3500 z ośmioma rdzeniami rządzi ciepło.",
  "The compromise we suggest: climbs from 40 C, full at 85. In games you barely hear it.": "Kompromis, który polecamy: rośnie od 40 °C, pełne obroty przy 85. W grach ledwo go słychać.",
+ "Start the service": "Uruchom usługę",
+ "The fan service is off: without it there are no sensors to read.": "Usługa wentylatora jest wyłączona: bez niej nie ma czujników do odczytu.",
  "The controller is not running: press Apply to start it.": "Kontroler nie działa: naciśnij Zastosuj, żeby go uruchomić.",
  "the curve": "krzywa",
  "The curve is read against ONE temperature; pick more than one and the hottest wins. Only sensors the machine actually reads are listed: the ones the chip declares but never updates are hidden on purpose.": "Krzywą czyta się względem JEDNEJ temperatury; wybierz więcej niż jedną, a wygra najcieplejsza. Na liście są tylko czujniki, które maszyna naprawdę odczytuje: te, które układ deklaruje, ale nigdy nie aktualizuje, są celowo ukryte.",

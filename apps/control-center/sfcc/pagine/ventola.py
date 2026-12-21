@@ -102,6 +102,15 @@ class Pagina(PaginaBase):
         self.et_motivo = QLabel("")
         self.et_motivo.setObjectName("quieto")
         testa.addWidget(self.et_motivo)
+        # Issue #156. Everything on this page comes from skillfish-fand, the
+        # list of sources included. With the service off the page used to say
+        # "press Apply to start it", and Apply refuses without a source: no way
+        # out from the window. Starting the service moves no fan by itself: until
+        # a curve is applied it only reads and publishes the sensors.
+        self.b_servizio = QPushButton(L("Accendi il servizio", "Start the service"))
+        self.b_servizio.clicked.connect(self._accendi_servizio)
+        self.b_servizio.hide()
+        testa.addWidget(self.b_servizio)
         testa.addSpacing(12)
         testa.addWidget(QLabel(L("Aggiornamento", "Refresh")))
         self.intervallo = QComboBox()
@@ -370,12 +379,23 @@ class Pagina(PaginaBase):
         return "personalizzata"
 
     # ---- readings ---------------------------------------------------------------
+    def _accendi_servizio(self):
+        self.b_servizio.setEnabled(False)
+        # insisti: a click, so a prompt cancelled earlier must not answer for it (#109)
+        r = self.demone.cmd(cmd="servizio", insisti=True, azione="enable --now",
+                            unit="skillfish-fand.service")
+        self.b_servizio.setEnabled(True)
+        if not r.get("ok"):
+            QMessageBox.critical(self, L("Ventola", "Fan"), r.get("err") or L("non riuscito", "failed"))
+        # the next tick of the timer finds the published sensors
+
     def aggiorna(self):
         self.stato = leggi_json(VENTOLA_STATO, {})
         s = self.stato
+        self.b_servizio.setVisible(not s)
         if not s:
-            self.et_motivo.setText(L("Il controllo non sta girando: premi Applica per accenderlo.",
-                                     "The controller is not running: press Apply to start it."))
+            self.et_motivo.setText(L("Il servizio della ventola e' spento: senza, i sensori non si leggono.",
+                                     "The fan service is off: without it there are no sensors to read."))
             return
         t = s.get("temperatura")
         motivo = s.get("motivo") or ""
