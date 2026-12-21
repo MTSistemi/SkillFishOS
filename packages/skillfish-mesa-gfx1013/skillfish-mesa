@@ -59,7 +59,7 @@ carry. Without it the loader drops our ICD IN SILENCE and the game runs on the
 stock driver: it looks as if our work were worth nothing.
 
 ⚠️ AND LD_LIBRARY_PATH POINTS AT DIPENDENZE, NEVER AT LIBS. DIPENDENZE holds
-only the copy of libdisplay-info. Until 26.12.2 the variable pointed at LIBS,
+only the copy of libdisplay-info. Until 26.12.1 the variable pointed at LIBS,
 which also holds our libgbm, libEGL_mesa and libGLX_mesa. Steam re-execs into
 its SteamRT container, and pressure-vessel then imported libgbm and libEGL_mesa
 from LIBS (found on LD_LIBRARY_PATH) but dri_gbm.so and the DRI drivers from
@@ -272,13 +272,14 @@ def accendi(app, dove=None):
 
 
 def migra_utenti():
-    """Users' overrides written before 26.12.2 still say LD_LIBRARY_PATH=LIBS,
+    """Users' overrides written by 26.12.1 or older still say LD_LIBRARY_PATH=LIBS,
     and a user override wins over the system one: as root, bring those along.
-    Only files that already carry our old value are touched."""
+    Only files that already carry our old value are touched. Symlinks are not
+    followed: this is root writing inside a directory the user controls."""
     for dove in cartelle_utenti():
         for a in APP:
             f = os.path.join(dove, a)
-            if os.path.exists(f) and \
+            if os.path.isfile(f) and not os.path.islink(f) and \
                     leggi(f).get("Environment", "LD_LIBRARY_PATH", fallback="") == LIBS:
                 accendi(a, dove)
 

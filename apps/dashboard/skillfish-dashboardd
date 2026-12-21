@@ -1140,6 +1140,11 @@ CC_MESA_ICD = "/opt/skillfish-gfx1013/share/vulkan/icd.d/radeon_icd.x86_64.json"
 # runtime, never our Mesa directory (see "LD_LIBRARY_PATH POINTS AT DIPENDENZE"
 # in skillfish-mesa: two Mesas in SteamRT crashed Steam at login).
 CC_MESA_LIBS = "/opt/skillfish-gfx1013/flatpak-lib"
+# Where the Mesa package kept that copy before flatpak-lib existed. The two
+# packages are updated apart: with an older Mesa the new directory is missing,
+# RADV would not find libdisplay-info and the games would fall back to the
+# stock driver without a word.
+CC_MESA_LIBS_OLD = "/opt/skillfish-gfx1013/lib/x86_64-linux-gnu"
 CC_MESA_NOSTRE = ("VK_DRIVER_FILES", "LD_LIBRARY_PATH")
 CC_APP = {"steam": "com.valvesoftware.Steam", "heroic": "com.heroicgameslauncher.hgl"}
 CC_FSR4 = ("PROTON_USE_OPTISCALER", "PROTON_FSR4_UPGRADE")
@@ -1237,7 +1242,8 @@ def cc_mesa_set(app, on):
             voci.append("/opt/skillfish-gfx1013:ro")
         c.set("Context", "filesystems", ";".join(voci) + ";")
         c.set("Environment", "VK_DRIVER_FILES", CC_MESA_ICD)
-        c.set("Environment", "LD_LIBRARY_PATH", CC_MESA_LIBS)
+        c.set("Environment", "LD_LIBRARY_PATH",
+              CC_MESA_LIBS if os.path.isdir(CC_MESA_LIBS) else CC_MESA_LIBS_OLD)
     else:
         for n in CC_MESA_NOSTRE:
             if c.has_option("Environment", n):

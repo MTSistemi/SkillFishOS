@@ -184,6 +184,8 @@ if [ "$1" = "remove" ] || [ "$1" = "deconfigure" ]; then
     /usr/bin/skillfish-mesa off >/dev/null 2>&1 || true
     deb-systemd-invoke stop skillfish-mesa.service >/dev/null 2>&1 || true
     deb-systemd-helper disable skillfish-mesa.service >/dev/null 2>&1 || true
+    # made by the postinst, so dpkg does not know about it
+    rm -rf /opt/skillfish-gfx1013/flatpak-lib
 fi
 exit 0
 PRE
