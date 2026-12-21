@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build the Mesa we ship: the WHOLE driver with our patches, not only RADV.
 #
-#     compila-mesa-pubblica.sh [versione] [versione-llvm]     esempio: 26.3.1 22
+#     compila-mesa-pubblica.sh [versione] [versione-llvm]     esempio: 26.3.2 22
 #
 # Why: until now we shipped one file, libvulkan_radeon.so, and the rest of the
 # machine kept Debian's Mesa. Two drivers on one board, and the desktop never
@@ -25,7 +25,7 @@
 # 32-bit process looking for libvulkan_radeon.so skips ours and keeps finding
 # Debian's i386 one. That is what lets 32-bit Proton games keep working.
 set -u
-VER="${1:-26.3.1}"
+VER="${1:-26.3.2}"
 # ⚠️ THE LLVM IS CHOSEN, NOT FOUND. meson takes whatever `llvm-config` answers,
 # and on the build VM that was LLVM 21 while Debian had moved its own Mesa to
 # 22 (21/09/2026). Our libraries then pinned libllvm21 on every board, an
