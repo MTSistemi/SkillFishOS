@@ -1,5 +1,6 @@
 """The installed system as a whole: packages, dpkg and apt, systemd units,
 AppStream cards and menu entries."""
+import glob
 import os
 import re
 
@@ -271,6 +272,31 @@ def t_gpu_recovery(ctx):
     return "gpu_recovery=%s" % v
 
 
+def t_flatpak_one_mesa(ctx):
+    """Steam and Heroic must not see our whole Mesa on LD_LIBRARY_PATH: inside
+    SteamRT our libgbm met the runtime's dri_gbm.so, and with two different
+    versions Steam crashed at login (issue #151). They get flatpak-lib, which
+    holds what RADV needs from outside the runtime and nothing of Mesa."""
+    libs = "/opt/skillfish-gfx1013/flatpak-lib"
+    if not os.path.exists("/opt/skillfish-gfx1013/lib/x86_64-linux-gnu/libvulkan_radeon.so"):
+        raise Skip("skillfish-mesa-gfx1013 is not installed here")
+    names = os.listdir(libs) if os.path.isdir(libs) else []
+    check(any(n.startswith("libdisplay-info.so.") for n in names),
+          "%s has no libdisplay-info: RADV would not load in the flatpaks" % libs)
+    extra = [n for n in names if not n.startswith("libdisplay-info.so.")]
+    check(not extra, "unexpected files in %s: %s" % (libs, ", ".join(extra)))
+    dirs = ["/var/lib/flatpak/overrides"] + glob.glob("/home/*/.local/share/flatpak/overrides")
+    bad = []
+    for d in dirs:
+        for app in ("com.valvesoftware.Steam", "com.heroicgameslauncher.hgl"):
+            f = os.path.join(d, app)
+            if os.path.isfile(f):
+                bad += [f for l in read_text(f).splitlines()
+                        if l.startswith("LD_LIBRARY_PATH=") and "/opt/skillfish-gfx1013/lib/" in l]
+    check(not bad, "our whole Mesa is on LD_LIBRARY_PATH in: " + ", ".join(bad))
+    return "flatpaks see only libdisplay-info"
+
+
 def t_kernel_package(ctx):
     """skillfishos-kernel is what apt upgrades to bring a newer kernel; a system
     with a kernel and without it never gets one (issue #103)."""
@@ -308,6 +334,7 @@ def run(ctx):
     ctx.run("snapper-boot waits for the first-boot snapshot setup", t_snapper_boot_order, ctx)
     ctx.run("hangs: disk heartbeat and panic reboot on the BC-250 only", t_hang_reboot, ctx)
     ctx.run("amdgpu: GPU recovery not switched off", t_gpu_recovery, ctx)
+    ctx.run("flatpaks: only one Mesa inside Steam and Heroic", t_flatpak_one_mesa, ctx)
     ctx.run("kernel: the package that brings new kernels is installed", t_kernel_package, ctx)
     ctx.run("AppStream cards valid", t_metainfo, ctx)
     ctx.run("menu entries point at real programs", t_desktop_entries, ctx)
