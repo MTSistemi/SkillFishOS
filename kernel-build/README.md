@@ -5,7 +5,7 @@ Build host: AMD BC-250 (Debian). Tool: https://github.com/Frogging-Family/linux-
 ## Steps
 1. git clone https://github.com/Frogging-Family/linux-tkg
 2. Copy `customization.cfg` over linux-tkg/customization.cfg
-3. Patch install.sh line ~176: `_kernel_flavor="tkg-${_kernel_localversion}"` -> `_kernel_flavor="${_kernel_localversion}"` (drops the `tkg-` prefix so uname = 7.0.10-skillfishos)
+3. In install.sh set `_localversion_tag=""` where it says `"tkg-"` (line ~191; older checkouts: drop `tkg-` from `_kernel_flavor`), so uname = 7.4-skillfishos
 4. Put userpatches/*.mypatch into linux-tkg/linux70-tkg-userpatches/
    - 0001-bc250-freq-unlock.mypatch  (SCLK 350-2230 MHz)
    - 0002-bc250-40cu-unlock.mypatch  (40 CU, opt-in amdgpu.bc250_cc_write_mode=3) - from duggasco/bc250-40cu-unlock
@@ -32,9 +32,10 @@ Build host: AMD BC-250 (Debian). Tool: https://github.com/Frogging-Family/linux-
 `userpatches/` is not the only set in here, and picking the wrong one gives a
 kernel that boots and is not the one we ship. What each directory is:
 
-- **`userpatches-350/` — the current recipe.** 50 patches; this is what builds
-  `7.3.8-skillfishos`. (It built the 7.2 series before; 7.3.4 needed 0207/0208
-  rewritten and 0212 added; 7.3.7 needed 0131 rebased and gained 0133; 7.3.8 takes the same series unchanged.) The numbering says where
+- **`userpatches-350/` — the current recipe.** 49 patches; this is what builds
+  `7.4-skillfishos`. (It built the 7.2 series before; 7.3.4 needed 0207/0208
+  rewritten and 0212 added; 7.3.7 needed 0131 rebased and gained 0133; 7.3.8 takes the same series unchanged; 7.4 needed 0113 and 0123 reworked and
+  0203 regenerated, dropped 0133 and 0313, which are upstream, and gained 0134.) The numbering says where
   each patch comes from:
   - `0100-0126` — Project Ariel (cachenetics): SMU/PMFW message enums, forced
     GFX clock and DPM levels, PMFW telemetry, the race-free GFXCLK query, the
@@ -44,15 +45,14 @@ kernel that boots and is not the one we ship. What each directory is:
     the Mesa half is worth +4.2% on Cyberpunk, the kernel half about +0.6% on
     Wukong. The +20.8% claimed upstream did not reproduce.
   - `0132` — the per-shader-array WGP mask, see below.
-  - `0133` — MastaG's 0039: two 7.4 display fixes (Cc stable) for the pink
-    screen and the `Unsupported screen format RA24` modeset failure when the
-    board boots headless and a monitor is plugged in later. Drop it once a
-    7.3.x stable release carries both.
+  - `0134` — after MastaG's 0033, rewritten on plain 7.4: a partial unmap clears
+    only the range that goes away. Upstream 8b899b15cb3f (7.4, 7.3.9) clears the
+    whole mapping and relies on the next CS to write the rest again; a KFD queue
+    never triggers one, and faults on memory that is still mapped.
   - `0200-0212` and `0299` — our own series, renumbered from `0001-0016` so it
     applies after Ariel's.
   - `0300` — gpu_busy_percent for gfx1013, see below.
-  - `0310-0313` — our ccp/PSP fixes and the display HPD fix (0313 is upstream
-    from 7.4: drop it there).
+  - `0310-0312` — our ccp/PSP fixes.
 - **`userpatches/`** — the legacy 16-patch set that built the published 7.2.0
   and 7.2.2 kernels. Kept because it documents what users currently get from
   the APT archive.
@@ -109,7 +109,7 @@ stops itself two seconds after the last read.
 
 ### The x64 twin
 
-The same 50 patches build `-skillfishos-x64` for machines that are not a
+The same 49 patches build `-skillfishos-x64` for machines that are not a
 BC-250: the BC-250 patches are inert elsewhere because they hook that device.
 What changes is `_processor_opt="x86-64"`, the localversion, and
 `config-fragments/skillfish-generic-cpu.myfrag`, which **must** be in place or
@@ -222,10 +222,22 @@ both without changes.
 
 ### Not in the recipe yet: MastaG's KytyPS5 patches
 
-MastaG 0032-0038 (GEM_VA deferred TLB flush, partial-unmap remainders, live
-VM flush) are written on a tree that already has the 7.4 amdgpu VM rework
-(`struct amdgpu_vm_update_ctx`, `amdgpu_vm_delayed_free`,
-`AMDGPU_VM_EXPLICIT_SYNC`), none of which 7.3.x has, and 0036 relies on their
-MMIO PASID flush (their 0006/0028) where we flush through the runlist (Ariel
-21/25). They wait for the 7.4 series, where only 0036/0038 need porting onto
-our flush path.
+MastaG 0030-0043 (deferred GEM_VA TLB flush, split huge PDEs, live VM flush,
+window map) sit on the `amdgpu_vm_update_ctx` series, which is their 0030/0031
+and **not** part of 7.4, as this file used to say. 0036/0038 also rely on their
+MMIO PASID flush (0006/0028) where we flush through the runlist (Ariel 21/25).
+Only the fix of 0033 is in, rewritten as our 0134. The rest is a second step,
+to be built and measured separately from the move to 7.4.
+
+### NVIDIA on 7.4
+
+Debian's 550.163.01 does not build on 7.4 (`drm_fb_helper.h` moved, the plane
+and CRTC `.reset` helpers are gone). A failed DKMS build fails the kernel's
+postinst, and apt stays stuck. `skillfishos-kernel` therefore ships
+`nvidia-dkms/`: a patch, and a `PRE_BUILD` hook in
+`/etc/dkms/nvidia-current-550.163.01.conf` (and the `-open` variant) that
+applies it to DKMS's copy of the sources, from 7.4 on and only when the driver
+still needs it. Remove it once Debian's driver builds on 7.4.
+
+Tried on a GTX 1050 Ti with the proprietary modules. The open modules take the
+same patch without changes, but were not built or run.

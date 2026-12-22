@@ -23,6 +23,10 @@ BC = ("bc250",)
 ANY = ("bc250", "x64")
 
 EXECUTABLES = {
+    # --- skillfishos-kernel ---------------------------------------------------
+    # DKMS runs it before building NVIDIA's driver; below 7.4 it must do nothing
+    "/usr/lib/skillfishos-kernel/nvidia-dkms-fix": ("run", "/usr/lib/skillfishos-kernel/nvidia-dkms-fix 7.3.8-skillfishos",
+        {"out": r"does not need it"}),
     # --- skillfish-base -------------------------------------------------------
     "/etc/kernel/postinst.d/00-skillfish-nct6687": ("manual", "kernel postinst hook: runs when a kernel is installed; covered by the kernel release check"),
     # upstream's overclock search stresses every core for minutes: only --help,
@@ -65,6 +69,9 @@ EXECUTABLES = {
     "/usr/local/bin/skillfish-wol-arm": ("unit", "skillfish-wol.service"),
     "/usr/local/bin/skillfish-no-sleep": ("unit", "skillfish-no-sleep.service"),
     "/usr/local/bin/skillfish-heartbeat": ("unit", "skillfish-heartbeat.service"),
+    # --dry-run never writes; the logic is in tests/test_steam_overlay_fix.py
+    "/usr/local/bin/skillfish-steam-overlay-fix": ("run", "/usr/local/bin/skillfish-steam-overlay-fix --dry-run",
+        {"out": r"^$|would point"}),
     # --- skillfish-boot -------------------------------------------------------
     "/usr/local/bin/skillfish-clean-cmdline": ("manual", "rewrites /etc/default/grub on non-BC-250 machines; runs from its package"),
     "/usr/local/bin/skillfish-sessione-x11": ("manual", "login session wrapper"),

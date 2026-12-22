@@ -23,11 +23,12 @@ By Gabriel Duarte Guerra (firmware finding); fallback added for arieltune.
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_sdma.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_sdma.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_sdma.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_sdma.c
-@@ -22,6 +22,7 @@
+@@ -22,7 +22,8 @@
   */
  
  #include <linux/firmware.h>
 +#include <linux/moduleparam.h>
+ #include <linux/stdarg.h>
  #include "amdgpu.h"
  #include "amdgpu_sdma.h"
  #include "amdgpu_ras.h"

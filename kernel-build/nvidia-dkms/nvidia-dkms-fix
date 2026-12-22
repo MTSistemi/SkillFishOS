@@ -1,0 +1,24 @@
+#!/bin/sh
+# Make Debian's NVIDIA 550 sources build on Linux 7.4 and later.
+#     nvidia-dkms-fix <kernel version>
+# DKMS runs it as PRE_BUILD, inside its own copy of the sources
+# (/var/lib/dkms/<module>/<version>/build). See /etc/dkms/nvidia-current-*.conf.
+#
+# It never fails the build by itself: when it has nothing to do, or the patch
+# does not fit, it says so in the DKMS log and leaves the sources alone.
+P=${NVIDIA_FIX_PATCH:-/usr/lib/skillfishos-kernel/nvidia-550-linux-7.4.patch}
+say() { echo "skillfishos nvidia fix: $*"; }
+
+[ -n "${1:-}" ] || { say "no kernel version given, nothing done"; exit 0; }
+if dpkg --compare-versions "${1%%-*}" lt 7.4; then
+    say "kernel $1 does not need it"; exit 0
+fi
+[ -f nvidia-drm/nvidia-drm-crtc.c ] || { say "not an NVIDIA source tree, nothing done"; exit 0; }
+if grep -q atomic_create_state nvidia-drm/nvidia-drm-crtc.c; then
+    say "this driver already supports $1"; exit 0
+fi
+if ! patch -p1 --dry-run --fuzz=0 -s < "$P" >/dev/null 2>&1; then
+    say "the patch does not fit this driver version, sources left as they are"; exit 0
+fi
+patch -p1 --fuzz=0 -s < "$P" && say "patched for $1"
+exit 0

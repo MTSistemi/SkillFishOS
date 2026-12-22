@@ -6,6 +6,9 @@ publishes what it reads in /run/skillfish/ventola.json; this page draws that
 and writes the curve through the helper. The split is deliberate: cooling
 must not depend on a window being open.
 """
+import os
+import time
+
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFrame,
                              QHBoxLayout, QInputDialog, QLabel, QMessageBox, QPushButton,
@@ -32,6 +35,7 @@ PRESET = {
 RAIL_FISSE = {"+12v": 12.0, "+5v": 5.0, "+3.3v": 3.3, "3vcc": 3.3, "avcc": 3.3, "avcc3": 3.3, "avsb": 3.3, "vcc": 3.3}
 DINAMICHE = ("vddgfx", "vddnb", "vcore", "cpu vcore", "cpu soc", "cpu vddp", "cpu sa", "cpu 1p8", "dram", "chipset", "vbat", "vid", "vtt")
 CAMPIONI_RIPOSO = 20
+STATO_VECCHIO = 10  # seconds without a new reading: the service is not running
 
 
 def nome_preset(k):
@@ -102,6 +106,15 @@ class Pagina(PaginaBase):
         self.et_motivo = QLabel("")
         self.et_motivo.setObjectName("quieto")
         testa.addWidget(self.et_motivo)
+        # Issue #156. Everything on this page comes from skillfish-fand, the
+        # list of sources included. With the service off the page used to say
+        # "press Apply to start it", and Apply refuses without a source: no way
+        # out from the window. Starting the service moves no fan by itself: until
+        # a curve is applied it only reads and publishes the sensors.
+        self.b_servizio = QPushButton(L("Accendi il servizio", "Start the service"))
+        self.b_servizio.clicked.connect(self._accendi_servizio)
+        self.b_servizio.hide()
+        testa.addWidget(self.b_servizio)
         testa.addSpacing(12)
         testa.addWidget(QLabel(L("Aggiornamento", "Refresh")))
         self.intervallo = QComboBox()
@@ -370,12 +383,37 @@ class Pagina(PaginaBase):
         return "personalizzata"
 
     # ---- readings ---------------------------------------------------------------
+    def _accendi_servizio(self):
+        self.b_servizio.setEnabled(False)
+        # insisti: a click, so a prompt cancelled earlier must not answer for it (#109)
+        r = self.demone.cmd(cmd="servizio", insisti=True, azione="enable --now",
+                            unit="skillfish-fand.service")
+        self.b_servizio.setEnabled(True)
+        if not r.get("ok"):
+            QMessageBox.critical(self, L("Ventola", "Fan"), r.get("err") or L("non riuscito", "failed"))
+        # the next tick of the timer finds the published sensors
+
+    @staticmethod
+    def _stato_vivo():
+        """What skillfish-fand publishes, or {} when it has stopped publishing.
+
+        The file outlives the service: stopped during the session, it leaves its
+        last readings behind, and drawing those shows a frozen temperature as if
+        it were the current one. The service writes about once a second."""
+        try:
+            if time.time() - os.stat(VENTOLA_STATO).st_mtime > STATO_VECCHIO:
+                return {}
+        except OSError:
+            return {}
+        return leggi_json(VENTOLA_STATO, {})
+
     def aggiorna(self):
-        self.stato = leggi_json(VENTOLA_STATO, {})
+        self.stato = self._stato_vivo()
         s = self.stato
+        self.b_servizio.setVisible(not s)
         if not s:
-            self.et_motivo.setText(L("Il controllo non sta girando: premi Applica per accenderlo.",
-                                     "The controller is not running: press Apply to start it."))
+            self.et_motivo.setText(L("Il servizio della ventola e' spento: senza, i sensori non si leggono.",
+                                     "The fan service is off: without it there are no sensors to read."))
             return
         t = s.get("temperatura")
         motivo = s.get("motivo") or ""
