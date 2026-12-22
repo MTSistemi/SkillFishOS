@@ -70,6 +70,8 @@ cat > "$P/opt/skillfish-gfx1013/share/vulkan/icd.d/radeon_icd.x86_64.json" <<'JS
 }
 JSON
 
+# Shipped empty and filled by the postinst, so that dpkg knows whose it is.
+install -d "$P/opt/skillfish-gfx1013/flatpak-lib"
 install -m 0755 "$QUI/skillfish-mesa" "$P/usr/bin/skillfish-mesa" || exit 1
 install -m 0644 "$QUI/skillfish-mesa.service" "$P/usr/lib/systemd/system/skillfish-mesa.service" || exit 1
 
