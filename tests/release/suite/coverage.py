@@ -69,6 +69,9 @@ EXECUTABLES = {
     "/usr/local/bin/skillfish-wol-arm": ("unit", "skillfish-wol.service"),
     "/usr/local/bin/skillfish-no-sleep": ("unit", "skillfish-no-sleep.service"),
     "/usr/local/bin/skillfish-heartbeat": ("unit", "skillfish-heartbeat.service"),
+    # --dry-run never writes; the logic is in tests/test_steam_overlay_fix.py
+    "/usr/local/bin/skillfish-steam-overlay-fix": ("run", "/usr/local/bin/skillfish-steam-overlay-fix --dry-run",
+        {"out": r"^$|would point"}),
     # --- skillfish-boot -------------------------------------------------------
     "/usr/local/bin/skillfish-clean-cmdline": ("manual", "rewrites /etc/default/grub on non-BC-250 machines; runs from its package"),
     "/usr/local/bin/skillfish-sessione-x11": ("manual", "login session wrapper"),

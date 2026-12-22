@@ -1,0 +1,49 @@
+#!/bin/sh
+# Point the Steam overlay's Vulkan layer at the client that is really installed.
+#
+# WHY. Since the client of 16/12/2026 Steam lives in steamrt64/ and steamrt32/.
+# As a flatpak it does not rewrite the two manifests that tell Vulkan where its
+# overlay layer is, so an installation made before that date still loads the old
+# copy from ubuntu12_64/ next to the new overlay, and every Vulkan or Proton game
+# dies at its first frame:
+#
+#     err:vulkan:vkQueuePresentKHR Exception 0xc0000005 in Unix call.
+#
+# https://github.com/ValveSoftware/steam-for-linux/issues/13921
+#
+# It changes a manifest only when it names the old folder AND the new library is
+# there. On a fresh installation, an older client, or once Valve fixes it, there
+# is nothing to do and nothing is touched.
+#
+# Run by skillfish-steam-overlay-fix.service (at login) and .path (when Steam
+# updates itself), as the user. Usage: skillfish-steam-overlay-fix [--dry-run]
+set -u
+
+DRY=no
+[ "${1:-}" = "--dry-run" ] && DRY=yes
+
+LAYERS="$HOME/.var/app/com.valvesoftware.Steam/.local/share/vulkan/implicit_layer.d"
+[ -d "$LAYERS" ] || exit 0
+
+for F in "$LAYERS"/steamoverlay_*.json; do
+    [ -f "$F" ] || continue
+    OLD=$(sed -nE 's#.*"library_path"[^"]*"([^"]*/ubuntu12_(32|64)/[^"]*)".*#\1#p' "$F" | head -n 1)
+    [ -n "$OLD" ] || continue
+    NEW=$(printf '%s\n' "$OLD" | sed -E 's#/ubuntu12_(32|64)/#/steamrt\1/#')
+    [ -f "$NEW" ] || continue
+    if [ "$DRY" = yes ]; then
+        echo "skillfish-steam-overlay-fix: would point $(basename "$F") at $NEW"
+        continue
+    fi
+    # A copy moved into place: a game starting now never reads half a file.
+    TMP="$F.skillfish-tmp"
+    if cp -p "$F" "$TMP" &&
+       sed -i -E '/"library_path"/s#/ubuntu12_(32|64)/#/steamrt\1/#' "$TMP" &&
+       mv -f "$TMP" "$F"; then
+        echo "skillfish-steam-overlay-fix: $(basename "$F") now points at $NEW"
+    else
+        rm -f "$TMP"
+        echo "skillfish-steam-overlay-fix: could not change $F" >&2
+    fi
+done
+exit 0
