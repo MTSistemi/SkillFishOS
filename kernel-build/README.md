@@ -228,3 +228,16 @@ and **not** part of 7.4, as this file used to say. 0036/0038 also rely on their
 MMIO PASID flush (0006/0028) where we flush through the runlist (Ariel 21/25).
 Only the fix of 0033 is in, rewritten as our 0134. The rest is a second step,
 to be built and measured separately from the move to 7.4.
+
+### NVIDIA on 7.4
+
+Debian's 550.163.01 does not build on 7.4 (`drm_fb_helper.h` moved, the plane
+and CRTC `.reset` helpers are gone). A failed DKMS build fails the kernel's
+postinst, and apt stays stuck. `skillfishos-kernel` therefore ships
+`nvidia-dkms/`: a patch, and a `PRE_BUILD` hook in
+`/etc/dkms/nvidia-current-550.163.01.conf` (and the `-open` variant) that
+applies it to DKMS's copy of the sources, from 7.4 on and only when the driver
+still needs it. Remove it once Debian's driver builds on 7.4.
+
+Tried on a GTX 1050 Ti with the proprietary modules. The open modules take the
+same patch without changes, but were not built or run.
