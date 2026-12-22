@@ -1500,6 +1500,26 @@ def main():
                     help="fermati da solo dopo N secondi (per le prove)")
     a = ap.parse_args()
 
+    # `systemctl reload skillfish-vf-governor`: see Governor.ricarica. The
+    # handler only raises a flag; the work is done by the loop, between ticks,
+    # never in the middle of a transition.
+    #
+    # ⚠️ INSTALLED BEFORE ANYTHING SLOW. Building the Governor takes seconds
+    # (calibra samples the idle board), and until a handler exists SIGHUP kills
+    # the process. systemd counts that as a clean exit and does not restart it:
+    # on 23/12/2026 a reload 4 s after a start left bc250-dev parked at 350 MHz
+    # with nobody governing. A reload that comes early is kept for the first tick.
+    g = None
+    in_anticipo = []
+
+    def ricarica(*_):
+        if g is None:
+            in_anticipo.append(True)
+        else:
+            g.ricaricare = True
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, ricarica)
+
     c = dict(PREDEFINITA)
     if os.path.exists(a.config):
         with open(a.config) as f:
@@ -1514,6 +1534,8 @@ def main():
         time.sleep(1)
 
     g = Governor(c, a.dry_run, a.verbose)
+    if in_anticipo:
+        g.ricaricare = True
 
     def basta(numero=0, *_):
         # The single most useful line the trail can hold: it separates "somebody
@@ -1524,13 +1546,6 @@ def main():
         g.fermare = True
     signal.signal(signal.SIGTERM, basta)
     signal.signal(signal.SIGINT, basta)
-
-    # `systemctl reload skillfish-vf-governor`: see Governor.ricarica. The
-    # handler only raises a flag; the work is done by the loop, between ticks,
-    # never in the middle of a transition.
-    def ricarica(*_):
-        g.ricaricare = True
-    signal.signal(signal.SIGHUP, ricarica)
 
     # ⚠️ daemon, and cancelled on the way out. A plain threading.Timer is not a
     # daemon thread, so the process stays alive until it fires even after the

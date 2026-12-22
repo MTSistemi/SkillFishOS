@@ -51,6 +51,10 @@ ExecStopPost=-/usr/lib/skillfish-vf-governor/stock-governor release-if-disabled
 # no thermal ceiling. It restarts now -- and it may, because the watchdog no
 # longer dies with it and parks the board at 350 MHz in the meantime.
 Restart=on-failure
+# systemd takes death by SIGHUP for a clean exit. The governor catches it, but
+# not while Python itself is still starting: a reload in that instant must bring
+# it back, not leave the board without a governor.
+RestartForceExitStatus=SIGHUP
 RestartSec=5
 Nice=-5
 
