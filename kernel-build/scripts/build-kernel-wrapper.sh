@@ -202,6 +202,21 @@ DEBVER=${DEBVER}
 KVER=${KVER}
 KVER_X64=${KVER_X64}
 CONF
+# ⚠️ NVIDIA ON 7.4. Debian's 550.163.01 does not build there: DKMS fails, and
+# with it the kernel's postinst, so linux-image stays half configured and every
+# apt command stops (seen on the x64 test machine, 22/12/2026). The fix rides
+# in THIS package because it is unpacked well before the kernel, which a job
+# installs later. The config files name module and version, so another driver
+# version is left alone. See kernel-build/nvidia-dkms.
+NV="$(cd "$(dirname "${BASH_SOURCE[0]}")/../nvidia-dkms" && pwd)"
+install -Dm755 "$NV/nvidia-dkms-fix" "$OUT/usr/lib/skillfishos-kernel/nvidia-dkms-fix"
+install -Dm644 "$NV/nvidia-550-linux-7.4.patch" "$OUT/usr/lib/skillfishos-kernel/nvidia-550-linux-7.4.patch"
+: > "$OUT/DEBIAN/conffiles"
+for M in nvidia-current nvidia-current-open; do
+  install -Dm644 "$NV/dkms-nvidia-current.conf" "$OUT/etc/dkms/$M-550.163.01.conf"
+  echo "/etc/dkms/$M-550.163.01.conf" >> "$OUT/DEBIAN/conffiles"
+done
+sh -n "$OUT/usr/lib/skillfishos-kernel/nvidia-dkms-fix" || { echo "ERROR: nvidia-dkms-fix is not valid sh" >&2; exit 1; }
 # Un postinst che non e' sh valido rompe l'installazione a casa dell'utente, non
 # qui: si controlla adesso.
 sh -n "$OUT/DEBIAN/postinst" || { echo "ERRORE: il postinst non e' sh valido" >&2; exit 1; }

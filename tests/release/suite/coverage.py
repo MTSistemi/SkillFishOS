@@ -23,6 +23,10 @@ BC = ("bc250",)
 ANY = ("bc250", "x64")
 
 EXECUTABLES = {
+    # --- skillfishos-kernel ---------------------------------------------------
+    # DKMS runs it before building NVIDIA's driver; below 7.4 it must do nothing
+    "/usr/lib/skillfishos-kernel/nvidia-dkms-fix": ("run", "/usr/lib/skillfishos-kernel/nvidia-dkms-fix 7.3.8-skillfishos",
+        {"out": r"does not need it"}),
     # --- skillfish-base -------------------------------------------------------
     "/etc/kernel/postinst.d/00-skillfish-nct6687": ("manual", "kernel postinst hook: runs when a kernel is installed; covered by the kernel release check"),
     # upstream's overclock search stresses every core for minutes: only --help,
