@@ -6,6 +6,9 @@ publishes what it reads in /run/skillfish/ventola.json; this page draws that
 and writes the curve through the helper. The split is deliberate: cooling
 must not depend on a window being open.
 """
+import os
+import time
+
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFrame,
                              QHBoxLayout, QInputDialog, QLabel, QMessageBox, QPushButton,
@@ -32,6 +35,7 @@ PRESET = {
 RAIL_FISSE = {"+12v": 12.0, "+5v": 5.0, "+3.3v": 3.3, "3vcc": 3.3, "avcc": 3.3, "avcc3": 3.3, "avsb": 3.3, "vcc": 3.3}
 DINAMICHE = ("vddgfx", "vddnb", "vcore", "cpu vcore", "cpu soc", "cpu vddp", "cpu sa", "cpu 1p8", "dram", "chipset", "vbat", "vid", "vtt")
 CAMPIONI_RIPOSO = 20
+STATO_VECCHIO = 10  # seconds without a new reading: the service is not running
 
 
 def nome_preset(k):
@@ -389,8 +393,22 @@ class Pagina(PaginaBase):
             QMessageBox.critical(self, L("Ventola", "Fan"), r.get("err") or L("non riuscito", "failed"))
         # the next tick of the timer finds the published sensors
 
+    @staticmethod
+    def _stato_vivo():
+        """What skillfish-fand publishes, or {} when it has stopped publishing.
+
+        The file outlives the service: stopped during the session, it leaves its
+        last readings behind, and drawing those shows a frozen temperature as if
+        it were the current one. The service writes about once a second."""
+        try:
+            if time.time() - os.stat(VENTOLA_STATO).st_mtime > STATO_VECCHIO:
+                return {}
+        except OSError:
+            return {}
+        return leggi_json(VENTOLA_STATO, {})
+
     def aggiorna(self):
-        self.stato = leggi_json(VENTOLA_STATO, {})
+        self.stato = self._stato_vivo()
         s = self.stato
         self.b_servizio.setVisible(not s)
         if not s:
