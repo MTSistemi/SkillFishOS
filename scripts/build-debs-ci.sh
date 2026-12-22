@@ -630,6 +630,12 @@ put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-base.png usr/s
 # correzione a uno di questi non poteva raggiungere chi ha gia' installato.
 put $P 0755 system/usr/local/bin/skillfish-dp-hotswap.sh    usr/local/bin/skillfish-dp-hotswap.sh
 put $P 0755 system/usr/local/bin/skillfish-thermal-guard.sh usr/local/bin/skillfish-thermal-guard.sh
+# Steam as a flatpak leaves its overlay's Vulkan manifests on the old client's
+# folder, and every game dies at its first frame. In skillfish-base and not in
+# the Console because it hits desktop Steam just the same.
+put $P 0755 system/usr/local/bin/skillfish-steam-overlay-fix usr/local/bin/skillfish-steam-overlay-fix
+put $P 0644 system/usr/lib/systemd/user/skillfish-steam-overlay-fix.service usr/lib/systemd/user/skillfish-steam-overlay-fix.service
+put $P 0644 system/usr/lib/systemd/user/skillfish-steam-overlay-fix.path usr/lib/systemd/user/skillfish-steam-overlay-fix.path
 # ⚠️ Non lo citava NESSUN file del repository: viveva solo sulla scheda,
 # chiamato dalla configurazione di MangoHud. Serve perche' su gfx1013 il carico
 # GPU di MangoHud e' 655%: l'SMU non espone quella metrica e riporta 0xFFFF.
@@ -1226,6 +1232,21 @@ fi
 if [ "$1" = configure ] && [ -x /usr/local/bin/skillfish-is-bc250 ] && /usr/local/bin/skillfish-is-bc250 >/dev/null 2>&1 \
    && [ -e /etc/skillfish/core-unlock.abilitato ] && [ -d /boot/efi/EFI ]; then
   /usr/local/bin/skillfish-coreunlock-efi installa >/dev/null 2>&1 || true
+fi
+
+# The Steam overlay fix is a user unit: --global covers every user, later ones
+# included. Who is logged in now gets it straight away, without logging out.
+if [ "$1" = configure ]; then
+  systemctl --global enable skillfish-steam-overlay-fix.service skillfish-steam-overlay-fix.path >/dev/null 2>&1 || true
+  if [ -d /run/systemd/system ]; then
+    for _run in /run/user/[0-9]*; do
+      _uid=${_run##*/}
+      [ "$_uid" -ge 1000 ] 2>/dev/null || continue
+      timeout 10 systemctl --user -M "$_uid@" daemon-reload >/dev/null 2>&1 || continue
+      timeout 10 systemctl --user -M "$_uid@" start --no-block \
+        skillfish-steam-overlay-fix.service skillfish-steam-overlay-fix.path >/dev/null 2>&1 || true
+    done
+  fi
 fi
 exit 0
 POSTINST
@@ -2291,6 +2312,10 @@ check skillfish-base_${VER}_all.deb          ./etc/skel/.config/autostart/skillf
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-info           fastfetch
 check skillfish-base_${VER}_all.deb          ./etc/skel/.config/autostart/blueman.desktop 'Hidden=true'
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-kde-firstrun.sh 'blueman'
+check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-steam-overlay-fix 'steamrt'
+check skillfish-base_${VER}_all.deb          ./usr/lib/systemd/user/skillfish-steam-overlay-fix.path 'steamoverlayvulkanlayer.so'
+grep -q -- '--global enable skillfish-steam-overlay-fix' "$OUT/skillfish-base/DEBIAN/postinst" \
+  || { echo "FAIL skillfish-base: the postinst does not enable the Steam overlay fix" >&2; exit 1; }
 # L'icona dell'Hub: che sia davvero un'immagine e non un file vuoto.
 check skillfish-hub_${VER}_all.deb           ./usr/share/icons/hicolor/scalable/apps/skillfish-hub.svg "svg"
 # Gli emulatori: il repository giusto e' emudeck-electron, non dragoonDorise —
