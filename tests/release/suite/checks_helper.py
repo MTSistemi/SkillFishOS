@@ -445,7 +445,9 @@ def t_snapshot(ctx, h):
     finally:
         d = _ok(h("snapshot", args=["cancella", n], attesa=300, timeout=320), "snapshot cancella")
     check("OK cancellato %s" % n in d.get("out", ""), "no deletion confirmed: %s" % d.get("out"))
-    check(not os.path.exists("/.snapshots/%s" % n), "snapshot %s still on disk" % n)
+    # snapper 0.13 (Debian, 21/12/2026) deletes the subvolume at once and leaves
+    # the empty numbered directory for a later cleanup: look at the subvolume.
+    check(not os.path.exists("/.snapshots/%s/snapshot" % n), "snapshot %s still on disk" % n)
     bad = h("snapshot", args=["cancella", "0"])
     check(bad.get("ok") is False, "deleting snapshot 0 (the running system) was accepted")
     return "snapshot %s created and deleted; snapshot 0 refused" % n
