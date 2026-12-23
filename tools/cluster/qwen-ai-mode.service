@@ -7,11 +7,22 @@ Description=Qwen cluster: SkillFishOS AI mode at boot (desktop, desk services an
 #   systemctl disable --now qwen-ai-mode   (stop puts back the GPU floor and the desktop)
 # No `rm` of the marker in ExecStartPre any more: skillfish-ai-mode ignores a
 # marker left by an earlier boot by itself (13/12/2026).
-After=graphical.target display-manager.service skillfish-unsloth.service
+# Before the desktop, so that it is never started just to be killed: see
+# desktop_da_fermare in skillfish-ai-mode. After the desk services, because only
+# what is already running gets stopped and noted for `skillfish-ai-mode off`.
+# If this unit fails, the desktop starts as usual.
+Before=display-manager.service
+After=skillfish-dashboard.service skillfish-unsloth.service skillfish-dp-hotswap.service
+After=bluetooth.service cups.service cups-browsed.service avahi-daemon.service
+After=accounts-daemon.service switcheroo-control.service power-profiles-daemon.service
+After=rtkit-daemon.service udisks2.service upower.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+# Run in this unit and not in a detached one: the desktop waits for us, and a
+# detached run would let it start before it is cancelled.
+Environment=SKF_AI_STACCATO=1
 ExecStart=/usr/local/bin/skillfish-ai-mode on studio
 ExecStartPost=/bin/bash -c 'sleep 10; if systemctl is-active -q skillfish-unsloth; then systemctl stop skillfish-unsloth && echo skillfish-unsloth.service >> /var/lib/skillfish/ai-mode; fi'
 # GPU floor at 1850 MHz for the cluster (see /usr/local/sbin/qwen-cluster-clock)

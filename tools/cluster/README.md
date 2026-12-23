@@ -25,4 +25,9 @@ when bc250-dev hung three ways that these tools and the product shared:
   by the previous boot made `skillfish-ai-mode on` do nothing. The script now
   ignores a marker from an earlier boot by itself, so the `rm` is gone.
 
+- The two AI mode units started after the desktop and then killed it, which left
+  dozens of KDE core dumps and the system "degraded". Since 23/12/2026 they start
+  before the display manager and cancel its start. They need the
+  `skillfish-ai-mode` of the same date.
+
 Do not enable any of these units on a board without asking first.
