@@ -1,0 +1,8 @@
+# Applied by skillfish-panic.service on the AMD BC-250 only (see that unit).
+# A board that nobody watches must reboot rather than sit on a dead kernel:
+# panic on an oops and on soft or hard CPU lockups, and reboot 10 s after a
+# panic. The hangs where the kernel stays alive are skillfish-heartbeat's job.
+kernel.panic = 10
+kernel.panic_on_oops = 1
+kernel.softlockup_panic = 1
+kernel.hardlockup_panic = 1

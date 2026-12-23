@@ -1,0 +1,19 @@
+[Unit]
+Description=SkillFishOS - reboot the BC-250 on a kernel panic, oops or CPU lockup
+Documentation=file:/usr/local/lib/skillfish/panic.sysctl
+# Only on the board. On an ordinary PC panic_on_oops would turn the oops of
+# any driver into a reboot in the middle of the user's work, so these values
+# are not a file in /etc/sysctl.d, which would apply everywhere.
+ConditionFirmware=smbios-field(product_name = "AMD BC-250")
+DefaultDependencies=no
+# After systemd-sysctl, so that nothing in /etc/sysctl.d undoes these values.
+After=systemd-sysctl.service
+Before=sysinit.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/systemd/systemd-sysctl /usr/local/lib/skillfish/panic.sysctl
+
+[Install]
+WantedBy=sysinit.target

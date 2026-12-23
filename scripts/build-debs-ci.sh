@@ -630,6 +630,12 @@ put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-base.png usr/s
 # correzione a uno di questi non poteva raggiungere chi ha gia' installato.
 put $P 0755 system/usr/local/bin/skillfish-dp-hotswap.sh    usr/local/bin/skillfish-dp-hotswap.sh
 put $P 0755 system/usr/local/bin/skillfish-thermal-guard.sh usr/local/bin/skillfish-thermal-guard.sh
+# Steam as a flatpak leaves its overlay's Vulkan manifests on the old client's
+# folder, and every game dies at its first frame. In skillfish-base and not in
+# the Console because it hits desktop Steam just the same.
+put $P 0755 system/usr/local/bin/skillfish-steam-overlay-fix usr/local/bin/skillfish-steam-overlay-fix
+put $P 0644 system/usr/lib/systemd/user/skillfish-steam-overlay-fix.service usr/lib/systemd/user/skillfish-steam-overlay-fix.service
+put $P 0644 system/usr/lib/systemd/user/skillfish-steam-overlay-fix.path usr/lib/systemd/user/skillfish-steam-overlay-fix.path
 # ⚠️ Non lo citava NESSUN file del repository: viveva solo sulla scheda,
 # chiamato dalla configurazione di MangoHud. Serve perche' su gfx1013 il carico
 # GPU di MangoHud e' 655%: l'SMU non espone quella metrica e riporta 0xFFFF.
@@ -639,6 +645,8 @@ put $P 0755 system/usr/local/bin/skillfish-hud-gpu usr/local/bin/skillfish-hud-g
 # la finestra per accenderla e il Remote Manager per SPEGNERLA. Il secondo e'
 # quello che conta: con il desktop fermo il Control Center non esiste piu'.
 put $P 0755 system/usr/local/bin/skillfish-ai-mode usr/local/bin/skillfish-ai-mode
+# The AI mode marker is removed at boot: after a reboot it is always stale.
+put $P 0644 system/usr/lib/tmpfiles.d/skillfish-ai-mode.conf usr/lib/tmpfiles.d/skillfish-ai-mode.conf
 # Lo schermo della modalita' AI: il disegno, lo script e l'unita' che lo
 # tiene sulla tty1. ⚠️ L'unita' NON si abilita: parte solo quando
 # skillfish-ai-mode la chiama, e ha una ConditionPathExists che la ferma se
@@ -670,6 +678,18 @@ put $P 0644 system/etc/systemd/zram-generator.conf    etc/systemd/zram-generator
 put $P 0644 system/etc/sysctl.d/99-skillfish-zram.conf etc/sysctl.d/99-skillfish-zram.conf
 put $P 0644 system/etc/modules-load.d/skillfish-watchdog.conf         etc/modules-load.d/skillfish-watchdog.conf
 put $P 0644 system/etc/systemd/system.conf.d/10-skillfish-watchdog.conf etc/systemd/system.conf.d/10-skillfish-watchdog.conf
+# The hardware watchdog above only sees PID 1. In a BC-250 GPU/PCIe hang PID 1
+# stays alive and keeps petting it while the disk and the network are gone, so
+# the board never reset (08/12/2026). The heartbeat writes to the disk and
+# reboots when that write hangs; the panic values make a dead kernel reboot.
+# Both are BC-250 only (ConditionFirmware in the units).
+put $P 0755 system/usr/local/bin/skillfish-heartbeat                  usr/local/bin/skillfish-heartbeat
+put $P 0644 system/etc/systemd/system/skillfish-heartbeat.service    etc/systemd/system/skillfish-heartbeat.service
+put $P 0644 system/etc/systemd/system/skillfish-panic.service        etc/systemd/system/skillfish-panic.service
+put $P 0644 system/usr/local/lib/skillfish/panic.sysctl               usr/local/lib/skillfish/panic.sysctl
+# gpu_recovery=0 turns a GPU hang the driver would clear into a power cycle; a
+# third-party compute recipe brought it back on the dev board (08/12/2026).
+put $P 0644 system/etc/modprobe.d/zz-skillfish-gpu-recovery.conf     etc/modprobe.d/zz-skillfish-gpu-recovery.conf
 put $P 0644 system/etc/modules-load.d/skillfish-nct6686.conf          etc/modules-load.d/skillfish-nct6686.conf
 put $P 0644 system/etc/systemd/system/skillfish-wol.service          etc/systemd/system/skillfish-wol.service
 put $P 0755 system/usr/local/bin/skillfish-wol-arm                    usr/local/bin/skillfish-wol-arm
@@ -917,9 +937,21 @@ for u in skillfish-sshd-keygen.service skillfish-live-no-lock.service \
          skillfish-core-unlock.service skillfish-gpu-freq.service \
          skillfish-wol.service skillfish-cpu-governor.service \
          skillfish-firstboot-snapshots.service skillfish-no-sleep.service \
-         skillfish-apt-lists.service; do
+         skillfish-apt-lists.service skillfish-heartbeat.service \
+         skillfish-panic.service; do
   systemctl enable "$u" >/dev/null 2>&1 || true
 done
+# amdgpu reads its options from the initramfs too, so the gpu_recovery=-1 of
+# zz-skillfish-gpu-recovery.conf only counts at boot once the initramfs has it.
+# Rebuilt only where another file asks for gpu_recovery=0, so that an ordinary
+# upgrade does not pay for it; inside dpkg, update-initramfs just activates the
+# initramfs-tools trigger and the rebuild happens once, at the end.
+if grep -lsE '^[[:space:]]*options[[:space:]]+amdgpu[[:space:]].*gpu_recovery=0([[:space:]]|$)' \
+     /etc/modprobe.d/*.conf /usr/lib/modprobe.d/*.conf 2>/dev/null \
+     | grep -qv '/zz-skillfish-gpu-recovery.conf$' \
+   && command -v update-initramfs >/dev/null 2>&1; then
+  update-initramfs -u || true
+fi
 # The 26.06 ISOs left live-build's "no Recommends" in the installed system
 # (/etc/apt/apt.conf.d/00recommends): every apt install made there skipped the
 # Recommends, which is how alsa-ucm-conf went missing. Moved away only when it is
@@ -974,6 +1006,10 @@ if [ -d /run/systemd/system ]; then
   systemctl enable skillfish-live-polkit.service || true
   [ -f /etc/ssh/ssh_host_ed25519_key ] || ssh-keygen -A || true
   systemctl enable --now skillfish-freeze-check.service || true
+  # Now, not at the next reboot: the hang they catch does not wait. Both units
+  # carry the BC-250 condition, so elsewhere starting them does nothing.
+  systemctl start skillfish-panic.service || true
+  systemctl start skillfish-heartbeat.service || true
   # Now, not at the next boot: the board that is updating may be the one that
   # goes to sleep in fifteen minutes and never comes back.
   /usr/local/bin/skillfish-no-sleep || true
@@ -1198,6 +1234,21 @@ fi
 if [ "$1" = configure ] && [ -x /usr/local/bin/skillfish-is-bc250 ] && /usr/local/bin/skillfish-is-bc250 >/dev/null 2>&1 \
    && [ -e /etc/skillfish/core-unlock.abilitato ] && [ -d /boot/efi/EFI ]; then
   /usr/local/bin/skillfish-coreunlock-efi installa >/dev/null 2>&1 || true
+fi
+
+# The Steam overlay fix is a user unit: --global covers every user, later ones
+# included. Who is logged in now gets it straight away, without logging out.
+if [ "$1" = configure ]; then
+  systemctl --global enable skillfish-steam-overlay-fix.service skillfish-steam-overlay-fix.path >/dev/null 2>&1 || true
+  if [ -d /run/systemd/system ]; then
+    for _run in /run/user/[0-9]*; do
+      _uid=${_run##*/}
+      [ "$_uid" -ge 1000 ] 2>/dev/null || continue
+      timeout 10 systemctl --user -M "$_uid@" daemon-reload >/dev/null 2>&1 || continue
+      timeout 10 systemctl --user -M "$_uid@" start --no-block \
+        skillfish-steam-overlay-fix.service skillfish-steam-overlay-fix.path >/dev/null 2>&1 || true
+    done
+  fi
 fi
 exit 0
 POSTINST
@@ -2020,6 +2071,11 @@ check skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-snapshot-menu 'GRU
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-freeze-check.sh unclean-shutdown
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-no-sleep 'AllowSuspend=no'
 check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-no-sleep.service 'WantedBy=sysinit.target'
+check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-heartbeat.service 'FailureAction=reboot-immediate'
+check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-heartbeat.service 'product_name = "AMD BC-250"'
+check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-panic.service 'product_name = "AMD BC-250"'
+check skillfish-base_${VER}_all.deb          ./usr/local/lib/skillfish/panic.sysctl 'kernel.panic_on_oops = 1'
+check skillfish-base_${VER}_all.deb          ./etc/modprobe.d/zz-skillfish-gpu-recovery.conf 'options amdgpu gpu_recovery=-1'
 # Il rilevatore di blocchi decide guardando un marcatore che scrive LUI stesso
 # allo spegnimento. Le due righe qui sotto sono quelle che lo rendono possibile:
 # senza RemainAfterExit systemd non esegue mai ExecStop, il marcatore non viene
@@ -2276,6 +2332,10 @@ check skillfish-base_${VER}_all.deb          ./etc/skel/.config/autostart/skillf
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-info           fastfetch
 check skillfish-base_${VER}_all.deb          ./etc/skel/.config/autostart/blueman.desktop 'Hidden=true'
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-kde-firstrun.sh 'blueman'
+check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-steam-overlay-fix 'steamrt'
+check skillfish-base_${VER}_all.deb          ./usr/lib/systemd/user/skillfish-steam-overlay-fix.path 'steamoverlayvulkanlayer.so'
+grep -q -- '--global enable skillfish-steam-overlay-fix' "$OUT/skillfish-base/DEBIAN/postinst" \
+  || { echo "FAIL skillfish-base: the postinst does not enable the Steam overlay fix" >&2; exit 1; }
 # L'icona dell'Hub: che sia davvero un'immagine e non un file vuoto.
 check skillfish-hub_${VER}_all.deb           ./usr/share/icons/hicolor/scalable/apps/skillfish-hub.svg "svg"
 # Gli emulatori: il repository giusto e' emudeck-electron, non dragoonDorise —

@@ -2,7 +2,7 @@
 # Package our Mesa: the whole driver, not only the Vulkan half.
 #
 #     pacchetto-mesa.sh [versione-pacchetto] [versione-mesa] [versione-llvm]
-#         esempio: pacchetto-mesa.sh 26.12.1 26.3.1 22
+#         esempio: pacchetto-mesa.sh 26.12.5 26.3.2 22
 #
 # ⚠️ FROM 26.09.4 THIS SHIPS THE WHOLE STACK. Until 26.09.3 the package held one
 # file, libvulkan_radeon.so, and the machine kept Debian's Mesa for everything
@@ -14,7 +14,7 @@
 # pacchetto, la seconda la Mesa che ci mettiamo dentro.
 set -u
 VER="${1:-$(date +%y.%m).4}"
-MESA="${2:-26.3.1}"
+MESA="${2:-26.3.2}"
 LLVM="${3:-22}"
 CORTO=$(echo "$MESA" | tr -d .)
 ALBERO=~/mesa-completa-$CORTO/opt/skillfish-gfx1013
@@ -70,6 +70,8 @@ cat > "$P/opt/skillfish-gfx1013/share/vulkan/icd.d/radeon_icd.x86_64.json" <<'JS
 }
 JSON
 
+# Shipped empty and filled by the postinst, so that dpkg knows whose it is.
+install -d "$P/opt/skillfish-gfx1013/flatpak-lib"
 install -m 0755 "$QUI/skillfish-mesa" "$P/usr/bin/skillfish-mesa" || exit 1
 install -m 0644 "$QUI/skillfish-mesa.service" "$P/usr/lib/systemd/system/skillfish-mesa.service" || exit 1
 
@@ -149,10 +151,17 @@ fi
 # runtime flatpak dei giochi non ce l'ha. Si copia quella del sistema accanto
 # alla nostra invece di spedirne una copia nostra: cosi' resta allineata agli
 # aggiornamenti e non ridistribuiamo il binario di qualcun altro.
+# ⚠️ It goes in flatpak-lib, the only directory on the flatpaks' LD_LIBRARY_PATH,
+# NOT next to our Mesa: see "LD_LIBRARY_PATH POINTS AT DIPENDENZE" in
+# skillfish-mesa. Copies left in the Mesa directory by older versions (and the
+# libsensors copy from the 26.12.1 workaround) are taken out.
+mkdir -p /opt/skillfish-gfx1013/flatpak-lib
 for f in /usr/lib/x86_64-linux-gnu/libdisplay-info.so.*; do
     [ -e "$f" ] || continue
-    cp -a "$f" /opt/skillfish-gfx1013/lib/x86_64-linux-gnu/ 2>/dev/null || true
+    cp -a "$f" /opt/skillfish-gfx1013/flatpak-lib/ 2>/dev/null || true
 done
+rm -f /opt/skillfish-gfx1013/lib/x86_64-linux-gnu/libdisplay-info.so.* \
+      /opt/skillfish-gfx1013/lib/x86_64-linux-gnu/libsensors.so.*
 
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload >/dev/null 2>&1 || true
@@ -177,6 +186,8 @@ if [ "$1" = "remove" ] || [ "$1" = "deconfigure" ]; then
     /usr/bin/skillfish-mesa off >/dev/null 2>&1 || true
     deb-systemd-invoke stop skillfish-mesa.service >/dev/null 2>&1 || true
     deb-systemd-helper disable skillfish-mesa.service >/dev/null 2>&1 || true
+    # made by the postinst, so dpkg does not know about it
+    rm -rf /opt/skillfish-gfx1013/flatpak-lib
 fi
 exit 0
 PRE
