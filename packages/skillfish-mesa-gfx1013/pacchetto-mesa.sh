@@ -2,7 +2,7 @@
 # Package our Mesa: the whole driver, not only the Vulkan half.
 #
 #     pacchetto-mesa.sh [versione-pacchetto] [versione-mesa] [versione-llvm]
-#         esempio: pacchetto-mesa.sh 26.12.5 26.3.2 22
+#         esempio: pacchetto-mesa.sh 26.12.5 26.3.3 22
 #
 # ⚠️ FROM 26.09.4 THIS SHIPS THE WHOLE STACK. Until 26.09.3 the package held one
 # file, libvulkan_radeon.so, and the machine kept Debian's Mesa for everything
@@ -14,7 +14,7 @@
 # pacchetto, la seconda la Mesa che ci mettiamo dentro.
 set -u
 VER="${1:-$(date +%y.%m).4}"
-MESA="${2:-26.3.2}"
+MESA="${2:-26.3.3}"
 LLVM="${3:-22}"
 CORTO=$(echo "$MESA" | tr -d .)
 ALBERO=~/mesa-completa-$CORTO/opt/skillfish-gfx1013
