@@ -22,6 +22,24 @@ GS=/usr/games/gamescope
 W="${GAMESCOPE_W:-1920}"; H="${GAMESCOPE_H:-1080}"; R="${GAMESCOPE_R:-60}"
 LOG="$HOME/.local/state/skillfish-console.log"
 mkdir -p "$(dirname "$LOG")"
+
+# Wait for a screen before starting gamescope. With the TV off at boot no
+# connector is connected, gamescope exits at once ("cannot find any connected
+# connector!") and SDDM's autologin does not start the session again: when the
+# TV is switched on it stays without signal and keys do nothing. The kernel
+# sees the TV come on through skillfish-dp-hotswap (the BC-250's HPD is
+# broken) or its own hotplug elsewhere; until then, wait here.
+have_screen() {
+  set -- /sys/class/drm/card*-*/status
+  # No connectors to look at (a driver without KMS): let gamescope decide.
+  [ -e "$1" ] || return 0
+  grep -qx connected "$@" 2>/dev/null
+}
+if ! have_screen; then
+  echo "=== SkillFishOS Console $(date -Is): no screen connected, waiting ===" >> "$LOG"
+  until have_screen; do sleep 2; done
+fi
+
 {
   echo "=== SkillFishOS Console $(date -Is) ($GS ${W}x${H}@${R}) ==="
   # With -steamos3 Steam applies Valve's Deck mappings, which send some native

@@ -629,6 +629,10 @@ put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-base.png usr/s
 # Script nostri che stavano solo dentro l'immagine e non in un pacchetto: una
 # correzione a uno di questi non poteva raggiungere chi ha gia' installato.
 put $P 0755 system/usr/local/bin/skillfish-dp-hotswap.sh    usr/local/bin/skillfish-dp-hotswap.sh
+# ⚠️ Lo script partiva senza la sua unita', quindi nessun sistema installato
+# lo ha mai eseguito: con la TV spenta all'avvio lo schermo non veniva mai
+# rilevato e restava senza segnale.
+put $P 0644 system/etc/systemd/system/skillfish-dp-hotswap.service etc/systemd/system/skillfish-dp-hotswap.service
 put $P 0755 system/usr/local/bin/skillfish-thermal-guard.sh usr/local/bin/skillfish-thermal-guard.sh
 # Steam as a flatpak leaves its overlay's Vulkan manifests on the old client's
 # folder, and every game dies at its first frame. In skillfish-base and not in
@@ -938,7 +942,7 @@ for u in skillfish-sshd-keygen.service skillfish-live-no-lock.service \
          skillfish-wol.service skillfish-cpu-governor.service \
          skillfish-firstboot-snapshots.service skillfish-no-sleep.service \
          skillfish-apt-lists.service skillfish-heartbeat.service \
-         skillfish-panic.service; do
+         skillfish-panic.service skillfish-dp-hotswap.service; do
   systemctl enable "$u" >/dev/null 2>&1 || true
 done
 # amdgpu reads its options from the initramfs too, so the gpu_recovery=-1 of
@@ -2039,6 +2043,9 @@ check skillfishos-archive-keyring_${VER}_all.deb ./etc/apt/mirrors/skillfishos.l
 deve_esserci "$OUT/skillfishos-archive-keyring/usr/local/bin/skillfish-aggiorna-mirror" "keyring: lo script che aggiorna i mirror"
 check skillfishos-archive-keyring_${VER}_all.deb ./etc/apt/sources.list.d/skillfishos.sources 'Suites: aetherium'
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-dp-hotswap.sh compositore
+check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-dp-hotswap.sh 'card0-DP-1/status'
+check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-dp-hotswap.service 'ExecCondition=/usr/local/bin/skillfish-is-bc250'
+check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mode    have_screen
 # Il nome del sottovolume di sistema NON si ricava da findmnt: dopo un
 # ripristino quello risponde col nome del sistema messo da parte, e
 # --annulla non trova piu' niente da recuperare (visto sulla Generic).
