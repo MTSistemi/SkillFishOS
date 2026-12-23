@@ -45,6 +45,19 @@
   <pkgname>skillfishos-kernel</pkgname>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="7.4.0-1" date="2026-12-23">
+      <description>
+          <p>The kernel moves to 7.4, with all our BC-250 changes. Debian's NVIDIA 550 driver does not build on 7.4 by itself, so this package brings the fix. On the BC-250 the driver no longer accepts a forced GPU clock without the matching voltage, which froze the board.</p>
+          <p xml:lang="it">Il kernel passa alla 7.4, con tutte le nostre modifiche per la BC-250. Il driver NVIDIA 550 di Debian da solo non si compila sulla 7.4, quindi la correzione la porta questo pacchetto. Sulla BC-250 il driver non accetta più una frequenza della GPU forzata senza la tensione giusta, che bloccava la scheda.</p>
+          <p xml:lang="fr">Le noyau passe à la 7.4, avec toutes nos modifications pour la BC-250. Le pilote NVIDIA 550 de Debian ne se compile pas tout seul sur la 7.4 : ce paquet apporte donc le correctif. Sur la BC-250, le pilote n'accepte plus une fréquence GPU forcée sans la tension correspondante, ce qui bloquait la carte.</p>
+          <p xml:lang="es">El núcleo pasa a la 7.4, con todos nuestros cambios para la BC-250. El controlador NVIDIA 550 de Debian no compila por sí solo en la 7.4, así que este paquete trae la corrección. En la BC-250 el controlador ya no acepta una frecuencia de GPU forzada sin la tensión adecuada, que bloqueaba la placa.</p>
+          <p xml:lang="pt">O núcleo passa para a 7.4, com todas as nossas alterações para a BC-250. O controlador NVIDIA 550 do Debian não compila sozinho na 7.4, por isso este pacote traz a correção. Na BC-250 o controlador já não aceita uma frequência da GPU forçada sem a tensão correspondente, que bloqueava a placa.</p>
+          <p xml:lang="de">Der Kernel wechselt auf 7.4, mit allen unseren Änderungen für die BC-250. Debians NVIDIA-Treiber 550 lässt sich auf 7.4 nicht von allein bauen, deshalb bringt dieses Paket die Korrektur mit. Auf der BC-250 nimmt der Treiber keinen erzwungenen GPU-Takt ohne passende Spannung mehr an, der die Platine einfrieren ließ.</p>
+          <p xml:lang="pl">Jądro przechodzi na 7.4, ze wszystkimi naszymi zmianami dla BC-250. Sterownik NVIDIA 550 z Debiana sam nie kompiluje się na 7.4, więc ten pakiet przynosi poprawkę. Na BC-250 sterownik nie przyjmuje już wymuszonego taktowania GPU bez odpowiedniego napięcia, które zawieszało płytę.</p>
+          <p xml:lang="ru">Ядро переходит на 7.4 со всеми нашими изменениями для BC-250. Драйвер NVIDIA 550 из Debian сам по себе на 7.4 не собирается, поэтому исправление приносит этот пакет. На BC-250 драйвер больше не принимает принудительную частоту GPU без подходящего напряжения, из-за которой плата зависала.</p>
+          <p xml:lang="uk">Ядро переходить на 7.4 з усіма нашими змінами для BC-250. Драйвер NVIDIA 550 з Debian сам по собі на 7.4 не збирається, тому виправлення приносить цей пакет. На BC-250 драйвер більше не приймає примусову частоту GPU без відповідної напруги, через яку плата зависала.</p>
+      </description>
+    </release>
     <release version="7.3.4-1" date="2026-11-14">
       <description>
           <p>The kernel moves to the 7.3 series, version 7.3.4: the 7.2 series has reached its end and gets no more fixes. All our BC-250 changes come along, and the game-mode scheduler keeps working. Tested on a BC-250 and on an x64 PC: clean start, 40 of 40 compute units, GPU throughput unchanged.</p>
