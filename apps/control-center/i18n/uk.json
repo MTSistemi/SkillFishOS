@@ -436,6 +436,8 @@
  "The clock the governor is forcing this instant and the ceiling it has set itself: under load the clock jumps to the ceiling in one step, and the ceiling drifts down when the board gets hot or draws too many watts.": "Частота, яку governor нав'язує цієї миті, і стеля, яку він собі задав: під навантаженням частота стрибає до стелі за один крок, а стеля повільно сповзає, коли плата гріється або тягне забагато ватів.",
  "The clock under load. Above 3500 with eight cores heat is in charge.": "Частота під навантаженням. Вище 3500 з вісьмома ядрами керує тепло.",
  "The compromise we suggest: climbs from 40 C, full at 85. In games you barely hear it.": "Компроміс, який ми радимо: росте з 40 °C, на повну при 85. В іграх майже не чутно.",
+ "Start the service": "Запустити службу",
+ "The fan service is off: without it there are no sensors to read.": "Служба вентилятора вимкнена: без неї немає датчиків для читання.",
  "The controller is not running: press Apply to start it.": "Контролер не працює: натисніть Застосувати, щоб запустити.",
  "the curve": "крива",
  "The curve is read against ONE temperature; pick more than one and the hottest wins. Only sensors the machine actually reads are listed: the ones the chip declares but never updates are hidden on purpose.": "Крива читається за ОДНІЄЮ температурою; виберіть кілька — переможе найгарячіша. Перелічено лише датчики, які машина справді читає: ті, що чип оголошує, але ніколи не оновлює, сховано навмисно.",

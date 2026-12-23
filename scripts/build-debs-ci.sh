@@ -634,6 +634,12 @@ put $P 0755 system/usr/local/bin/skillfish-dp-hotswap.sh    usr/local/bin/skillf
 # rilevato e restava senza segnale.
 put $P 0644 system/etc/systemd/system/skillfish-dp-hotswap.service etc/systemd/system/skillfish-dp-hotswap.service
 put $P 0755 system/usr/local/bin/skillfish-thermal-guard.sh usr/local/bin/skillfish-thermal-guard.sh
+# Steam as a flatpak leaves its overlay's Vulkan manifests on the old client's
+# folder, and every game dies at its first frame. In skillfish-base and not in
+# the Console because it hits desktop Steam just the same.
+put $P 0755 system/usr/local/bin/skillfish-steam-overlay-fix usr/local/bin/skillfish-steam-overlay-fix
+put $P 0644 system/usr/lib/systemd/user/skillfish-steam-overlay-fix.service usr/lib/systemd/user/skillfish-steam-overlay-fix.service
+put $P 0644 system/usr/lib/systemd/user/skillfish-steam-overlay-fix.path usr/lib/systemd/user/skillfish-steam-overlay-fix.path
 # ⚠️ Non lo citava NESSUN file del repository: viveva solo sulla scheda,
 # chiamato dalla configurazione di MangoHud. Serve perche' su gfx1013 il carico
 # GPU di MangoHud e' 655%: l'SMU non espone quella metrica e riporta 0xFFFF.
@@ -643,6 +649,8 @@ put $P 0755 system/usr/local/bin/skillfish-hud-gpu usr/local/bin/skillfish-hud-g
 # la finestra per accenderla e il Remote Manager per SPEGNERLA. Il secondo e'
 # quello che conta: con il desktop fermo il Control Center non esiste piu'.
 put $P 0755 system/usr/local/bin/skillfish-ai-mode usr/local/bin/skillfish-ai-mode
+# The AI mode marker is removed at boot: after a reboot it is always stale.
+put $P 0644 system/usr/lib/tmpfiles.d/skillfish-ai-mode.conf usr/lib/tmpfiles.d/skillfish-ai-mode.conf
 # Lo schermo della modalita' AI: il disegno, lo script e l'unita' che lo
 # tiene sulla tty1. ⚠️ L'unita' NON si abilita: parte solo quando
 # skillfish-ai-mode la chiama, e ha una ConditionPathExists che la ferma se
@@ -1231,6 +1239,21 @@ if [ "$1" = configure ] && [ -x /usr/local/bin/skillfish-is-bc250 ] && /usr/loca
    && [ -e /etc/skillfish/core-unlock.abilitato ] && [ -d /boot/efi/EFI ]; then
   /usr/local/bin/skillfish-coreunlock-efi installa >/dev/null 2>&1 || true
 fi
+
+# The Steam overlay fix is a user unit: --global covers every user, later ones
+# included. Who is logged in now gets it straight away, without logging out.
+if [ "$1" = configure ]; then
+  systemctl --global enable skillfish-steam-overlay-fix.service skillfish-steam-overlay-fix.path >/dev/null 2>&1 || true
+  if [ -d /run/systemd/system ]; then
+    for _run in /run/user/[0-9]*; do
+      _uid=${_run##*/}
+      [ "$_uid" -ge 1000 ] 2>/dev/null || continue
+      timeout 10 systemctl --user -M "$_uid@" daemon-reload >/dev/null 2>&1 || continue
+      timeout 10 systemctl --user -M "$_uid@" start --no-block \
+        skillfish-steam-overlay-fix.service skillfish-steam-overlay-fix.path >/dev/null 2>&1 || true
+    done
+  fi
+fi
 exit 0
 POSTINST
 # On removal the SSDT would vanish while GRUB still referenced it, so undo the
@@ -1345,6 +1368,9 @@ put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-console.png usr/
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-console.png usr/share/icons/hicolor/128x128/apps/skillfish-console.png
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-console.png usr/share/icons/hicolor/256x256/apps/skillfish-console.png
 put $P 0755 system/usr/local/bin/skillfish-gaming-mode usr/local/bin/skillfish-gaming-mode
+# Le mappe Deck di Steam mandano alcuni giochi nativi (Portal 2) su Proton, dove
+# crollano: la console li riporta al runtime nativo prima di avviare Steam.
+put $P 0755 system/usr/local/bin/skillfish-console-native usr/local/bin/skillfish-console-native
 put $P 0644 system/usr/share/wayland-sessions/skillfish-gaming.desktop usr/share/wayland-sessions/skillfish-gaming.desktop
 # Il comando che permette di USCIRE dalla console. Con -steamos3 Steam crede di
 # essere su SteamOS e per tornare al desktop esegue `steamos-session-select
@@ -1356,17 +1382,19 @@ put $P 0644 system/usr/share/wayland-sessions/skillfish-gaming.desktop usr/share
 # proprio runtime e flatpak si rifiuta di montarci sopra il percorso dell'host.
 put $P 0755 system/usr/local/bin/steamos-session-select usr/local/bin/steamos-session-select
 put $P 0755 system/usr/local/bin/steamos-session-select opt/skillfish/steam-bin/steamos-session-select
+put $P 0755 system/usr/local/bin/skillfish-console-permessi usr/local/bin/skillfish-console-permessi
 ctrl $P "gamescope, flatpak" "SkillFishOS Console - SteamOS-style Big Picture session" \
   "A session that opens straight into a full-screen interface driven with a
 controller. Separate from the desktop session, chosen at login."
-# Steam deve poter trovare ed eseguire quel comando: la cartella, il PATH del
-# sandbox e il permesso di parlare col servizio Flatpak, che serve a
-# flatpak-spawn per agire sull'host.
+# Steam deve poter trovare ed eseguire quel comando, e poter spegnere la
+# macchina: i permessi stanno tutti in skillfish-console-permessi, che il
+# postinst chiama qui e skillfish-giochi-cartella di nuovo al primo avvio
+# (l'immagine perde le righe filesystems= quando viene ripulita).
 cat > "$OUT/$P/DEBIAN/postinst" <<'POSTCONS'
 #!/bin/sh
 set -e
 if command -v flatpak >/dev/null 2>&1; then
-  flatpak override --system com.valvesoftware.Steam       --filesystem=/opt/skillfish/steam-bin:ro       --talk-name=org.freedesktop.Flatpak       --env=PATH=/opt/skillfish/steam-bin:/app/bin:/app/utils/bin:/usr/bin 2>/dev/null || true
+  /usr/local/bin/skillfish-console-permessi 2>/dev/null || true
   # I lanciatori devono vedere /games appena installati. L'installatore crea
   # il sottovolume @games (compress=zstd:1, copy-on-write disattivato) ma i
   # flatpak vedono solo cio' che gli concediamo: senza questo, Steam non puo'
@@ -2220,6 +2248,24 @@ else
 fi
 check skillfish-console_${VER}_all.deb       ./opt/skillfish/steam-bin/steamos-session-select flatpak-spawn
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mode    /usr/games
+check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mode    skillfish-console-native
+check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-native steamlinuxruntime
+# Spegni / Riavvia / Sospendi dal menu di Steam nella console: Steam chiama
+# logind dal sandbox, e senza il permesso resta uno schermo vuoto a macchina
+# accesa. I permessi della console stanno in skillfish-console-permessi, che
+# deve girare sia dal postinst sia al primo avvio (la pulizia dell'immagine
+# toglie le righe filesystems=).
+check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-permessi 'system-talk-name=org.freedesktop.login1'
+check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-permessi '/opt/skillfish/steam-bin:ro'
+if dpkg-deb -I "$OUT/out/skillfish-console_${VER}_all.deb" postinst 2>/dev/null | grep -q 'skillfish-console-permessi'; then
+  echo "OK  skillfish-console: il postinst applica i permessi della console"
+else
+  echo "FAIL skillfish-console: il postinst non chiama skillfish-console-permessi" >&2; exit 1
+fi
+check skillfish-primo-avvio_${VER}_all.deb     ./usr/local/bin/skillfish-giochi-cartella 'skillfish-console-permessi'
+# e che il primo avvio AGGIUNGA agli override invece di riscriverli: riscritti,
+# cancellavano i permessi messi dagli altri pacchetti.
+notcheck skillfish-primo-avvio_${VER}_all.deb  ./usr/local/bin/skillfish-giochi-cartella '> "/var/lib/flatpak/overrides'
 check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-dashboardd     "SkillFish Remote"
 # Il motore AI non deve piu' puntare a /root: nell'immagine non esiste, e il
 # risultato era che su un'installazione fresca non partiva per nessuno.
@@ -2298,6 +2344,10 @@ check skillfish-base_${VER}_all.deb          ./etc/skel/.config/autostart/skillf
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-info           fastfetch
 check skillfish-base_${VER}_all.deb          ./etc/skel/.config/autostart/blueman.desktop 'Hidden=true'
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-kde-firstrun.sh 'blueman'
+check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-steam-overlay-fix 'steamrt'
+check skillfish-base_${VER}_all.deb          ./usr/lib/systemd/user/skillfish-steam-overlay-fix.path 'steamoverlayvulkanlayer.so'
+grep -q -- '--global enable skillfish-steam-overlay-fix' "$OUT/skillfish-base/DEBIAN/postinst" \
+  || { echo "FAIL skillfish-base: the postinst does not enable the Steam overlay fix" >&2; exit 1; }
 # L'icona dell'Hub: che sia davvero un'immagine e non un file vuoto.
 check skillfish-hub_${VER}_all.deb           ./usr/share/icons/hicolor/scalable/apps/skillfish-hub.svg "svg"
 # Gli emulatori: il repository giusto e' emudeck-electron, non dragoonDorise —

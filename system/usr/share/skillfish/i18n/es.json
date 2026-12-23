@@ -1054,6 +1054,8 @@
  "The clock under load. Above 3500 with eight cores heat is in charge.": "La frecuencia bajo carga. Por encima de 3500 con ocho núcleos manda el calor.",
  "The compromise we suggest: climbs from 40 C, full at 85. In games you barely hear it.": "El compromiso que recomendamos: sube desde los 40 °C, al máximo a 85. En los juegos apenas se oye.",
  "The compromise, and the one we suggest.\n\nThe fan climbs gradually from 40 C and reaches full speed at 85. In most games you barely hear it and the board has room to spare.": "El término medio, y el que recomendamos.\n\nEl ventilador sube poco a poco desde los 40 °C y llega al máximo a los 85. En la mayoría de los juegos apenas se oye y a la placa le sobra margen.",
+ "Start the service": "Iniciar el servicio",
+ "The fan service is off: without it there are no sensors to read.": "El servicio del ventilador está apagado: sin él no hay sensores que leer.",
  "The controller is not running: press Apply to start it.": "El control no está en marcha: pulsa Aplicar para arrancarlo.",
  "The CPU P-states need turning on first, then a restart.": "Primero hay que activar los P-states de la CPU y luego reiniciar.",
  "The curve": "La curva",

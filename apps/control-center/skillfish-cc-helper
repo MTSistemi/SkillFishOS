@@ -641,14 +641,28 @@ def core_unlock_set(on):
 
 
 def thermal_guard(limit):
+    """Set the CPU thermal guard limit.
+
+    ⚠️ IDEMPOTENT ON PURPOSE. Every call used to rewrite the file, run
+    `systemctl enable --now` (which reloads systemd) and restart the guard. The
+    Remote Manager's temperature rule calls this through the Stock preset, and
+    on 13/12/2026 it fired every ~13 s for 45 minutes on a hot bc250-dev: a
+    daemon-reload and a fresh guard each time, so the guard never kept enough
+    readings to act. Now the same limit on a running guard touches nothing.
+    """
     limit = int(limit)
     if not (60 <= limit <= 100):
         return False
+    unit = "skillfish-thermal-guard.service"
+    if thermal_guard_get().get("limite") == limit and _unit("is-active", unit):
+        return True
     os.makedirs("/etc/skillfish", exist_ok=True)
     _wr("/etc/skillfish/thermal-guard.conf",
         "# Written by SkillFishOS Control Center. Above this temperature the CPU\n"
         "# is slowed by 100 MHz at a time.\nLIMITE=%d\n" % limit)
-    sh("systemctl enable --now skillfish-thermal-guard.service; systemctl restart skillfish-thermal-guard.service")
+    if not _unit("is-enabled", unit):
+        sh("systemctl enable --now " + unit)
+    sh("systemctl restart " + unit)
     return True
 
 

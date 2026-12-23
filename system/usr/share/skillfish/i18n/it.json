@@ -964,6 +964,8 @@
  "The clock the governor is forcing this instant and the ceiling it has set itself: under load the clock jumps to the ceiling in one step, and the ceiling drifts down when the board gets hot or draws too many watts.": "La frequenza che il governor sta forzando in questo istante e il tetto che si e' dato: sotto carico la frequenza sale al tetto in un colpo, e il tetto scende piano quando la scheda scalda o tira troppi watt.",
  "The clock under load. Above 3500 with eight cores heat is in charge.": "Il clock sotto carico. Sopra 3500 con otto core comanda il calore.",
  "The compromise we suggest: climbs from 40 C, full at 85. In games you barely hear it.": "Il compromesso che consigliamo: sale dai 40 gradi in su, al massimo a 85. Nei giochi si sente appena.",
+ "Start the service": "Accendi il servizio",
+ "The fan service is off: without it there are no sensors to read.": "Il servizio della ventola e' spento: senza, i sensori non si leggono.",
  "The controller is not running: press Apply to start it.": "Il controllo non sta girando: premi Applica per accenderlo.",
  "The CPU P-states need turning on first, then a restart.": "Prima vanno attivati i P-state della CPU, poi un riavvio.",
  "the curve": "la curva",

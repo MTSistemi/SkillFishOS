@@ -435,6 +435,8 @@
  "The clock the governor is forcing this instant and the ceiling it has set itself: under load the clock jumps to the ceiling in one step, and the ceiling drifts down when the board gets hot or draws too many watts.": "Der Takt, den der Governor in diesem Moment erzwingt, und die Obergrenze, die er sich gesetzt hat: unter Last springt der Takt in einem Schritt zur Obergrenze, und die Obergrenze sinkt langsam, wenn die Karte heiß wird oder zu viele Watt zieht.",
  "The clock under load. Above 3500 with eight cores heat is in charge.": "Der Takt unter Last. Über 3500 mit acht Kernen hat die Hitze das Sagen.",
  "The compromise we suggest: climbs from 40 C, full at 85. In games you barely hear it.": "Der Kompromiss, den wir empfehlen: steigt ab 40 °C, voll bei 85. In Spielen hört man ihn kaum.",
+ "Start the service": "Dienst starten",
+ "The fan service is off: without it there are no sensors to read.": "Der Lüfterdienst ist aus: ohne ihn gibt es keine Sensoren zu lesen.",
  "The controller is not running: press Apply to start it.": "Die Steuerung läuft nicht: drücke Anwenden, um sie zu starten.",
  "the curve": "die Kurve",
  "The curve is read against ONE temperature; pick more than one and the hottest wins. Only sensors the machine actually reads are listed: the ones the chip declares but never updates are hidden on purpose.": "Die Kurve wird gegen EINE Temperatur gelesen; wählst du mehrere, gewinnt die heißeste. Nur Sensoren, die die Maschine wirklich liest, stehen hier: die, die der Chip meldet, aber nie aktualisiert, sind absichtlich versteckt.",
