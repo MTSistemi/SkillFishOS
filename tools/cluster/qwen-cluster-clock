@@ -1,0 +1,71 @@
+#!/bin/bash
+# qwen-cluster-clock on|off -- GPU clock floor for the Qwen AI cluster (03/10/2026).
+#
+# WHY: in the RPC cluster each board works in turn and waits for the other half
+# of the time. The V/F governor sees a GPU that is mostly idle, drops to about
+# 630 MHz, and generation collapses (7-10 tok/s). Measured: freq_min 1600 -> 4.6
+# tok/s, 1850 -> 14.4, 2000 -> 14.5 (above 1850 the limit is elsewhere).
+# The floor is the governor's freq_min, so its own V/F curve and its thermal
+# ceiling still apply. power_dpm_force_performance_level=high is NOT used: it
+# hung the board.
+#
+# ⚠️ THE FLOOR CHANGES BY RELOAD, NOT BY RESTART. Until 13/12/2026 this script did
+# `systemctl restart skillfish-vf-governor`, which is a release, a park and a new
+# start. bc250-dev hung at 47 degrees in exactly that sequence ("segnale 15
+# ricevuto", "PARCHEGGIO (governor): vado a 1850 MHz 925 mV", then nothing).
+# Since skillfish-vf-governor 26.12.5 the unit has ExecReload (SIGHUP), which
+# re-reads freq_min between two ticks without letting go of the clock.
+# With an older governor nothing is restarted: the value is written and takes
+# effect at its next start, and we say so.
+#
+# ⚠️ AND freq_min IS NO LONGER A HARD FLOOR: above gradi_max the governor may go
+# below it. A floor kept at 1850 under a continuous load held bc250-dev at
+# 98-99 degrees for an hour, and it hung.
+#
+# This is a lab tool for the AI cluster boards. It is not in any package.
+set -eu
+P=/etc/skillfish-vf-governor.json
+B=/var/lib/skillfish/freq_min.prima-del-cluster
+UNIT=skillfish-vf-governor.service
+FLOOR=1850
+
+# Written to a temporary file and renamed over the old one: the governor may
+# read the file at any moment (SIGHUP, a start), and a half-written JSON there
+# is a reload refused at best.
+set_floor() {
+    python3 - "$P" "$1" <<'PY'
+import json, os, sys
+path, mhz = sys.argv[1], int(sys.argv[2])
+with open(path) as f:
+    c = json.load(f)
+c["freq_min"] = mhz
+tmp = path + ".tmp"
+with open(tmp, "w") as f:
+    json.dump(c, f, indent=1)
+    f.flush()
+    os.fsync(f.fileno())
+os.chmod(tmp, os.stat(path).st_mode & 0o7777)
+os.replace(tmp, path)
+PY
+}
+
+current() { python3 -c "import json; print(json.load(open('$P')).get('freq_min', 350))"; }
+
+case "${1:-}" in
+  on)  mkdir -p "$(dirname "$B")"
+       [ -f "$B" ] || current > "$B"
+       set_floor "$FLOOR" ;;
+  off) set_floor "$(cat "$B" 2>/dev/null || echo 350)"; rm -f "$B" ;;
+  *)   echo "usage: qwen-cluster-clock on|off" >&2; exit 2 ;;
+esac
+
+if ! systemctl is-active -q "$UNIT"; then
+    echo "freq_min=$(current) (governor not running: used at its next start)"
+elif [ "$(systemctl show -p CanReload --value "$UNIT")" = yes ]; then
+    systemctl reload "$UNIT"
+    echo "freq_min=$(current) (governor reloaded)"
+else
+    echo "freq_min=$(current) written, NOT applied: this skillfish-vf-governor has no" \
+         "reload, and a restart to change the floor is what hung the board on 13/12/2026." \
+         "Update skillfish-vf-governor; until then the value applies at its next start." >&2
+fi

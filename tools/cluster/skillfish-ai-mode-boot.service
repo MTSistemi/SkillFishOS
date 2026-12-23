@@ -1,0 +1,19 @@
+[Unit]
+Description=SkillFishOS AI mode at boot (studio level, no cluster GPU floor)
+# Standalone boards only (bc250-dev .30). Unlike qwen-ai-mode.service this does
+# NOT run qwen-cluster-clock: a fixed 1850 MHz floor outside the RPC cluster
+# kept the governor from throttling for heat (freeze of 13/12/2026). Studio stays
+# up, as with "on studio" by hand.
+# No `rm` of the marker in ExecStartPre any more: skillfish-ai-mode ignores a
+# marker left by an earlier boot by itself (13/12/2026).
+After=graphical.target display-manager.service skillfish-unsloth.service
+Conflicts=qwen-ai-mode.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/skillfish-ai-mode on studio
+ExecStop=/usr/local/bin/skillfish-ai-mode off
+
+[Install]
+WantedBy=graphical.target

@@ -272,6 +272,17 @@ def t_gpu_recovery(ctx):
     return "gpu_recovery=%s" % v
 
 
+def t_governor_reload(ctx):
+    """The GPU floor (freq_min) changes with `systemctl reload`: a restart is a
+    release, a park and a new start, and bc250-dev hung in that sequence on
+    13/12/2026 while the AI cluster script moved the floor."""
+    s = _show("skillfish-vf-governor.service", "LoadState", "CanReload")
+    if s.get("LoadState") != "loaded":
+        raise Skip("skillfish-vf-governor is not installed here")
+    check(s.get("CanReload") == "yes", "skillfish-vf-governor cannot reload: the floor needs a restart")
+    return "skillfish-vf-governor reloads (SIGHUP) without a restart"
+
+
 def t_flatpak_one_mesa(ctx):
     """Steam and Heroic must not see our whole Mesa on LD_LIBRARY_PATH: inside
     SteamRT our libgbm met the runtime's dri_gbm.so, and with two different
@@ -334,6 +345,7 @@ def run(ctx):
     ctx.run("snapper-boot waits for the first-boot snapshot setup", t_snapper_boot_order, ctx)
     ctx.run("hangs: disk heartbeat and panic reboot on the BC-250 only", t_hang_reboot, ctx)
     ctx.run("amdgpu: GPU recovery not switched off", t_gpu_recovery, ctx)
+    ctx.run("V/F governor: floor changes by reload, not restart", t_governor_reload, ctx)
     ctx.run("flatpaks: only one Mesa inside Steam and Heroic", t_flatpak_one_mesa, ctx)
     ctx.run("kernel: the package that brings new kernels is installed", t_kernel_package, ctx)
     ctx.run("AppStream cards valid", t_metainfo, ctx)

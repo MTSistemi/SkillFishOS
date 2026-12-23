@@ -26,8 +26,41 @@
 set -u
 
 SEGNA=/var/lib/skillfish/ai-mode
+# The boot the marker belongs to. See segno_vivo.
+SEGNA_BOOT=/var/lib/skillfish/ai-mode.boot
 LOG=/var/log/skillfish-ai-mode.log
 log() { echo "$(date -Is) $*" >> "$LOG" 2>/dev/null; }
+
+# ⚠️ THE MARKER LIVES ON DISK, SO IT OUTLIVES A REBOOT, and after a reboot it is
+# always stale: every service it lists came back with the boot. Until 13/12/2026
+# a stale marker made `stato` report the AI mode on with the desktop running, and
+# made `on` exit at once without doing anything. qwen-ai-mode.service worked
+# around it with an `rm` in ExecStartPre.
+# The marker counts only if it was written in THIS boot. The boot id is the
+# proof; the mtime against the boot time is the fallback for a marker written by
+# an older version of this script, which did not record the boot id.
+# usr/lib/tmpfiles.d/skillfish-ai-mode.conf also removes both files at boot, for
+# the readers that only test whether the file exists (the ai-console unit, the
+# Remote Manager).
+boot_attuale() { cat /proc/sys/kernel/random/boot_id 2>/dev/null; }
+segno_vivo() {
+    [ -f "$SEGNA" ] || return 1
+    if [ -f "$SEGNA_BOOT" ]; then
+        [ "$(cat "$SEGNA_BOOT" 2>/dev/null)" = "$(boot_attuale)" ]
+        return
+    fi
+    local avvio quando
+    avvio=$(awk '/^btime / {print $2}' /proc/stat)
+    quando=$(stat -c %Y "$SEGNA" 2>/dev/null)
+    [ -n "$avvio" ] && [ -n "$quando" ] && [ "$quando" -ge "$avvio" ]
+}
+# A stale marker is thrown away, with a line in the log saying so.
+scarta_segno_vecchio() {
+    if [ -f "$SEGNA" ] && ! segno_vivo; then
+        rm -f "$SEGNA" "$SEGNA_BOOT"
+        log "segno della modalita' AI di un avvio precedente: scartato"
+    fi
+}
 
 # I servizi che si possono spegnere: roba da scrivania, inutile mentre la
 # scheda fa solo il modello. ⚠️ Non c'e' NIENTE che serva per rientrare:
@@ -66,7 +99,7 @@ livello_scelto() {
 
 stato_json() {
     local attiva=false
-    [ -f "$SEGNA" ] && attiva=true
+    segno_vivo && attiva=true
     local dm
     dm=$(systemctl is-active display-manager.service 2>/dev/null)
     # La memoria: quella che conta e' "disponibile", non "libera". Linux usa la
@@ -89,6 +122,7 @@ stato)
 
 on)
     [ "$(id -u)" = 0 ] || { echo "serve root" >&2; exit 1; }
+    scarta_segno_vecchio
     if [ -f "$SEGNA" ]; then stato_json; exit 0; fi
 
     # `skillfish-ai-mode on motore` cambia anche la scelta salvata: chi lo
@@ -119,7 +153,7 @@ on)
             # e non un "attiva: false" scritto un istante prima che diventi
             # vera.
             for _ in 1 2 3 4 5 6 7 8 9 10; do
-                [ -f "$SEGNA" ] && break
+                segno_vivo && break
                 sleep 1
             done
             stato_json
@@ -129,6 +163,7 @@ on)
     fi
 
     install -d /var/lib/skillfish
+    boot_attuale > "$SEGNA_BOOT"
     : > "$SEGNA"
 
     # Si segna cosa era acceso PRIMA, altrimenti "off" non sa cosa riaccendere
@@ -190,6 +225,8 @@ on)
 
 off)
     [ "$(id -u)" = 0 ] || { echo "serve root" >&2; exit 1; }
+    # A marker from an earlier boot lists services that are already back on.
+    scarta_segno_vecchio
     if [ ! -f "$SEGNA" ]; then stato_json; exit 0; fi
 
     # ⚠️ La console per prima: tiene la tty1, e sddm che parte trovandola
@@ -210,7 +247,7 @@ off)
         systemctl start "$s" 2>/dev/null
     done < "$SEGNA"
 
-    rm -f "$SEGNA"
+    rm -f "$SEGNA" "$SEGNA_BOOT"
     log "modalita' AI spenta, desktop rimesso"
     stato_json
     ;;
