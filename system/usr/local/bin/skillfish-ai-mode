@@ -115,6 +115,51 @@ stato_json() {
            "$attiva" "${dm:-sconosciuto}" "$liv" "${motore:-inactive}" "${disp:-0}" "${tot:-0}"
 }
 
+# Is the desktop up, or about to be? When the AI mode starts with the board, its
+# unit runs BEFORE the display manager (Before=display-manager.service): sddm is
+# not active yet, but its start job is queued. Stopping it now cancels that job,
+# so Plasma is never started just to be killed a few seconds later. It still goes
+# into the marker, or `off` would not bring the desktop back.
+desktop_da_fermare() {
+    case "$(systemctl is-active display-manager.service 2>/dev/null)" in
+        active|activating|reloading) return 0 ;;
+    esac
+    local job
+    job=$(systemctl show -P Job display-manager.service 2>/dev/null)
+    [ -n "$job" ] && [ "$job" != 0 ]
+}
+
+# Close the desktop session before the display manager takes the X server away.
+# Plasma's pieces are units of the USER's systemd: with X gone they abort, that
+# systemd restarts them, and they abort again. On 23/12/2026 this left about 50
+# core dumps each time, and the failed crash handlers left the whole system
+# "degraded". Every unit of the session is PartOf=graphical-session.target, and
+# they are named one by one because stopping the target alone returns at once,
+# with kwin and plasmashell still running.
+# systemd prints escaped names quoted and with doubled backslashes; one bad name
+# makes `systemctl stop` refuse them all, hence the sed.
+# A console session (gamescope) has no such target, and nothing happens.
+# The timeouts are there so that a stuck session never blocks the AI mode.
+chiudi_sessioni_grafiche() {
+    local s tipo classe uid nome
+    for s in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+        tipo=$(loginctl show-session "$s" -p Type --value 2>/dev/null)
+        classe=$(loginctl show-session "$s" -p Class --value 2>/dev/null)
+        case "$tipo" in x11|wayland) ;; *) continue ;; esac
+        [ "$classe" = user ] || continue
+        uid=$(loginctl show-session "$s" -p User --value 2>/dev/null)
+        nome=$(loginctl show-session "$s" -p Name --value 2>/dev/null)
+        [ -n "$nome" ] && [ -S "/run/user/$uid/bus" ] || continue
+        timeout -k 2 10 runuser -u "$nome" -- env "XDG_RUNTIME_DIR=/run/user/$uid" \
+            "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" \
+            sh -fc 'systemctl --user stop graphical-session.target \
+                $(systemctl --user show -P ConsistsOf graphical-session.target |
+                  sed "s/\"//g; s/\\\\\\\\/\\\\/g")' \
+            >/dev/null 2>&1 ||
+            log "sessione grafica di $nome: chiusura ordinata non riuscita, proseguo"
+    done
+}
+
 case "${1:-stato}" in
 stato)
     stato_json
@@ -177,8 +222,9 @@ on)
 
     # Il desktop per ultimo: da qui in poi lo schermo e' nero e si torna solo
     # da ssh o dal Remote Manager.
-    if [ "$(systemctl is-active display-manager.service 2>/dev/null)" = active ]; then
+    if desktop_da_fermare; then
         echo "display-manager.service" >> "$SEGNA"
+        chiudi_sessioni_grafiche
         systemctl stop display-manager.service 2>/dev/null
     fi
 
@@ -238,13 +284,16 @@ off)
 
     # Si riaccende SOLO quello che era acceso prima, e il desktop per primo
     # cosi' chi guarda lo schermo vede subito che si sta tornando indietro.
+    # --no-block when a boot unit runs us as its ExecStop: these services and that
+    # unit are ordered with each other, so their start waits until the unit has
+    # stopped, and waiting for them here would be waiting for ourselves.
     if grep -q '^display-manager.service$' "$SEGNA"; then
-        systemctl start display-manager.service 2>/dev/null
+        systemctl ${SKF_AI_STACCATO:+--no-block} start display-manager.service 2>/dev/null
     fi
     while read -r s; do
         [ -z "$s" ] && continue
         [ "$s" = display-manager.service ] && continue
-        systemctl start "$s" 2>/dev/null
+        systemctl ${SKF_AI_STACCATO:+--no-block} start "$s" 2>/dev/null
     done < "$SEGNA"
 
     rm -f "$SEGNA" "$SEGNA_BOOT"
