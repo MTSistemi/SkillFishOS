@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build the Mesa we ship: the WHOLE driver with our patches, not only RADV.
 #
-#     compila-mesa-pubblica.sh [versione] [versione-llvm]     esempio: 26.3.1 22
+#     compila-mesa-pubblica.sh [versione] [versione-llvm]     esempio: 26.3.2 22
 #
 # Why: until now we shipped one file, libvulkan_radeon.so, and the rest of the
 # machine kept Debian's Mesa. Two drivers on one board, and the desktop never
@@ -25,7 +25,7 @@
 # 32-bit process looking for libvulkan_radeon.so skips ours and keeps finding
 # Debian's i386 one. That is what lets 32-bit Proton games keep working.
 set -u
-VER="${1:-26.3.1}"
+VER="${1:-26.3.2}"
 # ⚠️ THE LLVM IS CHOSEN, NOT FOUND. meson takes whatever `llvm-config` answers,
 # and on the build VM that was LLVM 21 while Debian had moved its own Mesa to
 # 22 (21/09/2026). Our libraries then pinned libllvm21 on every board, an
@@ -100,6 +100,13 @@ echo "=== $(date +%H:%M:%S) meson setup, LLVM $("llvm-config-$LLVM" --version)"
 rm -rf "$BUILD" "$STAGE"
 NATIVE=$(mktemp --suffix=.ini)
 printf "[binaries]\nllvm-config = '%s'\n" "$(command -v "llvm-config-$LLVM")" > "$NATIVE"
+# ⚠️ -Dlmsensors=disabled, SAID OUT LOUD. meson turns lmsensors on by itself
+# whenever libsensors-dev happens to be on the build VM, and 26.12.1 (Mesa
+# 26.3.1) shipped that way: libgallium, dri_gbm, libEGL_mesa and libGLX_mesa
+# gained NEEDED libsensors.so.5, for nothing but the Gallium HUD's sensor
+# graphs. What we ship must not depend on what the build VM had installed that
+# day, and anything that loads these libraries where libsensors is absent (the
+# freedesktop runtime has none) fails to load them at all.
 meson setup "$BUILD" "$SORG" \
     --native-file "$NATIVE" \
     -Dprefix=$PREFISSO \
@@ -114,6 +121,7 @@ meson setup "$BUILD" "$SORG" \
     -Degl=enabled -Dgbm=enabled -Dglx=dri -Dopengl=true -Dgles2=enabled \
     -Dvideo-codecs=all \
     -Dgallium-va=enabled \
+    -Dlmsensors=disabled \
     -Db_ndebug=true || { echo "meson setup fallito"; exit 1; }
 
 echo "=== $(date +%H:%M:%S) compilo"

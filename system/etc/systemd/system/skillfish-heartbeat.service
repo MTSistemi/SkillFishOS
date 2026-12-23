@@ -1,0 +1,25 @@
+[Unit]
+Description=SkillFishOS - storage heartbeat (reboots the BC-250 when NVMe/PCIe hangs)
+Documentation=file:/usr/local/bin/skillfish-heartbeat
+# Only on the board: the hang it catches is a BC-250 GPU taking the data
+# fabric down with it. Same DMI test as skillfish-boot.
+ConditionFirmware=smbios-field(product_name = "AMD BC-250")
+After=local-fs.target
+RequiresMountsFor=/var/lib
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/python3 /usr/local/bin/skillfish-heartbeat
+StateDirectory=skillfish-heartbeat
+# 180 s, not less: a btrfs fsync can stall for a while under heavy writes (a
+# big download, a snapshot balance). A real hang lasts forever.
+WatchdogSec=180
+TimeoutStopSec=15
+# No restart: a missed watchdog means the storage is gone, and the only cure
+# is the reboot below. Restarting the service would just hang again.
+Restart=no
+FailureAction=reboot-immediate
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

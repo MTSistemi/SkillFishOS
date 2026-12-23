@@ -1,0 +1,14 @@
+[Unit]
+Description=Point the Steam overlay layer at the installed client (SkillFishOS)
+Documentation=https://github.com/ValveSoftware/steam-for-linux/issues/13921
+ConditionPathIsDirectory=%h/.var/app/com.valvesoftware.Steam
+# A Steam update writes many files in a row: without this the rate limit would
+# stop the .path unit for the rest of the session.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/skillfish-steam-overlay-fix
+
+[Install]
+WantedBy=default.target

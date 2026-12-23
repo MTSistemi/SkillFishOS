@@ -1054,6 +1054,8 @@
  "The clock under load. Above 3500 with eight cores heat is in charge.": "Частота под нагрузкой. Выше 3500 с восемью ядрами командует тепло.",
  "The compromise we suggest: climbs from 40 C, full at 85. In games you barely hear it.": "Компромисс, который мы советуем: растёт с 40 °C, на полную при 85. В играх почти не слышно.",
  "The compromise, and the one we suggest.\n\nThe fan climbs gradually from 40 C and reaches full speed at 85. In most games you barely hear it and the board has room to spare.": "Компромисс — и именно его мы советуем.\n\nВентилятор постепенно поднимается с 40 °C и выходит на полные обороты к 85. В большинстве игр его почти не слышно, а у платы остаётся запас.",
+ "Start the service": "Запустить службу",
+ "The fan service is off: without it there are no sensors to read.": "Служба вентилятора выключена: без неё нет датчиков для чтения.",
  "The controller is not running: press Apply to start it.": "Контроллер не работает: нажмите Применить, чтобы запустить.",
  "The CPU P-states need turning on first, then a restart.": "Сначала нужно включить P-состояния процессора, затем перезагрузка.",
  "The curve": "Кривая",

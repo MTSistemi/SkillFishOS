@@ -12,9 +12,13 @@ Only the csib_initialized field is picked from amdgpu.h: the reset-event
 members in that hunk belong to an unrelated series and are left out.
 ---
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu.h b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+index 0466a881c..9f8b15f57 100644
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu.h
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
-@@ -1126,6 +1126,8 @@ struct amdgpu_device {
+@@ -946,12 +946,14 @@ struct amdgpu_device {
+ 	struct work_struct		reset_work;
+ 
+ 	bool                            dc_enabled;
  	/* Mask of active clusters */
  	uint32_t			aid_mask;
  
@@ -23,11 +27,17 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu.h b/drivers/gpu/drm/amd/amdgpu/am
  	/* Debug */
  	bool                            debug_vm;
  	bool                            debug_largebar;
+ 	bool                            debug_disable_soft_recovery;
+ 	bool                            debug_use_vram_fw_buf;
+ 	bool                            debug_exp_resets;
 diff --git a/drivers/gpu/drm/amd/amdgpu/gfx_v10_0.c b/drivers/gpu/drm/amd/amdgpu/gfx_v10_0.c
-index a9961d504833..cbac8449e5bf 100644
+index 0d9c066ce..0ec8d7690 100644
 --- a/drivers/gpu/drm/amd/amdgpu/gfx_v10_0.c
 +++ b/drivers/gpu/drm/amd/amdgpu/gfx_v10_0.c
-@@ -3685,6 +3685,7 @@ static uint64_t gfx_v10_0_get_gpu_clock_counter(struct amdgpu_device *adev);
+@@ -3725,12 +3725,13 @@ static void gfx_v10_0_set_mqd_funcs(struct amdgpu_device *adev);
+ static int gfx_v10_0_get_cu_info(struct amdgpu_device *adev,
+ 				 struct amdgpu_cu_info *cu_info);
+ static uint64_t gfx_v10_0_get_gpu_clock_counter(struct amdgpu_device *adev);
  static void gfx_v10_0_select_se_sh(struct amdgpu_device *adev, u32 se_num,
  				   u32 sh_num, u32 instance, int xcc_id);
  static u32 gfx_v10_0_get_wgp_active_bitmap_per_sh(struct amdgpu_device *adev);
@@ -35,7 +45,13 @@ index a9961d504833..cbac8449e5bf 100644
  
  static int gfx_v10_0_rlc_backdoor_autoload_buffer_init(struct amdgpu_device *adev);
  static void gfx_v10_0_rlc_backdoor_autoload_buffer_fini(struct amdgpu_device *adev);
-@@ -6370,7 +6371,7 @@ static int gfx_v10_0_cp_gfx_load_microcode(struct amdgpu_device *adev)
+ static int gfx_v10_0_rlc_backdoor_autoload_enable(struct amdgpu_device *adev);
+ static int gfx_v10_0_wait_for_rlc_autoload_complete(struct amdgpu_device *adev);
+ static void gfx_v10_0_ring_emit_ce_meta(struct amdgpu_ring *ring, bool resume);
+@@ -6427,27 +6428,20 @@ static int gfx_v10_0_cp_gfx_load_microcode(struct amdgpu_device *adev)
+ 		return r;
+ 	}
+ 
  	return 0;
  }
  
@@ -44,7 +60,7 @@ index a9961d504833..cbac8449e5bf 100644
  {
  	struct amdgpu_ring *ring;
  	const struct cs_section_def *sect = NULL;
-@@ -6378,13 +6379,6 @@ static int gfx_v10_0_cp_gfx_start(struct amdgpu_device *adev)
+ 	const struct cs_extent_def *ext = NULL;
  	int r, i;
  	int ctx_reg_offset;
  
@@ -58,7 +74,13 @@ index a9961d504833..cbac8449e5bf 100644
  	ring = &adev->gfx.gfx_ring[0];
  	r = amdgpu_ring_alloc(ring, gfx_v10_0_get_csb_size(adev) + 4);
  	if (r) {
-@@ -6447,6 +6441,25 @@ static int gfx_v10_0_cp_gfx_start(struct amdgpu_device *adev)
+ 		drm_err(adev_to_drm(adev), "cp failed to lock ring (%d).\n", r);
+ 		return r;
+ 	}
+@@ -6504,12 +6498,31 @@ static int gfx_v10_0_cp_gfx_start(struct amdgpu_device *adev)
+ 
+ 		amdgpu_ring_write(ring, PACKET3(PACKET3_CLEAR_STATE, 0));
+ 		amdgpu_ring_write(ring, 0);
  
  		amdgpu_ring_commit(ring);
  	}
@@ -84,8 +106,14 @@ index a9961d504833..cbac8449e5bf 100644
  	return 0;
  }
  
-@@ -7621,11 +7634,10 @@ static bool gfx_v10_0_is_idle(struct amdgpu_ip_block *ip_block)
- 		return true;
+ static void gfx_v10_0_cp_gfx_switch_pipe(struct amdgpu_device *adev,
+ 					 CP_PIPE_ID pipe)
+ {
+@@ -7667,17 +7680,16 @@ static int gfx_v10_0_suspend(struct amdgpu_ip_block *ip_block)
+ 
+ static int gfx_v10_0_resume(struct amdgpu_ip_block *ip_block)
+ {
+ 	return gfx_v10_0_hw_init(ip_block);
  }
  
 -static int gfx_v10_0_wait_for_idle(struct amdgpu_ip_block *ip_block)
@@ -97,7 +125,13 @@ index a9961d504833..cbac8449e5bf 100644
  
  	for (i = 0; i < adev->usec_timeout; i++) {
  		/* read MC_STATUS */
-@@ -7639,6 +7651,13 @@ static int gfx_v10_0_wait_for_idle(struct amdgpu_ip_block *ip_block)
+ 		tmp = RREG32_SOC15(GC, 0, mmGRBM_STATUS) &
+ 			GRBM_STATUS__GUI_ACTIVE_MASK;
+ 
+@@ -7685,12 +7697,19 @@ static int gfx_v10_0_wait_for_idle(struct amdgpu_ip_block *ip_block)
+ 			return 0;
+ 		udelay(1);
+ 	}
  	return -ETIMEDOUT;
  }
  
@@ -111,3 +145,6 @@ index a9961d504833..cbac8449e5bf 100644
  static int gfx_v10_0_soft_reset(struct amdgpu_ip_block *ip_block)
  {
  	u32 grbm_soft_reset = 0;
+ 	u32 tmp;
+ 	struct amdgpu_device *adev = ip_block->adev;
+ 

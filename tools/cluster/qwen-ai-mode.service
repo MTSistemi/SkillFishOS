@@ -1,0 +1,23 @@
+[Unit]
+Description=Qwen cluster: SkillFishOS AI mode at boot (desktop, desk services and Unsloth Studio off)
+# Level "studio" and NOT "motore": the motore levels start skillfish-llama, which
+# would load a model of its own and clash with qwen-server/qwen-rpc-node. Studio
+# is stopped separately and noted in the marker, so `skillfish-ai-mode off`
+# starts it again. To go back to the desktop for good:
+#   systemctl disable --now qwen-ai-mode   (stop puts back the GPU floor and the desktop)
+# No `rm` of the marker in ExecStartPre any more: skillfish-ai-mode ignores a
+# marker left by an earlier boot by itself (13/12/2026).
+After=graphical.target display-manager.service skillfish-unsloth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/skillfish-ai-mode on studio
+ExecStartPost=/bin/bash -c 'sleep 10; if systemctl is-active -q skillfish-unsloth; then systemctl stop skillfish-unsloth && echo skillfish-unsloth.service >> /var/lib/skillfish/ai-mode; fi'
+# GPU floor at 1850 MHz for the cluster (see /usr/local/sbin/qwen-cluster-clock)
+ExecStartPost=/usr/local/sbin/qwen-cluster-clock on
+ExecStop=/usr/local/sbin/qwen-cluster-clock off
+ExecStop=/usr/local/bin/skillfish-ai-mode off
+
+[Install]
+WantedBy=graphical.target

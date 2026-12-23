@@ -1053,6 +1053,8 @@
  "The clock under load. Above 3500 with eight cores heat is in charge.": "Zegar pod obciążeniem. Powyżej 3500 z ośmioma rdzeniami rządzi ciepło.",
  "The compromise we suggest: climbs from 40 C, full at 85. In games you barely hear it.": "Kompromis, który polecamy: rośnie od 40 °C, pełne obroty przy 85. W grach ledwo go słychać.",
  "The compromise, and the one we suggest.\n\nThe fan climbs gradually from 40 C and reaches full speed at 85. In most games you barely hear it and the board has room to spare.": "Kompromis — i to właśnie go radzimy.\n\nWentylator rośnie stopniowo od 40 °C i pełne obroty osiąga przy 85. W większości gier ledwo go słychać, a płyta ma zapas.",
+ "Start the service": "Uruchom usługę",
+ "The fan service is off: without it there are no sensors to read.": "Usługa wentylatora jest wyłączona: bez niej nie ma czujników do odczytu.",
  "The controller is not running: press Apply to start it.": "Kontroler nie działa: naciśnij Zastosuj, żeby go uruchomić.",
  "The CPU P-states need turning on first, then a restart.": "Najpierw trzeba włączyć P-state procesora, potem restart.",
  "The curve": "Krzywa",

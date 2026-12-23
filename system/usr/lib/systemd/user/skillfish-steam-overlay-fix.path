@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch for Steam updating itself (SkillFishOS)
+Documentation=https://github.com/ValveSoftware/steam-for-linux/issues/13921
+
+[Path]
+# The new client arriving, and Steam writing its manifests.
+PathChanged=%h/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamrt64/steamoverlayvulkanlayer.so
+PathChanged=%h/.var/app/com.valvesoftware.Steam/.local/share/vulkan/implicit_layer.d
+
+[Install]
+WantedBy=default.target

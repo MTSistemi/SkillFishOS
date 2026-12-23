@@ -1,5 +1,6 @@
 """The installed system as a whole: packages, dpkg and apt, systemd units,
 AppStream cards and menu entries."""
+import glob
 import os
 import re
 
@@ -226,6 +227,87 @@ def t_no_sleep_on_bc250(ctx):
     return "not a BC-250, sleep left alone (CanSuspend=%s)" % answer
 
 
+PANIC = {"kernel.panic": "10", "kernel.panic_on_oops": "1",
+         "kernel.softlockup_panic": "1", "kernel.hardlockup_panic": "1"}
+
+
+def _show(unit, *props):
+    rc, out, _ = sh("systemctl show %s %s" % (unit, " ".join("-p " + p for p in props)), 15)
+    return dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+
+
+def t_hang_reboot(ctx):
+    """On the BC-250 a GPU/PCIe hang leaves PID 1 alive, so the hardware
+    watchdog alone never resets the board: the disk heartbeat must be running
+    and the panic values set. Elsewhere neither may touch the machine."""
+    hb = _show("skillfish-heartbeat.service", "ActiveState", "ConditionResult",
+               "WatchdogUSec", "FailureAction")
+    pn = _show("skillfish-panic.service", "ActiveState", "ConditionResult")
+    if ctx.kind == "bc250":
+        check(hb.get("ActiveState") == "active", "skillfish-heartbeat is %s" % hb.get("ActiveState"))
+        check(hb.get("FailureAction") == "reboot-immediate",
+              "skillfish-heartbeat FailureAction=%s" % hb.get("FailureAction"))
+        check(hb.get("WatchdogUSec") == "3min", "skillfish-heartbeat WatchdogUSec=%s" % hb.get("WatchdogUSec"))
+        check(pn.get("ActiveState") == "active", "skillfish-panic is %s" % pn.get("ActiveState"))
+        values = {k: read_text("/proc/sys/" + k.replace(".", "/")).strip() for k in PANIC}
+        wrong = ["%s=%s" % (k, v) for k, v in values.items() if v != PANIC[k]]
+        check(not wrong, "panic values not set: " + ", ".join(wrong))
+        return "heartbeat active (watchdog 3min, reboot-immediate), panic values set"
+    check(hb.get("ConditionResult") == "no" and hb.get("ActiveState") != "active",
+          "skillfish-heartbeat runs on a machine that is not a BC-250")
+    check(pn.get("ConditionResult") == "no" and pn.get("ActiveState") != "active",
+          "skillfish-panic ran on a machine that is not a BC-250")
+    return "not a BC-250: heartbeat and panic units skipped by their condition"
+
+
+def t_gpu_recovery(ctx):
+    """amdgpu.gpu_recovery=0 turns a GPU hang the driver would clear into a
+    power cycle (decided 02/09/2026); third-party compute recipes keep bringing
+    it back through /etc/modprobe.d."""
+    f = "/sys/module/amdgpu/parameters/gpu_recovery"
+    if not os.path.exists(f):
+        raise Skip("amdgpu is not loaded here")
+    v = read_text(f).strip()
+    check(v != "0", "amdgpu gpu_recovery=0: a GPU hang will need a power cycle")
+    return "gpu_recovery=%s" % v
+
+
+def t_governor_reload(ctx):
+    """The GPU floor (freq_min) changes with `systemctl reload`: a restart is a
+    release, a park and a new start, and bc250-dev hung in that sequence on
+    13/12/2026 while the AI cluster script moved the floor."""
+    s = _show("skillfish-vf-governor.service", "LoadState", "CanReload")
+    if s.get("LoadState") != "loaded":
+        raise Skip("skillfish-vf-governor is not installed here")
+    check(s.get("CanReload") == "yes", "skillfish-vf-governor cannot reload: the floor needs a restart")
+    return "skillfish-vf-governor reloads (SIGHUP) without a restart"
+
+
+def t_flatpak_one_mesa(ctx):
+    """Steam and Heroic must not see our whole Mesa on LD_LIBRARY_PATH: inside
+    SteamRT our libgbm met the runtime's dri_gbm.so, and with two different
+    versions Steam crashed at login (issue #151). They get flatpak-lib, which
+    holds what RADV needs from outside the runtime and nothing of Mesa."""
+    libs = "/opt/skillfish-gfx1013/flatpak-lib"
+    if not os.path.exists("/opt/skillfish-gfx1013/lib/x86_64-linux-gnu/libvulkan_radeon.so"):
+        raise Skip("skillfish-mesa-gfx1013 is not installed here")
+    names = os.listdir(libs) if os.path.isdir(libs) else []
+    check(any(n.startswith("libdisplay-info.so.") for n in names),
+          "%s has no libdisplay-info: RADV would not load in the flatpaks" % libs)
+    extra = [n for n in names if not n.startswith("libdisplay-info.so.")]
+    check(not extra, "unexpected files in %s: %s" % (libs, ", ".join(extra)))
+    dirs = ["/var/lib/flatpak/overrides"] + glob.glob("/home/*/.local/share/flatpak/overrides")
+    bad = []
+    for d in dirs:
+        for app in ("com.valvesoftware.Steam", "com.heroicgameslauncher.hgl"):
+            f = os.path.join(d, app)
+            if os.path.isfile(f):
+                bad += [f for l in read_text(f).splitlines()
+                        if l.startswith("LD_LIBRARY_PATH=") and "/opt/skillfish-gfx1013/lib/" in l]
+    check(not bad, "our whole Mesa is on LD_LIBRARY_PATH in: " + ", ".join(bad))
+    return "flatpaks see only libdisplay-info"
+
+
 def t_kernel_package(ctx):
     """skillfishos-kernel is what apt upgrades to bring a newer kernel; a system
     with a kernel and without it never gets one (issue #103)."""
@@ -261,6 +343,10 @@ def run(ctx):
     ctx.run("systemd: units enabled by their package, ISO included", t_units_enabled_by_package, ctx)
     ctx.run("sleep: off on the BC-250, untouched elsewhere", t_no_sleep_on_bc250, ctx)
     ctx.run("snapper-boot waits for the first-boot snapshot setup", t_snapper_boot_order, ctx)
+    ctx.run("hangs: disk heartbeat and panic reboot on the BC-250 only", t_hang_reboot, ctx)
+    ctx.run("amdgpu: GPU recovery not switched off", t_gpu_recovery, ctx)
+    ctx.run("V/F governor: floor changes by reload, not restart", t_governor_reload, ctx)
+    ctx.run("flatpaks: only one Mesa inside Steam and Heroic", t_flatpak_one_mesa, ctx)
     ctx.run("kernel: the package that brings new kernels is installed", t_kernel_package, ctx)
     ctx.run("AppStream cards valid", t_metainfo, ctx)
     ctx.run("menu entries point at real programs", t_desktop_entries, ctx)
