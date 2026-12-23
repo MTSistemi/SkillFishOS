@@ -32,10 +32,11 @@ Build host: AMD BC-250 (Debian). Tool: https://github.com/Frogging-Family/linux-
 `userpatches/` is not the only set in here, and picking the wrong one gives a
 kernel that boots and is not the one we ship. What each directory is:
 
-- **`userpatches-350/` — the current recipe.** 50 patches; this is what builds
+- **`userpatches-350/` — the current recipe.** 57 patches; this is what builds
   `7.4-skillfishos`. (It built the 7.2 series before; 7.3.4 needed 0207/0208
   rewritten and 0212 added; 7.3.7 needed 0131 rebased and gained 0133; 7.3.8 takes the same series unchanged; 7.4 needed 0113 and 0123 reworked and
-  0203 regenerated, dropped 0133 and 0313, which are upstream, and gained 0134.) The numbering says where
+  0203 regenerated, dropped 0133 and 0313, which are upstream, and gained 0134;
+  0133-0140 are the Kyty series, added after 7.4.0-1.) The numbering says where
   each patch comes from:
   - `0100-0126` — Project Ariel (cachenetics): SMU/PMFW message enums, forced
     GFX clock and DPM levels, PMFW telemetry, the race-free GFXCLK query, the
@@ -45,10 +46,8 @@ kernel that boots and is not the one we ship. What each directory is:
     the Mesa half is worth +4.2% on Cyberpunk, the kernel half about +0.6% on
     Wukong. The +20.8% claimed upstream did not reproduce.
   - `0132` — the per-shader-array WGP mask, see below.
-  - `0134` — after MastaG's 0033, rewritten on plain 7.4: a partial unmap clears
-    only the range that goes away. Upstream 8b899b15cb3f (7.4, 7.3.9) clears the
-    whole mapping and relies on the next CS to write the rest again; a KFD queue
-    never triggers one, and faults on memory that is still mapped.
+  - `0133-0140` — page-table updates while a queue is running: Natalie Vock's
+    explicit sync for PRT unmaps, and MastaG's work for KytyPS5-Native. See below.
   - `0200-0212` and `0299` — our own series, renumbered from `0001-0016` so it
     applies after Ariel's.
   - `0300` — gpu_busy_percent for gfx1013, see below.
@@ -114,7 +113,7 @@ stops itself two seconds after the last read.
 
 ### The x64 twin
 
-The same 50 patches build `-skillfishos-x64` for machines that are not a
+The same 57 patches build `-skillfishos-x64` for machines that are not a
 BC-250: the BC-250 patches are inert elsewhere because they hook that device.
 What changes is `_processor_opt="x86-64"`, the localversion, and
 `config-fragments/skillfish-generic-cpu.myfrag`, which **must** be in place or
@@ -225,14 +224,48 @@ while the plain name stays with the board the distribution is built around.
 `scripts/iso-prep-kernel.sh` matches `*skillfishos*`, so it keeps working for
 both without changes.
 
-### Not in the recipe yet: MastaG's KytyPS5 patches
+### 0133-0140: page tables that change under a running queue
 
-MastaG 0030-0043 (deferred GEM_VA TLB flush, split huge PDEs, live VM flush,
-window map) sit on the `amdgpu_vm_update_ctx` series, which is their 0030/0031
-and **not** part of 7.4, as this file used to say. 0036/0038 also rely on their
-MMIO PASID flush (0006/0028) where we flush through the runlist (Ariel 21/25).
-Only the fix of 0033 is in, rewritten as our 0134. The rest is a second step,
-to be built and measured separately from the move to 7.4.
+An emulator such as KytyPS5-Native keeps one long command stream on the GPU and
+remaps memory underneath it. Stock amdgpu makes it wait, or lets the queue fault
+on memory that is still mapped. From MastaG/linux-cachyos-bc250:
+
+| Ours | MastaG | What it does | Active for |
+| --- | --- | --- | --- |
+| 0133, 0134 | 0030, 0031 | `AMDGPU_VM_EXPLICIT_SYNC`: unmapping a sparse range does not wait for every submission. By Natalie Vock, as in the SteamOS kernel | programs that set the flag |
+| 0135 | 0033 | a partial unmap keeps the entries of what stays mapped (it was our 0134, rewritten) | everyone |
+| 0136 | 0035 | adjacent freed mappings are cleared by one update | everyone |
+| 0137, 0138 | 0036, 0038 | `AMDGPU_VM_OP_BC250_FLUSH`: running work sees the new mappings; fails if the GPU does not acknowledge | programs that call it, BC-250 |
+| 0139 | 0039 | the rest of a split 2 MiB page is written again in the same update | BC-250 |
+| 0140 | 0040 | `AMDGPU_VM_OP_BC250_ALIGN`: DWORD alignment for one process | programs that ask, BC-250 |
+
+Switches: `amdgpu.bc250_vm_flush=0` refuses the flush op,
+`amdgpu.bc250_prt_remainder_huge=0` turns 0139 off, `amdgpu.bc250_kfd_align_dword`
+is the KFD side of 0140.
+
+Left out on purpose:
+
+- **0032**, deferred TLB flush. The flush it skips is owed until the buffer is
+  closed, but the kernel can move or evict that memory earlier, and then a stale
+  translation can still write to it. Its author measured no gain in frame time.
+- **0034, 0037**: crash reports. **0041**: HDR10+, unrelated.
+- **0042, 0043**: the window map, 2600 lines whose 7.4 port was only compiled.
+
+`tools/hardware/bc250-vm-ops-test.c` checks the series on a board, without a
+game. Measured on bc250-dev, 24/12/2026, test build against 7.4.0-1: every check
+passes, also with vkpeak and llama.cpp running (3 x 1000 rounds per mode); without the flush
+op the same job writes to the old memory. No GPU error in the log, and no
+difference in speed:
+
+| | 7.4.0-1 | with 0133-0140 |
+| --- | --- | --- |
+| GravityMark, 1080p Vulkan | 23797 | 23856 |
+| vkmark | 20245 | 20323 |
+| vkpeak fp32-scalar, GFLOPS | 8389 | 8390 |
+| llama.cpp 2B Q4, prompt / generation, t/s | 1606 / 182.9 | 1609 / 182.9 |
+
+Not tested: a PS5 title, the KFD side (no ROCm on the board), a DirectX 12 game,
+and the x64 kernel, of which only the amdgpu driver was compiled.
 
 ### NVIDIA on 7.4
 

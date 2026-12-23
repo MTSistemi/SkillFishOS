@@ -1,0 +1,61 @@
+From: MastaG <mastag@gmail.com>
+Subject: [PATCH] drm/amdgpu: clear adjacent freed mappings with one PT update
+
+Freeing a range made of thousands of small adjacent mappings built one SDMA job,
+IB and TLB fence each and could exhaust the IB pool. A run of adjacent mappings
+is now cleared by one update. MastaG measured 730 ms to 123 ms for 54211
+mappings. MastaG's 0035.
+---
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+index e78311ae3..dfb2a7613 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -1671,15 +1671,45 @@ int amdgpu_vm_clear_freed(struct amdgpu_vm_update_ctx *ctx,
+ 		return r;
+ 
+ 	while (!list_empty(&ctx->freed)) {
++		struct amdgpu_bo_va_mapping *next;
++		uint64_t start, last;
++		LIST_HEAD(run);
++
+ 		mapping = list_first_entry(&ctx->freed,
+ 					   struct amdgpu_bo_va_mapping, list);
+-		list_del(&mapping->list);
++		start = mapping->start;
++		last = mapping->last;
++		list_move_tail(&mapping->list, &run);
++
++		/*
++		 * BC-250: one update clears a run of adjacent freed mappings.
++		 * Replacing a range that holds thousands of small mappings (an
++		 * emulator unmapping a large guest region) otherwise builds one
++		 * SDMA job, IB and TLB fence per mapping, exhausts the IB pool
++		 * and stalls the ioctl for about a second.
++		 */
++		while (!list_empty(&ctx->freed)) {
++			next = list_first_entry(&ctx->freed,
++						struct amdgpu_bo_va_mapping, list);
++			if (next->start == last + 1)
++				last = next->last;
++			else if (next->last + 1 == start)
++				start = next->start;
++			else
++				break;
++			list_move_tail(&next->list, &run);
++		}
+ 
+ 		r = amdgpu_vm_update_range(ctx->adev, ctx->vm, false, false,
+ 					   true, false, &ctx->sync,
+-					   mapping->start, mapping->last, 0, 0,
++					   start, last, 0, 0,
+ 					   0, NULL, NULL, &f);
+-		amdgpu_vm_free_mapping(ctx->adev, ctx->vm, mapping, f);
++		while (!list_empty(&run)) {
++			mapping = list_first_entry(&run,
++						   struct amdgpu_bo_va_mapping, list);
++			list_del(&mapping->list);
++			amdgpu_vm_free_mapping(ctx->adev, ctx->vm, mapping, f);
++		}
+ 		if (r) {
+ 			dma_fence_put(f);
+ 			return r;
