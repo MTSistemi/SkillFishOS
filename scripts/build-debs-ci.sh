@@ -1364,6 +1364,9 @@ put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-console.png usr/
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-console.png usr/share/icons/hicolor/128x128/apps/skillfish-console.png
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-console.png usr/share/icons/hicolor/256x256/apps/skillfish-console.png
 put $P 0755 system/usr/local/bin/skillfish-gaming-mode usr/local/bin/skillfish-gaming-mode
+# Le mappe Deck di Steam mandano alcuni giochi nativi (Portal 2) su Proton, dove
+# crollano: la console li riporta al runtime nativo prima di avviare Steam.
+put $P 0755 system/usr/local/bin/skillfish-console-native usr/local/bin/skillfish-console-native
 put $P 0644 system/usr/share/wayland-sessions/skillfish-gaming.desktop usr/share/wayland-sessions/skillfish-gaming.desktop
 # Il comando che permette di USCIRE dalla console. Con -steamos3 Steam crede di
 # essere su SteamOS e per tornare al desktop esegue `steamos-session-select
@@ -2238,6 +2241,8 @@ else
 fi
 check skillfish-console_${VER}_all.deb       ./opt/skillfish/steam-bin/steamos-session-select flatpak-spawn
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mode    /usr/games
+check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mode    skillfish-console-native
+check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-native steamlinuxruntime
 # Spegni / Riavvia / Sospendi dal menu di Steam nella console: Steam chiama
 # logind dal sandbox, e senza il permesso resta uno schermo vuoto a macchina
 # accesa. I permessi della console stanno in skillfish-console-permessi, che

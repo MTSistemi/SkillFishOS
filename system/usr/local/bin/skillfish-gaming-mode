@@ -24,6 +24,10 @@ LOG="$HOME/.local/state/skillfish-console.log"
 mkdir -p "$(dirname "$LOG")"
 {
   echo "=== SkillFishOS Console $(date -Is) ($GS ${W}x${H}@${R}) ==="
+  # With -steamos3 Steam applies Valve's Deck mappings, which send some native
+  # games (Portal 2) to Proton, where they crash on this GPU. Pin them to their
+  # native runtime before Steam starts and reads config.vdf. Never fatal.
+  /usr/local/bin/skillfish-console-native || true
   exec "$GS" --steam -f -W "$W" -H "$H" -r "$R" -- \
        flatpak run com.valvesoftware.Steam -gamepadui -steamos3 -steampal
 } >> "$LOG" 2>&1
