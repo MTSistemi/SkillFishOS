@@ -2250,10 +2250,10 @@ if dpkg-deb -I "$OUT/out/skillfish-console_${VER}_all.deb" postinst 2>/dev/null 
 else
   echo "FAIL skillfish-console: il postinst non chiama skillfish-console-permessi" >&2; exit 1
 fi
-check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-giochi-cartella 'skillfish-console-permessi'
+check skillfish-primo-avvio_${VER}_all.deb     ./usr/local/bin/skillfish-giochi-cartella 'skillfish-console-permessi'
 # e che il primo avvio AGGIUNGA agli override invece di riscriverli: riscritti,
 # cancellavano i permessi messi dagli altri pacchetti.
-notcheck skillfish-dashboard_${VER}_all.deb  ./usr/local/bin/skillfish-giochi-cartella '> "/var/lib/flatpak/overrides'
+notcheck skillfish-primo-avvio_${VER}_all.deb  ./usr/local/bin/skillfish-giochi-cartella '> "/var/lib/flatpak/overrides'
 check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-dashboardd     "SkillFish Remote"
 # Il motore AI non deve piu' puntare a /root: nell'immagine non esiste, e il
 # risultato era che su un'installazione fresca non partiva per nessuno.
