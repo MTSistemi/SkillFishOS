@@ -1,0 +1,173 @@
+From: Natalie Vock <natalie.vock@gmx.de>
+Subject: [PATCH] drm/amdgpu: implement explicit sync for PRT unmaps
+
+AMDGPU_VM_EXPLICIT_SYNC (bit 10 of the GEM_VA flags): unmapping a sparse (PRT)
+range, or a buffer that is always valid in the VM, no longer waits for every
+submission of the VM. Any other buffer still waits, whatever the caller says, so
+no memory is released while the GPU can reach it. Nothing changes for a program that does not ask for it.
+
+Same source as the previous patch; MastaG's 0031.
+---
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c
+index e7658b505..9f4ffd94c 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c
+@@ -885,12 +885,13 @@ amdgpu_gem_va_update_vm(struct amdgpu_vm_update_ctx *ctx,
+ int amdgpu_gem_va_ioctl(struct drm_device *dev, void *data,
+ 			  struct drm_file *filp)
+ {
+-	const uint32_t valid_flags = AMDGPU_VM_DELAY_UPDATE |
++	const uint32_t valid_flags =
++		AMDGPU_VM_EXPLICIT_SYNC | AMDGPU_VM_DELAY_UPDATE |
+ 		AMDGPU_VM_PAGE_READABLE | AMDGPU_VM_PAGE_WRITEABLE |
+ 		AMDGPU_VM_PAGE_EXECUTABLE | AMDGPU_VM_MTYPE_MASK |
+ 		AMDGPU_VM_PAGE_NOALLOC;
+-	const uint32_t prt_flags = AMDGPU_VM_DELAY_UPDATE |
+-		AMDGPU_VM_PAGE_PRT;
++	const uint32_t prt_flags = AMDGPU_VM_EXPLICIT_SYNC |
++				   AMDGPU_VM_DELAY_UPDATE | AMDGPU_VM_PAGE_PRT;
+ 
+ 	struct drm_amdgpu_gem_va *args = data;
+ 	struct drm_gem_object *gobj;
+@@ -974,6 +975,7 @@ int amdgpu_gem_va_ioctl(struct drm_device *dev, void *data,
+ 		goto error_put_gobj;
+ 
+ 	amdgpu_vm_update_ctx_init(&update_ctx, adev, &fpriv->vm);
++	update_ctx.explicit_sync_unmap = args->flags & AMDGPU_VM_EXPLICIT_SYNC;
+ 
+ 	/* Add input syncobj fences (if any) for synchronization. */
+ 	r = amdgpu_gem_add_input_fence(filp, &update_ctx,
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+index ad741a8d1..86ab205b6 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -388,6 +388,37 @@ void amdgpu_vm_update_stats(struct amdgpu_vm_bo_base *base,
+ 	spin_unlock(&vm->stats_lock);
+ }
+ 
++/**
++ * amdgpu_vm_update_ctx_add_freed_mapping - mark a mapping as freed
++ * @ctx: context for updating the VM
++ * @bo_va: BO/VA pair the mapping corresponds to
++ * @mapping: The mapping to free
++ *
++ * Adds the mapping to the context's freed list, as well as doing some bookkeeping
++ * about the mappings being freed.
++ */
++void amdgpu_vm_update_ctx_add_freed_mapping(struct amdgpu_vm_update_ctx *ctx,
++					    struct amdgpu_bo_va *bo_va,
++					    struct amdgpu_bo_va_mapping *mapping)
++{
++	struct amdgpu_bo *bo = bo_va->base.bo;
++
++	/* When unmapping buffers, we must make sure there is no way to free the
++	 * buffer's underlying memory before the GPU is absolutely guaranteed to
++	 * be done accessing it.
++	 *
++	 * With explicit syncing, userspace indicates when unmapping can be performed,
++	 * but if userspace is either malicious or sufficiently incompetent, the
++	 * GPU may access the buffer even after userspace indicated it is safe to free.
++	 * Therefore, only allow explicit sync on unmapping if the BO is
++	 * always valid in the VM (in which case freeing syncs to all submissions already)
++	 * or if it's a PRT page (in which case there is no memory being accessed in any case).
++	 */
++	ctx->explicit_sync_unmap &= amdgpu_vm_is_bo_always_valid(ctx->vm, bo) ||
++				    mapping->flags & AMDGPU_VM_PAGE_PRT;
++	list_add(&mapping->list, &ctx->freed);
++}
++
+ /**
+  * amdgpu_vm_update_ctx_ensure_unmap_synced - VM update sync helper
+  * @ctx: context for updating the VM
+@@ -404,11 +435,13 @@ int amdgpu_vm_update_ctx_ensure_unmap_synced(struct amdgpu_vm_update_ctx *ctx)
+ 
+ 	/*
+ 	 * Implicitly sync to command submissions in the same VM before
+-	 * unmapping.
++	 * unmapping, unless we unmap with explicit sync.
+ 	 */
+ 	r = amdgpu_sync_resv(ctx->adev, &ctx->sync,
+ 			     ctx->vm->root.bo->tbo.base.resv,
+-			     AMDGPU_SYNC_EQ_OWNER, ctx->vm);
++			     ctx->explicit_sync_unmap ? AMDGPU_SYNC_EXPLICIT :
++							AMDGPU_SYNC_EQ_OWNER,
++			     ctx->vm);
+ 	if (r)
+ 		return r;
+ 
+@@ -2091,7 +2124,7 @@ int amdgpu_vm_bo_unmap(struct amdgpu_vm_update_ctx *ctx,
+ 	trace_amdgpu_vm_bo_unmap(bo_va, mapping);
+ 
+ 	if (valid)
+-		list_add(&mapping->list, &ctx->freed);
++		amdgpu_vm_update_ctx_add_freed_mapping(ctx, bo_va, mapping);
+ 	else
+ 		amdgpu_vm_free_mapping(ctx->adev, vm, mapping,
+ 				       bo_va->last_pt_update);
+@@ -2115,6 +2148,7 @@ int amdgpu_vm_bo_clear_mappings(struct amdgpu_vm_update_ctx *ctx,
+ 				uint64_t saddr, uint64_t size)
+ {
+ 	struct amdgpu_bo_va_mapping *before, *after, *tmp, *next;
++	struct amdgpu_bo_va *bo_va;
+ 	LIST_HEAD(removed);
+ 	uint64_t eaddr;
+ 	int r;
+@@ -2173,8 +2207,9 @@ int amdgpu_vm_bo_clear_mappings(struct amdgpu_vm_update_ctx *ctx,
+ 	list_for_each_entry_safe(tmp, next, &removed, list) {
+ 		amdgpu_vm_it_remove(tmp, &ctx->vm->va);
+ 		list_del(&tmp->list);
++		bo_va = tmp->bo_va;
+ 		tmp->bo_va = NULL;
+-		list_add(&tmp->list, &ctx->freed);
++		amdgpu_vm_update_ctx_add_freed_mapping(ctx, bo_va, tmp);
+ 		trace_amdgpu_vm_bo_unmap(NULL, tmp);
+ 	}
+ 
+@@ -2313,9 +2348,10 @@ void amdgpu_vm_bo_del(struct amdgpu_vm_update_ctx *ctx,
+ 	list_for_each_entry_safe(mapping, next, &bo_va->valids, list) {
+ 		list_del(&mapping->list);
+ 		amdgpu_vm_it_remove(mapping, &vm->va);
++
+ 		mapping->bo_va = NULL;
+ 		trace_amdgpu_vm_bo_unmap(bo_va, mapping);
+-		list_add(&mapping->list, &ctx->freed);
++		amdgpu_vm_update_ctx_add_freed_mapping(ctx, bo_va, mapping);
+ 	}
+ 	list_for_each_entry_safe(mapping, next, &bo_va->invalids, list) {
+ 		list_del(&mapping->list);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+index 766483f46..efe19f589 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+@@ -295,6 +295,8 @@ struct amdgpu_vm_update_ctx {
+ 	 * i.e. all previous submissions in the VM are waited on.
+ 	 */
+ 	bool unmap_synced;
++
++	bool explicit_sync_unmap;
+ };
+ 
+ struct amdgpu_vm_fault_info {
+@@ -578,6 +580,9 @@ int amdgpu_vm_pt_map_tables(struct amdgpu_device *adev, struct amdgpu_vm *vm);
+ 
+ bool amdgpu_vm_is_bo_always_valid(struct amdgpu_vm *vm, struct amdgpu_bo *bo);
+ 
++void amdgpu_vm_update_ctx_add_freed_mapping(
++	struct amdgpu_vm_update_ctx *ctx, struct amdgpu_bo_va *bo_va,
++	struct amdgpu_bo_va_mapping *mapping);
+ int amdgpu_vm_update_ctx_ensure_unmap_synced(struct amdgpu_vm_update_ctx *ctx);
+ 
+ /**
+diff --git a/include/uapi/drm/amdgpu_drm.h b/include/uapi/drm/amdgpu_drm.h
+index 29009f6aa..372b18581 100644
+--- a/include/uapi/drm/amdgpu_drm.h
++++ b/include/uapi/drm/amdgpu_drm.h
+@@ -915,6 +915,8 @@ struct drm_amdgpu_gem_list_handles_entry {
+ #define AMDGPU_VM_MTYPE_RW		(5 << 5)
+ /* don't allocate MALL */
+ #define AMDGPU_VM_PAGE_NOALLOC		(1 << 9)
++/* Bypass implicit synchronization for VM updates*/
++#define AMDGPU_VM_EXPLICIT_SYNC		(1 << 10)
+ 
+ struct drm_amdgpu_gem_va {
+ 	/** GEM object handle */

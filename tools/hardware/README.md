@@ -46,6 +46,20 @@ CU per array. It is a placeholder. The driver does not believe it either: it
 takes the real layout from the discovery table above. Worth remembering before
 anyone builds a theory on a number read out of this ROM.
 
+## Page tables that change under a running job
+
+`bc250-vm-ops-test.c` checks kernel patches 0133-0140 (see
+`kernel-build/README.md`). A job on the GPU waits while its mappings change, then
+writes through the new ones. Build it with the line in its header, run it as a
+user who can open the render node, with no game running:
+
+```bash
+./bc250-vm-ops-test        # exit code 0: every check passed
+```
+
+A watchdog always lets the job finish, so a kernel without the patches fails the
+checks instead of hanging the ring.
+
 ## Do not redistribute the dumps
 
 The VBIOS image and the firmware blobs are AMD's. Dump them on your own board;

@@ -1,0 +1,103 @@
+From: MastaG <mastag@gmail.com>
+Subject: [PATCH] drm/amdgpu: keep the PTEs of partial-unmap remainders
+
+Unmapping part of a mapping keeps the page table entries of what stays mapped.
+Upstream 8b899b15cb3f clears the whole mapping and writes the rest again at the
+next update, and a KFD queue faults in between. The leak that commit fixed stays
+fixed: a mapping on the invalids list gets its entries cleared when it goes.
+
+Replaces our own 0134 (the same patch rewritten for a tree without
+vm_update_ctx). MastaG's 0033.
+---
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+index 86ab205b6..e78311ae3 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -2090,7 +2090,6 @@ int amdgpu_vm_bo_unmap(struct amdgpu_vm_update_ctx *ctx,
+ {
+ 	struct amdgpu_bo_va_mapping *mapping;
+ 	struct amdgpu_vm *vm = ctx->vm;
+-	bool valid = true;
+ 
+ 	saddr /= AMDGPU_GPU_PAGE_SIZE;
+ 
+@@ -2100,8 +2099,6 @@ int amdgpu_vm_bo_unmap(struct amdgpu_vm_update_ctx *ctx,
+ 	}
+ 
+ 	if (&mapping->list == &bo_va->valids) {
+-		valid = false;
+-
+ 		list_for_each_entry(mapping, &bo_va->invalids, list) {
+ 			if (mapping->start == saddr)
+ 				break;
+@@ -2123,15 +2120,28 @@ int amdgpu_vm_bo_unmap(struct amdgpu_vm_update_ctx *ctx,
+ 	mapping->bo_va = NULL;
+ 	trace_amdgpu_vm_bo_unmap(bo_va, mapping);
+ 
+-	if (valid)
+-		amdgpu_vm_update_ctx_add_freed_mapping(ctx, bo_va, mapping);
+-	else
+-		amdgpu_vm_free_mapping(ctx->adev, vm, mapping,
+-				       bo_va->last_pt_update);
++	/*
++	 * A mapping on the invalids list can be the remainder of a partial
++	 * unmap that still has PTEs, so clear it like a valid one.
++	 */
++	amdgpu_vm_update_ctx_add_freed_mapping(ctx, bo_va, mapping);
+ 
+ 	return 0;
+ }
+ 
++/*
++ * BC-250: read-only marker for userspace. amdgpu_vm_bo_clear_mappings() clears
++ * only the range it removes, so the remainders of a clipped mapping (a PRT
++ * range included) keep their PTEs through the GEM_VA that clips it. Userspace
++ * that would otherwise pre-split PRT mappings around a replacement
++ * (KytyPS5-Native reads /sys/module/amdgpu/parameters/bc250_prt_remainder)
++ * can skip that ioctl.
++ */
++static bool amdgpu_bc250_prt_remainder = true;
++module_param_named(bc250_prt_remainder, amdgpu_bc250_prt_remainder, bool, 0444);
++MODULE_PARM_DESC(bc250_prt_remainder,
++		 "Clipped mappings keep their remainders' PTEs in the same GEM_VA (read-only marker, Y)");
++
+ /**
+  * amdgpu_vm_bo_clear_mappings - remove all mappings in a specific range
+  *
+@@ -2207,6 +2217,19 @@ int amdgpu_vm_bo_clear_mappings(struct amdgpu_vm_update_ctx *ctx,
+ 	list_for_each_entry_safe(tmp, next, &removed, list) {
+ 		amdgpu_vm_it_remove(tmp, &ctx->vm->va);
+ 		list_del(&tmp->list);
++
++		/*
++		 * Clear only the range that goes away. The split remainders keep
++		 * their PTEs while they wait on the invalids list, so a queue that
++		 * runs alongside the ioctl (KFD, user queues) never sees a hole
++		 * there. Unmapping or deleting such a remainder later clears its
++		 * PTEs, see amdgpu_vm_bo_unmap() and amdgpu_vm_bo_del().
++		 */
++		if (tmp->start < saddr)
++			tmp->start = saddr;
++		if (tmp->last > eaddr)
++			tmp->last = eaddr;
++
+ 		bo_va = tmp->bo_va;
+ 		tmp->bo_va = NULL;
+ 		amdgpu_vm_update_ctx_add_freed_mapping(ctx, bo_va, tmp);
+@@ -2353,11 +2376,14 @@ void amdgpu_vm_bo_del(struct amdgpu_vm_update_ctx *ctx,
+ 		trace_amdgpu_vm_bo_unmap(bo_va, mapping);
+ 		amdgpu_vm_update_ctx_add_freed_mapping(ctx, bo_va, mapping);
+ 	}
++	/* Invalid mappings can be partial-unmap remainders with live PTEs. */
+ 	list_for_each_entry_safe(mapping, next, &bo_va->invalids, list) {
+ 		list_del(&mapping->list);
+ 		amdgpu_vm_it_remove(mapping, &vm->va);
+-		amdgpu_vm_free_mapping(ctx->adev, vm, mapping,
+-				       bo_va->last_pt_update);
++
++		mapping->bo_va = NULL;
++		trace_amdgpu_vm_bo_unmap(bo_va, mapping);
++		amdgpu_vm_update_ctx_add_freed_mapping(ctx, bo_va, mapping);
+ 	}
+ 
+ 	dma_fence_put(bo_va->last_pt_update);
