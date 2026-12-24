@@ -209,7 +209,21 @@ alive and sent the clock back up. Now:
     goes to the bottom too and climbs back slowly;
   - on a clean exit the governor says so, and the watchdog leaves the board alone.
   - if somebody keeps the lock for more than three seconds, the governor goes on
-    without it, but only to lower the clock.
+    without it, but only to bring the clock to the bottom.
+
+A REFUSED MESSAGE IS NOT A DONE ONE (since 26.12.6)
+
+The firmware can say no, above all while the GPU is in trouble. So:
+
+  - at the start, after a park by the watchdog and whenever the sensor shows a
+    clock that is not the one we asked for, the governor first brings the clock to
+    the bottom of the curve. That is safe on any rail; until it is confirmed
+    nothing else is sent;
+  - the watchdog parks before anything else, and tries again every five seconds
+    if the board did not go down;
+  - an exit counts as clean only if the board was parked or released;
+  - the clock is never released while the rail is still forced, and the stock
+    governor is not started on such a rail.
 
 A LOAD DOES NOT WAIT FOR THE NEXT TICK (since 26.12.6)
 

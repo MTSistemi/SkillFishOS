@@ -371,6 +371,8 @@ def test_built_in_values_are_the_shipped_ones():
 @pytest.mark.parametrize("text", [
     "", "{", "[]", '{"curva": []}', '{"curva": [[350, 900], [2100, 700]]}',
     '{"freq_max": 2600}', '{"freq_min": 3000}', '{"gradi_max": 120}',
+    '{"passo_tetto_giu": 0}', '{"passo_tetto_urgente": 0}',
+    '{"curva": [[350, 700], [2100, 1e999]]}', '{"freq_max": 1e999}',
     '{"watt_max": "a lot"}', '{"intervallo": 0}', '{"curva": null}'])
 def test_a_bad_file_still_gives_a_safe_configuration(tmp_path, text):
     gov = load("skillfish-vf-governor")
@@ -382,6 +384,7 @@ def test_a_bad_file_still_gives_a_safe_configuration(tmp_path, text):
     assert c["gradi_ok"] < c["gradi_max"] < c["gradi_rottura"] < 98
     assert c["watt_ok"] <= c["watt_max"] <= c["watt_rottura"]
     assert c["intervallo"] >= 0.05
+    assert c["passo_tetto_giu"] > 0 and c["passo_tetto_urgente"] > 0
 
 
 def test_last_good_file_is_used_when_the_current_one_is_broken(tmp_path):
@@ -417,9 +420,9 @@ def dog(monkeypatch, tmp_path):
     for name in ("BATTITO", "USCITA", "LUCCHETTO", "AVVISO"):
         monkeypatch.setattr(wd, name, str(tmp_path / name))
     acts = []
-    state = types.SimpleNamespace(temp=50)
+    state = types.SimpleNamespace(temp=50, parks=True)
     monkeypatch.setattr(wd, "gradi", lambda: state.temp)
-    monkeypatch.setattr(wd, "libera", lambda why, kind: acts.append(kind))
+    monkeypatch.setattr(wd, "libera", lambda why, kind: acts.append(kind) or state.parks)
     g = wd.Guardiano(5.0)
     g.polso = wd.Polso(wd.BATTITO, wd.USCITA)
     return types.SimpleNamespace(wd=wd, g=g, acts=acts, state=state,
@@ -473,6 +476,134 @@ def test_watchdog_keeps_acting_while_it_is_too_hot(dog):
     for t in range(40):
         dog.g.giro(t)
     assert dog.acts == ["caldo"] * 3
+
+
+def test_watchdog_insists_when_the_board_does_not_go_down(dog):
+    dog.beat.write_text("1 2100")
+    dog.state.parks = False
+    for t in range(17):
+        dog.g.giro(t)
+    assert dog.acts == ["fermo"] * 3      # at 6, 11 and 16 s
+    dog.state.parks = True
+    for t in range(17, 60):
+        dog.g.giro(t)
+    assert dog.acts == ["fermo"] * 4
+
+
+def watchdog_on(r, monkeypatch):
+    wd = load("skillfish-vf-watchdog")
+    for name in ("LUCCHETTO", "AVVISO"):
+        monkeypatch.setattr(wd, name, getattr(r.gov, name))
+    monkeypatch.setattr(wd, "smu", lambda m, p=0: r.chip.smu(m, p) is not None)
+    monkeypatch.setattr(wd, "smu_leggi", r.chip.smu)
+    monkeypatch.setattr(wd, "c_e_il_governor_di_serie", lambda: False)
+    monkeypatch.setattr(wd, "time", types.SimpleNamespace(
+        monotonic=r.clock.monotonic, perf_counter=r.clock.perf_counter,
+        time=r.clock.time, sleep=r.chip.advance))
+    return wd
+
+
+@pytest.mark.parametrize("kind", ["caldo", "fermo"])
+def test_a_park_the_firmware_refused_is_not_believed(rig, monkeypatch, kind):
+    r = rig()
+    r.ticks(3, load=100)
+    wd = watchdog_on(r, monkeypatch)
+    r.chip.refuse.add(0x39)
+    assert not wd.libera("test", kind)
+    assert os.path.exists(r.gov.AVVISO)
+    r.ticks(4)                             # still refused: nothing may move
+    assert r.chip.short == []
+    r.chip.refuse.clear()
+    r.ticks(2)
+    if kind == "caldo":
+        assert r.chip._at(r.chip.mhz) < 500
+    r.ticks(400)
+    assert r.g.applicata == 2100
+    assert r.chip.short == []
+
+
+def test_heat_brings_the_clock_down_after_a_collapse(rig):
+    # The clock falls by itself, the climb back fails, and then the chip goes back
+    # to the last clock it was told. Heat must still bring it down.
+    r = rig()
+    r.ticks(3, load=100)
+    r.chip.mhz.append((r.clock.now, 350))
+    r.chip.droop = 150
+    r.ticks(4)
+    told = [p for m, p in r.chip.log if m == 0x39][-1]
+    r.chip.mhz.append((r.clock.now, told))
+    r.chip.temp = 95
+    r.ticks(60)
+    assert r.chip._at(r.chip.mhz) == 350
+
+
+def test_a_clock_above_ours_is_brought_down(rig):
+    r = rig()
+    r.ticks(3, load=0)
+    r.chip.mhz.append((r.clock.now, 1500))
+    r.ticks(5, load=0)
+    assert r.chip._at(r.chip.mhz) == 350
+
+
+def test_heat_wins_over_a_power_sensor_that_reads_zero(rig):
+    r = rig()
+    r.ticks(5, load=100)
+    r.chip.watts = 0
+    r.ticks(10)
+    assert r.g.applicata == 2100          # held still
+    r.chip.temp = 95
+    r.ticks(60)
+    assert r.g.applicata < 1000
+
+
+def test_an_exit_is_clean_only_if_the_board_went_down(rig, monkeypatch):
+    r = rig()
+    monkeypatch.setattr(r.gov, "c_e_il_governor_di_serie", lambda: False)
+    r.ticks(3, load=100)
+    r.chip.refuse.add(0x39)
+    r.g.libera()
+    assert os.path.exists(r.gov.BATTITO) and not os.path.exists(r.gov.USCITA)
+    r.chip.refuse.clear()
+    r.g.libera()
+    assert os.path.exists(r.gov.USCITA) and not os.path.exists(r.gov.BATTITO)
+    assert r.chip._at(r.chip.mhz) == 350
+
+
+def test_the_clock_is_not_released_on_a_rail_still_held(rig, monkeypatch):
+    r = rig()
+    monkeypatch.setattr(r.gov, "c_e_il_governor_di_serie", lambda: True)
+    r.ticks(3, load=100)
+    r.chip.refuse.add(0x3C)
+    assert not r.g.libera()
+    assert 0x3A not in [m for m, _ in r.chip.log]
+    assert r.chip._at(r.chip.mhz) == 350  # parked instead
+    r.chip.refuse.clear()
+    assert r.g.libera()
+    assert [m for m, _ in r.chip.log][-2:] == [0x3C, 0x3A]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs flock")
+@pytest.mark.parametrize("refusals, sent, status", [
+    (0, [0x3C, 0x3A], None), (2, [0x3C] * 3 + [0x3A], None), (9, [0x3C] * 3, 1)])
+def test_release_tool_keeps_the_clock_when_the_rail_stays(
+        monkeypatch, tmp_path, refusals, sent, status):
+    tool = load("skillfish-vf-rilascia")
+    log = []
+
+    def smu(msg, param=0):
+        log.append(msg)
+        return "no" if len(log) <= refusals else None
+    monkeypatch.setattr(tool, "smu", smu)
+    monkeypatch.setattr(tool, "LUCCHETTO", str(tmp_path / "lock"))
+    monkeypatch.setattr(tool.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(tool.sys, "argv", ["x", "--per-serie"])
+    if status is None:
+        tool.main()
+    else:
+        with pytest.raises(SystemExit) as e:
+            tool.main()
+        assert e.value.code == status
+    assert log == sent
 
 
 def test_governor_starts_again_from_where_the_watchdog_parked(rig):

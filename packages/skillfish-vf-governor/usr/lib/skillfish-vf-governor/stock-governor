@@ -127,9 +127,13 @@ release() {
     # Volts first, then frequency: unforcing the rail lets the firmware pick a
     # voltage for the clock we are still holding, which is by construction a
     # voltage that clock can live at. Same order as everywhere else.
-    if [ -w "$SMU" ]; then
-        printf '0x3c 0x0 0x0\n' > "$SMU" 2>/dev/null || true   # UnforceGfxVid
-        printf '0x3a 0x0 0x0\n' > "$SMU" 2>/dev/null || true   # UnForceGfxFreq
+    #
+    # ⚠️ AND THE ANSWER COUNTS. If the firmware keeps the rail, the stock governor
+    # is not started: the board stays parked, cool and slow, until the next boot.
+    if [ -w "$SMU" ] && ! /usr/bin/skillfish-vf-rilascia --per-serie >&2; then
+        echo "  the firmware did not release the rail: $UNITA starts at next boot" >&2
+        : > /run/skillfish-vf-linea-forzata      # postrm looks at this
+        return 0
     fi
 
     # ⚠️ Started, not just enabled. This runs when our governor is going away for

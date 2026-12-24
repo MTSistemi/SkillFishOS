@@ -264,7 +264,7 @@ def prepara(grezza):
         if curva[0][0] < FREQ_LETTA_MIN or curva[-1][0] > FREQ_LETTA_MAX:
             raise ValueError("a frequency out of range")
         c["curva"] = curva
-    except (TypeError, ValueError) as e:
+    except (TypeError, ValueError, OverflowError) as e:
         c["curva"] = [list(p) for p in PREDEFINITA["curva"]]
         note.append(f"curve not usable ({e}): shipped curve")
 
@@ -278,7 +278,10 @@ def prepara(grezza):
         note.append("power limits out of order: shipped limits")
     # A tick that never comes, or never pauses, is a governor that does not govern.
     for k, basso, alto in (("intervallo", 0.05, 1.0), ("cadenza_lenta", 0.1, 2.0),
-                           ("passo_su", 50, 1000)):
+                           ("passo_su", 50, 1000),
+                           # with 0 here heat would never lower the ceiling
+                           ("passo_tetto_giu", 10, 500),
+                           ("passo_tetto_urgente", 50, 1000)):
         dentro = min(max(c[k], basso), alto)
         if dentro != c[k]:
             note.append(f"{k}={c[k]} out of range: {dentro}")
@@ -550,6 +553,11 @@ STALLO_MASSIMO = 0.1
 # Nobody has a reason to hold the SMU for longer than this. Past it we stop
 # waiting for whoever has it, but only to go DOWN: see Governor.applica.
 OCCUPATA_MASSIMO = 3.0
+
+# A transition takes some 10 ms, 50 more if the disk is slow. The watchdog waits
+# two seconds for the lock and then goes on without it: if we are still here after
+# one, we have been stopped on the way, and the next message is not ours to send.
+TRANSAZIONE_MASSIMA = 1.0
 
 
 def freq_plausibile(f):
@@ -1145,6 +1153,14 @@ class Governor:
         # governor then died on `min(None, ...)` if the next command failed too:
         # exactly while the GPU was in trouble.)
         self.applicata = None
+        # ⚠️ WHAT WE BELIEVE ABOUT THE CLOCK MAY BE FALSE. At the start, after the
+        # watchdog has parked the board (or tried to), after the clock has been
+        # seen away from where we put it. While this is set, nothing touches the
+        # rail before the clock has been brought to the bottom: see _riallinea.
+        self.incerto = True
+        self.sopra_da = 0        # ticks in a row with the clock above ours
+        self.presa = 0.0         # when we got the SMU lock for this transition
+        self.segnale = None      # the signal that told us to stop
         # The clock has been told to go down and the rail has not followed yet.
         self.linea_alta = False
         self.occupata_da = None          # since when the SMU lock is refused to us
@@ -1312,13 +1328,20 @@ class Governor:
                 # So after a while we go on without it, downwards only.
                 if self.occupata_da is None:
                     self.occupata_da = ora
-                if (ora - self.occupata_da < OCCUPATA_MASSIMO
-                        or self.applicata is None or mhz >= self.applicata):
-                    return
-                self.traccia.riga(f"SMU occupata da {ora - self.occupata_da:.0f} s: "
-                                  f"scendo lo stesso")
+                # One message, clock to the bottom, rail untouched: whatever the
+                # other program is doing, that is safe.
+                if (ora - self.occupata_da >= OCCUPATA_MASSIMO
+                        and (self.incerto or mhz < self.applicata)):
+                    self.traccia.riga(f"SMU occupata da {ora - self.occupata_da:.0f}"
+                                      f" s: scendo al fondo lo stesso")
+                    self._riallinea()
+                return
+            self.presa = ora
             if self.parcheggiato_da_altri():
-                return          # everything we knew has changed: next tick
+                # everything we knew has changed: put the clock where we know it
+                # is, and decide again at the next tick
+                self._riallinea()
+                return
             self._transizione(mhz)
 
     def parcheggiato_da_altri(self):
@@ -1338,53 +1361,62 @@ class Governor:
             mhz, mv, motivo = int(pezzi[0]), int(pezzi[1]), pezzi[2]
         except (IndexError, ValueError):
             mhz, mv, motivo = FREQ_LETTA_MIN, MV_MINIMI, "?"
-        self.applicata = max(mhz, self.fondo_curva())
+        # ⚠️ THE NOTE SAYS WHAT THE WATCHDOG WAS ABOUT TO DO, not what happened: it
+        # is written first, and the firmware may have refused. Believing it, we
+        # would ask for the rail of 750 MHz under a clock still at 2100.
+        self.incerto = True
         self.mv_applicata = mv
-        self.linea_alta = False
         if motivo == "caldo":
             self.tetto = self.fondo_curva()
             self.ultima_discesa = time.monotonic()
         self.traccia.riga(f"il guardiano ha parcheggiato ({motivo}): riparto da "
-                          f"{self.applicata} MHz {mv} mV, tetto {self.tetto}")
+                          f"{mhz} MHz {mv} mV, tetto {self.tetto}")
         return True
 
+    def _riallinea(self):
+        """Bring the clock to the bottom of the curve. True once it is there.
+
+        The one move that is safe from any state: a low clock can live on any rail.
+        So it is how we start, and how we start again whenever what we believed
+        about the chip may be false. Without the answer nothing else is sent, and
+        the next tick tries again.
+
+        It also covers the first change of all. The stock governor has just been
+        stopped and the clock can be anywhere; asking the firmware where it is gives
+        back the last request, not a measurement.
+        """
+        fondo = self.fondo_curva()
+        if smu(MSG_FORCE_FREQ, fondo) is None or not aspetta_frequenza(fondo):
+            return False
+        time.sleep(ASSESTAMENTO_DISCESA)
+        self.incerto = False
+        self.applicata = fondo
+        self.linea_alta = True       # whatever the rail is, it is not too low
+        return True
+
+    def _in_ritardo(self):
+        """Have we been stopped in the middle? See TRANSAZIONE_MASSIMA."""
+        return time.monotonic() - self.presa > TRANSAZIONE_MASSIMA
+
     def _transizione(self, mhz):
+        if self.incerto and not self.prova and not self._riallinea():
+            return
         if mhz == self.applicata:
             if self.linea_alta:
                 self._abbassa_linea()
             elif self.c["droop_attivo"] and mhz >= self.c["droop_da"]:
                 self._segui_droop(mhz)
             return
-        # ⚠️ THE FIRST CHANGE HAS NO "FROM", and it used to be called an ascent by
-        # default. Two things wrong with that, both found on 04/09/2026 the moment
-        # the margin made them visible:
-        #
-        #  - the first point this governor sets is the parking point, 350 MHz, and
-        #    calling it a climb gave the idle board 740 mV instead of the 700 that
-        #    was measured safe there.
-        #  - worse, the ordering. We start by stopping the stock governor, so the
-        #    clock can be anywhere -- 2000 MHz is perfectly possible -- and an
-        #    "ascent" sets the rail FIRST. Dropping to 700 mV under a clock still
-        #    at 2000 is precisely the pair that hangs this board.
-        #
-        # So we ask the firmware where the clock actually is. If it will not say,
-        # assume the top: from there every real move is a descent, and a descent
-        # moves the frequency first and leaves the rail high until it has arrived.
-        # A rail too high costs watts, a rail too low costs the board.
-        if self.applicata is None:
-            corrente = freq_plausibile(smu(MSG_GET_FREQ))
-            partenza = corrente if corrente else self.c["freq_max"]
-        else:
-            partenza = self.applicata
+        # In a dry run nothing has been realigned and there may be no "from" yet.
+        partenza = (self.fondo_curva() if self.applicata is None
+                    else self.applicata)
         sale = mhz > partenza
         mv, margine = self._linea(mhz, sale)
         # ⚠️ The mV we are coming FROM is the one we actually set, not the curve
         # value for that frequency: with a margin in play the two differ, and the
         # trail has to say what was on the rail, not what the curve would have
         # asked for.
-        # "~2000" means the firmware told us, rather than us remembering.
-        self.traccia.cambio(self.applicata if self.applicata else f"~{partenza}",
-                            mhz,
+        self.traccia.cambio(partenza, mhz,
                             self.mv_applicata if self.mv_applicata else "?",
                             mv, "su" if sale else "giu", margine)
         if self.prova:
@@ -1444,7 +1476,7 @@ class Governor:
         if not aspetta_tensione(mv, letti, prima):
             self.traccia.passo("V!attesa ")
             return False
-        if time.monotonic() - inizio > STALLO_MASSIMO:
+        if time.monotonic() - inizio > STALLO_MASSIMO or self._in_ritardo():
             self.traccia.passo("V!stallo ")
             return False
         # ⚠️ And read what the firmware answers: above a certain clock it refuses
@@ -1465,6 +1497,9 @@ class Governor:
         lower rail: a game menu makes the governor step down over and over, and
         the board hung with nothing in the kernel log.
         """
+        if self._in_ritardo():
+            self.traccia.passo("stallo!F ")
+            return
         if smu(MSG_FORCE_FREQ, mhz) is None:
             self.traccia.passo("!F ")
             return
@@ -1508,7 +1543,7 @@ class Governor:
     def parcheggia(self):
         # the lock if we can have it, but parking does not wait on anybody for long
         with lucchetto(1.0):
-            self._parcheggia()
+            return self._parcheggia()
 
     def _parcheggia(self):
         """Bring the clock to the bottom of the curve and HOLD it there.
@@ -1547,25 +1582,22 @@ class Governor:
         # on 04/09/2026 we could not answer at all.
         self.traccia.riga(f"PARCHEGGIO (governor): vado a {riposo} MHz {mv} mV",
                           attesa=0.2)
-        smu(MSG_FORCE_FREQ, riposo)
-
+        # Three tries: a message refused once is not a reason to leave.
         arrivato = False
-        fine = time.perf_counter() + ATTESA_PARCHEGGIO
-        while time.perf_counter() < fine:
-            grezza = smu(MSG_GET_FREQ)
-            if grezza is None:
-                break
-            f = freq_plausibile(grezza)
-            time.sleep(PAUSA_LETTURE)
-            if f is None:
+        for _ in range(3):
+            if smu(MSG_FORCE_FREQ, riposo) is None:
+                time.sleep(0.05)
                 continue
-            # Descending, so at or below. Harmless here in practice -- parking
-            # comes down to 350 from far above and no old reading is within 30 of
-            # it -- but the distance test is the one that made the descent wait a
-            # no-op elsewhere, and it has no business surviving in the one piece
-            # of code that runs when nobody is left to pick up the pieces.
-            if f <= riposo + TOLLERANZA_AGGANCIO:
-                arrivato = True
+            fine = time.perf_counter() + ATTESA_PARCHEGGIO
+            while time.perf_counter() < fine and not arrivato:
+                grezza = smu(MSG_GET_FREQ)
+                if grezza is None:
+                    break
+                f = freq_plausibile(grezza)
+                time.sleep(PAUSA_LETTURE)
+                # Descending, so at or below: never a distance.
+                arrivato = f is not None and f <= riposo + TOLLERANZA_AGGANCIO
+            if arrivato:
                 break
 
         if arrivato:
@@ -1577,10 +1609,25 @@ class Governor:
             print(f"  parcheggio: il clock non e' sceso a {riposo}, "
                   f"lascio la linea alta (e' lo stato sicuro)", flush=True)
             self.traccia.riga("parcheggio: il clock non e' sceso, linea lasciata alta")
-        self.applicata = riposo
-        self.mv_applicata = mv
+        return arrivato
+
+    def _rilascia(self):
+        """Clock and rail back to the firmware. False if it kept the rail.
+
+        ⚠️ WITH THE RAIL STILL FORCED THE CLOCK STAYS FORCED. Letting only the
+        clock go gives the firmware 2200 MHz to climb to on a rail held at 700 mV.
+        """
+        with lucchetto(1.0):
+            for _ in range(3):
+                if smu(MSG_UNFORCE_VID, 0) is not None:
+                    smu(MSG_UNFORCE_FREQ, 0)
+                    return True
+                time.sleep(0.05)
+        return False
 
     def libera(self):
+        """Leave the board in good hands. True if the stock governor has it."""
+        rilasciato = False
         if not self.prova:
             self.traccia.riga("uscita: rilascio in corso")
             if c_e_il_governor_di_serie():
@@ -1592,24 +1639,27 @@ class Governor:
                 # firmware picks a voltage for the clock we are still holding,
                 # which is a voltage that clock can live at; then the frequency
                 # goes back too.
-                smu(MSG_UNFORCE_VID, 0)
-                smu(MSG_UNFORCE_FREQ, 0)
-                self.traccia.riga("rilasciato al governor di serie")
-            else:
-                # Nobody to hand back to. See parcheggia().
-                self.parcheggia()
+                rilasciato = self._rilascia()
+                self.traccia.riga("rilasciato al governor di serie" if rilasciato
+                                  else "il firmware non molla la linea: parcheggio")
+            # Nobody to hand back to, or it did not work. See parcheggia().
+            a_posto = rilasciato or self.parcheggia()
             print("  attese: frequenza %d ok / %d scadute, tensione %d ok / %d scadute"
                   % (ATTESE["freq_ok"], ATTESE["freq_scaduta"],
                      ATTESE["volt_ok"], ATTESE["volt_scaduta"]), flush=True)
             # A clean exit: the watchdog has nothing to rescue. See USCITA.
-            with contextlib.suppress(OSError):
-                with open(USCITA, "w", encoding="utf-8") as f:
-                    f.write("ok\n")
-            with contextlib.suppress(OSError):
-                os.unlink(BATTITO)
+            # ⚠️ Only if it is true. A board that did not go down is left with its
+            # heartbeat, which goes stale, and the watchdog keeps trying.
+            if a_posto:
+                with contextlib.suppress(OSError):
+                    with open(USCITA, "w", encoding="utf-8") as f:
+                        f.write("ok\n")
+                with contextlib.suppress(OSError):
+                    os.unlink(BATTITO)
         self.grbm.chiudi()
         self.grafica.chiudi()
         self.traccia.svuota()
+        return rilasciato
 
     def muovi_tetto(self, ora, t, w):
         """Heat and power decide how high we may go. Small steps, one exception.
@@ -1794,8 +1844,9 @@ class Governor:
         # ⚠️ ONLY UNDER A REAL LOAD. When the load goes away the chip drops to 350
         # by itself, and that is not a fault. Reading it as one forced 2100 MHz back
         # on at the very moment the load was collapsing.
-        # And the way back is a climb like any other, from the clock the sensor
-        # sees and in steps, with the rail kept where it is.
+        # And the way back is a climb like any other, in steps, with the rail kept
+        # where it is, from the bottom: the old request is still there, and the chip
+        # could go back to it by itself while we believe it is at 350.
         if self.applicata and self.applicata > self.pavimento() and not inchiodato:
             if vera is None or vera >= self.applicata * 0.8:
                 self.crollato_da = 0
@@ -1809,7 +1860,20 @@ class Governor:
                              f"sensore ne legge {vera}: risalgo ({self.riagganci})")
                     print("  " + testo, flush=True)
                     self.traccia.riga(testo)
-                    self.applicata = max(self.fondo_curva(), vera)
+                    self.incerto = True
+
+        # And the other way round: a clock well above the one we asked for sits on
+        # a rail that is too low for it, and no heat would bring it down as long as
+        # we believe it is already down.
+        if (self.applicata is None or vera is None or inchiodato
+                or vera <= self.applicata + 100):
+            self.sopra_da = 0
+        else:
+            self.sopra_da += 1
+            if self.sopra_da == 3 or self.sopra_da % 25 == 0:
+                self.traccia.riga(f"clock troppo alto: chiesti {self.applicata} MHz,"
+                                  f" il sensore ne legge {vera}: riparto dal fondo")
+                self.incerto = True
 
         # --- inseguimento del rail ------------------------------------------
         # ⚠️ Si guarda quello che ARRIVA, non quello che si e' chiesto. Con
@@ -1833,7 +1897,11 @@ class Governor:
         if self.muti and self.applicata is not None:
             # one reading of 0 W is not yet a verdict, but it is no time to climb
             self.freq = min(self.freq, self.applicata)
-        if not inchiodato:
+        # Held still because the power reads 0, but the temperature can be read and
+        # it is too high: then the sensors do work, and down is where it has to go.
+        scotta = (t is not None and t >= c["gradi_rottura"]
+                  and self.applicata is not None and self.freq < self.applicata)
+        if not inchiodato or scotta:
             self.applica(self.freq)
         if self.applicata is not None:
             self.freq = self.applicata
@@ -2042,7 +2110,11 @@ def main():
         # told us to stop" from "we stopped". On 04/09/2026 the clock went to the
         # parking point in the same second a bench run ended, and there was no way
         # left to tell which of the two had happened.
-        g.traccia.riga(f"segnale {numero} ricevuto, mi fermo")
+        #
+        # ⚠️ Written by the main program, not here. This runs on top of whatever the
+        # loop was doing: if that was putting a line in the queue, a second one from
+        # here waits for a lock that will never be released.
+        g.segnale = numero
         g.fermare = True
     signal.signal(signal.SIGTERM, basta)
     signal.signal(signal.SIGINT, basta)
@@ -2065,8 +2137,10 @@ def main():
     finally:
         if orologio:
             orologio.cancel()
-        g.libera()
-        if not a.dry_run:
+        if g.segnale is not None:
+            g.traccia.riga(f"segnale {g.segnale} ricevuto, mi fermo")
+        # ⚠️ Not on a rail that is still forced: it would climb on it.
+        if g.libera() and not a.dry_run:
             subprocess.run(["systemctl", "start", "cyan-skillfish-governor"],
                            check=False, capture_output=True)
         print("  fermato", flush=True)

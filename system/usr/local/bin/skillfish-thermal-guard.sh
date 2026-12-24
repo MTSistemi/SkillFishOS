@@ -72,7 +72,8 @@ applica() {
         serie=1
         systemctl stop cyan-skillfish-governor 2>/dev/null
     fi
-    python3 "$APPLY" --apply "$nuovo_oc" >/dev/null 2>&1
+    # with a limit: a program that hangs must not take the guard with it
+    timeout -k 5 30 python3 "$APPLY" --apply "$nuovo_oc" >/dev/null 2>&1
     esito=$?
     [ "$serie" = 1 ] && systemctl start cyan-skillfish-governor 2>/dev/null
     if [ "$esito" -ne 0 ]; then
