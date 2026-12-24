@@ -263,9 +263,10 @@ difference in speed:
 | vkmark | 20245 | 20323 |
 | vkpeak fp32-scalar, GFLOPS | 8389 | 8390 |
 | llama.cpp 2B Q4, prompt / generation, t/s | 1606 / 182.9 | 1609 / 182.9 |
+| Cyberpunk 2077, DirectX 12, FSR 4, GPU at 1650 MHz, fps, two runs | 92.7 / 95.4 | 96.6 / 96.4 |
 
-Not tested: a PS5 title, the KFD side (no ROCm on the board), a DirectX 12 game,
-and the x64 kernel, of which only the amdgpu driver was compiled.
+The first 7.4.0-1 run was on a cold board. Not tested: a PS5 title, and the KFD
+side (no ROCm on the board).
 
 ### NVIDIA on 7.4
 
