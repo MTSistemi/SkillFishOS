@@ -426,6 +426,11 @@ def riconsegna():
     if not c_e_il_governor_di_serie():
         return
     with lucchetto(2.0):         # waited for, not required: see parcheggia
+        # A governor that came back in the meantime keeps the board.
+        with contextlib.suppress(OSError):
+            if time.time() - os.stat(BATTITO).st_mtime < 3.0:
+                nota("il governor e' vivo: non rilascio niente")
+                return
         # ⚠️ The clock only if the rail went: with the rail still forced at 700 mV
         # the firmware would be free to climb on it.
         if not smu(MSG_UNFORCE_VID, 0):

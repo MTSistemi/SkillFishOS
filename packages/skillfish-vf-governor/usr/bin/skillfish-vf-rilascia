@@ -46,7 +46,9 @@ def smu(msg, param=0):
     try:
         os.write(fd, ("%#x %#x 0x0\n" % (msg, param)).encode())
         os.lseek(fd, 0, os.SEEK_SET)
-        r = os.read(fd, 64).decode()
+        r = os.read(fd, 64).decode("ascii", "replace")
+    except OSError as e:          # EIO, ETIME: the driver gave up on the message
+        return "nessuna risposta (%s)" % e
     finally:
         os.close(fd)
     return None if "resp=0x00000001" in r else "risposta inattesa: %s" % r.strip()

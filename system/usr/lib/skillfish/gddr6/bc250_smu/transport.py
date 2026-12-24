@@ -32,7 +32,7 @@ class Bc250PciTransport:
         self._patience = 1.0
 
     def _lock(self) -> None:
-        """Wait for the lock one second at most, in all and not per access.
+        """Wait for the lock one second at most, then not again until it is free.
 
         Any user can open this file for reading and hold the lock, and we are
         inside /run/skillfish-smu.lock here: the V/F governor waits for us.
@@ -40,6 +40,7 @@ class Bc250PciTransport:
         while True:
             try:
                 fcntl.flock(self._fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self._patience = 1.0
                 return
             except BlockingIOError:
                 if self._patience <= 0:

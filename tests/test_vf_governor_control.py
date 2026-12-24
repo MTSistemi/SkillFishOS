@@ -371,7 +371,8 @@ def test_built_in_values_are_the_shipped_ones():
 @pytest.mark.parametrize("text", [
     "", "{", "[]", '{"curva": []}', '{"curva": [[350, 900], [2100, 700]]}',
     '{"freq_max": 2600}', '{"freq_min": 3000}', '{"gradi_max": 120}',
-    '{"passo_tetto_giu": 0}', '{"passo_tetto_urgente": 0}',
+    '{"passo_tetto_giu": 0}', '{"freq_max": 1' + "0" * 400 + "}",
+    '{"freq_min": NaN}', '{"passo_tetto_urgente": 0}',
     '{"curva": [[350, 700], [2100, 1e999]]}', '{"freq_max": 1e999}',
     '{"watt_max": "a lot"}', '{"intervallo": 0}', '{"curva": null}'])
 def test_a_bad_file_still_gives_a_safe_configuration(tmp_path, text):
@@ -537,6 +538,44 @@ def test_heat_brings_the_clock_down_after_a_collapse(rig):
     assert r.chip._at(r.chip.mhz) == 350
 
 
+def test_a_curve_that_starts_high_never_gets_its_first_clock_on_700_mv(
+        rig, monkeypatch):
+    r = rig(curva=[[1000, 800], [1600, 850], [2100, 1050]], freq_min=1000)
+    monkeypatch.setattr(r.gov, "c_e_il_governor_di_serie", lambda: False)
+    r.ticks(3, load=100)
+    wd = watchdog_on(r, monkeypatch)
+    assert wd.libera("test", "fermo")
+    r.ticks(5)
+    assert r.g.applicata == 2100
+    assert wd.libera("test", "fermo")
+    r.g.libera()                           # parks again, from 350 on 700
+    # the simulated chip asks 800 mV at 350 too, because the curve starts there
+    assert [s for s in r.chip.short if s[1] > 350] == []
+
+
+def test_no_climb_while_the_power_reads_zero(rig):
+    r = rig()
+    r.ticks(3, load=100)
+    r.chip.mhz.append((r.clock.now, 350))
+    r.ticks(1)
+    r.chip.watts = 0
+    r.chip.log.clear()
+    r.ticks(1)
+    assert [m for m in r.chip.log if m[0] in (0x39, 0x3B)] == []
+    r.chip.watts = 90
+    r.ticks(12)
+    assert r.chip._at(r.chip.mhz) == 2100
+
+
+def test_a_clock_the_firmware_holds_low_is_not_kicked_again_and_again(rig, monkeypatch):
+    r = rig()
+    r.ticks(3, load=100)
+    monkeypatch.setattr(r.gov, "frequenza_vera", lambda: 1600)
+    r.chip.log.clear()
+    r.ticks(300)                           # a minute
+    assert [p for m, p in r.chip.log if m == 0x39].count(350) <= 4
+
+
 def test_a_clock_above_ours_is_brought_down(rig):
     r = rig()
     r.ticks(3, load=0)
@@ -604,6 +643,82 @@ def test_release_tool_keeps_the_clock_when_the_rail_stays(
             tool.main()
         assert e.value.code == status
     assert log == sent
+
+
+def test_release_tool_survives_an_error_of_the_node(monkeypatch, tmp_path):
+    tool = load("skillfish-vf-rilascia")
+    node = tmp_path / "node"
+    node.write_text("")
+    monkeypatch.setattr(tool, "NODO", str(node))
+
+    def broken(*_):
+        raise OSError(5, "Input/output error")
+    monkeypatch.setattr(tool.os, "write", broken)
+    assert "Input/output" in tool.smu(0x3C)
+
+
+def test_watchdog_does_not_release_a_board_that_has_a_governor(rig, monkeypatch):
+    r = rig()
+    wd = watchdog_on(r, monkeypatch)
+    monkeypatch.setattr(wd, "c_e_il_governor_di_serie", lambda: True)
+    monkeypatch.setattr(wd, "BATTITO", str(r.tmp / "BATTITO"))
+    r.ticks(1)
+    os.utime(wd.BATTITO, (r.clock.time(), r.clock.time()))
+    r.chip.log.clear()
+    wd.riconsegna()
+    assert r.chip.log == []
+
+
+@pytest.mark.parametrize("seed", range(int(os.environ.get("VF_SEEDS", "25"))))
+def test_whatever_happens_volts_and_heat_are_respected(rig, monkeypatch, seed):
+    """Random trouble: refused messages, collapses, droop, heat, watchdog parks,
+    a lock held by others, a curve that starts high. Two things must hold: no clock
+    on a rail too low for it, and a hot board that listens ends up at the bottom."""
+    import contextlib
+    import random
+    rnd = random.Random(seed)
+    high = rnd.random() < 0.3
+    r = rig(**({"curva": [[1000, 800], [1600, 850], [2100, 1050]],
+                "freq_min": 1000} if high else {}),
+            droop_attivo=rnd.random() < 0.3)
+    wd = watchdog_on(r, monkeypatch)
+    denied = [False]
+
+    @contextlib.contextmanager
+    def lock(wait):
+        if denied[0]:
+            r.chip.advance(wait)
+        yield not denied[0]
+    monkeypatch.setattr(r.gov, "lucchetto", lock)
+    monkeypatch.setattr(wd, "lucchetto", lock)
+    told = 350
+    for _ in range(150):
+        r.chip.load = rnd.choice((0, 0, 20, 60, 90, 100, 100))
+        event = rnd.random()
+        if event < 0.10:
+            r.chip.refuse = {m for m in (0x37, 0x39, 0x3B) if rnd.random() < 0.5}
+        elif event < 0.25:
+            r.chip.refuse = set()
+        elif event < 0.30:
+            r.chip.mhz.append((r.clock.now, 350))          # falls by itself...
+        elif event < 0.35:
+            r.chip.mhz.append((r.clock.now, told))         # ...and comes back
+        elif event < 0.40:
+            r.chip.droop = rnd.choice((0, 35, 45, 150))
+        elif event < 0.45:
+            r.chip.temp = rnd.choice((50, 70, 90, 95, None))
+        elif event < 0.48:
+            r.chip.watts = rnd.choice((0, 60, 120, 190))
+        elif event < 0.52:
+            denied[0] = not denied[0]
+        elif event < 0.56:
+            wd.libera("test", rnd.choice(("caldo", "fermo")))
+        r.ticks(rnd.randint(1, 4))
+        told = ([p for m, p in r.chip.log if m == 0x39] or [350])[-1]
+        assert [s for s in r.chip.short if s[1] > 350] == [], seed
+    r.chip.refuse, r.chip.temp, denied[0] = set(), 95, False
+    r.ticks(60)
+    assert r.chip._at(r.chip.mhz) <= r.g.fondo_curva()
 
 
 def test_governor_starts_again_from_where_the_watchdog_parked(rig):
