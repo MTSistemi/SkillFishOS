@@ -23,6 +23,7 @@ def _run(monkeypatch, tmp_path, during_start, during_run):
     class Fake:
         def __init__(self, *_):
             self.ricaricare = False
+            self.segnale = None
             if during_start:
                 os.kill(os.getpid(), signal.SIGHUP)
 

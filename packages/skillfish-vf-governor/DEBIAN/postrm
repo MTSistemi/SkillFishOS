@@ -22,7 +22,10 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
         systemctl enable "$UNITA" >/dev/null 2>&1 || true
         rm -f "$RIPOSTIGLIO/era-acceso"
     fi
-    systemctl start "$UNITA" >/dev/null 2>&1 || true
+    # Not on a rail that the firmware would not release: see stock-governor.
+    if [ ! -e /run/skillfish-vf-linea-forzata ]; then
+        systemctl start "$UNITA" >/dev/null 2>&1 || true
+    fi
 
     # /var/lib/skillfish-vf-governor is deliberately left in place even on purge:
     # anything still in there is a file that belonged to someone else and that we

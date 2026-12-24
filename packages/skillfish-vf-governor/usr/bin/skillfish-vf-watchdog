@@ -26,13 +26,25 @@ moment the governor left the active state -- crashes included. It was shut down
 at precisely the moment it existed for.
 """
 import argparse
+import contextlib
 import os
+import queue
 import subprocess
+import threading
 import time
+
+try:
+    import fcntl
+except ImportError:          # not Linux: only the unit tests run there
+    fcntl = None
 
 DBG = "/sys/kernel/debug/dri/0000:01:00.0"
 NODO_SMU = f"{DBG}/amdgpu_smu_send_raw"
 BATTITO = "/run/skillfish-vf-governor.battito"
+# The three files shared with the governor; what each is for is written there.
+USCITA = "/run/skillfish-vf-governor.uscita"
+LUCCHETTO = "/run/skillfish-smu.lock"
+AVVISO = "/run/skillfish-vf-parcheggio"
 
 # ⚠️ A SEPARATE FILE FROM THE GOVERNOR'S, not the same one. Two processes
 # appending through two file objects interleave into something nobody can read,
@@ -82,6 +94,9 @@ class Traccia:
 
     The previous run stays as <file>.1, because the run worth reading is the one
     that ended badly and the next boot must not erase it.
+
+    ⚠️ Written by a thread of its own. When a GPU hang stalls the storage too, an
+    fsync never comes back, and this process must still be able to park the board.
     """
 
     def __init__(self, percorso=TRACCIA, righe_max=TRACCIA_RIGHE):
@@ -90,9 +105,11 @@ class Traccia:
         self.righe = 0
         self.ultimo_battito = 0.0
         self.f = None
+        self.coda = queue.Queue(5000)
         try:
             os.makedirs(os.path.dirname(percorso), exist_ok=True)
             self._apri()
+            threading.Thread(target=self._scrittore, daemon=True).start()
         except OSError as e:
             print(f"  traccia su disco non disponibile: {e}", flush=True)
 
@@ -116,29 +133,44 @@ class Traccia:
         self.f = open(self.percorso, "w")
         self.righe = 0
 
-    def riga(self, testo):
+    def riga(self, testo, attesa=0.0):
         if self.f is None:
             return
         ora = time.time()
+        scritta = threading.Event()
         try:
-            self.f.write("%s.%03d %s\n"
-                         % (time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ora)),
-                            int(ora * 1000) % 1000, testo))
-            self.f.flush()
-            os.fsync(self.f.fileno())
-        except OSError:
+            self.coda.put_nowait((
+                "%s.%03d %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S",
+                                                time.localtime(ora)),
+                                  int(ora * 1000) % 1000, testo), scritta))
+        except queue.Full:
             return
-        self.righe += 1
-        if self.righe >= self.righe_max:
+        if attesa > 0:
+            scritta.wait(attesa)
+
+    def _scrittore(self):
+        while True:
+            testo, scritta = self.coda.get()
             try:
-                self.f.close()
-                self._apri(nuovo_giro=False)   # .2, so .1 stays the last run
-            except OSError:
-                self.f = None
+                self.f.write(testo)
+                self.f.flush()
+                os.fsync(self.f.fileno())
+            except (OSError, ValueError):
+                # disk full or read-only: nothing to do about it from here
+                pass
+            scritta.set()
+            self.righe += 1
+            if self.righe >= self.righe_max:
+                try:
+                    self.f.close()
+                    self._apri(nuovo_giro=False)   # .2, so .1 stays the last run
+                except OSError:
+                    self.f = None
+                    return
 
     def battito(self, testo):
         """One line a second and no more, whatever the loop is doing."""
-        ora = time.time()
+        ora = time.monotonic()
         if ora - self.ultimo_battito < 1.0:
             return
         self.ultimo_battito = ora
@@ -156,7 +188,33 @@ def nota(testo):
     anything up. Neither may fail because the diary is not open.
     """
     if traccia is not None:
-        traccia.riga(testo)
+        traccia.riga(testo, attesa=0.2)
+
+
+@contextlib.contextmanager
+def lucchetto(attesa):
+    """The SMU for ourselves, or False after `attesa` seconds."""
+    fd = None
+    preso = fcntl is None
+    if not preso:
+        try:
+            fd = os.open(LUCCHETTO, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+        except OSError:
+            preso = True
+    fine = time.monotonic() + attesa
+    while not preso:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            preso = True
+        except OSError:
+            if time.monotonic() >= fine:
+                break
+            time.sleep(0.002)
+    try:
+        yield preso
+    finally:
+        if fd is not None:
+            os.close(fd)
 
 
 def smu(msg, param=0):
@@ -224,7 +282,12 @@ def c_e_il_governor_di_serie():
 
 
 def gradi():
-    for h in sorted(os.listdir("/sys/class/hwmon")):
+    """Degrees, or None. ⚠️ Never 0 for "I do not know": 0 is a cold board."""
+    try:
+        chip = sorted(os.listdir("/sys/class/hwmon"))
+    except OSError:
+        return None
+    for h in chip:
         p = f"/sys/class/hwmon/{h}"
         try:
             with open(f"{p}/name") as f:
@@ -232,9 +295,9 @@ def gradi():
             if nome_chip == "amdgpu":
                 with open(f"{p}/temp1_input") as f:
                     return int(f.read().strip()) // 1000
-        except OSError:
+        except (OSError, ValueError):
             continue
-    return 0
+    return None
 
 
 # The same two rules as the governor, duplicated on purpose: the watchdog runs
@@ -244,7 +307,30 @@ ASSESTAMENTO_DISCESA = 0.002
 FREQ_LETTA_MIN, FREQ_LETTA_MAX = 300, 2300
 
 
-def parcheggia():
+def parcheggia(motivo):
+    """Park with the SMU for ourselves, and leave word for the governor.
+
+    ⚠️ THE GOVERNOR MAY WELL BE ALIVE: too hot is a reason to act on a running
+    one, and a stale heartbeat may be a process that was only held up. Clock and
+    rail are two messages each; two programs sending theirs at the same time can
+    leave the clock of one on the rail of the other, which hangs the board. The
+    lock keeps the two apart, and the note tells the governor, before its next
+    transition, that what it believed about the chip is no longer true.
+
+    The lock is waited for, not required: a governor stuck while holding it is one
+    of the things we exist for.
+    """
+    with lucchetto(2.0) as preso:
+        if not preso:
+            nota("SMU occupata da 2 s: procedo lo stesso")
+        with contextlib.suppress(OSError):
+            with open(AVVISO + ".tmp", "w", encoding="utf-8") as f:
+                f.write(f"{FREQ_RIPOSO} {MV_RIPOSO} {motivo}\n")
+            os.replace(AVVISO + ".tmp", AVVISO)
+        return _parcheggia()
+
+
+def _parcheggia():
     """Bring the clock to 350 MHz and HOLD it there. Not a release.
 
     ⚠️ Used when there is no stock governor left to hand back to. Measured
@@ -264,34 +350,60 @@ def parcheggia():
     # This is the line that answers "who put the clock at the bottom" -- the
     # question we could not answer at all about 04/09/2026.
     nota(f"PARCHEGGIO (guardiano): vado a {FREQ_RIPOSO} MHz {MV_RIPOSO} mV")
-    smu(MSG_FORCE_FREQ, FREQ_RIPOSO)
-    fine = time.perf_counter() + ATTESA_PARCHEGGIO
-    while time.perf_counter() < fine:
-        f = smu_leggi(MSG_GET_FREQ)
-        if f is None:
-            break
-        if not FREQ_LETTA_MIN <= f <= FREQ_LETTA_MAX:
-            continue          # an impossible readback: ask again
-        # ⚠️ At or below, not "within 30 of". A distance test is satisfied by the
-        # OLD reading whenever the step is smaller than the slack, and that is
-        # how the same line in the governor turned its descent wait into a no-op
-        # until 04/09/2026. Parking never takes a small step, so this one was
-        # never actually wrong -- but this is the code that drops the rail with
-        # nobody watching, and it is not the place to keep a shape we know is
-        # broken elsewhere.
-        if f <= FREQ_RIPOSO + 5:
-            time.sleep(ASSESTAMENTO_DISCESA)
-            smu(MSG_FORCE_VID, VID_RIPOSO)
-            print(f"  parcheggiato a {FREQ_RIPOSO} MHz, {MV_RIPOSO} mV", flush=True)
-            nota(f"parcheggiato a {FREQ_RIPOSO} MHz {MV_RIPOSO} mV")
-            return
+    for _ in range(3):
+        if not smu(MSG_FORCE_FREQ, FREQ_RIPOSO):
+            time.sleep(0.05)      # refused: once is not a reason to give up
+            continue
+        fine = time.perf_counter() + ATTESA_PARCHEGGIO
+        while time.perf_counter() < fine:
+            f = smu_leggi(MSG_GET_FREQ)
+            if f is None:
+                break
+            time.sleep(0.0002)
+            if not FREQ_LETTA_MIN <= f <= FREQ_LETTA_MAX:
+                continue          # an impossible readback: ask again
+            # ⚠️ At or below, not "within 30 of". A distance test is satisfied by
+            # the OLD reading whenever the step is smaller than the slack, and that
+            # is how the same line in the governor turned its descent wait into a
+            # no-op until 04/09/2026.
+            if f <= FREQ_RIPOSO + 5:
+                time.sleep(ASSESTAMENTO_DISCESA)
+                smu(MSG_FORCE_VID, VID_RIPOSO)
+                print(f"  parcheggiato a {FREQ_RIPOSO} MHz, {MV_RIPOSO} mV", flush=True)
+                nota(f"parcheggiato a {FREQ_RIPOSO} MHz {MV_RIPOSO} mV")
+                return True
     print(f"  parcheggio: il clock non e' sceso a {FREQ_RIPOSO}, "
           f"lascio la linea alta (e' lo stato sicuro)", flush=True)
     nota("parcheggio: il clock non e' sceso, linea lasciata alta")
+    return False
 
 
-def libera(motivo):
+def libera(motivo, tipo):
+    """Park at once, then see whether there is somebody to hand over to.
+
+    ⚠️ IN THIS ORDER. Asking systemd came first, and with the disk stuck that
+    question may never come back, with the board still at full clock.
+
+    True if the board went down. The caller tries again if it did not.
+    """
+    global consegna
+    print(f"  LIBERO IL CLOCK: {motivo}", flush=True)
+    nota(f"INTERVENGO: {motivo}")
+    fatto = parcheggia(tipo)
+    if fatto and (consegna is None or not consegna.is_alive()):
+        consegna = threading.Thread(target=riconsegna, daemon=True)
+        consegna.start()
+    return fatto
+
+
+consegna = None      # the thread below, one at a time
+
+
+def riconsegna():
     """Hand clock and rail back to the firmware, volts first.
+
+    Only with a stock governor to catch them: unforcing into nothing leaves this
+    board at 1500 MHz for ever. Off the main thread, because systemctl can hang.
 
     ⚠️ THE ORDER IS NOT COSMETIC, and it was wrong here until 03/09/2026 -- in
     the one place that runs at the end of every cycle and every bench run.
@@ -311,17 +423,71 @@ def libera(motivo):
     Then the frequency goes back too and there is no moment in between that the
     curve does not cover.
     """
-    print(f"  LIBERO IL CLOCK: {motivo}", flush=True)
-    nota(f"INTERVENGO: {motivo}")
-    if c_e_il_governor_di_serie():
-        smu(MSG_UNFORCE_VID, 0)
+    if not c_e_il_governor_di_serie():
+        return
+    with lucchetto(2.0):         # waited for, not required: see parcheggia
+        # A governor that came back in the meantime keeps the board.
+        with contextlib.suppress(OSError):
+            if time.time() - os.stat(BATTITO).st_mtime < 3.0:
+                nota("il governor e' vivo: non rilascio niente")
+                return
+        # ⚠️ The clock only if the rail went: with the rail still forced at 700 mV
+        # the firmware would be free to climb on it.
+        if not smu(MSG_UNFORCE_VID, 0):
+            nota("il firmware non molla la linea: resto parcheggiato")
+            return
         smu(MSG_UNFORCE_FREQ, 0)
-        os.system("systemctl start cyan-skillfish-governor >/dev/null 2>&1")
-        nota("rilasciato al governor di serie")
-    else:
-        # ⚠️ Do NOT unforce here. There is nothing on the other side to catch it,
-        # and unforcing into nothing leaves this board at 1500 MHz forever.
-        parcheggia()
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        subprocess.run(["systemctl", "start", "cyan-skillfish-governor"],
+                       capture_output=True, timeout=30)
+    nota("rilasciato al governor di serie")
+
+
+class Polso:
+    """How long ago the heartbeat last CHANGED, on the monotonic clock.
+
+    ⚠️ AN UNREADABLE HEARTBEAT IS NOT A DEAD GOVERNOR. Until 26.12.5 one failed
+    read was enough to act, and the governor emptied the file before rewriting it:
+    on bc250-dev, in 46 days, that parked a live board 2108 times. A file that is
+    there but makes no sense counts as "no news", and only a file that is GONE for
+    ASSENZA seconds means the governor went without saying so.
+
+    The age is the time since the content changed, not the difference between two
+    wall clocks: when the clock of the machine is corrected, nothing happens here.
+    """
+
+    ASSENZA = 3.0
+
+    def __init__(self, percorso=BATTITO, uscita=USCITA):
+        self.percorso = percorso
+        self.uscita = uscita
+        self.contenuto = None
+        self.cambiato = None      # monotonic time of the last change
+        self.sparito = None       # monotonic time it was first found missing
+
+    def guarda(self, ora):
+        """('vivo', age), ('sparito', seconds) or ('nessuno', 0)."""
+        try:
+            with open(self.percorso, encoding="utf-8") as f:
+                testo = f.read()
+        except FileNotFoundError:
+            if self.contenuto is None:
+                return "nessuno", 0.0
+            if os.path.exists(self.uscita):
+                self.contenuto = None        # it said goodbye: nothing to rescue
+                return "nessuno", 0.0
+            if self.sparito is None:
+                self.sparito = ora
+            return "sparito", ora - self.sparito
+        except (OSError, ValueError):
+            testo = ""
+        self.sparito = None
+        if testo.strip() and testo != self.contenuto:
+            self.contenuto = testo
+            self.cambiato = ora
+        if self.contenuto is None:
+            return "nessuno", 0.0
+        return "vivo", ora - self.cambiato
 
 
 def lock_in_memory():
@@ -351,6 +517,7 @@ def main():
     ap.add_argument("--soglia", type=float, default=5.0,
                     help="secondi senza battito prima di liberare")
     a = ap.parse_args()
+    threading.stack_size(256 * 1024)     # locked whole, one per thread
     lock_in_memory()
 
     traccia = Traccia()
@@ -359,56 +526,76 @@ def main():
           f"di serie {di_serie}", flush=True)
     nota(f"avvio: soglia {a.soglia}s, rottura a {GRADI_ROTTURA} gradi, "
          f"di serie {di_serie}")
-    visto = False
-    # ⚠️ A STALE HEARTBEAT STAYS STALE. Without this the loop finds the same dead
-    # heartbeat one second later and acts again, and again, hammering the SMU for
-    # as long as the machine is up. Act once, then wait for a LIVE heartbeat
-    # before arming again.
-    gia_fatto = False
+    guardiano = Guardiano(a.soglia)
     while True:
+        guardiano.giro(time.monotonic())
+        time.sleep(1)
+
+
+class Guardiano:
+    # ⚠️ While the board stays too hot, park again every so often. It used to act
+    # once and then wait for it to cool: if something put the clock back up in the
+    # meantime, nobody was looking any more.
+    RIPETI_CALDO = 15.0
+    # ...and how soon to try again when the board did not go down.
+    RIPROVA = 5.0
+
+    def __init__(self, soglia):
+        self.soglia = soglia
+        self.polso = Polso()
+        # ⚠️ A STALE HEARTBEAT STAYS STALE. Without this the loop finds the same
+        # dead heartbeat one second later and acts again, and again, hammering the
+        # SMU for as long as the machine is up. Act once, then wait for a LIVE
+        # heartbeat before arming again.
+        self.gia_fatto = False
+        self.ultimo_caldo = None
+        self.non_prima = None        # after a park that failed
+
+    def agisci(self, ora, motivo, tipo):
+        """Park. True if done, False if refused or if it is too soon to insist."""
+        if self.non_prima is not None and ora < self.non_prima:
+            return False
+        fatto = libera(motivo, tipo)
+        self.non_prima = None if fatto else ora + self.RIPROVA
+        return fatto
+
+    def giro(self, ora):
         t = gradi()
-        if t >= GRADI_ROTTURA:
-            if not gia_fatto:
-                libera(f"{t} gradi")
-                gia_fatto = True
-                visto = False
-            time.sleep(5)
-            continue
-
-        try:
-            with open(BATTITO) as f:
-                eta = time.time() - float(f.read().split()[0])
-        except (OSError, ValueError, IndexError):
-            # No heartbeat at all: either it never started, or it is gone. Only
-            # act if we had seen one, so this can be left running harmlessly
-            # alongside a machine that is using the stock governor.
-            traccia.battito(f"{t}C, nessun battito del governor")
-            if visto and not gia_fatto:
-                libera("il battito e' sparito")
-                gia_fatto = True
-                visto = False
-            time.sleep(1)
-            continue
-
+        stato, eta = self.polso.guarda(ora)
+        gradi_letti = "?" if t is None else t
         # ⚠️ THIS IS THE LINE THAT DATES A FREEZE. The governor's own trail stops
         # when the governor stops; this one stops when the machine stops. The
         # distance between the two last lines is the whole question we could not
         # answer on 04/09/2026.
-        traccia.battito(f"{t}C, battito di {eta:.1f}s fa")
+        if traccia is not None:
+            traccia.battito(f"{gradi_letti}C, battito di {eta:.1f}s fa"
+                            if stato == "vivo"
+                            else f"{gradi_letti}C, nessun battito del governor")
 
-        if eta > a.soglia:
-            if not gia_fatto:
-                libera(f"battito fermo da {eta:.1f}s")
-                gia_fatto = True
-                visto = False
-        else:
-            # A live heartbeat: the governor is back on its feet. Arm again.
-            visto = True
-            if gia_fatto:
-                print("  il governor e' tornato, mi rimetto in ascolto", flush=True)
-                nota("il governor e' tornato, mi rimetto in ascolto")
-                gia_fatto = False
-        time.sleep(1)
+        if t is not None and t >= GRADI_ROTTURA:
+            if (self.ultimo_caldo is None
+                    or ora - self.ultimo_caldo >= self.RIPETI_CALDO):
+                if self.agisci(ora, f"{t} gradi", "caldo"):
+                    self.ultimo_caldo = ora
+            return
+        if t is not None:
+            self.ultimo_caldo = None
+
+        if stato == "nessuno":
+            # Either it never started or it left cleanly: this can be left running
+            # harmlessly alongside a machine that is using the stock governor.
+            self.gia_fatto = False
+        elif stato == "sparito":
+            if eta >= self.polso.ASSENZA and not self.gia_fatto:
+                self.gia_fatto = self.agisci(ora, "il battito e' sparito", "sparito")
+        elif eta > self.soglia:
+            if not self.gia_fatto:
+                self.gia_fatto = self.agisci(ora, f"battito fermo da {eta:.1f}s",
+                                             "fermo")
+        elif self.gia_fatto:
+            print("  il governor e' tornato, mi rimetto in ascolto", flush=True)
+            nota("il governor e' tornato, mi rimetto in ascolto")
+            self.gia_fatto = False
 
 
 if __name__ == "__main__":
