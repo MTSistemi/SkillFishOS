@@ -1,6 +1,7 @@
 import fcntl
 import os
 import struct
+import time
 
 
 class Bc250PciTransport:
@@ -28,6 +29,24 @@ class Bc250PciTransport:
     def __init__(self, bdf: str = "0000:00:00.0"):
         self._config_path = f"/sys/bus/pci/devices/{bdf}/config"
         self._fd = None
+        self._patience = 1.0
+
+    def _lock(self) -> None:
+        """Wait for the lock one second at most, in all and not per access.
+
+        Any user can open this file for reading and hold the lock, and we are
+        inside /run/skillfish-smu.lock here: the V/F governor waits for us.
+        """
+        while True:
+            try:
+                fcntl.flock(self._fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except BlockingIOError:
+                if self._patience <= 0:
+                    return
+                before = time.monotonic()
+                time.sleep(0.0005)
+                self._patience -= time.monotonic() - before
 
     def open(self) -> None:
         if self._fd is None:
@@ -41,7 +60,7 @@ class Bc250PciTransport:
             self._fd = None
 
     def read_smu_reg(self, reg: int) -> int:
-        fcntl.flock(self._fd, fcntl.LOCK_EX)
+        self._lock()
         try:
             self._write_word(reg, 0xB8)
             data = os.pread(self._fd, 4, 0xBC)
@@ -52,7 +71,7 @@ class Bc250PciTransport:
         return struct.unpack("<I", data)[0]
 
     def write_smu_reg(self, reg: int, value: int) -> None:
-        fcntl.flock(self._fd, fcntl.LOCK_EX)
+        self._lock()
         try:
             self._write_word(reg, 0xB8)
             self._write_word(value, 0xBC)

@@ -11,8 +11,12 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="needs flock and sh")
 
 
-def load_transport():
-    path = os.path.join(ROOT, "vendor/bc250_smu_oc/bc250_smu/transport.py")
+VENDOR = "vendor/bc250_smu_oc/bc250_smu/transport.py"
+GDDR6 = "system/usr/lib/skillfish/gddr6/bc250_smu/transport.py"
+
+
+def load_transport(which=VENDOR):
+    path = os.path.join(ROOT, which)
     spec = importlib.util.spec_from_file_location("transport", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -40,18 +44,23 @@ def test_address_and_value_are_written_under_one_lock(monkeypatch, tmp_path):
     assert calls == ["lock", 0xB8, 0xBC, "unlock"] * 2
 
 
-def test_a_lock_held_by_somebody_else_does_not_stop_us_for_ever(tmp_path):
+@pytest.mark.parametrize("which", [VENDOR, GDDR6])
+def test_a_lock_held_by_somebody_else_does_not_stop_us_for_ever(
+        tmp_path, monkeypatch, which):
     import fcntl
-    mod = load_transport()
+    mod = load_transport(which)
+    monkeypatch.setattr(mod.os, "geteuid", lambda: 0)
     conf = tmp_path / "config"
     conf.write_bytes(bytes(256))
     with open(conf, "rb") as other:            # reading is enough to hold it
         fcntl.flock(other, fcntl.LOCK_EX)
-        t = mod.Bc250PciTransport("x", use_flock=True)
+        t = (mod.Bc250PciTransport("x", use_flock=True) if which == VENDOR
+             else mod.Bc250PciTransport("x"))
         t._config_path = str(conf)
         t.open()
         start = time.monotonic()
-        t.write_smu_reg(0x1234, 5)
+        for _ in range(200):                   # one second in all, not for each
+            t.write_smu_reg(0x1234, 5)
         t.close()
     assert 0.9 < time.monotonic() - start < 5
 
