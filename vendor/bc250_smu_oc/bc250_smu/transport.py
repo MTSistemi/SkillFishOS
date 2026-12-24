@@ -1,6 +1,7 @@
 import fcntl
 import os
 import struct
+import time
 from typing import Optional
 
 
@@ -24,9 +25,22 @@ class Bc250PciTransport:
     # one, so another program can land in between and our value goes to ITS
     # register. The lock now covers the pair, as in our GDDR6 reader and in
     # skillfish-core-unlock, which lock the same file.
+    #
+    # It is waited for one second at most. Any user can open this file for reading
+    # and hold the lock, and nobody holds it for more than a few microseconds with
+    # good reason: waiting for ever would hang the CPU settings at boot.
     def _lock(self) -> None:
-        if self._use_flock and self._fd is not None:
-            fcntl.flock(self._fd, fcntl.LOCK_EX)
+        if not self._use_flock or self._fd is None:
+            return
+        end = time.monotonic() + 1.0
+        while True:
+            try:
+                fcntl.flock(self._fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except BlockingIOError:
+                if time.monotonic() >= end:
+                    return
+                time.sleep(0.0005)
 
     def _unlock(self) -> None:
         if self._use_flock and self._fd is not None:

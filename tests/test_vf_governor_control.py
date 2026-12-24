@@ -19,6 +19,11 @@ SHIPPED = os.path.join(os.path.dirname(__file__), "..", "packages",
                        "skillfish-vf-governor", "etc", "skillfish-vf-governor.json")
 
 
+def shipped_values():
+    with open(SHIPPED, encoding="utf-8") as f:
+        return json.load(f)
+
+
 def load(name):
     sys.dont_write_bytecode = True
     loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"),
@@ -115,7 +120,7 @@ def rig(monkeypatch, tmp_path):
     def build(**settings):
         gov = load("skillfish-vf-governor")
         clock = Clock()
-        conf = json.load(open(SHIPPED, encoding="utf-8"))
+        conf = shipped_values()
         conf.update(settings)
         full = dict(gov.PREDEFINITA)
         full.update(conf)
@@ -216,6 +221,58 @@ def test_a_descent_that_is_not_seen_arriving_keeps_the_rail_high(rig):
     assert r.chip.short == []
 
 
+def test_a_load_does_not_wait_for_the_next_tick(rig):
+    r = rig()
+    r.ticks(3, load=0)
+    r.chip.load = 100
+    before = r.clock.now
+    r.g.pausa()
+    assert r.clock.now - before < 0.03
+    # once: if the climb does not take, the next look waits for the regular tick
+    before = r.clock.now
+    r.g.pausa()
+    assert r.clock.now - before >= r.conf["intervallo"]
+
+
+@pytest.mark.parametrize("why", ["at the ceiling", "no load", "turned off"])
+def test_the_pause_is_whole_when_there_is_nothing_to_climb(rig, why):
+    r = rig(**({"anticipo": 0} if why == "turned off" else {}))
+    r.ticks(3, load=100 if why == "at the ceiling" else 0)
+    if why == "turned off":
+        r.chip.load = 100
+    before = r.clock.now
+    r.g.pausa()
+    assert r.clock.now - before >= r.conf["intervallo"] - 1e-6
+
+
+def test_early_ticks_never_run_short_of_volts(rig):
+    r = rig()
+    for i in range(300):
+        r.chip.load = (100, 0, 0, 90, 0, 0, 0, 0, 0, 100)[i % 10]
+        r.g.giro()
+        r.g.pausa()
+    assert r.chip.short == []
+
+
+def test_a_stuck_lock_does_not_keep_the_clock_up(rig, monkeypatch):
+    import contextlib
+
+    @contextlib.contextmanager
+    def refused(wait):
+        r.chip.advance(wait)
+        yield False
+    r = rig()
+    r.ticks(3, load=100)
+    monkeypatch.setattr(r.gov, "lucchetto", refused)
+    r.ticks(2, load=0)
+    assert r.g.applicata == 2100          # a moment is not a reason
+    r.ticks(20)
+    assert r.g.applicata == 350
+    r.ticks(20, load=100)
+    assert r.g.applicata == 350           # and never upwards
+    assert r.chip.short == []
+
+
 # --- a GPU that stops answering -----------------------------------------------
 
 def test_survives_a_gpu_that_stops_answering(rig):
@@ -307,7 +364,7 @@ def test_unknown_load_holds_the_clock(rig):
 
 def test_built_in_values_are_the_shipped_ones():
     gov = load("skillfish-vf-governor")
-    shipped = json.load(open(SHIPPED, encoding="utf-8"))
+    shipped = shipped_values()
     assert {k: gov.PREDEFINITA[k] for k in shipped} == shipped
 
 

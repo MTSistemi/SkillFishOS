@@ -198,7 +198,7 @@ def lucchetto(attesa):
     preso = fcntl is None
     if not preso:
         try:
-            fd = os.open(LUCCHETTO, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o644)
+            fd = os.open(LUCCHETTO, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
         except OSError:
             preso = True
     fine = time.monotonic() + attesa
@@ -401,8 +401,9 @@ def libera(motivo, tipo):
     print(f"  LIBERO IL CLOCK: {motivo}", flush=True)
     nota(f"INTERVENGO: {motivo}")
     if c_e_il_governor_di_serie():
-        smu(MSG_UNFORCE_VID, 0)
-        smu(MSG_UNFORCE_FREQ, 0)
+        with lucchetto(2.0):         # waited for, not required: see parcheggia
+            smu(MSG_UNFORCE_VID, 0)
+            smu(MSG_UNFORCE_FREQ, 0)
         os.system("systemctl start cyan-skillfish-governor >/dev/null 2>&1")
         nota("rilasciato al governor di serie")
     else:

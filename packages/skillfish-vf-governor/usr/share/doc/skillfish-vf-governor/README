@@ -208,6 +208,16 @@ alive and sent the clock back up. Now:
     and the governor starts again from there. If the reason was heat, the ceiling
     goes to the bottom too and climbs back slowly;
   - on a clean exit the governor says so, and the watchdog leaves the board alone.
+  - if somebody keeps the lock for more than three seconds, the governor goes on
+    without it, but only to lower the clock.
+
+A LOAD DOES NOT WAIT FOR THE NEXT TICK (since 26.12.6)
+
+The loop runs five times a second, so a load that arrived just after a tick was
+drawn at the idle clock for up to 0.2 s. While it waits, the governor now looks
+at the load every 20 ms ("anticipo" in the configuration, 0 to turn it off) and
+starts the next tick at once if the clock has to go to the ceiling. Looking costs
+no SMU message, and it never happens twice in a row.
 
 Files in /run: skillfish-vf-governor.battito (heartbeat), .uscita (clean exit),
 skillfish-vf-parcheggio (the note), skillfish-smu.lock (the lock).

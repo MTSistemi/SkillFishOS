@@ -55,6 +55,7 @@ import collections
 import contextlib
 import ctypes
 import json
+import math
 import os
 import queue
 import signal
@@ -210,6 +211,9 @@ PREDEFINITA = {
     "finestra_fence": 2.0,       # seconds the compute signal is averaged over
     "fattore_fence": 4.0,        # multiples of idle before compute counts as load
     "intervallo": 0.2,           # seconds per control tick
+    "anticipo": 0.02,            # seconds between two looks at the load while
+                                 # waiting for the next tick; 0 = do not look.
+                                 # See Governor.pausa.
 
     # --- the ascent margin ---
     # Millivolts added to the curve, and ONLY when the operating point is going
@@ -242,7 +246,7 @@ def prepara(grezza):
             buono = isinstance(v, (bool, int))
         else:
             buono = (isinstance(v, (int, float)) and not isinstance(v, bool)
-                     and v == v and 0 <= v < 100000)
+                     and math.isfinite(v) and 0 <= v < 100000)
         if buono:
             c[k] = type(serie)(v)
         else:
@@ -361,7 +365,8 @@ def lucchetto(attesa):
     preso = fcntl is None
     if not preso:
         try:
-            fd = os.open(LUCCHETTO, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o644)
+            # 0600: whoever can open it can hold it, and hold us with it
+            fd = os.open(LUCCHETTO, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
         except OSError:
             preso = True         # no /run to lock in: work as before
     fine = time.monotonic() + attesa
@@ -541,6 +546,10 @@ DROOP_AMMESSO = 60
 # between (swap, a debugger, a machine on its knees), the watchdog may have parked
 # the board meanwhile, and the clock must not go up on a rail that is gone.
 STALLO_MASSIMO = 0.1
+
+# Nobody has a reason to hold the SMU for longer than this. Past it we stop
+# waiting for whoever has it, but only to go DOWN: see Governor.applica.
+OCCUPATA_MASSIMO = 3.0
 
 
 def freq_plausibile(f):
@@ -1138,6 +1147,8 @@ class Governor:
         self.applicata = None
         # The clock has been told to go down and the rail has not followed yet.
         self.linea_alta = False
+        self.occupata_da = None          # since when the SMU lock is refused to us
+        self.anticipato = False          # the last pause was cut short by a load
         self.temperatura_persa = None    # when the sensor stopped answering
         # letture lente di fila con il carico sotto soglia: si scende solo
         # quando ne sono passate abbastanza (vedi conferme_giu)
@@ -1291,8 +1302,21 @@ class Governor:
             self._transizione(mhz)
             return
         with lucchetto(0.5) as preso:
-            if not preso:
-                return          # somebody else is programming it: next tick
+            ora = time.monotonic()
+            if preso:
+                self.occupata_da = None
+            else:
+                # Somebody else is programming it: next tick. ⚠️ Not for ever,
+                # though. A program stuck with the lock in its hands would leave
+                # the board at full clock with nobody lowering it when it heats.
+                # So after a while we go on without it, downwards only.
+                if self.occupata_da is None:
+                    self.occupata_da = ora
+                if (ora - self.occupata_da < OCCUPATA_MASSIMO
+                        or self.applicata is None or mhz >= self.applicata):
+                    return
+                self.traccia.riga(f"SMU occupata da {ora - self.occupata_da:.0f} s: "
+                                  f"scendo lo stesso")
             if self.parcheggiato_da_altri():
                 return          # everything we knew has changed: next tick
             self._transizione(mhz)
@@ -1909,7 +1933,43 @@ class Governor:
                 self.ricaricare = False
                 self.ricarica(percorso)
             self.giro()
-            time.sleep(self.c["intervallo"])
+            self.pausa()
+
+    def pausa(self):
+        """The wait between two ticks, cut short when a load turns up.
+
+        The sampler looks at the GPU a hundred times a second, and its answer used
+        to sit there until the next tick: up to 0.2 s of a scene drawn at the idle
+        clock. Now the wait is made of short naps, and a load that would send the
+        clock to the ceiling starts the next tick at once.
+
+        ⚠️ NOT ONE MORE SMU MESSAGE THAN NEEDED. Looking costs none: the load comes
+        from the DRM node. And never twice in a row: if the climb did not take, the
+        next try waits for its regular tick.
+        """
+        fine = time.monotonic() + self.c["intervallo"]
+        passo = self.c["anticipo"]
+        guarda = passo > 0 and not self.anticipato
+        self.anticipato = False
+        while not self.fermare:
+            resta = fine - time.monotonic()
+            if resta <= 0:
+                return
+            if not guarda:
+                time.sleep(resta)
+                return
+            time.sleep(min(max(passo, 0.005), resta))
+            if self.carico_arrivato():
+                self.anticipato = True
+                return
+
+    def carico_arrivato(self):
+        """Is there a load for the ceiling while we sit below it?"""
+        c = self.c
+        if not c["isteresi_fine"] or self.muti or self.freq >= self.tetto:
+            return False
+        veloce = self.grbm.quota(c["finestra_veloce"])
+        return veloce is not None and veloce >= c["carico_salto"]
 
 
 def blocca_in_memoria():

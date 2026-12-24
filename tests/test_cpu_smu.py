@@ -3,6 +3,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -10,16 +11,21 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="needs flock and sh")
 
 
-def test_address_and_value_are_written_under_one_lock(monkeypatch, tmp_path):
+def load_transport():
     path = os.path.join(ROOT, "vendor/bc250_smu_oc/bc250_smu/transport.py")
     spec = importlib.util.spec_from_file_location("transport", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    return mod
+
+
+def test_address_and_value_are_written_under_one_lock(monkeypatch, tmp_path):
+    mod = load_transport()
     calls = []
     conf = tmp_path / "config"
     conf.write_bytes(bytes(256))
     monkeypatch.setattr(mod.fcntl, "flock", lambda fd, op: calls.append(
-        "lock" if op == mod.fcntl.LOCK_EX else "unlock"))
+        "lock" if op & mod.fcntl.LOCK_EX else "unlock"))
     write, read = os.pwrite, os.pread
     monkeypatch.setattr(mod.os, "pwrite",
                         lambda fd, d, o: (calls.append(o), write(fd, d, o))[1])
@@ -32,6 +38,22 @@ def test_address_and_value_are_written_under_one_lock(monkeypatch, tmp_path):
     t.read_smu_reg(0x1234)
     t.close()
     assert calls == ["lock", 0xB8, 0xBC, "unlock"] * 2
+
+
+def test_a_lock_held_by_somebody_else_does_not_stop_us_for_ever(tmp_path):
+    import fcntl
+    mod = load_transport()
+    conf = tmp_path / "config"
+    conf.write_bytes(bytes(256))
+    with open(conf, "rb") as other:            # reading is enough to hold it
+        fcntl.flock(other, fcntl.LOCK_EX)
+        t = mod.Bc250PciTransport("x", use_flock=True)
+        t._config_path = str(conf)
+        t.open()
+        start = time.monotonic()
+        t.write_smu_reg(0x1234, 5)
+        t.close()
+    assert 0.9 < time.monotonic() - start < 5
 
 
 def guard(tmp_path, millidegrees, smu_ok, clock=3700, target=None, rounds=8):

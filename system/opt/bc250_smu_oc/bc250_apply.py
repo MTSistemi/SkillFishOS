@@ -60,7 +60,7 @@ SMU_LOCK = "/run/skillfish-smu.lock"
 def smu_lock(wait=3.0):
     """Hold the shared lock, waiting `wait` seconds at most, then go on anyway."""
     try:
-        fd = os.open(SMU_LOCK, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o644)
+        fd = os.open(SMU_LOCK, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
     except OSError:
         yield
         return
