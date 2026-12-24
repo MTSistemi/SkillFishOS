@@ -28,7 +28,9 @@ Recipe and patches: [`kernel-build/`](../kernel-build/). Build instructions: [BU
 
 The governor follows a **voltage/frequency curve**: a multi‑point ladder of MHz/mV knots, drawn and edited as a chart in the Control Center's **Tuner** section — drag a knot, or type the value in the table beside the chart — with a **ceiling** (maximum MHz) on top. Three presets are built in: **Cautious** (1850 MHz), **Balanced** (2000 MHz) and **Performance** (2100 MHz). Apply runs a candidate curve *on trial* for 25 seconds before it is written to disk, so a bad curve never survives a reboot. The governor idles the GPU to **350 MHz** when it is unused.
 
-**Warning:** **The voltage curve must be a smooth multi‑point ladder — `350/700, 1500/900, 2000/1000, 2200/1000`.** On the BC‑250, **1000 mV is the practical stable ceiling at ~2150–2200 MHz**; **2230 MHz @ 1000 mV is undervolted**, and an abrupt clock transition there can **hard‑freeze the whole machine** (reproduced: a 2‑point `350/700 → 2230/1000` curve hung the box on the load→idle transition, with nothing in the logs). Governor reloads stop → settle → start to avoid the abrupt SMU jump. 2230 needs 1000–1060 mV and the silicon lottery.
+**Warning:** **The voltage curve must be a smooth multi‑point ladder.** The one we ship has fifteen knots, from `350/700` through `1600/825`, `1850/925` and `2000/995` to `2100/1050`, measured on our own board with every compute result checked. Earlier versions of this page gave 1000 mV up to 2200 MHz: that is too low, and too low a voltage does not slow the board down, it **hard‑freezes the whole machine** with nothing in the logs. A straight 2‑point line has the same effect on the load→idle transition. Above 2200 MHz the firmware refuses the request.
+
+Clock and voltage are two separate messages to the SMU, and the order matters: up, the voltage first; down, the clock first. Since 26.12.6 every program of ours that talks to the SMU takes the same lock, so two of them can no longer leave the clock of one on the voltage of the other.
 
 Current FPS numbers with the curve‑based governor are in [docs/CONTROL-CENTER.md](CONTROL-CENTER.md), under "Measured after the change": moving to the Control Center changed nothing on the hardware side.
 
@@ -47,7 +49,7 @@ A persistent SMU overclock via [`bc250_smu_oc`](https://github.com/bc250-collect
 - **APU power sharing:** under a combined CPU+GPU load the APU eases the CPU to ~3450 MHz to stay in budget — by design, no instability. Under CPU‑only load it holds 3700 MHz pinned right at the 85 °C guard.
 - A **thermal guard** watchdog steps the clock down if temperature exceeds the cap.
 
-**Warning:** **SMU contention:** the governor and the OC tool both talk to the SMU. The OC service ordering (`After=`) and a lock prevent them from clashing during apply/detect.
+**Warning:** **SMU contention:** the governor and the OC tool both talk to the SMU. They take turns through one lock, `/run/skillfish-smu.lock` (since 26.12.6).
 
 ---
 
