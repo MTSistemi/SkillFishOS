@@ -61,8 +61,12 @@ def test_a_lock_held_by_somebody_else_does_not_stop_us_for_ever(
         start = time.monotonic()
         for _ in range(200):                   # one second in all, not for each
             t.write_smu_reg(0x1234, 5)
+        assert 0.9 < time.monotonic() - start < 5
+        # once it has been free, it is worth waiting for again
+        fcntl.flock(other, fcntl.LOCK_UN)
+        t.write_smu_reg(0x1234, 5)
+        assert t._patience == 1.0
         t.close()
-    assert 0.9 < time.monotonic() - start < 5
 
 
 def guard(tmp_path, millidegrees, smu_ok, clock=3700, target=None, rounds=8):

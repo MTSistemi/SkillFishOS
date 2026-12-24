@@ -55,7 +55,6 @@ import collections
 import contextlib
 import ctypes
 import json
-import math
 import os
 import queue
 import signal
@@ -246,7 +245,7 @@ def prepara(grezza):
             buono = isinstance(v, (bool, int))
         else:
             buono = (isinstance(v, (int, float)) and not isinstance(v, bool)
-                     and math.isfinite(v) and 0 <= v < 100000)
+                     and 0 <= v < 100000)       # false for NaN and infinity too
         if buono:
             c[k] = type(serie)(v)
         else:
@@ -558,6 +557,11 @@ OCCUPATA_MASSIMO = 3.0
 # two seconds for the lock and then goes on without it: if we are still here after
 # one, we have been stopped on the way, and the next message is not ours to send.
 TRANSAZIONE_MASSIMA = 1.0
+
+# The lowest clock there is, and the only one that is safe on ANY rail, 700 mV
+# included. ⚠️ Not the same thing as the bottom of the curve: a curve may start
+# higher, and its first clock needs its own rail.
+FREQ_SICURA = 350
 
 
 def freq_plausibile(f):
@@ -1374,7 +1378,7 @@ class Governor:
         return True
 
     def _riallinea(self):
-        """Bring the clock to the bottom of the curve. True once it is there.
+        """Bring the clock to FREQ_SICURA. True once it is there.
 
         The one move that is safe from any state: a low clock can live on any rail.
         So it is how we start, and how we start again whenever what we believed
@@ -1385,12 +1389,12 @@ class Governor:
         stopped and the clock can be anywhere; asking the firmware where it is gives
         back the last request, not a measurement.
         """
-        fondo = self.fondo_curva()
-        if smu(MSG_FORCE_FREQ, fondo) is None or not aspetta_frequenza(fondo):
+        if (smu(MSG_FORCE_FREQ, FREQ_SICURA) is None
+                or not aspetta_frequenza(FREQ_SICURA)):
             return False
         time.sleep(ASSESTAMENTO_DISCESA)
         self.incerto = False
-        self.applicata = fondo
+        self.applicata = FREQ_SICURA
         self.linea_alta = True       # whatever the rail is, it is not too low
         return True
 
@@ -1574,7 +1578,9 @@ class Governor:
         # 13/12/2026 bc250-dev hung at 47 degrees right after "PARCHEGGIO
         # (governor): vado a 1850 MHz 925 mV", the park of a plain restart --
         # and a board parked at 1850 is left there with nobody governing it.
-        riposo = self.fondo_curva()
+        # And if the curve starts above 350, its first clock is not for a rail that
+        # the watchdog may have left at 700: down to 350 all the same.
+        riposo = min(self.fondo_curva(), FREQ_SICURA)
         mv = mv_per(self.c["curva"], riposo)
         # ⚠️ Written BEFORE the SMU is touched, and fsynced. If the park itself is
         # what hangs the board, a line written afterwards is a line nobody reads.
@@ -1852,9 +1858,12 @@ class Governor:
                 self.crollato_da = 0
             elif veloce is not None and veloce >= c["carico_passo_su"]:
                 self.crollato_da += 1
-                # not in a burst: asking every 200 ms on a board that does not
-                # answer is noise, not a correction
-                if self.crollato_da in (2, 3, 4) or self.crollato_da % 25 == 0:
+                # Twice, then every 30 s. Starting again passes through 350 MHz
+                # for a few ms: if the clock is low because the firmware wants it
+                # low, insisting only adds dips. And not while the power reads 0,
+                # see above: that is no time to move.
+                if not self.muti and (self.crollato_da in (2, 10)
+                                      or self.crollato_da % 150 == 0):
                     self.riagganci += 1
                     testo = (f"clock crollato: chiesti {self.applicata} MHz, il "
                              f"sensore ne legge {vera}: risalgo ({self.riagganci})")
@@ -1865,7 +1874,7 @@ class Governor:
         # And the other way round: a clock well above the one we asked for sits on
         # a rail that is too low for it, and no heat would bring it down as long as
         # we believe it is already down.
-        if (self.applicata is None or vera is None or inchiodato
+        if (self.applicata is None or vera is None or self.muti
                 or vera <= self.applicata + 100):
             self.sopra_da = 0
         else:
@@ -1901,7 +1910,9 @@ class Governor:
         # it is too high: then the sensors do work, and down is where it has to go.
         scotta = (t is not None and t >= c["gradi_rottura"]
                   and self.applicata is not None and self.freq < self.applicata)
-        if not inchiodato or scotta:
+        # With the power at 0 even once, and the clock not where we thought, what is
+        # needed is a whole new climb: not now.
+        if scotta or not (inchiodato or (self.muti and self.incerto)):
             self.applica(self.freq)
         if self.applicata is not None:
             self.freq = self.applicata

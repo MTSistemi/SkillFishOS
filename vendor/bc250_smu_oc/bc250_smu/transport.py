@@ -27,8 +27,8 @@ class Bc250PciTransport:
     # register. The lock now covers the pair, as in our GDDR6 reader and in
     # skillfish-core-unlock, which lock the same file.
     #
-    # It is waited for one second at most, IN ALL and not per access: an operation is
-    # thousands of accesses. Any user can open this file for reading
+    # It is waited for one second at most, and then not again until it has been free
+    # at least once: an operation is thousands of accesses. Any user can open this file for reading
     # and hold the lock, and nobody holds it for more than a few microseconds with
     # good reason: waiting for ever would hang the CPU settings at boot.
     def _lock(self) -> None:
@@ -37,6 +37,7 @@ class Bc250PciTransport:
         while True:
             try:
                 fcntl.flock(self._fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self._patience = 1.0
                 return
             except BlockingIOError:
                 if self._patience <= 0:
