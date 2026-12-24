@@ -3,7 +3,8 @@ Version: 26.12.5
 Section: utils
 Priority: optional
 Architecture: all
-Depends: systemd, python3
+Depends: systemd, python3, libdrm-amdgpu1
+Recommends: radeontop
 Maintainer: SkillFishOS <info@skillfishos.com>
 Description: SkillFishOS V/F Governor - voltage and frequency control for the BC-250
  Drives the GPU clock and rail directly through the SMU instead of leaving them
@@ -20,7 +21,7 @@ Description: SkillFishOS V/F Governor - voltage and frequency control for the BC
  or removing this package puts the stock one back and starts it.
  .
  Climbing, it adds a configurable margin of millivolts over the measured curve
- (margine_salita, 40 by default). The curve is measured at its knots only, and a
+ (margine_salita, 10 by default). The curve is measured at its knots only, and a
  ceiling recovery ramp stops on the interpolated points in between, which is
  where this board was observed to hang at full load. The margin is taken off
  again by the next descent, never by a write of its own.

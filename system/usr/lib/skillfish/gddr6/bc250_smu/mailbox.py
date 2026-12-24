@@ -1,8 +1,41 @@
+import contextlib
+import fcntl
+import os
 import threading
 import time
 
 from .errors import SmuTimeout
 from .transport import Bc250PciTransport
+
+
+# Shared with bc250_apply.py (same queue 3 as ours), the V/F governor and its
+# watchdog. The flock in transport.py keeps an address with its value; this one
+# keeps a whole message together, so that two programs cannot mix the argument of
+# one with the command of the other.
+SMU_LOCK = "/run/skillfish-smu.lock"
+
+
+@contextlib.contextmanager
+def smu_lock(wait=2.0):
+    """Hold the shared lock, waiting `wait` seconds at most, then go on anyway."""
+    try:
+        fd = os.open(SMU_LOCK, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o644)
+    except OSError:
+        yield
+        return
+    end = time.monotonic() + wait
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            if time.monotonic() >= end:
+                break
+            time.sleep(0.002)
+    try:
+        yield
+    finally:
+        os.close(fd)
 
 
 class Bc250Mailbox:
@@ -33,7 +66,7 @@ class Bc250Mailbox:
             raise ValueError('too many mailbox arguments')
         if any(type(v) is not int or not 0 <= v <= 0xFFFFFFFF for v in (msg_id, *args)):
             raise ValueError('mailbox values must be unsigned 32-bit integers')
-        with self._lock:
+        with self._lock, smu_lock():
             if self.failed:
                 raise RuntimeError('mailbox failed; further commands disabled')
             try:

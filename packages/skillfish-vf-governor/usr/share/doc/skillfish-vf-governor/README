@@ -89,7 +89,7 @@ back.
 
 The ascent margin
 -----------------
-    "margine_salita": 40        millivolts, added ONLY when the point goes up
+    "margine_salita": 10        millivolts, added ONLY when the point goes up
 
 The curve is measured at its knots and nowhere else. Everything between two
 knots is a straight line the program invents, and no ring was ever run on those
@@ -186,3 +186,28 @@ directions and the pair actually on the chip when it died was not written down
 anywhere.
 
 Part of SkillFishOS.
+
+ONE WRITER AT A TIME (since 26.12.6)
+
+A clock and its rail are two SMU messages. Two programs sending theirs at the
+same moment can leave the clock of one on the rail of the other: 2100 MHz on
+700 mV hangs the board with nothing in the kernel log. So the governor, the
+watchdog, bc250_apply.py (the CPU clock) and the GDDR6 temperature reader all
+take the same flock, /run/skillfish-smu.lock, around a whole transaction.
+
+This was not a theory. The governor used to empty the heartbeat file before
+rewriting it, and it wrote its trail to disk inside the control loop. On the
+development board, in 46 days, the watchdog read an empty heartbeat 2108 times
+and a stale one 248 times; each time it parked the GPU under a governor that was
+alive and sent the clock back up. Now:
+
+  - the heartbeat is written aside and renamed, and an unreadable one is "no
+    news" for the watchdog, not a dead governor;
+  - the trail is written by its own thread: a slow disk does not stop the loop;
+  - when the watchdog does park, it leaves a note in /run/skillfish-vf-parcheggio
+    and the governor starts again from there. If the reason was heat, the ceiling
+    goes to the bottom too and climbs back slowly;
+  - on a clean exit the governor says so, and the watchdog leaves the board alone.
+
+Files in /run: skillfish-vf-governor.battito (heartbeat), .uscita (clean exit),
+skillfish-vf-parcheggio (the note), skillfish-smu.lock (the lock).

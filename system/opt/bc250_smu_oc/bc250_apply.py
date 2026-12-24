@@ -1,9 +1,12 @@
 #!/usr/bin/env python
 import configparser
 import argparse
+import contextlib
+import fcntl
 import os
 import sys
 import subprocess
+import time
 from pathlib import Path
 from textwrap import dedent
 
@@ -48,6 +51,34 @@ def write_service(service_path, config_path):
         f.write(unit)
 
 
+# One writer at a time on the SMU: the V/F governor, its watchdog and the GDDR6
+# reader take the same lock around their own transactions.
+SMU_LOCK = "/run/skillfish-smu.lock"
+
+
+@contextlib.contextmanager
+def smu_lock(wait=3.0):
+    """Hold the shared lock, waiting `wait` seconds at most, then go on anyway."""
+    try:
+        fd = os.open(SMU_LOCK, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o644)
+    except OSError:
+        yield
+        return
+    end = time.monotonic() + wait
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            if time.monotonic() >= end:
+                break
+            time.sleep(0.005)
+    try:
+        yield
+    finally:
+        os.close(fd)
+
+
 def apply_config(path):
     frequency, scale, max_temp = get_config(path)
 
@@ -64,21 +95,26 @@ def apply_config(path):
         print("Elevating privileges to access PCI config space")
         os.execvp("sudo", ["sudo", sys.executable, __file__, *sys.argv[1:]])
 
-    smu = Bc250Smu(use_flock=True)
+    with smu_lock():
+        # The timeout is a number of polls, and the default of 100 is over in about
+        # a millisecond: a busy SMU then looked like a refusal ("status 0x00").
+        smu = Bc250Smu(use_flock=True, timeout=5000)
+        try:
+            print("Probing SMU Communication...", end = '')
+            smu.check_test_message()
+            print(" Test Message OK")
 
-    print("Probing SMU Communication...", end = '')
-    smu.check_test_message()
-    print(" Test Message OK")
+            print(f"Applying {frequency} MHz @ Scale {scale}, {max_temp}°C")
 
-    print(f"Applying {frequency} MHz @ Scale {scale}, {max_temp}°C")
+            smu.q3_0x8b_set_cpu_max_temperature(max_temp)
+            smu.q3_0x8c_set_gpu_max_temperature(max_temp)
 
-    smu.q3_0x8b_set_cpu_max_temperature(max_temp)
-    smu.q3_0x8c_set_gpu_max_temperature(max_temp)
+            smu.disable_extra_cpu_gpu_voltage(True)
 
-    smu.disable_extra_cpu_gpu_voltage(True)
-
-    smu.q3_0x50_scale_f_vid_curve(scale)
-    smu.q3_0x8f_set_max_cpu_boost_clk(frequency)
+            smu.q3_0x50_scale_f_vid_curve(scale)
+            smu.q3_0x8f_set_max_cpu_boost_clk(frequency)
+        finally:
+            smu.close()
 
 
 config_path = "/etc/bc250-smu-oc.conf"

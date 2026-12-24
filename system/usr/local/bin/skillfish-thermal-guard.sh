@@ -42,26 +42,45 @@ nostro=''
 
 freddi=0
 
+# Prints the CPU temperature, or NOTHING when it cannot be read. It used to print
+# 0, which the loop below took for a cold board and raised the clock.
 leggi_temperatura() {
-    t=0
     for h in /sys/class/hwmon/hwmon*; do
-        [ "$(cat "$h/name" 2>/dev/null)" = k10temp ] &&
-            t=$(awk '{printf "%d",$1/1000}' "$h/temp1_input" 2>/dev/null)
+        [ "$(cat "$h/name" 2>/dev/null)" = k10temp ] || continue
+        awk '$1 > 0 {printf "%d", $1 / 1000}' "$h/temp1_input" 2>/dev/null
+        return
     done
-    echo "${t:-0}"
 }
 
 frequenza_attuale() {
     awk -F= '/frequency/{print $2}' "$OC" 2>/dev/null | tr -d ' ' | head -1
 }
 
+# Applies a clock and records it, in this order. Returns 1 if the SMU refused.
+#
+# The configuration used to be rewritten first and the result ignored: when the
+# SMU said no, the file and our own state claimed a clock that was not there, and
+# the next step down started from the wrong number. Now the new value is tried
+# from a copy, and the real file changes only if it took.
 applica() {
-    # ⚠️ Il governor della GPU va fermato mentre si riprogramma la SMU, se no i
-    # due parlano insieme allo stesso chip e l'applicazione fallisce a meta'.
-    sed -i "s/^frequency = .*/frequency = $1/" "$OC"
-    systemctl stop cyan-skillfish-governor 2>/dev/null
-    python3 "$APPLY" --apply "$OC" >/dev/null 2>&1
-    systemctl start cyan-skillfish-governor 2>/dev/null
+    nuovo_oc="$OC.guard"
+    sed "s/^frequency[[:space:]]*=.*/frequency = $1/" "$OC" > "$nuovo_oc" || return 1
+    # The stock GPU governor has no lock on the SMU, so it is stopped meanwhile;
+    # ours has one (bc250_apply.py takes it too) and must keep running.
+    serie=0
+    if systemctl is-active -q cyan-skillfish-governor 2>/dev/null; then
+        serie=1
+        systemctl stop cyan-skillfish-governor 2>/dev/null
+    fi
+    python3 "$APPLY" --apply "$nuovo_oc" >/dev/null 2>&1
+    esito=$?
+    [ "$serie" = 1 ] && systemctl start cyan-skillfish-governor 2>/dev/null
+    if [ "$esito" -ne 0 ]; then
+        rm -f "$nuovo_oc"
+        echo "the SMU refused $1 MHz (exit $esito): nothing changed, trying again"
+        return 1
+    fi
+    mv -f "$nuovo_oc" "$OC"
     nostro=$1
     printf 'obiettivo=%s\nnostro=%s\n' "$obiettivo" "$nostro" > "$STATO"
 }
@@ -70,7 +89,7 @@ while true; do
     t=$(leggi_temperatura)
     cur=$(frequenza_attuale)
 
-    if [ -n "$cur" ]; then
+    if [ -n "$cur" ] && [ -n "$t" ]; then
         # Se il file non contiene il valore che avevamo scritto noi, vuol dire
         # che l'ha cambiato l'utente o il Tuner: quello diventa l'obiettivo, e
         # da li' in poi non si risale mai piu' in alto.
