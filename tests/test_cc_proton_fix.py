@@ -5,11 +5,13 @@ import io
 import os
 import pathlib
 import tarfile
+import time
 
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "apps" / "control-center" / "sfcc" / "protonfix.py"
+APP = ROOT / "apps" / "control-center"
+SOURCE = APP / "sfcc" / "protonfix.py"
 
 
 @pytest.fixture
@@ -92,3 +94,37 @@ def test_the_libraries_we_carry_are_complete():
             assert set(tar.getnames()) == {"64/d3d12core.dll", "32/d3d12core.dll", "source.txt"}
             assert tar.extractfile("source.txt").read().decode().split()[0] == path.name[:-len(".tar.xz")]
             assert tar.extractfile("64/d3d12core.dll").read(2) == b"MZ"
+
+
+@pytest.mark.parametrize("answer, expected", [
+    ({"ok": True, "nome": "GE-Proton11-19-SkillFish"}, "GE-Proton11-19-SkillFish"),
+    ({"ok": False, "errore": "no space left"}, "no space left"),
+])
+def test_the_button_runs_the_program_and_says_how_it_went(monkeypatch, answer, expected):
+    """On the board the first press closed the whole Control Center."""
+    pytest.importorskip("PyQt6")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.syspath_prepend(str(APP))
+    from PyQt6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
+    from sfcc.pagine import giochi
+    app = QApplication.instance() or QApplication([])
+    asked = []
+
+    def program(*args):
+        asked.append(args)
+        return {"correggibili": ["GE-Proton11-19-x86_64"]} if args == ("stato",) else answer
+
+    monkeypatch.setattr(giochi, "protonfix", program)
+    monkeypatch.setattr(giochi, "proton_installati", lambda: {"steam": ["GE-Proton11-19-x86_64"], "heroic": []})
+    page = QWidget()
+    page.b_correggi, page.e_proton = QPushButton(page), QLabel(page)
+    page._scelta, page._proton_elenca = lambda: "GE-Proton11-19", lambda: None
+    page._corretta = lambda r: giochi.Pagina._corretta(page, r)
+    giochi.Pagina._correggi(page)
+    assert not page.b_correggi.isEnabled()
+    end = time.monotonic() + 10
+    while not page.b_correggi.isEnabled() and time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.01)
+    assert asked == [("stato",), ("correggi", "GE-Proton11-19-x86_64")]
+    assert expected in page.e_proton.text()

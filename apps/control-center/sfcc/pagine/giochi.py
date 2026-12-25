@@ -458,7 +458,7 @@ class Pagina(PaginaBase):
             if r.get("ok"):
                 self._ffg_stato()
             else:
-                self.e_ffg.setText(L("Non riuscito: %s", "Failed: %s") % r.get("errore", "?"))
+                self.e_ffg.setText(L("Non riuscito: %s", "Failed: %s") % (r.get("errore") or r.get("err") or "?"))
         self._ffg_lavora(L("Scarico FreeFG e controllo lo sha256…", "Downloading FreeFG and checking its sha256…"),
                          lambda: freefg("scarica", timeout=600), poi)
 
@@ -469,7 +469,7 @@ class Pagina(PaginaBase):
     def _ffg_elenco_pronto(self, r):
         self.ffg_lista.clear()
         if not r.get("ok"):
-            self.e_ffg.setText(L("Non riuscito: %s", "Failed: %s") % r.get("errore", "?"))
+            self.e_ffg.setText(L("Non riuscito: %s", "Failed: %s") % (r.get("errore") or r.get("err") or "?"))
             return
         colore = __import__("PyQt6.QtGui", fromlist=["QColor"]).QColor
         giochi = r.get("giochi") or []
@@ -813,12 +813,12 @@ class Pagina(PaginaBase):
                                                  "this version does not need it, or its corrected copy is already there")}
             return protonfix("correggi", c)
 
-        in_sfondo(self, lavoro, self._corretta)
+        in_sfondo(lavoro, self._corretta, self)
 
     def _corretta(self, r):
         self.b_correggi.setEnabled(True)
         self.e_proton.setText(L("%s è pronta: l'originale resta com'era.", "%s is ready: the original stays as it was.") % r["nome"]
-                              if r.get("ok") else L("Non riuscito: %s", "Failed: %s") % r.get("errore", "?"))
+                              if r.get("ok") else L("Non riuscito: %s", "Failed: %s") % (r.get("errore") or r.get("err") or "?"))
         self._proton_elenca()
 
     def _rimuovi(self):
