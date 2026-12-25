@@ -260,6 +260,28 @@ def test_a_clock_given_up_for_volts_is_tried_again_when_the_load_is_lighter(rig)
     assert r.g.applicata == 2100
 
 
+def test_a_curve_over_the_voltage_limit_loses_the_clock_not_the_volts():
+    # 1110 mV at 2100 MHz hung bc250-dev on the second climb, twice out of two
+    gov = load("skillfish-vf-governor")
+    base = shipped_values()["curva"][:-1]
+    assert gov.MV_MASSIMI <= 1075
+    for top, best in (([2100, 1050], 2100), ([2100, 1075], 2100), ([2100, 1100], 2075)):
+        c, _ = gov.prepara({"curva": base + [top], "freq_max": 2100})
+        gov.stringi_limiti(c)
+        assert c["freq_max"] == best, top
+        assert gov.mv_per(c["curva"], best) < 1076
+    # an old curve up to 2200: 2100 is the last clock that fits
+    c, _ = gov.prepara({"curva": base + [[2100, 1075], [2200, 1125]], "freq_max": 2200})
+    assert any("hangs the board" in n for n in gov.stringi_limiti(c)) and c["freq_max"] == 2100
+
+
+def test_no_volt_over_the_limit_reaches_the_firmware():
+    gov = load("skillfish-vf-governor")
+    for mv in (1076, 1110, 1129, 1300):
+        assert 1550 - gov.vid_da_mv(mv) * 6.25 <= 1075
+    assert gov.mv_bersaglio([[350, 700], [2100, 1075]], 2100, True, 10) == (1075, 0)
+
+
 def test_no_climb_when_the_rail_does_not_come_up(rig):
     r = rig()
     r.ticks(2, load=0)

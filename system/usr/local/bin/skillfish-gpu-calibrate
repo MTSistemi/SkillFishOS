@@ -53,8 +53,9 @@ PARTENZA = os.path.join(STATO, "gpu-curva-prima-della-taratura.toml")
 ESITO = os.path.join(STATO, "gpu-calibrazione.json")
 VERIFICA = "/usr/local/bin/skillfish-gpu-verify"
 
-# Il SMU non accetta oltre questo: sta scritto in OD_RANGE del driver.
-MV_MAX = 1129
+# Not the driver's limit (OD_RANGE says 1129): 1110 mV at 2100 MHz hangs the
+# board, see MV_MASSIMI in skillfish-vf-governor.
+MV_MAX = 1075
 MV_MIN = 700
 F_TOP = 2200
 
@@ -180,7 +181,7 @@ def taratura(rapida=False):
         return 2
 
     partenza = leggi_curva()
-    mv_partenza = max(v for _, v in partenza) if partenza else 1000
+    mv_partenza = min(max(v for _, v in partenza), MV_MAX) if partenza else 1000
     segna(partenza)
 
     ondate, carico = (2, 40) if rapida else (3, 60)

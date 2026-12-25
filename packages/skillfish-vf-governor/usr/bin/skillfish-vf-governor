@@ -116,21 +116,27 @@ MSG_UNFORCE_FREQ = 0x3A
 MSG_FORCE_VID = 0x3B
 MSG_UNFORCE_VID = 0x3C
 
-# ⚠️ THE HARD VOLTAGE CEILING. amdgpu declares OD_RANGE VDDC 700-1129 mV for this
-# ASIC, and 1129 is where we stop -- full stop, whatever a config file says.
+# ⚠️ THE HARD VOLTAGE CEILING, and it is ours, not the driver's. amdgpu declares
+# OD_RANGE VDDC 700-1129 mV for this ASIC, and up to 26.12.6 we stopped there.
 #
-# This is not belt and braces. We drive the rail with a raw ForceGfxVid through
-# debugfs, which does NOT go through the driver's range check: a curve asking for
-# 1170 mV would simply be obeyed, and a VID of 0 means 1550 mV. The only thing
-# between a typo in a JSON file and a rail well over what the chip is rated for is
-# this constant, enforced in mv_per (the curve) and again in vid_da_mv (the one
-# funnel every volt passes through on its way to the firmware).
+# On 25/12/2026 bc250-dev was taken from idle to 2100 MHz over and over with the
+# same job, the CPU at 3500, droop off, and only the rail changed. At 1060 mV:
+# 84 climbs in a row, and about 150 more in the hour before, no trouble. At 1110:
+# hung on the SECOND climb, twice out of two, at 46-48 C and under 100 W. The
+# hangs of 13/12 (1110 and 1112 mV) and 24/12 (1129) look the same: the LEDs stay
+# on, the kernel says nothing, only a power cycle brings the board back.
 #
-# It is also why a frequency ladder above 2200 MHz is not a matter of adding
-# volts: at 2200 the measured floor is already 1075 and the rail droops 29-44 mV
-# under load, so what is left under 1129 is thin -- and above 2200 the measured
-# curve found no voltage that held at all.
-MV_MASSIMI = 1129
+# So we stop at 1075, below everything that has hung and above what the shipped
+# curve asks (1050, plus 10 of margin). Other BC-250 governors stop lower still.
+# A clock whose curve wants more than this is not run with fewer volts: it is
+# not run at all, see tetto_di_tensione().
+#
+# We drive the rail with a raw ForceGfxVid through debugfs, which does NOT go
+# through the driver's range check: a curve asking for 1170 mV would simply be
+# obeyed, and a VID of 0 means 1550 mV. The only thing between a typo in a JSON
+# file and the chip is this constant, enforced in mv_per (the curve) and again in
+# vid_da_mv (the one funnel every volt passes through on its way to the firmware).
+MV_MASSIMI = 1075
 
 # ⚠️ AND THE HARD FLOOR, same OD_RANGE, same reason. This became load-bearing on
 # 04/09/2026, when the idle point moved to 700: the curve now sits exactly ON the
@@ -288,6 +294,23 @@ def prepara(grezza):
     return c, note
 
 
+def tetto_di_tensione(curva):
+    """The highest clock whose curve voltage we are willing to give.
+
+    Holding a rung with less than its curve asks is an undervolt, and that hangs
+    the board too, so past MV_MASSIMI the clock goes down and not the volts.
+    """
+    if curva[-1][1] <= MV_MASSIMI:
+        return curva[-1][0]
+    for (f1, v1), (f2, v2) in zip(curva, curva[1:]):
+        if v2 > MV_MASSIMI:
+            if v1 >= MV_MASSIMI:
+                return f1
+            mhz = f1 + (f2 - f1) * (MV_MASSIMI - v1) / (v2 - v1)
+            return max(f1, int(mhz) // 25 * 25)
+    return curva[0][0]
+
+
 def stringi_limiti(c):
     """freq_min and freq_max inside the curve, in order. Returns the notes.
 
@@ -301,6 +324,12 @@ def stringi_limiti(c):
     if (fmin, fmax) != (int(c["freq_min"]), int(c["freq_max"])):
         note.append(f"freq_min/freq_max {c['freq_min']}/{c['freq_max']} are outside "
                     f"the curve or out of order: {fmin}/{fmax}")
+    alto = max(tetto_di_tensione(c["curva"]), fondo)
+    if fmax > alto:
+        note.append(f"the curve wants more than {MV_MASSIMI} mV at {fmax} MHz, which "
+                    f"hangs the board: ceiling at {alto} MHz")
+        fmax = alto
+        fmin = min(fmin, fmax)
     c["freq_min"], c["freq_max"] = fmin, fmax
     return note
 
@@ -915,11 +944,10 @@ def mv_bersaglio(curva, mhz, sale, margine):
     lands on the plain curve value -- which is safe, because a descent lowers the
     frequency first and the rail follows it down.
 
-    ⚠️ AND IT SHRINKS AT THE TOP, silently, because MV_MASSIMI is a limit of the
-    hardware and not a preference: at 2100 the shipped curve asks 1075 and the
-    margin fits, at 2200 it asks 1125 and only 4 mV of the 40 are left. That is
-    why the real margin comes back out of here and goes in the trail: a run where
-    the margin was truncated has not tested the margin.
+    ⚠️ AND IT SHRINKS AT THE TOP, silently, because MV_MASSIMI comes before it: at
+    2100 the shipped curve asks 1050 and the 10 mV fit, a curve that asks 1070
+    keeps 5 of them. That is why the real margin comes back out of here and goes
+    in the trail: a run where the margin was truncated has not tested the margin.
     """
     base = mv_per(curva, mhz)
     if not sale or margine <= 0:
@@ -2029,6 +2057,11 @@ class Governor:
             self.traccia.riga(f"ricarica rifiutata: pavimento {fmin} e tetto {fmax} "
                               f"devono stare fra {fondo} e {cima} MHz, in ordine")
             return
+        alto = max(tetto_di_tensione(self.c["curva"]), fondo)
+        if fmax > alto:
+            self.traccia.riga(f"ricarica: oltre {alto} MHz la curva chiede piu' di "
+                              f"{MV_MASSIMI} mV, il tetto resta li'")
+            fmin, fmax = min(fmin, alto), alto
         prima_min, prima_max = self.c["freq_min"], self.c["freq_max"]
         # A ceiling that heat had lowered stays where it is, capped by the new
         # freq_max; an unthrottled one follows freq_max, up or down.

@@ -38,16 +38,23 @@ directions, and so does the watchdog when it hands everything back.
 
 The voltage ceiling
 -------------------
-amdgpu declares OD_RANGE VDDC 700-1129 mV for this ASIC. We reach the rail with
-a raw ForceGfxVid through debugfs, which does not go through the driver's range
-check, so 1129 is enforced in the code instead -- in the curve and again in the
-one function every volt passes through. No configuration file can get past it.
+1075 mV. amdgpu declares OD_RANGE VDDC 700-1129 mV for this ASIC, but on our
+board a climb from idle to 2100 MHz at 1110 mV hangs it on the second go, twice
+out of two, while the same climb at 1060 mV went through more than 230 times
+(25/12/2026). Up to 26.12.6 the limit was 1129.
+
+We reach the rail with a raw ForceGfxVid through debugfs, which does not go
+through the driver's range check, so the limit is enforced in the code -- in the
+curve and again in the one function every volt passes through. No configuration
+file can get past it. A curve that asks for more at some clock is not cut: that
+clock is not used, and the ceiling stops at the last one that fits.
 
 Configuration
 -------------
 /etc/skillfish-vf-governor.json
 
-    curva        MHz -> mV, the measured floor plus margin. Clamped to 1129.
+    curva        MHz -> mV, the measured floor plus margin. Above 1075 the
+                 clock is not used.
     freq_max     the ceiling the governor starts from and returns to
     freq_min     the lowest clock asked for under load. A wish, not a guarantee:
                  above gradi_max (and at the breaking limits) the ceiling may go
@@ -114,11 +121,10 @@ the rail underneath a clock that is staying put is the one move that hangs this
 board, and it is the move the whole ordering rule exists to avoid. So the margin
 lives until the point changes again.
 
-⚠️ It shrinks at the top, because MV_MASSIMI is the hardware's limit and not a
-preference: at 2100 the shipped curve asks 1075 and all 40 mV fit; at 2200 it
-asks 1125 and only 4 mV are left. The trail prints the REAL margin after the
-clamp -- "(+4 mV)" -- because a run whose margin was truncated has not tested
-the margin.
+⚠️ It shrinks at the top, because the voltage ceiling comes first: at 2100 the
+shipped curve asks 1050 and the 10 mV fit; a curve that asks 1070 there keeps
+5. The trail prints the REAL margin after the clamp -- "(+5 mV)" -- because a run
+whose margin was truncated has not tested the margin.
 
 The trail on disk
 -----------------

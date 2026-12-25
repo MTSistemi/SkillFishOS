@@ -73,6 +73,10 @@ SNAP_MANUT = "/usr/local/bin/skillfish-btrfs-manutenzione"
 FAN_HELPER = "/usr/local/bin/skillfish-fan-helper"
 FAN_CONF = "/etc/skillfish/ventola.json"
 
+# What a curve FILE may hold: the driver's range. The governor does not use a
+# clock that wants more than 1075 mV, and the editor does not let one be drawn;
+# but a curve saved before 26.12.7 may go higher, and refusing it here would
+# refuse every other change made on the same page.
 MV_MIN, MV_MAX = 700, 1129
 MHZ_MIN, MHZ_MAX = 350, 2300
 
