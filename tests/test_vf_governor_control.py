@@ -200,6 +200,66 @@ def test_climb_under_droop_is_not_given_up(rig):
     assert r.g.applicata >= 1925
 
 
+def test_a_steady_load_does_not_pile_up_droop(rig):
+    # The two hangs of 13/12/2026: at a steady clock the loop kept adding and never
+    # applied, up to droop_max, and the next 25 MHz rung got all of it at once:
+    # 980 -> 1112 mV going from 1950 to 1975 MHz.
+    r = rig(droop_attivo=True, freq_max=1975)
+    r.g.tetto = 1950
+    r.chip.droop, r.chip.watts = 40, 170
+    r.ticks(50, load=100)
+    before = r.g.mv_applicata
+    r.g.tetto = 1975
+    r.ticks(1)
+    assert r.g.applicata == 1975
+    assert r.g.mv_applicata - before <= 40
+
+
+def short_board(rig, droop=45):
+    # bc250-dev as it was set on 24/12/2026: 1100 mV at 2100 leaves 29 for droop
+    curve = shipped_values()["curva"][:-1] + [[2100, 1100]]
+    r = rig(droop_attivo=True, curva=curve)
+    r.chip.droop, r.chip.watts = droop, 140
+    return r
+
+
+def test_droop_does_not_pile_up_behind_the_voltage_limit(rig):
+    r = short_board(rig)
+    r.chip.watts = 170                    # so the ceiling only moves when told
+    r.g.tetto = 1975
+    r.ticks(20, load=100)
+    settled = r.g.mv_applicata
+    r.g.tetto = 2100
+    r.ticks(100)
+    r.g.tetto = 1975
+    r.ticks(1)
+    assert r.g.applicata == 1975
+    assert r.g.mv_applicata <= settled + 15
+
+
+def test_a_clock_the_rail_cannot_feed_is_given_up(rig):
+    r = short_board(rig)
+    r.ticks(50, load=100)                 # 10 s
+    assert r.g.applicata < 2100
+    f = r.g.applicata
+    fed = r.chip.rail() - r.chip.droop
+    assert fed >= r.gov.mv_per(r.conf["curva"], f) - r.conf["droop_tolleranza"] - 1
+    # and it is not tried again at every tick
+    before = len([1 for m, p in r.chip.log if m == 0x39 and p == 2100])
+    r.ticks(100)
+    assert len([1 for m, p in r.chip.log if m == 0x39 and p == 2100]) == before
+    assert r.chip.short == []
+
+
+def test_a_clock_given_up_for_volts_is_tried_again_when_the_load_is_lighter(rig):
+    r = short_board(rig)
+    r.ticks(50, load=100)
+    assert r.g.applicata < 2100
+    r.chip.droop = 10
+    r.ticks(500)                          # 100 s
+    assert r.g.applicata == 2100
+
+
 def test_no_climb_when_the_rail_does_not_come_up(rig):
     r = rig()
     r.ticks(2, load=0)

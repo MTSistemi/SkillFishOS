@@ -549,6 +549,11 @@ DROOP_AMMESSO = 60
 # the board meanwhile, and the clock must not go up on a rail that is gone.
 STALLO_MASSIMO = 0.1
 
+# With droop_attivo: ticks in a row with every volt given and the rail still under
+# the curve before the clock gives way, and how long before it is tried again.
+CORTA_MASSIMO = 5
+CORTA_ATTESA = 60.0
+
 # Nobody has a reason to hold the SMU for longer than this. Past it we stop
 # waiting for whoever has it, but only to go DOWN: see Governor.applica.
 OCCUPATA_MASSIMO = 3.0
@@ -1149,6 +1154,9 @@ class Governor:
         self.tetto = c["freq_max"]
         self.freq = c["freq_min"]
         self.droop = 0          # mV di compensazione, misurati sul rail vivo
+        self.corta_da = 0       # ticks in a row short of volts with none left
+        self.tetto_linea = 0    # the highest clock the rail could feed...
+        self.linea_fino = 0.0   # ...and until when we believe it
         self.riagganci = 0      # quante volte abbiamo dovuto rimandare il comando
         self.crollato_da = 0    # giri consecutivi con il clock a terra
         # The clock we have commanded and that took. None only until the first one:
@@ -1714,6 +1722,9 @@ class Governor:
             self.tetto = max(self.fondo_curva(), min(c["freq_max"], self.tetto))
             return motivo
         self.temperatura_persa = None
+        massimo = c["freq_max"]
+        if ora < self.linea_fino:
+            massimo = min(massimo, self.tetto_linea)
         if t >= c["gradi_rottura"] or w >= c["watt_rottura"]:
             self.tetto -= c["passo_tetto_urgente"]
             self.ultima_discesa = ora
@@ -1727,13 +1738,13 @@ class Governor:
                              self.tetto - c["passo_tetto_giu"])
             self.ultima_discesa = ora
             motivo = f"watt {w}"
-        elif (self.tetto < c["freq_max"]
+        elif (self.tetto < massimo
               and ora - self.ultima_discesa >= c["attesa_rientro"]):
             medi = sum(x for _, x in self.storia_watt) / len(self.storia_watt)
             if t <= c["gradi_ok"] and medi <= c["watt_ok"]:
                 self.tetto += c["passo_tetto_su"]
                 motivo = f"rientro {medi:.0f}W"
-        self.tetto = max(self.fondo_curva(), min(c["freq_max"], self.tetto))
+        self.tetto = max(self.fondo_curva(), min(massimo, self.tetto))
         return motivo
 
     def giro(self):
@@ -1893,15 +1904,42 @@ class Governor:
                 self.applicata >= c.get("droop_da", 1600):
             vero = millivolt()
             pavimento = mv_per(c["curva"], self.applicata)
+            corta = vero is not None and vero < pavimento - c.get("droop_tolleranza", 10)
+            chiesti = self._linea(self.applicata, False)[0]
+            esaurita = (chiesti >= MV_MASSIMI
+                        or self.droop >= c.get("droop_max", 120))
             if vero is not None:
-                if vero < pavimento - c.get("droop_tolleranza", 10):
+                if corta:
                     # sotto il pavimento: si sale SUBITO, un errore di calcolo
                     # costa la scheda, qualche grado no
-                    self.droop = min(c.get("droop_max", 120),
-                                     self.droop + c.get("droop_su", 15))
+                    #
+                    # ⚠️ BUT ONLY ON TOP OF WHAT THE RAIL WAS REALLY GIVEN. Until
+                    # 26.12.5 this kept adding at a steady clock and applied nothing
+                    # until the next change, which then got droop_max all at once.
+                    # Both hangs of 13/12/2026 are that jump: 1850 -> 2000 MHz with
+                    # 925 -> 1110 mV, and 1950 -> 1975 with 980 -> 1112. The same
+                    # pile grew behind MV_MASSIMI, to land on the rung below.
+                    if (not esaurita and self.mv_applicata is not None
+                            and chiesti < self.mv_applicata + 7):
+                        self.droop = min(c.get("droop_max", 120),
+                                         self.droop + c.get("droop_su", 15))
                 elif vero > pavimento + c.get("droop_tolleranza", 10) * 3:
                     # abbondantemente sopra: si molla piano, per non oscillare
                     self.droop = max(0, self.droop - c.get("droop_giu", 5))
+            # No more volts to give and the rail is still short: this clock cannot
+            # be fed on this board, under this load. The other way out is down.
+            self.corta_da = self.corta_da + 1 if corta and esaurita else 0
+            if self.corta_da >= CORTA_MASSIMO and not self.muti:
+                self.corta_da = 0
+                self.tetto_linea = max(self.fondo_curva(), self.applicata - 25)
+                self.linea_fino = ora + CORTA_ATTESA
+                self.tetto = min(self.tetto, self.tetto_linea)
+                self.freq = min(self.freq, self.tetto)
+                self.traccia.riga(f"tensione al massimo ({chiesti} mV) e la linea ne "
+                                  f"segna {vero}: tetto {self.tetto} per "
+                                  f"{CORTA_ATTESA:.0f} s")
+        else:
+            self.corta_da = 0
 
         if self.muti and self.applicata is not None:
             # one reading of 0 W is not yet a verdict, but it is no time to climb
