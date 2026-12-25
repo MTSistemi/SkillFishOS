@@ -1279,5 +1279,11 @@
  "🎰 Find my max": "🎰 Найти мой максимум",
  "🎰 My silicon": "🎰 Мой кремний",
  "📂 Open": "📂 Открыть",
- "📊 ANALYSIS  ·  ": "📊 АНАЛИЗ  ·"
+ "📊 ANALYSIS  ·  ": "📊 АНАЛИЗ  ·",
+ "Fix Direct3D 12": "Исправить Direct3D 12",
+ "Direct3D 12 fixed by SkillFishOS": "Direct3D 12 исправлен SkillFishOS",
+ "Pick an installed version first.": "Сначала выберите установленную версию.",
+ "Making the corrected copy…": "Готовлю исправленную копию…",
+ "this version does not need it, or its corrected copy is already there": "этой версии это не нужно, или исправленная копия уже есть",
+ "%s is ready: the original stays as it was.": "%s готова: оригинал остаётся как был."
 }

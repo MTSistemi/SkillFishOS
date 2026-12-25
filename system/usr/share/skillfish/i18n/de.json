@@ -1279,5 +1279,11 @@
  "🎰 Find my max": "🎰 Finde mein Maximum",
  "🎰 My silicon": "🎰 Mein Silizium",
  "📂 Open": "📂 Öffnen",
- "📊 ANALYSIS  ·  ": "📊 AUSWERTUNG  ·  "
+ "📊 ANALYSIS  ·  ": "📊 AUSWERTUNG  ·  ",
+ "Fix Direct3D 12": "Direct3D 12 korrigieren",
+ "Direct3D 12 fixed by SkillFishOS": "Direct3D 12 von SkillFishOS korrigiert",
+ "Pick an installed version first.": "Wähle zuerst eine installierte Version.",
+ "Making the corrected copy…": "Die korrigierte Kopie wird erstellt…",
+ "this version does not need it, or its corrected copy is already there": "diese Version braucht es nicht, oder die korrigierte Kopie ist schon da",
+ "%s is ready: the original stays as it was.": "%s ist bereit: Das Original bleibt, wie es war."
 }
