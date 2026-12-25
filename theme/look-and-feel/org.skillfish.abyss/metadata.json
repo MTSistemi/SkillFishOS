@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Id": "org.skillfish.abyss",
+        "Name": "SkillFish Abyss",
+        "Description": "Dark and simple: only the system and the SkillFishOS apps have their own icons",
+        "Description[it]": "Scuro e semplice: solo il sistema e le app SkillFishOS hanno icone proprie",
+        "Authors": [{"Name": "SkillFishOS"}],
+        "License": "GPL-3.0",
+        "Version": "1.0",
+        "Website": "https://github.com/MTSistemi/SkillFishOS"
+    },
+    "KPackageStructure": "Plasma/LookAndFeel"
+}

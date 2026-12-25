@@ -1618,6 +1618,14 @@ putdir $P theme/plasma-theme/SkillFishSteampunk       usr/share/plasma/desktopth
 putdir $P theme/look-and-feel/org.skillfish.steampunk usr/share/plasma/look-and-feel/org.skillfish.steampunk
 putdir $P theme/Kvantum/SkillFishSteampunk            usr/share/Kvantum/SkillFishSteampunk
 put $P 0644 theme/color-scheme/SkillFishSteampunk.colors usr/share/color-schemes/SkillFishSteampunk.colors
+# SkillFish Abyss: the dark theme, chosen by the user in System Settings. It is
+# next to the brass one, which stays the default. The icons are drawn by
+# theme/abyss/make-icons.py, which is not shipped.
+putdir $P theme/icons/SkillFishAbyss                  usr/share/icons/SkillFishAbyss
+putdir $P theme/look-and-feel/org.skillfish.abyss     usr/share/plasma/look-and-feel/org.skillfish.abyss
+putdir $P theme/wallpapers-abyss/SkillFishAbyss       usr/share/wallpapers/SkillFishAbyss
+put $P 0644 theme/color-scheme/SkillFishAbyss.colors  usr/share/color-schemes/SkillFishAbyss.colors
+put $P 0644 system/etc/xdg/plasma-workspace/env/skillfish-qt-style.sh etc/xdg/plasma-workspace/env/skillfish-qt-style.sh
 # Lo sfondo come vero PACCHETTO wallpaper, non come PNG sciolto.
 # Plasma, nella chiave Image= del look-and-feel, si aspetta una cartella con
 # metadata.json e contents/images/: davanti a un file singolo non lo risolve e
@@ -2424,6 +2432,10 @@ check skillfish-theme_${VER}_all.deb         ./usr/share/sddm/themes/skillfish-b
 # "Wydajnosc" con la n accentata. Senza questo controllo tornerebbero a perdersi.
 check skillfish-tuner_${VER}_all.deb         ./usr/share/skillfish/tuner-presets.json "Wydajność"
 check skillfish-theme_${VER}_all.deb         ./usr/share/icons/SkillFishSteampunk/index.theme        SkillFish
+check skillfish-theme_${VER}_all.deb ./usr/share/icons/SkillFishAbyss/index.theme "Inherits=breeze-dark,hicolor"
+check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.abyss/contents/defaults ColorScheme=SkillFishAbyss
+check skillfish-theme_${VER}_all.deb ./usr/share/wallpapers/SkillFishAbyss/metadata.json SkillFishAbyss
+check skillfish-theme_${VER}_all.deb ./etc/xdg/plasma-workspace/env/skillfish-qt-style.sh QT_STYLE_OVERRIDE
 # guard: the icon must paint with its OWN gradient — a dangling cross-icon ref
 # renders as an empty frame on qt6-svg >= 6.10.2-9 (see fix-icon-gradient-refs.py)
 check skillfish-theme_${VER}_all.deb ./usr/share/icons/SkillFishSteampunk/scalable/actions/document-open.svg document_open_copper
