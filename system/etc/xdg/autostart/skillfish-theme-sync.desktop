@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=SkillFishOS theme
+Name[it]=Tema SkillFishOS
+Comment=Take wallpaper, HUD and GTK colours along when the theme was changed
+Comment[it]=Porta dietro sfondo, HUD e colori GTK quando il tema è cambiato
+Exec=/usr/local/bin/skillfish-theme --sync
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+NoDisplay=true

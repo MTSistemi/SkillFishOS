@@ -145,6 +145,7 @@ EXECUTABLES = {
     "/usr/local/bin/skillfish-snapshots-read": ("manual", "reads a snapshot for the GUI"),
     # --- skillfish-theme ------------------------------------------------------
     "/usr/local/bin/skillfish-first-login-wallpaper": ("manual", "first login of a user"),
+    "/usr/local/bin/skillfish-theme": ("manual", "changes the theme of the desktop session"),
     "/usr/local/bin/skillfish-menu-icon-fix": ("manual", "rebuilds the KDE menu cache for a user"),
     # --- skillfish-tuner ------------------------------------------------------
     "/usr/local/bin/skillfish-cu": ("run", "skillfish-cu get", {"out": r"active_cu", "kinds": BC}),

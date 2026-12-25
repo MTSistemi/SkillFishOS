@@ -1,4 +1,6 @@
 """SkillFish Abyss: complete where it must be, and nothing more than that."""
+import importlib.machinery
+import importlib.util
 import os
 import pathlib
 import re
@@ -64,3 +66,62 @@ def test_the_style_follows_the_theme(tmp_path, user, defaults, expected):
     out = subprocess.run(["sh", "-c", f'. "{ENV}"; printf %s "$QT_STYLE_OVERRIDE"'],
                          env=env, capture_output=True, text=True, check=True).stdout
     assert out == expected
+
+
+def command():
+    loader = importlib.machinery.SourceFileLoader("sf_theme", str(ROOT / "system/usr/local/bin/skillfish-theme"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("sf_theme", loader))
+    loader.exec_module(module)
+    return module
+
+
+def test_there_and_back_gives_the_same_files():
+    theme = command()
+    skel = ROOT / "system" / "etc" / "skel" / ".config"
+    for name, pairs in (("gtk-3.0/gtk.css", theme.GTK), ("gtk-4.0/gtk.css", theme.GTK)):
+        brass = (skel / name).read_text(encoding="utf-8")
+        abyss = theme.recolour(brass, pairs, "abyss")
+        assert not re.search("d8a849|216,168,73|1a130a", abyss, re.I)
+        assert theme.recolour(abyss, pairs, "steampunk") == brass
+        assert theme.recolour(abyss, pairs, "abyss") == abyss
+
+
+def test_only_our_colours_and_pictures_change(tmp_path, monkeypatch):
+    theme = command()
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    ran = []
+    monkeypatch.setattr(theme, "run", lambda *c: ran.append(c) or 0)
+    (tmp_path / "conky").mkdir()
+    (tmp_path / "conky" / "skillfish.conf").write_text("default_color = 'D8A849', color3 = 'FF00AA'")
+    (tmp_path / "plasma-org.kde.plasma.desktop-appletsrc").write_text("Image=file:///home/me/cat.jpg\n")
+    (tmp_path / "kscreenlockerrc").write_text("Image=/usr/share/wallpapers/SkillFishOS/contents/images/3840x2160.png\n")
+    theme.take_along("abyss")
+    assert (tmp_path / "conky" / "skillfish.conf").read_text() == "default_color = '2fb8a6', color3 = 'FF00AA'"
+    assert not [c for c in ran if c[0] == "plasma-apply-wallpaperimage"]
+    assert [c for c in ran if "kscreenlockerrc" in c and c[-1].endswith("SkillFishAbyss/contents/images/3840x2160.jpg")]
+
+
+def test_a_change_made_in_system_settings_is_finished_once(tmp_path, monkeypatch):
+    theme = command()
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    done = []
+    monkeypatch.setattr(theme, "take_along", done.append)
+    (tmp_path / "kdeglobals").write_text("[KDE]\nLookAndFeelPackage=org.skillfish.steampunk\n")
+    theme.sync()
+    assert done == []                       # brass is where every home starts
+    (tmp_path / "kdeglobals").write_text("[KDE]\nLookAndFeelPackage=org.kde.breeze.desktop\n")
+    theme.sync()
+    assert done == []                       # not ours, not our business
+    (tmp_path / "kdeglobals").write_text("[KDE]\nLookAndFeelPackage=org.skillfish.abyss\n")
+    theme.sync()
+    assert done == ["abyss"]
+    (tmp_path / "skillfish-theme-applied").write_text("abyss\n")
+    theme.sync()
+    assert done == ["abyss"]
+
+
+def test_the_pictures_named_are_there():
+    theme = command()
+    for data in theme.THEMES.values():
+        found = [p for p in ROOT.rglob(f"{data['wallpaper']}/contents/images/{data['picture']}") if ".git" not in p.parts]
+        assert found, data["wallpaper"]
