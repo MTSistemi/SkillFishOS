@@ -8,6 +8,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import pathlib
 import sys
 import types
 
@@ -860,3 +861,14 @@ def test_watchdog_and_governor_never_mix_their_messages(rig, monkeypatch, moment
     r.ticks(5)
     assert r.chip.short == []
     assert r.g.applicata == 2100
+
+
+def test_an_upgrade_starts_the_governor_whatever_came_before():
+    # three starts in five minutes and systemd refuses the fourth: an upgrade
+    # right after a few changes of settings left the board parked at 350 MHz
+    postinst = (pathlib.Path(__file__).resolve().parents[1]
+                / "packages/skillfish-vf-governor/DEBIAN/postinst").read_text(encoding="utf-8")
+    lines = [r.strip() for r in postinst.splitlines()]
+    clear = next(i for i, r in enumerate(lines) if r.startswith("systemctl reset-failed") and "skillfish-vf-governor" in r)
+    start = next(i for i, r in enumerate(lines) if r.startswith("systemctl start skillfish-vf-governor"))
+    assert clear < start
