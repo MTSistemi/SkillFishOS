@@ -105,7 +105,7 @@ def test_the_button_runs_the_program_and_says_how_it_went(monkeypatch, answer, e
     pytest.importorskip("PyQt6")
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.syspath_prepend(str(APP))
-    from PyQt6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
+    from PyQt6.QtWidgets import QApplication, QLabel, QListWidget, QListWidgetItem, QPushButton, QWidget
     from sfcc.pagine import giochi
     app = QApplication.instance() or QApplication([])
     asked = []
@@ -118,6 +118,11 @@ def test_the_button_runs_the_program_and_says_how_it_went(monkeypatch, answer, e
     monkeypatch.setattr(giochi, "proton_installati", lambda: {"steam": ["GE-Proton11-19-x86_64"], "heroic": []})
     page = QWidget()
     page.b_correggi, page.e_proton = QPushButton(page), QLabel(page)
+    page.lista = QListWidget(page)
+    for name in ("GE-Proton11-19", "GE-Proton11-19-SkillFish"):
+        row = QListWidgetItem(name, page.lista)
+        row.setData(32, name)
+    page.lista.setCurrentRow(0)
     page._scelta, page._proton_elenca = lambda: "GE-Proton11-19", lambda: None
     page._corretta = lambda r: giochi.Pagina._corretta(page, r)
     giochi.Pagina._correggi(page)
@@ -128,3 +133,4 @@ def test_the_button_runs_the_program_and_says_how_it_went(monkeypatch, answer, e
         time.sleep(0.01)
     assert asked == [("stato",), ("correggi", "GE-Proton11-19-x86_64")]
     assert expected in page.e_proton.text()
+    assert page.lista.currentRow() == (1 if answer["ok"] else 0)

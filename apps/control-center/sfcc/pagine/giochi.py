@@ -820,6 +820,10 @@ class Pagina(PaginaBase):
         self.e_proton.setText(L("%s è pronta: l'originale resta com'era.", "%s is ready: the original stays as it was.") % r["nome"]
                               if r.get("ok") else L("Non riuscito: %s", "Failed: %s") % (r.get("errore") or r.get("err") or "?"))
         self._proton_elenca()
+        # the copy is at the bottom of a long list: bring it up, ready for "Default in …"
+        for i in range(self.lista.count()):
+            if r.get("ok") and self.lista.item(i).data(32) == r["nome"]:
+                self.lista.setCurrentRow(i)
 
     def _rimuovi(self):
         n = self._scelta()
