@@ -64,6 +64,7 @@
  "Above this temperature the thermal guard slows the CPU by 100 MHz at a time, and raises it again when it cools.": "Powyżej tej temperatury straż termiczna zwalnia CPU po 100 MHz i podnosi go z powrotem, gdy ostygnie.",
  "Above, the ceiling drops 200 MHz in one go.": "Powyżej sufit spada o 200 MHz naraz.",
  "Above, the ceiling walks down 50 MHz at a time.": "Powyżej sufit schodzi po 50 MHz.",
+ "Direct3D 12 may glitch on the BC-250": "Direct3D 12 może powodować zakłócenia obrazu na BC-250",
  "absent": "brak",
  "ACCESS": "DOSTĘP",
  "Access": "Dostęp",

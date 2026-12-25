@@ -64,6 +64,7 @@
  "Above this temperature the thermal guard slows the CPU by 100 MHz at a time, and raises it again when it cools.": "Выше этой температуры тепловая защита снижает частоту CPU по 100 МГц и поднимает обратно, когда он остывает.",
  "Above, the ceiling drops 200 MHz in one go.": "Выше потолок падает сразу на 200 МГц.",
  "Above, the ceiling walks down 50 MHz at a time.": "Выше потолок спускается по 50 МГц.",
+ "Direct3D 12 may glitch on the BC-250": "Direct3D 12 может давать помехи на BC-250",
  "absent": "отсутствует",
  "ACCESS": "ДОСТУП",
  "Access": "Доступ",

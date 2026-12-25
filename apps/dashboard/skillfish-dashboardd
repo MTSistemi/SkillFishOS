@@ -1312,6 +1312,20 @@ def _cc_proton_nome_interno(dove, n):
     return n
 
 
+_BC250 = None
+
+
+def e_bc250():
+    """True on the board; asked once, a machine does not change under us."""
+    global _BC250
+    if _BC250 is None:
+        try:
+            _BC250 = subprocess.run(["/usr/local/bin/skillfish-is-bc250"], capture_output=True, timeout=5).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            _BC250 = False
+    return _BC250
+
+
 def cc_proton():
     import re as _re
     out = {}
@@ -1329,6 +1343,10 @@ def cc_proton():
         out["default_heroic"] = ""
     out["default_steam"] = ""
     out["nomi_interni"] = {d: _cc_proton_nome_interno("steam", d) for d in out.get("steam", [])}
+    # Same releases as d3d12_dubbia() in the Control Center's Games page: their
+    # vkd3d-proton can skip a barrier, seen on the BC-250 as blue static.
+    out["d3d12"] = [d for d in sorted(set(out["steam"] + out["heroic"]))
+                    if _re.fullmatch(r"GE-Proton11-1[3-9](-x86_64)?", d)] if e_bc250() else []
     try:
         with open(os.path.join(user_home(), ".var/app/com.valvesoftware.Steam/data/Steam/config/config.vdf"), encoding="utf-8", errors="replace") as f:
             m = _re.search(r'"CompatToolMapping"\s*\{(.*?)\n\t{4}\}', f.read(), _re.S)

@@ -26,7 +26,7 @@ from PyQt6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QListWidget,
                              QListWidgetItem, QMessageBox, QProgressBar)
 
 from .. import stile
-from ..comune import L, sh
+from ..comune import L, e_bc250, sh
 from ..demone import in_sfondo
 from ..finestra import PaginaBase
 from ..stile import Scheda, Stato, griglia_schede, intestazione
@@ -161,6 +161,17 @@ def cartella_di(n, cartelle):
     return None
 
 
+def d3d12_dubbia(n):
+    """True for the GE-Proton releases whose vkd3d-proton skips a barrier.
+
+    vkd3d-proton f7f9beb7 (11/11/2026) can miss the barrier after a buffer
+    ClearUAV. On the BC-250 it shows as blue static in Direct3D 12 (Time Spy).
+    It is in GE-Proton11-13 to 11-19; 11-12 is the last one before it. The next
+    releases are not listed until their vkd3d-proton has been looked at.
+    """
+    return bool(re.fullmatch(r"GE-Proton11-1[3-9](-x86_64)?", n))
+
+
 def proton_installati():
     out = {}
     for nome, cartella in (("steam", STEAM_TOOLS), ("heroic", HEROIC_TOOLS)):
@@ -273,6 +284,7 @@ class Pagina(PaginaBase):
         super().__init__(finestra)
         self.intervallo_ms = 5000
         self.versioni = []
+        self.bc250 = None      # asked once, when the Proton list is drawn
         self._scarica = None
 
     def costruisci(self):
@@ -688,6 +700,8 @@ class Pagina(PaginaBase):
         self._proton_elenca()
 
     def _proton_elenca(self):
+        if self.bc250 is None:
+            self.bc250 = e_bc250()
         inst = proton_installati()
         ds, dh = steam_default(), heroic_default()
         scelto = self.lista.currentItem().data(32) if self.lista.currentItem() else None
@@ -711,6 +725,8 @@ class Pagina(PaginaBase):
             if v:
                 testo += "   ·   %s   ·   %d MB" % (v["data"], v["mb"])
             testo += ("   ·   " + L("installata in ", "installed in ") + ", ".join(dove)) if dove else ("   ·   " + L("non installata", "not installed"))
+            if self.bc250 and d3d12_dubbia(n):
+                testo += "   ·   " + L("Direct3D 12 può dare disturbi sulla BC-250", "Direct3D 12 may glitch on the BC-250")
             it = QListWidgetItem(testo)
             it.setData(32, n)
             if dove:
