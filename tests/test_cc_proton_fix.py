@@ -33,7 +33,7 @@ def install(m, where, folder="GE-Proton11-19-x86_64"):
     for inside in m.DLL.values():
         (base / inside).parent.mkdir(parents=True)
         (base / inside).write_bytes(b"original")
-        os.chmod(base / inside, 0o555)
+        os.chmod(base / inside, 0o500)      # read-only, as GE-Proton ships it
     (base / "proton").write_text("#!/usr/bin/env python3\n")
     (base / "version").write_text("1797275376 GE-Proton11-19\n")
     (base / "compatibilitytool.vdf").write_text(
@@ -55,6 +55,7 @@ def test_the_copy_is_corrected_and_the_original_is_not_touched(fix):
     assert digest(base) == before
     assert digest(copy).keys() == before.keys()
     assert all((copy / f).read_bytes() == b"fixed" for f in fix.DLL.values())
+    assert all((copy / f).stat().st_mode == (base / f).stat().st_mode for f in fix.DLL.values())
     vdf = (copy / "compatibilitytool.vdf").read_text()
     assert vdf.count('"GE-Proton11-19-SkillFish"') == 2 and "x86_64" not in vdf
     assert (copy / "version").read_text() == "1797275376 GE-Proton11-19-SkillFish\n"

@@ -68,11 +68,11 @@ def status():
     return {"ok": True, "correggibili": sorted(can), "corrette": sorted(done)}
 
 
-def replace(path, data, mode):
+def replace(path, data):
     """New contents under the same name, without touching the linked original."""
     aside = path.with_name(path.name + ".new")
     aside.write_bytes(data)
-    os.chmod(aside, mode)
+    shutil.copymode(path, aside)
     os.replace(aside, path)
 
 
@@ -96,17 +96,17 @@ def make_copy(tools, folder):
             for member, inside in DLL.items():
                 if not (aside / inside).is_file():
                     raise FileNotFoundError(inside)
-                replace(aside / inside, tar.extractfile(member).read(), 0o555)
+                replace(aside / inside, tar.extractfile(member).read())
         # Steam knows a tool by the name in here, and two tools cannot share it
         vdf = aside / "compatibilitytool.vdf"
         text = vdf.read_text(encoding="utf-8")
         renamed = re.sub(r'"GE-Proton\d+-\d+(-x86_64)?"', '"%s"' % name, text)
         if renamed == text:
             raise ValueError("compatibilitytool.vdf")
-        replace(vdf, renamed.encode("utf-8"), 0o644)
+        replace(vdf, renamed.encode("utf-8"))
         version = aside / "version"
         stamp = version.read_text(encoding="utf-8").split()[0]
-        replace(version, ("%s %s\n" % (stamp, name)).encode("utf-8"), 0o644)
+        replace(version, ("%s %s\n" % (stamp, name)).encode("utf-8"))
         os.rename(aside, target)
     finally:
         shutil.rmtree(aside, ignore_errors=True)
