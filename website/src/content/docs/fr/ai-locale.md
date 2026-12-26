@@ -54,6 +54,8 @@ Le bureau occupe de la mémoire dont le modèle pourrait se servir. La section I
 
 À partir de là on pilote la machine depuis le Remote Manager d'un autre ordinateur, ou par ssh. Le modèle du moteur nu se choisit avant, dans la même carte.
 
+Bureau éteint, l'écran affiche les adresses de la machine, le nom du **modèle utilisé** en grand, les **tokens par seconde** (en ce moment et en moyenne) et la charge du GPU. Quand le modèle change, le nom change tout seul. Un modèle qui crée des images n'a pas de tokens, et cette partie reste vide.
+
 ## Plus d'une carte
 
 Plusieurs cartes BC-250 se partagent un modèle trop grand pour une seule. La carte **Cluster** énumère les cartes, la mémoire dont elles disposent ensemble et ce qu'elles consomment, et allume et éteint les nœuds. Un **27B de 22 Go** ne se charge même pas sur une seule carte ; sur deux, il tourne à **7,57 jetons par seconde**.

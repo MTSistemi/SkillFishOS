@@ -54,6 +54,8 @@ Der Schreibtisch belegt Speicher, den das Modell gebrauchen könnte. Im KI-Berei
 
 Von da an steuert man die Maschine über den Remote Manager von einem anderen Rechner aus oder über ssh. Das Modell für den nackten Motor wählt man vorher, in derselben Karte.
 
+Bei abgeschaltetem Schreibtisch zeigt der Bildschirm die Adressen des Rechners, groß den Namen des **verwendeten Modells**, die **Token pro Sekunde** (jetzt und im Mittel) und die Auslastung der GPU. Wechselt das Modell, wechselt der Name von selbst. Ein Modell, das Bilder erzeugt, hat keine Token, und dieser Teil bleibt leer.
+
 ## Mehr als eine Karte
 
 Mehrere BC-250 teilen sich ein Modell, das für eine allein zu groß ist. Die Karte **Cluster** führt die Karten auf, wie viel Speicher sie zusammen haben und wie viel sie gerade ziehen, und schaltet die Knoten ein und aus. Ein **27B mit 22 GB** lädt auf einer einzelnen Karte gar nicht erst; auf zweien läuft es mit **7,57 Token pro Sekunde**.

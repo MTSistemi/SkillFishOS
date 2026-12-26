@@ -399,6 +399,118 @@ export interface Post {
 
 export const news: Post[] = [
   {
+    // abyss-26-12-7-2026-12-26
+    data: '2026-12-26',
+    quando: {"it": "26 dicembre 2026", "en": "26 December 2026", "pl": "26 grudnia 2026", "uk": "26 грудня 2026", "ru": "26 декабря 2026", "es": "26 de diciembre de 2026", "pt": "26 de dezembro de 2026", "de": "26. Dezember 2026", "fr": "26 décembre 2026"},
+    etichetta: { it: "aggiornamento", en: "update", pl: "aktualizacja", uk: "оновлення", ru: "обновление", es: "actualización", pt: "atualização", de: "Aktualisierung", fr: "mise à jour" },
+    titolo: {
+      it: "SkillFish Abyss, un secondo tema scuro",
+      en: "SkillFish Abyss, a second theme in the dark",
+      pl: "SkillFish Abyss, drugi, ciemny motyw",
+      uk: "SkillFish Abyss, друга, темна тема",
+      ru: "SkillFish Abyss, вторая, тёмная тема",
+      es: "SkillFish Abyss, un segundo tema oscuro",
+      pt: "SkillFish Abyss, um segundo tema escuro",
+      de: "SkillFish Abyss, ein zweites, dunkles Design",
+      fr: "SkillFish Abyss, un second thème, sombre"
+    },
+    testo: {
+      it: "Accanto al tema di ottone arriva <strong>SkillFish Abyss</strong>: scuro, con la luce dell'acqua profonda e icone semplici per il sistema e per i nostri programmi. Si sceglie nelle Impostazioni di sistema, alla voce Tema globale, e si torna indietro allo stesso modo. Il tema di ottone resta quello predefinito. <a href=\"/gallery\">Guardatelo nella galleria</a>.",
+      en: "Next to the brass theme there is now <strong>SkillFish Abyss</strong>: dark, with the light of deep water and simple icons for the system and for our own programs. Choose it in System Settings, under Global Theme, and go back the same way. The brass theme stays the default. <a href=\"/en/gallery\">See it in the gallery</a>.",
+      pl: "Obok mosiężnego motywu pojawia się <strong>SkillFish Abyss</strong>: ciemny, ze światłem głębokiej wody i prostymi ikonami systemu oraz naszych programów. Wybiera się go w Ustawieniach systemowych, w sekcji Motyw globalny, i tak samo się wraca. Domyślny pozostaje motyw mosiężny. <a href=\"/pl/gallery\">Zobaczcie go w galerii</a>.",
+      uk: "Поруч із латунною темою з'явилася <strong>SkillFish Abyss</strong>: темна, зі світлом глибокої води та простими піктограмами для системи й наших програм. Її вибирають у Системних параметрах, у розділі «Глобальна тема», і так само повертаються назад. Типовою лишається латунна тема. <a href=\"/uk/gallery\">Подивіться її в галереї</a>.",
+      ru: "Рядом с латунной темой появилась <strong>SkillFish Abyss</strong>: тёмная, со светом глубокой воды и простыми значками для системы и наших программ. Её выбирают в Параметрах системы, в разделе «Глобальная тема», и так же возвращаются назад. По умолчанию остаётся латунная тема. <a href=\"/ru/gallery\">Посмотрите её в галерее</a>.",
+      es: "Junto al tema de latón llega <strong>SkillFish Abyss</strong>: oscuro, con la luz de las aguas profundas e iconos sencillos para el sistema y para nuestros programas. Se elige en Preferencias del sistema, en Tema global, y se vuelve atrás de la misma manera. El tema de latón sigue siendo el predeterminado. <a href=\"/es/gallery\">Miradlo en la galería</a>.",
+      pt: "Ao lado do tema de latão chega o <strong>SkillFish Abyss</strong>: escuro, com a luz das águas profundas e ícones simples para o sistema e para os nossos programas. Ele é escolhido nas Configurações do Sistema, em Tema global, e se volta atrás do mesmo jeito. O tema de latão continua sendo o padrão. <a href=\"/pt/gallery\">Vejam na galeria</a>.",
+      de: "Neben dem Messing-Design gibt es jetzt <strong>SkillFish Abyss</strong>: dunkel, mit dem Licht der Tiefsee und schlichten Symbolen für das System und unsere eigenen Programme. Ausgewählt wird es in den Systemeinstellungen unter Globales Design, zurück geht es auf demselben Weg. Standard bleibt das Messing-Design. <a href=\"/de/gallery\">In der Galerie ansehen</a>.",
+      fr: "À côté du thème en laiton arrive <strong>SkillFish Abyss</strong> : sombre, avec la lumière des eaux profondes et des icônes simples pour le système et pour nos programmes. On le choisit dans la Configuration du système, sous Thème global, et on revient en arrière de la même façon. Le thème en laiton reste celui par défaut. <a href=\"/fr/gallery\">À voir dans la galerie</a>."
+    },
+  },
+  {
+    // ai-mode-26-12-7-2026-12-26
+    data: '2026-12-26',
+    quando: {"it": "26 dicembre 2026", "en": "26 December 2026", "pl": "26 grudnia 2026", "uk": "26 грудня 2026", "ru": "26 декабря 2026", "es": "26 de diciembre de 2026", "pt": "26 de dezembro de 2026", "de": "26. Dezember 2026", "fr": "26 décembre 2026"},
+    etichetta: { it: "aggiornamento", en: "update", pl: "aktualizacja", uk: "оновлення", ru: "обновление", es: "actualización", pt: "atualização", de: "Aktualisierung", fr: "mise à jour" },
+    titolo: {
+      it: "La modalità AI mostra il modello e quanto è veloce",
+      en: "AI mode shows the model and how fast it is",
+      pl: "Tryb AI pokazuje model i jego szybkość",
+      uk: "Режим ШІ показує модель і її швидкість",
+      ru: "Режим ИИ показывает модель и её скорость",
+      es: "El modo IA muestra el modelo y su velocidad",
+      pt: "O modo IA mostra o modelo e a sua velocidade",
+      de: "Der KI-Modus zeigt das Modell und sein Tempo",
+      fr: "Le mode IA affiche le modèle et sa vitesse"
+    },
+    testo: {
+      it: "Quando la BC-250 lavora solo per l'intelligenza artificiale, lo schermo mostra in grande <strong>il modello in uso</strong>, i <strong>token al secondo</strong>, adesso e in media, e il carico della GPU. Se cambiate modello, il nome cambia da solo. Con Qwen3.8-2B la scheda scrive <strong>171 token al secondo</strong>.",
+      en: "When the BC-250 works for artificial intelligence alone, the screen shows <strong>the model in use</strong> in large letters, the <strong>tokens per second</strong>, now and on average, and the load of the GPU. Load another model and the name changes by itself. With Qwen3.8-2B the board writes <strong>171 tokens per second</strong>.",
+      pl: "Gdy BC-250 pracuje tylko dla sztucznej inteligencji, ekran pokazuje dużymi literami <strong>używany model</strong>, <strong>tokeny na sekundę</strong>, teraz i średnio, oraz obciążenie GPU. Po zmianie modelu nazwa zmienia się sama. Z Qwen3.8-2B płyta zapisuje <strong>171 tokenów na sekundę</strong>.",
+      uk: "Коли BC-250 працює лише для штучного інтелекту, екран великими літерами показує <strong>модель у роботі</strong>, <strong>токени за секунду</strong>, зараз і в середньому, та завантаження відеоядра. Якщо змінити модель, назва зміниться сама. З Qwen3.8-2B плата пише <strong>171 токен за секунду</strong>.",
+      ru: "Когда BC-250 работает только для искусственного интеллекта, экран крупно показывает <strong>используемую модель</strong>, <strong>токены в секунду</strong>, сейчас и в среднем, и загрузку видеоядра. Если сменить модель, название изменится само. С Qwen3.8-2B плата пишет <strong>171 токен в секунду</strong>.",
+      es: "Cuando la BC-250 trabaja solo para la inteligencia artificial, la pantalla muestra en grande <strong>el modelo en uso</strong>, los <strong>tokens por segundo</strong>, ahora y de media, y la carga de la GPU. Si cambiáis de modelo, el nombre cambia solo. Con Qwen3.8-2B la placa escribe <strong>171 tokens por segundo</strong>.",
+      pt: "Quando a BC-250 trabalha só para a inteligência artificial, a tela mostra em letras grandes <strong>o modelo em uso</strong>, os <strong>tokens por segundo</strong>, agora e em média, e a carga da GPU. Ao trocar de modelo, o nome muda sozinho. Com o Qwen3.8-2B a placa escreve <strong>171 tokens por segundo</strong>.",
+      de: "Wenn die BC-250 nur für künstliche Intelligenz arbeitet, zeigt der Bildschirm groß <strong>das verwendete Modell</strong>, die <strong>Token pro Sekunde</strong>, jetzt und im Mittel, und die Auslastung der GPU. Wechselt das Modell, wechselt der Name von selbst. Mit Qwen3.8-2B schreibt die Platine <strong>171 Token pro Sekunde</strong>.",
+      fr: "Quand la BC-250 ne travaille que pour l'intelligence artificielle, l'écran affiche en grand <strong>le modèle utilisé</strong>, les <strong>tokens par seconde</strong>, en ce moment et en moyenne, et la charge du GPU. Changez de modèle, et le nom change tout seul. Avec Qwen3.8-2B, la carte écrit <strong>171 tokens par seconde</strong>."
+    },
+  },
+  {
+    // ge-proton-26-12-7-2026-12-26
+    data: '2026-12-26',
+    quando: {"it": "26 dicembre 2026", "en": "26 December 2026", "pl": "26 grudnia 2026", "uk": "26 грудня 2026", "ru": "26 декабря 2026", "es": "26 de diciembre de 2026", "pt": "26 de dezembro de 2026", "de": "26. Dezember 2026", "fr": "26 décembre 2026"},
+    etichetta: { it: "aggiornamento", en: "update", pl: "aktualizacja", uk: "оновлення", ru: "обновление", es: "actualización", pt: "atualização", de: "Aktualisierung", fr: "mise à jour" },
+    titolo: {
+      it: "GE-Proton 11-19 a posto con i giochi Direct3D 12",
+      en: "GE-Proton 11-19, right for Direct3D 12 games",
+      pl: "GE-Proton 11-19 gotowy na gry Direct3D 12",
+      uk: "GE-Proton 11-19, готовий до ігор Direct3D 12",
+      ru: "GE-Proton 11-19, готовый к играм Direct3D 12",
+      es: "GE-Proton 11-19, a punto para los juegos Direct3D 12",
+      pt: "GE-Proton 11-19 pronto para os jogos Direct3D 12",
+      de: "GE-Proton 11-19, bereit für Direct3D-12-Spiele",
+      fr: "GE-Proton 11-19 au point pour les jeux Direct3D 12"
+    },
+    testo: {
+      it: "Sulla BC-250 le versioni di GE-Proton dalla 11-13 alla 11-19 possono dare disturbi grafici nei giochi Direct3D 12. La pagina Giochi adesso le segnala, e per la 11-19 il pulsante <strong>Correggi Direct3D 12</strong> crea una copia corretta accanto all'originale: la scegliete in Steam o in Heroic per i giochi che volete. C'è nel Control Center e nel Remote Manager.",
+      en: "On the BC-250, GE-Proton 11-13 to 11-19 can show glitches in Direct3D 12 games. The Games page now marks them, and for 11-19 the <strong>Fix Direct3D 12</strong> button makes a corrected copy next to the original: pick it in Steam or Heroic for the games you want. You find it in the Control Center and in the Remote Manager.",
+      pl: "Na BC-250 wersje GE-Proton od 11-13 do 11-19 mogą powodować zakłócenia obrazu w grach Direct3D 12. Strona Gry teraz je oznacza, a dla 11-19 przycisk <strong>Napraw Direct3D 12</strong> tworzy poprawioną kopię obok oryginału: wybiera się ją w Steam lub Heroic dla wybranych gier. Jest w Control Center i w Remote Managerze.",
+      uk: "На BC-250 версії GE-Proton від 11-13 до 11-19 можуть давати завади в іграх Direct3D 12. Сторінка «Ігри» тепер їх позначає, а для 11-19 кнопка <strong>«Виправити Direct3D 12»</strong> створює виправлену копію поруч з оригіналом: її вибирають у Steam або Heroic для потрібних ігор. Кнопка є в Control Center і в Remote Manager.",
+      ru: "На BC-250 версии GE-Proton от 11-13 до 11-19 могут давать помехи в играх Direct3D 12. Страница «Игры» теперь их отмечает, а для 11-19 кнопка <strong>«Исправить Direct3D 12»</strong> создаёт исправленную копию рядом с оригиналом: её выбирают в Steam или Heroic для нужных игр. Кнопка есть в Control Center и в Remote Manager.",
+      es: "En la BC-250, las versiones de GE-Proton de la 11-13 a la 11-19 pueden mostrar defectos en los juegos Direct3D 12. La página Juegos ahora las señala, y para la 11-19 el botón <strong>Corregir Direct3D 12</strong> crea una copia corregida junto al original: la elegís en Steam o Heroic para los juegos que queráis. Está en el Control Center y en el Remote Manager.",
+      pt: "Na BC-250, as versões do GE-Proton da 11-13 à 11-19 podem mostrar defeitos nos jogos Direct3D 12. A página Jogos agora as assinala, e para a 11-19 o botão <strong>Corrigir Direct3D 12</strong> cria uma cópia corrigida ao lado da original: escolham-na no Steam ou no Heroic para os jogos que quiserem. Está no Control Center e no Remote Manager.",
+      de: "Auf der BC-250 können GE-Proton 11-13 bis 11-19 in Direct3D-12-Spielen Bildfehler zeigen. Die Seite Spiele kennzeichnet sie jetzt, und für 11-19 legt die Taste <strong>Direct3D 12 korrigieren</strong> eine korrigierte Kopie neben dem Original an: In Steam oder Heroic wählt man sie für die gewünschten Spiele. Zu finden im Control Center und im Remote Manager.",
+      fr: "Sur la BC-250, les versions de GE-Proton de 11-13 à 11-19 peuvent afficher des défauts dans les jeux Direct3D 12. La page Jeux les signale désormais, et pour la 11-19 le bouton <strong>Corriger Direct3D 12</strong> crée une copie corrigée à côté de l'originale : choisissez-la dans Steam ou Heroic pour les jeux voulus. Il est dans le Control Center et dans le Remote Manager."
+    },
+  },
+  {
+    // kernel-7-4-2026-12-23
+    data: '2026-12-23',
+    quando: {"it": "23 dicembre 2026", "en": "23 December 2026", "pl": "23 grudnia 2026", "uk": "23 грудня 2026", "ru": "23 декабря 2026", "es": "23 de diciembre de 2026", "pt": "23 de dezembro de 2026", "de": "23. Dezember 2026", "fr": "23 décembre 2026"},
+    etichetta: { it: "aggiornamento", en: "update", pl: "aktualizacja", uk: "оновлення", ru: "обновление", es: "actualización", pt: "atualização", de: "Aktualisierung", fr: "mise à jour" },
+    titolo: {
+      it: "Kernel 7.4 e Mesa 26.3.3",
+      en: "Kernel 7.4 and Mesa 26.3.3",
+      pl: "Jądro 7.4 i Mesa 26.3.3",
+      uk: "Ядро 7.4 і Mesa 26.3.3",
+      ru: "Ядро 7.4 и Mesa 26.3.3",
+      es: "Núcleo 7.4 y Mesa 26.3.3",
+      pt: "Kernel 7.4 e Mesa 26.3.3",
+      de: "Kernel 7.4 und Mesa 26.3.3",
+      fr: "Noyau 7.4 et Mesa 26.3.3"
+    },
+    testo: {
+      it: "SkillFishOS passa al kernel <strong>7.4</strong> e a <strong>Mesa 26.3.3</strong>, sulla BC-250 e sui PC. Anche chi ha una scheda NVIDIA può aggiornare: il driver 550 di Debian si compila sul nuovo kernel. Aggiornate dall'Hub.",
+      en: "SkillFishOS moves to kernel <strong>7.4</strong> and <strong>Mesa 26.3.3</strong>, on the BC-250 and on PCs. With an NVIDIA card you can update too: Debian's 550 driver builds on the new kernel. Update from the Hub.",
+      pl: "SkillFishOS przechodzi na jądro <strong>7.4</strong> i <strong>Mesa 26.3.3</strong>, na BC-250 i na komputerach PC. Z kartą NVIDIA też można zaktualizować: sterownik 550 z Debiana kompiluje się na nowym jądrze. Zaktualizujcie system z Huba.",
+      uk: "SkillFishOS переходить на ядро <strong>7.4</strong> і <strong>Mesa 26.3.3</strong>, на BC-250 і на ПК. З картою NVIDIA теж можна оновитися: драйвер 550 з Debian збирається на новому ядрі. Оновіться через Hub.",
+      ru: "SkillFishOS переходит на ядро <strong>7.4</strong> и <strong>Mesa 26.3.3</strong>, на BC-250 и на ПК. С картой NVIDIA тоже можно обновиться: драйвер 550 из Debian собирается на новом ядре. Обновитесь через Hub.",
+      es: "SkillFishOS pasa al núcleo <strong>7.4</strong> y a <strong>Mesa 26.3.3</strong>, en la BC-250 y en los PC. Con una tarjeta NVIDIA también se puede actualizar: el controlador 550 de Debian compila en el nuevo núcleo. Actualizad desde el Hub.",
+      pt: "O SkillFishOS passa para o kernel <strong>7.4</strong> e o <strong>Mesa 26.3.3</strong>, na BC-250 e nos PCs. Com uma placa NVIDIA também dá para atualizar: o driver 550 do Debian compila no novo kernel. Atualizem pelo Hub.",
+      de: "SkillFishOS wechselt auf Kernel <strong>7.4</strong> und <strong>Mesa 26.3.3</strong>, auf der BC-250 und auf PCs. Auch mit einer NVIDIA-Karte kann man aktualisieren: Debians Treiber 550 lässt sich auf dem neuen Kernel bauen. Aktualisiert im Hub.",
+      fr: "SkillFishOS passe au noyau <strong>7.4</strong> et à <strong>Mesa 26.3.3</strong>, sur la BC-250 et sur les PC. Avec une carte NVIDIA, la mise à jour est possible aussi : le pilote 550 de Debian se compile sur le nouveau noyau. Mettez à jour depuis le Hub."
+    },
+  },
+  {
     // aggiornamento-26-12-1-2026-12-06
     data: '2026-12-06',
     quando: {"it": "6 dicembre 2026", "en": "6 December 2026", "pl": "6 grudnia 2026", "uk": "6 грудня 2026", "ru": "6 декабря 2026", "es": "6 de diciembre de 2026", "pt": "6 de dezembro de 2026", "de": "6. Dezember 2026", "fr": "6 décembre 2026"},

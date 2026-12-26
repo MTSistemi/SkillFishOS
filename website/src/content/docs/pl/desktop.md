@@ -36,6 +36,16 @@ Wygląd to zestrojona paleta mosiądzu i miedzi (kolor wiodący **`#d8a849`**, c
 
 > Domyślne motywy **Breeze** zostają zainstalowane jako nośna podstawa (w szczególności dostarczają okno wylogowania i wyłączania). Nie wolno ich usuwać.
 
+## Motyw SkillFish Abyss
+
+Od wersji 26.12.7 jest drugi motyw: **SkillFish Abyss**, ciemny, ze światłem głębokiej wody i prostymi ikonami systemu oraz naszych programów. Pozostałe programy zachowują swoje ikony.
+
+Aby go użyć: otwórz **Ustawienia systemowe**, potem **Motyw globalny**, wybierz **SkillFish Abyss** i naciśnij **Zastosuj**. Aby wrócić, wybierz **SkillFish Steampunk**, który pozostaje domyślny. Tapeta, ekran blokady i HUD podążają za wybranym motywem. Z terminala:
+
+```bash
+skillfish-theme abyss        # skillfish-theme steampunk
+```
+
 ## Systemowy HUD (Conky)
 
 W prawym górnym rogu jest **HUD** w mosiężnym stylu, zbudowany na **[Conky](https://github.com/brndnmtthws/conky)**, pokazujący w czasie rzeczywistym: słupki obciążenia rdzeni z MHz/°C/W, MHz, temperaturę i VRAM grafiki, pamięć, dysk, wentylator oraz **podłączone urządzenia Bluetooth** z poziomem baterii (pady, słuchawki…). Wartości pochodzą z osobnych pomocników, które czytają czujniki wprost ze sprzętu.

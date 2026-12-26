@@ -31,6 +31,8 @@ Medido em *Black Myth: Wukong*, mesma sessão, mesmos 84 °C nas duas passadas: 
 
 > O sysfs padrão do amdgpu (`power_dpm_force_performance_level`, `pp_dpm_sclk`) **não** controla a BC-250 — só o skillfish-vf-governor controla. A GPU só sobe até o teto com **saturação gráfica** de verdade.
 
+A tensão tem um limite: desde a 26.12.7 o governador não passa de **1075 mV**. A 1110 mV a nossa placa travava; a 1060 e a 1075 mV não. Se a sua curva pedir mais, a frequência para no último nó que cabe.
+
 ## Overclock e undervolt da CPU
 
 A CPU (**8 núcleos / 16 threads** Zen 2 “Oberon”, dois deles liberados pelo SkillFishOS via SMU — também antes de iniciar, com um programa EFI, numa única reinicialização) é tratada, para o overclock, por um serviço de uma passada só, o **`bc250-smu-oc.service`**, que aplica os valores de `/etc/bc250-smu-oc.conf` pelo projeto [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc). Depois de aplicar ele aparece como *inactive* — é normal (é de uma passada só).

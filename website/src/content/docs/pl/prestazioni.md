@@ -18,7 +18,7 @@ Dotyczą **wszystkich** poniższych testów, o ile nie napisano inaczej.
 | Płyta | **AMD BC-250** — APU Zen 2 „Oberon” + RDNA 2 „Cyan Skillfish” (`gfx1013`) |
 | Pamięć | **16 GB GDDR6** wspólne (UMA) |
 | Jednostki obliczeniowe | **40 / 40 aktywnych** (podniesione na żywo, zobacz [GPU](/pl/docs/gpu-overclock)) |
-| Jądro | **7.0.10-skillfishos** (linux-tkg) — wersja, przy której zebrano te liczby; 7.1.7 przemierzono z różnicą poniżej 2%; dziś wydajemy **7.2.4** |
+| Jądro | **7.0.10-skillfishos** (linux-tkg) — wersja, przy której zebrano te liczby; 7.1.7 przemierzono z różnicą poniżej 2%; dziś wydajemy **7.4.0** |
 | Sterownik | **Mesa 26.0.8** — RADV (Vulkan) / radeonsi (OpenGL), ACO; dziś wydajemy naszą własną kompilację w `skillfish-mesa-gfx1013` |
 | Zarządca grafiki | cyan-skillfish (system profili, wycofany we wrześniu 2026) — bezczynność **350 MHz / 700 mV**, obciążenie **2230 MHz / ~1000 mV** |
 | Profil OC | **Turbo/Crazy** (limit grafiki 2230 MHz, procesor 3,9–4,0 GHz) — profile wycofane; dziś grafika używa regulatora V/F z sufitem i profilami Cautious/Balanced/Performance, zobacz [GPU i podkręcanie](/pl/docs/gpu-overclock) |

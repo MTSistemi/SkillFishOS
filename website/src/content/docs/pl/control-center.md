@@ -54,7 +54,7 @@ Jeden wykres na wielkość, każdy z własną prawdziwą skalą: temperatury (CP
 - **Sterownik Vulkan**: nasza Mesa otwiera kolejki obliczeniowe, które fabryczny sterownik trzyma zamknięte na tym GPU: +4 % w Cyberpunk 2077, +12 % z FSR 4. Per launcher (Steam, Heroic) przez override flatpaka albo dla całego systemu. Wymaga jądra SkillFishOS: na innym jądrze te kolejki zawieszają GPU, a przełącznik systemowy odmawia tam startu. Karta pokazuje działające jądro.
 - **Planista**: scx_bpfland, ładowany tylko gdy działa gra (GameMode go podnosi i zdejmuje): +1,5-2 % w Cyberpunk i równiejsze klatki. Jeśli jądro wyrzuci go dwa razy, usługa zatrzymuje się do wyzerowania licznika: to wiersz „Wyrzucony przez jądro”.
 - **FSR 4**: przez OptiScaler na ścieżce DLSS gry. GE-Proton 11 sam pobiera OptiScaler, gdy znajdzie `PROTON_USE_OPTISCALER=1`, grę trzeba ustawić na DLSS, a biblioteka FSR 4 AMD (`amdxcffx64.dll`, ze sterownika Windows AMD) idzie obok gry. XeSS, tam gdzie gra ma go wbudowanego, kosztuje tyle co FSR 3 w 1080p.
-- **Proton**: wydania GE-Proton 11; Zainstaluj pobiera jedno (około 500 MB) do folderów Steam i Heroic, Domyślny je wybiera. Steam musi być zamknięty, żeby jego domyślny został zapisany.
+- **Proton**: wydania GE-Proton 11; Zainstaluj pobiera jedno (około 500 MB) do folderów Steam i Heroic, Domyślny je wybiera. Steam musi być zamknięty, żeby jego domyślny został zapisany. Na tej płycie wersje od 11-13 do 11-19 mogą powodować zakłócenia obrazu w grach Direct3D 12 i strona je oznacza: dla 11-19 przycisk **Napraw Direct3D 12** tworzy poprawioną kopię `GE-Proton11-19-SkillFish`, którą wybiera się w Steam lub Heroic dla gier, które jej potrzebują.
 
 ## AI
 

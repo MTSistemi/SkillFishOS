@@ -142,6 +142,10 @@ export const uk: Record<string, string> = {
   "gal.esde1.d": "Оболонка ES-DE для перегляду й запуску ваших бібліотек.",
   "gal.ai.t": "ШІ — Unsloth Studio на GPU",
   "gal.ai.d": "Рушій, моделі з Hub, пам'ять і проба чату з токенами за секунду.",
+  "gal.abyss.t": "Стільниця — тема SkillFish Abyss",
+  "gal.abyss.d": "Друга, темна тема: її вибирають у Системних параметрах, «Глобальна тема».",
+  "gal.aimode.t": "Режим ШІ — модель і токени за секунду",
+  "gal.aimode.d": "Стільницю вимкнено, пам'ять належить моделі: тут Qwen3.8-2B пише 172 токени за секунду.",
   "gal.tuner.t": "Тюнер — крива governor",
   "gal.tuner.d": "МГц і мілівольти: вузли тягнуть мишею або вводять у таблиці, а «Застосувати» це проба на час.",
   "gal.stato.t": "Стан — усе одразу",
@@ -229,7 +233,7 @@ export const uk: Record<string, string> = {
   "bs.wk.c":
     "Black Myth: Wukong — <strong>112 FPS</strong> у середньому в 1080p (макс. 128, 1% low 101). APU AMD BC-250, GPU RADV gfx1013.",
   "bs.hv.c":
-    "Unigine Heaven 4.0 — <strong>113,7 FPS</strong>, результат <strong>2865</strong> (1080p Ultra, 8× AA, теселяція Extreme). Ядро 7.0.10-skillfishos (сьогодні ми випускаємо 7.2.0).",
+    "Unigine Heaven 4.0 — <strong>113,7 FPS</strong>, результат <strong>2865</strong> (1080p Ultra, 8× AA, теселяція Extreme). Ядро 7.0.10-skillfishos (сьогодні ми випускаємо 7.4.0).",
   "bs.sc.c":
     "Unigine Heaven — сцена, відрендерена в реальному часі на BC-250 під час тесту.",
 

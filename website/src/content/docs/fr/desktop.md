@@ -36,6 +36,16 @@ L'allure est une palette coordonnée de laiton et de cuivre (accent **`#d8a849`*
 
 > Les thèmes **Breeze** d'origine restent installés comme secours porteur (ils fournissent notamment la fenêtre de déconnexion et d'extinction). Il ne faut pas les retirer.
 
+## Le thème SkillFish Abyss
+
+Depuis la 26.12.7 il existe un second thème : **SkillFish Abyss**, sombre, avec la lumière des eaux profondes et des icônes simples pour le système et pour nos programmes. Les autres programmes gardent leur icône.
+
+Pour l'utiliser : ouvrez la **Configuration du système**, puis **Thème global**, choisissez **SkillFish Abyss** et cliquez sur **Appliquer**. Pour revenir en arrière, choisissez **SkillFish Steampunk**, qui reste le thème par défaut. Le fond d'écran, l'écran de verrouillage et le HUD suivent le thème choisi. Dans un terminal :
+
+```bash
+skillfish-theme abyss        # skillfish-theme steampunk
+```
+
 ## L'affichage système (Conky)
 
 En haut à droite se trouve un **affichage** en laiton bâti avec **[Conky](https://github.com/brndnmtthws/conky)**, qui montre en temps réel : des barres par cœur du CPU avec les MHz, les °C et les watts, les MHz, la température et la mémoire du GPU, la mémoire vive, le disque, le ventilateur et les **appareils Bluetooth connectés** avec leur niveau de batterie (manettes, casques…). Les valeurs viennent d'assistants dédiés qui lisent directement les capteurs du matériel.

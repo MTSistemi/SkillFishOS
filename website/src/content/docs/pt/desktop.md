@@ -36,6 +36,16 @@ O visual é uma paleta combinada de latão e cobre (destaque **`#d8a849`**, supe
 
 > Os temas **Breeze** de fábrica continuam instalados como reserva estrutural (em especial, são eles que dão a janela de sair e desligar). Não devem ser removidos.
 
+## O tema SkillFish Abyss
+
+Desde a 26.12.7 há um segundo tema: **SkillFish Abyss**, escuro, com a luz das águas profundas e ícones simples para o sistema e para os nossos programas. Os outros programas mantêm o ícone deles.
+
+Para usá-lo: abra as **Configurações do Sistema**, depois **Tema global**, escolha **SkillFish Abyss** e clique em **Aplicar**. Para voltar, escolha **SkillFish Steampunk**, que continua sendo o padrão. O papel de parede, a tela de bloqueio e o HUD seguem o tema escolhido. Pelo terminal:
+
+```bash
+skillfish-theme abyss        # skillfish-theme steampunk
+```
+
 ## HUD do sistema (Conky)
 
 No canto superior direito há um **HUD** em latão feito com o **[Conky](https://github.com/brndnmtthws/conky)**, mostrando em tempo real: barras de CPU por núcleo com MHz, °C e watts, frequência, temperatura e VRAM da GPU, memória, disco, ventoinha e os **dispositivos Bluetooth conectados** com o nível de bateria (controles, fones…). Os valores vêm de auxiliares próprios que leem os sensores do hardware diretamente.

@@ -46,6 +46,9 @@ const { lang } = Astro.props;
   }
   .newsitem h3 { margin: 6px 0 10px; font-size: 1.16rem; color: var(--gold-lt); }
   .newsitem p { margin: 0; line-height: 1.65; opacity: .92; }
+  /* The text comes from set:html, so its links do not get the scoped class. */
+  .newsitem p :global(a) { color: var(--gold-lt); text-decoration: underline; text-decoration-color: rgba(216,168,73,.4); text-underline-offset: 3px; }
+  .newsitem p :global(a:hover) { text-decoration-color: var(--gold-lt); }
   .newsmeta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .newsmeta time { font-size: .82rem; opacity: .7; letter-spacing: .3px; }
   .newstag {
