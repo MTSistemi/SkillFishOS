@@ -1,0 +1,24 @@
+vkd3d: Synchronize a dispatch after a buffer ClearUAV too.
+
+Since f7f9beb7 ("Rethink how we deal with implicit synchronization of
+ClearUAV") the clear of a buffer is only recorded as has_global_barrier, but
+d3d12_command_list_clear_uav_pending() looks at the image clears alone. A
+dispatch or a render pass that comes right after the clear of a buffer gets no
+barrier and can read what was there before the clear.
+
+On an AMD BC-250 (GFX1013, RADV) test_clear_uav_buffer_implicit_sync reads
+stale data in 40 runs out of 40 without this change, and in none with it.
+
+diff --git a/libs/vkd3d/vkd3d_private.h b/libs/vkd3d/vkd3d_private.h
+index 058cad17..8c99befc 100644
+--- a/libs/vkd3d/vkd3d_private.h
++++ b/libs/vkd3d/vkd3d_private.h
+@@ -3639,7 +3639,7 @@ void d3d12_command_list_register_clear_uav_pending(
+ 
+ static inline bool d3d12_command_list_clear_uav_pending(struct d3d12_command_list *list)
+ {
+-    return list->cmd.clear_uav.num_pending_image_clears != 0;
++    return list->cmd.clear_uav.num_pending_image_clears != 0 || list->cmd.clear_uav.has_global_barrier;
+ }
+ 
+ #define VKD3D_DESCRIPTOR_HEAP_META_PUSH_DATA_OFFSET 64

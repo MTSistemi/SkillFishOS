@@ -1312,6 +1312,20 @@ def _cc_proton_nome_interno(dove, n):
     return n
 
 
+_BC250 = None
+
+
+def e_bc250():
+    """True on the board; asked once, a machine does not change under us."""
+    global _BC250
+    if _BC250 is None:
+        try:
+            _BC250 = subprocess.run(["/usr/local/bin/skillfish-is-bc250"], capture_output=True, timeout=5).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            _BC250 = False
+    return _BC250
+
+
 def cc_proton():
     import re as _re
     out = {}
@@ -1329,6 +1343,10 @@ def cc_proton():
         out["default_heroic"] = ""
     out["default_steam"] = ""
     out["nomi_interni"] = {d: _cc_proton_nome_interno("steam", d) for d in out.get("steam", [])}
+    # Same releases as d3d12_dubbia() in the Control Center's Games page: their
+    # vkd3d-proton can skip a barrier, seen on the BC-250 as blue static.
+    out["d3d12"] = [d for d in sorted(set(out["steam"] + out["heroic"]))
+                    if _re.fullmatch(r"GE-Proton11-1[3-9](-x86_64)?", d)] if e_bc250() else []
     try:
         with open(os.path.join(user_home(), ".var/app/com.valvesoftware.Steam/data/Steam/config/config.vdf"), encoding="utf-8", errors="replace") as f:
             m = _re.search(r'"CompatToolMapping"\s*\{(.*?)\n\t{4}\}', f.read(), _re.S)
@@ -1400,18 +1418,31 @@ def cc_proton_default(dove, nome):
 # It runs as the desktop user, never as root: FreeFG writes into the user's
 # home, the game folders and the launchers' files, all of them the user's.
 CC_FREEFG = "/usr/share/skillfish/control-center/sfcc/freefg.py"
+CC_PROTONFIX = "/usr/share/skillfish/control-center/sfcc/protonfix.py"
 
 
 def _cc_freefg(*args, timeout=120):
+    return _cc_programma(CC_FREEFG, *args, timeout=timeout)
+
+
+def cc_proton_fix(nome):
+    """The corrected copy of an installed GE-Proton, as in the Control Center."""
+    # the name comes from the network: only one of those the program itself lists
+    if nome not in _cc_programma(CC_PROTONFIX, "stato").get("correggibili", []):
+        return {"ok": False, "err": "nessuna correzione per questa versione"}
+    return _cc_programma(CC_PROTONFIX, "correggi", nome, timeout=900)
+
+
+def _cc_programma(percorso, *args, timeout=120):
     import pwd
-    if not os.path.isfile(CC_FREEFG):
+    if not os.path.isfile(percorso):
         return {"ok": False, "err": "skillfish-control-center non installato"}
     uid, _gid, casa = _cc_utente()
     if uid is None:
         return {"ok": False, "err": "utente del desktop non trovato"}
     utente = pwd.getpwuid(uid).pw_name
     try:
-        r = subprocess.run(["runuser", "-u", utente, "--", "env", "HOME=" + casa, "python3", CC_FREEFG, *args],
+        r = subprocess.run(["runuser", "-u", utente, "--", "env", "HOME=" + casa, "python3", percorso, *args],
                            capture_output=True, text=True, timeout=timeout, cwd=casa)
     except Exception as e:
         return {"ok": False, "err": str(e)}
@@ -1457,7 +1488,7 @@ def cc_giochi():
             "mesa_sistema": tuner_cmd([{"cmd": "mesa-sistema"}]),
             "scx": tuner_cmd([{"cmd": "scx"}]),
             "fsr4": {a: cc_fsr4_stato(a) for a in CC_APP},
-            "proton": cc_proton()}
+            "proton": dict(cc_proton(), correggibili=_cc_programma(CC_PROTONFIX, "stato").get("correggibili", []))}
 
 
 # ---- the CPU test with countdown and Stop (web side) ----------------------------
@@ -3975,6 +4006,10 @@ class Handler(BaseHTTPRequestHandler):
             if not self._guard("giochi"):
                 return
             return self._json(200, cc_proton_default(data.get("dove"), data.get("nome")))
+        if path == "/api/giochi/proton-fix":
+            if not self._guard("giochi"):
+                return
+            return self._json(200, cc_proton_fix(data.get("nome")))
         if path == "/api/giochi/freefg":
             if not self._guard("giochi"):
                 return

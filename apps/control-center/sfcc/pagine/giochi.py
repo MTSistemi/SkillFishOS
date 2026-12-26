@@ -26,7 +26,7 @@ from PyQt6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QListWidget,
                              QListWidgetItem, QMessageBox, QProgressBar)
 
 from .. import stile
-from ..comune import L, sh
+from ..comune import L, e_bc250, sh
 from ..demone import in_sfondo
 from ..finestra import PaginaBase
 from ..stile import Scheda, Stato, griglia_schede, intestazione
@@ -44,12 +44,23 @@ GE_API = "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases
 FSR4_ENV = ("PROTON_USE_OPTISCALER", "PROTON_FSR4_UPGRADE")
 # FreeFG runs in its own process: sfcc/freefg.py is a script as well as a module.
 FREEFG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "freefg.py")
+# The corrected copy of a GE-Proton release, same arrangement.
+PROTONFIX = os.path.join(os.path.dirname(FREEFG), "protonfix.py")
 
 
 def freefg(*args, timeout=1800):
     """Run sfcc/freefg.py; its last stdout line is JSON."""
+    return _programma(FREEFG, *args, timeout=timeout)
+
+
+def protonfix(*args):
+    """Run sfcc/protonfix.py; its last stdout line is JSON."""
+    return _programma(PROTONFIX, *args, timeout=900)
+
+
+def _programma(percorso, *args, timeout):
     try:
-        r = subprocess.run([sys.executable, FREEFG, *args], capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run([sys.executable, percorso, *args], capture_output=True, text=True, timeout=timeout)
         righe = [x for x in r.stdout.splitlines() if x.strip()]
         return json.loads(righe[-1]) if righe else {"ok": False, "errore": r.stderr.strip()[-400:]}
     except Exception as e:
@@ -159,6 +170,17 @@ def cartella_di(n, cartelle):
         if d in cartelle:
             return d
     return None
+
+
+def d3d12_dubbia(n):
+    """True for the GE-Proton releases whose vkd3d-proton skips a barrier.
+
+    vkd3d-proton f7f9beb7 (11/11/2026) can miss the barrier after a buffer
+    ClearUAV. On the BC-250 it shows as blue static in Direct3D 12 (Time Spy).
+    It is in GE-Proton11-13 to 11-19; 11-12 is the last one before it. The next
+    releases are not listed until their vkd3d-proton has been looked at.
+    """
+    return bool(re.fullmatch(r"GE-Proton11-1[3-9](-x86_64)?", n))
 
 
 def proton_installati():
@@ -273,6 +295,7 @@ class Pagina(PaginaBase):
         super().__init__(finestra)
         self.intervallo_ms = 5000
         self.versioni = []
+        self.bc250 = None      # asked once, when the Proton list is drawn
         self._scarica = None
 
     def costruisci(self):
@@ -358,8 +381,9 @@ class Pagina(PaginaBase):
         self.e_proton.setObjectName("quieto")
         self.e_proton.setWordWrap(True)
         self.c_proton.aggiungi(self.e_proton)
-        self.b_installa, self.b_rimuovi, self.b_def_steam, self.b_def_heroic = self.c_proton.bottoni(
+        self.b_installa, self.b_correggi, self.b_rimuovi, self.b_def_steam, self.b_def_heroic = self.c_proton.bottoni(
             (L("Installa", "Install"), self._installa, True),
+            (L("Correggi Direct3D 12", "Fix Direct3D 12"), self._correggi, False),
             (L("Rimuovi", "Remove"), self._rimuovi, False),
             (L("Predefinita in Steam", "Default in Steam"), lambda: self._default("steam"), False),
             (L("Predefinita in Heroic", "Default in Heroic"), lambda: self._default("heroic"), False))
@@ -434,7 +458,7 @@ class Pagina(PaginaBase):
             if r.get("ok"):
                 self._ffg_stato()
             else:
-                self.e_ffg.setText(L("Non riuscito: %s", "Failed: %s") % r.get("errore", "?"))
+                self.e_ffg.setText(L("Non riuscito: %s", "Failed: %s") % (r.get("errore") or r.get("err") or "?"))
         self._ffg_lavora(L("Scarico FreeFG e controllo lo sha256…", "Downloading FreeFG and checking its sha256…"),
                          lambda: freefg("scarica", timeout=600), poi)
 
@@ -445,7 +469,7 @@ class Pagina(PaginaBase):
     def _ffg_elenco_pronto(self, r):
         self.ffg_lista.clear()
         if not r.get("ok"):
-            self.e_ffg.setText(L("Non riuscito: %s", "Failed: %s") % r.get("errore", "?"))
+            self.e_ffg.setText(L("Non riuscito: %s", "Failed: %s") % (r.get("errore") or r.get("err") or "?"))
             return
         colore = __import__("PyQt6.QtGui", fromlist=["QColor"]).QColor
         giochi = r.get("giochi") or []
@@ -688,6 +712,8 @@ class Pagina(PaginaBase):
         self._proton_elenca()
 
     def _proton_elenca(self):
+        if self.bc250 is None:
+            self.bc250 = e_bc250()
         inst = proton_installati()
         ds, dh = steam_default(), heroic_default()
         scelto = self.lista.currentItem().data(32) if self.lista.currentItem() else None
@@ -711,6 +737,10 @@ class Pagina(PaginaBase):
             if v:
                 testo += "   ·   %s   ·   %d MB" % (v["data"], v["mb"])
             testo += ("   ·   " + L("installata in ", "installed in ") + ", ".join(dove)) if dove else ("   ·   " + L("non installata", "not installed"))
+            if self.bc250 and d3d12_dubbia(n):
+                testo += "   ·   " + L("Direct3D 12 può dare disturbi sulla BC-250", "Direct3D 12 may glitch on the BC-250")
+            elif n.endswith("-SkillFish"):
+                testo += "   ·   " + L("Direct3D 12 corretto da SkillFishOS", "Direct3D 12 fixed by SkillFishOS")
             it = QListWidgetItem(testo)
             it.setData(32, n)
             if dove:
@@ -765,6 +795,35 @@ class Pagina(PaginaBase):
         self.barra.hide()
         self.e_proton.setText(L("Installata %s.", "Installed %s.") % msg if ok else L("Non riuscito: %s", "Failed: %s") % msg)
         self._proton_elenca()
+
+    def _correggi(self):
+        """A copy next to the chosen release, with our d3d12core.dll in it."""
+        n = self._scelta()
+        inst = proton_installati()
+        c = n and cartella_di(n, inst["steam"] + inst["heroic"])
+        if not c:
+            self.toast(L("Prima scegli una versione installata.", "Pick an installed version first."))
+            return
+        self.b_correggi.setEnabled(False)
+        self.e_proton.setText(L("Preparo la copia corretta…", "Making the corrected copy…"))
+
+        def lavoro():
+            if c not in protonfix("stato").get("correggibili", []):
+                return {"ok": False, "errore": L("per questa versione non serve, oppure la copia corretta c'è già",
+                                                 "this version does not need it, or its corrected copy is already there")}
+            return protonfix("correggi", c)
+
+        in_sfondo(lavoro, self._corretta, self)
+
+    def _corretta(self, r):
+        self.b_correggi.setEnabled(True)
+        self.e_proton.setText(L("%s è pronta: l'originale resta com'era.", "%s is ready: the original stays as it was.") % r["nome"]
+                              if r.get("ok") else L("Non riuscito: %s", "Failed: %s") % (r.get("errore") or r.get("err") or "?"))
+        self._proton_elenca()
+        # the copy is at the bottom of a long list: bring it up, ready for "Default in …"
+        for i in range(self.lista.count()):
+            if r.get("ok") and self.lista.item(i).data(32) == r["nome"]:
+                self.lista.setCurrentRow(i)
 
     def _rimuovi(self):
         n = self._scelta()

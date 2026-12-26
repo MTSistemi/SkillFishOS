@@ -64,6 +64,7 @@
  "Above this temperature the thermal guard slows the CPU by 100 MHz at a time, and raises it again when it cools.": "Вище цієї температури теплова охорона знижує частоту CPU по 100 МГц і піднімає назад, коли він охолоне.",
  "Above, the ceiling drops 200 MHz in one go.": "Вище стеля падає одразу на 200 МГц.",
  "Above, the ceiling walks down 50 MHz at a time.": "Вище стеля спускається по 50 МГц.",
+ "Direct3D 12 may glitch on the BC-250": "Direct3D 12 може давати завади на BC-250",
  "absent": "відсутній",
  "ACCESS": "ДОСТУП",
  "Access": "Доступ",
@@ -1276,5 +1277,11 @@
  "🎰 Find my max": "🎰 Знайти мій максимум",
  "🎰 My silicon": "🎰 Мій кремній",
  "📂 Open": "📂 Відкрити",
- "📊 ANALYSIS  ·  ": "📊 АНАЛІЗ  ·  "
+ "📊 ANALYSIS  ·  ": "📊 АНАЛІЗ  ·  ",
+ "Fix Direct3D 12": "Виправити Direct3D 12",
+ "Direct3D 12 fixed by SkillFishOS": "Direct3D 12 виправлено SkillFishOS",
+ "Pick an installed version first.": "Спершу виберіть встановлену версію.",
+ "Making the corrected copy…": "Готую виправлену копію…",
+ "this version does not need it, or its corrected copy is already there": "цій версії це не потрібно, або виправлена копія вже є",
+ "%s is ready: the original stays as it was.": "%s готова: оригінал лишається як був."
 }

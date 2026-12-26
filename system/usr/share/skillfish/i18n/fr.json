@@ -64,6 +64,7 @@
  "Above this temperature the thermal guard slows the CPU by 100 MHz at a time, and raises it again when it cools.": "Au-dessus de cette température la garde thermique ralentit le CPU de 100 MHz à la fois, et le remonte quand il refroidit.",
  "Above, the ceiling drops 200 MHz in one go.": "Au-dessus, le plafond chute de 200 MHz d'un coup.",
  "Above, the ceiling walks down 50 MHz at a time.": "Au-dessus, le plafond descend de 50 MHz à la fois.",
+ "Direct3D 12 may glitch on the BC-250": "Direct3D 12 peut afficher des défauts sur la BC-250",
  "absent": "absent",
  "ACCESS": "ACCÈS",
  "Access": "Accès",
@@ -1278,5 +1279,11 @@
  "🎰 Find my max": "🎰 Trouver mon maximum",
  "🎰 My silicon": "🎰 Mon silicium",
  "📂 Open": "📂 Ouvrir",
- "📊 ANALYSIS  ·  ": "📊 ANALYSE  ·  "
+ "📊 ANALYSIS  ·  ": "📊 ANALYSE  ·  ",
+ "Fix Direct3D 12": "Corriger Direct3D 12",
+ "Direct3D 12 fixed by SkillFishOS": "Direct3D 12 corrigé par SkillFishOS",
+ "Pick an installed version first.": "Choisissez d'abord une version installée.",
+ "Making the corrected copy…": "Préparation de la copie corrigée…",
+ "this version does not need it, or its corrected copy is already there": "cette version n'en a pas besoin, ou la copie corrigée est déjà là",
+ "%s is ready: the original stays as it was.": "%s est prête : l'original reste tel quel."
 }
