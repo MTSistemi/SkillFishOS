@@ -11,13 +11,14 @@ const { lang } = Astro.props;
 // Le voci fatte vanno in fondo: chi apre questa pagina vuole sapere cosa arriva,
 // non cosa è già arrivato. Restano però, perché rispondono alla domanda che ci
 // fanno più spesso, cioè se il progetto è vivo.
-const ordine: Record<Stato, number> = { corso: 0, previsto: 1, fatto: 2 };
+const ordine: Record<Stato, number> = { corso: 0, previsto: 1, posticipato: 2, fatto: 3 };
 const voci = [...roadmap].sort((a, b) => ordine[a.stato] - ordine[b.stato]);
 
 const etichettaStato: Record<Stato, Record<string, string>> = {
-  corso:    { it: 'in corso',  en: 'in progress', pl: 'w toku',        uk: 'у роботі',     ru: 'в работе',      es: 'en curso',  pt: 'em andamento', de: 'in Arbeit' },
-  previsto: { it: 'previsto',  en: 'planned',     pl: 'planowane',     uk: 'заплановано', ru: 'запланировано', es: 'previsto', pt: 'previsto',     de: 'geplant' },
-  fatto:    { it: 'fatto',     en: 'done',        pl: 'zrobione',      uk: 'зроблено',    ru: 'сделано',       es: 'hecho',    pt: 'feito',        de: 'erledigt' },
+  corso:    { it: 'in corso',  en: 'in progress', pl: 'w toku',        uk: 'у роботі',     ru: 'в работе',      es: 'en curso',  pt: 'em andamento', de: 'in Arbeit', fr: 'en cours' },
+  previsto: { it: 'previsto',  en: 'planned',     pl: 'planowane',     uk: 'заплановано', ru: 'запланировано', es: 'previsto', pt: 'previsto',     de: 'geplant', fr: 'prévu' },
+  posticipato: { it: 'posticipato', en: 'postponed', pl: 'przełożone', uk: 'відкладено', ru: 'отложено', es: 'aplazado', pt: 'adiado', de: 'verschoben', fr: 'reporté' },
+  fatto:    { it: 'fatto',     en: 'done',        pl: 'zrobione',      uk: 'зроблено',    ru: 'сделано',       es: 'hecho',    pt: 'feito',        de: 'erledigt', fr: 'fait' },
 };
 const st = (s: Stato) => etichettaStato[s][lang] ?? etichettaStato[s].en;
 
@@ -34,6 +35,7 @@ const quante = (s: Stato) => voci.filter((v) => v.stato === s).length;
     <div class="conteggi">
       <span class="conta"><b>{quante('corso')}</b> {st('corso')}</span>
       <span class="conta"><b>{quante('previsto')}</b> {st('previsto')}</span>
+      <span class="conta"><b>{quante('posticipato')}</b> {st('posticipato')}</span>
       <span class="conta spento"><b>{quante('fatto')}</b> {st('fatto')}</span>
     </div>
   </div>
@@ -77,6 +79,7 @@ const quante = (s: Stato) => voci.filter((v) => v.stato === s).length;
   /* in corso = ottone acceso, previsto = contorno, fatto = spento */
   .b-corso    { background: var(--gold-lt); color: #1c150c; }
   .b-previsto { border: 1px solid rgba(216,168,73,.5); color: var(--gold-lt); }
+  .b-posticipato { border: 1px dashed rgba(216,168,73,.5); color: rgba(255,255,255,.7); }
   .b-fatto    { border: 1px solid rgba(255,255,255,.18); color: rgba(255,255,255,.55); }
   .roadwhen { font-size: .82rem; opacity: .7; }
   .stato-fatto { opacity: .72; }

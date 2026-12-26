@@ -19,7 +19,7 @@ export function pick(x: Testo, lang: Lang): string {
 
 // ---------------------------------------------------------------- roadmap ---
 
-export type Stato = 'fatto' | 'corso' | 'previsto';
+export type Stato = 'fatto' | 'corso' | 'previsto' | 'posticipato';
 
 export interface VoceRoadmap {
   stato: Stato;
@@ -106,29 +106,29 @@ export const roadmap: VoceRoadmap[] = [
     },
   },
   {
-    stato: 'previsto',
-    quando: { it: 'dicembre 2026', en: 'December 2026', pl: 'grudzień 2026', uk: 'грудень 2026' },
+    // No date and no release number: the first promise was 26.12.
+    stato: 'posticipato',
     titolo: {
-      it: 'Release 26.12 su Debian trixie + backports',
-      en: 'Release 26.12 on Debian trixie + backports',
-      pl: 'Wydanie 26.12 na Debianie trixie + backports',
-      uk: 'Випуск 26.12 на Debian trixie + backports',
-      ru: "Выпуск 26.12 на Debian trixie + backports",
-      es: "Versión 26.12 sobre Debian trixie + backports",
-      pt: "Versão 26.12 sobre Debian trixie + backports",
-      de: "Version 26.12 auf Debian trixie + Backports",
-      fr: "Version 26.12 sur Debian trixie + backports"
+      it: 'Il passaggio a Debian trixie + backports',
+      en: 'The move to Debian trixie + backports',
+      pl: 'Przejście na Debiana trixie + backports',
+      uk: 'Перехід на Debian trixie + backports',
+      ru: "Переход на Debian trixie + backports",
+      es: "El paso a Debian trixie + backports",
+      pt: "A mudança para o Debian trixie + backports",
+      de: "Der Wechsel zu Debian trixie + Backports",
+      fr: "Le passage à Debian trixie + backports"
     },
     testo: {
-      it: "La base passa da <strong>sid</strong> a <strong>trixie (stable)</strong> con i backports: sistema stabile, kernel e grafica recenti dove servono. È la risposta alla critica più fondata che ci hanno fatto — sid dà il software più nuovo ma può rompersi, e su una console di casa questo pesa.",
-      en: "The base moves from <strong>sid</strong> to <strong>trixie (stable)</strong> plus backports: a stable system with a recent kernel and graphics where it matters. This answers the fairest criticism we have had — sid gives you the newest software but it can break, and on a home console that hurts.",
-      pl: "Podstawa przechodzi z <strong>sid</strong> na <strong>trixie (stable)</strong> z backportami: stabilny system, a świeże jądro i grafika tam, gdzie to naprawdę ma znaczenie. To odpowiedź na najbardziej trafny zarzut, jaki usłyszeliśmy — sid daje najnowsze oprogramowanie, ale potrafi się popsuć, a na domowej konsoli to boli.",
-      uk: "Основа переходить із <strong>sid</strong> на <strong>trixie (stable)</strong> з backports: стабільна система, а свіже ядро та графіка там, де це справді потрібно. Це відповідь на найсправедливіший закид, який ми чули — sid дає найновіше програмне забезпечення, але може зламатися, а на домашній консолі це болить.",
-      ru: "Основа переезжает с <strong>sid</strong> на <strong>trixie (стабильную)</strong> плюс backports: стабильная система со свежим ядром и графикой там, где это важно. Это ответ на самую справедливую критику в наш адрес — в sid софт новее, но система может сломаться, а на домашней консоли это больно.",
-      es: "La base pasa de <strong>sid</strong> a <strong>trixie (estable)</strong> más backports: un sistema estable con núcleo y gráficos recientes donde importa. Esto responde a la crítica más justa que nos han hecho — sid trae el software más nuevo pero puede romperse, y en una consola de casa eso duele.",
-      pt: "A base sai do <strong>sid</strong> e passa para o <strong>trixie (estável)</strong> mais backports: um sistema estável com kernel e gráficos recentes onde importa. Isso responde à crítica mais justa que recebemos — o sid traz o software mais novo, mas pode quebrar, e num console de casa isso dói.",
-      de: "Die Basis wechselt von <strong>sid</strong> auf <strong>trixie (stabil)</strong> plus Backports: ein stabiles System mit aktuellem Kernel und aktueller Grafik dort, wo es zählt. Das ist die Antwort auf die berechtigtste Kritik, die wir bekommen haben — sid liefert die neueste Software, kann aber kaputtgehen, und auf einer Konsole zu Hause tut das weh.",
-      fr: "La base passe de <strong>sid</strong> à <strong>trixie (stable)</strong> plus les backports : un système stable avec un noyau et une partie graphique récents là où cela compte. C'est la réponse à la critique la plus juste qu'on nous ait faite — sid donne les logiciels les plus récents mais peut casser, et sur une console de salon cela fait mal."
+      it: "La base passerà da <strong>sid</strong> a <strong>trixie (stable)</strong> con i backports: sistema stabile, kernel e grafica recenti dove servono. È la risposta alla critica più fondata che ci hanno fatto — sid dà il software più nuovo ma può rompersi, e su una console di casa questo pesa.",
+      en: "The base will move from <strong>sid</strong> to <strong>trixie (stable)</strong> plus backports: a stable system with a recent kernel and graphics where it matters. This answers the fairest criticism we have had — sid gives you the newest software but it can break, and on a home console that hurts.",
+      pl: "Podstawa przejdzie z <strong>sid</strong> na <strong>trixie (stable)</strong> z backportami: stabilny system, a świeże jądro i grafika tam, gdzie to naprawdę ma znaczenie. To odpowiedź na najbardziej trafny zarzut, jaki usłyszeliśmy — sid daje najnowsze oprogramowanie, ale potrafi się popsuć, a na domowej konsoli to boli.",
+      uk: "Основа перейде із <strong>sid</strong> на <strong>trixie (stable)</strong> з backports: стабільна система, а свіже ядро та графіка там, де це справді потрібно. Це відповідь на найсправедливіший закид, який ми чули — sid дає найновіше програмне забезпечення, але може зламатися, а на домашній консолі це болить.",
+      ru: "Основа переедет с <strong>sid</strong> на <strong>trixie (стабильную)</strong> плюс backports: стабильная система со свежим ядром и графикой там, где это важно. Это ответ на самую справедливую критику в наш адрес — в sid софт новее, но система может сломаться, а на домашней консоли это больно.",
+      es: "La base pasará de <strong>sid</strong> a <strong>trixie (estable)</strong> más backports: un sistema estable con núcleo y gráficos recientes donde importa. Esto responde a la crítica más justa que nos han hecho — sid trae el software más nuevo pero puede romperse, y en una consola de casa eso duele.",
+      pt: "A base vai sair do <strong>sid</strong> e passar para o <strong>trixie (estável)</strong> mais backports: um sistema estável com kernel e gráficos recentes onde importa. Isso responde à crítica mais justa que recebemos — o sid traz o software mais novo, mas pode quebrar, e num console de casa isso dói.",
+      de: "Die Basis wird von <strong>sid</strong> auf <strong>trixie (stabil)</strong> plus Backports wechseln: ein stabiles System mit aktuellem Kernel und aktueller Grafik dort, wo es zählt. Das ist die Antwort auf die berechtigtste Kritik, die wir bekommen haben — sid liefert die neueste Software, kann aber kaputtgehen, und auf einer Konsole zu Hause tut das weh.",
+      fr: "La base passera de <strong>sid</strong> à <strong>trixie (stable)</strong> plus les backports : un système stable avec un noyau et une partie graphique récents là où cela compte. C'est la réponse à la critique la plus juste qu'on nous ait faite — sid donne les logiciels les plus récents mais peut casser, et sur une console de salon cela fait mal."
     },
   },
   {
