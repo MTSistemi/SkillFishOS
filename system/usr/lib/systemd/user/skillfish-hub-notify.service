@@ -1,19 +1,23 @@
 [Unit]
-# L'avviso che ci sono aggiornamenti, per SkillFishOS Hub.
+# Tells the user there are updates, for SkillFishOS Hub.
 #
-# ⚠️ Gira nella SESSIONE dell'utente e non come servizio di sistema: una
-# notifica sul desktop ha bisogno del bus della sessione, e da root non
-# arriverebbe da nessuna parte.
+# It runs in the user's SESSION and not as a system service: a desktop
+# notification needs the session bus, and from root it would go nowhere.
 Description=Tell the user there are updates (SkillFishOS Hub)
 Documentation=https://github.com/MTSistemi/SkillFishOS
 PartOf=graphical-session.target
 After=graphical-session.target
+# The unit is enabled for every user manager, and logging in over ssh starts
+# one too, root's included. Without a desktop there is nobody to notify, and
+# notify-send aborts and leaves a core dump behind.
+ConditionUser=!@system
+ConditionEnvironment=|WAYLAND_DISPLAY
+ConditionEnvironment=|DISPLAY
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/skillfish-hub-notify
-# Con il pulsante «Apri l'Hub» notify-send resta in attesa della risposta: il
-# programma si ferma da solo dopo tre minuti, questo e' solo la rete di
-# sicurezza.
+# With the "Open the Hub" button notify-send waits for the answer: the program
+# stops by itself after three minutes, this is only the safety net.
 TimeoutStartSec=5min
 Nice=15

@@ -72,6 +72,19 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="26.12.7" date="2026-12-26">
+      <description>
+        <p>In the browser too, the Games page marks the GE-Proton versions that can glitch in Direct3D 12 games on the BC-250, from 11-13 to 11-19. For 11-19 the Fix Direct3D 12 button makes a corrected copy next to the original. Pick the copy in Steam or Heroic for the games you want.</p>
+        <p xml:lang="it">Anche dal browser la pagina Giochi segnala le versioni di GE-Proton che sulla BC-250 possono dare disturbi nei giochi Direct3D 12, dalla 11-13 alla 11-19. Per la 11-19 il pulsante Correggi Direct3D 12 crea una copia corretta accanto all'originale. Scegli la copia in Steam o in Heroic per i giochi che vuoi.</p>
+        <p xml:lang="fr">Dans le navigateur aussi, la page Jeux signale les versions de GE-Proton qui peuvent afficher des défauts dans les jeux Direct3D 12 sur la BC-250, de 11-13 à 11-19. Pour la 11-19, le bouton Corriger Direct3D 12 crée une copie corrigée à côté de l'originale. Choisissez la copie dans Steam ou Heroic pour les jeux voulus.</p>
+        <p xml:lang="es">También en el navegador, la página Juegos señala las versiones de GE-Proton que pueden mostrar defectos en los juegos Direct3D 12 en la BC-250, de la 11-13 a la 11-19. Para la 11-19, el botón Corregir Direct3D 12 crea una copia corregida junto al original. Elige la copia en Steam o Heroic para los juegos que quieras.</p>
+        <p xml:lang="pt">Também no navegador, a página Jogos assinala as versões do GE-Proton que podem mostrar defeitos nos jogos Direct3D 12 na BC-250, da 11-13 à 11-19. Para a 11-19, o botão Corrigir Direct3D 12 cria uma cópia corrigida ao lado da original. Escolhe a cópia no Steam ou no Heroic para os jogos que quiseres.</p>
+        <p xml:lang="de">Auch im Browser kennzeichnet die Seite Spiele die GE-Proton-Versionen, die auf der BC-250 in Direct3D-12-Spielen Bildfehler zeigen können, von 11-13 bis 11-19. Für 11-19 legt die Taste „Direct3D 12 korrigieren“ eine korrigierte Kopie neben dem Original an. Wähle die Kopie in Steam oder Heroic für die gewünschten Spiele.</p>
+        <p xml:lang="pl">Także w przeglądarce strona Gry oznacza wersje GE-Proton, które na BC-250 mogą powodować zakłócenia obrazu w grach Direct3D 12, od 11-13 do 11-19. Dla 11-19 przycisk Napraw Direct3D 12 tworzy poprawioną kopię obok oryginału. Wybierz kopię w Steam lub Heroic dla gier, które chcesz.</p>
+        <p xml:lang="ru">И в браузере страница «Игры» отмечает версии GE-Proton, которые на BC-250 могут давать помехи в играх Direct3D 12, от 11-13 до 11-19. Для 11-19 кнопка «Исправить Direct3D 12» создаёт исправленную копию рядом с оригиналом. Выбери копию в Steam или Heroic для нужных игр.</p>
+        <p xml:lang="uk">І в браузері сторінка «Ігри» позначає версії GE-Proton, які на BC-250 можуть давати завади в іграх Direct3D 12, від 11-13 до 11-19. Для 11-19 кнопка «Виправити Direct3D 12» створює виправлену копію поруч з оригіналом. Вибери копію у Steam або Heroic для потрібних ігор.</p>
+      </description>
+    </release>
     <release version="26.11.3" date="2026-11-15">
       <description>
         <p>The Games page has the same frame generation panel as the Control Center: download FreeFG, see which Steam and Heroic games take it, and install or remove it one game at a time, from any browser on the network.</p>

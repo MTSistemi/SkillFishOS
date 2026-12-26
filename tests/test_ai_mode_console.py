@@ -174,14 +174,18 @@ import http.server, json, os, sys, time
 port = int(sys.argv[sys.argv.index("--port") + 1])
 key = os.environ.get("LLAMA_API_KEY") or sys.argv[sys.argv.index("--api-key") + 1]
 start = time.monotonic()
+end = None
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         ok = self.path == "/slots" and self.headers.get("Authorization") == "Bearer " + key
         self.send_response(200 if ok else 401); self.end_headers()
-        t = time.monotonic() - start
-        slots = [{"id": 0, "is_processing": t < 5, "id_task": 7, "params": {"lora": [{"id": 3}], "stop": []},
-                  "next_token": [{"has_next_token": True, "n_decoded": int(40 * min(t, 5)) + 1}]},
+        global end
+        if end is None and os.path.exists(sys.argv[0] + ".done"):
+            end = time.monotonic()
+        t = (end or time.monotonic()) - start
+        slots = [{"id": 0, "is_processing": end is None, "id_task": 7, "params": {"lora": [{"id": 3}], "stop": []},
+                  "next_token": [{"has_next_token": True, "n_decoded": int(40 * t) + 1}]},
                  {"id": 1, "is_processing": False, "id_task": 3, "next_token": [{"n_decoded": 900}]}]
         self.wfile.write(json.dumps(slots, separators=(",", ":")).encode() if ok else b"")
 http.server.HTTPServer(("127.0.0.1", port), H).serve_forever()
@@ -192,7 +196,11 @@ http.server.HTTPServer(("127.0.0.1", port), H).serve_forever()
 @pytest.mark.skipif(not shutil.which("curl"), reason="needs curl")
 @pytest.mark.parametrize("arguments,environment", [(["--api-key", "sk-a_b"], {}), ([], {"LLAMA_API_KEY": "sk-c"})])
 def test_the_speed_of_an_answer_now_and_on_average(tmp_path, arguments, environment):
-    """40 tokens a second for five seconds, then silence: the average stays, the live value goes to zero."""
+    """40 tokens a second, then silence: the average stays, the live value goes to zero.
+
+    The silence starts when the test says so, not after a fixed time: a slow
+    machine could take its last look too late.
+    """
     import socket
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -200,17 +208,18 @@ def test_the_speed_of_an_answer_now_and_on_average(tmp_path, arguments, environm
     exe = tmp_path / "llama-server"          # the kernel names a script's process after its file
     exe.write_text(SERVER % sys.executable)
     exe.chmod(0o700)
-    server = subprocess.Popen([str(exe), "--port", str(port), "-m", "/m/A Model-Q8_0.gguf"] + arguments,
+    model = "/m/A Model %d-Q8_0.gguf" % port  # its own name: two runs at once do not mix
+    server = subprocess.Popen([str(exe), "--port", str(port), "-m", model] + arguments,
                               env=dict(os.environ, **environment))
     try:
         time.sleep(1)
         out = bash(tmp_path, """
             MODEL="/m/Another.gguf"; rate_update || echo "other model: nothing"
-            MODEL="/m/A Model-Q8_0.gguf"
+            MODEL="%s"
             for i in 1 2 3; do rate_update; sleep 0.8; done; echo "writing $LIVE $MEAN $PAUSE"
-            sleep 3; rate_update; echo "done $LIVE $MEAN $PAUSE"
+            touch "%s.done"; rate_update; echo "done $LIVE $MEAN $PAUSE"
             MODEL=""; rate_update && echo "gone [$LIVE$MEAN$PID]"
-        """).splitlines()
+        """ % (model, exe)).splitlines()
     finally:
         server.kill()
         server.wait()
@@ -218,6 +227,20 @@ def test_the_speed_of_an_answer_now_and_on_average(tmp_path, arguments, environm
     live, mean = map(float, out[1].split()[1:3])
     assert 34 < live < 46 and 34 < mean < 46 and out[1].endswith(" 1")
     assert out[2] == "done 0 %.1f 2" % mean
+
+
+@needs_linux
+def test_the_time_of_day_does_not_change_the_speed(tmp_path):
+    """The clock is corrected by the network after the boot: the speed must not notice."""
+    out = bash(tmp_path, """
+        rate_server() { PID=1; }
+        rate_slots() { N=$(($(cat "$P.n") + 40)); echo $N > "$P.n"; echo "7 $N"; }
+        echo 0 > "$P.n"
+        unset EPOCHREALTIME EPOCHSECONDS; EPOCHREALTIME=9000000000.000000
+        rate_update; sleep 1; EPOCHREALTIME=1000.000000; rate_update; echo "$LIVE $MEAN"
+    """)
+    live, mean = map(float, out.split())
+    assert 20 < live <= 40.5 and live == mean
 
 
 @needs_linux

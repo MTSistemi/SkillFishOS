@@ -24,6 +24,18 @@ The theme is shipped in this repo under [`theme/`](../theme/) — see [theme/REA
 
 > **Warning:** The icon theme must provide `inode-directory` (not just `folder`) or KDE shows generic folders in the base theme's blue — SkillFishOS copies `folder.svg` → `inode-directory.svg` to fix this.
 
+## The SkillFish Abyss theme
+
+Since 26.12.7 there is a second theme in the same package: **SkillFish Abyss**, dark, with the light of deep water and simple icons for the system and for our own programs. Every other program keeps its own icon. The brass theme stays the default.
+
+Choose it in **System Settings → Global Theme**, or from a terminal:
+
+```
+skillfish-theme abyss        # and back: skillfish-theme steampunk
+```
+
+Wallpaper, lock screen, HUD and GTK programs follow. The login screen, GRUB, the boot splash and the inside of our own apps are still brass.
+
 ## Live system HUD
 
 A translucent, always‑on overlay (top‑right) built with **Conky** on the X11 session, styled to match the brass theme. It shows:

@@ -232,7 +232,7 @@ model_update() {    # true if what is on the screen has to change
 # An image model has no tokens, and nothing is shown.
 RATE_COL=84; RATE_WIDTH=36; RATE_ROW=9
 PID=""; PORT=""; KEY=""; LIVE=""; MEAN=""; PAUSE=5
-TOKENS=0; USEC=0; LAST=0; RECENT=()
+TOKENS=0; SPENT=0; LAST=0; RECENT=()
 declare -A HAD=()
 
 # The llama-server that has the model on the screen: PID, PORT and KEY.
@@ -258,7 +258,7 @@ rate_server() {
         done
         KEY=${KEY%%,*}
         [[ $PORT =~ ^[0-9]{1,5}$ && $KEY =~ ^[A-Za-z0-9._~+/=-]*$ ]] || continue
-        [ "$p" = "$PID" ] || { PID=$p; TOKENS=0; USEC=0; RECENT=(); HAD=(); }
+        [ "$p" = "$PID" ] || { PID=$p; TOKENS=0; SPENT=0; RECENT=(); HAD=(); }
         return 0
     done
     PID=""
@@ -276,13 +276,15 @@ rate_slots() {
             /"n_decoded"/     { if (busy && $2 > 0) printf "%d %d\n", task, $2 }'
 }
 
-tenths() { local r=$(($1 * 10000000 / $2)); [ "$r" -lt 10000 ] && echo "$((r / 10)).$((r % 10))" || echo $((r / 10)); }
+tenths() { local r=$(($1 * 1000 / $2)); [ "$r" -lt 10000 ] && echo "$((r / 10)).$((r % 10))" || echo $((r / 10)); }
 
 # Only the time in which an answer was growing counts: from one look to the next
 # with the same answer still open. Reading the prompt and waiting are not writing.
 # "Now" is the last three looks, about three seconds: one alone would jump.
+# ⚠️ The time is that of /proc/uptime, in hundredths, not the time of day: that one
+# jumps when the network corrects it, and the average would go with it.
 rate_update() {     # true if what is on the screen has to change
-    local was="$PID|$LIVE|$MEAN" now task n delta=0 grew=0 tok=0 usec=0 r
+    local was="$PID|$LIVE|$MEAN" now task n delta=0 grew=0 tok=0 spent=0 r
     local -A have=()
     if ! rate_server; then
         LIVE=""; MEAN=""; PAUSE=5
@@ -293,15 +295,16 @@ rate_update() {     # true if what is on the screen has to change
         have[$task]=$n
         [ -n "${HAD[$task]:-}" ] && [ "$n" -ge "${HAD[$task]}" ] && { grew=1; delta=$((delta + n - HAD[$task])); }
     done < <(rate_slots)
-    now=${EPOCHREALTIME//[.,]/}
+    read -r now _ < /proc/uptime
+    now=${now/./}
     if [ "$grew" = 1 ] && [ "$now" -gt "$LAST" ]; then
-        TOKENS=$((TOKENS + delta)); USEC=$((USEC + now - LAST))
+        TOKENS=$((TOKENS + delta)); SPENT=$((SPENT + now - LAST))
         RECENT=("$delta $((now - LAST))" "${RECENT[@]:0:2}")
-        for r in "${RECENT[@]}"; do tok=$((tok + ${r% *})); usec=$((usec + ${r#* })); done
-        LIVE=$(tenths "$tok" "$usec"); MEAN=$(tenths "$TOKENS" "$USEC")
+        for r in "${RECENT[@]}"; do tok=$((tok + ${r% *})); spent=$((spent + ${r#* })); done
+        LIVE=$(tenths "$tok" "$spent"); MEAN=$(tenths "$TOKENS" "$SPENT")
     else
         LIVE=0; RECENT=()
-        [ "$USEC" -gt 0 ] || MEAN="--"
+        [ "$SPENT" -gt 0 ] || MEAN="--"
     fi
     LAST=$now; HAD=(); PAUSE=2
     for task in "${!have[@]}"; do HAD[$task]=${have[$task]}; PAUSE=1; done

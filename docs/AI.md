@@ -33,6 +33,12 @@ Models are **GGUF files pulled straight from Hugging Face** through Studio's own
 
 The venv is built against **uv's bundled Python**, deliberately: an earlier install pointed at the system `python3.13`, and an `apt autoremove` that swept up the now‑orphaned interpreter left the service crash‑looping with `exec: .../bin/unsloth: not found` — the binary was there, the interpreter was not.
 
+### AI mode: the board without a desktop
+
+`skillfish-ai-mode on` closes the desktop and leaves its memory to the models; `skillfish-ai-mode off` brings it back. While it is on, the screen shows the address of the board, the name of the model in use in large letters, the tokens per second (now and on average, read from the engine) and `nvtop` underneath. The name follows the model: load another one and it changes by itself.
+
+The engines need the GPU's groups (`render`, `video`). In the desktop the session gives access to the user, in AI mode nobody does: before 26.12.7 an installation whose user was not in `render` ran the models on the CPU without saying so. Measured on the board with Qwen3.8‑2B Q4: 32 tok/s on the CPU, 171 on the GPU. The services now ask for those groups themselves.
+
 ### Superseded: the Ollama + OpenWebUI stack
 
 Earlier releases ran Ollama (`:11434`) plus OpenWebUI (`:8080`) as a docker-compose

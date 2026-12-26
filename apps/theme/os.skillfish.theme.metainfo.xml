@@ -47,6 +47,19 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="26.12.7" date="2026-12-26">
+      <description>
+        <p>SkillFish Abyss, a second theme to choose from: dark, with the light of deep water and simple icons for the system and for our own programs. The others keep their own icons. Choose it in System Settings, under Global Theme. The brass theme stays, and stays the default.</p>
+        <p xml:lang="it">SkillFish Abyss, un secondo tema da scegliere: scuro, con la luce dell'acqua profonda e icone semplici per il sistema e per i nostri programmi. Gli altri tengono la loro icona. Lo scegli nelle Impostazioni di sistema, alla voce Tema globale. Il tema di ottone resta, e resta quello predefinito.</p>
+        <p xml:lang="fr">SkillFish Abyss, un second thème au choix : sombre, avec la lumière des eaux profondes et des icônes simples pour le système et pour nos programmes. Les autres gardent la leur. Choisissez-le dans la Configuration du système, sous Thème global. Le thème en laiton reste, et reste celui par défaut.</p>
+        <p xml:lang="es">SkillFish Abyss, un segundo tema para elegir: oscuro, con la luz de las aguas profundas e iconos sencillos para el sistema y para nuestros programas. Los demás conservan el suyo. Elígelo en Preferencias del sistema, en Tema global. El tema de latón sigue ahí, y sigue siendo el predeterminado.</p>
+        <p xml:lang="pt">SkillFish Abyss, um segundo tema à escolha: escuro, com a luz das águas profundas e ícones simples para o sistema e para os nossos programas. Os outros mantêm o seu. Escolhe-o na Configuração do Sistema, em Tema Global. O tema de latão fica, e continua a ser o predefinido.</p>
+        <p xml:lang="de">SkillFish Abyss, ein zweites Design zur Auswahl: dunkel, mit dem Licht der Tiefsee und schlichten Symbolen für das System und unsere eigenen Programme. Die anderen behalten ihre Symbole. Du wählst es in den Systemeinstellungen unter Globales Design. Das Messing-Design bleibt, und bleibt der Standard.</p>
+        <p xml:lang="pl">SkillFish Abyss, drugi motyw do wyboru: ciemny, ze światłem głębokiej wody i prostymi ikonami systemu oraz naszych programów. Pozostałe zachowują swoje ikony. Wybierz go w Ustawieniach systemowych, w sekcji Motyw globalny. Mosiężny motyw zostaje i nadal jest domyślny.</p>
+        <p xml:lang="ru">SkillFish Abyss, вторая тема на выбор: тёмная, со светом глубокой воды и простыми значками для системы и наших программ. Остальные сохраняют свои значки. Выбери её в Параметрах системы, в разделе «Глобальная тема». Латунная тема остаётся и по-прежнему стоит по умолчанию.</p>
+        <p xml:lang="uk">SkillFish Abyss, друга тема на вибір: темна, зі світлом глибокої води та простими піктограмами для системи й наших програм. Решта зберігає свої піктограми. Вибери її в Системних параметрах, у розділі «Глобальна тема». Латунна тема лишається й надалі є типовою.</p>
+      </description>
+    </release>
     <release version="26.09.21" date="2026-09-13">
       <description>
         <p>Icons in two more sizes are visible again, so a program we have no icon of our own for shows its own instead of a generic one.</p>
