@@ -80,7 +80,8 @@ def test_nvtop_gets_the_rows_under_the_text(tmp_path):
     out = run(tmp_path, 67, 240)
     top, bottom = map(int, re.search(r"\x1b\[(\d+);(\d+)r\x1b\[\?6h", out).groups())
     assert bottom == 67
-    text = out[:out.index("\x1b[%d;" % top)]
+    end = out.index("\x1b[%d;" % top)
+    text = out[out.rindex("\x1b[2J", 0, end):end]      # drawn twice: the last one stays
     assert text.count("\n") + 1 < top, "the text would run into nvtop"
     assert ":8443" in text and "skillfish-ai-mode off" in text and "Alt+F2" in text
     assert "LINES=%d COLUMNS=240" % (bottom - top + 1) in out
