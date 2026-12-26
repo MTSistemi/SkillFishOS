@@ -39,8 +39,11 @@ def bash(tmp_path, code, processes=""):
                           encoding="utf-8", timeout=30).stdout
 
 
-def run(tmp_path, rows, cols, seconds=6):
-    """What the script writes on a terminal of this size, with a stand-in for nvtop."""
+def run(tmp_path, rows, cols, seconds=6, later=None):
+    """What the script writes on a terminal of this size, with a stand-in for nvtop.
+
+    later: the size the terminal takes one second after the first text, as at boot.
+    """
     import fcntl
     import pty
     import signal
@@ -55,8 +58,13 @@ def run(tmp_path, rows, cols, seconds=6):
         os.execvp("bash", ["bash", str(SCRIPT)])
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
     os.write(fd, b"q\n")
-    out, end = b"", time.monotonic() + seconds
+    out, end, grow = b"", time.monotonic() + seconds, None
     while time.monotonic() < end and b"KEY=" not in out:
+        if later and out and grow is None:
+            grow = time.monotonic() + 1
+        if grow and time.monotonic() >= grow:
+            fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", *later, 0, 0))
+            later = grow = None
         if select.select([fd], [], [], 0.2)[0]:
             try:
                 out += os.read(fd, 65536)
@@ -87,9 +95,19 @@ def test_nvtop_cannot_undo_the_region_and_never_sees_a_key(tmp_path):
 
 @needs_linux
 def test_a_small_screen_keeps_the_login_prompt(tmp_path):
-    out = run(tmp_path, 25, 80, 2)
+    out = run(tmp_path, 25, 80, 8)
     assert "skillfish-ai-mode off" in out
     assert "LINES=" not in out and "Alt+F2" not in out
+    assert re.search(r"GB / [\d.]+ GB", out), "it must stop waiting for a bigger screen"
+
+
+@needs_linux
+def test_at_boot_it_waits_for_the_real_size_of_the_screen(tmp_path):
+    """The kernel shows an 80x25 stand-in until the graphics console takes over."""
+    out = run(tmp_path, 25, 80, 9, later=(64, 160))
+    top, bottom = map(int, re.search(r"\x1b\[(\d+);(\d+)r\x1b\[\?6h", out).groups())
+    assert bottom == 64 and "LINES=%d COLUMNS=160" % (bottom - top + 1) in out
+    assert out.count("\x1b[2J") == 2, "the text is drawn again on the real screen"
 
 
 def test_every_language_says_how_to_log_in():
