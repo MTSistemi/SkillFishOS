@@ -90,7 +90,8 @@ if [ -f "$AVATAR" ] && [ ! -f "$SEGNO_AVATAR" ]; then
     nota "avatar messo"
 fi
 
-if [ -f "$SFONDO" ] && ! grep -q "SkillFishOS" "$BLOCCO" 2>/dev/null; then
+# "SkillFish", not "SkillFishOS": the picture of our other theme is fine too.
+if [ -f "$SFONDO" ] && ! grep -q "wallpapers/SkillFish" "$BLOCCO" 2>/dev/null; then
     if command -v kwriteconfig6 >/dev/null 2>&1; then
         kwriteconfig6 --file kscreenlockerrc --group Greeter \
                       --key WallpaperPlugin org.kde.image 2>/dev/null || true
