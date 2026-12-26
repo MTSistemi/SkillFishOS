@@ -232,3 +232,28 @@ def test_the_speed_is_drawn_above_nvtop_or_not_at_all(tmp_path):
 def test_the_engine_does_not_show_its_key_on_the_command_line():
     text = (ROOT / "system/usr/local/bin/skillfish-llama").read_text(encoding="utf-8")
     assert "--api-key" not in text and 'os.environ["LLAMA_API_KEY"] = k' in text
+
+
+@needs_linux
+def test_the_engines_reach_the_gpu_without_a_desktop_session():
+    """The user may not be in "render": both launchers add the groups of the GPU."""
+    import grp
+    import importlib.machinery
+    import importlib.util
+    import pwd
+    loader = importlib.machinery.SourceFileLoader("skillfish_llama", str(ROOT / "system/usr/local/bin/skillfish-llama"))
+    llama = importlib.util.module_from_spec(importlib.util.spec_from_loader("skillfish_llama", loader))
+    sys.dont_write_bytecode = True
+    loader.exec_module(llama)
+    me = pwd.getpwuid(os.getuid()).pw_name
+    cmd = llama.as_user(me, ["llama-server", "-m", "x"])
+    groups = {int(g) for a in cmd if a.startswith("--groups=") for g in a[9:].split(",")}
+    known = {g.gr_name: g.gr_gid for g in grp.getgrall()}
+    assert {known[n] for n in ("render", "video") if n in known} <= groups
+    assert set(os.getgrouplist(me, os.getgid())) <= groups
+    assert cmd[0] == "setpriv" and cmd[-3:] == ["llama-server", "-m", "x"]
+    text = (ROOT / "system/usr/local/bin/skillfish-unsloth").read_text(encoding="utf-8")
+    line = re.search(r"^GROUPS_GPU=.*$", text, re.M).group(0)
+    out = subprocess.run(["bash", "-c", "U=%s; %s; echo $GROUPS_GPU" % (me, line)], capture_output=True, text=True).stdout
+    assert {int(g) for g in out.strip().split(",")} == groups
+    assert '--groups="$GROUPS_GPU"' in text and "--init-groups" not in text

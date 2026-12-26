@@ -24,6 +24,7 @@ opencode o un editor non deve cambiare niente quando passa da un livello
 all'altro.
 """
 import glob
+import grp
 import json
 import os
 import pwd
@@ -223,6 +224,27 @@ def riga_comando():
     return u, cmd
 
 
+def as_user(u, cmd):
+    """The command line that runs cmd as this user, with the GPU within reach.
+
+    ⚠️ A user of an older installation is not in the "render" group: on the
+    desktop the login session opens /dev/dri for them, and AI mode has just
+    closed that session. llama-server then found no GPU, said nothing and ran on
+    the CPU (26/12/2026: 32 tokens a second with the GPU idle). So the groups of
+    the GPU are added here, for this process only.
+    """
+    p = pwd.getpwnam(u)
+    groups = set(os.getgrouplist(u, p.pw_gid))
+    for name in ("render", "video"):
+        try:
+            groups.add(grp.getgrnam(name).gr_gid)
+        except KeyError:
+            continue
+    return ["setpriv", "--reuid=%d" % p.pw_uid, "--regid=%d" % p.pw_gid,
+            "--groups=%s" % ",".join(map(str, sorted(groups))), "--inh-caps=-all",
+            "env", "HOME=%s" % p.pw_dir, "USER=%s" % u, "LOGNAME=%s" % u] + cmd
+
+
 def main():
     azione = sys.argv[1] if len(sys.argv) > 1 else "conf"
 
@@ -272,7 +294,8 @@ def main():
         k = chiave()
         if k:
             os.environ["LLAMA_API_KEY"] = k
-        os.execvp("runuser", ["runuser", "-u", u, "--"] + cmd)
+        cmd = as_user(u, cmd)
+        os.execvp(cmd[0], cmd)
         return 0  # ⚠️ non ci si arriva: execvp sostituisce il processo.
 
     print("uso: %s [avvia|riga|modelli|conf|imposta chiave=valore]" % sys.argv[0],
