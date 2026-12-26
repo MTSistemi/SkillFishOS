@@ -198,8 +198,8 @@ http.server.HTTPServer(("127.0.0.1", port), H).serve_forever()
 def test_the_speed_of_an_answer_now_and_on_average(tmp_path, arguments, environment):
     """40 tokens a second, then silence: the average stays, the live value goes to zero.
 
-    The silence starts when the test says so: after a fixed time, a slow machine
-    took its last look too late and found it had already begun.
+    The silence starts when the test says so, not after a fixed time: a slow
+    machine could take its last look too late.
     """
     import socket
     with socket.socket() as s:
@@ -227,6 +227,20 @@ def test_the_speed_of_an_answer_now_and_on_average(tmp_path, arguments, environm
     live, mean = map(float, out[1].split()[1:3])
     assert 34 < live < 46 and 34 < mean < 46 and out[1].endswith(" 1")
     assert out[2] == "done 0 %.1f 2" % mean
+
+
+@needs_linux
+def test_the_time_of_day_does_not_change_the_speed(tmp_path):
+    """The clock is corrected by the network after the boot: the speed must not notice."""
+    out = bash(tmp_path, """
+        rate_server() { PID=1; }
+        rate_slots() { N=$(($(cat "$P.n") + 40)); echo $N > "$P.n"; echo "7 $N"; }
+        echo 0 > "$P.n"
+        unset EPOCHREALTIME EPOCHSECONDS; EPOCHREALTIME=9000000000.000000
+        rate_update; sleep 1; EPOCHREALTIME=1000.000000; rate_update; echo "$LIVE $MEAN"
+    """)
+    live, mean = map(float, out.split())
+    assert 20 < live <= 40.5 and live == mean
 
 
 @needs_linux
