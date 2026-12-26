@@ -11,6 +11,9 @@ After=skillfish-dashboard.service
 [Service]
 Type=idle
 ExecStart=/usr/local/bin/skillfish-ai-console
+RuntimeDirectory=skillfish-ai-console
+# nvtop answers a stop with 1, and a failed unit marks the whole system degraded.
+SuccessExitStatus=1
 # La console e' la tty1: si prende in mano tutta, come fa un getty.
 StandardInput=tty
 StandardOutput=tty

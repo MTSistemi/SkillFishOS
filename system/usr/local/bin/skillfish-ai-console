@@ -1,5 +1,6 @@
 #!/bin/bash
-# The screen while AI mode is on: the name, the addresses, and a login prompt.
+# The screen while AI mode is on: the name, the addresses, and nvtop under them.
+# On a screen too small for nvtop, or without it, a login prompt instead.
 #
 # WHY THIS EXISTS
 # Shutting the desktop down used to leave a black screen with nothing on it.
@@ -30,66 +31,125 @@ IP=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' 
 [ -n "$IP" ] || IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 [ -n "$IP" ] || IP="127.0.0.1"
 
-LIBERI=$(awk '/^MemAvailable:/ {printf "%.1f", $2/1048576}' /proc/meminfo)
-TOTALE=$(awk '/^MemTotal:/ {printf "%.1f", $2/1048576}' /proc/meminfo)
+memory() {
+    LIBERI=$(awk '/^MemAvailable:/ {printf "%.1f", $2/1048576}' /proc/meminfo)
+    TOTALE=$(awk '/^MemTotal:/ {printf "%.1f", $2/1048576}' /proc/meminfo)
+}
+memory
 
 case "$L" in
 it) T1="il desktop e' spento, la memoria e' del modello"
     T2="API del modello"; T3="Remote Manager"; T4="Per tornare al desktop"
     T5="oppure il pulsante AI-Mode Off nel Remote Manager"
-    T6="liberi per il modello" ;;
+    T6="liberi per il modello"
+    T7="Per entrare"; T8="premi Alt+F2" ;;
 pl) T1="pulpit jest wyłączony, pamięć należy do modelu"
     T2="API modelu"; T3="Remote Manager"; T4="Aby wrócić do pulpitu"
     T5="albo przycisk AI-Mode Off w Remote Managerze"
-    T6="wolne dla modelu" ;;
+    T6="wolne dla modelu"
+    T7="Aby się zalogować"; T8="naciśnij Alt+F2" ;;
 uk) T1="стільницю вимкнено, пам'ять належить моделі"
     T2="API моделі"; T3="Remote Manager"; T4="Щоб повернутися до стільниці"
     T5="або кнопка AI-Mode Off у Remote Manager"
-    T6="вільно для моделі" ;;
+    T6="вільно для моделі"
+    T7="Щоб увійти"; T8="натисніть Alt+F2" ;;
 ru) T1="рабочий стол выключен, память принадлежит модели"
     T2="API модели"; T3="Remote Manager"; T4="Чтобы вернуться к рабочему столу"
     T5="или кнопка AI-Mode Off в Remote Manager"
-    T6="свободно для модели" ;;
+    T6="свободно для модели"
+    T7="Чтобы войти"; T8="нажмите Alt+F2" ;;
 es) T1="el escritorio está apagado, la memoria es del modelo"
     T2="API del modelo"; T3="Remote Manager"; T4="Para volver al escritorio"
     T5="o el botón AI-Mode Off en el Remote Manager"
-    T6="libre para el modelo" ;;
+    T6="libre para el modelo"
+    T7="Para entrar"; T8="pulsa Alt+F2" ;;
 pt) T1="a área de trabalho está desligada, a memória é do modelo"
     T2="API do modelo"; T3="Remote Manager"; T4="Para voltar à área de trabalho"
     T5="ou o botão AI-Mode Off no Remote Manager"
-    T6="livre para o modelo" ;;
+    T6="livre para o modelo"
+    T7="Para entrar"; T8="prima Alt+F2" ;;
 de) T1="der Desktop ist aus, der Speicher gehört dem Modell"
     T2="API des Modells"; T3="Remote Manager"; T4="Zurück zum Desktop"
     T5="oder die Schaltfläche AI-Mode Off im Remote Manager"
-    T6="frei für das Modell" ;;
+    T6="frei für das Modell"
+    T7="Zum Anmelden"; T8="Alt+F2 drücken" ;;
 fr) T1="le bureau est éteint, la mémoire est au modèle"
     T2="API du modèle"; T3="Remote Manager"; T4="Pour revenir au bureau"
     T5="ou le bouton AI-Mode Off dans le Remote Manager"
-    T6="libre pour le modèle" ;;
+    T6="libre pour le modèle"
+    T7="Pour se connecter"; T8="appuyez sur Alt+F2" ;;
 *)  T1="the desktop is off, the memory belongs to the model"
     T2="model API"; T3="Remote Manager"; T4="Back to the desktop"
     T5="or the AI-Mode Off button in the Remote Manager"
-    T6="free for the model" ;;
+    T6="free for the model"
+    T7="To log in"; T8="press Alt+F2" ;;
 esac
 
 # ⚠️ Niente `clear`: senza TERM impostato stampa "TERM environment variable not
 # set" sopra al disegno, e systemd a un servizio TERM non lo passa. Le due
 # sequenze fanno la stessa cosa e non dipendono da niente.
-PULISCI=$'\e[H\e[2J'
+# Before them: UTF-8, because the reset systemd does leaves the console in the old
+# 8-bit mode, where every line nvtop draws is garbage; and the whole screen, in
+# case the region of an earlier run is still there.
+PULISCI=$'\e%G\e[?6l\e[r\e[H\e[2J'
 O=$'\e[38;5;179m'   # ottone
 C=$'\e[38;5;223m'   # crema
 S=$'\e[38;5;101m'   # spento
 Z=$'\e[0m'
 
-printf '%s\n%s' "$PULISCI" "$O"
-[ -r "$ARTE" ] && cat "$ARTE"
-printf '%s\n' "$Z"
-printf '  %sSkillFishOS%s  %s%s%s\n\n' "$C" "$Z" "$S" "$T1" "$Z"
-printf '  %s%-18s%s %shttp://%s:8888/v1%s\n' "$S" "$T2" "$Z" "$C" "$IP" "$Z"
-printf '  %s%-18s%s %shttps://%s:8443%s\n\n' "$S" "$T3" "$Z" "$C" "$IP" "$Z"
-printf '  %s%s:%s  %sskillfish-ai-mode off%s\n' "$S" "$T4" "$Z" "$O" "$Z"
-printf '  %s%-20s %s%s\n\n' "$S" "" "$T5" "$Z"
-printf '  %s%s GB / %s GB %s%s\n\n' "$O" "$LIBERI" "$TOTALE" "$T6" "$Z"
+header() {
+    printf '%s\n%s' "$PULISCI" "$O"
+    [ -r "$ARTE" ] && cat "$ARTE"
+    printf '%s\n' "$Z"
+    printf '  %sSkillFishOS%s  %s%s%s\n\n' "$C" "$Z" "$S" "$T1" "$Z"
+    printf '  %s%-18s%s %shttp://%s:8888/v1%s\n' "$S" "$T2" "$Z" "$C" "$IP" "$Z"
+    printf '  %s%-18s%s %shttps://%s:8443%s\n\n' "$S" "$T3" "$Z" "$C" "$IP" "$Z"
+    printf '  %s%s:%s  %sskillfish-ai-mode off%s\n' "$S" "$T4" "$Z" "$O" "$Z"
+    printf '  %s%-20s %s%s\n' "$S" "" "$T5" "$Z"
+}
+memory_line() { printf '  %s%s GB / %s GB %s%s' "$O" "$LIBERI" "$TOTALE" "$T6" "$Z"; }
+
+header
+
+# --- nvtop in the lower part of the screen --------------------------------------
+# ⚠️ NO TMUX. It would split the screen just as well, but its server runs as root
+# and one key would open a root shell on a screen where nobody has logged in.
+# The console can do it alone: a scrolling region plus "origin mode" make row 1
+# of the region the first row of the screen for the program that draws there.
+# ncurses undoes the region as it starts, with the csr capability, so nvtop gets
+# a description of this same terminal without csr, and the height as LINES.
+MIN_ROWS=20                     # fewer than these and nvtop has no room for its charts
+TOP=$(($(header | wc -l) + 5))  # the text, the login and memory lines, two blank ones
+read -r ROWS COLS < <(stty size 2>/dev/null)
+TI=${RUNTIME_DIRECTORY:-/run/skillfish-ai-console}/terminfo
+NVTOP=$(command -v nvtop)
+if [ -n "$NVTOP" ] && [ $((${ROWS:-0} - TOP + 1)) -ge "$MIN_ROWS" ] && [ "${COLS:-0}" -ge 80 ] &&
+        mkdir -p "$TI" && infocmp linux 2>/dev/null | sed 's/\bcsr=[^,]*, *//' | tic -o "$TI" - 2>/dev/null; then
+    printf '  %s%s:%s  %s%s%s\n\n' "$S" "$T7" "$Z" "$C" "$T8" "$Z"
+    ROW=$((TOP - 2))
+    memory_line
+    # ⚠️ The keys never reach nvtop: it runs as root to see every process, and F9
+    # there kills them. Its input is a pipe where nothing ever arrives, and the
+    # console neither echoes nor turns Ctrl+C into a signal.
+    stty -echo -isig 2>/dev/null
+    exec 8<> <(:)
+    (
+        # the memory goes on changing: one write, that puts the cursor back
+        # nvtop takes this pid with exec: when it ends, so does the loop
+        while sleep 30 && kill -0 $$ 2>/dev/null; do
+            memory
+            printf '\e7\e[?6l\e[%d;1H\e[2K%s\e[?6h\e8' "$ROW" "$(memory_line)"
+        done
+    ) 8<&- &
+    printf '\e[%d;%dr\e[?6h' "$TOP" "$ROWS"
+    LANG=$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | tr -d '"')
+    export LANG="${LANG:-C.UTF-8}" TERM=linux TERMINFO="$TI" LINES=$((ROWS - TOP + 1)) COLUMNS="$COLS"
+    exec "$NVTOP" -d 20 <&8
+fi
+
+echo
+memory_line
+printf '\n\n'
 
 # ⚠️ --noclear, or agetty wipes everything we have just written.
 #
