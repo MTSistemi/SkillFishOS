@@ -342,17 +342,21 @@ enough_room() {
     read -r ROWS COLS < <(stty size 2>/dev/null)
     [ $((${ROWS:-0} - TOP + 1)) -ge "$MIN_ROWS" ] && [ "${COLS:-0}" -ge 80 ]
 }
-# ⚠️ AT BOOT THE SCREEN IS NOT THERE YET. The kernel keeps a stand-in console of
-# 80x25 until something is written on it (deferred takeover), and our header is
-# often that something: the real size comes about half a second later (measured
-# 26/12/2026). Judging at once meant a login prompt instead of nvtop until the
-# next restart of this unit.
-if ! enough_room; then
-    for _ in {1..25}; do
-        sleep 0.2
-        enough_room && { header; break; }
-    done
-fi
+# ⚠️ AT BOOT THE SCREEN IS NOT THERE YET (both measured on 26/12/2026).
+# 1. The kernel keeps a stand-in console of 80x25 until something is written on it
+#    (deferred takeover), and our header is often that something: the real size
+#    comes about half a second later. Judging at once meant a login prompt instead
+#    of nvtop until the next restart of this unit.
+# 2. When the graphics console arrives, udev runs the font script of console-setup,
+#    which puts every console back in 8-bit mode, a tenth of a second later: the
+#    frames of nvtop became garbage and its figures moved out of place. So udev
+#    finishes first, and then the text is drawn again, UTF-8 included.
+for _ in {1..25}; do
+    enough_room && break
+    sleep 0.2
+done
+udevadm settle --timeout=5 2>/dev/null
+header
 TI=${RUNTIME_DIRECTORY:-/run/skillfish-ai-console}/terminfo
 NVTOP=$(command -v nvtop)
 if [ -n "$NVTOP" ] && enough_room &&

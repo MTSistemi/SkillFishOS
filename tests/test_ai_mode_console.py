@@ -107,7 +107,18 @@ def test_at_boot_it_waits_for_the_real_size_of_the_screen(tmp_path):
     out = run(tmp_path, 25, 80, 9, later=(64, 160))
     top, bottom = map(int, re.search(r"\x1b\[(\d+);(\d+)r\x1b\[\?6h", out).groups())
     assert bottom == 64 and "LINES=%d COLUMNS=160" % (bottom - top + 1) in out
-    assert out.count("\x1b[2J") == 2, "the text is drawn again on the real screen"
+    last = out.rindex("\x1b[2J")
+    assert ":8443" in out[last:], "the text is drawn again on the real screen"
+
+
+@needs_linux
+def test_at_boot_udev_does_not_leave_the_screen_in_8_bit_mode(tmp_path):
+    """The font script of console-setup, run by udev, switches UTF-8 off."""
+    udevadm = tmp_path / "udevadm"
+    udevadm.write_text("#!/bin/bash\n[ \"$1\" = settle ] && printf '\\e%%@'\n")
+    udevadm.chmod(0o700)
+    out = run(tmp_path, 67, 240)
+    assert "\x1b%@" in out and out.rindex("\x1b%@") < out.rindex("\x1b%G") < out.index("LINES=")
 
 
 def test_every_language_says_how_to_log_in():
