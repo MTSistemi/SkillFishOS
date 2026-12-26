@@ -20,6 +20,12 @@ if [ "$1" = configure ]; then
         # enabled governor inactive, so the board came out of the upgrade with
         # the stock unit masked and nothing driving the clock at all. That is the
         # exact state the whole package exists to avoid.
+        #
+        # reset-failed first: the unit allows three starts in five minutes, and
+        # the starts asked for by hand or by the Tuner count too. The fourth is
+        # refused, and the board stays parked at 350 MHz until somebody notices
+        # (bc250-dev, 26/12/2026).
+        systemctl reset-failed skillfish-vf-watchdog.service skillfish-vf-governor.service >/dev/null 2>&1 || true
         systemctl start skillfish-vf-watchdog.service >/dev/null 2>&1 || true
         systemctl start skillfish-vf-governor.service >/dev/null 2>&1 || true
     fi
