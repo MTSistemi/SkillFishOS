@@ -90,7 +90,12 @@ for d in /home/*/Desktop; do
     [ -f "$d/unsloth-studio.desktop" ] && rm -f "$d/unsloth-studio.desktop"
 done
 
-if systemctl is-active --quiet skillfish-unsloth; then
+if [ "$PRIMA" = nessuna ] && [ "$DOPO" != nessuna ]; then
+    # The first Unsloth for this user: whoever installs the engine wants it on.
+    # An update never does this, so an engine switched off stays off.
+    systemctl enable --now skillfish-unsloth
+    echo ">>> servizio acceso"
+elif systemctl is-active --quiet skillfish-unsloth; then
     systemctl restart skillfish-unsloth
     echo ">>> servizio riavviato: adesso gira davvero la versione nuova"
 fi

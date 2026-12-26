@@ -458,12 +458,29 @@ put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-ai.png usr/sha
 ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-control-center" "SkillFish AI - on-device LLM control panel" \
   "Downloads a language model and runs it on the integrated GPU, about five times
 faster than on the processor. Questions and answers stay on this machine."
-# ⚠️ L'unita' del motore AI veniva spedita e non la accendeva nessuno: sulla
-# scheda risultava attiva solo perche' l'avevo abilitata a mano, e nella ISO ci
-# finiva per clonazione. Chi installa da apt si ritrovava il file dell'unita' e
-# nessun servizio. "--now" e' sicuro: skillfish-unsloth esce con 0, non con 1,
-# quando Unsloth non e' installato, quindi niente ciclo di riavvii.
-printf '#!/bin/sh\nset -e\nupdate-desktop-database -q 2>/dev/null || true\ngtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true\nappstreamcli refresh-cache --force >/dev/null 2>&1 || true\nif [ -d /run/systemd/system ]; then\n  systemctl daemon-reload || true\n  systemctl enable --now skillfish-unsloth.service 2>/dev/null || true\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
+# The engine's unit is switched on at the FIRST install only. $2 is the version
+# configured before: empty on a first install, set on an upgrade. Up to 26.12.7
+# this ran on every upgrade, so whoever had switched Unsloth off in the Control
+# Center found it running again after an update.
+# Starting it is safe without Unsloth: skillfish-unsloth then exits with 0.
+# The enable stays outside the /run/systemd/system test, see #98.
+cat > "$OUT/$P/DEBIAN/postinst" <<'POSTINST_AI'
+#!/bin/sh
+set -e
+update-desktop-database -q 2>/dev/null || true
+gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
+appstreamcli refresh-cache --force >/dev/null 2>&1 || true
+if [ "$1" = configure ] && [ -z "$2" ]; then
+  systemctl enable skillfish-unsloth.service 2>/dev/null || true
+fi
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload || true
+  if [ "$1" = configure ] && [ -z "$2" ]; then
+    systemctl start skillfish-unsloth.service 2>/dev/null || true
+  fi
+fi
+exit 0
+POSTINST_AI
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
 
 P=skillfishos-archive-keyring
@@ -2291,9 +2308,9 @@ check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-dashboard
 dpkg-deb --fsys-tarfile "$OUT/out/skillfish-ai-panel_${VER}_all.deb"   | tar -xO ./usr/local/bin/skillfish-unsloth 2>/dev/null   | grep -vE '^[[:space:]]*#' | grep -qE '/root/\.unsloth|HOME=/root'   && { echo "FATAL: skillfish-unsloth punta ancora a /root nel codice" >&2; exit 1; }   || echo "OK  skillfish-unsloth: il codice non punta piu' a /root"
 check    skillfish-ai-panel_${VER}_all.deb ./usr/local/bin/skillfish-unsloth '127.0.0.1'
 dpkg-deb --control "$OUT/out/skillfish-ai-panel_${VER}_all.deb" "$OUT/.ctrl-ai" >/dev/null 2>&1
-grep -q 'enable --now skillfish-unsloth' "$OUT/.ctrl-ai/postinst" \
-  && echo "OK  skillfish-ai-panel: il postinst abilita skillfish-unsloth.service" \
-  || { echo "FATAL: il postinst non abilita skillfish-unsloth.service" >&2; exit 1; }
+grep -q 'systemctl enable skillfish-unsloth' "$OUT/.ctrl-ai/postinst" \
+  && echo "OK  skillfish-ai-panel: the postinst enables skillfish-unsloth.service" \
+  || { echo "FATAL: the postinst does not enable skillfish-unsloth.service" >&2; exit 1; }
 grep -q 'exit 0' "$OUT/../sfx-src/system/usr/local/bin/skillfish-unsloth" 2>/dev/null || true
 rm -rf "$OUT/.ctrl-ai"
 check    skillfish-ai-panel_${VER}_all.deb ./usr/local/bin/skillfish-unsloth-update 'install.unsloth.ai'
