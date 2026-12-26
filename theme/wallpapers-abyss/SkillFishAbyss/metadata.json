@@ -1,0 +1,8 @@
+{
+    "KPlugin": {
+        "Id": "SkillFishAbyss",
+        "Name": "SkillFish Abyss",
+        "Authors": [{"Name": "SkillFishOS"}],
+        "License": "CC-BY-SA-4.0"
+    }
+}

@@ -116,21 +116,27 @@ MSG_UNFORCE_FREQ = 0x3A
 MSG_FORCE_VID = 0x3B
 MSG_UNFORCE_VID = 0x3C
 
-# ⚠️ THE HARD VOLTAGE CEILING. amdgpu declares OD_RANGE VDDC 700-1129 mV for this
-# ASIC, and 1129 is where we stop -- full stop, whatever a config file says.
+# ⚠️ THE HARD VOLTAGE CEILING, and it is ours, not the driver's. amdgpu declares
+# OD_RANGE VDDC 700-1129 mV for this ASIC, and up to 26.12.6 we stopped there.
 #
-# This is not belt and braces. We drive the rail with a raw ForceGfxVid through
-# debugfs, which does NOT go through the driver's range check: a curve asking for
-# 1170 mV would simply be obeyed, and a VID of 0 means 1550 mV. The only thing
-# between a typo in a JSON file and a rail well over what the chip is rated for is
-# this constant, enforced in mv_per (the curve) and again in vid_da_mv (the one
-# funnel every volt passes through on its way to the firmware).
+# On 25/12/2026 bc250-dev was taken from idle to 2100 MHz over and over with the
+# same job, the CPU at 3500, droop off, and only the rail changed. At 1060 mV:
+# 84 climbs in a row, and about 150 more in the hour before, no trouble. At 1110:
+# hung on the SECOND climb, twice out of two, at 46-48 C and under 100 W. The
+# hangs of 13/12 (1110 and 1112 mV) and 24/12 (1129) look the same: the LEDs stay
+# on, the kernel says nothing, only a power cycle brings the board back.
 #
-# It is also why a frequency ladder above 2200 MHz is not a matter of adding
-# volts: at 2200 the measured floor is already 1075 and the rail droops 29-44 mV
-# under load, so what is left under 1129 is thin -- and above 2200 the measured
-# curve found no voltage that held at all.
-MV_MASSIMI = 1129
+# So we stop at 1075, below everything that has hung and above what the shipped
+# curve asks (1050, plus 10 of margin). Other BC-250 governors stop lower still.
+# A clock whose curve wants more than this is not run with fewer volts: it is
+# not run at all, see tetto_di_tensione().
+#
+# We drive the rail with a raw ForceGfxVid through debugfs, which does NOT go
+# through the driver's range check: a curve asking for 1170 mV would simply be
+# obeyed, and a VID of 0 means 1550 mV. The only thing between a typo in a JSON
+# file and the chip is this constant, enforced in mv_per (the curve) and again in
+# vid_da_mv (the one funnel every volt passes through on its way to the firmware).
+MV_MASSIMI = 1075
 
 # ⚠️ AND THE HARD FLOOR, same OD_RANGE, same reason. This became load-bearing on
 # 04/09/2026, when the idle point moved to 700: the curve now sits exactly ON the
@@ -288,6 +294,23 @@ def prepara(grezza):
     return c, note
 
 
+def tetto_di_tensione(curva):
+    """The highest clock whose curve voltage we are willing to give.
+
+    Holding a rung with less than its curve asks is an undervolt, and that hangs
+    the board too, so past MV_MASSIMI the clock goes down and not the volts.
+    """
+    if curva[-1][1] <= MV_MASSIMI:
+        return curva[-1][0]
+    for (f1, v1), (f2, v2) in zip(curva, curva[1:]):
+        if v2 > MV_MASSIMI:
+            if v1 >= MV_MASSIMI:
+                return f1
+            mhz = f1 + (f2 - f1) * (MV_MASSIMI - v1) / (v2 - v1)
+            return max(f1, int(mhz) // 25 * 25)
+    return curva[0][0]
+
+
 def stringi_limiti(c):
     """freq_min and freq_max inside the curve, in order. Returns the notes.
 
@@ -301,6 +324,12 @@ def stringi_limiti(c):
     if (fmin, fmax) != (int(c["freq_min"]), int(c["freq_max"])):
         note.append(f"freq_min/freq_max {c['freq_min']}/{c['freq_max']} are outside "
                     f"the curve or out of order: {fmin}/{fmax}")
+    alto = max(tetto_di_tensione(c["curva"]), fondo)
+    if fmax > alto:
+        note.append(f"the curve wants more than {MV_MASSIMI} mV at {fmax} MHz, which "
+                    f"hangs the board: ceiling at {alto} MHz")
+        fmax = alto
+        fmin = min(fmin, fmax)
     c["freq_min"], c["freq_max"] = fmin, fmax
     return note
 
@@ -548,6 +577,11 @@ DROOP_AMMESSO = 60
 # between (swap, a debugger, a machine on its knees), the watchdog may have parked
 # the board meanwhile, and the clock must not go up on a rail that is gone.
 STALLO_MASSIMO = 0.1
+
+# With droop_attivo: ticks in a row with every volt given and the rail still under
+# the curve before the clock gives way, and how long before it is tried again.
+CORTA_MASSIMO = 5
+CORTA_ATTESA = 60.0
 
 # Nobody has a reason to hold the SMU for longer than this. Past it we stop
 # waiting for whoever has it, but only to go DOWN: see Governor.applica.
@@ -910,11 +944,10 @@ def mv_bersaglio(curva, mhz, sale, margine):
     lands on the plain curve value -- which is safe, because a descent lowers the
     frequency first and the rail follows it down.
 
-    ⚠️ AND IT SHRINKS AT THE TOP, silently, because MV_MASSIMI is a limit of the
-    hardware and not a preference: at 2100 the shipped curve asks 1075 and the
-    margin fits, at 2200 it asks 1125 and only 4 mV of the 40 are left. That is
-    why the real margin comes back out of here and goes in the trail: a run where
-    the margin was truncated has not tested the margin.
+    ⚠️ AND IT SHRINKS AT THE TOP, silently, because MV_MASSIMI comes before it: at
+    2100 the shipped curve asks 1050 and the 10 mV fit, a curve that asks 1070
+    keeps 5 of them. That is why the real margin comes back out of here and goes
+    in the trail: a run where the margin was truncated has not tested the margin.
     """
     base = mv_per(curva, mhz)
     if not sale or margine <= 0:
@@ -1149,6 +1182,9 @@ class Governor:
         self.tetto = c["freq_max"]
         self.freq = c["freq_min"]
         self.droop = 0          # mV di compensazione, misurati sul rail vivo
+        self.corta_da = 0       # ticks in a row short of volts with none left
+        self.tetto_linea = 0    # the highest clock the rail could feed...
+        self.linea_fino = 0.0   # ...and until when we believe it
         self.riagganci = 0      # quante volte abbiamo dovuto rimandare il comando
         self.crollato_da = 0    # giri consecutivi con il clock a terra
         # The clock we have commanded and that took. None only until the first one:
@@ -1714,6 +1750,9 @@ class Governor:
             self.tetto = max(self.fondo_curva(), min(c["freq_max"], self.tetto))
             return motivo
         self.temperatura_persa = None
+        massimo = c["freq_max"]
+        if ora < self.linea_fino:
+            massimo = min(massimo, self.tetto_linea)
         if t >= c["gradi_rottura"] or w >= c["watt_rottura"]:
             self.tetto -= c["passo_tetto_urgente"]
             self.ultima_discesa = ora
@@ -1727,13 +1766,13 @@ class Governor:
                              self.tetto - c["passo_tetto_giu"])
             self.ultima_discesa = ora
             motivo = f"watt {w}"
-        elif (self.tetto < c["freq_max"]
+        elif (self.tetto < massimo
               and ora - self.ultima_discesa >= c["attesa_rientro"]):
             medi = sum(x for _, x in self.storia_watt) / len(self.storia_watt)
             if t <= c["gradi_ok"] and medi <= c["watt_ok"]:
                 self.tetto += c["passo_tetto_su"]
                 motivo = f"rientro {medi:.0f}W"
-        self.tetto = max(self.fondo_curva(), min(c["freq_max"], self.tetto))
+        self.tetto = max(self.fondo_curva(), min(massimo, self.tetto))
         return motivo
 
     def giro(self):
@@ -1893,15 +1932,42 @@ class Governor:
                 self.applicata >= c.get("droop_da", 1600):
             vero = millivolt()
             pavimento = mv_per(c["curva"], self.applicata)
+            corta = vero is not None and vero < pavimento - c.get("droop_tolleranza", 10)
+            chiesti = self._linea(self.applicata, False)[0]
+            esaurita = (chiesti >= MV_MASSIMI
+                        or self.droop >= c.get("droop_max", 120))
             if vero is not None:
-                if vero < pavimento - c.get("droop_tolleranza", 10):
+                if corta:
                     # sotto il pavimento: si sale SUBITO, un errore di calcolo
                     # costa la scheda, qualche grado no
-                    self.droop = min(c.get("droop_max", 120),
-                                     self.droop + c.get("droop_su", 15))
+                    #
+                    # ⚠️ BUT ONLY ON TOP OF WHAT THE RAIL WAS REALLY GIVEN. Until
+                    # 26.12.5 this kept adding at a steady clock and applied nothing
+                    # until the next change, which then got droop_max all at once.
+                    # Both hangs of 13/12/2026 are that jump: 1850 -> 2000 MHz with
+                    # 925 -> 1110 mV, and 1950 -> 1975 with 980 -> 1112. The same
+                    # pile grew behind MV_MASSIMI, to land on the rung below.
+                    if (not esaurita and self.mv_applicata is not None
+                            and chiesti < self.mv_applicata + 7):
+                        self.droop = min(c.get("droop_max", 120),
+                                         self.droop + c.get("droop_su", 15))
                 elif vero > pavimento + c.get("droop_tolleranza", 10) * 3:
                     # abbondantemente sopra: si molla piano, per non oscillare
                     self.droop = max(0, self.droop - c.get("droop_giu", 5))
+            # No more volts to give and the rail is still short: this clock cannot
+            # be fed on this board, under this load. The other way out is down.
+            self.corta_da = self.corta_da + 1 if corta and esaurita else 0
+            if self.corta_da >= CORTA_MASSIMO and not self.muti:
+                self.corta_da = 0
+                self.tetto_linea = max(self.fondo_curva(), self.applicata - 25)
+                self.linea_fino = ora + CORTA_ATTESA
+                self.tetto = min(self.tetto, self.tetto_linea)
+                self.freq = min(self.freq, self.tetto)
+                self.traccia.riga(f"tensione al massimo ({chiesti} mV) e la linea ne "
+                                  f"segna {vero}: tetto {self.tetto} per "
+                                  f"{CORTA_ATTESA:.0f} s")
+        else:
+            self.corta_da = 0
 
         if self.muti and self.applicata is not None:
             # one reading of 0 W is not yet a verdict, but it is no time to climb
@@ -1991,6 +2057,11 @@ class Governor:
             self.traccia.riga(f"ricarica rifiutata: pavimento {fmin} e tetto {fmax} "
                               f"devono stare fra {fondo} e {cima} MHz, in ordine")
             return
+        alto = max(tetto_di_tensione(self.c["curva"]), fondo)
+        if fmax > alto:
+            self.traccia.riga(f"ricarica: oltre {alto} MHz la curva chiede piu' di "
+                              f"{MV_MASSIMI} mV, il tetto resta li'")
+            fmin, fmax = min(fmin, alto), alto
         prima_min, prima_max = self.c["freq_min"], self.c["freq_max"]
         # A ceiling that heat had lowered stays where it is, capped by the new
         # freq_max; an unthrottled one follows freq_max, up or down.

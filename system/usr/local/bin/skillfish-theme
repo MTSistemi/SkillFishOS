@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Choose between the two SkillFishOS themes, brass (steampunk) and Abyss.
+
+    skillfish-theme                 which one is in use
+    skillfish-theme abyss           change it, now
+    skillfish-theme --sync          finish a change made in System Settings
+    skillfish-theme --hud FILE      give a HUD configuration the theme's colours
+
+Plasma changes colours, icons, panel and window borders by itself. It leaves
+behind the wallpaper, the lock screen, the HUD and the GTK colours, because
+every home has its own copy of those. They are taken along here, and only while
+they are still ours: a picture or a colour the user has chosen is not touched.
+"""
+import configparser
+import os
+import pathlib
+import re
+import subprocess
+import sys
+
+THEMES = {
+    "steampunk": {
+        "package": "org.skillfish.steampunk", "name": "SkillFish Steampunk",
+        "accent": "#d8a849",
+        "wallpaper": "SkillFishOS", "picture": "3840x2160.png",
+    },
+    "abyss": {
+        "package": "org.skillfish.abyss", "name": "SkillFish Abyss",
+        "accent": "#2fb8a6",
+        "wallpaper": "SkillFishAbyss", "picture": "3840x2160.jpg",
+    },
+}
+WALLPAPERS = "/usr/share/wallpapers"
+# brass, abyss: one to one, so that the way back gives the same file again
+HUD = [("d8a849", "2fb8a6"), ("f1e3c6", "e6eaf0"), ("b9a07a", "8b96a5"), ("14100a", "14171c")]
+GTK = [("#1a130a", "#191d24"), ("#1b1409", "#181c23"), ("#2a1d0c", "#1f242d"),
+       ("#d8a849", "#2fb8a6"), ("#e8c878", "#dce2ea"), ("#f1e3c6", "#e6eaf0"),
+       ("216,168,73", "47,184,166")]
+
+TEXT = {
+    "en": {
+        "now": "Theme in use: {}",
+        "other": "a theme that is not ours",
+        "done": "Theme changed to {}. The programs already open take it when they start again.",
+        "missing": "{} is not installed.",
+        "failed": "Plasma did not accept the theme: is this a Plasma session?",
+        "usage": "usage: skillfish-theme [steampunk|abyss]",
+    },
+    "it": {
+        "now": "Tema in uso: {}",
+        "other": "un tema che non è nostro",
+        "done": "Tema cambiato in {}. I programmi già aperti lo prendono quando ripartono.",
+        "missing": "{} non è installato.",
+        "failed": "Plasma non ha accettato il tema: siamo in una sessione di Plasma?",
+        "usage": "uso: skillfish-theme [steampunk|abyss]",
+    },
+}
+
+
+def text(key, *args):
+    lang = next((os.environ[v] for v in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(v)), "")
+    return TEXT.get(lang[:2], TEXT["en"])[key].format(*args)
+
+
+def say(key, *args, out=sys.stdout):
+    print(text(key, *args), file=out)
+
+
+def config():
+    return pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config")
+
+
+def current():
+    """The key of our theme in use, or None."""
+    for folder in (config(), config() / "kdedefaults", pathlib.Path("/etc/xdg")):
+        ini = configparser.RawConfigParser(strict=False, allow_no_value=True, delimiters=("=",))
+        try:
+            ini.read_string((folder / "kdeglobals").read_text(encoding="utf-8", errors="replace"))
+        except (OSError, configparser.Error):
+            continue
+        package = ini.get("KDE", "LookAndFeelPackage", fallback=None)
+        if package:
+            return next((k for k, t in THEMES.items() if t["package"] == package), None)
+    return None
+
+
+def recolour(text, pairs, theme):
+    """Swap our colours for those of `theme`; every other colour stays."""
+    table = {b: a for b, a in pairs} if theme == "abyss" else {a: b for b, a in pairs}
+    return re.sub("|".join(re.escape(k) for k in table), lambda m: table[m.group().lower()], text, flags=re.I)
+
+
+def rewrite(path, pairs, theme):
+    try:
+        old = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return
+    new = recolour(old, pairs, theme)
+    if new != old:
+        temporary = path.with_name(path.name + ".new")
+        temporary.write_text(new, encoding="utf-8")
+        os.replace(temporary, path)
+
+
+def hud(path, theme):
+    rewrite(pathlib.Path(path), HUD, theme)
+
+
+def run(*command):
+    try:
+        return subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        return 1
+
+
+def ours(path):
+    """Is one of our wallpapers the one in this file?"""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    names = "|".join(t["wallpaper"] for t in THEMES.values())
+    return re.search(rf"^Image=.*/wallpapers/({names})(/|$)", text, re.M) is not None
+
+
+def take_along(theme):
+    """What Plasma leaves behind."""
+    data, home = THEMES[theme], config()
+    package = f"{WALLPAPERS}/{data['wallpaper']}"
+    if ours(home / "plasma-org.kde.plasma.desktop-appletsrc"):
+        run("plasma-apply-wallpaperimage", package)
+    if ours(home / "kscreenlockerrc"):
+        run("kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--group", "Wallpaper",
+            "--group", "org.kde.image", "--group", "General", "--key", "Image",
+            f"{package}/contents/images/{data['picture']}")
+    for version in ("gtk-3.0", "gtk-4.0"):
+        rewrite(home / version / "gtk.css", GTK, theme)
+    hud(home / "conky" / "skillfish.conf", theme)
+    # the home sets the accent for the brass theme, and the accent beats the
+    # colours of whatever theme comes after
+    run("plasma-apply-colorscheme", "--accent-color", data["accent"])
+    # that call recolours the session and may leave the old value in the file
+    rgb = ",".join(str(int(data["accent"][i:i + 2], 16)) for i in (1, 3, 5))
+    run("kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", "AccentColor", rgb)
+    mark = home / "skillfish-theme-applied"
+    mark.write_text(theme + "\n", encoding="utf-8")
+
+
+def sync():
+    theme = current()
+    if theme is None:
+        return 0
+    try:
+        applied = (config() / "skillfish-theme-applied").read_text(encoding="utf-8").strip()
+    except OSError:
+        applied = "steampunk"            # what every home starts with
+    if applied != theme:
+        take_along(theme)
+    return 0
+
+
+def change(theme):
+    data = THEMES[theme]
+    if not pathlib.Path("/usr/share/plasma/look-and-feel", data["package"]).is_dir():
+        say("missing", data["name"], out=sys.stderr)
+        return 1
+    # the same two keys, written in the home, would beat those of the theme
+    for group, key in (("KDE", "widgetStyle"), ("Icons", "Theme")):
+        run("kwriteconfig6", "--file", "kdeglobals", "--group", group, "--key", key, "--delete")
+    if run("plasma-apply-lookandfeel", "--apply", data["package"]):
+        say("failed", out=sys.stderr)
+        return 1
+    take_along(theme)
+    say("done", data["name"])
+    return 0
+
+
+def main(args):
+    if not args:
+        theme = current()
+        say("now", THEMES[theme]["name"] if theme else text("other"))
+        return 0
+    if args == ["--sync"]:
+        return sync()
+    if len(args) == 2 and args[0] == "--hud":
+        hud(args[1], current() or "steampunk")
+        return 0
+    if len(args) == 1 and args[0] in THEMES:
+        return change(args[0])
+    say("usage", out=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

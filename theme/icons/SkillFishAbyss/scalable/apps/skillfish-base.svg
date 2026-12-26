@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<defs>
+<linearGradient id="t" gradientUnits="userSpaceOnUse" x1="64" y1="6" x2="64" y2="122"><stop offset="0" stop-color="#2a303b"/><stop offset="1" stop-color="#11141a"/></linearGradient>
+<radialGradient id="l" gradientUnits="userSpaceOnUse" cx="64" cy="118" r="80"><stop offset="0" stop-color="#a9b6c8" stop-opacity="0.200"/><stop offset="1" stop-color="#a9b6c8" stop-opacity="0"/></radialGradient>
+<linearGradient id="e" gradientUnits="userSpaceOnUse" x1="64" y1="6" x2="64" y2="122"><stop offset="0" stop-color="#ffffff" stop-opacity="0.300"/><stop offset="0.500" stop-color="#ffffff" stop-opacity="0.060"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.030"/></linearGradient>
+<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="44" y1="28" x2="84" y2="100"><stop offset="0" stop-color="#f4f7fb"/><stop offset="1" stop-color="#a9b6c8"/></linearGradient>
+</defs>
+<path d="M64 6C108 6 122 20 122 64C122 108 108 122 64 122C20 122 6 108 6 64C6 20 20 6 64 6Z" fill="url(#t)"/><path d="M64 6C108 6 122 20 122 64C122 108 108 122 64 122C20 122 6 108 6 64C6 20 20 6 64 6Z" fill="url(#l)"/><path d="M64 6C108 6 122 20 122 64C122 108 108 122 64 122C20 122 6 108 6 64C6 20 20 6 64 6Z" fill="none" stroke="url(#e)" stroke-width="1.500"/>
+<path d="M64 34L96 50L64 66L32 50Z" fill="none" stroke="url(#g)" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 65L64 81L96 65" fill="none" stroke="url(#g)" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 80L64 96L96 80" fill="none" stroke="#f4f7fb" stroke-opacity="0.260" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

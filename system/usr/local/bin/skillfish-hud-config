@@ -51,7 +51,7 @@ set -u
 #
 # 12: Bluetooth decided by conky at run time (see b_bluetooth). Raising the
 #     number is what rewrites the configurations that lost the section.
-VERSIONE=12
+VERSIONE=13
 VAL=/usr/local/bin/skillfish-hud-val
 OUT="${1:-$HOME/.config/conky/skillfish.conf}"
 PREF="${SKILLFISH_HUD_PREF:-$HOME/.config/skillfish/hud.json}"
@@ -109,7 +109,7 @@ BARRA_GPU=$(( LARGHEZZA - 32 ))
 # una BC-250 e su un portatile Intel.
 
 b_titolo(){
-  printf '${font DejaVu Sans:bold:size=%s}${color D8A849}SkillFish${color1}OS${font}${alignr}${color1}${time %%a %%d  %%H:%%M}\n' "$((FONT+3))"
+  printf '${font DejaVu Sans:bold:size=%s}${color}SkillFish${color1}OS${font}${alignr}${color1}${time %%a %%d  %%H:%%M}\n' "$((FONT+3))"
 }
 
 # La versione del kernel sotto al nome: e' identita', non una misura, quindi
@@ -153,7 +153,7 @@ b_gpu(){
 }
 
 b_gpubar(){
-  ce_util && printf '${voffset 3}${color D8A849}${execibar 6,%s skillfish-hud-val gpu_util}\n' "$BARRA_GPU"
+  ce_util && printf '${voffset 3}${color}${execibar 6,%s skillfish-hud-val gpu_util}\n' "$BARRA_GPU"
 }
 
 b_volt(){
@@ -250,7 +250,7 @@ b_disco(){
 # The line ending sits inside the if: on a machine without an adapter the
 # section leaves no empty line behind. The loop below knows not to add one.
 b_bluetooth(){
-  printf '${if_existing /sys/class/bluetooth/hci0}${voffset 4}${color D8A849}── Bluetooth ──${color}\n'
+  printf '${if_existing /sys/class/bluetooth/hci0}${voffset 4}${color}── Bluetooth ──${color}\n'
   printf '${execpi 15 skillfish-hud-bt}\n${endif}'
 }
 
@@ -340,6 +340,9 @@ done
 
 printf ']];\n'
 } > "$OUT"
+
+# The colours above are the brass ones; another theme of ours has its own.
+command -v skillfish-theme >/dev/null 2>&1 && skillfish-theme --hud "$OUT" >/dev/null 2>&1
 
 echo "scritta $OUT"
 echo "  ordine: $ORDINE"

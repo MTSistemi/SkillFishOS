@@ -13,3 +13,5 @@ system/** text=auto eol=lf
 # prima riga (#!/bin/bash seguito da CR) e gli script della ISO escono con lo
 # shebang rotto.
 iso/** text=auto eol=lf
+proton/patches/*.patch text eol=lf
+*.tar.xz binary

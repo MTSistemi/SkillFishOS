@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<defs>
+<linearGradient id="t" gradientUnits="userSpaceOnUse" x1="64" y1="6" x2="64" y2="122"><stop offset="0" stop-color="#2a303b"/><stop offset="1" stop-color="#11141a"/></linearGradient>
+<radialGradient id="l" gradientUnits="userSpaceOnUse" cx="64" cy="118" r="80"><stop offset="0" stop-color="#e6a13c" stop-opacity="0.200"/><stop offset="1" stop-color="#e6a13c" stop-opacity="0"/></radialGradient>
+<linearGradient id="e" gradientUnits="userSpaceOnUse" x1="64" y1="6" x2="64" y2="122"><stop offset="0" stop-color="#ffffff" stop-opacity="0.300"/><stop offset="0.500" stop-color="#ffffff" stop-opacity="0.060"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.030"/></linearGradient>
+<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="44" y1="28" x2="84" y2="100"><stop offset="0" stop-color="#ffe0a3"/><stop offset="1" stop-color="#e6a13c"/></linearGradient>
+</defs>
+<path d="M64 6C108 6 122 20 122 64C122 108 108 122 64 122C20 122 6 108 6 64C6 20 20 6 64 6Z" fill="url(#t)"/><path d="M64 6C108 6 122 20 122 64C122 108 108 122 64 122C20 122 6 108 6 64C6 20 20 6 64 6Z" fill="url(#l)"/><path d="M64 6C108 6 122 20 122 64C122 108 108 122 64 122C20 122 6 108 6 64C6 20 20 6 64 6Z" fill="none" stroke="url(#e)" stroke-width="1.500"/>
+<path d="M64 28V52M54 43L64 53L74 43" fill="none" stroke="url(#g)" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M46 62H82C93 62 97 71 98 80C99 92 90 97 84 90L79 85H49L44 90C38 97 29 92 30 80C31 71 35 62 46 62Z" fill="none" stroke="url(#g)" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

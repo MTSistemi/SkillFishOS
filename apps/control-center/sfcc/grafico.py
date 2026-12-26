@@ -691,9 +691,10 @@ class CurvaVentola(Inserto):
 class CurvaVF(Inserto):
     """The GPU voltage/frequency curve of the governor: MHz along, mV up.
 
-    ⚠️ The hard limits of the chip are drawn AND enforced: 700-1129 mV is the
-    OD_RANGE the driver declares for this ASIC and the governor clamps to it as
-    well; a point cannot be dragged outside. The ceiling (freq_max) is drawn
+    ⚠️ The limits are drawn AND enforced: 700 mV is the bottom of the driver's
+    OD_RANGE, 1075 is MV_MASSIMI of the governor, which does not use a clock that
+    wants more (1110 mV hangs the board); a point cannot be dragged outside. An
+    older curve that goes higher is shown as it is, above the line. The ceiling (freq_max) is drawn
     as a vertical brass line: the curve beyond it exists but is never used.
     Points snap to 5 MHz and 5 mV: finer than that is noise on this rail.
     """
@@ -703,7 +704,7 @@ class CurvaVF(Inserto):
     Y_PASSO = 50
     X_FMT = "%d"
     Y_FMT = "%d"
-    MV_MIN, MV_MAX = 700, 1129
+    MV_MIN, MV_MAX = 700, 1075
     MHZ_MIN, MHZ_MAX = 350, 2300
 
     def __init__(self, parent=None, autonomo=False):

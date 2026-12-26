@@ -7,6 +7,7 @@ Center package to import, so only cartella_di() is taken out of it.
 """
 import ast
 import pathlib
+import re
 
 GIOCHI = (pathlib.Path(__file__).resolve().parents[1]
           / "apps" / "control-center" / "sfcc" / "pagine" / "giochi.py")
@@ -38,3 +39,27 @@ def test_not_installed_is_none():
 def test_a_prefix_of_another_release_does_not_match():
     f = _cartella_di()
     assert f("GE-Proton11-1", ["GE-Proton11-12-x86_64", "GE-Proton11-12"]) is None
+
+
+def _d3d12_dubbia():
+    tree = ast.parse(GIOCHI.read_text(encoding="utf-8"))
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "d3d12_dubbia")
+    ns = {"re": re}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), str(GIOCHI), "exec"), ns)
+    return ns["d3d12_dubbia"]
+
+
+def test_releases_with_the_missing_barrier_are_marked():
+    f = _d3d12_dubbia()
+    assert f("GE-Proton11-13") and f("GE-Proton11-19") and f("GE-Proton11-18-x86_64")
+
+
+def test_other_releases_are_not_marked():
+    f = _d3d12_dubbia()
+    for n in ("GE-Proton11-1", "GE-Proton11-6", "GE-Proton11-12", "GE-Proton11-12-x86_64", "GE-Proton11-20", "GE-Proton10-34"):
+        assert not f(n), n
+
+
+def test_the_web_panel_marks_the_same_releases():
+    web = GIOCHI.parents[3] / "dashboard" / "skillfish-dashboardd"
+    assert 'GE-Proton11-1[3-9](-x86_64)?' in web.read_text(encoding="utf-8")

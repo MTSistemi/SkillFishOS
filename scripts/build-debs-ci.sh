@@ -217,6 +217,9 @@ put $P 0644 apps/control-center/os.skillfish.control-center.policy usr/share/pol
 while IFS= read -r f; do
   put $P 0644 "apps/control-center/sfcc/$f" "usr/share/skillfish/control-center/sfcc/$f"
 done < <(cd apps/control-center/sfcc && find . -name '*.py' -printf '%P\n')
+# Our d3d12core.dll for the GE-Proton releases with the missing barrier. Built by
+# proton/build-d3d12core.sh, which also names the exact sources (LGPL 2.1).
+put $P 0644 apps/control-center/proton-fix/GE-Proton11-19.tar.xz usr/share/skillfish/control-center/proton-fix/GE-Proton11-19.tar.xz
 put $P 0644 apps/control-center/os.skillfish.control-center.desktop usr/share/applications/os.skillfish.control-center.desktop
 # the .sfmon recordings of the Monitor open here now
 put $P 0644 system/usr/share/mime/packages/os.skillfish.monitor.xml usr/share/mime/packages/os.skillfish.monitor.xml
@@ -1619,6 +1622,17 @@ putdir $P theme/plasma-theme/SkillFishSteampunk       usr/share/plasma/desktopth
 putdir $P theme/look-and-feel/org.skillfish.steampunk usr/share/plasma/look-and-feel/org.skillfish.steampunk
 putdir $P theme/Kvantum/SkillFishSteampunk            usr/share/Kvantum/SkillFishSteampunk
 put $P 0644 theme/color-scheme/SkillFishSteampunk.colors usr/share/color-schemes/SkillFishSteampunk.colors
+# SkillFish Abyss: the dark theme, chosen by the user in System Settings. It is
+# next to the brass one, which stays the default. The icons are drawn by
+# theme/abyss/make-icons.py, which is not shipped.
+putdir $P theme/icons/SkillFishAbyss                  usr/share/icons/SkillFishAbyss
+putdir $P theme/look-and-feel/org.skillfish.abyss     usr/share/plasma/look-and-feel/org.skillfish.abyss
+putdir $P theme/wallpapers-abyss/SkillFishAbyss       usr/share/wallpapers/SkillFishAbyss
+put $P 0644 theme/color-scheme/SkillFishAbyss.colors  usr/share/color-schemes/SkillFishAbyss.colors
+put $P 0644 system/etc/xdg/plasma-workspace/env/skillfish-qt-style.sh etc/xdg/plasma-workspace/env/skillfish-qt-style.sh
+# What Plasma does not change with the theme (wallpaper, lock screen, HUD, GTK).
+put $P 0755 system/usr/local/bin/skillfish-theme usr/local/bin/skillfish-theme
+put $P 0644 system/etc/xdg/autostart/skillfish-theme-sync.desktop etc/xdg/autostart/skillfish-theme-sync.desktop
 # Lo sfondo come vero PACCHETTO wallpaper, non come PNG sciolto.
 # Plasma, nella chiave Image= del look-and-feel, si aspetta una cartella con
 # metadata.json e contents/images/: davanti a un file singolo non lo risolve e
@@ -2425,6 +2439,14 @@ check skillfish-theme_${VER}_all.deb         ./usr/share/sddm/themes/skillfish-b
 # "Wydajnosc" con la n accentata. Senza questo controllo tornerebbero a perdersi.
 check skillfish-tuner_${VER}_all.deb         ./usr/share/skillfish/tuner-presets.json "Wydajność"
 check skillfish-theme_${VER}_all.deb         ./usr/share/icons/SkillFishSteampunk/index.theme        SkillFish
+check skillfish-theme_${VER}_all.deb ./usr/share/icons/SkillFishAbyss/index.theme "Inherits=breeze-dark,hicolor"
+check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.abyss/contents/defaults ColorScheme=SkillFishAbyss
+check skillfish-theme_${VER}_all.deb ./usr/share/wallpapers/SkillFishAbyss/metadata.json SkillFishAbyss
+check skillfish-theme_${VER}_all.deb ./etc/xdg/plasma-workspace/env/skillfish-qt-style.sh QT_STYLE_OVERRIDE
+check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.steampunk/contents/previews/preview.png PNG
+check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.abyss/contents/previews/preview.png PNG
+check skillfish-theme_${VER}_all.deb ./usr/local/bin/skillfish-theme take_along
+check skillfish-theme_${VER}_all.deb ./etc/xdg/autostart/skillfish-theme-sync.desktop "skillfish-theme --sync"
 # guard: the icon must paint with its OWN gradient — a dangling cross-icon ref
 # renders as an empty frame on qt6-svg >= 6.10.2-9 (see fix-icon-gradient-refs.py)
 check skillfish-theme_${VER}_all.deb ./usr/share/icons/SkillFishSteampunk/scalable/actions/document-open.svg document_open_copper
@@ -2583,6 +2605,8 @@ check skillfish-control-center_${VER}_all.deb ./usr/local/bin/skillfish-cc-helpe
 # FreeFG: the pinned release with its hash, and the command the page and the terminal use
 check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/sfcc/freefg.py 'SHA256 = "6fa3a44d'
 check skillfish-control-center_${VER}_all.deb ./usr/local/bin/skillfish-freefg 'freefg.main'
+check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/sfcc/protonfix.py 'def make_copy'
+check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/proton-fix/GE-Proton11-19.tar.xz 7zXZ
 check skillfish-control-center_${VER}_all.deb ./usr/local/bin/skillfish-cc-helper 'reset-failed'
 check skillfish-control-center_${VER}_all.deb ./usr/local/bin/skillfish-cc-helper '/usr/bin/skillfish-mesa'
 check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/sfcc/pagine/tuner.py 'ProvaCurva'

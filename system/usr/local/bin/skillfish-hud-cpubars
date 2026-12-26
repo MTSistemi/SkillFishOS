@@ -38,9 +38,9 @@ while [ "$i" -le "$THREAD" ]; do
     # configurazione scritta a mano sulla scheda, tenuta identica per non
     # muovere di un pixel l'HUD di chi ce l'ha già.
     if [ "$riga" -eq 0 ]; then
-        printf '${voffset 3}${color D8A849}'
+        printf '${voffset 3}${color}'
     else
-        printf '${voffset 2}${color D8A849}'
+        printf '${voffset 2}${color}'
     fi
     riga=$((riga + 1))
     j=0

@@ -232,7 +232,7 @@ let GOV = null;            // last gov-get
 let PUNTI = [];            // [[mhz, mv], ...]
 let TETTO = 2100;
 let trascina = -1, ksel = -1;
-const X0=300, X1=2300, Y0=650, Y1=1150, MV_MIN=700, MV_MAX=1129;
+const X0=300, X1=2300, Y0=650, Y1=1150, MV_MIN=700, MV_MAX=1075;
 function areaVF(c){ return {l:44,t:10,r:c.width-14,b:c.height-24}; }
 function pxVF(a,x,y){ return [a.l+(x-X0)/(X1-X0)*(a.r-a.l), a.b-(y-Y0)/(Y1-Y0)*(a.b-a.t)]; }
 function valVF(a,px,py){ return [X0+(px-a.l)/(a.r-a.l)*(X1-X0), Y0+(a.b-py)/(a.b-a.t)*(Y1-Y0)]; }
@@ -263,7 +263,7 @@ function clampaVF(m,v){ return [Math.max(350,Math.min(2300,Math.round(m/5)*5)), 
 // the knots as numbers: every value typed by hand
 function tabellaVF(){ const tb=$("#ktab"); tb.innerHTML="";
   PUNTI.forEach(([m,v],i)=>{ const tr=document.createElement("tr"); if(i===ksel) tr.className="sel";
-    tr.innerHTML='<td><input type="number" class="k" min="350" max="2300" step="1" value="'+m+'"></td><td><input type="number" class="k" min="700" max="1129" step="1" value="'+v+'"></td>';
+    tr.innerHTML='<td><input type="number" class="k" min="350" max="2300" step="1" value="'+m+'"></td><td><input type="number" class="k" min="700" max="1075" step="1" value="'+v+'"></td>';
     const [im,iv]=tr.querySelectorAll("input");
     tr.onclick=()=>{ ksel=i; tabellaVF(); disegnaVF(); };
     im.onchange=()=>{ const x=+im.value; if(!isNaN(x)){ PUNTI[i][0]=Math.max(350,Math.min(2300,Math.round(x))); sistemaVF(); } };

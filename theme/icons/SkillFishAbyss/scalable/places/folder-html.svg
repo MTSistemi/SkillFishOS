@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<defs>
+<linearGradient id="b" gradientUnits="userSpaceOnUse" x1="64" y1="22" x2="64" y2="70"><stop offset="0" stop-color="#2fb8a6"/><stop offset="1" stop-color="#1b6f69"/></linearGradient>
+<linearGradient id="t" gradientUnits="userSpaceOnUse" x1="64" y1="42" x2="64" y2="108"><stop offset="0" stop-color="#3a424f"/><stop offset="1" stop-color="#1c212a"/></linearGradient>
+<linearGradient id="e" gradientUnits="userSpaceOnUse" x1="64" y1="42" x2="64" y2="108"><stop offset="0" stop-color="#ffffff" stop-opacity="0.340"/><stop offset="0.500" stop-color="#ffffff" stop-opacity="0.060"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.030"/></linearGradient>
+<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="50" y1="56" x2="78" y2="92"><stop offset="0" stop-color="#8ff0df"/><stop offset="1" stop-color="#2fb8a6"/></linearGradient>
+</defs>
+<path d="M12 34Q12 22 24 22H46Q51 22 54 26L59 32H104Q116 32 116 44V70H12Z" fill="url(#b)"/>
+<path d="M12 54Q12 42 24 42H104Q116 42 116 54V94Q116 106 104 106H24Q12 106 12 94Z" fill="url(#t)"/>
+<path d="M12.700 54Q12.700 42.700 24 42.700H104Q115.300 42.700 115.300 54V94Q115.300 105.300 104 105.300H24Q12.700 105.300 12.700 94Z" fill="none" stroke="url(#e)" stroke-width="1.500"/>
+
+</svg>
