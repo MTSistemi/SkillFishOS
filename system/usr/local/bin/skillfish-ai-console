@@ -107,15 +107,29 @@ C=$'\e[38;5;223m'   # crema
 S=$'\e[38;5;101m'   # spento
 Z=$'\e[0m'
 
+# One column for all the values, two blanks after the longest label. It is counted
+# in characters, whatever the locale of whoever starts us: printf %-18s counts
+# bytes, and an accent or a Cyrillic label would shift its row.
+value_column() {
+    local LC_ALL=C.UTF-8 label longest=0
+    for label in "$T2" "$T3" "$T4" "$T7"; do
+        [ "${#label}" -gt "$longest" ] && longest=${#label}
+    done
+    COLUMN=$((longest + 5))
+}
+value_column
+row() { printf '  %s%s%s\e[%dG%s%s%s\n' "$S" "$1" "$Z" "$COLUMN" "$2" "$3" "$Z"; }    # label, colour, value
+
 header() {
     printf '%s\n%s' "$PULISCI" "$O"
     [ -r "$ARTE" ] && cat "$ARTE"
     printf '%s\n' "$Z"
     printf '  %sSkillFishOS%s  %s%s%s\n\n' "$C" "$Z" "$S" "$T1" "$Z"
-    printf '  %s%-18s%s %shttp://%s:8888/v1%s\n' "$S" "$T2" "$Z" "$C" "$IP" "$Z"
-    printf '  %s%-18s%s %shttps://%s:8443%s\n\n' "$S" "$T3" "$Z" "$C" "$IP" "$Z"
-    printf '  %s%s:%s  %sskillfish-ai-mode off%s\n' "$S" "$T4" "$Z" "$O" "$Z"
-    printf '  %s%-20s %s%s\n' "$S" "" "$T5" "$Z"
+    row "$T2" "$C" "http://$IP:8888/v1"
+    row "$T3" "$C" "https://$IP:8443"
+    echo
+    row "$T4" "$O" "skillfish-ai-mode off"
+    row "" "$S" "$T5"
 }
 memory_line() { printf '  %s%s GB / %s GB %s%s' "$O" "$LIBERI" "$TOTALE" "$T6" "$Z"; }
 
@@ -215,7 +229,8 @@ TI=${RUNTIME_DIRECTORY:-/run/skillfish-ai-console}/terminfo
 NVTOP=$(command -v nvtop)
 if [ -n "$NVTOP" ] && [ $((${ROWS:-0} - TOP + 1)) -ge "$MIN_ROWS" ] && [ "${COLS:-0}" -ge 80 ] &&
         mkdir -p "$TI" && infocmp linux 2>/dev/null | sed 's/\bcsr=[^,]*, *//' | tic -o "$TI" - 2>/dev/null; then
-    printf '  %s%s:%s  %s%s%s\n\n' "$S" "$T7" "$Z" "$C" "$T8" "$Z"
+    row "$T7" "$C" "$T8"
+    echo
     ROW=$((TOP - 2))
     memory_line
     # ⚠️ The keys never reach nvtop: it runs as root to see every process, and F9

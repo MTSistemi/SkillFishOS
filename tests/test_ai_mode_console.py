@@ -148,3 +148,22 @@ def test_each_row_is_complete_in_itself_and_above_nvtop(tmp_path):
     assert rows == list("1234567") * 2
     assert "\n" not in out and out.count("\x1b7") == 14
     assert "IN_USE  ·  Q8_0" in out and "NO_MODEL" in out
+
+
+@pytest.mark.parametrize("lang", ["it", "pl", "uk", "ru", "es", "pt", "de", "fr", "en"])
+@needs_linux
+def test_the_values_share_a_column_in_every_language(lang):
+    """Labels of any length and alphabet: same column, no overlap, and it fits in 80."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    code = "L=%s; IP=192.168.100.100; S=; C=; O=; Z=; PULISCI=; ARTE=/none\n" % lang
+    code += text[text.index('case "$L" in'):text.index("# \u26a0\ufe0f Niente `clear`")]
+    code += text[text.index("value_column() {"):text.index("memory_line() {")]
+    code += 'header; row "$T7" "$C" "$T8"\n'
+    out = subprocess.run(["bash", "-c", code], capture_output=True, text=True, encoding="utf-8",
+                         timeout=30, env={"PATH": os.environ["PATH"], "LC_ALL": "C"}).stdout
+    rows = re.findall(r"^(  .*?)\x1b\[(\d+)G(.*)$", out, re.M)
+    assert len(rows) == 5 and rows[3][0].strip() == ""
+    assert len({column for _, column, _ in rows}) == 1
+    column = int(rows[0][1])
+    assert max(len(label) for label, _, _ in rows) == column - 3
+    assert max(column - 1 + len(value) for _, _, value in rows) <= 80
