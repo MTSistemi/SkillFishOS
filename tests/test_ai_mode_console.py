@@ -39,8 +39,11 @@ def bash(tmp_path, code, processes=""):
                           encoding="utf-8", timeout=30).stdout
 
 
-def run(tmp_path, rows, cols, seconds=6):
-    """What the script writes on a terminal of this size, with a stand-in for nvtop."""
+def run(tmp_path, rows, cols, seconds=6, later=None):
+    """What the script writes on a terminal of this size, with a stand-in for nvtop.
+
+    later: the size the terminal takes one second after the first text, as at boot.
+    """
     import fcntl
     import pty
     import signal
@@ -55,8 +58,13 @@ def run(tmp_path, rows, cols, seconds=6):
         os.execvp("bash", ["bash", str(SCRIPT)])
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
     os.write(fd, b"q\n")
-    out, end = b"", time.monotonic() + seconds
+    out, end, grow = b"", time.monotonic() + seconds, None
     while time.monotonic() < end and b"KEY=" not in out:
+        if later and out and grow is None:
+            grow = time.monotonic() + 1
+        if grow and time.monotonic() >= grow:
+            fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", *later, 0, 0))
+            later = grow = None
         if select.select([fd], [], [], 0.2)[0]:
             try:
                 out += os.read(fd, 65536)
@@ -72,7 +80,8 @@ def test_nvtop_gets_the_rows_under_the_text(tmp_path):
     out = run(tmp_path, 67, 240)
     top, bottom = map(int, re.search(r"\x1b\[(\d+);(\d+)r\x1b\[\?6h", out).groups())
     assert bottom == 67
-    text = out[:out.index("\x1b[%d;" % top)]
+    end = out.index("\x1b[%d;" % top)
+    text = out[out.rindex("\x1b[2J", 0, end):end]      # drawn twice: the last one stays
     assert text.count("\n") + 1 < top, "the text would run into nvtop"
     assert ":8443" in text and "skillfish-ai-mode off" in text and "Alt+F2" in text
     assert "LINES=%d COLUMNS=240" % (bottom - top + 1) in out
@@ -87,9 +96,30 @@ def test_nvtop_cannot_undo_the_region_and_never_sees_a_key(tmp_path):
 
 @needs_linux
 def test_a_small_screen_keeps_the_login_prompt(tmp_path):
-    out = run(tmp_path, 25, 80, 2)
+    out = run(tmp_path, 25, 80, 8)
     assert "skillfish-ai-mode off" in out
     assert "LINES=" not in out and "Alt+F2" not in out
+    assert re.search(r"GB / [\d.]+ GB", out), "it must stop waiting for a bigger screen"
+
+
+@needs_linux
+def test_at_boot_it_waits_for_the_real_size_of_the_screen(tmp_path):
+    """The kernel shows an 80x25 stand-in until the graphics console takes over."""
+    out = run(tmp_path, 25, 80, 9, later=(64, 160))
+    top, bottom = map(int, re.search(r"\x1b\[(\d+);(\d+)r\x1b\[\?6h", out).groups())
+    assert bottom == 64 and "LINES=%d COLUMNS=160" % (bottom - top + 1) in out
+    last = out.rindex("\x1b[2J")
+    assert ":8443" in out[last:], "the text is drawn again on the real screen"
+
+
+@needs_linux
+def test_at_boot_udev_does_not_leave_the_screen_in_8_bit_mode(tmp_path):
+    """The font script of console-setup, run by udev, switches UTF-8 off."""
+    udevadm = tmp_path / "udevadm"
+    udevadm.write_text("#!/bin/bash\n[ \"$1\" = settle ] && printf '\\e%%@'\n")
+    udevadm.chmod(0o700)
+    out = run(tmp_path, 67, 240)
+    assert "\x1b%@" in out and out.rindex("\x1b%@") < out.rindex("\x1b%G") < out.index("LINES=")
 
 
 def test_every_language_says_how_to_log_in():

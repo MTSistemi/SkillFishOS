@@ -338,10 +338,28 @@ rate_draw() {       # $1 = 1 while nvtop holds its region
 # a description of this same terminal without csr, and the height as LINES.
 MIN_ROWS=20                     # fewer than these and nvtop has no room for its charts
 TOP=$(($(header | wc -l) + 5))  # the text, the login and memory lines, two blank ones
-read -r ROWS COLS < <(stty size 2>/dev/null)
+enough_room() {
+    read -r ROWS COLS < <(stty size 2>/dev/null)
+    [ $((${ROWS:-0} - TOP + 1)) -ge "$MIN_ROWS" ] && [ "${COLS:-0}" -ge 80 ]
+}
+# ⚠️ AT BOOT THE SCREEN IS NOT THERE YET (both measured on 26/12/2026).
+# 1. The kernel keeps a stand-in console of 80x25 until something is written on it
+#    (deferred takeover), and our header is often that something: the real size
+#    comes about half a second later. Judging at once meant a login prompt instead
+#    of nvtop until the next restart of this unit.
+# 2. When the graphics console arrives, udev runs the font script of console-setup,
+#    which puts every console back in 8-bit mode, a tenth of a second later: the
+#    frames of nvtop became garbage and its figures moved out of place. So udev
+#    finishes first, and then the text is drawn again, UTF-8 included.
+for _ in {1..25}; do
+    enough_room && break
+    sleep 0.2
+done
+udevadm settle --timeout=5 2>/dev/null
+header
 TI=${RUNTIME_DIRECTORY:-/run/skillfish-ai-console}/terminfo
 NVTOP=$(command -v nvtop)
-if [ -n "$NVTOP" ] && [ $((${ROWS:-0} - TOP + 1)) -ge "$MIN_ROWS" ] && [ "${COLS:-0}" -ge 80 ] &&
+if [ -n "$NVTOP" ] && enough_room &&
         mkdir -p "$TI" && infocmp linux 2>/dev/null | sed 's/\bcsr=[^,]*, *//' | tic -o "$TI" - 2>/dev/null; then
     row "$T7" "$C" "$T8"
     echo
