@@ -3,8 +3,8 @@ Description=Check now and then whether to tell the user about updates
 Documentation=https://github.com/MTSistemi/SkillFishOS
 
 [Timer]
-# Non subito dopo l'accesso: chi accende la macchina per giocare non vuole una
-# notifica in faccia mentre il desktop sta ancora finendo di comparire.
+# Not right after the login: whoever turns the machine on to play does not want
+# a notification while the desktop is still coming up.
 OnStartupSec=5min
 OnUnitActiveSec=1h
 RandomizedDelaySec=5min

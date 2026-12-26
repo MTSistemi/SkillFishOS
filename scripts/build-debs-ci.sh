@@ -1744,7 +1744,7 @@ put $P 0644 system/etc/skel/.config/kscreenlockerrc    etc/skel/.config/kscreenl
 for a in theme/avatars/steampunk-*.png; do
   put $P 0644 "$a" "usr/share/plasma/avatars/$(basename "$a")"
 done
-ctrl $P "hicolor-icon-theme, plymouth, plymouth-label" "SkillFishOS Steampunk theme - icons, cursors, Plasma theme and colours" \
+ctrl $P "hicolor-icon-theme, plymouth, plymouth-label" "SkillFishOS themes - Steampunk (default) and Abyss: icons, cursors, Plasma theme and colours" \
   "Icons, cursors, Plasma theme, colours and panel layout. Also puts the menu
 button back if an update changed it."
 # NON generare una icon-theme.cache per i nostri temi: TOGLIERLA.
@@ -2526,6 +2526,7 @@ check skillfish-hub_${VER}_all.deb ./usr/local/bin/skillfish-hub "def firmware"
 check skillfish-hub_${VER}_all.deb ./usr/local/bin/skillfish-hub-notify "notify-send"
 check skillfish-hub_${VER}_all.deb ./etc/systemd/system/skillfish-hub-refresh.timer "OnCalendar=hourly"
 check skillfish-hub_${VER}_all.deb ./usr/lib/systemd/user/skillfish-hub-notify.timer "OnUnitActiveSec"
+check skillfish-hub_${VER}_all.deb ./usr/lib/systemd/user/skillfish-hub-notify.service "ConditionUser=!@system"
 
 
 # IL CONFIGURATORE DEL HUD, ANCHE DAL WEB.
