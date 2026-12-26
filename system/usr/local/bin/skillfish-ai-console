@@ -44,55 +44,64 @@ it) T1="il desktop e' spento, la memoria e' del modello"
     T5="oppure il pulsante AI-Mode Off nel Remote Manager"
     T6="liberi per il modello"
     T7="Per entrare"; T8="premi Alt+F2"
-    T9="modello in uso"; T10="nessun modello in uso" ;;
+    T9="modello in uso"; T10="nessun modello in uso"
+    T11="token/s adesso"; T12="token/s in media" ;;
 pl) T1="pulpit jest wyłączony, pamięć należy do modelu"
     T2="API modelu"; T3="Remote Manager"; T4="Aby wrócić do pulpitu"
     T5="albo przycisk AI-Mode Off w Remote Managerze"
     T6="wolne dla modelu"
     T7="Aby się zalogować"; T8="naciśnij Alt+F2"
-    T9="używany model"; T10="żaden model nie jest używany" ;;
+    T9="używany model"; T10="żaden model nie jest używany"
+    T11="tokeny/s teraz"; T12="tokeny/s średnio" ;;
 uk) T1="стільницю вимкнено, пам'ять належить моделі"
     T2="API моделі"; T3="Remote Manager"; T4="Щоб повернутися до стільниці"
     T5="або кнопка AI-Mode Off у Remote Manager"
     T6="вільно для моделі"
     T7="Щоб увійти"; T8="натисніть Alt+F2"
-    T9="модель у роботі"; T10="жодна модель не працює" ;;
+    T9="модель у роботі"; T10="жодна модель не працює"
+    T11="токенів/с зараз"; T12="токенів/с у середньому" ;;
 ru) T1="рабочий стол выключен, память принадлежит модели"
     T2="API модели"; T3="Remote Manager"; T4="Чтобы вернуться к рабочему столу"
     T5="или кнопка AI-Mode Off в Remote Manager"
     T6="свободно для модели"
     T7="Чтобы войти"; T8="нажмите Alt+F2"
-    T9="модель в работе"; T10="ни одна модель не работает" ;;
+    T9="модель в работе"; T10="ни одна модель не работает"
+    T11="токенов/с сейчас"; T12="токенов/с в среднем" ;;
 es) T1="el escritorio está apagado, la memoria es del modelo"
     T2="API del modelo"; T3="Remote Manager"; T4="Para volver al escritorio"
     T5="o el botón AI-Mode Off en el Remote Manager"
     T6="libre para el modelo"
     T7="Para entrar"; T8="pulsa Alt+F2"
-    T9="modelo en uso"; T10="ningún modelo en uso" ;;
+    T9="modelo en uso"; T10="ningún modelo en uso"
+    T11="tokens/s ahora"; T12="tokens/s de media" ;;
 pt) T1="a área de trabalho está desligada, a memória é do modelo"
     T2="API do modelo"; T3="Remote Manager"; T4="Para voltar à área de trabalho"
     T5="ou o botão AI-Mode Off no Remote Manager"
     T6="livre para o modelo"
     T7="Para entrar"; T8="prima Alt+F2"
-    T9="modelo em uso"; T10="nenhum modelo em uso" ;;
+    T9="modelo em uso"; T10="nenhum modelo em uso"
+    T11="tokens/s agora"; T12="tokens/s em média" ;;
 de) T1="der Desktop ist aus, der Speicher gehört dem Modell"
     T2="API des Modells"; T3="Remote Manager"; T4="Zurück zum Desktop"
     T5="oder die Schaltfläche AI-Mode Off im Remote Manager"
     T6="frei für das Modell"
     T7="Zum Anmelden"; T8="Alt+F2 drücken"
-    T9="Modell in Betrieb"; T10="kein Modell in Betrieb" ;;
+    T9="Modell in Betrieb"; T10="kein Modell in Betrieb"
+    T11="Token/s jetzt"; T12="Token/s im Mittel" ;;
 fr) T1="le bureau est éteint, la mémoire est au modèle"
     T2="API du modèle"; T3="Remote Manager"; T4="Pour revenir au bureau"
     T5="ou le bouton AI-Mode Off dans le Remote Manager"
     T6="libre pour le modèle"
     T7="Pour se connecter"; T8="appuyez sur Alt+F2"
-    T9="modèle utilisé"; T10="aucun modèle utilisé" ;;
+    T9="modèle utilisé"; T10="aucun modèle utilisé"
+    T11="tokens/s maintenant"; T12="tokens/s en moyenne" ;;
 *)  T1="the desktop is off, the memory belongs to the model"
     T2="model API"; T3="Remote Manager"; T4="Back to the desktop"
     T5="or the AI-Mode Off button in the Remote Manager"
     T6="free for the model"
     T7="To log in"; T8="press Alt+F2"
-    T9="model in use"; T10="no model in use" ;;
+    T9="model in use"; T10="no model in use"
+    T11="tokens/s now"; T12="tokens/s on average" ;;
 esac
 
 # ⚠️ Niente `clear`: senza TERM impostato stampa "TERM environment variable not
@@ -163,11 +172,12 @@ model_name() {
     [ -n "$QUANT" ] && n=${n%?"$QUANT"}
     [[ -n $QUANT && $n == *-UD ]] && { n=${n%-UD}; QUANT="UD-$QUANT"; }
     n=${n//_/ }
-    if [[ $n != *[A-Z]* ]]; then            # z_image_turbo: all lower case
+    if [[ $n != *[A-Z]* ]]; then            # z_image_turbo, all lower case: Z-Image-Turbo
         local w out=""
         for w in $n; do out+="${out:+ }${w^}"; done
         n=$out
     fi
+    n=${n// /-}
     NAME=${n:0:60}
 }
 
@@ -215,6 +225,107 @@ model_update() {    # true if what is on the screen has to change
     return 0
 }
 
+# --- how fast it writes ----------------------------------------------------------
+# Tokens per second, now and on average, for a text model: llama-server says at
+# /slots how many tokens each answer has so far. The port is on its command line;
+# the key is there too with Unsloth Studio, in the environment with our own engine.
+# An image model has no tokens, and nothing is shown.
+RATE_COL=84; RATE_WIDTH=36; RATE_ROW=9
+PID=""; PORT=""; KEY=""; LIVE=""; MEAN=""; PAUSE=5
+TOKENS=0; USEC=0; LAST=0; RECENT=()
+declare -A HAD=()
+
+# The llama-server that has the model on the screen: PID, PORT and KEY.
+# ⚠️ Any user can start something with that name: what it says is good for the
+# port if it is digits, for the key if it is plain characters, and no file it
+# names is opened.
+rate_server() {
+    local p i
+    local -a a
+    for p in $(pgrep -x llama-server); do
+        a=()
+        mapfile -d '' -t a 2>/dev/null < "/proc/$p/cmdline"
+        [[ -n $MODEL && " ${a[*]} " == *" $MODEL "* ]] || continue
+        PORT=8080
+        KEY=$(tr '\0' '\n' 2>/dev/null < "/proc/$p/environ" | sed -n 's/^LLAMA_API_KEY=//p' | head -1)
+        for i in "${!a[@]}"; do
+            case "${a[i]}" in
+                --port) PORT=${a[i + 1]:-} ;;
+                --port=*) PORT=${a[i]#*=} ;;
+                --api-key) KEY=${a[i + 1]:-} ;;
+                --api-key=*) KEY=${a[i]#*=} ;;
+            esac
+        done
+        KEY=${KEY%%,*}
+        [[ $PORT =~ ^[0-9]{1,5}$ && $KEY =~ ^[A-Za-z0-9._~+/=-]*$ ]] || continue
+        [ "$p" = "$PID" ] || { PID=$p; TOKENS=0; USEC=0; RECENT=(); HAD=(); }
+        return 0
+    done
+    PID=""
+    return 1
+}
+
+# One line for each answer being written: "TASK TOKENS".
+# The key goes in on standard input: on the command line of curl anyone could read it.
+rate_slots() {
+    printf 'Authorization: Bearer %s\n' "$KEY" |
+        curl -sf -m 2 --noproxy '*' --max-filesize 2000000 -H @- "http://127.0.0.1:$PORT/slots" 2>/dev/null |
+        tr ',{}[]' '\n' | awk -F: '
+            /"is_processing"/ { busy = ($2 ~ /true/) }
+            /"id_task"/       { task = $2 + 0 }
+            /"n_decoded"/     { if (busy && $2 > 0) printf "%d %d\n", task, $2 }'
+}
+
+tenths() { local r=$(($1 * 10000000 / $2)); [ "$r" -lt 10000 ] && echo "$((r / 10)).$((r % 10))" || echo $((r / 10)); }
+
+# Only the time in which an answer was growing counts: from one look to the next
+# with the same answer still open. Reading the prompt and waiting are not writing.
+# "Now" is the last three looks, about three seconds: one alone would jump.
+rate_update() {     # true if what is on the screen has to change
+    local was="$PID|$LIVE|$MEAN" now task n delta=0 grew=0 tok=0 usec=0 r
+    local -A have=()
+    if ! rate_server; then
+        LIVE=""; MEAN=""; PAUSE=5
+        [ "$was" != "||" ]
+        return
+    fi
+    while read -r task n; do
+        have[$task]=$n
+        [ -n "${HAD[$task]:-}" ] && [ "$n" -ge "${HAD[$task]}" ] && { grew=1; delta=$((delta + n - HAD[$task])); }
+    done < <(rate_slots)
+    now=${EPOCHREALTIME//[.,]/}
+    if [ "$grew" = 1 ] && [ "$now" -gt "$LAST" ]; then
+        TOKENS=$((TOKENS + delta)); USEC=$((USEC + now - LAST))
+        RECENT=("$delta $((now - LAST))" "${RECENT[@]:0:2}")
+        for r in "${RECENT[@]}"; do tok=$((tok + ${r% *})); usec=$((usec + ${r#* })); done
+        LIVE=$(tenths "$tok" "$usec"); MEAN=$(tenths "$TOKENS" "$USEC")
+    else
+        LIVE=0; RECENT=()
+        [ "$USEC" -gt 0 ] || MEAN="--"
+    fi
+    LAST=$now; HAD=(); PAUSE=2
+    for task in "${!have[@]}"; do HAD[$task]=${have[$task]}; PAUSE=1; done
+    [ "$was" != "$PID|$LIVE|$MEAN" ]
+}
+
+# To the right of the addresses, one write per row as above.
+rate_draw() {       # $1 = 1 while nvtop holds its region
+    local in="" out="" i l1="" l2="" second=$((RATE_COL + RATE_WIDTH))
+    local -a live=() mean=()
+    [ "$COLS" -ge $((RATE_COL + 2 * RATE_WIDTH)) ] || return 0
+    [ "$1" = 1 ] && { in=$'\e7\e[?6l'; out=$'\e[?6h\e8'; }
+    if [ -n "$PID" ]; then              # -k: or the decimal point melts into the digits
+        l1=$T11; l2=$T12
+        mapfile -t live < <(figlet -k -w 999 -f standard -- "$LIVE" 2>/dev/null || printf '\n\n%s\n' "$LIVE")
+        mapfile -t mean < <(figlet -k -w 999 -f standard -- "$MEAN" 2>/dev/null || printf '\n\n%s\n' "$MEAN")
+    fi
+    printf '%s\e[%d;%dH\e[K%s%s\e[%dG%s%s%s' "$in" "$RATE_ROW" "$RATE_COL" "$S" "$l1" "$second" "$l2" "$Z" "$out"
+    for i in 0 1 2 3 4; do
+        printf '%s\e[%d;%dH\e[K%s%s\e[%dG%s%s%s%s' "$in" $((RATE_ROW + 1 + i)) "$RATE_COL" \
+            "$C" "${live[i]:-}" "$second" "$O" "${mean[i]:-}" "$Z" "$out"
+    done
+}
+
 # --- nvtop in the lower part of the screen --------------------------------------
 # ⚠️ NO TMUX. It would split the screen just as well, but its server runs as root
 # and one key would open a root shell on a screen where nobody has logged in.
@@ -241,9 +352,13 @@ if [ -n "$NVTOP" ] && [ $((${ROWS:-0} - TOP + 1)) -ge "$MIN_ROWS" ] && [ "${COLS
     model_update
     model_draw 0
     (
-        # the model and the memory go on changing
+        # the model, its speed and the memory go on changing
         # nvtop takes this pid with exec: when it ends, so does the loop
-        while sleep 5 && kill -0 $$ 2>/dev/null; do
+        seen=$SECONDS
+        while sleep "$PAUSE" && kill -0 $$ 2>/dev/null; do
+            rate_update && rate_draw 1
+            [ $((SECONDS - seen)) -ge 5 ] || continue
+            seen=$SECONDS
             model_update && model_draw 1
             [ $((SECONDS % 30)) -lt 5 ] || continue
             memory

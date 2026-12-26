@@ -215,9 +215,6 @@ def riga_comando():
            "--parallel", str(int(c.get("parallelo") or 1)),
            "-fa", "auto",
            "--alias", os.path.basename(m)[:-5]]
-    k = chiave()
-    if k:
-        cmd += ["--api-key", k]
     if c.get("livello") == "motore-api":
         cmd.append("--no-webui")
     r = nodi_rpc()
@@ -270,6 +267,11 @@ def main():
         # ⚠️ Come l'utente di Unsloth, non come root: i modelli e la GPU sono
         # suoi, e un llama-server di root lascerebbe in giro file che poi Studio
         # non riesce piu' a leggere.
+        # The key goes in the environment, not in the command line: that one is
+        # there to read for every user, and the AI mode screen shows it in nvtop.
+        k = chiave()
+        if k:
+            os.environ["LLAMA_API_KEY"] = k
         os.execvp("runuser", ["runuser", "-u", u, "--"] + cmd)
         return 0  # ⚠️ non ci si arriva: execvp sostituisce il processo.
 

@@ -34,7 +34,7 @@ def bash(tmp_path, code, processes=""):
     ps.write_text('#!/bin/bash\ncat "%s/processes"\n' % tmp_path)
     ps.chmod(0o700)
     (tmp_path / "processes").write_text(processes)
-    head = "PATH='%s':$PATH; T9=IN_USE; T10=NO_MODEL; COLS=240; P='%s/processes'\n" % (tmp_path, tmp_path)
+    head = "PATH='%s':$PATH; T9=IN_USE; T10=NO_MODEL; T11=; T12=; S=; C=; O=; Z=; COLS=240; P='%s/processes'\n" % (tmp_path, tmp_path)
     return subprocess.run(["bash", "-c", head + functions() + code], capture_output=True, text=True,
                           encoding="utf-8", timeout=30).stdout
 
@@ -94,7 +94,7 @@ def test_a_small_screen_keeps_the_login_prompt(tmp_path):
 
 def test_every_language_says_how_to_log_in():
     text = SCRIPT.read_text(encoding="utf-8")
-    assert text.count(" T1=") == text.count("Alt+F2") == 9
+    assert text.count(" T1=") == text.count("Alt+F2") == text.count(" T12=") == 9
 
 
 def test_the_screen_is_given_back_whole():
@@ -104,7 +104,7 @@ def test_the_screen_is_given_back_whole():
 
 
 @pytest.mark.parametrize("path,name,quant", [
-    ("/m/z_image_turbo-Q8_0.gguf", "Z Image Turbo", "Q8_0"),
+    ("/m/z_image_turbo-Q8_0.gguf", "Z-Image-Turbo", "Q8_0"),
     ("/m/Qwen-Image-2.1-Turbo-AD-Q5_K.gguf", "Qwen-Image-2.1-Turbo-AD", "Q5_K"),
     ("/m/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf", "Qwen4-35B-A3B", "UD-IQ2_XXS"),
     ("/m/plain.safetensors", "Plain", ""),
@@ -167,3 +167,68 @@ def test_the_values_share_a_column_in_every_language(lang):
     column = int(rows[0][1])
     assert max(len(label) for label, _, _ in rows) == column - 3
     assert max(column - 1 + len(value) for _, _, value in rows) <= 80
+
+
+SERVER = """#!%s
+import http.server, json, os, sys, time
+port = int(sys.argv[sys.argv.index("--port") + 1])
+key = os.environ.get("LLAMA_API_KEY") or sys.argv[sys.argv.index("--api-key") + 1]
+start = time.monotonic()
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        ok = self.path == "/slots" and self.headers.get("Authorization") == "Bearer " + key
+        self.send_response(200 if ok else 401); self.end_headers()
+        t = time.monotonic() - start
+        slots = [{"id": 0, "is_processing": t < 5, "id_task": 7, "params": {"lora": [{"id": 3}], "stop": []},
+                  "next_token": [{"has_next_token": True, "n_decoded": int(40 * min(t, 5)) + 1}]},
+                 {"id": 1, "is_processing": False, "id_task": 3, "next_token": [{"n_decoded": 900}]}]
+        self.wfile.write(json.dumps(slots, separators=(",", ":")).encode() if ok else b"")
+http.server.HTTPServer(("127.0.0.1", port), H).serve_forever()
+"""
+
+
+@needs_linux
+@pytest.mark.skipif(not shutil.which("curl"), reason="needs curl")
+@pytest.mark.parametrize("arguments,environment", [(["--api-key", "sk-a_b"], {}), ([], {"LLAMA_API_KEY": "sk-c"})])
+def test_the_speed_of_an_answer_now_and_on_average(tmp_path, arguments, environment):
+    """40 tokens a second for five seconds, then silence: the average stays, the live value goes to zero."""
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    exe = tmp_path / "llama-server"          # the kernel names a script's process after its file
+    exe.write_text(SERVER % sys.executable)
+    exe.chmod(0o700)
+    server = subprocess.Popen([str(exe), "--port", str(port), "-m", "/m/A Model-Q8_0.gguf"] + arguments,
+                              env=dict(os.environ, **environment))
+    try:
+        time.sleep(1)
+        out = bash(tmp_path, """
+            MODEL="/m/Another.gguf"; rate_update || echo "other model: nothing"
+            MODEL="/m/A Model-Q8_0.gguf"
+            for i in 1 2 3; do rate_update; sleep 0.8; done; echo "writing $LIVE $MEAN $PAUSE"
+            sleep 3; rate_update; echo "done $LIVE $MEAN $PAUSE"
+            MODEL=""; rate_update && echo "gone [$LIVE$MEAN$PID]"
+        """).splitlines()
+    finally:
+        server.kill()
+        server.wait()
+    assert out[0] == "other model: nothing" and out[3] == "gone []"
+    live, mean = map(float, out[1].split()[1:3])
+    assert 34 < live < 46 and 34 < mean < 46 and out[1].endswith(" 1")
+    assert out[2] == "done 0 %.1f 2" % mean
+
+
+@needs_linux
+def test_the_speed_is_drawn_above_nvtop_or_not_at_all(tmp_path):
+    out = bash(tmp_path, 'T11=NOW; T12=MEAN; PID=1; LIVE=41.2; MEAN=39.8; rate_draw 1; COLS=128; echo; rate_draw 1')
+    drawn, small = out.split("\n")
+    rows = re.findall(r"\x1b7\x1b\[\?6l\x1b\[(\d+);84H\x1b\[K.*?\x1b\[120G.*?\x1b\[\?6h\x1b8", drawn)
+    assert rows == ["9", "10", "11", "12", "13", "14"] and "NOW" in drawn and "MEAN" in drawn
+    assert small == ""
+
+
+def test_the_engine_does_not_show_its_key_on_the_command_line():
+    text = (ROOT / "system/usr/local/bin/skillfish-llama").read_text(encoding="utf-8")
+    assert "--api-key" not in text and 'os.environ["LLAMA_API_KEY"] = k' in text
