@@ -31,6 +31,8 @@ Zmierzone na *Black Myth: Wukong*, ta sama sesja, te same 84 °C w obu przebiega
 
 > Standardowe wpisy amdgpu w sysfs (`power_dpm_force_performance_level`, `pp_dpm_sclk`) **nie** sterują BC-250 — robi to wyłącznie skillfish-vf-governor. Grafika wchodzi na sufit tylko przy prawdziwym **nasyceniu obliczeniami graficznymi**.
 
+Napięcie ma limit: od wersji 26.12.7 regulator nie przekracza **1075 mV**. Przy 1110 mV nasza płyta się zawieszała, przy 1060 i 1075 mV nie. Jeśli twoja krzywa żąda więcej, taktowanie zatrzymuje się na ostatnim węźle, który się mieści.
+
 ## Podkręcanie i obniżanie napięcia procesora
 
 Procesorem (**8 rdzeni / 16 wątków** Zen 2 „Oberon”, dwa z nich odblokowane przez SkillFishOS za pomocą SMU — także przed startem, programem EFI, w jednym restarcie) zajmuje się przy podkręcaniu jednorazowa usługa **`bc250-smu-oc.service`**, która nakłada wartości z `/etc/bc250-smu-oc.conf` przy pomocy projektu [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc). Po nałożeniu pokazuje się jako *inactive* — to normalne (jest jednorazowa).

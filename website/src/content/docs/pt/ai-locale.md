@@ -54,6 +54,8 @@ O ambiente de trabalho ocupa memória que o modelo poderia usar. Na secção IA 
 
 Daí em diante a máquina comanda-se pelo Remote Manager de outro computador, ou por ssh. O modelo do motor nu escolhe-se antes, no mesmo cartão.
 
+Com a área de trabalho desligada, a tela mostra os endereços da máquina, o nome do **modelo em uso** em letras grandes, os **tokens por segundo** (agora e em média) e a carga da GPU. Quando o modelo muda, o nome muda sozinho. Um modelo que gera imagens não tem tokens, e essa parte fica vazia.
+
 ## Mais do que uma placa
 
 Várias placas BC-250 repartem um modelo grande demais para uma só. O cartão **Cluster** lista as placas, quanta memória têm juntas e quanto estão a consumir, e liga e desliga os nós. Um **27B de 22 GB** numa só placa nem sequer carrega; em duas corre a **7,57 tokens por segundo**.

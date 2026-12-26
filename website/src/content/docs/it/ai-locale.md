@@ -54,6 +54,8 @@ Il desktop occupa memoria che il modello potrebbe usare. Dalla sezione AI lo si 
 
 Da lì in poi la macchina si comanda dal Remote Manager di un altro computer, o da ssh. Il modello del motore nudo si sceglie prima, nella stessa scheda.
 
+A desktop spento lo schermo mostra gli indirizzi della macchina, il nome del **modello in uso** in grande, i **token al secondo** (adesso e in media) e il carico della GPU. Se il modello cambia, il nome cambia da solo. Per un modello che genera immagini i token non ci sono e quella parte resta vuota.
+
 ## Più di una scheda
 
 Più BC-250 si dividono un modello troppo grande per una sola. La scheda **Cluster** elenca le schede, quanta memoria hanno insieme e quanto stanno assorbendo, e accende e spegne i nodi. Un **27B da 22 GB** su una scheda non si carica nemmeno; su due gira a **7,57 token al secondo**.

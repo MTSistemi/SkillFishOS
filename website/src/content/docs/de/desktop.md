@@ -36,6 +36,16 @@ Das Erscheinungsbild ist eine abgestimmte Messing- und Kupferpalette (Akzent **`
 
 > Die mitgelieferten **Breeze**-Designs bleiben als tragender Rückfall installiert (sie liefern insbesondere den Dialog zum Abmelden und Ausschalten). Sie dürfen nicht entfernt werden.
 
+## Das Design SkillFish Abyss
+
+Seit 26.12.7 gibt es ein zweites Design: **SkillFish Abyss**, dunkel, mit dem Licht der Tiefsee und schlichten Symbolen für das System und unsere eigenen Programme. Andere Programme behalten ihre Symbole.
+
+So wird es eingeschaltet: **Systemeinstellungen** öffnen, dann **Globales Design**, **SkillFish Abyss** auswählen und **Anwenden** drücken. Zurück geht es mit **SkillFish Steampunk**, das der Standard bleibt. Hintergrundbild, Sperrbildschirm und HUD folgen dem gewählten Design. Im Terminal:
+
+```bash
+skillfish-theme abyss        # skillfish-theme steampunk
+```
+
 ## System-HUD (Conky)
 
 Oben rechts sitzt ein messingfarbenes **HUD**, gebaut mit **[Conky](https://github.com/brndnmtthws/conky)**, das in Echtzeit zeigt: CPU-Balken je Kern mit MHz, °C und Watt, Takt, Temperatur und Grafikspeicher der GPU, Arbeitsspeicher, Platte, Lüfter und die **verbundenen Bluetooth-Geräte** mit ihrem Ladestand (Controller, Kopfhörer …). Die Werte kommen von eigenen Helfern, die die Sensoren der Hardware direkt auslesen.

@@ -15,3 +15,7 @@ system/** text=auto eol=lf
 iso/** text=auto eol=lf
 proton/patches/*.patch text eol=lf
 *.tar.xz binary
+
+# The website is published as is to a Linux host: .htaccess, PHP and SVG must
+# go out with LF even when the build runs on Windows.
+website/** text=auto eol=lf

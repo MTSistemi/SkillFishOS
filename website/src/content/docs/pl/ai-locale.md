@@ -54,6 +54,8 @@ Pulpit zajmuje pamięć, której mógłby użyć model. W sekcji AI się go wył
 
 Od tej chwili maszyną steruje się z Remote Managera na innym komputerze albo przez ssh. Model dla samego silnika wybiera się wcześniej, w tej samej karcie.
 
+Przy wyłączonym pulpicie ekran pokazuje adresy maszyny, dużymi literami nazwę **używanego modelu**, **tokeny na sekundę** (teraz i średnio) oraz obciążenie GPU. Gdy model się zmienia, nazwa zmienia się sama. Model tworzący obrazy nie ma tokenów i ta część pozostaje pusta.
+
 ## Więcej niż jedna płyta
 
 Kilka płyt BC-250 dzieli między siebie model zbyt duży dla jednej. Karta **Cluster** wypisuje płyty, ile pamięci mają razem i ile pobierają, oraz włącza i wyłącza węzły. **27B o rozmiarze 22 GB** na jednej płycie nawet się nie wczyta; na dwóch działa z prędkością **7,57 tokena na sekundę**.

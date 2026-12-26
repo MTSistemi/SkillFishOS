@@ -428,6 +428,10 @@ export const strings: Record<string, Entry> = {
   },
   "gal.ai.t": { it: "AI — Unsloth Studio sulla GPU", en: "AI — Unsloth Studio on the GPU" },
   "gal.ai.d": { it: "Motore, modelli scaricati dall'Hub, memoria e una chat di prova con i token al secondo.", en: "Engine, models pulled from the Hub, memory and a chat test with the tokens per second." },
+  "gal.abyss.t": { it: "Desktop — tema SkillFish Abyss", en: "Desktop — the SkillFish Abyss theme" },
+  "gal.abyss.d": { it: "Il secondo tema, scuro: si sceglie in Impostazioni di sistema, Tema globale.", en: "The second theme, a dark one: pick it in System Settings, Global Theme." },
+  "gal.aimode.t": { it: "Modalità AI — il modello e i token al secondo", en: "AI mode — the model and its tokens per second" },
+  "gal.aimode.d": { it: "Il desktop è spento e la memoria è del modello: qui Qwen3.8-2B scrive 172 token al secondo.", en: "The desktop is off and its memory goes to the model: here Qwen3.8-2B writes 172 tokens per second." },
   "gal.tuner.t": { it: "Tuner — la curva del governor", en: "Tuner — the governor curve" },
   "gal.tuner.d": { it: "MHz e millivolt: i nodi si trascinano o si scrivono nella tabella, e Applica è una prova a tempo.", en: "MHz and millivolts: drag the knots or type them in the table, and Apply is a timed trial." },
   "gal.stato.t": { it: "Stato — tutto a colpo d'occhio", en: "Status — everything at a glance" },
@@ -612,8 +616,8 @@ export const strings: Record<string, Entry> = {
     en: "Black Myth: Wukong — <strong>112 FPS</strong> average at 1080p (max 128, 1% low 101). AMD BC-250 APU, RADV gfx1013 GPU.",
   },
   "bs.hv.c": {
-    it: "Unigine Heaven 4.0 — <strong>113.7 FPS</strong>, punteggio <strong>2865</strong> (1080p Ultra, 8× AA, tassellazione Extreme). Kernel 7.0.10-skillfishos (oggi spediamo la 7.2.0).",
-    en: "Unigine Heaven 4.0 — <strong>113.7 FPS</strong>, score <strong>2865</strong> (1080p Ultra, 8× AA, Extreme tessellation). Kernel 7.0.10-skillfishos (we ship 7.2.0 today).",
+    it: "Unigine Heaven 4.0 — <strong>113.7 FPS</strong>, punteggio <strong>2865</strong> (1080p Ultra, 8× AA, tassellazione Extreme). Kernel 7.0.10-skillfishos (oggi spediamo la 7.4.0).",
+    en: "Unigine Heaven 4.0 — <strong>113.7 FPS</strong>, score <strong>2865</strong> (1080p Ultra, 8× AA, Extreme tessellation). Kernel 7.0.10-skillfishos (we ship 7.4.0 today).",
   },
   "bs.sc.c": {
     it: "Unigine Heaven — la scena renderizzata in tempo reale sulla BC-250 durante il test.",

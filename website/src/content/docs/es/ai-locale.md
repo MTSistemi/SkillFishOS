@@ -54,6 +54,8 @@ El escritorio ocupa memoria que el modelo podría usar. Desde la sección IA se 
 
 A partir de ahí la máquina se maneja desde el Remote Manager de otro ordenador, o por ssh. El modelo del motor desnudo se elige antes, en la misma tarjeta.
 
+Con el escritorio apagado, la pantalla muestra las direcciones de la máquina, el nombre del **modelo en uso** en grande, los **tokens por segundo** (ahora y de media) y la carga de la GPU. Si el modelo cambia, el nombre cambia solo. Un modelo que genera imágenes no tiene tokens, y esa parte queda vacía.
+
 ## Más de una placa
 
 Varias placas BC-250 se reparten un modelo demasiado grande para una sola. La tarjeta **Cluster** enumera las placas, cuánta memoria tienen juntas y cuánto están consumiendo, y enciende y apaga los nodos. Un **27B de 22 GB** en una sola placa ni siquiera se carga; en dos funciona a **7,57 tokens por segundo**.

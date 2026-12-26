@@ -181,6 +181,10 @@ export const de: Record<string, string> = {
   "gal.esde1.d": "Die ES-DE-Oberfläche, um deine Sammlungen zu durchstöbern und zu starten.",
   "gal.ai.t": "KI — Unsloth Studio auf der GPU",
   "gal.ai.d": "Motor, Modelle aus dem Hub, Speicher und ein Chat-Test mit den Token pro Sekunde.",
+  "gal.abyss.t": "Schreibtisch — Design SkillFish Abyss",
+  "gal.abyss.d": "Das zweite, dunkle Design: auszuwählen in den Systemeinstellungen, Globales Design.",
+  "gal.aimode.t": "KI-Modus — das Modell und die Token pro Sekunde",
+  "gal.aimode.d": "Der Schreibtisch ist aus, der Speicher gehört dem Modell: Hier schreibt Qwen3.8-2B 172 Token pro Sekunde.",
   "gal.tuner.t": "Tuner — die Governor-Kurve",
   "gal.tuner.d": "MHz und Millivolt: Knoten ziehen oder in der Tabelle eintippen, und Anwenden ist eine Probe auf Zeit.",
   "gal.stato.t": "Status — alles auf einen Blick",
@@ -264,7 +268,7 @@ export const de: Record<string, string> = {
   "bs.wk.c":
     "Black Myth: Wukong — <strong>112 FPS</strong> im Schnitt bei 1080p (Maximum 128, 1% low 101). APU AMD BC-250, GPU RADV gfx1013.",
   "bs.hv.c":
-    "Unigine Heaven 4.0 — <strong>113,7 FPS</strong>, Punktzahl <strong>2865</strong> (1080p Ultra, 8× AA, Tessellation Extreme). Kernel 7.0.10-skillfishos (heute liefern wir 7.2.0 aus).",
+    "Unigine Heaven 4.0 — <strong>113,7 FPS</strong>, Punktzahl <strong>2865</strong> (1080p Ultra, 8× AA, Tessellation Extreme). Kernel 7.0.10-skillfishos (heute liefern wir 7.4.0 aus).",
   "bs.sc.c":
     "Unigine Heaven — die Szene in Echtzeit auf der BC-250 während des Durchlaufs berechnet.",
 

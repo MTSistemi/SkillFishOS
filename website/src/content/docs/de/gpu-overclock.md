@@ -31,6 +31,8 @@ Gemessen an *Black Myth: Wukong*, dieselbe Sitzung, dieselben 84 °C in beiden D
 
 > Das übliche sysfs von amdgpu (`power_dpm_force_performance_level`, `pp_dpm_sclk`) steuert die BC-250 **nicht** — das tut allein skillfish-vf-governor. Die GPU geht nur bei echter **grafischer Auslastung** auf den Deckel.
 
+Die Spannung hat eine Grenze: Seit 26.12.7 bleibt der Governor unter **1075 mV**. Bei 1110 mV fror unsere Platine ein, bei 1060 und 1075 mV nicht. Verlangt die eigene Kurve mehr, bleibt der Takt beim letzten Knoten, der passt.
+
 ## Übertaktung und Undervolting der CPU
 
 Die CPU (**8 Kerne / 16 Threads** Zen 2 „Oberon“, zwei davon von SkillFishOS über die SMU freigeschaltet — auch schon vor dem Start, mit einem EFI-Programm, in einem einzigen Neustart) betreut für die Übertaktung ein einmalig laufender Dienst, **`bc250-smu-oc.service`**, der die Werte aus `/etc/bc250-smu-oc.conf` mit dem Projekt [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc) anwendet. Danach zeigt er sich als *inactive* — das gehört so (er läuft einmalig).

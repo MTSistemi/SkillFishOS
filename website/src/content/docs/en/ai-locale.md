@@ -54,6 +54,8 @@ The desktop holds memory the model could use. The AI section shuts it down, and 
 
 From then on you drive the machine from the Remote Manager on another computer, or over ssh. The model for the bare engine is chosen beforehand, in the same card.
 
+With the desktop off, the screen shows the addresses of the machine, the name of the **model in use** in large letters, the **tokens per second** (now and on average) and the load of the GPU. When the model changes, the name changes by itself. A model that makes images has no tokens, and that part stays empty.
+
 ## More than one board
 
 Several BC-250 boards share a model too large for one of them. The **Cluster** card lists the boards, how much memory they hold together and what they are drawing, and starts and stops the nodes. A **22 GB 27B** will not even load on a single board; on two it runs at **7.57 tokens per second**.

@@ -36,6 +36,16 @@ The look is a coordinated brass/copper palette (accent **`#d8a849`**, dark surfa
 
 > The default **Breeze** themes stay installed as a load-bearing fallback (in particular they provide the logout/shutdown dialog). They must not be removed.
 
+## The SkillFish Abyss theme
+
+Since 26.12.7 there is a second theme: **SkillFish Abyss**, dark, with the light of deep water and simple icons for the system and for our own programs. Other programs keep their own icons.
+
+To use it: open **System Settings**, then **Global Theme**, pick **SkillFish Abyss** and press **Apply**. To go back pick **SkillFish Steampunk**, which stays the default. Wallpaper, lock screen and HUD follow the theme you choose. From a terminal:
+
+```bash
+skillfish-theme abyss        # skillfish-theme steampunk
+```
+
 ## System HUD (Conky)
 
 In the top-right corner there's a brass-styled **HUD** built with **[Conky](https://github.com/brndnmtthws/conky)** showing in real time: per-core CPU bars with MHz/°C/W, GPU MHz/temperature/VRAM, RAM, disk, fan and the **connected Bluetooth devices** with their battery level (gamepads, audio…). The values come from dedicated helpers that read the hardware sensors directly.

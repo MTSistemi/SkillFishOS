@@ -54,7 +54,7 @@ One chart per quantity, each with its own true scale: temperatures (CPU, GPU, VR
 - **Vulkan driver**: our Mesa opens the compute queues the stock driver keeps closed on this GPU: +4% in Cyberpunk 2077, +12% with FSR 4 on. Per launcher (Steam, Heroic) through a flatpak override, or for the whole system. It needs the SkillFishOS kernel: on another kernel those queues wedge the GPU, and the system-wide switch refuses to start there. The card shows the kernel that is running.
 - **Scheduler**: scx_bpfland, loaded only while a game runs (GameMode raises it at launch and drops it at exit): +1.5-2% in Cyberpunk and steadier frames. If the kernel ejects it twice the service stops until you reset the counter: that is the "Ejected by the kernel" row.
 - **FSR 4**: through OptiScaler on the game's DLSS path. GE-Proton 11 downloads OptiScaler by itself when it finds `PROTON_USE_OPTISCALER=1`, the game must be set to DLSS, and AMD's FSR 4 library (`amdxcffx64.dll`, from AMD's Windows driver) goes next to the game. XeSS, where a game has it built in, costs the same as FSR 3 at 1080p.
-- **Proton**: the GE-Proton 11 releases; Install downloads one (about 500 MB) into the Steam and Heroic folders, Default picks it. Steam must be closed for its default to be written.
+- **Proton**: the GE-Proton 11 releases; Install downloads one (about 500 MB) into the Steam and Heroic folders, Default picks it. Steam must be closed for its default to be written. On this board 11-13 to 11-19 can show glitches in Direct3D 12 games, and the page marks them: for 11-19 the **Fix Direct3D 12** button makes a corrected copy, `GE-Proton11-19-SkillFish`, to pick in Steam or Heroic for the games that need it.
 
 ## AI
 
