@@ -62,6 +62,10 @@ fi
 
 # UNSLOTH_FORCE_VULKAN va messo PRIMA: decide quale pacchetto di llama.cpp viene
 # usato, ed e' l'unica strada accelerata sulla BC-250 (gfx1013 non ha ROCm).
-exec setpriv --reuid="$U" --regid="$(id -g "$U")" --init-groups --inh-caps=-all \
+# ⚠️ The groups of the GPU are added by hand: a user of an older installation is
+# not in "render", and once AI mode has closed the desktop session nothing else
+# opens /dev/dri for them. The engine would run on the CPU without a word.
+GROUPS_GPU=$({ id -G "$U" | tr ' ' '\n'; getent group render video | cut -d: -f3; } | sort -un | paste -sd,)
+exec setpriv --reuid="$U" --regid="$(id -g "$U")" --groups="$GROUPS_GPU" --inh-caps=-all \
     env HOME="$CASA" UNSLOTH_FORCE_VULKAN=1 XDG_RUNTIME_DIR="/run/user/$(id -u "$U")" \
     "$BIN" studio -p "$PORTA" -H "$ASCOLTO" --parallel "${UNSLOTH_PARALLEL:-4}" --no-cloudflare

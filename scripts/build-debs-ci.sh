@@ -920,7 +920,10 @@ command line honest: the board's parameters on a board, and off everything else.
 # cycle would let dpkg configure the kernel before the base it needs. apt
 # installs a Recommends that is new in the upgraded version, so the next update
 # brings it in, and it does not put it back on a machine where it was removed.
-sed -i 's/^Depends: .*/&\nRecommends: skillfishos-kernel/' "$OUT/$P/DEBIAN/control"
+# nvtop is the lower half of the AI mode screen; without it there is a login prompt.
+# figlet writes there the name and the speed of the model; without it, plain letters.
+# curl asks llama-server for that speed.
+sed -i 's/^Depends: .*/&\nRecommends: skillfishos-kernel, nvtop, figlet, curl/' "$OUT/$P/DEBIAN/control"
 # base needs its own postinst: enable the watchdog and the freeze check.
 # NOTE: core-unlock is only *enabled* (never --now): it warm-reboots the machine when
 # it flips the mask, which must not happen during apt. It fires on the next boot.

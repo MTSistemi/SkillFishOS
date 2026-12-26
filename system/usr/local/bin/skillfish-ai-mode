@@ -278,6 +278,8 @@ off)
     # ⚠️ La console per prima: tiene la tty1, e sddm che parte trovandola
     # occupata si arrende in silenzio.
     systemctl stop skillfish-ai-console.service 2>/dev/null
+    # nvtop had only a part of the screen: whoever has tty1 next gets all of it.
+    printf '\ec' > /dev/tty1 2>/dev/null
 
     # E il motore nudo prima di Studio, o si litigano la porta 8888.
     systemctl stop skillfish-llama.service 2>/dev/null

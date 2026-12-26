@@ -3,6 +3,8 @@ mesa-vulkan-drivers
 libgl1-mesa-dri
 vainfo
 radeontop
+nvtop
+figlet
 libvulkan1
 # skillfish-mesa-gfx1013 is our own tuned RADV Vulkan driver for the BC-250's
 # GFX1013 silicon (repository aetherium). It is amd64-only, so it belongs
