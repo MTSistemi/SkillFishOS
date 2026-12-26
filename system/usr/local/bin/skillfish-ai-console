@@ -1,5 +1,6 @@
 #!/bin/bash
-# The screen while AI mode is on: the name, the addresses, and nvtop under them.
+# The screen while AI mode is on: the name, the model at work next to it, the
+# addresses, and nvtop under them.
 # On a screen too small for nvtop, or without it, a login prompt instead.
 #
 # WHY THIS EXISTS
@@ -42,47 +43,56 @@ it) T1="il desktop e' spento, la memoria e' del modello"
     T2="API del modello"; T3="Remote Manager"; T4="Per tornare al desktop"
     T5="oppure il pulsante AI-Mode Off nel Remote Manager"
     T6="liberi per il modello"
-    T7="Per entrare"; T8="premi Alt+F2" ;;
+    T7="Per entrare"; T8="premi Alt+F2"
+    T9="modello in uso"; T10="nessun modello in uso" ;;
 pl) T1="pulpit jest wyłączony, pamięć należy do modelu"
     T2="API modelu"; T3="Remote Manager"; T4="Aby wrócić do pulpitu"
     T5="albo przycisk AI-Mode Off w Remote Managerze"
     T6="wolne dla modelu"
-    T7="Aby się zalogować"; T8="naciśnij Alt+F2" ;;
+    T7="Aby się zalogować"; T8="naciśnij Alt+F2"
+    T9="używany model"; T10="żaden model nie jest używany" ;;
 uk) T1="стільницю вимкнено, пам'ять належить моделі"
     T2="API моделі"; T3="Remote Manager"; T4="Щоб повернутися до стільниці"
     T5="або кнопка AI-Mode Off у Remote Manager"
     T6="вільно для моделі"
-    T7="Щоб увійти"; T8="натисніть Alt+F2" ;;
+    T7="Щоб увійти"; T8="натисніть Alt+F2"
+    T9="модель у роботі"; T10="жодна модель не працює" ;;
 ru) T1="рабочий стол выключен, память принадлежит модели"
     T2="API модели"; T3="Remote Manager"; T4="Чтобы вернуться к рабочему столу"
     T5="или кнопка AI-Mode Off в Remote Manager"
     T6="свободно для модели"
-    T7="Чтобы войти"; T8="нажмите Alt+F2" ;;
+    T7="Чтобы войти"; T8="нажмите Alt+F2"
+    T9="модель в работе"; T10="ни одна модель не работает" ;;
 es) T1="el escritorio está apagado, la memoria es del modelo"
     T2="API del modelo"; T3="Remote Manager"; T4="Para volver al escritorio"
     T5="o el botón AI-Mode Off en el Remote Manager"
     T6="libre para el modelo"
-    T7="Para entrar"; T8="pulsa Alt+F2" ;;
+    T7="Para entrar"; T8="pulsa Alt+F2"
+    T9="modelo en uso"; T10="ningún modelo en uso" ;;
 pt) T1="a área de trabalho está desligada, a memória é do modelo"
     T2="API do modelo"; T3="Remote Manager"; T4="Para voltar à área de trabalho"
     T5="ou o botão AI-Mode Off no Remote Manager"
     T6="livre para o modelo"
-    T7="Para entrar"; T8="prima Alt+F2" ;;
+    T7="Para entrar"; T8="prima Alt+F2"
+    T9="modelo em uso"; T10="nenhum modelo em uso" ;;
 de) T1="der Desktop ist aus, der Speicher gehört dem Modell"
     T2="API des Modells"; T3="Remote Manager"; T4="Zurück zum Desktop"
     T5="oder die Schaltfläche AI-Mode Off im Remote Manager"
     T6="frei für das Modell"
-    T7="Zum Anmelden"; T8="Alt+F2 drücken" ;;
+    T7="Zum Anmelden"; T8="Alt+F2 drücken"
+    T9="Modell in Betrieb"; T10="kein Modell in Betrieb" ;;
 fr) T1="le bureau est éteint, la mémoire est au modèle"
     T2="API du modèle"; T3="Remote Manager"; T4="Pour revenir au bureau"
     T5="ou le bouton AI-Mode Off dans le Remote Manager"
     T6="libre pour le modèle"
-    T7="Pour se connecter"; T8="appuyez sur Alt+F2" ;;
+    T7="Pour se connecter"; T8="appuyez sur Alt+F2"
+    T9="modèle utilisé"; T10="aucun modèle utilisé" ;;
 *)  T1="the desktop is off, the memory belongs to the model"
     T2="model API"; T3="Remote Manager"; T4="Back to the desktop"
     T5="or the AI-Mode Off button in the Remote Manager"
     T6="free for the model"
-    T7="To log in"; T8="press Alt+F2" ;;
+    T7="To log in"; T8="press Alt+F2"
+    T9="model in use"; T10="no model in use" ;;
 esac
 
 # ⚠️ Niente `clear`: senza TERM impostato stampa "TERM environment variable not
@@ -111,6 +121,86 @@ memory_line() { printf '  %s%s GB / %s GB %s%s' "$O" "$LIBERI" "$TOTALE" "$T6" "
 
 header
 
+# --- the model at work, in big letters ------------------------------------------
+# Whoever runs a model names its file on the command line: sd-cli, llama-server,
+# the one inside Unsloth Studio. The youngest process wins, so an image made while
+# a chat model is loaded shows the image model.
+# Prints "AGE PATH", or nothing.
+model_running() {
+    ps -eww -o etimes=,args= 2>/dev/null | awk '
+        { for (i = 3; i < NF; i++) {
+              f = $i; p = ""
+              if (f !~ /^(--diffusion-model|--model|-m)$/) continue
+              for (j = i + 1; j <= NF && $j !~ /^-/; j++) {      # a path may have spaces
+                  p = p (p == "" ? "" : " ") $j
+                  if ($j ~ /\.(gguf|safetensors)$/) { if (best == "" || $1 < age) { age = $1; best = p }; break }
+              }
+          } }
+        END { if (best != "") print age, best }'
+}
+
+# From the file to a name: no folder, no part number, no quantization, which goes
+# in QUANT. ⚠️ Any user can choose what is in a command line, and this ends up on
+# the console of root: only plain characters pass, never an escape sequence.
+model_name() {
+    local n=${1##*/}
+    n=$(printf '%s' "${n%.*}" | tr -cd 'A-Za-z0-9._ -' | sed -E 's/-[0-9]{5}-of-[0-9]{5}$//')
+    QUANT=$(printf '%s' "$n" | sed -nE 's/^.+[-_.](I?Q[0-9][0-9A-Z_]*|B?F(16|32)|FP(8|16))$/\1/Ip')
+    [ -n "$QUANT" ] && n=${n%?"$QUANT"}
+    [[ -n $QUANT && $n == *-UD ]] && { n=${n%-UD}; QUANT="UD-$QUANT"; }
+    n=${n//_/ }
+    if [[ $n != *[A-Z]* ]]; then            # z_image_turbo: all lower case
+        local w out=""
+        for w in $n; do out+="${out:+ }${w^}"; done
+        n=$out
+    fi
+    NAME=${n:0:60}
+}
+
+# Draw it to the right of the logo, on the rows the logo already takes.
+# ⚠️ ONE WRITE PER ROW, each complete in itself: nvtop writes on this console too,
+# and a sequence cut in half by one of its own would leave the cursor, or the
+# region, in the wrong place for good.
+MODEL_COL=48
+model_draw() {      # $1 = 1 while nvtop holds its region
+    local in="" out="" i width=$((COLS - MODEL_COL)) font art="" label
+    [ "$1" = 1 ] && { in=$'\e7\e[?6l'; out=$'\e[?6h\e8'; }
+    label=$T10
+    if [ -n "$NAME" ]; then
+        label="$T9${QUANT:+  ·  $QUANT}"
+        for font in standard small; do
+            art=$(figlet -w 999 -f "$font" -- "$NAME" 2>/dev/null) || art=""
+            [ -n "$art" ] && [ "$(printf '%s\n' "$art" | wc -L)" -le "$width" ] && break
+            art=""
+        done
+        [ -n "$art" ] || art=$'\n\n'"${NAME:0:$width}"
+    fi
+    local -a line
+    mapfile -t line <<<"$art"
+    printf '%s\e[1;%dH\e[K%s%s%s%s' "$in" "$MODEL_COL" "$S" "$label" "$Z" "$out"
+    for i in 0 1 2 3 4 5; do
+        printf '%s\e[%d;%dH\e[K%s%s%s%s' "$in" $((i + 2)) "$MODEL_COL" "$C" "${line[i]:-}" "$Z" "$out"
+    done
+}
+
+# Between two images nothing runs for some seconds: the name stays for a minute,
+# unless something started after the last time the model was seen.
+MODEL=""; SEEN=0; NAME=""; QUANT=""
+model_update() {    # true if what is on the screen has to change
+    local now=$SECONDS age path was=$MODEL
+    read -r age path < <(model_running)
+    if [ -n "$path" ] && { [ "$path" = "$MODEL" ] || [ -z "$MODEL" ] ||
+            [ "$age" -le $((now - SEEN + 1)) ] || [ $((now - SEEN)) -ge 60 ]; }; then
+        MODEL=$path; SEEN=$now
+    elif [ $((now - SEEN)) -ge 60 ]; then
+        MODEL=""
+    fi
+    [ "$MODEL" != "$was" ] || return 1
+    NAME=""; QUANT=""
+    [ -n "$MODEL" ] && model_name "$MODEL"
+    return 0
+}
+
 # --- nvtop in the lower part of the screen --------------------------------------
 # ⚠️ NO TMUX. It would split the screen just as well, but its server runs as root
 # and one key would open a root shell on a screen where nobody has logged in.
@@ -133,10 +223,14 @@ if [ -n "$NVTOP" ] && [ $((${ROWS:-0} - TOP + 1)) -ge "$MIN_ROWS" ] && [ "${COLS
     # console neither echoes nor turns Ctrl+C into a signal.
     stty -echo -isig 2>/dev/null
     exec 8<> <(:)
+    model_update
+    model_draw 0
     (
-        # the memory goes on changing: one write, that puts the cursor back
+        # the model and the memory go on changing
         # nvtop takes this pid with exec: when it ends, so does the loop
-        while sleep 30 && kill -0 $$ 2>/dev/null; do
+        while sleep 5 && kill -0 $$ 2>/dev/null; do
+            model_update && model_draw 1
+            [ $((SECONDS % 30)) -lt 5 ] || continue
             memory
             printf '\e7\e[?6l\e[%d;1H\e[2K%s\e[?6h\e8' "$ROW" "$(memory_line)"
         done
