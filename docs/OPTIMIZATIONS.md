@@ -30,6 +30,8 @@ The governor follows a **voltage/frequency curve**: a multi‑point ladder of MH
 
 **Warning:** **The voltage curve must be a smooth multi‑point ladder.** The one we ship has fifteen knots, from `350/700` through `1600/825`, `1850/925` and `2000/995` to `2100/1050`, measured on our own board with every compute result checked. Earlier versions of this page gave 1000 mV up to 2200 MHz: that is too low, and too low a voltage does not slow the board down, it **hard‑freezes the whole machine** with nothing in the logs. A straight 2‑point line has the same effect on the load→idle transition. Above 2200 MHz the firmware refuses the request.
 
+**Too much voltage freezes it as well.** Climbing from 350 to 2100 MHz at 1110 mV, our board froze at the second climb, twice out of twice. At 1060 and at 1075 mV it did 84 and 116 climbs without a fault. Since 26.12.7 the governor stops at **1075 mV**: a knot that asks for more is not used, and the clock stays on the last one that fits.
+
 Clock and voltage are two separate messages to the SMU, and the order matters: up, the voltage first; down, the clock first. Since 26.12.6 every program of ours that talks to the SMU takes the same lock, so two of them can no longer leave the clock of one on the voltage of the other.
 
 Current FPS numbers with the curve‑based governor are in [docs/CONTROL-CENTER.md](CONTROL-CENTER.md), under "Measured after the change": moving to the Control Center changed nothing on the hardware side.

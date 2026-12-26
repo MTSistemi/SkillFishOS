@@ -7,6 +7,7 @@ Gaming is the carrot that makes the whole project worthwhile. SkillFishOS ships 
 ## PC gaming
 
 - **Steam** (Flatpak) with **Proton** / **GE‑Proton**, plus **gamescope**, **GameMode** and **MangoHud** preinstalled.
+- **GE‑Proton 11‑13 to 11‑19 and Direct3D 12:** these versions can show glitches in Direct3D 12 games on the BC‑250. In the Control Center, or in the Remote Manager, open **Games**: next to 11‑19 there is **Fix Direct3D 12**, which makes a corrected copy beside the original. Pick the copy in Steam or Heroic for the games that need it.
 - **Heroic Games Launcher** for Epic / GOG / sideloaded titles.
 - A dedicated **gamescope console session** (Steam Big Picture) selectable at login — turn the box into a couch console.
 - **Upscaling:** gamescope **FSR 1 / NIS** (`-F fsr` / `-F nis`) is the universal, zero‑cost baseline. **FSR 4** also runs on this hardware now, through OptiScaler plus our INT8-lowering patch in `skillfish-mesa-gfx1013` (measured **+12%** with FSR 4 on, no change with it off — see [COMMUNITY.md](COMMUNITY.md)); lsfg‑vk is another per‑game option.
