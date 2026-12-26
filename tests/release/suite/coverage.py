@@ -202,7 +202,6 @@ UNITS_ON_DEMAND = {
     "skillfish-scx.path": "the gaming scheduler: switched on from the Tuner",
     "skillfish-cluster.service": "AI cluster telemetry: set up by skillfish-cluster on the boards it joins",
     "skillfish-llama.service": "AI mode without Unsloth: chosen on the AI page",
-    "skillfish-unsloth.service": "Unsloth Studio: installed later by the user, switched from the AI page",
     "bc250-smu-oc.service": "CPU clock at boot: enabled by Save at boot in the Tuner, after it writes the conf",
     "skillfish-thermal-guard.service": "enabled when the user sets a limit in the Tuner",
     "skillfish-gaming-mode.service": "switched on from the Control Center",
