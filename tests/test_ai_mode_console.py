@@ -25,16 +25,17 @@ read -r -t 1 key; echo " READ=$? KEY=$key"
 def functions():
     """The part of the script that finds, names and draws the model."""
     text = SCRIPT.read_text(encoding="utf-8")
-    return text[text.index("model_running() {"):text.index("# --- nvtop in the lower part")]
+    return text[text.index("declared() {"):text.index("# --- nvtop in the lower part")]
 
 
 def bash(tmp_path, code, processes=""):
     """Run code after those functions, with a made-up list of processes."""
     ps = tmp_path / "ps"
-    ps.write_text('#!/bin/bash\ncat "%s/processes"\n' % tmp_path)
+    ps.write_text('#!/bin/bash\n[ "$3" = -p ] && exec cat "%s/proc/$4/age"\ncat "%s/processes"\n' % (tmp_path, tmp_path))
     ps.chmod(0o700)
     (tmp_path / "processes").write_text(processes)
-    head = "PATH='%s':$PATH; T9=IN_USE; T10=NO_MODEL; T11=; T12=; S=; C=; O=; Z=; COLS=240; P='%s/processes'\n" % (tmp_path, tmp_path)
+    head = "PROC='%s/proc'; KFD='%s/kfd'; " % (tmp_path, tmp_path)
+    head += "PATH='%s':$PATH; T9=IN_USE; T13=PROGRAM; T10=NO_MODEL; T11=; T12=; S=; C=; O=; Z=; COLS=240; P='%s/processes'\n" % (tmp_path, tmp_path)
     return subprocess.run(["bash", "-c", head + functions() + code], capture_output=True, text=True,
                           encoding="utf-8", timeout=30).stdout
 
@@ -124,7 +125,7 @@ def test_at_boot_udev_does_not_leave_the_screen_in_8_bit_mode(tmp_path):
 
 def test_every_language_says_how_to_log_in():
     text = SCRIPT.read_text(encoding="utf-8")
-    assert text.count(" T1=") == text.count("Alt+F2") == text.count(" T12=") == 9
+    assert text.count(" T1=") == text.count("Alt+F2") == text.count(" T12=") == text.count(" T13=") == 9
 
 
 def test_the_screen_is_given_back_whole():
@@ -154,6 +155,76 @@ def test_the_youngest_model_wins_and_other_programs_do_not_count(tmp_path):
         "   1 python3 -m http.server\n"
         "   2 grep Other-Q8_0.gguf\n"))
     assert out.strip() == "12 /my models/Image-Q8_0.gguf"
+
+
+def process(tmp_path, pid, age, cmdline, environ=None, maps="", rocm=True, gpu=False):
+    """A made-up entry of /proc; rocm: also in the list of the kernel's compute driver."""
+    p = tmp_path / "proc" / str(pid)
+    (p / "fd").mkdir(parents=True)
+    (p / "age").write_text("%d\n" % age)
+    (p / "cmdline").write_bytes(b"".join(a.encode() + b"\0" for a in cmdline))
+    (p / "environ").write_bytes(b"".join(("%s=%s" % kv).encode() + b"\0" for kv in (environ or {}).items()))
+    (p / "maps").write_text(maps)
+    (p / "root").symlink_to("/")
+    if gpu:
+        (p / "fd" / "9").symlink_to("/dev/dri/renderD128")
+    if rocm:
+        (tmp_path / "kfd" / str(pid)).mkdir(parents=True)
+
+
+SHOW = 'model_update; model_draw 0 | head -c 60 | tr "\\033" "~"; echo; echo "[$NAME|$QUANT|$MODEL]"'
+
+
+@needs_linux
+def test_a_program_can_say_which_model_it_uses(tmp_path):
+    """Dots in the name stay, and a shell that only exports the variable does not count."""
+    says = {"SKILLFISH_MODEL": "Qwen/Qwen3-TTS-12Hz-1.7B-Base"}
+    process(tmp_path, 50, 1, ["bash", "run.sh"], says, rocm=False)
+    process(tmp_path, 51, 9, ["python", "run_board.py"], says)
+    assert "[Qwen3-TTS-12Hz-1.7B-Base||" in bash(tmp_path, SHOW)
+
+
+@needs_linux
+def test_a_vulkan_program_can_say_it_too_and_nothing_strange_reaches_the_screen(tmp_path):
+    process(tmp_path, 60, 4, ["engine"], {"SKILLFISH_MODEL": "Bad\x1b[2J$(id)Name"}, rocm=False, gpu=True)
+    assert "[Bad2JidName||" in bash(tmp_path, SHOW)
+
+
+@needs_linux
+def test_the_name_comes_from_the_hugging_face_files_of_a_rocm_program(tmp_path):
+    maps = "7f00-7f01 r--s 0 00:1 2 /root/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-1.7B/snapshots/ab12/model.safetensors\n"
+    process(tmp_path, 70, 30, ["python3", "/opt/app.py"], maps=maps)
+    out = bash(tmp_path, SHOW)
+    assert "[Qwen3-TTS-1.7B||" in out and "IN_USE" in out
+
+
+@needs_linux
+def test_an_unknown_program_on_the_gpu_is_not_no_model(tmp_path):
+    process(tmp_path, 80, 30, ["python", "/srv/run_board.py", "--only", "3"])
+    out = bash(tmp_path, SHOW)
+    assert "PROGRAM" in out and "NO_MODEL" not in out and "[Run-Board|" in out
+    # a model known by name comes first, even if it is older
+    out = bash(tmp_path, SHOW, " 900 /opt/llama-server -m /m/Chat-Q4_K_M.gguf\n")
+    assert "IN_USE" in out and "[Chat|Q4_K_M|" in out
+
+
+@needs_linux
+def test_a_program_can_say_how_fast_it_writes(tmp_path):
+    count = tmp_path / "tokens"
+    process(tmp_path, 90, 9, ["python", "tts.py"], {"SKILLFISH_MODEL": "A 1.7B", "SKILLFISH_TOKENS": str(count)})
+    out = bash(tmp_path, """
+        look() { printf "$1" > "%s"; rate_update; echo "$LIVE $MEAN $PID"; }
+        model_update
+        look "30 10.5"; look "36 11.5"; look "36 11.5"; look "39 12.5"
+        SECONDS=$((SECONDS + 20)); look "39 12.5"
+        look "4 2"
+        look '$(id) 3'; look '99999999999999999999 1'
+        rm "%s"; mkfifo "%s"; rate_update; echo "pipe $PID"
+    """ % (count, count, count)).splitlines()
+    assert out[:4] == ["2.8 2.8 90", "6.0 3.1 90", "6.0 3.1 90", "4.5 3.1 90"]
+    assert out[4] == "0 3.1 90", "nothing new for a while: it is not writing"
+    assert out[5] == "2.0 2.0 90", "a smaller count is a new start"
+    assert [line.split()[-1] for line in out[6:]] == ["90", "90", "90"] and "uid" not in "".join(out)
 
 
 @needs_linux
