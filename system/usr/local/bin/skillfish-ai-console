@@ -45,63 +45,72 @@ it) T1="il desktop e' spento, la memoria e' del modello"
     T6="liberi per il modello"
     T7="Per entrare"; T8="premi Alt+F2"
     T9="modello in uso"; T10="nessun modello in uso"
-    T11="token/s adesso"; T12="token/s in media" ;;
+    T11="token/s adesso"; T12="token/s in media"
+    T13="programma AI in uso" ;;
 pl) T1="pulpit jest wyłączony, pamięć należy do modelu"
     T2="API modelu"; T3="Remote Manager"; T4="Aby wrócić do pulpitu"
     T5="albo przycisk AI-Mode Off w Remote Managerze"
     T6="wolne dla modelu"
     T7="Aby się zalogować"; T8="naciśnij Alt+F2"
     T9="używany model"; T10="żaden model nie jest używany"
-    T11="tokeny/s teraz"; T12="tokeny/s średnio" ;;
+    T11="tokeny/s teraz"; T12="tokeny/s średnio"
+    T13="działający program AI" ;;
 uk) T1="стільницю вимкнено, пам'ять належить моделі"
     T2="API моделі"; T3="Remote Manager"; T4="Щоб повернутися до стільниці"
     T5="або кнопка AI-Mode Off у Remote Manager"
     T6="вільно для моделі"
     T7="Щоб увійти"; T8="натисніть Alt+F2"
     T9="модель у роботі"; T10="жодна модель не працює"
-    T11="токенів/с зараз"; T12="токенів/с у середньому" ;;
+    T11="токенів/с зараз"; T12="токенів/с у середньому"
+    T13="програма ШІ в роботі" ;;
 ru) T1="рабочий стол выключен, память принадлежит модели"
     T2="API модели"; T3="Remote Manager"; T4="Чтобы вернуться к рабочему столу"
     T5="или кнопка AI-Mode Off в Remote Manager"
     T6="свободно для модели"
     T7="Чтобы войти"; T8="нажмите Alt+F2"
     T9="модель в работе"; T10="ни одна модель не работает"
-    T11="токенов/с сейчас"; T12="токенов/с в среднем" ;;
+    T11="токенов/с сейчас"; T12="токенов/с в среднем"
+    T13="программа ИИ в работе" ;;
 es) T1="el escritorio está apagado, la memoria es del modelo"
     T2="API del modelo"; T3="Remote Manager"; T4="Para volver al escritorio"
     T5="o el botón AI-Mode Off en el Remote Manager"
     T6="libre para el modelo"
     T7="Para entrar"; T8="pulsa Alt+F2"
     T9="modelo en uso"; T10="ningún modelo en uso"
-    T11="tokens/s ahora"; T12="tokens/s de media" ;;
+    T11="tokens/s ahora"; T12="tokens/s de media"
+    T13="programa de IA en uso" ;;
 pt) T1="a área de trabalho está desligada, a memória é do modelo"
     T2="API do modelo"; T3="Remote Manager"; T4="Para voltar à área de trabalho"
     T5="ou o botão AI-Mode Off no Remote Manager"
     T6="livre para o modelo"
     T7="Para entrar"; T8="prima Alt+F2"
     T9="modelo em uso"; T10="nenhum modelo em uso"
-    T11="tokens/s agora"; T12="tokens/s em média" ;;
+    T11="tokens/s agora"; T12="tokens/s em média"
+    T13="programa de IA em uso" ;;
 de) T1="der Desktop ist aus, der Speicher gehört dem Modell"
     T2="API des Modells"; T3="Remote Manager"; T4="Zurück zum Desktop"
     T5="oder die Schaltfläche AI-Mode Off im Remote Manager"
     T6="frei für das Modell"
     T7="Zum Anmelden"; T8="Alt+F2 drücken"
     T9="Modell in Betrieb"; T10="kein Modell in Betrieb"
-    T11="Token/s jetzt"; T12="Token/s im Mittel" ;;
+    T11="Token/s jetzt"; T12="Token/s im Mittel"
+    T13="KI-Programm in Betrieb" ;;
 fr) T1="le bureau est éteint, la mémoire est au modèle"
     T2="API du modèle"; T3="Remote Manager"; T4="Pour revenir au bureau"
     T5="ou le bouton AI-Mode Off dans le Remote Manager"
     T6="libre pour le modèle"
     T7="Pour se connecter"; T8="appuyez sur Alt+F2"
     T9="modèle utilisé"; T10="aucun modèle utilisé"
-    T11="tokens/s maintenant"; T12="tokens/s en moyenne" ;;
+    T11="tokens/s maintenant"; T12="tokens/s en moyenne"
+    T13="programme d'IA utilisé" ;;
 *)  T1="the desktop is off, the memory belongs to the model"
     T2="model API"; T3="Remote Manager"; T4="Back to the desktop"
     T5="or the AI-Mode Off button in the Remote Manager"
     T6="free for the model"
     T7="To log in"; T8="press Alt+F2"
     T9="model in use"; T10="no model in use"
-    T11="tokens/s now"; T12="tokens/s on average" ;;
+    T11="tokens/s now"; T12="tokens/s on average"
+    T13="AI program at work" ;;
 esac
 
 # ⚠️ Niente `clear`: senza TERM impostato stampa "TERM environment variable not
@@ -145,12 +154,30 @@ memory_line() { printf '  %s%s GB / %s GB %s%s' "$O" "$LIBERI" "$TOTALE" "$T6" "
 header
 
 # --- the model at work, in big letters ------------------------------------------
-# Whoever runs a model names its file on the command line: sd-cli, llama-server,
-# the one inside Unsloth Studio. The youngest process wins, so an image made while
-# a chat model is loaded shows the image model.
-# Prints "AGE PATH", or nothing.
+# Three ways to know it; the youngest process wins, so an image made while a chat
+# model is loaded shows the image model.
+# 1. The command line: sd-cli, llama-server, the one inside Unsloth Studio.
+# 2. The program says so, with SKILLFISH_MODEL="Some Model" in its environment.
+# 3. A program on ROCm (PyTorch, for instance): the kernel lists them, and the
+#    name is in the path of the Hugging Face files it has open.
+# With none of them, a program on ROCm is shown with its own name: "no model in
+# use" with the GPU at 100% was a lie (27/12/2026, a voice model in PyTorch).
+PROC=/proc
+KFD=/sys/class/kfd/kfd/proc
+
+declared() {        # PID VARIABLE: its value in the environment of that process
+    tr '\0' '\n' 2>/dev/null < "$PROC/$1/environ" | sed -n "s/^$2=//p" | head -1
+}
+on_gpu() {          # the variable alone is not enough: a shell may export it for good
+    [ -d "$KFD/$1" ] || [ -n "$(find "$PROC/$1/fd" -lname '*/dri/renderD*' -print -quit 2>/dev/null)" ]
+}
+age_of() { ps -o etimes= -p "$1" 2>/dev/null | tr -d ' '; }
+
+# Prints "AGE PATH", or nothing. What is not a file ends in .name, or in .program
+# when it is only the name of the program.
 model_running() {
-    ps -eww -o etimes=,args= 2>/dev/null | awk '
+    local found f p n age
+    found=$(ps -eww -o etimes=,args= 2>/dev/null | awk '
         { for (i = 3; i < NF; i++) {
               f = $i; p = ""
               if (f !~ /^(--diffusion-model|--model|-m)$/) continue
@@ -159,7 +186,28 @@ model_running() {
                   if ($j ~ /\.(gguf|safetensors)$/) { if (best == "" || $1 < age) { age = $1; best = p }; break }
               }
           } }
-        END { if (best != "") print age, best }'
+        END { if (best != "") print age, best }')
+    found+=$(
+        for f in $(grep -lzE '^SKILLFISH_MODEL=.' "$PROC"/[0-9]*/environ 2>/dev/null); do
+            p=${f%/environ}; p=${p##*/}
+            on_gpu "$p" && age=$(age_of "$p") && [ -n "$age" ] || continue
+            printf '\n%s %s.name' "$age" "$(declared "$p" SKILLFISH_MODEL)"
+        done
+        for f in "$KFD"/[0-9]*; do
+            p=${f##*/}
+            n=$(sed -nE 's,.*/models--[^/]*--([^/]+)/(snapshots|blobs)/.*,\1,p' "$PROC/$p/maps" 2>/dev/null | head -1)
+            [ -n "$n" ] && age=$(age_of "$p") && [ -n "$age" ] && printf '\n%s %s.name' "$age" "$n"
+        done)
+    if [ -z "$found" ]; then
+        for f in "$KFD"/[0-9]*; do
+            p=${f##*/}; age=$(age_of "$p"); [ -n "$age" ] || continue
+            local -a a=(); mapfile -d '' -t a 2>/dev/null < "$PROC/$p/cmdline"
+            n=${a[0]:-}                     # python run.py --x: the script, not python
+            [[ ${n##*/} == python* && ${a[1]:-} == *.py ]] && n=${a[1]%.py}
+            [ -n "$n" ] && found+=$'\n'"$age ${n##*/}.program"
+        done
+    fi
+    printf '%s\n' "$found" | grep . | sort -n -s | head -1
 }
 
 # From the file to a name: no folder, no part number, no quantization, which goes
@@ -192,6 +240,7 @@ model_draw() {      # $1 = 1 while nvtop holds its region
     label=$T10
     if [ -n "$NAME" ]; then
         label="$T9${QUANT:+  ·  $QUANT}"
+        [[ $MODEL == *.program ]] && label=$T13
         for font in standard small; do
             art=$(figlet -w 999 -f "$font" -- "$NAME" 2>/dev/null) || art=""
             [ -n "$art" ] && [ "$(printf '%s\n' "$art" | wc -L)" -le "$width" ] && break
@@ -230,8 +279,12 @@ model_update() {    # true if what is on the screen has to change
 # /slots how many tokens each answer has so far. The port is on its command line;
 # the key is there too with Unsloth Studio, in the environment with our own engine.
 # An image model has no tokens, and nothing is shown.
+# Any other program can say it, with SKILLFISH_TOKENS=/some/file in its environment
+# next to SKILLFISH_MODEL. In the file two numbers, "TOKENS SECONDS": how many it
+# has written so far and in how much time, without the waits. It rewrites the file
+# (another name, then a rename) every second or so.
 RATE_COL=84; RATE_WIDTH=36; RATE_ROW=9
-PID=""; PORT=""; KEY=""; LIVE=""; MEAN=""; PAUSE=5
+PID=""; PORT=""; KEY=""; LIVE=""; MEAN=""; PAUSE=5; SAID=0
 TOKENS=0; SPENT=0; LAST=0; RECENT=()
 declare -A HAD=()
 
@@ -286,6 +339,10 @@ tenths() { local r=$(($1 * 1000 / $2)); [ "$r" -lt 10000 ] && echo "$((r / 10)).
 rate_update() {     # true if what is on the screen has to change
     local was="$PID|$LIVE|$MEAN" now task n delta=0 grew=0 tok=0 spent=0 r
     local -A have=()
+    if said_file; then
+        rate_said || [ "${was%%|*}" != "$PID" ]
+        return
+    fi
     if ! rate_server; then
         LIVE=""; MEAN=""; PAUSE=5
         [ "$was" != "||" ]
@@ -309,6 +366,55 @@ rate_update() {     # true if what is on the screen has to change
     LAST=$now; HAD=(); PAUSE=2
     for task in "${!have[@]}"; do HAD[$task]=${have[$task]}; PAUSE=1; done
     [ "$was" != "$PID|$LIVE|$MEAN" ]
+}
+
+# The program whose name is on the screen, if it keeps the file of its tokens.
+# ⚠️ The path comes from a process of anybody, and we are root: the file is read
+# with the rights of that process, only its first bytes, for one second at most (it
+# could be a pipe), and nothing but two numbers goes on.
+SAID_BY=""; SAID_AS=""; SAID_READ=()    # the process found last time: looking for it costs more than reading
+said_file() {       # sets PID and COUNTED="TOKENS HUNDREDTHS"
+    local f p file ids
+    [[ $MODEL == *.name ]] || return 1
+    if [ "$SAID_AS" != "$MODEL" ] || [ ! -r "$PROC/$SAID_BY/environ" ]; then
+        SAID_BY=""; SAID_AS=""
+        for f in $(grep -lzE '^SKILLFISH_TOKENS=/.' "$PROC"/[0-9]*/environ 2>/dev/null); do
+            p=${f%/environ}; p=${p##*/}
+            [ "$(declared "$p" SKILLFISH_MODEL).name" = "$MODEL" ] && on_gpu "$p" || continue
+            file=$(declared "$p" SKILLFISH_TOKENS)
+            ids=$(stat -c '%u %g' "$PROC/$p" 2>/dev/null) || continue
+            [ "$(id -u)" = 0 ] && SAID_READ=(setpriv "--reuid=${ids% *}" "--regid=${ids#* }" --clear-groups) || SAID_READ=()
+            SAID_READ+=(timeout 1 head -c 40 -- "$PROC/$p/root$file")
+            SAID_BY=$p; SAID_AS=$MODEL
+            break
+        done
+    fi
+    [ -n "$SAID_BY" ] || return 1
+    COUNTED=$("${SAID_READ[@]}" 2>/dev/null | tr -d '\0' | head -1)
+    if [[ $COUNTED =~ ^([0-9]{1,9})\ ([0-9]{1,8})(\.([0-9]*))?$ ]]; then
+        f=${BASH_REMATCH[4]}00
+        COUNTED="$((10#${BASH_REMATCH[1]})) $((10#${BASH_REMATCH[2]}${f:0:2}))"
+    else
+        COUNTED="0 0"
+    fi
+    [ "$SAID_BY" = "$PID" ] || { PID=$SAID_BY; TOKENS=0; SPENT=0; RECENT=(); SAID=0; }
+}
+
+rate_said() {       # true if what is on the screen has to change
+    local was="$LIVE|$MEAN" n t r tok=0 spent=0
+    read -r n t <<<"$COUNTED"
+    if [ "$n" -lt "$TOKENS" ] || [ "$t" -lt "$SPENT" ]; then TOKENS=0; SPENT=0; RECENT=(); fi
+    if [ "$t" -gt "$SPENT" ]; then
+        [ "$SPENT" -gt 0 ] && RECENT=("$((n - TOKENS)) $((t - SPENT))" "${RECENT[@]:0:2}")
+        TOKENS=$n; SPENT=$t; SAID=$SECONDS
+        for r in "${RECENT[@]:-$n $t}"; do tok=$((tok + ${r% *})); spent=$((spent + ${r#* })); done
+        LIVE=$(tenths "$tok" "$spent"); MEAN=$(tenths "$n" "$t")
+    elif [ $((SECONDS - SAID)) -ge 15 ]; then       # some models take seconds for a token
+        LIVE=0
+        [ "$SPENT" -gt 0 ] || MEAN="--"
+    fi
+    PAUSE=2
+    [ "$was" != "$LIVE|$MEAN" ]
 }
 
 # To the right of the addresses, one write per row as above.
