@@ -1,0 +1,73 @@
+Subject: [PATCH] drm/amdkfd: BC-250, size the wave save area for all 40 CUs
+
+KFD sizes a compute queue's context save area from the CUs it counted when
+the driver loaded. On the BC-250 that is the 24 fused-on CUs, while
+skillfish-cu routes in the other 16 later from user space. When such a queue
+is preempted with waves on more CUs than were counted, the state does not
+fit in the area.
+
+Count every CU the chip has when sizing the save area and the control stack.
+The debugger area keeps following the enumerated CUs: ROCr computes that one
+by itself and the queue buffer check compares the two.
+
+After the "bc250 cwsr physical cus" change in KytyPS5-Native
+(superkeka, tools/bc250-amdgpu/bc250-amdgpu.patch), which also grows the
+debugger area.
+---
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_queue.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_queue.c
+@@ -505,6 +505,22 @@
+ 
+ #define SIZEOF_HSA_USER_CONTEXT_SAVE_AREA_HEADER 40
+ 
++/* BC-250: the driver counts the CUs that are fused on (24 of 40) when it loads,
++ * and the rest are routed in later from user space. A preempted queue can then
++ * have waves on every CU of the chip, so its save area has to hold them all.
++ */
++#define BC250_PCI_DEVICE_ID_CWSR 0x13FE
++
++static u32 kfd_cwsr_cu_num(struct kfd_topology_device *dev, u32 cu_num)
++{
++	struct kfd_node_properties *props = &dev->node_props;
++
++	if (dev->gpu->adev->pdev->device != BC250_PCI_DEVICE_ID_CWSR)
++		return cu_num;
++
++	return max(cu_num, props->array_count * props->cu_per_simd_array);
++}
++
+ void kfd_queue_ctx_save_restore_size(struct kfd_topology_device *dev)
+ {
+ 	struct kfd_node_properties *props = &dev->node_props;
+@@ -513,16 +529,19 @@
+ 	u32 wg_data_size;
+ 	u32 wave_num;
+ 	u32 cu_num;
++	u32 save_cu_num;
+ 
+ 	if (gfxv < 80001)	/* GFX_VERSION_CARRIZO */
+ 		return;
+ 
+ 	cu_num = props->simd_count / props->simd_per_cu / NUM_XCC(dev->gpu->xcc_mask);
+ 	wave_num = get_num_waves(props, gfxv, cu_num);
++	save_cu_num = kfd_cwsr_cu_num(dev, cu_num);
+ 
+-	wg_data_size = ALIGN(cu_num * WG_CONTEXT_DATA_SIZE_PER_CU(gfxv, props),
++	wg_data_size = ALIGN(save_cu_num * WG_CONTEXT_DATA_SIZE_PER_CU(gfxv, props),
+ 				AMDGPU_GPU_PAGE_SIZE);
+-	ctl_stack_size = wave_num * CNTL_STACK_BYTES_PER_WAVE(gfxv) + 8;
++	ctl_stack_size = get_num_waves(props, gfxv, save_cu_num) *
++			 CNTL_STACK_BYTES_PER_WAVE(gfxv) + 8;
+ 	ctl_stack_size = ALIGN(SIZEOF_HSA_USER_CONTEXT_SAVE_AREA_HEADER + ctl_stack_size,
+ 			       AMDGPU_GPU_PAGE_SIZE);
+ 
+@@ -535,6 +554,9 @@
+ 	}
+ 
+ 	props->ctl_stack_size = ctl_stack_size;
++	/* Sized from the enumerated CUs on purpose: ROCr works this one out itself
++	 * and the buffer check compares the two.
++	 */
+ 	props->debug_memory_size = ALIGN(wave_num * DEBUGGER_BYTES_PER_WAVE, DEBUGGER_BYTES_ALIGN);
+ 	props->cwsr_size = ALIGN(ctl_stack_size + wg_data_size, PAGE_SIZE);
+ 

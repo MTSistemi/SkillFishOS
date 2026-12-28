@@ -32,7 +32,7 @@ Build host: AMD BC-250 (Debian). Tool: https://github.com/Frogging-Family/linux-
 `userpatches/` is not the only set in here, and picking the wrong one gives a
 kernel that boots and is not the one we ship. What each directory is:
 
-- **`userpatches-350/` — the current recipe.** 57 patches; this is what builds
+- **`userpatches-350/` — the current recipe.** 58 patches; this is what builds
   `7.4-skillfishos`. (It built the 7.2 series before; 7.3.4 needed 0207/0208
   rewritten and 0212 added; 7.3.7 needed 0131 rebased and gained 0133; 7.3.8 takes the same series unchanged; 7.4 needed 0113 and 0123 reworked and
   0203 regenerated, dropped 0133 and 0313, which are upstream, and gained 0134;
@@ -57,6 +57,11 @@ kernel that boots and is not the one we ship. What each directory is:
     `amdgpu.bc250_allow_force_sclk=1`. It would set the clock without the
     voltage, and `high` hangs the board. The V/F governor sends its own
     messages, voltage first, and is not affected.
+  - `0325` — ours, after KytyPS5-Native: the compute wave save area is sized for
+    all 40 CUs. The driver counts the 24 fused-on ones when it loads and
+    `skillfish-cu` routes in the rest later, so a preempted ROCm queue could
+    save more state than the area holds (`Queue preemption failed`, then a dead
+    board).
 - **`userpatches/`** — the legacy 16-patch set that built the published 7.2.0
   and 7.2.2 kernels. Kept because it documents what users currently get from
   the APT archive.
@@ -113,7 +118,7 @@ stops itself two seconds after the last read.
 
 ### The x64 twin
 
-The same 57 patches build `-skillfishos-x64` for machines that are not a
+The same 58 patches build `-skillfishos-x64` for machines that are not a
 BC-250: the BC-250 patches are inert elsewhere because they hook that device.
 What changes is `_processor_opt="x86-64"`, the localversion, and
 `config-fragments/skillfish-generic-cpu.myfrag`, which **must** be in place or
