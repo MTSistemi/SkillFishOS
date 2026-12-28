@@ -382,8 +382,8 @@ said_file() {       # sets PID and COUNTED="TOKENS HUNDREDTHS"
             p=${f%/environ}; p=${p##*/}
             [ "$(declared "$p" SKILLFISH_MODEL).name" = "$MODEL" ] && on_gpu "$p" || continue
             file=$(declared "$p" SKILLFISH_TOKENS)
-            ids=$(stat -c '--reuid=%u --regid=%g' "$PROC/$p" 2>/dev/null) || continue
-            [ "$(id -u)" = 0 ] && SAID_READ=(setpriv $ids --clear-groups) || SAID_READ=()
+            ids=$(stat -c '%u %g' "$PROC/$p" 2>/dev/null) || continue
+            [ "$(id -u)" = 0 ] && SAID_READ=(setpriv "--reuid=${ids% *}" "--regid=${ids#* }" --clear-groups) || SAID_READ=()
             SAID_READ+=(timeout 1 head -c 40 -- "$PROC/$p/root$file")
             SAID_BY=$p; SAID_AS=$MODEL
             break
