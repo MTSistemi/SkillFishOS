@@ -1,0 +1,30 @@
+#!/bin/bash
+# Copy the signed archive to the mirror at home (deb.skillfishos.com).
+#
+# ⚠️ IT IS PUSHED FROM HERE, NOT PULLED FROM THERE. A mirror that pulls would need
+# a key able to read this machine, which holds the private signing key. The other
+# way round, the key kept here can only write /srv/apt on the mirror.
+#
+# ⚠️ conf/ and db/ STAY OUT: they are what reprepro indexes and signs with, and
+# the place that signs is one only.
+#
+# ⚠️ A mirror that does not answer does not make the publication fail: this one
+# catches up the next time. It exits 0 and says it loudly.
+set -u
+MIRROR="${1:-192.168.5.211}"
+KEY=/root/.ssh/id_mirror
+
+if [ ! -f "$KEY" ]; then
+    echo "ATTENZIONE: manca $KEY: il mirror non e' configurato, salto" >&2
+    exit 0
+fi
+
+if rsync -a --delete --exclude=conf --exclude=db \
+     -e "ssh -i $KEY -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new" \
+     /srv/apt/ "root@$MIRROR:/"; then
+    echo "mirror $MIRROR allineato"
+else
+    echo "ATTENZIONE: il mirror $MIRROR non ha ricevuto la copia." >&2
+    echo "            Si riallinea alla prossima pubblicazione." >&2
+fi
+exit 0

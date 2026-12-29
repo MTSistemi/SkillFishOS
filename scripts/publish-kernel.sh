@@ -45,7 +45,8 @@ nudi=0
 for deb in "${DEBS[@]}"; do
     case "$(basename "$deb")" in linux-image-*) ;; *) continue ;; esac
     t=$(mktemp -d)
-    dpkg-deb -x "$deb" "$t" 2>/dev/null || { rm -rf "$t"; continue; }
+    # an unreadable package counts as unsigned below: it must not go out either
+    dpkg-deb -x "$deb" "$t" 2>/dev/null || true
     k=$(find "$t/boot" -maxdepth 1 -name 'vmlinuz-*' 2>/dev/null | head -1)
     # ⚠️ si guarda il TESTO: sbverify esce 0 anche senza firma.
     if [ -n "$k" ] && sbverify --cert "$CRT" "$k" 2>&1 | grep -q 'Signature verification OK'; then
@@ -73,7 +74,7 @@ KVER=$(basename "$(printf '%s\n' "${DEBS[@]}" | grep -m1 linux-image)" | sed -E 
 BODY=$(cat <<EOF
 ## SkillFish OS kernel — linux-tkg ${KVER}
 
-Custom linux-tkg **7.0.10** built for the AMD BC-250 (Cyan Skillfish / gfx1013).
+Custom linux-tkg **${KVER%%-*}** built for the AMD BC-250 (Cyan Skillfish / gfx1013).
 
 **Optimizations baked in**
 - BORE scheduler · 1000 Hz timer · tickless-idle · PREEMPT

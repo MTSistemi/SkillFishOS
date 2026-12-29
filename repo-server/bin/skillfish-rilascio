@@ -89,21 +89,45 @@ if [ ${#FILE[@]} -gt 0 ]; then
 fi
 
 # --- inserimento -------------------------------------------------------------
+# ⚠️ A package that does not go in must not leave a hole. The old one has to be
+# taken out first (reprepro refuses the same version twice), so it is kept aside
+# and put back when the new one is refused; and nothing is published after a
+# failure. It used to go on, and publish an archive without that package.
+FAILED=0
+ASIDE=$(mktemp -d)
+trap 'rm -rf "$ASIDE"' EXIT
 for f in "${FILE[@]}"; do
   n=$(basename "$f")
   p=$(dpkg-deb -f "$f" Package 2>/dev/null)
   v=$(dpkg-deb -f "$f" Version 2>/dev/null)
   if [ -z "$p" ]; then
-    echo "   $n non e' un pacchetto valido, lo salto"
+    echo "   ERRORE: $n non e' un pacchetto valido"
+    FAILED=$((FAILED + 1))
     continue
   fi
   # se la stessa versione c'e' gia', reprepro si rifiuta: la tolgo prima
+  rm -f "$ASIDE"/old-*.deb
+  i=0
+  while read -r old; do
+    [ -f "$ARCHIVIO/$old" ] || continue
+    i=$((i + 1))
+    cp -- "$ARCHIVIO/$old" "$ASIDE/old-$i.deb" || { echo "   ERRORE: non riesco a mettere da parte $old"; exit 1; }
+  done < <(reprepro -b "$ARCHIVIO" --list-format '${Filename}\n' list "$SUITE" "$p" 2>/dev/null | sort -u)
   reprepro -b "$ARCHIVIO" remove "$SUITE" "$p" >/dev/null 2>&1
   if reprepro -b "$ARCHIVIO" includedeb "$SUITE" "$f" >/dev/null 2>&1; then
     echo "   messo: $p $v  ->  $SUITE"
   else
-    echo "   FALLITO: $n"
+    echo "   ERRORE: $n non e' entrato"
     reprepro -b "$ARCHIVIO" includedeb "$SUITE" "$f" 2>&1 | tail -3 | sed 's/^/      /'
+    FAILED=$((FAILED + 1))
+    for old in "$ASIDE"/old-*.deb; do
+      [ -f "$old" ] || continue
+      if reprepro -b "$ARCHIVIO" includedeb "$SUITE" "$old" >/dev/null 2>&1; then
+        echo "   rimesso: $p $(dpkg-deb -f "$old" Version)"
+      else
+        echo "   ERRORE: $p manca dall'archivio, e il vecchio non rientra"
+      fi
+    done
   fi
 done
 
@@ -112,6 +136,12 @@ reprepro -b "$ARCHIVIO" --delete clearvanished >/dev/null 2>&1
 echo
 echo "== archivio ora"
 reprepro -b "$ARCHIVIO" list "$SUITE" | sed 's/^/   /'
+
+if [ "$FAILED" -gt 0 ]; then
+  echo
+  echo "ERRORE: $FAILED pacchetti non sono entrati: non pubblico niente"
+  exit 1
+fi
 
 # --- fuori -------------------------------------------------------------------
 if [ "$PUBBLICA" = si ]; then
