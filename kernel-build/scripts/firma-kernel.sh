@@ -1,26 +1,25 @@
 #!/bin/bash
-# Firma il vmlinuz dentro i pacchetti del kernel con la chiave Secure Boot di
-# SkillFishOS, e li richiude.
+# Signs the vmlinuz inside the kernel packages with the SkillFishOS Secure Boot
+# key, and repacks them.
 #
 #   firma-kernel.sh <linux-image-*.deb> [altri.deb ...]
 #   firma-kernel.sh /root/linux-tkg/DEBS/linux-image-*.deb
 #
-# PERCHE'. Con Secure Boot acceso — cioe' come esce di fabbrica quasi ogni PC —
-# un kernel che nessuno ha firmato viene rifiutato dallo shim e la macchina non
-# parte: «Verification failed: Security Policy Violation». E' la segnalazione
-# #53. Firmato con la NOSTRA chiave, dopo che l'utente l'ha registrata una volta
-# sola, lo stesso kernel parte. Provato il 26/08/2026 sulla VM 953 del Proxmox
-# 192.168.5.102: stesso prompt di GRUB, il kernel non firmato respinto e quello
-# firmato caricato senza un errore.
+# WHY. With Secure Boot on (how almost every PC ships) a kernel that nobody
+# signed is rejected by shim and the machine does not boot: «Verification failed:
+# Security Policy Violation». It is report #53. Signed with OUR key, after the
+# user has enrolled it just once, the same kernel boots. Tested on 26/08/2026 on
+# VM 953 of the Proxmox at 192.168.5.102: same GRUB prompt, the unsigned kernel
+# rejected and the signed one loaded without an error.
 #
-# ⚠️ FIRMARE NON FA MALE A NESSUNO. Con Secure Boot spento la firma viene
-# ignorata e il kernel parte come sempre. Quindi si firma SEMPRE, tutte le
-# edizioni, senza casi particolari da ricordarsi.
+# ⚠️ SIGNING HARMS NOBODY. With Secure Boot off the signature is ignored and the
+# kernel boots as always. So we ALWAYS sign, every edition, with no special cases
+# to remember.
 #
-# ⚠️ LA CHIAVE PRIVATA NON STA NEL REPOSITORY e non ci deve finire. Sta in
-# /root/.skillfishos-secureboot sulla macchina che firma, con i permessi 600, ed
-# e' da custodire come quella dell'archivio apt: se si perde, chi ha registrato
-# la nostra chiave non riceve piu' kernel che il suo firmware accetti.
+# ⚠️ THE PRIVATE KEY IS NOT IN THE REPOSITORY and must never end up there. It is
+# in /root/.skillfishos-secureboot on the signing machine, with 600 permissions,
+# and must be kept like the apt archive key: if it is lost, those who enrolled
+# our key no longer get kernels their firmware accepts.
 set -euo pipefail
 export LC_ALL=C
 
@@ -41,9 +40,9 @@ if [ ! -f "$KEY" ] || [ ! -f "$CRT" ]; then
     exit 1
 fi
 
-# ⚠️ `sbverify --list` ESCE 0 ANCHE SENZA FIRMA: stampa «No signature table
-# present» e non se ne lamenta. Un controllo basato sul codice di uscita dice
-# «firmato» per qualunque file. Si guarda il testo.
+# ⚠️ `sbverify --list` EXITS 0 EVEN WITHOUT A SIGNATURE: it prints «No signature
+# table present» and does not complain. A check based on the exit code says
+# «signed» for any file. Look at the text.
 firmato_da_noi() {
     sbverify --cert "$CRT" "$1" 2>&1 | grep -q 'Signature verification OK'
 }
@@ -76,8 +75,8 @@ for deb in "$@"; do
         rm -rf "$tmp"; trap - EXIT; gia=$((gia+1)); continue
     fi
 
-    # Una firma altrui (o mezza) va tolta prima, o sbsign ne accoda una seconda
-    # e certi firmware guardano solo la prima.
+    # Someone else's signature (or half of one) must be removed first, or sbsign
+    # appends a second one and some firmware only looks at the first.
     sbattach --remove "$k" >/dev/null 2>&1 || true
     sbsign --key "$KEY" --cert "$CRT" --output "$k.firmato" "$k" >/dev/null
     mv -f "$k.firmato" "$k"
@@ -85,8 +84,8 @@ for deb in "$@"; do
 
     firmato_da_noi "$k" || { echo "   $nome: la firma non torna, non lo richiudo" >&2; exit 1; }
 
-    # ⚠️ md5sums va rifatto: il vmlinuz e' cambiato, e senza questo `dpkg -V`
-    # segnala il pacchetto come manomesso a ogni controllo.
+    # ⚠️ md5sums must be redone: the vmlinuz has changed, and without this
+    # `dpkg -V` reports the package as tampered with at every check.
     if [ -f "$tmp/x/DEBIAN/md5sums" ]; then
         ( cd "$tmp/x" && find . -path ./DEBIAN -prune -o -type f -print0 \
             | xargs -0 md5sum 2>/dev/null | sed 's| \./| |' > DEBIAN/md5sums.nuovo \

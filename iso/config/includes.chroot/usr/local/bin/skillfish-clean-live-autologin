@@ -1,30 +1,30 @@
 #!/bin/bash
-# Toglie dal sistema appena installato l'accesso automatico dell'utente live.
+# Removes the live user's autologin from the freshly installed system.
 #
-# IL PROBLEMA (issue #28)
-# L'immagine live entra da sola nel desktop come utente "live". Quella
-# configurazione sta in /etc/sddm.conf.d/ dentro il squashfs, e Calamares copia
-# il squashfs sul disco: sul sistema installato ci finisce pari pari, ma l'utente
-# "live" li' non esiste. Risultato, a ogni avvio:
+# THE PROBLEM (issue #28)
+# The live image goes into the desktop by itself as user "live". That
+# configuration is in /etc/sddm.conf.d/ inside the squashfs, and Calamares
+# copies the squashfs to disk: it lands on the installed system as is, but the
+# user "live" does not exist there. Result, at every boot:
 #
 #   sddm-helper: pam_unix(sddm-autologin:account): could not identify user
 #                (from getpwnam(live))
 #
-# Misurato su una installazione pulita della 26.06.3 in macchina virtuale:
-# /etc/sddm.conf.d/autologin.conf con User=live, e l'unico utente vero era
-# quello creato in installazione.
+# Measured on a clean installation of 26.06.3 in a virtual machine:
+# /etc/sddm.conf.d/autologin.conf with User=live, and the only real user was the
+# one created during installation.
 #
-# COME DECIDE COSA TOGLIERE
-# Non si va per nome di file, che cambia tra una versione e l'altra di eggs e di
-# live-config. Si guarda il contenuto: se una sezione [Autologin] nomina un
-# utente che in /etc/passwd non c'e', quella configurazione e' spazzatura
-# ereditata dalla live e va via. Se invece l'utente esiste, e' una scelta di chi
-# ha installato (in Calamares si puo' spuntare l'accesso automatico) e non si
-# tocca: cancellarla sarebbe peggio del problema che stiamo risolvendo.
+# HOW IT DECIDES WHAT TO REMOVE
+# We do not go by file name, which changes between versions of eggs and of
+# live-config. We look at the content: if an [Autologin] section names a user
+# that is not in /etc/passwd, that configuration is junk inherited from the live
+# session and goes away. If the user exists, it is a choice of whoever installed
+# (in Calamares you can tick autologin) and it is left alone: deleting it would
+# be worse than the problem we are solving.
 set -u
 export LC_ALL=C
 
-RADICE="${1:-}"                       # per le prove: una radice alternativa
+RADICE="${1:-}"                       # for tests: an alternative root
 SDDMD="$RADICE/etc/sddm.conf.d"
 SDDMC="$RADICE/etc/sddm.conf"
 PASSWD="$RADICE/etc/passwd"
@@ -58,9 +58,9 @@ for f in "$SDDMD"/*.conf; do
     fi
 done
 
-# /etc/sddm.conf a volte resta con una sezione [Autologin] monca, scritta da
-# live-config: niente utente, solo la sessione. Non fa danni ma confonde chi
-# legge, e SDDM ci prova comunque.
+# /etc/sddm.conf is sometimes left with a truncated [Autologin] section, written
+# by live-config: no user, only the session. It does no harm but confuses whoever
+# reads it, and SDDM tries it anyway.
 if [ -f "$SDDMC" ]; then
     u=$(utente_di "$SDDMC")
     if [ -n "$u" ] && ! esiste_utente "$u"; then

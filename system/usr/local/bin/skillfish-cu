@@ -29,21 +29,20 @@ L() { printf '%s' "$2"; }
 [ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
 UMR=/usr/local/bin/umr
 
-# SENZA umr QUESTO STRUMENTO NON PUO' FARE NIENTE, E DEVE DIRLO.
+# WITHOUT umr THIS TOOL CANNOT DO ANYTHING, AND IT MUST SAY SO.
 #
-# Prima non lo diceva, ed e' il guasto peggiore che si possa avere: ogni
-# chiamata a umr qui sotto ha 2>/dev/null, quindi se il programma manca la
-# lettura torna vuota, il conteggio fa zero e lo script stampava "0/40"
-# USCENDO CON SUCCESSO. Il servizio risultava "active (exited)", il HUD
-# mostrava 0/40, e l'utente restava a 24 CU convinto di averne 40 — cioe' senza
-# la caratteristica principale della distribuzione, e senza un solo messaggio
-# che glielo dicesse.
+# It used not to, which is the worst fault there can be: every call to umr below
+# has 2>/dev/null, so if the program is missing the read comes back empty, the count
+# is zero and the script printed "0/40" AND EXITED WITH SUCCESS. The service showed
+# "active (exited)", the HUD showed 0/40, and the user stayed at 24 CU believing
+# they had 40 — that is, without the main feature of the distribution, and without
+# a single message telling them.
 #
-# Non e' un caso di scuola: umr NON esiste nei repository Debian (apt-cache
-# policy umr non trova niente). Sulla BC-250 di sviluppo sta in /usr/local/bin
-# e non appartiene a nessun pacchetto, quindi ci finisce nelle immagini fatte
-# con eggs, che clonano quella macchina. Chi invece installa i nostri .deb da
-# apt su un altro sistema, o costruisce la ISO con live-build, non ce l'ha.
+# Not a textbook case: umr does NOT exist in the Debian repositories (apt-cache
+# policy umr finds nothing). On the development BC-250 it is in /usr/local/bin and
+# belongs to no package, so it ends up in images made with eggs, which clone that
+# machine. Whoever installs our .deb packages from apt on another system, or builds
+# the ISO with live-build, does not have it.
 if [ ! -x "$UMR" ]; then
     echo "skillfish-cu: $(L "manca $UMR, senza il quale non si possono instradare le CU." "$UMR is missing: without it the CUs cannot be routed.")" >&2
     echo "              $(L "umr non e' nei repository Debian: va installato a parte." "umr is not in the Debian repositories: it is installed apart.")" >&2
@@ -170,10 +169,10 @@ cmd_boot(){ # what the unit runs
   fi
 }
 
-# Secondo presidio: umr puo' esserci ed essere comunque inutile — driver diverso,
-# scheda che non e' una BC-250, registri non accessibili. Anche in quel caso
-# prima si usciva con successo dichiarando un numero sbagliato. Qui il numero
-# ottenuto si confronta con quello chiesto, e se non torna lo si dice.
+# Second safeguard: umr may be there and still be useless — a different driver, a
+# board that is not a BC-250, registers not accessible. In that case too it used to
+# exit with success declaring a wrong number. Here the number obtained is compared
+# with the one requested, and if it does not match we say so.
 riporta(){ # riporta <cu_attese>
     local ottenute; ottenute=$(read_total)
     echo "$ottenute/40"

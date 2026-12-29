@@ -6,8 +6,8 @@ ConditionPathExists=/sys/kernel/sched_ext
 [Service]
 Type=simple
 ExecStart=/usr/bin/skillfish-scx esegui
-# ⚠️ niente Restart: se il kernel lo caccia NON si insiste, o si ottiene il
-# ciclo espulsione-riavvio che pianta il desktop ogni 40 secondi
+# ⚠️ no Restart: if the kernel kicks it out do NOT insist, or you get the
+# eject-restart loop that freezes the desktop every 40 seconds
 ExecStopPost=/bin/rm -f /run/skillfish/gamemode/attivo
 Restart=no
 KillMode=mixed

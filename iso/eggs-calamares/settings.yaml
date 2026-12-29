@@ -54,7 +54,7 @@ instances:
   module: shellprocess
   config: shellprocess@boot_reconfigure.conf
 
-# ⚠️ Senza questa voce Calamares non risolve shellprocess@cryptofix e non parte.
+# ⚠️ Without this entry Calamares cannot resolve shellprocess@cryptofix and won't start.
 - id: cryptofix
   module: shellprocess
   config: shellprocess@cryptofix.conf

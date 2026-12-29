@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Raccoglie i download di SourceForge, file per file, da sempre.
+"""Collects SourceForge downloads, file by file, since the beginning.
 
-Perche' sta qui e non nella pagina statistiche: i file pubblicati sono quasi
-trenta, e ognuno vuole una richiesta all'API. Farlo mentre la pagina si carica
-vorrebbe dire mezzo minuto di attesa e trenta richieste a SourceForge a ogni
-apertura. Lo facciamo una volta al giorno da questa macchina, che tanto e'
-sempre accesa, e la pagina si limita a leggere il risultato gia' pronto.
+Why it lives here and not in the statistics page: there are almost thirty
+published files, and each needs an API request. Doing it while the page loads
+would mean half a minute of waiting and thirty requests to SourceForge at every
+opening. We do it once a day from this machine, which is always on anyway, and
+the page just reads the ready-made result.
 
-Il risultato finisce su OVH, in .sfstats/sf-dettaglio.json, accanto al database
-delle statistiche.
+The result goes to OVH, in .sfstats/sf-dettaglio.json, next to the statistics
+database.
 """
 import json
 import pathlib
@@ -19,7 +19,7 @@ import time
 import urllib.request
 
 PROGETTO = "skillfishos"
-DA = "2026-01-01"          # prima che il progetto esistesse: taglia l'API da sola
+DA = "2026-01-01"          # before the project existed: the API trims it itself
 CRED = pathlib.Path("/root/.skillfishos/deploy.env")
 REMOTO = ".sfstats/sf-dettaglio.json"
 UA = {"User-Agent": "SkillFishOS-stats"}
@@ -39,14 +39,14 @@ def rete(url, tentativi=3):
 
 
 def elenco_file():
-    """I file pubblicati, letti dal feed del progetto."""
+    """The published files, read from the project feed."""
     x = rete("https://sourceforge.net/projects/%s/rss?path=/" % PROGETTO)
     if not x:
         return []
     trovati = re.findall(
         r"<link>https://sourceforge\.net/projects/" + PROGETTO +
         r"/files(/[^<]*?)/download</link>", x)
-    # il feed puo' ripetere le voci: teniamo l'ordine ma senza doppioni
+    # the feed may repeat entries: keep the order but without duplicates
     visti, fuori = set(), []
     for p in trovati:
         if p not in visti:
@@ -69,7 +69,7 @@ def quanti(percorso=""):
 
 
 def tipo_di(nome):
-    """A che categoria appartiene un file, per raggrupparli in pagina."""
+    """Which category a file belongs to, to group them on the page."""
     n = nome.lower()
     if n.endswith(".sha256"):
         return "firma"
@@ -101,7 +101,7 @@ def carica_su_ovh(testo):
     s = paramiko.SFTPClient.from_transport(t)
     with s.open(REMOTO + ".nuovo", "w") as f:
         f.write(testo)
-    # sostituzione all'ultimo momento: la pagina non deve mai leggere un file a meta'
+    # last-moment replacement: the page must never read a half-written file
     try:
         s.remove(REMOTO)
     except IOError:
@@ -141,7 +141,7 @@ def main():
             "totale": int(d.get("total") or 0),
         })
         print("   %-58s %5d" % (nome[:58], voci[-1]["totale"]))
-        time.sleep(1)          # non martelliamo l'API
+        time.sleep(1)          # do not hammer the API
 
     per_tipo = {}
     for v in voci:

@@ -2,44 +2,43 @@ import QtQuick 2.0;
 import calamares.slideshow 1.0;
 
 /*
- * Presentazione mostrata durante l'installazione.
+ * Slideshow displayed during the installation.
  *
- * PERCHE' E' STATA RIFATTA
- * I testi erano cablati in italiano. Chi installava in polacco — o in
- * qualunque altra lingua — si guardava cinque schermate in una lingua che
- * magari non conosce, proprio nel momento in cui il sistema si presenta.
- * Le diapositive NON sono immagini con il testo dentro (lo sfondo e' uno solo,
- * background.png): i testi stanno qui, quindi bastava tradurli.
+ * WHY IT WAS REDONE
+ * The texts were hard-wired in Italian. Whoever installed in Polish, or in any
+ * other language, watched five screens in a language they might not know, at the
+ * very moment the system introduces itself. The slides are NOT pictures with the
+ * text inside (there is one background, background.png): the texts are here, so
+ * translating them was enough.
  *
- * PERCHE' USCIVA COMUNQUE IN INGLESE
- * Prima la lingua stava in un binding scritto cosi':
+ * WHY IT STILL CAME OUT IN ENGLISH
+ * The language used to be in a binding written like this:
  *
  *     property string lang: { var n = Qt.locale().name; ... }
  *
- * Qt.locale() NON e' una proprieta' reattiva: il binding si calcola una volta
- * sola, alla creazione del componente. E il componente nasce all'avvio di
- * Calamares, cioe' PRIMA che l'utente scelga la lingua. Il valore restava
- * inchiodato alla lingua della sessione live (inglese) e non cambiava piu',
- * qualunque cosa scegliesse l'utente. Le traduzioni c'erano tutte: nessuno le
- * andava mai a prendere.
+ * Qt.locale() is NOT a reactive property: the binding is computed once, when the
+ * component is created. And the component is created when Calamares starts, that is
+ * BEFORE the user picks the language. The value stayed nailed to the language of
+ * the live session (English) whatever the user chose. The translations were all
+ * there: nobody ever went to fetch them.
  *
- * Adesso la lingua si ricava da due fonti indipendenti:
- *   1. Qt.uiLanguage — questa SI' che e' reattiva: quando Calamares installa il
- *      traduttore della lingua scelta, i binding che la leggono si ricalcolano;
- *   2. una nuova lettura dentro onActivate(), che Calamares chiama quando la
- *      presentazione parte davvero, cioe' a scelta ormai fatta.
+ * Now the language comes from two independent sources:
+ *   1. Qt.uiLanguage, which IS reactive: when Calamares installs the translator of
+ *      the chosen language, the bindings that read it are computed again;
+ *   2. a new reading inside onActivate(), which Calamares calls when the slideshow
+ *      really starts, with the choice already made.
  *
- * Regola uguale a quella delle app: se una lingua manca, si ricade sull'inglese
- * invece di mostrare una stringa vuota.
+ * Same rule as the apps: if a language is missing, fall back to English instead of
+ * showing an empty string.
  *
- * ⚠️ Ucraino, russo, spagnolo, portoghese, tedesco e francese NON sono rivisti
- * da madrelingua: li ha scritti il team. Il polacco invece e' di Cyryl
- * Sochacki. Correzioni benvenute.
+ * ⚠️ Ukrainian, Russian, Spanish, Portuguese, German and French have NOT been
+ * reviewed by native speakers: the team wrote them. The Polish is by Cyryl
+ * Sochacki. Corrections welcome.
  */
 Presentation {
     id: presentation
 
-    // it / pl / uk / ru / es / pt / de / fr / en, con l'inglese come base
+    // it / pl / uk / ru / es / pt / de / fr / en, with English as the base
     property string lang: presentation.linguaDa(Qt.uiLanguage ? Qt.uiLanguage : Qt.locale().name)
 
     // accetta sia "pl_PL" sia "pl-PL" sia "pl"
@@ -51,8 +50,8 @@ Presentation {
         if (s.indexOf("uk") === 0 || s.indexOf("ua") === 0) return "uk";
         if (s.indexOf("ru") === 0) return "ru";
         if (s.indexOf("es") === 0) return "es";
-        // il portoghese e' scritto per il Brasile, ma vale anche per pt_PT:
-        // meglio del ripiego inglese.
+        // the Portuguese is written for Brazil, but it also serves pt_PT:
+        // better than falling back to English.
         if (s.indexOf("pt") === 0) return "pt";
         if (s.indexOf("de") === 0) return "de";
         if (s.indexOf("fr") === 0) return "fr";
@@ -153,10 +152,10 @@ Presentation {
             text: presentation.tr(presentation.s5) }
     }
 
-    // Calamares chiama onActivate() quando la presentazione entra in scena:
-    // l'installazione sta partendo, quindi la lingua e' gia' stata scelta da un
-    // pezzo. E' il momento buono per rileggerla. L'assegnazione rompe il binding
-    // qui sopra, ed e' voluto: da qui in poi la lingua non cambia piu'.
+    // Calamares calls onActivate() when the slideshow comes on stage: the
+    // installation is starting, so the language was chosen long ago. A good moment
+    // to read it again. The assignment breaks the binding above, and that is
+    // intended: from here on the language does not change any more.
     function onActivate() {
         presentation.lang = presentation.linguaDa(Qt.uiLanguage ? Qt.uiLanguage : Qt.locale().name);
         presentation.currentSlide = 0;

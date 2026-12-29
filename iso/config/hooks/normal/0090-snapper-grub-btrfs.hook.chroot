@@ -6,13 +6,13 @@ set -e
 # This hook enables the systemd timers so they activate after install.
 
 # Enable snapper timers
-# niente snapper-timeline.timer: la linea temporale e' spenta apposta,
-# altrimenti il disco si riempie di snapshot orari
+# no snapper-timeline.timer: the timeline is off on purpose, otherwise the disk
+# fills up with hourly snapshots
 systemctl disable snapper-timeline.timer 2>/dev/null || true
 systemctl enable snapper-cleanup.timer 2>/dev/null || true
 
 # Enable grub-btrfs path unit (watches for new snapshots → regenerates GRUB entries)
-# nemmeno grub-btrfs.path: e' l'innesco dello stesso demone che fallisce
+# not grub-btrfs.path either: it triggers the same daemon that fails
 systemctl disable grub-btrfs.path 2>/dev/null || true
 
 # Snapper default config template for root (applied by Calamares post-install script)
@@ -43,20 +43,19 @@ EMPTY_PRE_POST_CLEANUP="yes"
 EMPTY_PRE_POST_MIN_AGE="1800"
 TEMPLATE
 
-# --- Il servizio di primo avvio degli snapshot deve essere ATTIVO -----------
-# Il postinst di skillfish-base fa gia' `systemctl enable`, ma nel chroot di
-# live-build non attecchisce: su un sistema installato dalla ISO del 15/08/2026
-# il servizio risultava `disabled` e non era mai partito (journalctl: nessuna
-# voce), mentre quello dei Flatpak, abilitato da un hook, era regolarmente
-# `enabled`. Qui lo si abilita in modo esplicito: e' idempotente e non costa
-# niente.
+# --- The first boot snapshot service must be ACTIVE -------------------------
+# The skillfish-base postinst already runs `systemctl enable`, but it does not
+# stick in the live-build chroot: on a system installed from the 15/08/2026 ISO
+# the service was `disabled` and had never started (journalctl: no entries),
+# while the Flatpak one, enabled by a hook, was properly `enabled`. So it is
+# enabled explicitly here: it is idempotent and costs nothing.
 systemctl enable skillfish-firstboot-snapshots.service 2>/dev/null || true
 
-# --- E il marcatore "gia' fatto" NON deve finire dentro l'immagine ----------
-# Lo stesso postinst esegue lo script durante la costruzione. Nel chroot la
-# radice non e' btrfs, quindi lo script fa `touch $MARK; exit 0` e il marcatore
-# viene cotto dentro il squashfs: su OGNI macchina installata sembrerebbe che
-# il lavoro fosse gia' stato fatto. E' un guasto gia' visto una volta (marcatore
-# datato 7 giugno su un'installazione dell'11 agosto). Lo script oggi non si
-# fida piu' del solo marcatore, ma lasciarcelo resta sbagliato.
+# --- And the "already done" marker must NOT end up in the image -------------
+# The same postinst runs the script during the build. In the chroot the root is
+# not btrfs, so the script does `touch $MARK; exit 0` and the marker gets baked
+# into the squashfs: on EVERY installed machine it would look as if the job had
+# already been done. A fault already seen once (marker dated 7 June on an
+# installation of 11 August). Today the script no longer trusts the marker
+# alone, but leaving it there is still wrong.
 rm -f /var/lib/skillfish/.snapshots-setup-done

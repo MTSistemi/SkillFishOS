@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-u"""Rimette il pesce sul pulsante del menu, anche a chi aggiorna.
+u"""Puts the fish back on the menu button, for those who upgrade too.
 
-IL GUASTO CHE RIPARA
-Fino al 21/08/2026 il pulsante del menu prendeva il logo da un file che si
-chiamava «skillfish-tuner»: un nome di applicazione con dentro il pesce. Ha
-funzionato finche' il Tuner non ha avuto un'icona sua; dandogliela — i cursori —
-il pulsante del menu di chiunque avesse quel percorso nella propria
-configurazione si e' ritrovato i cursori del Tuner.
+THE FAULT IT REPAIRS
+Until 21/08/2026 the menu button took the logo from a file called
+«skillfish-tuner»: an application name with the fish inside. It worked until the
+Tuner got an icon of its own; once it did — the sliders — the menu button of
+anyone who had that path in their configuration ended up with the Tuner's
+sliders.
 
-⚠️ PERCHE' SERVE UNO SCRIPT E NON BASTA IL PACCHETTO.
-La configurazione del pannello sta nella HOME dell'utente, e un pacchetto non
-tocca le home: /etc/skel vale solo per gli utenti nuovi. Senza questo, chi
-aggiorna si ritrova il menu rotto e nessun modo di collegarlo a noi.
+⚠️ WHY A SCRIPT IS NEEDED AND THE PACKAGE IS NOT ENOUGH.
+The panel configuration lives in the user's HOME, and a package does not touch
+homes: /etc/skel only applies to new users. Without this, those who upgrade end
+up with a broken menu and no way to connect it to us.
 
-⚠️ SI TOCCA IL MINIMO INDISPENSABILE.
-Solo l'applet del menu (org.kde.plasma.kickoff), e solo se il valore e'
-esattamente uno dei due vecchi. Se qualcuno ha scelto apposta un'altra icona,
-resta la sua: una migrazione che sovrascrive le scelte altrui e' peggio del
-guasto che ripara.
+⚠️ TOUCH THE BARE MINIMUM.
+Only the menu applet (org.kde.plasma.kickoff), and only if the value is exactly
+one of the two old ones. If someone deliberately picked another icon, it stays
+theirs: a migration that overwrites other people's choices is worse than the
+fault it repairs.
 """
 from __future__ import unicode_literals
 
@@ -28,24 +28,24 @@ import os
 import re
 import sys
 
-# Il valore che si SCRIVE nella configurazione: un nome di icona, non un
-# percorso. Con Plasma 6.7.4 un percorso nel campo icon non viene onorato.
+# The value that is WRITTEN into the configuration: an icon name, not a path.
+# With Plasma 6.7.4 a path in the icon field is not honored.
 NUOVO = "skillfish-menu-button"
-# Il file che deve ESISTERE perche' quel nome si risolva. Sono due cose diverse
-# e per questo hanno due nomi diversi: os.path.exists(NUOVO) sarebbe sempre
-# falso, e lo script uscirebbe senza riparare niente senza dirlo a nessuno.
+# The file that must EXIST for that name to resolve. They are two different things
+# and so they have two different names: os.path.exists(NUOVO) would always be
+# false, and the script would exit without repairing anything and telling no one.
 FILE_ICONA = "/usr/share/icons/SkillFishSteampunk/256x256/apps/skillfish-menu-button.png"
 VECCHI = {
     "skillfish-tuner",
-    # ⚠️ Il percorso assoluto del pesce giusto e' un valore DA MIGRARE, non
-    # quello di arrivo: con Plasma 6.7.4 un percorso nel campo icon non viene
-    # onorato e il pulsante esce come un quadrato di rumore (visto sul Fujitsu
-    # il 23/08/2026, dopo un riavvio pulito). Il nome invece si risolve, perche'
-    # il tema dichiara 256x256/apps e il file si chiama esattamente cosi'.
+    # ⚠️ The absolute path of the right fish is a value TO MIGRATE, not the
+    # target one: with Plasma 6.7.4 a path in the icon field is not honored and
+    # the button comes out as a square of noise (seen on the Fujitsu on
+    # 23/08/2026, after a clean reboot). The name instead resolves, because the
+    # theme declares 256x256/apps and the file is named exactly that way.
     "/usr/share/icons/SkillFishSteampunk/256x256/apps/skillfish-menu-button.png",
     "/usr/share/icons/hicolor/256x256/apps/skillfish-tuner.png",
     "/usr/share/icons/SkillFishSteampunk/256x256/apps/skillfish-tuner.png",
-    "skillfishos",   # i passaggi intermedi di quella sera: giusti come nome, ma
+    "skillfishos",   # the intermediate steps of that evening: right as a name, but
     "/usr/share/icons/SkillFishSteampunk/256x256/apps/skillfishos.png",
                      # Plasma li ricolora e li rimpicciolisce
 }
@@ -54,7 +54,7 @@ SEZIONE = re.compile(r'^(\[Containments\]\[\d+\]\[Applets\]\[(\d+)\])'
 
 
 def sistema(percorso):
-    u"""Torna True se il file e' stato cambiato."""
+    u"""Returns True if the file was changed."""
     try:
         with io.open(percorso, encoding="utf-8") as f:
             testo = f.read()
@@ -64,9 +64,9 @@ def sistema(percorso):
         return False
 
     pezzi = re.split(r'(?m)^(\[.*\])$', testo)
-    # prima si segna QUALI applet sono il menu: la riga icon= sta in una
-    # sottosezione diversa da quella dove sta plugin=, e senza questo giro si
-    # finirebbe per cambiare l'icona a un lanciatore qualsiasi
+    # first note WHICH applets are the menu: the icon= line is in a different
+    # subsection from the one with plugin=, and without this pass we would end up
+    # changing the icon of some random launcher
     kickoff = set()
     for i in range(1, len(pezzi), 2):
         m = SEZIONE.match(pezzi[i])
@@ -85,9 +85,9 @@ def sistema(percorso):
             return "icon=" + NUOVO if valore in VECCHI else riga.group(0)
         nuovo = re.sub(r'(?m)^icon=(.*)$', scambia, pezzi[i + 1])
         if nuovo != pezzi[i + 1]:
-            # ⚠️ Con il solo `icon=` Plasma disegna l'icona come icona di
-            # tema: ricolorata e piu' piccola delle altre. Le due chiavi
-            # dell'immagine sono quelle che la fanno uscire com'e'.
+            # ⚠️ With `icon=` alone Plasma draws the icon as a theme icon:
+            # recolored and smaller than the others. The two image keys are
+            # what make it come out as it is.
             nuovo = re.sub(r'(?m)^(useCustomButtonImage|customButtonImage)=.*\n?',
                            "", nuovo)
             nuovo = nuovo.rstrip("\n") + (
@@ -98,9 +98,9 @@ def sistema(percorso):
     if not cambiato:
         return False
     try:
-        # ⚠️ Si scrive di fianco e si sposta: se la corrente va via a meta'
-        # scrittura, la configurazione del pannello resta quella di prima invece
-        # di diventare un file troncato che Plasma non sa leggere.
+        # ⚠️ Write to the side and move: if the power goes out halfway through,
+        # the panel configuration stays as before instead of becoming a truncated
+        # file that Plasma cannot read.
         tmp = percorso + ".skillfish-tmp"
         with io.open(tmp, "w", encoding="utf-8") as f:
             f.write("".join(pezzi))
@@ -137,7 +137,7 @@ def sistema_da_utente(percorso):
 
 def main():
     if not os.path.exists(FILE_ICONA):
-        return 0          # il tema non c'e': non e' compito nostro rimediare
+        return 0          # the theme is missing: it is not our job to fix that
     fatti = []
     for p in (["/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc"]
               + glob.glob("/home/*/.config/plasma-org.kde.plasma.desktop-appletsrc")

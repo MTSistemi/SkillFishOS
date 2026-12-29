@@ -1,7 +1,7 @@
 #!/bin/bash
-# Apre la ISO e controlla che le correzioni di oggi siano DENTRO l'immagine.
-# Il build script verifica dimensione, kernel e assenza di file di /root; questo
-# guarda il contenuto vero del filesystem che l'utente si ritrova installato.
+# Opens the ISO and checks that today's fixes are INSIDE the image.
+# The build script checks size, kernel and the absence of /root files; this one
+# looks at the real content of the filesystem the user ends up with.
 set -u
 ISO=${1:?serve il percorso della ISO}
 M=/mnt/ispez-iso
@@ -50,11 +50,11 @@ done
 grep -q 'emudeck-electron' "$S/usr/local/share/skillfish/install-emudeck.sh" 2>/dev/null \
   && ok "emulatori: repository corretto" || ko "emulatori: repository sbagliato"
 
-# LA DASHBOARD WEB DENTRO L'IMMAGINE.
-# Due ISO l'hanno contenuta ROTTA: gli script di traduzione avevano scritto
-# S("chiave") dove la funzione si chiama T(), quindi ReferenceError alla prima
-# scheda e pagina vuota. E' sintatticamente valido, percio' node --check non lo
-# vedeva e io avevo scritto "JavaScript valido".
+# THE WEB DASHBOARD INSIDE THE IMAGE.
+# Two ISOs carried it BROKEN: the translation scripts had written S("chiave")
+# where the function is called T(), hence a ReferenceError on the first tab and
+# an empty page. It is syntactically valid, so node --check did not see it and
+# I had written "JavaScript valido".
 D="$S/usr/share/skillfish/dashboard"
 if [ -f "$D/app.js" ]; then
     n=$(grep -cF 'S("' "$D/app.js" 2>/dev/null || true)
@@ -77,12 +77,11 @@ grep -q 'Wydajność' "$S/usr/share/skillfish/tuner-presets.json" 2>/dev/null \
 grep -q 'fastfetch' "$S/usr/local/bin/skillfish-info" 2>/dev/null \
   && ok "skillfish-info presente" || ko "skillfish-info assente"
 
-# LA PRESENTAZIONE DI CALAMARES, DENTRO L'IMMAGINE.
-# Mancava proprio questo controllo, ed e' costato due ISO. Verificavo la
-# show.qml sulla board, ma eggs RIGENERA il branding a ogni produce prendendola
-# dai propri addon: nell'immagine finiva la sua versione italiana, e
-# l'installazione in polacco mostrava l'interfaccia in polacco e le diapositive
-# in italiano.
+# THE CALAMARES SLIDESHOW, INSIDE THE IMAGE.
+# This very check was missing, and it cost two ISOs. I was verifying show.qml on
+# the board, but eggs REGENERATES the branding at every produce, taking it from
+# its own addons: the image got its Italian version, and a Polish install showed
+# the interface in Polish and the slides in Italian.
 BR=$(grep -m1 '^branding:' "$S/etc/calamares/settings.conf" | cut -d: -f2 | tr -d ' ')
 Q="$S/etc/calamares/branding/$BR/show.qml"
 if [ -f "$Q" ] && grep -q 'Qt.locale()' "$Q"; then
@@ -96,11 +95,11 @@ fi
 
 echo
 echo "=== servizi della BC-250: guardia hardware ==="
-# L'elenco e' esplicito e nominato uno per uno. Prima il ciclo pescava con
-# skillfish-*.service e cyan-*.service, cosi' bc250-smu-oc.service non veniva
-# nemmeno guardato: il controllo diceva "tutti i 7 servizi protetti" mentre
-# l'ottavo partiva su ogni PC non BC-250 e moriva con un traceback python.
-# Un controllo che non sa cosa gli manca non e' un controllo.
+# The list is explicit, named one by one. The loop used to fish with
+# skillfish-*.service and cyan-*.service, so bc250-smu-oc.service was not even
+# looked at: the check said "tutti i 7 servizi protetti" while the eighth
+# started on every non-BC-250 PC and died with a python traceback.
+# A check that does not know what it is missing is not a check.
 BC250_UNITS="cyan-skillfish-governor.service skillfish-core-unlock.service
 skillfish-cu.service skillfish-gpu-freq.service skillfish-gpu-util.service
 skillfish-thermal-guard.service skillfish-dp-hotswap.service bc250-smu-oc.service"
@@ -120,10 +119,10 @@ done
 
 echo
 echo "=== presentazione Calamares: rilegge la lingua al momento giusto? ==="
-# La causa vera per cui usciva sempre in inglese: `property string lang:
-# Qt.locale()...` e' un binding calcolato una volta sola, alla creazione del
-# componente, cioe' prima che l'utente scelga la lingua. Le traduzioni c'erano,
-# non le leggeva nessuno. Ora la lingua si rilegge dentro onActivate().
+# The real cause of it always coming out in English: `property string lang:
+# Qt.locale()...` is a binding computed only once, when the component is
+# created, that is before the user picks the language. The translations were
+# there, nothing read them. Now the language is re-read inside onActivate().
 for q in "$S"/etc/calamares/branding/*/show.qml; do
   [ -f "$q" ] || continue
   b=$(basename "$(dirname "$q")")
@@ -149,14 +148,13 @@ grep -q 'ConditionPathExists=!/var/lib/skillfish/.snapshots-setup-done' "$U" 2>/
 
 echo
 echo "=== tabella ACPI della BC-250: solo nell'edizione giusta ==="
-# Nell'immagine Generic non deve esserci ne' il cpio ne' la riga in
-# /etc/default/grub: la tabella si aggancia a \_PR.P000..P00F, che su un PC
-# qualsiasi non esistono, e regala 32 errori ACPI a ogni avvio.
-# L'edizione si riconosce dal kernel che AVVIA l'immagine, in live/ — NON da
-# /boot dentro il squashfs: li' ci sono tutti e due i kernel, perche' sulla
-# scheda di sviluppo sono installati entrambi. Guardando /boot il controllo
-# diceva "Generic" anche sull'immagine BC-250 e la bocciava per una tabella ACPI
-# che li' ci va eccome.
+# The Generic image must have neither the cpio nor the line in
+# /etc/default/grub: the table hooks onto \_PR.P000..P00F, which do not exist on
+# an ordinary PC, and gives 32 ACPI errors at every boot.
+# The edition is recognised from the kernel that BOOTS the image, in live/ - NOT
+# from /boot inside the squashfs: both kernels are there, because both are
+# installed on the development board. Looking at /boot the check said "Generic"
+# on the BC-250 image too and rejected it for an ACPI table that belongs there.
 gen=0
 ls "$M"/live/vmlinuz-*generic* >/dev/null 2>&1 && gen=1
 [ "$gen" = 1 ] && echo "  (edizione riconosciuta: Generic)" || echo "  (edizione riconosciuta: BC-250)"
@@ -194,8 +192,8 @@ echo
 echo "=== voci di menu: una sola categoria principale ==="
 for d in "$S"/usr/share/applications/os.skillfish.*.desktop; do
   [ -f "$d" ] || continue
-  # il "Categories=" va tolto, altrimenti la PRIMA categoria non viene mai
-  # contata: diceva 0 su tutti, compresi quelli con tre categorie principali
+  # the "Categories=" has to be removed, otherwise the FIRST category is never
+  # counted: it said 0 for all, including those with three main categories
   cat=$(grep '^Categories=' "$d" | head -1 | sed 's/^Categories=//')
   n=$(echo "$cat" | tr ';' '\n' | grep -cE '^(AudioVideo|Audio|Video|Development|Education|Game|Graphics|Network|Office|Science|Settings|System|Utility)$')
   [ "${n:-0}" -le 1 ] && ok "  $(basename "$d"): $n categoria principale" \
@@ -272,11 +270,11 @@ echo
 echo "=== versioni dei nostri pacchetti nell'immagine ==="
 chroot "$S" dpkg -l 'skillfish-*' 2>/dev/null | awk '/^ii/{printf "  %-26s %s\n", $2, $3}'
 
-# Nessun pacchetto deve restare indietro. skillfish-iso-mount e skillfish-menu
-# erano fermi a 26.06 mentre tutti gli altri erano a 26.08.13: uno stava solo nel
-# vecchio script di build, l'altro in nessuno. Me ne sono accorto guardando
-# l'elenco a occhio, che non e' un modo di lavorare — qui la differenza la trova
-# lo script, confrontando ogni versione con quella piu' diffusa.
+# No package must be left behind. skillfish-iso-mount and skillfish-menu were
+# stuck at 26.06 while all the others were at 26.08.13: one was only in the old
+# build script, the other in none. I noticed by eyeballing the list, which is no
+# way to work - here the script finds the difference, comparing each version
+# with the most common one.
 COMUNE=$(chroot "$S" dpkg -l 'skillfish-*' 2>/dev/null | awk '/^ii/{print $3}' \
          | sort | uniq -c | sort -rn | head -1 | awk '{print $2}')
 INDIETRO=$(chroot "$S" dpkg -l 'skillfish-*' 2>/dev/null \

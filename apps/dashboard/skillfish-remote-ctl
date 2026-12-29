@@ -23,11 +23,11 @@ def save(c):
     os.makedirs("/etc/skillfish", exist_ok=True)
     with open(CONF, "w") as f:
         json.dump(c, f, indent=2)
-    # ⚠️ LEGGIBILE A TUTTI, E DEVE ESSERLO. L'applicazione dell'utente legge di
-    # qui quali moduli sono accesi. Quando il file era 0600 root non ci
-    # riusciva, il suo load() ripiegava sui valori predefiniti e disegnava
-    # TUTTE le caselle vuote: da fuori sembravano selettori che non si possono
-    # spuntare. Il segreto (la chiave Unsloth) sta in un file suo a 0600.
+    # ⚠️ READABLE BY EVERYONE, AND IT MUST BE. The user's application reads from
+    # here which modules are on. When the file was 0600 root it could not, its
+    # load() fell back to the defaults and drew ALL the boxes empty: from
+    # outside they looked like checkboxes that cannot be ticked. The secret
+    # (the Unsloth key) is in its own file at 0600.
     try:
         os.chmod(CONF, 0o644)
     except OSError:

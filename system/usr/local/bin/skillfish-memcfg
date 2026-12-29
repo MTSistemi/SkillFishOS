@@ -1,45 +1,45 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Mattia Tadini e collaboratori SkillFishOS
-"""Legge e cambia la configurazione della memoria della BC-250.
+"""Reads and changes the BC-250 memory configuration.
 
-A COSA SERVE
-La BC-250 riserva alla GPU una fetta fissa di memoria (UMA_SIZE), impostata di
-fabbrica a 8192 MB. Su Linux quella fetta e' un MINIMO, non un tetto: amdgpu
-prende comunque altra memoria dal GTT quando serve. Abbassarla non toglie nulla
-ai giochi e restituisce quei giga al sistema, che e' la differenza fra caricare
-un modello di intelligenza artificiale e non caricarlo. Il valore vive nella
-CMOS estesa e sopravvive allo spegnimento: si applica al riavvio successivo.
+WHAT IT IS FOR
+The BC-250 reserves a fixed slice of memory for the GPU (UMA_SIZE), set to
+8192 MB at the factory. On Linux that slice is a MINIMUM, not a ceiling: amdgpu
+takes more memory from the GTT anyway when needed. Lowering it takes nothing away
+from games and gives those gigabytes back to the system, which is the difference
+between loading an AI model and not loading it. The value lives in extended CMOS
+and survives power off: it applies at the next reboot.
 
-DA DOVE VENGONO LE INFORMAZIONI (nessuna riga presa da codice altrui)
-- L'esistenza del blocco e il modo di arrivarci — CMOS estesa dietro le porte
-  di I/O 0x72 (indice) e 0x73 (dato), blocco 0x90-0xAB piu' un checksum — sono
-  descritti nella documentazione pubblica della community BC-250
-  (elektricM/amd-bc250-docs, docs/bios/vram.md, licenza CC BY-SA 4.0), che
-  elenca anche i valori ammessi.
-- I nomi e l'ordine dei parametri di temporizzazione vengono dalla stessa
-  famiglia di documentazione pubblica: sono dati di fatto, non espressione.
-- I VALORI di questa scheda e la posizione di UMA_SIZE vengono da un dump letto
-  da noi, con riscontro incrociato: ClockSpeed 1750 combacia con
-  "dmidecode -t 17", e UMA_SIZE 8192 combacia con mem_info_vram_total
-  (8589934592 byte) esposto da amdgpu.
-- La regola del checksum l'abbiamo dedotta con l'aritmetica, non leggendola
-  altrove: la somma a 16 bit dei 22 byte da 0x96 a 0xAB fa 1048, cioe' 0x0418,
-  che e' esattamente la parola little-endian scritta in 0x94-0x95. Gli altri
-  intervalli plausibili non tornano (0x96-0xA9 da' 0x03F8, 0x90-0xAB da' 0x0559).
-  Chiunque puo' rifare dump e somma e ottenere lo stesso risultato.
+WHERE THE INFORMATION COMES FROM (no line taken from other people's code)
+- The existence of the block and the way to reach it — extended CMOS behind I/O
+  ports 0x72 (index) and 0x73 (data), block 0x90-0xAB plus a checksum — are
+  described in the public documentation of the BC-250 community
+  (elektricM/amd-bc250-docs, docs/bios/vram.md, CC BY-SA 4.0 license), which also
+  lists the allowed values.
+- The names and order of the timing parameters come from the same family of public
+  documentation: they are facts, not expression.
+- The VALUES of this board and the position of UMA_SIZE come from a dump we read
+  ourselves, cross-checked: ClockSpeed 1750 matches "dmidecode -t 17", and
+  UMA_SIZE 8192 matches mem_info_vram_total (8589934592 bytes) exposed by amdgpu.
+- We derived the checksum rule with arithmetic, not by reading it elsewhere: the
+  16-bit sum of the 22 bytes from 0x96 to 0xAB is 1048, that is 0x0418, which is
+  exactly the little-endian word written at 0x94-0x95. The other plausible ranges
+  do not match (0x96-0xA9 gives 0x03F8, 0x90-0xAB gives 0x0559).
+  Anyone can redo the dump and the sum and get the same result.
 
-PERCHE' NON DIPENDIAMO DALLO STRUMENTO CHE GIRAVA IN /opt
-Quello che c'era prima non dichiara alcuna licenza, quindi non e' ridistribuibile
-dentro la nostra ISO. E nessun software libero esistente copre questa funzione
-(controllati LACT, CoreCtrl, amdgpu_top, ryzen_smu, RyzenAdj): non e' pigrizia
-loro, e' che UMA_SIZE non e' un registro della GPU ne' un messaggio SMU, sta in
-un blocco di configurazione che il firmware rilegge a ogni accensione.
+WHY WE DO NOT DEPEND ON THE TOOL THAT RAN FROM /opt
+What was there before declares no license at all, so it cannot be redistributed
+inside our ISO. And no existing free software covers this function (checked LACT,
+CoreCtrl, amdgpu_top, ryzen_smu, RyzenAdj): it is not laziness on their part,
+UMA_SIZE is neither a GPU register nor an SMU message, it sits in a configuration
+block that the firmware rereads at every power on.
 
-PRUDENZA
-Le temporizzazioni si leggono ma NON si scrivono. Non ci servono — il Tuner
-tocca solo UMA_SIZE — e sono la parte che, sbagliata, impedisce l'accensione.
-Su una macchina sola, che e' anche la console di casa, non vale il rischio.
+CAUTION
+The timings are read but NOT written. We do not need them — the Tuner only touches
+UMA_SIZE — and they are the part that, if wrong, stops the machine from powering
+on. With a single machine, which is also the living room console, it is not worth
+the risk.
 """
 
 import argparse
@@ -63,12 +63,12 @@ NOT_A_BC250 = (
     "skillfish-memcfg: this does not look like a BC-250. --force goes on, "
     "but on another board those ports mean something else.")
 
-PORTA_INDICE = 0x72          # banco alto della CMOS estesa
+PORTA_INDICE = 0x72          # upper bank of the extended CMOS
 PORTA_DATO = 0x73
-# Il campo firma e' un dialogo col firmware, non un'etichetta. Noi scriviamo
-# APCB per dire "applica questa richiesta"; il firmware risponde sovrascrivendo
-# con l'esito. Leggerlo dopo un riavvio e' l'unico modo di sapere se ci ha dato
-# retta - ed e' un riscontro che lo strumento di riferimento non offre.
+# The signature field is a dialogue with the firmware, not a label. We write APCB
+# to say "apply this request"; the firmware answers by overwriting it with the
+# outcome. Reading it after a reboot is the only way to know whether it listened -
+# and it is a check the reference tool does not offer.
 FIRMA_RICHIESTA = b"APCB"
 FIRME = {
     b"APCB": L("richiesta da applicare (scritta da uno strumento, non ancora letta dal firmware)",
@@ -84,13 +84,13 @@ FIRME = {
     b"WDTF": L("il watchdog e' scattato: avvio precedente non riuscito",
                    "the watchdog fired: the previous start did not succeed"),
 }
-AREA = (0x80, 0x100)         # dove cercare la firma
-PAYLOAD = (6, 0x1C)          # rispetto alla firma: byte coperti dal checksum
+AREA = (0x80, 0x100)         # where to look for the signature
+PAYLOAD = (6, 0x1C)          # relative to the signature: bytes under the checksum
 OFF_CHECKSUM = 4
 OFF_CLOCK = 6
 OFF_UMA = 0x1A
 
-# Dalla documentazione pubblica: valori confermati funzionanti.
+# From the public documentation: values confirmed to work.
 UMA_CONFERMATI = (256, 512, 1024, 2048, 3072, 4096, 6144, 8192, 10240, 12288)
 # 2048 MB was listed here as a known fault; it boots fine (checked on our boards).
 UMA_VIETATI = {}
@@ -99,33 +99,32 @@ UMA_MIN, UMA_MAX, UMA_PASSO = 256, 12288, 16
 BACKUP = "/var/lib/skillfish/memcfg"
 LUCCHETTO = "/run/lock/skillfish-memcfg.lock"
 
-# Nomi in ordine, per la sola lettura. Sono dati di fatto pubblici.
-# 12 byte singoli da 0x98 a 0xA3, e POI tre parole da 16 bit. Prima erano
-# elencati come 15 byte consecutivi e i valori stampati erano inventati: quello
-# che chiamavamo tWR era il byte basso di tREF.
+# Names in order, for reading only. They are public facts.
+# 12 single bytes from 0x98 to 0xA3, and THEN three 16-bit words. They used to be
+# listed as 15 consecutive bytes and the printed values were made up: what we
+# called tWR was the low byte of tREF.
 TIMING_BYTE = ["tCL", "tRAS", "tRCDRD", "tRCDWR", "tRCAb", "tRCPb",
                "tRPAb", "tRPPb", "tRRDS", "tRRDL", "tRTP", "tFAW"]
 TIMING_WORD = [("tREF", 0x14), ("RFCPb", 0x16), ("tRFC", 0x18)]
 
 
 class Cmos:
-    """Accesso alla CMOS estesa tramite /dev/port.
+    """Access to extended CMOS through /dev/port.
 
-    Si usa /dev/port e non /dev/mem perche' il kernel lo compila con
-    CONFIG_STRICT_DEVMEM e /dev/mem non e' una strada. /dev/nvram non basta:
-    espone solo il banco basso, fino a 0x7F, e a noi serve 0x90 e oltre.
+    /dev/port is used and not /dev/mem because the kernel is built with
+    CONFIG_STRICT_DEVMEM and /dev/mem is not an option. /dev/nvram is not enough:
+    it exposes only the low bank, up to 0x7F, and we need 0x90 and above.
     """
 
     def __init__(self, sola_lettura=True):
-        # Si apre SEMPRE in lettura e scrittura, anche per il solo "get".
-        # Non e' una svista: la CMOS si interroga in due tempi, prima si scrive
-        # l'indice sulla porta 0x72 e poi si legge il dato dalla 0x73. Quindi
-        # anche una lettura richiede una scrittura, e con O_RDONLY la prima
-        # pwrite fallisce con "Bad file descriptor" — come e' successo alla
-        # prima prova su hardware.
-        # La distinzione fra lettura e scrittura la fa il COMANDO, non il modo
-        # di apertura: sola_lettura resta come promemoria di cosa sta facendo
-        # chi chiama, e per non aprire in scrittura quando basta guardare.
+        # ALWAYS opened for reading and writing, even for a plain "get".
+        # It is not an oversight: CMOS is queried in two steps, first the index
+        # is written to port 0x72 and then the data is read from 0x73. So even a
+        # read needs a write, and with O_RDONLY the first pwrite fails with
+        # "Bad file descriptor" — as happened at the first test on hardware.
+        # The distinction between reading and writing is made by the COMMAND, not
+        # by the open mode: sola_lettura stays as a reminder of what the caller
+        # is doing, and so as not to open for writing when looking is enough.
         self.sola_lettura = sola_lettura
         try:
             self.fd = os.open("/dev/port", os.O_RDWR)
@@ -149,9 +148,8 @@ class Cmos:
         return os.pread(self.fd, 1, PORTA_DATO)[0]
 
     def scrivi(self, indice, valore):
-        # Rete di sicurezza contro me stesso: se un percorso di sola lettura
-        # provasse a scrivere davvero nella CMOS, meglio un'eccezione qui che
-        # una macchina che non si accende.
+        # Safety net against myself: if a read-only path tried to really write
+        # to CMOS, better an exception here than a machine that does not power on.
         if self.sola_lettura:
             raise RuntimeError("write attempted in a read-only session")
         os.pwrite(self.fd, bytes([indice]), PORTA_INDICE)
@@ -173,13 +171,13 @@ def _lockdown_attivo():
 
 
 def e_bc250():
-    """La guardia hardware: su un'altra macchina queste porte vogliono dire
-    tutt'altro, e scriverci sarebbe un ottimo modo per rovinare la giornata a
-    qualcuno."""
+    """The hardware guard: on another machine these ports mean something else
+    entirely, and writing to them would be a great way to ruin someone's
+    day."""
     guardia = "/usr/local/bin/skillfish-is-bc250"
     if os.access(guardia, os.X_OK):
         return os.system(guardia + " >/dev/null 2>&1") == 0
-    # ripiego: l'identificativo PCI della APU della BC-250
+    # fallback: the PCI id of the BC-250 APU
     for d in ("/sys/bus/pci/devices/" + x for x in os.listdir("/sys/bus/pci/devices")):
         try:
             with open(d + "/vendor") as f:
@@ -194,12 +192,12 @@ def e_bc250():
 
 
 def trova_blocco(dati, base_area):
-    """Cerca la firma invece di dare per scontato che stia a 0x90: le versioni
-    di firmware della BC-250 non sono tutte uguali, e un indirizzo cablato e' il
-    genere di cosa che si rompe in silenzio sulla macchina di qualcun altro."""
-    # Il blocco sta a 0x90 su tutti i firmware visti finora, ma la firma cambia
-    # a seconda di come e' finito l'ultimo avvio: cercarne UNA sola voleva dire
-    # non trovare piu' il blocco appena ci scrivevamo dentro la nostra.
+    """Searches for the signature instead of assuming it sits at 0x90: BC-250
+    firmware versions are not all the same, and a hardcoded address is the kind
+    of thing that breaks silently on someone else's machine."""
+    # The block is at 0x90 on all firmwares seen so far, but the signature changes
+    # depending on how the last boot ended: searching for only ONE meant no longer
+    # finding the block as soon as we wrote ours into it.
     for firma in FIRME:
         i = dati.find(firma)
         if i >= 0:
@@ -230,9 +228,9 @@ def leggi_config(cmos):
         "checksum_ok": dichiarato == calcolato,
         "timing": {},
     }
-    # I dodici byte singoli, e poi le tre parole da 16 bit. Leggerle tutte come
-    # byte consecutivi - com'era prima - restituiva numeri che non esistono:
-    # il byte basso di tREF spacciato per tWR.
+    # The twelve single bytes, and then the three 16-bit words. Reading them all
+    # as consecutive bytes - as before - returned numbers that do not exist: the
+    # low byte of tREF passed off as tWR.
     for n, nome in enumerate(TIMING_BYTE):
         p = 8 + n
         if p < len(blocco):
@@ -298,8 +296,8 @@ def cmd_get(args):
     if args.json:
         print(json.dumps(cfg, indent=1))
     else:
-        # Formato volutamente identico a quello di prima: chi lo legge (il
-        # Tuner) usa una espressione regolare che cosi' non va toccata.
+        # Format deliberately identical to the previous one: whoever reads it
+        # (the Tuner) uses a regular expression that this way need not change.
         print("UMA_SIZE=%d" % cfg["uma_size_mb"])
     return 0
 
@@ -351,9 +349,9 @@ def cmd_set(args):
         sys.exit(L("skillfish-memcfg: blocco non trovato, non scrivo niente",
                    "skillfish-memcfg: block not found, nothing written"))
 
-    # Se il checksum attuale non torna, il nostro modello NON descrive questo
-    # firmware. Scrivere sarebbe tirare a indovinare su una macchina che poi
-    # magari non si accende.
+    # If the current checksum does not match, our model does NOT describe this
+    # firmware. Writing would be guessing on a machine that may then not power
+    # on.
     if not cfg["checksum_ok"]:
         cmos.chiudi()
         sys.exit(L("skillfish-memcfg: il checksum attuale non torna (dichiarato 0x%04X, calcolato 0x%04X). "
@@ -377,17 +375,16 @@ def cmd_set(args):
     nuovo[OFF_UMA:OFF_UMA + 2] = int(args.mb).to_bytes(2, "little")
     atteso = somma16(bytes(nuovo[PAYLOAD[0]:PAYLOAD[1]]))
 
-    # Ordine di scrittura scelto apposta: prima si INVALIDA il checksum, poi si
-    # scrive il contenuto, e solo alla fine il checksum giusto. Se qualcosa si
-    # interrompe a meta' — un blackout, un kernel che va in panico — il blocco
-    # resta con un checksum che non torna, cioe' nello stato che il firmware
-    # dovrebbe scartare, invece che con dati a meta' dichiarati validi.
-    # ⚠️ LA FIRMA E' IL PUNTO DI TUTTO. Senza APCB il firmware legge il proprio
-    # rapporto d'errore e ricostruisce i predefiniti: e' quello che e' successo
-    # il 15/08, quando scrivevamo solo checksum e UMA e al riavvio ritrovavamo
-    # il blocco identico. Si riscrivono tutti e 28 i byte, come fa lo strumento
-    # di riferimento: se si copia un comportamento che funziona, lo si copia
-    # intero.
+    # Write order chosen on purpose: first the checksum is INVALIDATED, then the
+    # content is written, and only at the end the right checksum. If something is
+    # interrupted halfway — a power cut, a kernel panic — the block is left with
+    # a checksum that does not match, the state the firmware should discard,
+    # instead of half-written data declared valid.
+    # ⚠️ THE SIGNATURE IS THE WHOLE POINT. Without APCB the firmware reads its own
+    # error report and rebuilds the defaults: that is what happened on 15/08,
+    # when we wrote only checksum and UMA and after the reboot found the block
+    # unchanged. All 28 bytes are rewritten, as the reference tool does: if you
+    # copy a behavior that works, you copy all of it.
     nuovo[0:4] = FIRMA_RICHIESTA
 
     cmos.scrivi(base + OFF_CHECKSUM, 0xFF)
@@ -399,7 +396,7 @@ def cmd_set(args):
     cmos.scrivi(base + OFF_CHECKSUM, atteso & 0xFF)
     cmos.scrivi(base + OFF_CHECKSUM + 1, (atteso >> 8) & 0xFF)
 
-    # Rileggi e confronta: non ci si fida di una scrittura che non si e' letta.
+    # Read back and compare: do not trust a write you have not read.
     cfg2, grezzo2, _ = leggi_config(cmos)
     if cfg2 is None or cfg2["uma_size_mb"] != args.mb or not cfg2["checksum_ok"]:
         print(L("skillfish-memcfg: la rilettura non torna, ripristino la copia",
@@ -424,11 +421,11 @@ def cmd_set(args):
 
 
 def cmd_stato(args):
-    """Dice se il firmware ha accettato l'ultima richiesta.
+    """Says whether the firmware accepted the last request.
 
-    E' l'informazione che finora non avevamo: dopo un riavvio la firma non e'
-    piu' quella che abbiamo scritto noi, e' la risposta. Senza leggerla, un
-    tentativo fallito e uno riuscito si assomigliano.
+    It is the information we did not have until now: after a reboot the signature
+    is no longer the one we wrote, it is the answer. Without reading it, a failed
+    attempt and a successful one look alike.
     """
     cmos = Cmos(sola_lettura=True)
     cfg, _, blocco = leggi_config(cmos)

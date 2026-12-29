@@ -127,7 +127,7 @@ QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
 
 
 def catalogo():
-    """L'elenco da proporre. Se manca il file non si inventa niente."""
+    """The list to offer. If the file is missing nothing is made up."""
     try:
         with open(CATALOGO, encoding="utf-8") as f:
             return json.load(f).get("categorie", [])
@@ -137,7 +137,7 @@ def catalogo():
 
 # ---------------------------------------------------------------- la scelta --
 class VoceApp(QFrame):
-    """Una applicazione da spuntare, col suo perché."""
+    """One application to tick, with the reason for it."""
 
     def __init__(self, app):
         super().__init__()
@@ -237,8 +237,8 @@ class PaginaScelta(QWidget):
         basso.addWidget(self.installa)
         v.addLayout(basso)
 
-        # ⚠️ Senza rete non si scarica niente, ed e' meglio dirlo adesso che
-        # dopo cinque minuti di barre ferme.
+        # ⚠️ Without network nothing gets downloaded, and better to say it now
+        # than after five minutes of motionless bars.
         if not self.c_e_rete():
             self.nota.setText(L(
                 "Non vedo la rete. Puoi scegliere lo stesso: quello che hai "
@@ -256,8 +256,8 @@ class PaginaScelta(QWidget):
                     if len(c) > 1 and c[1] == "00000000":
                         return True
         except OSError:
-            # niente /proc/net/route, o illeggibile: rispondiamo "rete no".
-            # E' la risposta prudente, e chi chiama sa gia' cosa farne.
+            # no /proc/net/route, or unreadable: answer "no network".
+            # It is the cautious answer, and the caller knows what to do with it.
             pass
         return False
 
@@ -267,7 +267,7 @@ class PaginaScelta(QWidget):
 
 # ----------------------------------------------------------- l'avanzamento --
 class Riga(QWidget):
-    """Una applicazione in corso: nome, barra, stato."""
+    """One application in progress: name, bar, status."""
 
     def __init__(self, nome):
         super().__init__()
@@ -303,9 +303,9 @@ class Riga(QWidget):
             self.stato.setStyleSheet("color: %s;" % ROSSO)
         elif stato == "corso":
             if perc < 0:
-                # ⚠️ Barra indeterminata, non una percentuale inventata: quando
-                # Flathub non dice quanto pesa il pacchetto, un numero falso e'
-                # peggio di nessun numero.
+                # ⚠️ Indeterminate bar, not a made-up percentage: when Flathub
+                # does not say how big the package is, a false number is worse
+                # than no number.
                 self.barra.setRange(0, 0)
                 self.stato.setText(L("scarico...", "downloading..."))
             else:
@@ -390,8 +390,8 @@ class PaginaAvanzamento(QWidget):
             with open(STATO, encoding="utf-8") as f:
                 d = json.load(f)
         except (OSError, ValueError):
-            # Il servizio non ha ancora scritto niente, o sta scrivendo adesso:
-            # si riprova fra un secondo invece di mostrare un errore.
+            # The service has not written anything yet, or is writing right now:
+            # retry in a second instead of showing an error.
             return
 
         for app in d.get("app", []):
@@ -430,7 +430,7 @@ class PaginaAvanzamento(QWidget):
                 "resumes by itself on the next boot, without starting over."))
 
 
-# ------------------------------------------------------------- la finestra --
+# -------------------------------------------------------------- the window --
 class Finestra(QWidget):
     def __init__(self):
         super().__init__()
@@ -450,7 +450,7 @@ class Finestra(QWidget):
         v.addWidget(self.pile)
 
     def installa(self, scelte):
-        """Passa le scelte al servizio di sistema, che è l'unico che installa."""
+        """Pass the choices to the system service, the only one that installs."""
         if not scelte:
             r = QMessageBox.question(
                 self, L("Non installo niente?", "Install nothing?"),
@@ -473,8 +473,8 @@ class Finestra(QWidget):
                                 str(errore))
             return
         if e.returncode != 0:
-            # ⚠️ 126 e' pkexec che dice "l'utente ha annullato": non e' un
-            # guasto e non va raccontato come tale.
+            # ⚠️ 126 is pkexec saying "the user cancelled": it is not a fault and
+            # must not be reported as one.
             self.scelta.installa.setEnabled(True)
             if e.returncode != 126:
                 QMessageBox.warning(
@@ -495,35 +495,35 @@ class Finestra(QWidget):
                 os.makedirs(os.path.dirname(ZITTO), exist_ok=True)
                 open(ZITTO, "w").close()
             except OSError:
-                # se il segno non si riesce a scrivere la finestra torna al
-                # prossimo accesso: seccante, non grave, e non e' un motivo
-                # per non chiudere quella che l'utente sta chiudendo adesso.
+                # if the marker cannot be written the window comes back at the
+                # next login: annoying, not serious, and no reason not to close
+                # the one the user is closing now.
                 pass
         self.close()
 
 
 def in_live():
-    """Stiamo provando il sistema da chiavetta, non usandolo installato?"""
+    """Are we trying the system from a USB stick, not using it installed?"""
     try:
         with io.open("/proc/cmdline", encoding="utf-8") as f:
             return "boot=live" in f.read().split()
     except OSError:
-        # se non si riesce a leggere si risponde "no": una finestra in piu'
-        # nella live e' un fastidio, una domanda mai fatta sul sistema
-        # installato vuol dire una macchina senza niente sopra.
+        # if it cannot be read answer "no": one window too many in the live
+        # session is a nuisance, a question never asked on the installed system
+        # means a machine with nothing on it.
         return False
 
 
 def main():
-    # ⚠️ NON NELLA LIVE. L'avvio automatico sta in /etc/skel e l'utente della
-    # live ne esce come tutti gli altri, quindi senza questo la domanda
-    # arriverebbe anche a chi sta solo provando il sistema. E li' non si puo'
-    # rispondere: skillfish-install-flatpaks in live non scarica niente,
-    # perche' i flatpak finirebbero nella memoria.
+    # ⚠️ NOT IN THE LIVE SESSION. The autostart is in /etc/skel and the live user
+    # comes out of it like everyone else, so without this the question would also
+    # reach people who are only trying the system. And there it cannot be
+    # answered: skillfish-install-flatpaks downloads nothing in the live session,
+    # because the flatpaks would end up in memory.
     if in_live():
         return 0
 
-    # Niente finestra se non c'e' niente da chiedere ne' da raccontare.
+    # No window if there is nothing to ask or to tell.
     if os.path.exists(SEGNA) or os.path.exists(ZITTO):
         return 0
 
@@ -534,10 +534,10 @@ def main():
     if os.path.exists(ICONA):
         app.setWindowIcon(QIcon(ICONA))
     f = Finestra()
-    # Se la scelta e' gia' stata fatta (l'utente ha chiuso mentre scaricava, o
-    # ha riavviato), si riapre direttamente sull'avanzamento: chiedergli di
-    # nuovo cosa vuole, mentre il servizio sta gia' scaricando, sarebbe una
-    # domanda a cui non si puo' piu' rispondere.
+    # If the choice has already been made (the user closed while it was
+    # downloading, or rebooted), reopen straight on the progress: asking again
+    # what they want, while the service is already downloading, would be a
+    # question that can no longer be answered.
     if os.path.exists(SCELTE):
         f.pile.setCurrentWidget(f.avanz)
         f.avanz.parti()

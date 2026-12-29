@@ -1,68 +1,69 @@
 # -*- coding: utf-8 -*-
-u"""Il menu di avvio della ISO: in inglese, e con le voci che fanno qualcosa.
+u"""The ISO boot menu: in English, and with entries that actually do something.
 
-Aprendo la 26.06.5 sono venute fuori tre cose sulla primissima schermata che
-vede chiunque, prima di qualunque scelta di lingua:
+Opening 26.06.5 turned up three things on the very first screen anyone sees,
+before any language choice:
 
-1. IL TITOLO ERA IN ITALIANO - "SkillFishOS - gioca e impara Linux" - e accanto
-   c'era una scritta in spagnolo, "Linea de Comando de GRUB", rimasta dal tema
-   originale. La regola del progetto e' che il testo di base e il ripiego sono
-   sempre in inglese: qui e' il caso piu' evidente di tutti, perche' e' prima
-   ancora che l'utente possa scegliere.
-   ⚠️ L'attribuzione a Quirinux / Charlie Martinez nei commenti RESTA: il tema
-   deriva dal suo lavoro, e toglierla per fare pulizia sarebbe scorretto.
+1. THE TITLE WAS IN ITALIAN - "SkillFishOS - gioca e impara Linux" - and next
+   to it was a Spanish line, "Linea de Comando de GRUB", left over from the
+   original theme. The project rule is that base text and fallback are always
+   in English: this is the most obvious case of all, because it comes before
+   the user can even choose.
+   ⚠️ The attribution to Quirinux / Charlie Martinez in the comments STAYS: the
+   theme derives from his work, and removing it to tidy up would be wrong.
 
-2. "SAFE MODE" E "TEXT MODE" ERANO COPIE ESATTE della voce normale: stessa riga
-   di avvio, byte per byte. Chi ha lo schermo nero sceglie Safe Mode, ottiene lo
-   stesso schermo nero e conclude che la ISO e' rotta. Sull'edizione Generic,
-   che finisce su hardware sconosciuto, e' la voce che serve di piu'.
+2. "SAFE MODE" AND "TEXT MODE" WERE EXACT COPIES of the normal entry: the same
+   boot line, byte for byte. Someone with a black screen picks Safe Mode, gets
+   the same black screen and concludes the ISO is broken. On the Generic
+   edition, which ends up on unknown hardware, it is the most needed entry.
 
-3. LA LIVE NON GIRAVA CON I PARAMETRI DEL SISTEMA CHE SI INSTALLA. Chi prova la
-   live prima di installare provava una macchina diversa da quella che si sarebbe
-   portato a casa: niente mitigations=off, niente split_lock_detect=off.
-   ⚠️ ttm.pages_limit NON lo aggiungo alla live: e' calcolato sui 7,5 GB della
-   BC-250, e la stessa riga la legge anche la Generic, che puo' finire su un PC
-   con 4 GB. Un tetto GTT piu' grande della RAM non e' un regalo.
+3. THE LIVE SYSTEM DID NOT RUN WITH THE PARAMETERS OF THE INSTALLED SYSTEM.
+   Someone trying the live before installing was trying a different machine
+   from the one they would take home: no mitigations=off, no
+   split_lock_detect=off.
+   ⚠️ I do NOT add ttm.pages_limit to the live: it is calculated on the 7.5 GB
+   of the BC-250, and the Generic reads the same line and may land on a PC
+   with 4 GB. A GTT limit larger than the RAM is no gift.
 
-E una quarta, arrivata dalla issue #53 (20/08/2026): IL MENU NON DICEVA PER
-QUALE MACCHINA E' FATTA L'IMMAGINE. Le due edizioni si chiamavano tutte e due
-"SkillFishOS Live/Installation", identiche. Chi scarica la BC-250 e la mette in
-un PC normale vede il menu, sceglie, e finisce su uno schermo nero: il kernel e'
-compilato per quella scheda e non parte altrove. Da fuori sembra una ISO rotta.
-Il menu e' l'ULTIMO punto in cui si puo' ancora dirglielo - dopo non c'e' piu'
-niente da leggere - e costa una riga di testo. Vedi la sezione 5.
+And a fourth, from issue #53 (20/08/2026): THE MENU DID NOT SAY WHICH MACHINE
+THE IMAGE IS FOR. Both editions were called "SkillFishOS Live/Installation",
+identical. Someone who downloads the BC-250 one and puts it in a normal PC sees
+the menu, chooses, and ends up on a black screen: the kernel is built for that
+board and boots nowhere else. From outside it looks like a broken ISO.
+The menu is the LAST point where we can still tell them - after it there is
+nothing left to read - and it costs one line of text. See section 5.
 
-E una quinta, sempre dalla #53 e provata sul Proxmox il 24/08/2026: SECURE BOOT.
-Su un PC normale, che di fabbrica ce l'ha acceso, l'immagine NON PARTE. Lo shim
-firmato da Debian carica GRUB, GRUB prova a caricare il nostro kernel, e il
-kernel non e' firmato da nessuno che il firmware conosca:
+And a fifth, again from #53 and tested on Proxmox on 24/08/2026: SECURE BOOT.
+On a normal PC, which ships with it enabled, the image DOES NOT BOOT. The shim
+signed by Debian loads GRUB, GRUB tries to load our kernel, and the kernel is
+not signed by anyone the firmware knows:
 
     Verification failed: Security Policy Violation
     error: bad shim loader signature.
     error: you need to load the kernel first.
     Failed to boot both default and fallback entries.
 
-Provato con due macchine identiche a un solo interruttore di distanza, sul
-Proxmox 192.168.5.102: la 953 con Secure Boot acceso si ferma li', la 954 con
-Secure Boot spento arriva al desktop. Vale sia per la 26.06.4 sia per la 26.06.5.
-La BC-250 non ha Secure Boot: per questo il guasto si vede solo sui PC normali,
-ed e' esattamente la macchina di chi ha aperto la segnalazione.
+Tested with two identical machines one switch apart, on the Proxmox
+192.168.5.102: 953 with Secure Boot on stops there, 954 with Secure Boot off
+reaches the desktop. Same for both 26.06.4 and 26.06.5.
+The BC-250 has no Secure Boot: that is why the fault only shows on normal PCs,
+which is exactly the machine of the person who opened the report.
 
-Quel messaggio dura un istante, dentro a un menu a tema, ed e' scritto per chi
-sa gia' cosa sia uno shim. Chi legge vede una ISO rotta. La sezione 6 mette al
-suo posto una spiegazione che dice cosa fare. ⚠️ NON fa partire l'immagine con
-Secure Boot acceso: per quello servirebbe un kernel firmato con una chiave che
-il firmware accetta, che e' un lavoro a parte.
+That message lasts an instant, inside a themed menu, and is written for people
+who already know what a shim is. The reader sees a broken ISO. Section 6 puts
+an explanation in its place that says what to do. ⚠️ It does NOT make the image
+boot with Secure Boot on: that would take a kernel signed with a key the
+firmware accepts, which is a separate job.
 
-Questi file appartengono al pacchetto penguins-eggs: un suo aggiornamento li
-riscrive. Per questo la correzione sta in uno script che si rilancia, come gia'
-si fa per branding.js e per la configurazione di Calamares.
+These files belong to the penguins-eggs package: an update of it rewrites them.
+That is why the fix lives in a script that gets rerun, as is already done for
+branding.js and for the Calamares configuration.
 
-  uso:  fix-eggs-menu-avvio.py [bc250|generic]
+  usage:  fix-eggs-menu-avvio.py [bc250|generic]
 
-L'edizione e' facoltativa: senza, si fanno solo le correzioni 1-4 e il menu
-resta generico. build-iso.sh la ricava dal nome del file .iso, che e' l'unico
-posto dove l'edizione e' gia' scritta.
+The edition is optional: without it only fixes 1-4 are applied and the menu
+stays generic. build-iso.sh takes it from the .iso file name, which is the only
+place where the edition is already written.
 """
 import glob, io, os, re, sys
 
@@ -71,12 +72,12 @@ fatti = []
 
 EDIZIONE = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
 
-# Per ogni edizione: la coda della voce di menu, e il titolo in cima allo
-# schermo. Corte apposta: la scritta sta dentro a una cornice di larghezza fissa
-# e quella di prima ("SkillFishOS - play and learn Linux", 34 caratteri) e' il
-# tetto pratico che sappiamo entrarci.
-# ⚠️ Trattino ASCII, non lineetta lunga: la stessa stringa la disegna anche
-# isolinux, che in avvio BIOS non e' in UTF-8.
+# For each edition: the tail of the menu entry, and the title at the top of the
+# screen. Short on purpose: the text sits inside a fixed-width frame, and the
+# previous one ("SkillFishOS - play and learn Linux", 34 characters) is the
+# practical limit we know fits.
+# ⚠️ ASCII hyphen, not a long dash: isolinux draws the same string too, and on
+# BIOS boot it is not UTF-8.
 EDIZIONI = {
     "bc250":   ("for AMD BC-250 boards only", "SkillFishOS - AMD BC-250 edition"),
     "generic": ("for standard PCs",           "SkillFishOS - Generic PC edition"),
@@ -93,7 +94,7 @@ def salva(p, t):
     io.open(p, "w", encoding="utf-8", newline="\n").write(t)
 
 
-# --- 1. il tema: titolo e etichette ----------------------------------------
+# --- 1. the theme: title and labels ----------------------------------------
 for p in glob.glob(BASE + "/*/theme/livecd/*grub.theme.cfg"):
     t = io.open(p, encoding="utf-8", errors="replace").read()
     o = t
@@ -114,11 +115,11 @@ for p in glob.glob(BASE + "/*/theme/livecd/*isolinux.theme.cfg"):
         fatti.append("tema: " + os.path.basename(p))
 
 
-# --- 2. Safe Mode e Text Mode che fanno davvero qualcosa --------------------
-# Safe: niente impostazione della modalita' video da parte del kernel, niente
-#       splash, messaggi visibili. E' la voce per "non vedo niente".
-# Text: si ferma a multi-user, senza interfaccia grafica. E' la voce per
-#       "la grafica si pianta" e per chi vuole lavorare da riga di comando.
+# --- 2. Safe Mode and Text Mode that actually do something --------------------
+# Safe: no video mode setting by the kernel, no splash, messages visible.
+#       It is the entry for "I see nothing".
+# Text: stops at multi-user, without a graphical interface. It is the entry for
+#       "the graphics crash" and for working from the command line.
 SAFE = "nomodeset nosplash noquiet"
 TEXT = "systemd.unit=multi-user.target nosplash noquiet"
 
@@ -141,8 +142,8 @@ for p in glob.glob(BASE + "/*/theme/livecd/*grub.main.cfg"):
 for p in glob.glob(BASE + "/*/theme/livecd/*isolinux.main.cfg"):
     t = io.open(p, encoding="utf-8", errors="replace").read()
     o = t
-    # ⚠️ isolinux non passava nemmeno quiet splash: la stessa ISO avviata in BIOS
-    #    mostrava tutti i messaggi del kernel, avviata in UEFI mostrava lo splash.
+    # ⚠️ isolinux did not even pass quiet splash: the same ISO booted in BIOS
+    #    showed every kernel message, booted in UEFI showed the splash.
     t = t.replace("label Live\n  menu label {{{fullname}}} Live/Installation Mode  \n"
                   "  say \"Booting {{{fullname}}} GNU/Linux (kernel {{{kernel}}})\"\n"
                   "  linux {{{vmlinuz}}}\n"
@@ -172,7 +173,7 @@ for p in glob.glob(BASE + "/*/theme/livecd/*isolinux.main.cfg"):
         fatti.append("menu BIOS: " + os.path.basename(p))
 
 
-# --- 3. la live gira come il sistema installato ----------------------------
+# --- 3. the live system runs like the installed one ---------------------------
 D = "/usr/lib/penguins-eggs/dist/classes/diversions.js"
 t = io.open(D, encoding="utf-8", errors="replace").read()
 VECCHIO = "kp += `boot=live components locales=${process.env.LANG} cow_spacesize=2G`;"
@@ -185,7 +186,7 @@ elif NUOVO.split("cow_spacesize=2G ")[1][:14] in t:
     fatti.append("riga di avvio della live: gia' allineata")
 
 
-# --- 4. compressione btrfs anche sugli SSD ---------------------------------
+# --- 4. btrfs compression on SSDs too --------------------------------------
 for p in ("/etc/calamares/modules/fstab.conf",
           "/etc/penguins-eggs.d/distros/forky/calamares/modules/fstab.yaml"):
     if os.path.exists(p):
@@ -196,23 +197,23 @@ for p in ("/etc/calamares/modules/fstab.conf",
             fatti.append("fstab: sugli SSD btrfs usa zstd e discard asincrono")
 
 
-# --- 5. il menu dice per quale macchina e' fatta l'immagine ----------------
-# Deve stare DOPO la 2: quella cerca le voci di isolinux per intero, compresa
-# la riga dell'etichetta, e se la trovasse gia' allungata non le riconoscerebbe.
+# --- 5. the menu says which machine the image is for --------------------------
+# Must come AFTER 2: that one matches the isolinux entries whole, label line
+# included, and would not recognise them if already lengthened.
 #
-# ⚠️ Le sostituzioni sono scritte in modo da poter girare piu' volte, e con
-# edizioni DIVERSE: l'espressione regolare mangia anche una coda gia' aggiunta
-# prima di rimetterne una. Senza, la seconda build della giornata avrebbe
-# prodotto "Live/Installation for AMD BC-250 boards only for standard PCs" -
-# oppure, peggio, avrebbe lasciato alla Generic la scritta della BC-250 perche'
-# "c'e' gia' una coda, non tocco niente". I due modelli restano nel pacchetto
-# fra una build e l'altra, quindi il caso non e' teorico: e' quello normale.
+# ⚠️ The substitutions are written so they can run several times, and with
+# DIFFERENT editions: the regular expression also eats a tail already added
+# before putting one back. Without that, the second build of the day would have
+# produced "Live/Installation for AMD BC-250 boards only for standard PCs" -
+# or, worse, left the BC-250 text on the Generic because "there is already a
+# tail, leave it alone". The two templates stay in the package from one build to
+# the next, so this is not a theoretical case: it is the normal one.
 if EDIZIONE:
     coda, titolo = EDIZIONI[EDIZIONE]
 
-    # Una riga di registro per gruppo, non una per file: i modelli sono otto
-    # (quattro nomi per due cartelle di addon) e otto righe uguali nel log della
-    # build non dicono niente piu' di una.
+    # One log line per group, not per file: there are eight templates (four
+    # names for two addon folders) and eight identical lines in the build log
+    # say no more than one.
     def per_tutti(schema, regola, cosa):
         n_file = 0
         for p in glob.glob(BASE + schema):
@@ -224,40 +225,40 @@ if EDIZIONE:
         if n_file:
             fatti.append("%s (%d modelli)" % (cosa, n_file))
 
-    # GRUB (avvio UEFI): menuentry "{{{fullname}}} Live/Installation"
+    # GRUB (UEFI boot): menuentry "{{{fullname}}} Live/Installation"
     R_GRUB = re.compile(r'(menuentry "\{\{\{fullname\}\}\} Live/Installation)'
                         r'(?: - [^"\n]*)?(")')
     per_tutti("/*/theme/livecd/*grub.main.cfg",
               lambda t: R_GRUB.sub(lambda m: m.group(1) + " - " + coda + m.group(2), t),
               "menu UEFI: dice «%s»" % coda)
 
-    # isolinux (avvio BIOS): menu label {{{fullname}}} Live/Installation Mode
+    # isolinux (BIOS boot): menu label {{{fullname}}} Live/Installation Mode
     R_ISO = re.compile(r'(menu label \{\{\{fullname\}\}\} Live/Installation Mode)'
                        r'(?: - [^\n]*?)?(\s*\n)')
     per_tutti("/*/theme/livecd/*isolinux.main.cfg",
               lambda t: R_ISO.sub(lambda m: m.group(1) + " - " + coda + m.group(2), t),
               "menu BIOS: dice «%s»" % coda)
 
-    # il titolo in cima allo schermo: e' la scritta piu' grande che c'e'
+    # the title at the top of the screen: the largest text there is
     R_TIT = re.compile(r'title-text:\s*"[^"]*"')
     per_tutti("/*/theme/livecd/*grub.theme.cfg",
               lambda t: R_TIT.sub('title-text: "%s"' % titolo, t),
               "titolo: «%s»" % titolo)
 
-# --- 6. se il kernel non parte, dire perche' -------------------------------
-# Deve stare DOPO la 2 e la 5: quelle cercano le righe «linux ...» e i titoli
-# nella forma originale, e qui le righe cambiano forma.
+# --- 6. if the kernel does not start, say why ---------------------------------
+# Must come AFTER 2 and 5: those look for the «linux ...» lines and the titles
+# in their original form, and here the lines change shape.
 #
-# Oggi, con Secure Boot acceso, GRUB scrive «bad shim loader signature» e subito
-# dopo «you need to load the kernel first», dentro a un menu a tema, per un
-# istante. Chi legge non ha modo di capire ne' cosa sia successo ne' cosa fare.
+# Today, with Secure Boot on, GRUB prints «bad shim loader signature» and right
+# after it «you need to load the kernel first», inside a themed menu, for an
+# instant. The reader has no way to understand what happened or what to do.
 #
-# Con questa modifica il caricamento del kernel finisce dentro a un `if`: se
-# fallisce, si stampa una spiegazione e si aspetta che l'utente abbia letto.
+# With this change the kernel load goes inside an `if`: if it fails, an
+# explanation is printed and we wait for the user to read it.
 #
-# ⚠️ Non dice «Secure Boot» come se fosse certo: `linux` puo' fallire anche per
-# altro (supporto rovinato, file mancante). Dice qual e' la causa solita e
-# lascia visibile il messaggio di GRUB che sta appena sopra, che e' la prova.
+# ⚠️ It does not say «Secure Boot» as if certain: `linux` can fail for other
+# reasons too (damaged medium, missing file). It names the usual cause and
+# leaves GRUB's message just above visible, which is the evidence.
 MARCA = "if linux {{{vmlinuz}}}"
 
 SPIEGA = [
@@ -278,7 +279,7 @@ SPIEGA = [
     "sleep --interruptible 300",
 ]
 
-# linux ... / initrd ... / {{{devicetree}}}, con la stessa rientranza
+# linux ... / initrd ... / {{{devicetree}}}, with the same indentation
 R_AVVIO = re.compile(
     r'^(?P<i>[ \t]*)linux (?P<l>.*)\n'
     r'(?P=i)initrd (?P<r>.*)\n'
@@ -333,9 +334,9 @@ for p in glob.glob(BASE + "/*/theme/livecd/*.cfg"):
             brutte += 1
 for p in glob.glob(BASE + "/*/theme/livecd/grub.main.cfg"):
     t = io.open(p, encoding="utf-8", errors="replace").read()
-    # ⚠️ dalla sezione 6 in poi la riga comincia con «if linux »: cercando solo
-    # «linux » questo controllo troverebbe zero righe e passerebbe sempre, cioe'
-    # smetterebbe di controllare senza dirlo.
+    # ⚠️ from section 6 on the line starts with «if linux »: looking only for
+    # «linux » this check would find zero lines and always pass, that is, it
+    # would stop checking without saying so.
     righe = [r.strip() for r in t.splitlines()
              if r.strip().startswith("linux ") or r.strip().startswith("if linux ")]
     if not righe:
@@ -345,8 +346,8 @@ for p in glob.glob(BASE + "/*/theme/livecd/grub.main.cfg"):
         print("      ANCORA: in %s ci sono voci di menu identiche" % os.path.basename(p))
         brutte += 1
 
-# La spiegazione su Secure Boot c'e', e ogni voce che carica un kernel ce l'ha:
-# una sola voce scoperta e' proprio quella che l'utente sceglie per prima.
+# The Secure Boot explanation is there, and every entry that loads a kernel has
+# it: a single uncovered entry is exactly the one the user picks first.
 for p in glob.glob(BASE + "/*/theme/livecd/*grub.main.cfg"):
     t = io.open(p, encoding="utf-8", errors="replace").read()
     n_if = t.count("if linux {{{vmlinuz}}}")
@@ -360,9 +361,9 @@ for p in glob.glob(BASE + "/*/theme/livecd/*grub.main.cfg"):
               % os.path.basename(p))
         brutte += 1
 
-# Che la coda ci sia, che sia UNA sola, e che sia quella di QUESTA edizione:
-# la coda sbagliata e' peggio di nessuna coda, perche' manda via la persona
-# giusta convincendola di avere l'immagine sbagliata.
+# That the tail is there, that there is ONLY ONE, and that it is THIS edition's:
+# the wrong tail is worse than none, because it sends the right person away,
+# convinced they have the wrong image.
 if EDIZIONE:
     coda, titolo = EDIZIONI[EDIZIONE]
     altre = [c for e, (c, _) in EDIZIONI.items() if e != EDIZIONE]

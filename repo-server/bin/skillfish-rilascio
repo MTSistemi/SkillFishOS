@@ -1,34 +1,35 @@
 #!/bin/bash
-# SkillFishOS - rilascio di un aggiornamento.
+# SkillFishOS - releasing an update.
 #
-# Sta qui, sul container, e non piu' sulla console: indicizzare, firmare e
-# caricare non deve piu' rubare la scheda a chi ci sta giocando.
+# It lives here, on the container, and no longer on the console: indexing,
+# signing and uploading must no longer take the board away from whoever is
+# playing on it.
 #
-#   skillfish-rilascio pacchetto.deb [altri.deb ...]   -> va in "aetherium"
-#   skillfish-rilascio --prova pacchetto.deb           -> va in "aetherium-proposed"
-#   skillfish-rilascio --dalla-scheda                  -> prende i .deb appena
-#                                                        costruiti sulla scheda
-#   skillfish-rilascio --pubblica                      -> manda fuori cio' che
-#                                                        e' gia' in archivio
+#   skillfish-rilascio pacchetto.deb [altri.deb ...]   -> goes to "aetherium"
+#   skillfish-rilascio --prova pacchetto.deb           -> goes to "aetherium-proposed"
+#   skillfish-rilascio --dalla-scheda                  -> takes the .debs just
+#                                                        built on the board
+#   skillfish-rilascio --pubblica                      -> sends out what is
+#                                                        already in the archive
 #
-# Senza --pubblica il repository resta solo qui: e' il modo di provare un
-# rilascio prima che lo veda il mondo.
+# Without --pubblica the repository stays only here: it is the way to test a
+# release before the world sees it.
 set -u
 export LC_ALL=C
 ARCHIVIO=/srv/apt
 SUITE=aetherium
-# Dove sta la macchina che costruisce i pacchetti. Si cambia senza
-# toccare lo script:  SKILLFISH_BOARD=1.2.3.4 skillfish-rilascio ...
-# Il valore predefinito e' l'indirizzo vero e non un nome .local: quello
-# richiede mDNS, che sul container non e' installato, e --dalla-scheda
-# falliva prima ancora di provare a collegarsi.
+# Where the machine that builds the packages is. Change it without touching the
+# script:  SKILLFISH_BOARD=1.2.3.4 skillfish-rilascio ...
+# The default is the real address and not a .local name: that needs mDNS, which
+# is not installed on the container, and --dalla-scheda failed before even trying
+# to connect.
 SCHEDA="${SKILLFISH_BOARD:-192.168.5.40}"
 PUBBLICA=no
 FILE=()
-# ⚠️ QUI PASSANO I PACCHETTI CHE POI FIRMIAMO NOI.
-# Accettare qualunque chiave significa che chi si mette in mezzo fra questo
-# container e la scheda ci fa firmare cio' che vuole, e da quel momento apt lo
-# installa a tutti senza un lamento: la firma dice che e' roba nostra.
+# ⚠️ THE PACKAGES THAT WE THEN SIGN GO THROUGH HERE.
+# Accepting any key means that whoever gets between this container and the board
+# makes us sign whatever they want, and from then on apt installs it for everyone
+# without complaint: the signature says it is ours.
 SSHOPT="-o StrictHostKeyChecking=yes -o ConnectTimeout=15"
 
 while [ $# -gt 0 ]; do
@@ -42,7 +43,7 @@ while [ $# -gt 0 ]; do
         motivo=$(mktemp)
         for d in /root/dist-debs/out /root/dist-debs /tmp/sfx-debs/out \
                  /home/root/dist-debs /root/deb-out; do
-          # niente -q: spegnerebbe anche la spiegazione del rifiuto
+          # no -q: it would also silence the explanation of the refusal
           if scp $SSHOPT "root@$SCHEDA:$d/*.deb" /srv/incoming/ \
                  >/dev/null 2>"$motivo"; then
             echo "   presi da $d"; preso=si; break
@@ -79,7 +80,7 @@ if [ ${#FILE[@]} -eq 0 ] && [ "$PUBBLICA" = no ]; then
   exit 1
 fi
 
-# --- la chiave di firma c'e'? ------------------------------------------------
+# --- is the signing key there? -----------------------------------------------
 if [ ${#FILE[@]} -gt 0 ]; then
   if ! gpg --list-secret-keys apt@skillfishos.com >/dev/null 2>&1; then
     echo "ERRORE: qui non c'e' la chiave di firma dell'archivio."
@@ -105,7 +106,7 @@ for f in "${FILE[@]}"; do
     FAILED=$((FAILED + 1))
     continue
   fi
-  # se la stessa versione c'e' gia', reprepro si rifiuta: la tolgo prima
+  # if the same version is already there, reprepro refuses: remove it first
   rm -f "$ASIDE"/old-*.deb
   i=0
   while read -r old; do
@@ -147,11 +148,11 @@ fi
 if [ "$PUBBLICA" = si ]; then
   echo
   echo "== mando fuori"
-  # ⚠️ NIENTE OVH, dal 13/09/2026. Lo spazio web e' piccolo e l'archivio lo
-  # riempiva: a spazio pieno le scritture non falliscono, creano file a zero
-  # byte, e cosi' e' finito online un sito senza foglio di stile e un InRelease
-  # vuoto che apt rifiutava. OVH fa solo il sito.
-  # skillfish-carica-ovh resta nel repository per storia, non lo chiama nessuno.
+  # ⚠️ NO OVH, since 13/09/2026. The web space is small and the archive filled
+  # it: with the space full, writes do not fail, they create zero-byte files, and
+  # so a site without a stylesheet and an empty InRelease that apt rejected went
+  # online. OVH only serves the website.
+  # skillfish-carica-ovh stays in the repository for history, nobody calls it.
   /usr/local/bin/skillfish-sincronizza-mirror || exit 1
 else
   echo
@@ -159,10 +160,10 @@ else
   echo "Quando ti convince:  skillfish-rilascio --pubblica"
 fi
 
-# --- promemoria: l'altro mirror non si aggiorna da solo ----------------------
-# Le ISO scaricano da mtsistemi.github.io, non da qui. Se Pages resta indietro
-# si costruiscono immagini coi pacchetti vecchi, e non se ne accorge nessuno
-# perche' non c'e' nessun errore: c'e' solo la versione sbagliata.
+# --- reminder: the other mirror does not update by itself --------------------
+# The ISOs download from mtsistemi.github.io, not from here. If Pages lags
+# behind, images get built with the old packages, and nobody notices because
+# there is no error: there is only the wrong version.
 echo
 echo "PROMEMORIA: GitHub Pages NON e' stato aggiornato da questo comando."
 echo "            Le ISO scaricano da li'. Per allinearlo, dal portatile:"

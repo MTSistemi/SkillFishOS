@@ -1,9 +1,9 @@
 [Unit]
-# Il controllo della ventola. Gira sempre, anche a finestra chiusa: il
-# raffreddamento non e' una cosa che si guarda, e' una cosa che deve succedere.
+# Fan control. It always runs, with the window closed too: cooling is not
+# something you watch, it is something that has to happen.
 #
-# ⚠️ NIENTE guardia skillfish-is-bc250: questo serve su qualunque macchina che
-# abbia un PWM. Si ferma da solo se nella configurazione non c'e' un'uscita.
+# ⚠️ NO skillfish-is-bc250 guard: this is useful on any machine with a PWM. It
+# stops by itself if there is no output in the configuration.
 Description=SkillFishOS Fan Control - fan curve, with anticipation
 Documentation=man:sensors(1)
 After=skillfish-sensori.service
@@ -12,9 +12,9 @@ Wants=skillfish-sensori.service
 [Service]
 Type=notify
 ExecStart=/usr/local/bin/skillfish-fand
-# ⚠️ Il ripristino e' qui, e non solo dentro al programma, perche' questo e'
-# l'unico che gira anche dopo un SIGKILL: la ventola non deve MAI restare
-# bloccata sull'ultimo valore che abbiamo scritto noi.
+# ⚠️ The restore is here, and not only inside the program, because this is the
+# only thing that runs even after a SIGKILL: the fan must NEVER stay stuck on
+# the last value we wrote.
 #
 # The restore is a small sh script, not `skillfish-fand --ripristina`: on
 # 06/12/2026, with the bc250-dev out of memory, the Python restore could not
@@ -22,9 +22,9 @@ ExecStart=/usr/local/bin/skillfish-fand
 ExecStopPost=/usr/local/bin/skillfish-fand-restore
 Restart=always
 RestartSec=2
-# Un giro dura un secondo. Se per trenta non arriva un colpetto, il ciclo e'
-# bloccato: meglio ammazzarlo e riavviarlo che lasciarlo li' con la ventola
-# ferma sul valore di dieci minuti fa.
+# A cycle lasts one second. If no ping arrives for thirty, the loop is stuck:
+# better to kill and restart it than to leave it there with the fan held at the
+# value of ten minutes ago.
 WatchdogSec=30
 NotifyAccess=main
 # A hung loop is killed outright. The default, SIGABRT, writes a core dump
@@ -44,9 +44,9 @@ TimeoutStartSec=5min
 OOMScoreAdjust=-1000
 LimitMEMLOCK=infinity
 
-# Ha bisogno di scrivere in /sys (i PWM) e in /run e /var/lib. Tutto il resto
-# glielo togliamo: un programma che gira da root per muovere una ventola non ha
-# nessun motivo di poter vedere /home o la rete.
+# It needs to write in /sys (the PWMs) and in /run and /var/lib. Everything else
+# is taken away: a program running as root to drive a fan has no reason to see
+# /home or the network.
 ProtectHome=yes
 PrivateNetwork=yes
 PrivateTmp=yes

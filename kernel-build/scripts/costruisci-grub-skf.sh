@@ -1,29 +1,27 @@
 #!/bin/bash
-# Costruisce il GRUB di SkillFishOS: uno solo, che si porta dentro la propria
-# configurazione, e che poi firmiamo con la nostra chiave.
+# Builds the SkillFishOS GRUB: a single one, which carries its own configuration
+# inside, and which we then sign with our key.
 #
-# ⚠️ PERCHE' NON BASTA `grub-mkimage -p /boot/grub`. Provato: il grub costruito
-# cosi' arriva al prompt con $prefix e $root VUOTI. Su EFI, GRUB deve dedurre da
-# quale dispositivo e' stato caricato per trasformare «/boot/grub» in
-# «(qualcosa)/boot/grub», e da un'immagine avviata via El Torito quella deduzione
-# non gli riesce. Risultato: non cerca la configurazione da nessuna parte e
-# l'utente si ritrova a `grub>`.
+# ⚠️ WHY `grub-mkimage -p /boot/grub` IS NOT ENOUGH. Tried: the grub built that
+# way reaches the prompt with $prefix and $root EMPTY. On EFI, GRUB has to work
+# out which device it was loaded from to turn «/boot/grub» into
+# «(something)/boot/grub», and from an image booted via El Torito it cannot.
+# Result: it looks for the configuration nowhere and the user ends up at `grub>`.
 #
-# ⚠️ E NON BASTA NEMMENO IL GRUB DI DEBIAN. Il suo, firmato e monolitico, ha
-# scritto dentro «/EFI/debian», mentre eggs la sua configurazione la scrive in
-# «(efi.img)/boot/grub/grub.cfg». Due percorsi che non si incontrano.
+# ⚠️ AND THE DEBIAN GRUB IS NOT ENOUGH EITHER. Theirs, signed and monolithic, has
+# «/EFI/debian» written inside, while eggs writes its configuration to
+# «(efi.img)/boot/grub/grub.cfg». Two paths that never meet.
 #
-# LA SOLUZIONE: si INCORPORA la configurazione dentro grubx64.efi, con
-# `grub-mkimage -c`. Quella configurazione parte sempre, qualunque cosa GRUB
-# creda di essere e da qualunque supporto arrivi. Da li' si cerca il volume e si
-# passa la mano al menu vero della ISO.
+# THE SOLUTION: EMBED the configuration into grubx64.efi with
+# `grub-mkimage -c`. That configuration always runs, whatever GRUB thinks it is
+# and whatever medium it comes from. From there we search for the volume and hand
+# over to the real ISO menu.
 #
-# ⚠️ SI CERCA PER ETICHETTA, non per UUID. eggs scrive un marcatore
-# /.disk/id/<uuid> che cambia a ogni build: legarci l'immagine di GRUB
-# vorrebbe dire ricostruirla e rifirmarla ogni volta. L'etichetta del volume e'
-# «SkillFishOS» e non cambia, quindi lo stesso binario firmato vale per tutte le
-# immagini. C'e' comunque un ripiego che cerca un file che esiste solo sulle
-# nostre.
+# ⚠️ WE SEARCH BY LABEL, not by UUID. eggs writes a marker /.disk/id/<uuid> that
+# changes at every build: tying the GRUB image to it would mean rebuilding and
+# re-signing it every time. The volume label is «SkillFishOS» and does not
+# change, so the same signed binary works for all images. There is still a
+# fallback that looks for a file that exists only on ours.
 set -euo pipefail
 export LC_ALL=C
 
@@ -32,16 +30,16 @@ D=/root/.skillfishos-secureboot
 OUT="$W/grub-skf.efi"
 mkdir -p "$W"
 
-# ⚠️ QUESTA CONFIGURAZIONE GIRA PRIMA CHE GRUB CARICHI IL SUO INTERPRETE.
-# Prima di `normal`, GRUB conosce solo i comandi di base: niente `if`, niente
-# `fi`, nemmeno i commenti con #. Provato: usciva una cascata di
+# ⚠️ THIS CONFIGURATION RUNS BEFORE GRUB LOADS ITS INTERPRETER.
+# Before `normal`, GRUB only knows the basic commands: no `if`, no `fi`, not
+# even # comments. Tried: it printed a cascade of
 #     Unknown command `#'.   Unknown command `if'.   Unknown command `fi'.
-# e il messaggio di errore veniva stampato sempre, anche quando il supporto era
-# stato trovato. Qui dentro quindi si scrivono SOLO comandi, uno per riga.
+# and the error message was always printed, even when the medium had been found.
+# So write ONLY commands here, one per line.
 #
-# I due `search` si possono mettere in fila senza guardia: `--set=root` cambia
-# root solo quando trova, quindi il secondo e' semplicemente un ripiego.
-# `normal` alla fine legge $prefix/grub.cfg, cioe' il menu vero della ISO.
+# The two `search` can be chained without a guard: `--set=root` changes root only
+# when it finds something, so the second is simply a fallback.
+# `normal` at the end reads $prefix/grub.cfg, that is the real ISO menu.
 cat > "$W/grub-dentro.cfg" <<'CFG'
 search --no-floppy --set=root --label SkillFishOS
 search --no-floppy --set=root --file /live/filesystem.squashfs
@@ -49,19 +47,18 @@ set prefix=($root)/boot/grub
 normal
 CFG
 
-# --- SBAT: senza, lo shim rifiuta anche una firma valida --------------------
-# ⚠️ TROVATO PROVANDO, e non era per niente ovvio. Il nostro grub, firmato con la
-# nostra chiave GIA' REGISTRATA nel firmware della macchina di prova, veniva
-# comunque respinto con
+# --- SBAT: without it, shim rejects even a valid signature ------------------
+# ⚠️ FOUND BY TESTING, and not obvious at all. Our grub, signed with our key
+# ALREADY ENROLLED in the firmware of the test machine, was still rejected with
 #     Verification failed: (0x1A) Security Violation
-# La firma era buona: mancava la sezione .sbat. Lo shim moderno non guarda solo
-# chi ha firmato, guarda anche i metadati di revoca, e un binario che non li ha
-# non passa. Il grub monolitico di Debian ce l'ha: ecco perche' quello, firmato
-# con la stessa chiave, funzionava e il nostro no.
+# The signature was good: the .sbat section was missing. A modern shim does not
+# only look at who signed, it also looks at the revocation metadata, and a binary
+# without it does not pass. Debian's monolithic grub has it: that is why that one,
+# signed with the same key, worked and ours did not.
 #
-# Si parte dai metadati di Debian — siamo il loro grub ricompilato — e si
-# aggiunge la riga nostra. E' quello che fa ogni distribuzione, e serve a poter
-# revocare le NOSTRE versioni senza toccare le loro.
+# We start from Debian's metadata (we are their grub rebuilt) and add our own
+# line. Every distribution does this, and it lets us revoke OUR versions without
+# touching theirs.
 echo "=== metadati SBAT ==="
 objcopy -O binary --only-section=.sbat \
     /usr/lib/grub/x86_64-efi/monolithic/grubx64.efi "$W/sbat-debian.csv" 2>/dev/null
@@ -71,10 +68,10 @@ sed 's/^/   /' "$W/sbat.csv"
 
 echo
 echo "=== costruisco ==="
-# ⚠️ NON tutti e 293 i moduli. Con tutti dentro l'immagine viene 15 MB, e la
-# partizione EFI ne ha 16 in tutto, dove devono starci anche lo shim (1 MB) e
-# MokManager (0,9 MB). Qui c'e' quello che serve davvero: trovare il supporto,
-# disegnare il menu col nostro tema, avviare il kernel.
+# ⚠️ NOT all 293 modules. With all of them the image is 15 MB, and the EFI
+# partition has 16 in total, which must also hold shim (1 MB) and MokManager
+# (0.9 MB). Here is what is really needed: find the medium, draw the menu with
+# our theme, boot the kernel.
 MODULI="search search_fs_file search_fs_uuid search_label \
 part_gpt part_msdos fat iso9660 ext2 udf \
 normal configfile echo test sleep true loadenv \
@@ -84,11 +81,11 @@ gfxterm gfxterm_background gfxmenu font png jpeg tga bitmap bitmap_scale \
 terminal terminfo gettext regexp minicmd ls cat help \
 gzio xzio boot bufio datetime disk extcmd file fshelp keystatus \
 priority_queue trig read serial"
-# ⚠️ grub-mkimage -c, NON grub-mkstandalone. Provati tutti e due:
-# grub-mkstandalone si porta dentro TUTTI i moduli qualunque cosa gli si dica
-# con --modules, e l'immagine viene 13-15 MB. Nella partizione EFI da 16 MB, con
-# shim e MokManager, non ci sta. `grub-mkimage -c` incorpora la configurazione
-# nello stesso modo ma mette solo i moduli elencati.
+# ⚠️ grub-mkimage -c, NOT grub-mkstandalone. Both tried: grub-mkstandalone pulls
+# in ALL the modules whatever you tell it with --modules, and the image is
+# 13-15 MB. It does not fit in the 16 MB EFI partition with shim and MokManager.
+# `grub-mkimage -c` embeds the configuration the same way but includes only the
+# listed modules.
 grub-mkimage -O x86_64-efi -o "$OUT" -c "$W/grub-dentro.cfg" -p /boot/grub \
     --sbat "$W/sbat.csv" \
     $MODULI 2>&1 | head -4 | sed 's/^/   /'

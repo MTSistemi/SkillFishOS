@@ -1,13 +1,14 @@
-# Esclusioni di SkillFishOS per le immagini prodotte con eggs.
+# SkillFishOS exclusions for images produced with eggs.
 #
-# ⚠️ QUESTO E' IL FILE GIUSTO. NON scrivere in /etc/penguins-eggs.d/exclude.list:
-# eggs lo RIGENERA dal proprio modello a ogni `produce`, e tutto quello che ci
-# si aggiunge sparisce. Verificato il 16/08/2026 nel modo peggiore: le regole
-# per il codice di terzi erano state scritte li', il file risultava corretto
-# subito dopo, e nella ISO prodotta il codice c'era ancora. eggs concatena
-# invece i file di exclude.list.d/, e questi sopravvivono.
+# ⚠️ THIS IS THE RIGHT FILE. Do NOT write into
+# /etc/penguins-eggs.d/exclude.list: eggs REGENERATES it from its own template
+# at every `produce`, and anything added there disappears. Verified on
+# 16/08/2026 in the worst way: the rules for third-party code had been written
+# there, the file looked correct right after, and the code was still in the
+# produced ISO. eggs does concatenate the files in exclude.list.d/, and these
+# survive.
 #
-# I percorsi sono relativi alla radice, senza barra iniziale.
+# Paths are relative to the root, without a leading slash.
 
 # --- Roba pesante e di servizio ---------------------------------------------
 opt/stacks/skillfish-ai/ollama_data/*
@@ -17,43 +18,43 @@ var/lib/waydroid/*
 var/cache/apt/archives/*.deb
 .snapshots/*
 
-# --- Identita' della macchina di build: non deve essere clonata --------------
-# Le chiavi host di ssh, se restassero, sarebbero le stesse su ogni
-# installazione al mondo. Le rigenera skillfish-sshd-keygen al primo avvio.
+# --- Identity of the build machine: must not be cloned ------------------------
+# The ssh host keys, if left, would be the same on every installation in the
+# world. skillfish-sshd-keygen regenerates them at first boot.
 etc/ssh/ssh_host_*
 etc/systemd/system/multi-user.target.wants/ssh.service
 etc/sddm.conf.d/10-skillfish.conf
 
-# --- L'account personale, con giochi, ROM, Steam, modelli e profilo Chrome ---
-# L'utente della live viene creato da zero a partire da /etc/skel.
+# --- The personal account, with games, ROMs, Steam, models and Chrome profile ---
+# The live user is created from scratch from /etc/skel.
 home/skillfish/*
 home/skillfish/.*
 
-# --- Segnaposto "gia' fatto" della macchina di build -------------------------
-# Sono file che dicono "questo lavoro e' gia' stato svolto". Clonati dentro
-# un'immagine mentono a ogni macchina che la installa.
+# --- "Already done" markers of the build machine ------------------------------
+# Files that say "this job has already been done". Cloned into an image they lie
+# to every machine that installs it.
 var/lib/skillfish/.snapshots-setup-done
-# ⚠️ E questo e' peggio degli altri: la sua presenza ACCENDE lo sblocco degli
-# 8 core, che costa un riavvio a ogni accensione a freddo. Sulla scheda di
-# sviluppo c'e' apposta, perche' li' gli 8 core li vogliamo; in un'immagine
-# vorrebbe dire accenderli a tutti senza che nessuno li abbia chiesti, che e'
-# esattamente il difetto della issue #31 preso dalla parte opposta.
+# ⚠️ And this one is worse than the others: its presence TURNS ON the 8-core
+# unlock, which costs a reboot at every cold power-on. It is on the development
+# board on purpose, because there we want the 8 cores; in an image it would mean
+# turning them on for everyone without anyone asking, which is exactly the
+# defect of issue #31 taken from the opposite side.
 etc/skillfish/core-unlock.abilitato
 
-# --- Codice di terzi senza licenza: non si ridistribuisce --------------------
-# bc250_memcfg non ha licenza e l'autore attribuisce lui stesso il sorgente
-# iniziale a un terzo: nessuno puo' concederla a posteriori. Al suo posto c'e'
-# skillfish-memcfg, riscritto da noi, GPL-3.0, dentro skillfish-base, che il
-# tuner-helper preferisce gia'. bc250-cu-ref deriva dallo stesso progetto.
+# --- Third-party code with no licence: not redistributed ----------------------
+# bc250_memcfg has no licence and its author himself attributes the initial
+# source to a third party: nobody can grant one after the fact. In its place is
+# skillfish-memcfg, rewritten by us, GPL-3.0, inside skillfish-base, which the
+# tuner-helper already prefers. bc250-cu-ref derives from the same project.
 opt/bc250-cu-ref/*
 
-# --- Ambiente di sviluppo sulla scheda: non e' prodotto ----------------------
+# --- Development environment on the board: not product ------------------------
 opt/aider-venv/*
 opt/dockge/*
 opt/realesrgan/*
 
-# ⚠️ COSA NON VA ESCLUSO, e perche' (per chi un giorno vorra' snellire):
-#   opt/umr           senza, skillfish-cu non fa assolutamente niente
-#   opt/google        e' Chrome, che e' prodotto
-#   opt/bench         il Tuner ci cerca vkpeak per il benchmark GPU
-#   opt/bc250_smu_oc  MIT, ridistribuibile, e serve all'overclock
+# ⚠️ WHAT MUST NOT BE EXCLUDED, and why (for whoever wants to slim down one day):
+#   opt/umr           without it, skillfish-cu does absolutely nothing
+#   opt/google        it is Chrome, which is product
+#   opt/bench         the Tuner looks for vkpeak there for the GPU benchmark
+#   opt/bc250_smu_oc  MIT, redistributable, and needed for overclocking

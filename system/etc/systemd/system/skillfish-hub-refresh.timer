@@ -4,14 +4,14 @@ Documentation=https://github.com/MTSistemi/SkillFishOS
 
 [Timer]
 OnCalendar=hourly
-# ⚠️ Il ritardo a caso non e' pignoleria: senza, tutte le macchine con
-# SkillFishOS bussano al mirror allo stesso secondo di mezzanotte.
+# ⚠️ The random delay is not nitpicking: without it, every machine running
+# SkillFishOS knocks on the mirror at the same second of midnight.
 RandomizedDelaySec=10min
-# Se la scheda era spenta all'ora prevista, si recupera al primo avvio: una
-# scheda da gioco sta spenta molto piu' di quanto sta accesa.
+# If the board was off at the scheduled time, it catches up at the first boot:
+# a gaming board is off much longer than it is on.
 Persistent=true
-# Al primo avvio dopo l'accensione si aspetta comunque un po', per non
-# litigare con tutto il resto che parte insieme.
+# At the first start after power-on we still wait a bit, so as not to fight with
+# everything else starting together.
 OnBootSec=15min
 
 [Install]

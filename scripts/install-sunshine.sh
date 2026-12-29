@@ -36,14 +36,14 @@ echo ">>> [3/4] permessi cattura schermo + KMS"
 setcap cap_sys_admin+p "$(readlink -f "$(command -v sunshine)")" 2>/dev/null || true
 modprobe uinput 2>/dev/null || true
 echo 'uinput' > /etc/modules-load.d/sunshine.conf
-# regola udev per /dev/uinput (di solito installata dal pacchetto; la garantiamo)
+# udev rule for /dev/uinput (usually installed by the package; we make sure)
 if [ ! -e /etc/udev/rules.d/85-sunshine.rules ]; then
   echo 'KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", TAG+="uaccess"' > /etc/udev/rules.d/85-sunshine.rules
   udevadm control --reload-rules && udevadm trigger --name-match=uinput || true
 fi
 
 echo ">>> [4/4] servizio utente"
-# Sunshine gira come servizio UTENTE (serve la sessione grafica per catturare)
+# Sunshine runs as a USER service (it needs the graphical session to capture)
 loginctl enable-linger "$USER_NAME" 2>/dev/null || true
 sudo -u "$USER_NAME" XDG_RUNTIME_DIR="/run/user/$(id -u "$USER_NAME")" \
   systemctl --user enable sunshine 2>/dev/null || \

@@ -1,21 +1,20 @@
-# Da dove arrivano gli aggiornamenti di SkillFishOS.
+# Where SkillFishOS updates come from.
 #
-# ⚠️ NON C'E' PIU' UN INDIRIZZO SOLO. Qui c'era GitHub Pages e basta: se cadeva
-# quello, nessuna macchina installata aggiornava piu' niente, e il secondo
-# mirror che avevamo gia' non lo usava nessuno. Adesso c'e' un elenco, e apt li
-# prova a turno: se il primo non risponde lo scarta e passa al successivo.
-# Provato: con il primo mirror inesistente apposta, apt lo tenta tre volte, lo
-# ignora e scarica dal secondo.
+# ⚠️ THERE IS NO LONGER A SINGLE ADDRESS. There used to be just GitHub Pages
+# here: if it went down, no installed machine could update anything, and the
+# second mirror we already had was used by nobody. Now there is a list, and apt
+# tries them in turn: if the first does not answer it is discarded and the next
+# one is used. Tested: with the first mirror deliberately nonexistent, apt tries
+# it three times, ignores it and downloads from the second.
 #
-# L'elenco sta in /etc/apt/mirrors/skillfishos.list e lo tiene aggiornato
-# skillfish-aggiorna-mirror.timer, cosi' i mirror nuovi arrivano da soli senza
-# aspettare un aggiornamento del pacchetto.
+# The list is in /etc/apt/mirrors/skillfishos.list and
+# skillfish-aggiorna-mirror.timer keeps it up to date, so new mirrors arrive by
+# themselves without waiting for a package update.
 #
-# La firma e' verificata con la chiave installata da questo stesso pacchetto:
-# senza Signed-By apt accetterebbe qualunque firma conosciuta, e non e' quello
-# che vogliamo per un archivio che installa componenti di sistema. Vale per
-# tutti i mirror: un mirror ostile non puo' infilare pacchetti, al massimo
-# servire roba vecchia.
+# The signature is verified with the key installed by this same package: without
+# Signed-By apt would accept any known signature, which is not what we want for
+# an archive that installs system components. It applies to all mirrors: a
+# hostile mirror cannot slip in packages, at most serve old stuff.
 Types: deb
 URIs: mirror+file:/etc/apt/mirrors/skillfishos.list
 Suites: aetherium

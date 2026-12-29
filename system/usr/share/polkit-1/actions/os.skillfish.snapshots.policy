@@ -3,21 +3,20 @@
  "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
 <!--
-  Due autorizzazioni distinte, e questo e' il motivo per cui i programmi
-  privilegiati sono due invece di uno.
+  Two separate authorizations, and this is why there are two privileged programs
+  instead of one.
 
-  LEGGERE l'elenco degli snapshot non cambia niente e va fatto ogni volta che si
-  apre la finestra: chiedere la password per guardare sarebbe un fastidio senza
-  contropartita, quindi qui allow_active e' "yes".
+  READING the list of snapshots changes nothing and has to be done every time the
+  window opens: asking for the password just to look would be a nuisance with
+  nothing in return, so here allow_active is "yes".
 
-  CANCELLARE o RIPRISTINARE si fa una volta ogni tanto e non si torna indietro
-  con un clic: la password si chiede, con auth_admin_keep, cosi' chi fa piu'
-  operazioni di fila non se la vede chiedere ogni volta.
+  DELETING or RESTORING is done once in a while and cannot be undone with a click:
+  the password is asked for, with auth_admin_keep, so whoever does several operations
+  in a row is not asked every time.
 
-  ⚠️ polkit lega l'autorizzazione al PERCORSO del programma, non al suo nome:
-  se un giorno si sposta uno di questi due file, va cambiato anche qui, oppure
-  pkexec ricade sulla richiesta di password predefinita e l'elenco smette di
-  aprirsi da solo.
+  ⚠️ polkit ties the authorization to the PATH of the program, not to its name: if one
+  of these two files ever moves, it has to be changed here too, otherwise pkexec falls
+  back to the default password request and the list no longer opens by itself.
 -->
 <policyconfig>
   <vendor>SkillFishOS</vendor>

@@ -1,13 +1,13 @@
 #!/bin/sh
 set -e
-# Il tema di avvio: il nostro, non quello di Debian.
+# The boot theme: ours, not Debian's.
 #
-# ⚠️ Qui NON si rigenera l'initramfs. Lo fa l'hook che viene dopo, e farlo due
-# volte significa costruirne uno contro il kernel sbagliato. Qui si sposta solo
-# il collegamento default.plymouth.
+# ⚠️ The initramfs is NOT regenerated here. The next hook does it, and doing it
+# twice means building one against the wrong kernel. Here only the
+# default.plymouth link is moved.
 #
-# Se il tema non c'e' non e' un guaio: vuol dire che skillfish-theme non e'
-# entrato, e lo dice chiaro nel registro invece di far fallire la costruzione.
+# If the theme is not there it is no big deal: it means skillfish-theme did not
+# get in, and the log says so clearly instead of failing the build.
 TEMA=/usr/share/plymouth/themes/skillfish-brass/skillfish-brass.plymouth
 if [ ! -f "$TEMA" ]; then
     echo "[plymouth] ATTENZIONE: manca $TEMA, l'avvio restera' quello di serie"

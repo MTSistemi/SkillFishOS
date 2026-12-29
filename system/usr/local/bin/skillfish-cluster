@@ -61,9 +61,9 @@ def scrivi(d):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f, indent=1)
     os.replace(tmp, CONF)
-    # ⚠️ 0600: qui dentro ci sono gli indirizzi e gli utenti delle altre
-    # schede, e lo leggono soltanto skillfish-cluster e l'helper, che girano
-    # da root. Il file che leggono tutti e' un altro, quello in /run.
+    # ⚠️ 0600: it holds the addresses and users of the other boards, and only
+    # skillfish-cluster and the helper read it, both running as root. The file
+    # everyone reads is another one, the one in /run.
     os.chmod(CONF, 0o600)
 
 
@@ -77,7 +77,7 @@ def _leggi_int(p):
 
 
 def locale():
-    """I numeri di QUESTA scheda, letti dal kernel."""
+    """The numbers of THIS board, read from the kernel."""
     import glob
     watt = 0
     for p in glob.glob(D + "/hwmon/hwmon*/power1_average"):
@@ -91,16 +91,16 @@ def locale():
                     clock = int("".join(c for c in r.split()[1] if c.isdigit()))
                     break
     except (OSError, ValueError, IndexError):
-        # il nodo non c'e' o non dice quello che ci aspettiamo: clock resta 0,
-        # e uno zero nella telemetria si vede benissimo.
+        # the node is missing or does not say what we expect: the clock stays 0,
+        # and a zero in the telemetry is very visible.
         pass
     temp = 0
     for p in glob.glob(D + "/hwmon/hwmon*/temp1_input"):
         temp = _leggi_int(p) // 1000
         break
-    # ⚠️ Il carico NON si legge da un file del kernel: su gfx1013 l'SMU non
-    # espone quella metrica e riporta 0xFFFF. Lo campiona
-    # skillfish-gpu-util.service con radeontop e lo scrive qui.
+    # ⚠️ The load is NOT read from a kernel file: on gfx1013 the SMU does not
+    # expose that metric and reports 0xFFFF. skillfish-gpu-util.service samples
+    # it with radeontop and writes it here.
     try:
         with open("/run/skillfish-gpu-util", encoding="utf-8") as f:
             carico = int(float(f.read().strip()))
@@ -115,9 +115,9 @@ def locale():
     }
 
 
-# Lo stesso identico lavoro, ma da eseguire sull'altra scheda. Si manda il
-# codice invece di installare un agente: una scheda in piu' nel cluster non
-# deve voler dire un pacchetto in piu' da aggiornare.
+# The very same job, but to be run on the other board. The code is sent over
+# instead of installing an agent: one more board in the cluster must not mean one
+# more package to keep updated.
 RACCOGLI = r'''
 import glob, json
 D = "/sys/class/drm/card0/device"
@@ -156,15 +156,15 @@ print(json.dumps({
 
 
 def ssh(ip, utente, comando, password="", t=25):
-    """Un comando sull'altra scheda. Con la chiave se c'e', altrimenti con la
-    password (solo la prima volta, per installare la chiave).
+    """A command on the other board. With the key if there is one, otherwise with
+    the password (only the first time, to install the key).
 
-    ⚠️ StrictHostKeyChecking=accept-new e non "no": la prima volta si accetta,
-    dalle volte dopo un cambio di chiave e' un errore, come deve essere.
+    ⚠️ StrictHostKeyChecking=accept-new and not "no": the first time it is accepted,
+    after that a changed key is an error, as it should be.
     """
-    # ⚠️ Le opzioni si costruiscono a COPPIE. La prima stesura toglieva
-    # "BatchMode=yes" da una lista piatta e lasciava un "-o" orfano: ssh
-    # rispondeva "no argument after keyword -o" e sembrava un problema di rete.
+    # ⚠️ Options are built in PAIRS. The first draft removed "BatchMode=yes" from
+    # a flat list and left an orphan "-o": ssh answered
+    # "no argument after keyword -o" and it looked like a network problem.
     def opz(*coppie):
         fuori = []
         for c in coppie:
@@ -177,9 +177,9 @@ def ssh(ip, utente, comando, password="", t=25):
     if password:
         if not _ha("sshpass"):
             return 127, "", "sshpass is not installed"
-        # Con la password: niente BatchMode (vorrebbe dire "non chiedere mai
-        # niente", e la password e' proprio quello che stiamo passando) e
-        # niente chiavi, cosi' non prova quelle sbagliate e finisce i tentativi.
+        # With the password: no BatchMode (it would mean "never ask anything", and
+        # the password is just what we are passing) and no keys, so it does not try
+        # the wrong ones and run out of attempts.
         # The password goes in the environment (-e), not in the command line,
         # which every user of this machine can read with `ps`.
         env = dict(os.environ, SSHPASS=password)
@@ -202,7 +202,7 @@ def _ha(x):
 
 
 def remota(s):
-    """La telemetria di una scheda del cluster, presa via ssh."""
+    """The telemetry of a board in the cluster, fetched over ssh."""
     codice = base64.b64encode(RACCOGLI.encode()).decode()
     rc, out, err = ssh(s["ip"], s.get("utente", "root"),
                        "echo %s | base64 -d | python3 -" % codice)
@@ -215,7 +215,7 @@ def remota(s):
 
 
 def nodo_vivo(ip):
-    """Il nodo RPC risponde su quella porta?"""
+    """Does the RPC node answer on that port?"""
     import socket
     s = socket.socket()
     s.settimeout(3)
@@ -236,7 +236,7 @@ def stato():
         schede.append({"ip": s["ip"], "nome": s.get("nome") or s["ip"],
                        "locale": False, "nodo": nodo_vivo(s["ip"]),
                        **remota(s)})
-    # Il totale: e' il numero per cui si accende un cluster, e va detto grosso.
+    # The total: it is the number you turn a cluster on for, so show it big.
     tot = sum((x.get("vram_totale", 0) + x.get("gtt_totale", 0)) for x in schede)
     uso = sum((x.get("vram_usata", 0) + x.get("gtt_usata", 0)) for x in schede)
     return {"schede": schede, "memoria_totale": tot, "memoria_usata": uso,
@@ -245,20 +245,20 @@ def stato():
 
 # --------------------------------------------------------------- aggiungere --
 SORGENTI = [
-    # dove puo' stare llama.cpp: Unsloth lo mette nella home dell'utente
+    # where llama.cpp can be: Unsloth puts it in the user's home
     "~/.unsloth/llama.cpp",
     "/opt/unsloth/llama.cpp",
 ]
 
 
 def _dove_llama():
-    """L'albero di llama.cpp su questa macchina, se c'e'."""
+    """The llama.cpp tree on this machine, if there is one."""
     import glob
     for base in SORGENTI:
         for d in glob.glob(os.path.expanduser(base)):
             if os.path.isdir(os.path.join(d, "tools", "rpc")):
                 return d
-    # e le home degli utenti veri, che e' dove finisce davvero
+    # and the homes of the real users, which is where it actually ends up
     for u in os.listdir("/home"):
         d = "/home/%s/.unsloth/llama.cpp" % u
         if os.path.isdir(os.path.join(d, "tools", "rpc")):
@@ -302,15 +302,15 @@ def _metti_nodo(da, di):
 
 
 def compila_nodo(log=None):
-    """Compila ggml-rpc-server su QUESTA macchina. Restituisce (percorso, motivo).
+    """Builds ggml-rpc-server on THIS machine. Returns (path, reason).
 
-    ⚠️ Il target si chiama `ggml-rpc-server`, non `rpc-server`: quello non
-    esiste e make risponde "No rule to make target", che sembra un guasto e
-    invece e' solo il nome sbagliato.
+    ⚠️ The target is called `ggml-rpc-server`, not `rpc-server`: that one does not
+    exist and make answers "No rule to make target", which looks like a fault and
+    is only the wrong name.
 
-    ⚠️ Servono glslc e spirv-headers, che su una SkillFishOS appena installata
-    non ci sono: senza, cmake si ferma su "Could not find SPIRV-Headers" e il
-    messaggio non dice quale pacchetto manchi.
+    ⚠️ glslc and spirv-headers are needed, and a freshly installed SkillFishOS does
+    not have them: without them cmake stops at "Could not find SPIRV-Headers" and
+    the message does not say which package is missing.
     """
     def nota(x):
         if log is not None:
@@ -361,7 +361,7 @@ def compila_nodo(log=None):
 
 
 def installa_nodo(ip, utente, log=None):
-    """Porta il nodo RPC sulla scheda remota. Restituisce (ok, motivo)."""
+    """Brings the RPC node to the remote board. Returns (ok, reason)."""
     import tarfile
     import tempfile
 
@@ -371,15 +371,15 @@ def installa_nodo(ip, utente, log=None):
 
     locale_bin = NODO if os.access(NODO, os.X_OK) else ""
     if not locale_bin:
-        # ⚠️ Puo' esserci gia' compilato dentro l'albero di llama.cpp senza
-        # essere stato copiato in /opt: in quel caso non si compila niente, e
-        # dirlo lo stesso sarebbe raccontare un lavoro che non si e' fatto.
+        # ⚠️ It may already be built inside the llama.cpp tree without having been
+        # copied to /opt: in that case nothing is compiled, and saying so anyway
+        # would be reporting work that was not done.
         locale_bin, err = compila_nodo(log)
         if not locale_bin:
             return False, err
 
-    # il binario e le sue librerie: si spedisce la cartella intera, perche'
-    # ggml-rpc-server senza le sue libggml non parte
+    # the binary and its libraries: the whole folder is shipped, because
+    # ggml-rpc-server does not start without its libggml
     cartella = os.path.dirname(locale_bin)
     with tempfile.NamedTemporaryFile(suffix=".tgz", delete=False) as t:
         pacco = t.name
@@ -411,11 +411,11 @@ def installa_nodo(ip, utente, log=None):
 
 
 def aggiungi(ip, utente, password):
-    """Verifica una scheda, ci mette la chiave e prepara il nodo.
+    """Checks a board, puts the key on it and prepares the node.
 
-    I passi sono raccontati uno per uno perche' la finestra li mostra: se
-    qualcosa non va, chi guarda deve sapere DOVE si e' fermato, non solo che
-    e' fallito.
+    The steps are reported one by one because the window shows them: if something
+    goes wrong, whoever is watching must know WHERE it stopped, not only that
+    it failed.
     """
     passi = []
     # ⚠️ Both end up in the ssh command line: "-oProxyCommand=..." as a user name
@@ -432,9 +432,9 @@ def aggiungi(ip, utente, password):
     if not passo("connection", rc == 0 and "vivo" in out, err.strip()[:160]):
         return {"ok": False, "passi": passi}
 
-    # ⚠️ La chiave, subito. Da qui in poi la password non serve piu' e non
-    # viene salvata: tenere in chiaro la password di root di un'altra macchina
-    # dentro un file di configurazione sarebbe la cosa peggiore di tutte.
+    # ⚠️ The key, right away. From here on the password is not needed and is not
+    # saved: keeping another machine's root password in clear inside a
+    # configuration file would be the worst thing of all.
     if not os.path.exists(CHIAVE):
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "",
                         "-C", "skillfish-cluster", "-f", CHIAVE],
@@ -463,11 +463,10 @@ def aggiungi(ip, utente, password):
     if ha_nodo:
         passo("RPC node", True, "already there")
     else:
-        # ⚠️ Si installa copiando il binario di QUESTA macchina, non
-        # compilandolo la': il protocollo RPC e' versionato e le due parti
-        # devono parlare la stessa versione. Compilare sull'altra scheda da un
-        # sorgente magari piu' vecchio e' esattamente l'errore che il
-        # 12/09/2026 ha prodotto "RPC handshake failed".
+        # ⚠️ Install by copying the binary of THIS machine, not by building it
+        # there: the RPC protocol is versioned and both sides must speak the same
+        # version. Building on the other board from a possibly older source is
+        # exactly the mistake that produced "RPC handshake failed" on 12/09/2026.
         righe = []
         ok, err = installa_nodo(ip, utente, righe)
         ha_nodo = ok
@@ -491,7 +490,7 @@ def togli(ip):
 
 
 def avvia(accendi=True):
-    """Accende (o spegne) il nodo RPC su tutte le schede del cluster."""
+    """Turns the RPC node on (or off) on all the boards of the cluster."""
     fuori = []
     for s in leggi()["schede"]:
         if accendi:
@@ -500,9 +499,9 @@ def avvia(accendi=True):
                  "</dev/null >/tmp/skillfish-rpc.log 2>&1 & sleep 3; echo avviato"
                  % PORTA_RPC)
         else:
-            # ⚠️ pkill -x sul NOME, non -f sul motivo: con -f il modello
-            # ucciderebbe anche la shell che porta il comando, perche' il
-            # motivo compare nella sua riga.
+            # ⚠️ pkill -x on the NAME, not -f on the pattern: with -f it would also
+            # kill the shell carrying the command, because the pattern appears
+            # in its command line.
             c = "pkill -x ggml-rpc-server; echo fermato"
         rc, out, err = ssh(s["ip"], s.get("utente", "root"), c, t=40)
         fuori.append({"ip": s["ip"], "ok": rc == 0,
@@ -514,26 +513,27 @@ STATO_PUB = "/run/skillfish/cluster.json"
 
 
 def demone(ogni=5):
-    """Raccoglie la telemetria e la lascia dove la puo' leggere chiunque.
+    """Collects the telemetry and leaves it where anyone can read it.
 
-    ⚠️ PERCHE' UN SERVIZIO E NON UNA CHIAMATA DALLA FINESTRA.
-    La telemetria delle altre schede passa da ssh con la chiave del cluster,
-    che sta in /etc/skillfish ed e' leggibile solo da root. Chiedendola dalla
-    finestra si passava dall'helper, cioe' da pkexec: il grafico restava vuoto
-    finche' l'utente non digitava la password per qualche altro motivo, e
-    nessuno collegava le due cose. Provato sulla .32 il 12/09/2026: il
-    riquadro diceva "0 schede" con due schede accese e funzionanti.
-    Adesso la raccolta la fa root una volta sola, e il risultato sta in /run,
-    che leggono tutti: la finestra, il Remote Manager, chiunque.
+    ⚠️ WHY A SERVICE AND NOT A CALL FROM THE WINDOW.
+    The telemetry of the other boards goes over ssh with the cluster key, which is
+    in /etc/skillfish and readable only by root. Asking for it from the window went
+    through the helper, that is through pkexec: the graph stayed empty until the
+    user typed the password for some other reason, and nobody linked the two.
+    Seen on the .32 on 12/09/2026: the box said "0 boards" with two boards on
+    and working.
 
-    ⚠️ E si scrive di fianco e poi si sposta, perche' chi legge non deve mai
-    trovare mezzo file.
+    Now root collects it once, and the result sits in /run, which everyone reads:
+    the window, the Remote Manager, anyone.
+
+    ⚠️ And we write to a side file and then move it, because a reader must never
+    find half a file.
     """
     os.makedirs(os.path.dirname(STATO_PUB), exist_ok=True)
     while True:
         try:
             d = stato()
-        except Exception as e:                       # una scheda che sparisce
+        except Exception as e:                       # a board that disappears
             d = {"schede": [], "errore": str(e)[:200]}
         d["aggiornato"] = int(time.time())
         tmp = STATO_PUB + ".nuovo"
@@ -541,13 +541,13 @@ def demone(ogni=5):
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(d, f)
             os.replace(tmp, STATO_PUB)
-            # ⚠️ 0644 VOLUTO: questo file lo legge il Control Center come
-            # utente normale, ed e' tutto il punto di averlo (vedi il commento
-            # in cima). Dentro non c'e' niente di segreto: nomi, gradi, watt.
+            # ⚠️ 0644 ON PURPOSE: the Control Center reads this file as a normal
+            # user, and that is the whole point of having it (see the comment at
+            # the top). Nothing secret inside: names, degrees, watts.
             os.chmod(STATO_PUB, 0o644)
         except OSError:
-            # un giro perso non si recupera e non si segnala: fra un secondo
-            # ce n'e' un altro, e i dati vecchi li marca gia' chi legge.
+            # a lost round is neither recovered nor reported: another one comes in
+            # a second, and the reader already marks old data as such.
             pass
         time.sleep(ogni)
 

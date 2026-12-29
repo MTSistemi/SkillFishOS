@@ -1,27 +1,27 @@
 #!/bin/bash
-# SkillFishOS - installazione degli emulatori.
+# SkillFishOS - emulator installation.
 #
-# PERCHE' NON SONO GIA' NELLA ISO
-# Non sono stati tolti: non ci sono mai stati. Nella ISO restano solo Steam,
-# Heroic, Ryujinx, ProtonUp-Qt e Minecraft. Gli emulatori pesano diversi GB in
-# totale e non servono a tutti, mentre la ISO deve stare in una misura
-# ragionevole (siamo passati da 10,19 GB a 4,58 GB proprio togliendo il
-# superfluo). Chi li vuole se li prende con questo script.
+# WHY THEY ARE NOT ALREADY IN THE ISO
+# They were not removed: they were never there. The ISO only keeps Steam,
+# Heroic, Ryujinx, ProtonUp-Qt and Minecraft. The emulators weigh several GB in
+# total and not everyone needs them, while the ISO has to stay a reasonable size
+# (we went from 10.19 GB to 4.58 GB precisely by dropping the superfluous).
+# Whoever wants them gets them with this script.
 #
-# PERCHE' FLATPAK E NON APT
-# La BC-250 e' una gfx1013 e va di Vulkan. Gli emulatori nei pacchetti Debian
-# sono spesso vecchi di anni e su questa GPU o non partono o rendono male. I
-# Flatpak sono aggiornati e portano dietro il loro runtime, che e' esattamente
-# quello che serve qui.
+# WHY FLATPAK AND NOT APT
+# The BC-250 is a gfx1013 and runs on Vulkan. The emulators in Debian packages
+# are often years old and on this GPU either do not start or perform badly.
+# Flatpaks are up to date and carry their runtime, which is exactly what is
+# needed here.
 #
-# USO
-#   install-emulators.sh              elenco e scelta interattiva
-#   install-emulators.sh --consigliati  solo quelli che girano bene sulla BC-250
-#   install-emulators.sh --tutti        tutti quelli in elenco
-#   install-emulators.sh retroarch dolphin ...   solo quelli nominati
+# USAGE
+#   install-emulators.sh                list and interactive choice
+#   install-emulators.sh --recommended  only those that run well on the BC-250
+#   install-emulators.sh --all            all those listed
+#   install-emulators.sh retroarch dolphin ...   only those named
 set -uo pipefail
 
-# chiave|id flatpak|nome|descrizione it|descrizione en|consigliato-su-bc250
+# key|flatpak id|name|description it|description en|recommended-on-bc250
 EMU="
 retroarch|org.libretro.RetroArch|RetroArch|Frontend multi-core: NES, SNES, Mega Drive, PS1, GBA e decine di altri|Multi-core frontend: NES, SNES, Mega Drive, PS1, GBA and dozens more|si
 dolphin|org.DolphinEmu.dolphin-emu|Dolphin|GameCube e Wii|GameCube and Wii|si
@@ -50,9 +50,9 @@ need_flatpak() {
         info "  $(L 'Installalo con:' 'Install it with:')  sudo apt install flatpak"
         exit 1
     fi
-    # Senza il remote flathub non c'e' niente da scaricare. Lo aggiungo per
-    # l'utente (--user), non a sistema: cosi' non serve essere root e resta
-    # coerente con il modo in cui sono installati Steam e Heroic.
+    # Without the flathub remote there is nothing to download. It is added for
+    # the user (--user), not system-wide: no need to be root and it stays
+    # consistent with how Steam and Heroic are installed.
     if ! flatpak remotes --user 2>/dev/null | grep -q flathub; then
         info "$(L "Aggiungo il repository Flathub per l'utente..." "Adding the Flathub repository for the user...")"
         flatpak remote-add --user --if-not-exists flathub \
@@ -116,8 +116,8 @@ else
     ok "$(L "fatto." "done.")"
 fi
 
-# Il menu di KDE tiene una cache dei .desktop: senza questo le voci nuove
-# possono non comparire finche' non si riavvia la sessione.
+# The KDE menu keeps a cache of .desktop files: without this new entries may
+# not appear until the session is restarted.
 command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 --noincremental >/dev/null 2>&1
 info "$(L "Le voci compaiono nel menu sotto Giochi." "They are in the menu, under Games.")"
 

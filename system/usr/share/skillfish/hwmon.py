@@ -1,64 +1,62 @@
 # -*- coding: utf-8 -*-
-u"""I sensori che la macchina legge DAVVERO, separati da quelli che finge.
+u"""The sensors the machine REALLY reads, separated from the ones it fakes.
 
-PERCHE' ESISTE
-Un pannello ventole qualunque elenca tutto quello che il chip Super-I/O dichiara.
-Misurato sulle nostre due macchine, quell'elenco e' per lo piu' falso:
+WHY IT EXISTS
+Any fan panel lists everything the Super-I/O chip declares. Measured on our two
+machines, that list is mostly false:
 
-  BC-250, chip nct6686
-    ventole   8 canali dichiarati, UNO legge davvero (fan2, "Pump Fan", 1324 giri)
-    tensioni  14 dichiarate, TRE leggono (+3,3V 3,42 / AVSB 3,42 / VBat 2,03)
-              ⚠️ +12V e +5V danno 0,00: su questa scheda le rail
-              dell'alimentatore non sono cablate al chip e non si possono
-              sorvegliare da qui.
-    temperature 7 dichiarate, TRE leggono (CPU 51, System 50, VRM MOS 50)
+  BC-250, nct6686 chip
+    fans      8 channels declared, ONE really reads (fan2, "Pump Fan", 1324 rpm)
+    voltages  14 declared, THREE read (+3,3V 3,42 / AVSB 3,42 / VBat 2,03)
+              ⚠️ +12V and +5V give 0,00: on this board the power supply rails are
+              not wired to the chip and cannot be monitored from here.
+    temperatures 7 declared, THREE read (CPU 51, System 50, VRM MOS 50)
 
-  Fujitsu D3521-A1, chip nct6792
-    temperature 12 dichiarate. CPUTIN dice 127,5 gradi mentre coretemp dice 47:
-              e' il valore che il chip restituisce quando al pin non c'e'
-              attaccato niente. AUXTIN1/2/3 dicono -128, che e' lo stesso
-              messaggio scritto dall'altra parte. Le PCH_* dicono 0.
-              Ne legge UNA in modo plausibile.
-    ventole   due, 967 e 2027 giri, tutte e due vere
-    tensioni  15 dichiarate, sei diverse da zero, e SENZA ETICHETTA: il driver
-              non sa come sono cablate, quindi si chiamano in0..in14 e basta.
-              E' il motivo per cui le etichette devono poterle scrivere le
-              persone.
+  Fujitsu D3521-A1, nct6792 chip
+    temperatures 12 declared. CPUTIN says 127.5 degrees while coretemp says 47:
+              it is the value the chip returns when nothing is attached to the
+              pin. AUXTIN1/2/3 say -128, which is the same message written from
+              the other side. PCH_* say 0.
+              ONE reads plausibly.
+    fans      two, 967 and 2027 rpm, both real
+    voltages  15 declared, six non-zero, and WITHOUT A LABEL: the driver does not
+              know how they are wired, so they are called in0..in14 and that is
+              it. That is why people must be able to write the labels.
 
-Quindi "mostrare solo i sensori veri" non e' una rifinitura: sulle macchine che
-abbiamo, la roba finta e' la maggioranza. E un pannello che mostra 127 gradi
-accanto a una ventola che non esiste non e' solo brutto, e' pericoloso: se poi
-ci si attacca una curva, quella curva la comanda un numero inventato.
+So "show only the real sensors" is not a finishing touch: on the machines we
+have, the fake stuff is the majority. And a panel showing 127 degrees next to a
+fan that does not exist is not just ugly, it is dangerous: if a curve is then
+attached to it, that curve is driven by a made-up number.
 
-COME SI DECIDE
-Non basta leggere una volta. Un canale si guarda per qualche secondo:
+HOW IT IS DECIDED
+Reading once is not enough. A channel is watched for a few seconds:
 
-  temperatura  fuori da -40..+120 gradi   -> finta (i -128 e i 127,5 di sopra)
-               sempre esattamente 0       -> finta (le PCH_* e le M2_*)
-  ventola      sempre 0                   -> ferma o non collegata: NON si
-               butta, si mette da parte. Distinguerle davvero vuol dire muovere
-               il PWM e guardare se il contagiri risponde, ed e' una prova che
-               tocca l'hardware: la fa il controllo ventola quando glielo si
-               chiede, non la scoperta all'avvio.
-  tensione     sempre sotto 50 mV         -> finta
-  potenza      sempre 0                   -> finta
+  temperature  outside -40..+120 degrees   -> fake (the -128 and 127.5 above)
+               always exactly 0            -> fake (the PCH_* and M2_*)
+  fan          always 0                    -> stopped or not connected: it is NOT
+               thrown away, it is set aside. Really telling them apart means
+               moving the PWM and seeing whether the tachometer answers, and that
+               test touches the hardware: fan control does it when asked, not
+               the discovery at startup.
+  voltage      always below 50 mV          -> fake
+  power        always 0                    -> fake
 
-⚠️ SI GUARDA ANCHE SE CAMBIA, ma non si butta niente per questo: una ventola
-ferma e una stanza a temperatura costante danno letture immobili e sono vere.
-Il fatto che cambi si registra e basta, serve dopo per capire quale canale
-segue il carico.
+⚠️ WE ALSO LOOK AT WHETHER IT CHANGES, but nothing is thrown away for that: a
+stopped fan and a room at constant temperature give motionless readings and are
+real. The fact that it changes is just recorded, it is needed later to tell which
+channel follows the load.
 
-LA CHIAVE DI UN CANALE
-`hwmon3` oggi e' il Nuvoton e domani puo' essere la NVMe: la numerazione dipende
-dall'ordine in cui si caricano i driver. Per ricordarsi le etichette scritte
-dall'utente serve una chiave che non cambia, e si ricava dal collegamento
-`device`:
+THE KEY OF A CHANNEL
+`hwmon3` is the Nuvoton today and tomorrow may be the NVMe: the numbering depends
+on the order in which the drivers load. To remember the labels written by the
+user we need a key that does not change, and it is derived from the `device`
+link:
 
-  nct6687.2592     l'indirizzo ISA del Super-I/O sulla BC-250
-  nct6775.2576     lo stesso sul Fujitsu
-  0000:01:00.0     l'indirizzo PCI della GPU
+  nct6687.2592     the ISA address of the Super-I/O on the BC-250
+  nct6775.2576     the same on the Fujitsu
+  0000:01:00.0     the PCI address of the GPU
 
-Quindi la chiave e' `<device>:<tipo><indice>`, per esempio `nct6687.2592:fan2`.
+So the key is `<device>:<type><index>`, for example `nct6687.2592:fan2`.
 """
 from __future__ import unicode_literals
 
@@ -71,9 +69,9 @@ import time
 BASE = "/sys/class/hwmon"
 ETICHETTE = "/etc/skillfish/sensori.json"
 
-# Come si legge il valore grezzo di ogni tipo, e come si scrive.
-#   divisore  il kernel espone millesimi per gradi, millivolt e microwatt
-#   unita     quella che si mostra
+# How the raw value of each type is read, and how it is written.
+#   divisore  the kernel exposes thousandths for degrees, millivolts and microwatts
+#   unita     the one shown
 TIPI = {
     "temp":  {"divisore": 1000.0,    "unita": "C",   "decimali": 1},
     "fan":   {"divisore": 1.0,       "unita": "rpm", "decimali": 0},
@@ -82,8 +80,8 @@ TIPI = {
     "curr":  {"divisore": 1000.0,    "unita": "A",   "decimali": 3},
 }
 
-# I limiti di plausibilita', uno per tipo. Sono i valori misurati sulle nostre
-# due macchine, non numeri scelti a sentimento: vedi il commento in cima.
+# The plausibility limits, one per type. They are the values measured on our two
+# machines, not numbers picked by feel: see the comment at the top.
 LIMITI = {
     "temp":  (-40.0, 120.0),
     "fan":   (0.0, 60000.0),
@@ -102,7 +100,7 @@ def _leggi(percorso):
 
 
 class Canale(object):
-    u"""Un ingresso di un chip: una temperatura, una ventola, una tensione."""
+    u"""An input of a chip: a temperature, a fan, a voltage."""
 
     def __init__(self, chip, chiave_chip, tipo, indice, percorso, etichetta_driver):
         self.chip = chip
@@ -113,7 +111,7 @@ class Canale(object):
         self.etichetta_driver = etichetta_driver or ""
         self.campioni = []
         self.vero = None          # deciso da scopri()
-        self.motivo = ""          # perche' no, quando e' no
+        self.motivo = ""          # why not, when it is not
         self.cambia = False
 
     @property
@@ -137,9 +135,9 @@ class Canale(object):
         return self.campioni[-1] if self.campioni else None
 
     def etichetta(self, utente=None):
-        u"""Quella scritta dall'utente, se c'e'; poi quella del driver; poi il
-        nome grezzo. Il ripiego non e' mai vuoto: una riga senza nome in un
-        pannello e' peggio di un nome brutto."""
+        u"""The one written by the user, if any; then the driver's; then the raw
+        name. The fallback is never empty: a nameless row in a panel is worse
+        than an ugly name."""
         if utente and utente.get(self.chiave):
             return utente[self.chiave]
         if self.etichetta_driver:
@@ -151,7 +149,7 @@ class Canale(object):
 
 
 class Pwm(object):
-    u"""Un'uscita su cui si puo' scrivere per far girare una ventola."""
+    u"""An output you can write to in order to spin a fan."""
 
     def __init__(self, chip, chiave_chip, indice, percorso):
         self.chip = chip
@@ -170,8 +168,8 @@ class Pwm(object):
 
     @property
     def modo(self):
-        u"""0 = sempre al massimo, 1 = comandata a mano, 2+ = la governa il chip.
-        Per scrivere un valore nostro serve il modo 1."""
+        u"""0 = always at maximum, 1 = driven by hand, 2+ = driven by the chip.
+        To write a value of our own, mode 1 is needed."""
         g = _leggi(self.percorso + "_enable")
         return int(g) if g and g.lstrip("-").isdigit() else None
 
@@ -189,7 +187,7 @@ def _chiave_chip(cartella, nome):
 
 
 def elenca():
-    u"""Tutti i canali e tutti i PWM che il sistema dichiara, senza giudizio."""
+    u"""All channels and all PWMs the system declares, without judgement."""
     canali, pwm = [], []
     for cartella in sorted(glob.glob(os.path.join(BASE, "hwmon*"))):
         nome = _leggi(os.path.join(cartella, "name")) or ""
@@ -208,12 +206,12 @@ def elenca():
 
 
 def scopri(durata=4.0, campioni=5):
-    u"""Guarda per qualche secondo e decide chi e' vero.
+    u"""Watches for a few seconds and decides which are real.
 
-    Restituisce (veri, scartati, fermi, pwm):
-      veri      da mostrare
-      scartati  con il motivo, da mostrare solo a chi vuole vedere tutto
-      fermi     ventole a zero: potrebbero esistere e stare ferme
+    Returns (veri, scartati, fermi, pwm):
+      veri      to show
+      scartati  with the reason, to show only to those who want to see everything
+      fermi     fans at zero: they might exist and be stopped
     """
     canali, pwm = elenca()
     passo = durata / max(1, campioni - 1) if campioni > 1 else 0
@@ -240,9 +238,9 @@ def scopri(durata=4.0, campioni=5):
             scartati.append(c)
         elif all(v == 0 for v in c.campioni):
             if c.tipo == "fan":
-                # Non e' un verdetto: e' un "non lo so". Per saperlo bisogna
-                # muovere il PWM e vedere se risponde, e quella prova tocca
-                # l'hardware, quindi non si fa qui.
+                # Not a verdict: it is an "I do not know". To know, the PWM has
+                # to be moved to see whether it answers, and that test touches
+                # the hardware, so it is not done here.
                 c.vero = None
                 c.motivo = "always zero: stopped, or nothing connected"
                 fermi.append(c)
@@ -258,33 +256,33 @@ def scopri(durata=4.0, campioni=5):
     return veri, scartati, fermi, pwm
 
 
-# Quanto piu' calda delle altre, e ferma, prima di non fidarsi.
+# How much hotter than the others, and motionless, before we distrust it.
 SCARTO_SOSPETTO = 25.0
 
 
 def _segna_sospetti(veri):
-    u"""Marca le temperature che passano i limiti ma non convincono.
+    u"""Marks temperatures that pass the limits but are not convincing.
 
-    Sul Fujitsu SYSTIN dichiara 80 gradi mentre i quattro core stanno a 38 e la
-    GPU a 37, e non si muove di un decimo in nessun campione. Non e' fuori
-    scala, quindi nessun limite lo prende: e' semplicemente un pin a cui non e'
-    attaccato niente che restituisce sempre lo stesso numero. Se qualcuno ci
-    aggancia una curva ventola, quella curva la comanda una costante — la
-    ventola non salira' mai, oppure stara' al massimo per sempre.
+    On the Fujitsu SYSTIN declares 80 degrees while the four cores are at 38 and
+    the GPU at 37, and it does not move by a tenth in any sample. It is not out
+    of range, so no limit catches it: it is simply a pin with nothing attached
+    that always returns the same number. If someone hooks a fan curve to it, that
+    curve is driven by a constant — the fan will never speed up, or will stay at
+    maximum forever.
 
-    La regola e' un confronto fra pari, non una soglia fissa: e' sospetta la
-    temperatura che sta almeno 25 gradi sopra la MEDIANA delle altre e che in
-    tutta la finestra non cambia mai. La mediana perche' basta un secondo
-    canale rotto per sballare una media.
+    The rule is a comparison among peers, not a fixed threshold: suspicious is a
+    temperature at least 25 degrees above the MEDIAN of the others that never
+    changes during the whole window. The median because a second broken channel
+    is enough to throw off a mean.
 
-    ⚠️ Non si nasconde: si segna. Una temperatura davvero alta e davvero ferma
-    esiste (un dissipatore passivo saturo), e nasconderla sarebbe peggio che
-    mostrarla con un avvertimento. Chi sceglie la sorgente della curva vede il
-    segno e decide.
+    ⚠️ It is not hidden: it is flagged. A temperature that is really high and
+    really steady exists (a saturated passive heatsink), and hiding it would be
+    worse than showing it with a warning. Whoever picks the curve source sees the
+    flag and decides.
     """
     temp = [c for c in veri if c.tipo == "temp" and c.campioni]
     if len(temp) < 3:
-        return                      # con due sole temperature non c'e' un "resto"
+        return                      # with only two temperatures there is no "rest"
     for c in temp:
         altre = sorted(x.campioni[-1] for x in temp if x is not c)
         n = len(altre)
@@ -314,8 +312,8 @@ def salva_etichette(d, percorso=ETICHETTE):
 
 
 # --------------------------------------------------------------------------
-# Riga di comando: serve a guardare una macchina nuova prima di fidarsi.
-# ⚠️ Il testo e' in inglese, come tutto il testo di base del progetto.
+# Command line: used to look at a new machine before trusting it.
+# ⚠️ The text is in English, like all the base text of the project.
 if __name__ == "__main__":
     import sys
 
@@ -360,9 +358,10 @@ if __name__ == "__main__":
             print(riga(c))
     print("\nPWM OUTPUTS (%d)" % len(pwm))
     for p in pwm:
-        # ⚠️ -1 lo scrive la nouveau del Fujitsu: l'uscita esiste nel sysfs ma il
-        # driver non la lascia comandare. Vale come "non toccabile", non come
-        # modo sconosciuto: chi sceglie l'uscita da pilotare non deve trovarla.
+        # ⚠️ -1 is what the Fujitsu's nouveau writes: the output exists in sysfs
+        # but the driver does not let it be driven. It counts as "not touchable",
+        # not as an unknown mode: whoever picks the output to drive must not find
+        # it.
         modo = {0: "always full", 1: "manual", 2: "chip controlled",
                 -1: "NOT CONTROLLABLE", None: "unknown"}.get(p.modo, "chip controlled")
         print("   %-22s value=%-5s mode=%s (%s)" % (p.chiave, p.valore, p.modo, modo))

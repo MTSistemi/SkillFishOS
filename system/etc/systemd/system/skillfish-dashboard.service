@@ -6,9 +6,9 @@ Wants=network-online.target
 [Service]
 Type=simple
 ExecStart=/usr/local/bin/skillfish-dashboardd
-# Sta in uno script: scritto qui dentro, il pkill trovava la riga di comando
-# della propria shell e la ammazzava, e il servizio finiva in stato failed a ogni
-# spegnimento regolare.
+# It lives in a script: written here, pkill matched the command line of its own
+# shell and killed it, and the service ended up in failed state at every regular
+# shutdown.
 ExecStopPost=/usr/local/bin/skillfish-dashboard-stop
 Restart=on-failure
 RestartSec=3

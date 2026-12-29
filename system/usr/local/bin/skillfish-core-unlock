@@ -26,16 +26,16 @@ if os.geteuid() != 0:
 if not os.path.exists(CFG):
     sys.exit(0)  # not a BC-250 / no PCI root complex
 
-# --- Le due guardie decise il 16/08/2026 -------------------------------------
-# Lo sblocco funziona scrivendo la maschera e poi RIAVVIANDO: e' il modo in cui
-# la scheda rilegge la presenza dei core. Sono due condizioni gia' scritte
-# anche nell'unita' systemd; qui si ripetono perche' prima o poi qualcuno
-# lancera' questo script a mano, ed e' proprio allora che i guasti fanno male.
+# --- The two guards decided on 16/08/2026 -----------------------------------
+# The unlock works by writing the mask and then REBOOTING: that is how the board
+# re-reads which cores are present. Both conditions are already in the systemd unit;
+# they are repeated here because sooner or later someone will run this script by
+# hand, and that is exactly when faults hurt.
 #
-# 1. MAI da live. Nella live il riavvio arrivava pochi secondi dopo
-#    l'accensione e, se capitava durante l'installazione, la faceva morire a
-#    meta'. Segnalato da un utente sulla 26.06.3: "l'installer crasha e la
-#    board si riavvia una volta al primo avvio" - due sintomi, un fatto solo.
+# 1. NEVER from a live system. In the live the reboot came a few seconds after
+#    power-on and, if it happened during the installation, killed it halfway.
+#    Reported by a user on 26.06.3: "the installer crashes and the board reboots
+#    once at first boot" - two symptoms, one cause.
 try:
     with open("/proc/cmdline") as f:
         cmdline = f.read().split()
@@ -46,17 +46,17 @@ try:
 except OSError:
     pass
 
-# 2. Solo se l'utente l'ha chiesto. Una accensione a freddo azzera la maschera,
-#    quindi la macchina si riavvia una volta a OGNI avvio da spenta: e' un
-#    prezzo che ha senso pagare, ma dev'essere una scelta, non una sorpresa.
-#    Il segnaposto lo crea SkillFishOS Tuner. Con --adesso si salta il
-#    controllo, ed e' proprio quello che fa il Tuner quando l'utente accende
-#    l'interruttore e non vuole aspettare il prossimo avvio.
+# 2. Only if the user asked for it. A cold start clears the mask, so the machine
+#    reboots once at EVERY start from off: a price that is worth paying, but it
+#    must be a choice, not a surprise.
+#    The marker file is created by SkillFishOS Tuner. With --adesso the check is
+#    skipped, which is exactly what the Tuner does when the user flips the switch
+#    and does not want to wait for the next boot.
 SEGNAPOSTO = "/etc/skillfish/core-unlock.abilitato"
-# ⚠️ --maschera deve passare di qui: e' di sola lettura e serve al postinst
-#    del pacchetto proprio sulle macchine che il segnaposto NON ce l'hanno,
-#    per capire se stavano gia' usando gli 8 core e non spegnerglieli sotto
-#    il naso. Prima non era escluso, quindi la migrazione non scattava mai.
+# ⚠️ --maschera must get past here: it is read-only and the package postinst needs
+#    it precisely on the machines that do NOT have the marker, to find out whether
+#    they were already using the 8 cores and not turn them off under their nose.
+#    It used not to be excluded, so the migration never triggered.
 if ("--adesso" not in sys.argv and "--maschera" not in sys.argv
         and not os.path.exists(SEGNAPOSTO)):
     sys.stderr.write("skillfish-core-unlock: unlock not turned on "
@@ -152,9 +152,9 @@ def may_reboot(path=COUNTER, most=MAX_REBOOTS):
 
 mask = rd(MASK_REG) & 0xFF
 
-# Sola lettura, nessun effetto: serve al postinst del pacchetto per capire se
-# lo sblocco era gia' in uso su questa macchina. Sta qui e non piu' in alto
-# perche' rd() ha bisogno del descrittore aperto poco sopra.
+# Read only, no effect: the package postinst uses it to find out whether the
+# unlock was already in use on this machine. It is here and not higher up because
+# rd() needs the descriptor opened just above.
 if "--maschera" in sys.argv:
     print("0x%02x" % mask)
     sys.exit(0)
@@ -185,12 +185,11 @@ if st != 0x01 or (rd(MASK_REG) & 0xFF) != 0xFF:
 
 os.close(fd)
 sys.stderr.write("skillfish-core-unlock: mask set to 0xFF, warm-rebooting for 8c/16t\n")
-# --no-block: senza, systemctl resta in attesa che systemd esegua il
-# riavvio, ma il riavvio non puo' partire finche' questo servizio non
-# finisce — e questo servizio sta aspettando systemctl. Il risultato
-# misurato erano 85-90 secondi di stallo a ogni avvio, con la riga
-# "Call to Reboot failed: Transport endpoint is not connected" nel log,
-# e un riavvio sporco che non conservava la maschera: due giri invece
-# di uno. Cosi' il comando torna subito, il servizio chiude, l'avvio
-# prosegue e systemd riavvia appena puo'.
+# --no-block: without it, systemctl waits for systemd to carry out the reboot,
+# but the reboot cannot start until this service finishes — and this service is
+# waiting for systemctl. The measured result was 85-90 seconds of stall at every
+# boot, with the line "Call to Reboot failed: Transport endpoint is not connected"
+# in the log, and a dirty reboot that did not keep the mask: two rounds instead of
+# one. This way the command returns at once, the service ends, boot carries on and
+# systemd reboots as soon as it can.
 os.system("systemctl --no-block reboot")

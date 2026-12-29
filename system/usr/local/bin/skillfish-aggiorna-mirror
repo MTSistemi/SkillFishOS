@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-u"""Tiene aggiornato l'elenco dei mirror, cosi' i nuovi arrivano da soli.
+u"""Keeps the mirror list up to date, so new mirrors arrive by themselves.
 
-PERCHE'. L'elenco locale (/etc/apt/mirrors/skillfishos.list) risolve il caso
-«un mirror e' caduto». Non risolve «ne abbiamo aggiunto uno»: quello resterebbe
-sconosciuto finche' l'utente non aggiorna il pacchetto del keyring — e se il
-mirror che conosce e' proprio quello caduto, non aggiorna neanche quello.
-Qui l'elenco si rinfresca da solo, provando i mirror che gia' conosce.
+WHY. The local list (/etc/apt/mirrors/skillfishos.list) covers the case «a mirror
+went down». It does not cover «we added one»: that one would stay unknown until the
+user updates the keyring package — and if the only mirror the machine knows is the
+one that went down, that does not get updated either.
+Here the list refreshes itself, trying the mirrors it already knows.
 
-⚠️ L'ELENCO ARRIVA FIRMATO, E LA FIRMA SI VERIFICA. Non perche' qualcuno possa
-infilarci pacchetti — quelli restano firmati e Signed-By li protegge — ma
-perche' chi decide l'elenco decide DA DOVE scarichi: potrebbe servire versioni
-vecchie in eterno o guardarsi le richieste di chi aggiorna. Si verifica con la
-stessa chiave dell'archivio, che su ogni macchina c'e' gia'.
+⚠️ THE LIST COMES SIGNED, AND THE SIGNATURE IS VERIFIED. Not because someone could
+slip packages into it — those stay signed and Signed-By protects them — but because
+whoever decides the list decides WHERE you download FROM: they could serve old
+versions forever or watch the requests of whoever updates. It is verified with the
+same key as the archive, which every machine already has.
 
-⚠️ NON SI SCRIVE MAI UN ELENCO VUOTO O SENZA MIRROR VALIDI. Un file rotto qui
-lascia la macchina senza nessuna sorgente: il guasto peggiore possibile, perche'
-toglie anche lo strumento con cui rimediare. Si scrive solo dopo aver
-verificato firma e contenuto, e si scrive di fianco e si sposta.
+⚠️ AN EMPTY LIST, OR ONE WITHOUT VALID MIRRORS, IS NEVER WRITTEN. A broken file here
+leaves the machine without any source: the worst possible fault, because it also
+takes away the tool to fix it. We write only after checking signature and content,
+and we write to a side file and then move it.
 """
 from __future__ import unicode_literals, print_function
 
@@ -36,7 +36,7 @@ TEMPO = 25
 
 
 def leggi_locale():
-    u"""I mirror che conosciamo adesso: servono per andare a cercare l'elenco."""
+    u"""The mirrors we know now: needed to go and fetch the list."""
     fuori = []
     try:
         with io.open(ELENCO, encoding="utf-8") as f:
@@ -50,10 +50,10 @@ def leggi_locale():
 
 
 def valida(testo):
-    u"""Da un elenco firmato tira fuori le URL, o niente se non e' credibile.
+    u"""Extracts the URLs from a signed list, or nothing if it is not credible.
 
-    Si accettano solo https: un mirror in http si potrebbe leggere per strada,
-    e non c'e' nessun motivo per averne uno oggi.
+    Only https is accepted: an http mirror could be read on the way,
+    and there is no reason to have one today.
     """
     url = []
     for riga in testo.split("\n"):
@@ -94,7 +94,7 @@ def testo_firmato(firmato):
 
 
 def scarica_e_verifica(base):
-    u"""Prende l'elenco firmato da un mirror e ne verifica la firma."""
+    u"""Fetches the signed list from a mirror and verifies its signature."""
     try:
         with urllib.request.urlopen(base + NOME_REMOTO, timeout=TEMPO) as f:
             firmato = f.read()
@@ -107,17 +107,17 @@ def scarica_e_verifica(base):
     with tempfile.NamedTemporaryFile(delete=False) as t:
         t.write(firmato)
         percorso = t.name
-    casa = None          # la casa usa e getta di gpg, creata piu' sotto
+    casa = None          # gpg's throwaway home, created further down
     try:
-        # ⚠️ NON si da' per scontato gpgv: con apt 3 il verificatore di sistema
-        # e' sqv e gpgv puo' mancare del tutto (sul Fujitsu manca). `gnupg` c'e'
-        # di sicuro, perche' il pacchetto del keyring lo pretende, e
-        # `gpg --verify` legge le firme in chiaro come gpgv.
-        # ⚠️ gpg vuole una casa dove lavorare, e sotto systemd non ce l'ha:
-        # l'unita' ha ProtectHome=yes, quindi /root/.gnupg e' irraggiungibile e
-        # la verifica falliva con «firma non valida» — cioe' mentendo sul
-        # motivo. A mano funzionava, e questo e' il tipo di guasto che si vede
-        # solo facendo partire il servizio per davvero.
+        # ⚠️ Do NOT take gpgv for granted: with apt 3 the system verifier is sqv
+        # and gpgv may be missing altogether (it is on the Fujitsu). `gnupg` is
+        # certainly there, because the keyring package requires it, and
+        # `gpg --verify` reads clearsigned files just like gpgv.
+        # ⚠️ gpg wants a home to work in, and under systemd it has none:
+        # the unit has ProtectHome=yes, so /root/.gnupg is unreachable and the
+        # verification failed with «invalid signature» — that is, lying about
+        # the reason. By hand it worked, and this is the kind of fault you only
+        # see by actually starting the service.
         casa = tempfile.mkdtemp(prefix="skillfish-gpg-")
         os.chmod(casa, 0o700)
         comandi = [["gpgv", "--keyring", CHIAVE, percorso],
@@ -129,17 +129,17 @@ def scarica_e_verifica(base):
                 p = subprocess.run(c, capture_output=True, text=True)
                 break
             except OSError:
-                continue          # quel programma non c'e': si prova il prossimo
+                continue          # that program is not there: try the next one
         if p is None:
-            # Fallire CHIUSO: senza poter verificare, un elenco scaricato non
-            # vale piu' di uno inventato, quindi si tiene quello che si ha.
+            # Fail CLOSED: without a way to verify, a downloaded list is worth no
+            # more than a made-up one, so we keep what we have.
             sys.stderr.write("nothing to check signatures with (gpgv or gpg):"
                              " not updated\n")
             return None
         if p.returncode != 0:
             sys.stderr.write("%s: bad signature, thrown away\n%s\n" % (base, p.stderr[-300:]))
             return None
-        # il testo dentro la firma in chiaro
+        # the text inside the clearsigned file
         dentro = testo_firmato(firmato)
         if dentro is None:
             sys.stderr.write("%s: not a clear signature\n" % base)
@@ -147,20 +147,20 @@ def scarica_e_verifica(base):
         return valida(dentro)
     finally:
         os.unlink(percorso)
-        # la casa di gpg era usa e getta: si butta, con dentro quel che c'e'
+        # the gpg home was throwaway: delete it, with whatever is in it
         if casa:
             import shutil
             shutil.rmtree(casa, ignore_errors=True)
 
 
 def testata_attuale():
-    u"""Le righe di commento in cima al file, che spiegano a cosa serve.
+    u"""The comment lines at the top of the file, which explain what it is for.
 
-    ⚠️ SI TENGONO SOLO LE RIGHE CHE COMINCIANO CON «#». Prima tagliavo il file
-    al primo «\\nhttps://» e tenevo tutto quello che c'era prima: su un file
-    senza commenti quel taglio non trovava niente e si portava dentro la prima
-    URL come se fosse testata, che poi veniva riscritta sotto. Risultato,
-    provato: un elenco di due mirror diventava di tre, con un doppione.
+    ⚠️ ONLY THE LINES STARTING WITH «#» ARE KEPT. Before, I cut the file at the
+    first «\\nhttps://» and kept everything before it: on a file without comments
+    that cut found nothing and carried the first URL along as if it were the
+    header, which was then written again below. Result, tested: a list of two
+    mirrors became one of three, with a duplicate.
     """
     righe = []
     try:
@@ -180,8 +180,8 @@ def scrivi(url):
     cartella = os.path.dirname(ELENCO)
     if not os.path.isdir(cartella):
         os.makedirs(cartella)
-    # di fianco e poi si sposta: se manca la corrente a meta' scrittura, la
-    # macchina resta con l'elenco di prima invece che con mezzo file
+    # write to a side file, then move: if power fails halfway through the write,
+    # the machine keeps the previous list instead of half a file
     tmp = ELENCO + ".nuovo"
     with io.open(tmp, "w", encoding="utf-8", newline="\n") as f:
         f.write(nuovo)
@@ -198,8 +198,8 @@ def main():
         url = scarica_e_verifica(base)
         if not url:
             continue
-        # ⚠️ Non si scrive un elenco che non contiene nessun mirror: meglio
-        # tenersi quello di prima che restare senza sorgenti.
+        # ⚠️ A list with no mirror in it is not written: better to keep the
+        # previous one than to be left without sources.
         if len(url) < 1:
             sys.stderr.write("%s: empty list, not used\n" % base)
             continue
@@ -212,7 +212,7 @@ def main():
             print("   " + u)
         return 0
     sys.stderr.write("no mirror gave a valid list: keeping the present one\n")
-    return 0          # non e' un errore da far fallire il timer: si riprova
+    return 0          # not an error that should fail the timer: retry
 
 
 if __name__ == "__main__":

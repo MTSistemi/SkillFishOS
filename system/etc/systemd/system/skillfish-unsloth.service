@@ -10,7 +10,7 @@ EnvironmentFile=-/etc/default/skillfish-unsloth
 ExecStart=/usr/local/bin/skillfish-unsloth
 Restart=on-failure
 RestartSec=10
-# l'inferenza non deve mai far morire di fame il desktop
+# inference must never starve the desktop
 Nice=5
 
 [Install]

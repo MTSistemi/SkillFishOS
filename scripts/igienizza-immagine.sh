@@ -1,43 +1,44 @@
 #!/bin/bash
-# Toglie dalla scheda, per la sola durata della produzione dell'immagine, tutto
-# cio' che appartiene a QUESTA macchina e non al prodotto. Poi lo rimette.
+# Removes from the board, only while the image is being produced, everything
+# that belongs to THIS machine and not to the product. Then puts it back.
 #
-#   igienizza-immagine.sh applica      prima di `eggs produce`
-#   igienizza-immagine.sh ripristina   dopo, sempre, anche se il produce fallisce
-#   igienizza-immagine.sh controlla    dice cosa troverebbe, senza toccare niente
+#   igienizza-immagine.sh applica      before `eggs produce`
+#   igienizza-immagine.sh ripristina   after, always, even if produce fails
+#   igienizza-immagine.sh controlla    says what it would find, touching nothing
 #
-# PERCHE' ESISTE, e non e' un dettaglio di pulizia.
-# Il 16/08/2026, aprendo le immagini gia' costruite, abbiamo trovato dentro:
+# WHY IT EXISTS, and it is no cleanup detail.
+# On 16/08/2026, opening the images already built, we found inside:
 #
-#   /var/lib/zerotier-one/identity.secret   la chiave privata della rete
-#                                           privata di Mattia, con il servizio
-#                                           abilitato: chi installava diventava
-#                                           un SUO nodo
-#   /etc/skillfish/dashboard.json           la sua chiave API Unsloth vera, e il
-#                                           pannello in ascolto su 0.0.0.0 come root
-#   /var/lib/dkms/mok.key                   la chiave privata con cui si firmano
-#                                           i moduli per Secure Boot, uguale per tutti
-#   ~/.config/autostart/x11vnc.desktop      avvia x11vnc SENZA PASSWORD su tutte
-#                                           le interfacce al login. Sulla scheda
-#                                           di sviluppo serve e resta; dentro
-#                                           l'immagine sarebbe il desktop di
-#                                           chiunque installi, aperto a chiunque
-#                                           passi. Il VNC che l'utente deve avere
-#                                           e' quello del Remote Manager: 5901,
-#                                           solo localhost, con password.
-#   /var/lib/bluetooth/                     le chiavi di accoppiamento e i MAC dei
-#                                           suoi dispositivi personali
-#   /etc/shadow                             l'hash della password di root della
-#                                           scheda di sviluppo
+#   /var/lib/zerotier-one/identity.secret   the private key of Mattia's private
+#                                           network, with the service enabled:
+#                                           whoever installed became one of
+#                                           HIS nodes
+#   /etc/skillfish/dashboard.json           his real Unsloth API key, and the
+#                                           panel listening on 0.0.0.0 as root
+#   /var/lib/dkms/mok.key                   the private key that signs modules
+#                                           for Secure Boot, the same for all
+#   ~/.config/autostart/x11vnc.desktop      starts x11vnc WITHOUT A PASSWORD on
+#                                           all interfaces at login. Needed on
+#                                           the development board and stays
+#                                           there; inside the image it would be
+#                                           the desktop of everyone installing,
+#                                           open to anyone passing by. The VNC
+#                                           the user should have is the Remote
+#                                           Manager's: 5901, localhost only,
+#                                           with a password.
+#   /var/lib/bluetooth/                     pairing keys and MACs of his
+#                                           personal devices
+#   /etc/shadow                             the hash of the root password of
+#                                           the development board
 #
-# Gli stessi file sono anche nella 26.06.3 gia' pubblicata. Non e' una svista
-# recente: e' che nessuno aveva mai guardato. Il meccanismo che gia' proteggeva
-# la chiave TLS della dashboard era giusto, era solo troppo corto.
+# The same files are also in the already published 26.06.3. Not a recent slip:
+# nobody had ever looked. The mechanism that already protected the dashboard TLS
+# key was right, just too short.
 #
-# ⚠️ SI SPOSTA, NON SI CANCELLA. Questa e' la macchina di lavoro di Mattia:
-# la sua identita' ZeroTier, i suoi accoppiamenti Bluetooth e la sua password
-# devono tornare al loro posto appena finito. Il deposito e' fuori dall'immagine
-# (/root e' escluso dallo squashfs) e il ripristino sta in una trap.
+# ⚠️ MOVE, DO NOT DELETE. This is Mattia's work machine: his ZeroTier identity,
+# his Bluetooth pairings and his password must be back in place as soon as we
+# are done. The stash is outside the image (/root is excluded from the squashfs)
+# and the restore sits in a trap.
 set -u
 export LC_ALL=C
 
@@ -45,10 +46,10 @@ AZIONE="${1:-controlla}"
 DEP=/root/.igiene-immagine
 REG="$DEP/registro.txt"
 
-# --- 1. roba che identifica QUESTA macchina --------------------------------
-# Tutto qui dentro si rigenera da solo sulla macchina dell'utente al primo
-# avvio: ZeroTier rifa' l'identita', dkms rifa' la coppia di firma, systemd
-# rifa' il seed, NetworkManager rifa' la sua chiave.
+# --- 1. things that identify THIS machine --------------------------------------
+# Everything here regenerates by itself on the user's machine at first boot:
+# ZeroTier makes a new identity, dkms a new signing pair, systemd a new seed,
+# NetworkManager a new key.
 IDENTITA_MACCHINA="
 /var/lib/zerotier-one/identity.secret
 /var/lib/zerotier-one/identity.public
@@ -76,16 +77,16 @@ IDENTITA_MACCHINA="
 /home/skillfish/.config/autostart/x11vnc.desktop
 "
 
-# --- 1bis. come si entra in QUESTA macchina --------------------------------
-# ⚠️ Serve da quando la Generic si produce dalla macchina di sviluppo e non piu'
-# clonando la BC-250. Quella macchina ha un utente con la password, l'accesso
-# automatico e le chiavi con cui ci entriamo da remoto: se finiscono
-# nell'immagine, ogni installazione nasce con la stessa porta aperta. E' lo
-# stesso errore della 26.06.3, su file diversi.
+# --- 1bis. how one gets into THIS machine --------------------------------------
+# ⚠️ Needed since Generic is produced from the development machine and no longer
+# by cloning the BC-250. That machine has a user with a password, automatic
+# login and the keys we use to get in remotely: if they end up in the image,
+# every installation starts with the same door open. It is the same mistake as
+# 26.06.3, on different files.
 #
-# Le chiavi di HOST le toglie gia' eggs quando produce, e skillfish-sshd-keygen
-# le rigenera al primo avvio: qui si aggiungono lo stesso, perche' un
-# comportamento che dipende da un'altra squadra non e' una garanzia.
+# eggs already removes the HOST keys when producing, and skillfish-sshd-keygen
+# regenerates them at first boot: they are added here anyway, because a
+# behaviour that depends on another team is not a guarantee.
 ACCESSO_DI_SVILUPPO="
 /etc/ssh/ssh_host_rsa_key
 /etc/ssh/ssh_host_rsa_key.pub
@@ -99,27 +100,26 @@ ACCESSO_DI_SVILUPPO="
 /root/.bash_history
 /root/.python_history
 /root/.lesshst
-# I core dump sono IMMAGINI DI MEMORIA dei processi caduti: dentro ci puo'
-# essere qualunque cosa avessero in RAM, password digitate comprese. Sulla
-# scheda erano 62 MB accumulati fra prove e sviluppo, e nessuno li toglieva.
+# Core dumps are MEMORY IMAGES of crashed processes: they may contain whatever
+# those had in RAM, typed passwords included. On the board there were 62 MB
+# piled up from tests and development, and nothing removed them.
 /etc/sddm.conf.d/90-autologin-dev.conf
 /var/lib/systemd/coredump
 /etc/ssh/sshd_config.d/90-skillfish-dev-root.conf
 "
 
-# Le stesse cose dentro le cartelle personali, qualunque sia il nome dell'utente:
-# sulla BC-250 era "skillfish", sulla macchina di sviluppo e' "skillfishdev", e
-# domani potrebbe essere un altro. Si scoprono a runtime invece di elencarle.
-# --- le cartelle personali dentro le impostazioni flatpak -------------------
-# ⚠️ NON si sposta il file intero. In /var/lib/flatpak/overrides/ ci finiscono
-# due cose diverse: le cartelle che Mattia ha condiviso con un'applicazione
-# (/mnt/nas: roba sua, non va distribuita) e i rimedi che ci mettiamo NOI
-# perche' certi flatpak partano - per esempio QT_XCB_GL_INTEGRATION=none, senza
-# il quale ProtonUp-Qt aborta all'avvio sulla BC-250. Portando via il file si
-# porterebbe via anche la correzione, e l'utente si ritroverebbe l'applicazione
-# che non parte.
+# The same things inside the home folders, whatever the user name: on the BC-250
+# it was "skillfish", on the development machine it is "skillfishdev", and
+# tomorrow it could be another. They are discovered at runtime, not listed.
+# --- home folders inside the flatpak settings ----------------------------------
+# ⚠️ Do NOT move the whole file. /var/lib/flatpak/overrides/ holds two different
+# things: the folders Mattia shared with an application (/mnt/nas: his stuff,
+# not to be distributed) and the workarounds WE add so that certain flatpaks
+# start - for instance QT_XCB_GL_INTEGRATION=none, without which ProtonUp-Qt
+# aborts at startup on the BC-250. Taking the file away would take the fix away
+# too, and the user would get an application that does not start.
 #
-# Si toglie quindi SOLO la riga filesystems=, lasciando intatto [Environment].
+# So ONLY the filesystems= line is removed, leaving [Environment] intact.
 igiene_flatpak() {
     local f
     for f in /var/lib/flatpak/overrides/* /home/*/.local/share/flatpak/overrides/*; do
@@ -140,9 +140,9 @@ casa_da_ripulire() {
     done
 }
 
-# --- 1ter. il banco di lavoro della macchina di sviluppo -------------------
-# Il clone del repository con dentro l'albero di compilazione: centinaia di MB
-# che all'utente non servono, e con dentro i nostri file di lavoro.
+# --- 1ter. the development machine's workbench ---------------------------------
+# The repository clone with the build tree inside: hundreds of MB the user does
+# not need, with our working files in it.
 BANCO_DI_SVILUPPO="
 /root/sfx-src
 /root/k72
@@ -150,9 +150,9 @@ BANCO_DI_SVILUPPO="
 /root/dist-debs
 "
 
-# --- 2. stato della scheda che nell'immagine e' sbagliato o morto -----------
-# grub-btrfs.cfg elenca gli snapshot di QUESTA scheda, con il suo UUID: sul
-# disco dell'utente sono undici voci di menu che non portano da nessuna parte.
+# --- 2. board state that is wrong or dead in the image -------------------------
+# grub-btrfs.cfg lists the snapshots of THIS board, with its UUID: on the user's
+# disk those are eleven menu entries leading nowhere.
 STATO_SCHEDA="
 /boot/grub/grub-btrfs.cfg
 /boot/grub/grubenv
@@ -161,8 +161,8 @@ STATO_SCHEDA="
 /var/crash
 "
 
-# --- 3. banco di lavoro, non prodotto ---------------------------------------
-# umr da solo pesa 215 MB e ha dentro il suo albero git.
+# --- 3. workbench, not product -------------------------------------------------
+# umr alone weighs 215 MB and has its git tree inside.
 BANCO_DI_LAVORO="
 /opt/umr
 /opt/bench
@@ -173,17 +173,17 @@ BANCO_DI_LAVORO="
 /usr/local/bin/opencode
 "
 
-# --- 3bis. servizi che sulla scheda hanno senso e nell'immagine no ---------
-# Si spostano i COLLEGAMENTI di abilitazione, non le unit: sulla macchina di
-# Mattia i servizi restano come li aveva, nell'immagine partono spenti.
-#   waydroid-container   e' abilitato ma Waydroid non e' inizializzato: al primo
-#                        avvio dell'utente finisce dritto in failed
-#   snapper-timeline     il progetto dice a voce alta che la linea temporale e'
-#                        spenta apposta, e poi la spediva accesa
-#   lxc / lxcfs          infrastruttura di sviluppo: sta sul container .103,
-#                        non ha niente da fare sulla macchina di chi installa
-#   kscreenlockerrc      in /etc/skel toglie il blocco schermo a OGNI nuovo
-#                        utente del sistema installato, non solo alla live
+# --- 3bis. services that make sense on the board and not in the image ----------
+# The enablement LINKS are moved, not the units: on Mattia's machine the
+# services stay as he had them, in the image they start disabled.
+#   waydroid-container   enabled but Waydroid is not initialised: at the user's
+#                        first boot it goes straight to failed
+#   snapper-timeline     the project says out loud that the timeline is off on
+#                        purpose, and then shipped it on
+#   lxc / lxcfs          development infrastructure: it is for container .103,
+#                        nothing to do on the installer's machine
+#   kscreenlockerrc      in /etc/skel it removes screen locking for EVERY new
+#                        user of the installed system, not just the live one
 SERVIZI_DA_NON_SPEDIRE="
 /etc/systemd/system/multi-user.target.wants/waydroid-container.service
 /etc/systemd/system/timers.target.wants/snapper-timeline.timer
@@ -193,8 +193,8 @@ SERVIZI_DA_NON_SPEDIRE="
 /etc/skel/.config/kscreenlockerrc
 "
 
-# --- 4. file che nell'immagine vanno SOSTITUITI, non tolti ------------------
-# (l'originale torna al suo posto col ripristino)
+# --- 4. files to REPLACE in the image, not remove ------------------------------
+# (the original returns to its place on restore)
 
 deposita() { # <percorso assoluto>
     [ -e "$1" ] || [ -L "$1" ] || return 0
@@ -223,18 +223,17 @@ rimetti_tutto() {
 case "$AZIONE" in
 
 applica)
-    # ⚠️ PRIMA DI TUTTO: una copia di QUESTO script nel deposito.
+    # ⚠️ FIRST OF ALL: a copy of THIS script in the stash.
     #
-    # COSA E' SUCCESSO IL 19/08/2026. /root/sfx-src e' in BANCO_DI_SVILUPPO,
-    # quindi applicando l'igiene lo script sposta via la cartella che contiene
-    # lo script stesso. build-iso.sh poi chiama `igienizza-immagine.sh ripristina`
-    # dal percorso di prima e trova:
+    # WHAT HAPPENED ON 19/08/2026. /root/sfx-src is in BANCO_DI_SVILUPPO, so
+    # applying the sanitising moves away the folder that holds the script
+    # itself. build-iso.sh then calls `igienizza-immagine.sh ripristina` from
+    # the old path and finds:
     #     bash: /root/sfx-src/scripts/igienizza-immagine.sh: No such file
-    # Il ripristino non parte, e la scheda resta igienizzata: senza identita'
-    # ZeroTier, con root bloccato, col profilo di overclock di sicurezza al posto
-    # di quello dell'utente e senza le cartelle condivise dei flatpak.
-    # Il deposito NON viene spostato da nessuno, quindi la copia li' dentro
-    # sopravvive sempre a se' stessa.
+    # The restore does not run, and the board stays sanitised: no ZeroTier
+    # identity, root locked, the safe overclock profile in place of the user's
+    # one and no flatpak shared folders.
+    # Nothing moves the stash, so the copy in there always survives itself.
     rm -rf "$DEP"; mkdir -p "$DEP"; : > "$REG"
     cp -f "$0" "$DEP/igienizza-immagine.sh" 2>/dev/null && chmod +x "$DEP/igienizza-immagine.sh"
     tolti=0; peso=0
@@ -246,7 +245,7 @@ applica)
     done
     echo "igiene: messi da parte $tolti fra file e cartelle ($((peso / 1024)) MB)"
 
-    # --- i file di scarto: spostati anche loro, cosi' non si perde niente ---
+    # --- throwaway files: moved too, so nothing is lost ---
     scarti=0
     while IFS= read -r f; do
         [ -n "$f" ] || continue
@@ -258,7 +257,7 @@ applica)
                      -o -name '*~' \) 2>/dev/null)
     echo "igiene: messi da parte $scarti file di scarto"
 
-    # --- __pycache__ sotto /usr/local: si rigenera, si cancella e basta -----
+    # --- __pycache__ under /usr/local: it regenerates, just delete it -------
     py=$(find /usr/local -type d -name '__pycache__' 2>/dev/null | wc -l)
     find /usr/local -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null
     echo "igiene: cancellate $py cartelle __pycache__ (si rigenerano)"
@@ -266,89 +265,89 @@ applica)
     # --- flatpak: via le cartelle personali, restano i nostri rimedi -------
     igiene_flatpak
 
-    # --- root: nell'immagine la password non deve esserci -------------------
-    # Sulla scheda l'hash resta (viene rimesso dal ripristino). Nell'immagine
-    # root risulta bloccato, come in ogni live Debian: si usa sudo, e chi
-    # installa la password la sceglie in Calamares.
+    # --- root: the image must not carry the password ------------------------
+    # On the board the hash stays (the restore puts it back). In the image root
+    # is locked, as in every Debian live: use sudo, and whoever installs picks
+    # the password in Calamares.
     if grep -q '^root:[^!*]' /etc/shadow; then
         cp -a /etc/shadow "$DEP/shadow.originale"
         sed -i 's|^root:[^:]*:|root:!:|' /etc/shadow
         echo "igiene: root bloccato nell'immagine (l'hash della scheda e' al sicuro nel deposito)"
     fi
 
-    # --- la voce di avvio predefinita non puo' contenere l'UUID di questo disco
-    # Con l'id assoluto della scheda, sul disco dell'utente GRUB non trova la
-    # voce e ripiega sulla numero 0 - che per l'ordinamento di 10_linux e' il
-    # kernel -generic anche nell'edizione BC250.
+    # --- the default boot entry must not contain this disk's UUID
+    # With the board's absolute id, GRUB does not find the entry on the user's
+    # disk and falls back to number 0 - which, by the ordering of 10_linux, is
+    # the -generic kernel even in the BC250 edition.
     if grep -q '^GRUB_DEFAULT="gnulinux' /etc/default/grub; then
         cp -a /etc/default/grub "$DEP/grub.originale"
         sed -i 's|^GRUB_DEFAULT=.*|GRUB_DEFAULT=0|' /etc/default/grub
         echo "igiene: GRUB_DEFAULT=0 (l'id con l'UUID della scheda e' nel deposito)"
     fi
 
-    # --- deb-src: indici dei sorgenti di sid che nessun utente usa ----------
+    # --- deb-src: sid source indexes that no user needs ---------------------
     if grep -q '^Types: deb deb-src' /etc/apt/sources.list.d/debian.sources 2>/dev/null; then
         cp -a /etc/apt/sources.list.d/debian.sources "$DEP/debian.sources.originale"
         sed -i 's/^Types: deb deb-src/Types: deb/' /etc/apt/sources.list.d/debian.sources
         echo "igiene: deb-src spento nell'immagine"
     fi
 
-    # --- la configurazione della dashboard va spedita neutra ----------------
+    # --- the dashboard configuration has to ship neutral --------------------
     if [ -f /etc/skillfish/dashboard.json ]; then
         cp -a /etc/skillfish/dashboard.json "$DEP/dashboard.json.originale"
         python3 - <<'PY'
 import json
 p = "/etc/skillfish/dashboard.json"
 d = json.load(open(p))
-# la chiave API e' di Mattia, l'ascolto su 0.0.0.0 come root non e' un
-# predefinito difendibile, e l'utente e' quello della scheda di sviluppo.
-# ⚠️ si SVUOTA, non si toglie: build-iso.sh controlla che il campo ci sia
-# e sia vuoto. Con il pop il campo spariva, il controllo non lo trovava e
-# la build falliva sempre dicendo che la chiave c'era ancora.
+# the API key is Mattia's, listening on 0.0.0.0 as root is not a defensible
+# default, and the user is the development board's one.
+# ⚠️ it is EMPTIED, not removed: build-iso.sh checks that the field exists and
+# is empty. With pop the field disappeared, the check did not find it and the
+# build always failed saying the key was still there.
 d["unsloth_api_key"] = ""
-# ⚠️ NIENTE bind=127.0.0.1. Chiudeva il Remote Manager a chiunque, compreso chi
-# aveva appena installato, e non c'era modo di riaprirlo se non modificando
-# questo file via SSH. Adesso il servizio ascolta ovunque ma ACCETTA solo dalle
-# reti a cui la macchina e' attaccata (la LAN, e la ZeroTier se configurata),
-# quindi non si espone al mondo e l'utente lo raggiunge da casa.
+# ⚠️ NO bind=127.0.0.1. It shut the Remote Manager to everyone, including who
+# had just installed, and there was no way to reopen it short of editing this
+# file over SSH. Now the service listens everywhere but ACCEPTS only from the
+# networks the machine is attached to (the LAN, and ZeroTier if configured),
+# so it is not exposed to the world and the user can reach it from home.
 d.pop("user", None)
 json.dump(d, open(p, "w"), indent=2)
 PY
         echo "igiene: dashboard.json spedito senza chiave API; ascolta su tutte le
               interfacce ma accetta solo dalle reti locali"
-        # ⚠️ si SPOSTA, non si cancella: e' la chiave vera di questa scheda.
-        # `deposita` la mette nel deposito e la registra, e `ripristina` la
-        # rimette a fine build. Prima qui c'era un `rm` con "$RAD", una
-        # variabile che in questo script non esiste: con set -u l'igiene
-        # usciva a meta' e la build falliva sempre.
+        # ⚠️ MOVE it, do not delete it: it is this board's real key. `deposita`
+        # puts it in the stash and records it, and `ripristina` puts it back at
+        # the end of the build. There used to be an `rm` with "$RAD" here, a
+        # variable that does not exist in this script: with set -u the
+        # sanitising quit halfway and the build always failed.
         deposita /etc/skillfish/unsloth.key
     fi
 
-    # I due segnaposti del rilevatore di piantate sono STATO DI QUESTA SCHEDA,
-    # non contenuto da consegnare.
-    # ⚠️ Senza questo, ogni installazione nuova segnalava una piantata al
-    # PRIMO avvio: il rilevatore evita di accusare chi non e' mai stato armato,
-    # ma trovandosi `detector-armed` clonato dalla scheda credeva di esserlo
-    # stato. La guardia c'era; le mentivamo noi.
-    # ⚠️ deposita, non rm: qui il rilevatore deve continuare a funzionare, e
-    # `ripristina` li rimette a fine build.
+    # The two placeholders of the freeze detector are STATE OF THIS BOARD, not
+    # content to deliver.
+    # ⚠️ Without this, every new installation reported a freeze at FIRST boot:
+    # the detector avoids accusing those never armed, but finding
+    # `detector-armed` cloned from the board it believed it had been. The guard
+    # was there; we were lying to it.
+    # ⚠️ deposita, not rm: the detector must keep working here, and
+    # `ripristina` puts them back at the end of the build.
     deposita /var/lib/skillfish/detector-armed
     deposita /var/lib/skillfish/clean-shutdown
-    # Anche il segno del ritiro: dice "su questa macchina il registro dei
-    # freeze e gia stato ripulito", che di un sistema appena installato non
-    # e vero. Su un'installazione nuova non c'e niente da ritirare, quindi
-    # non fa danni, ma resta stato di questa scheda e non si consegna.
+    # The retirement mark too: it says "the freeze log has already been cleaned
+    # on this machine", which is not true of a freshly installed system. A new
+    # installation has nothing to retire, so it does no harm, but it is still
+    # state of this board and is not delivered.
     deposita /var/lib/skillfish/freeze-log-ritirato
 
-    # Le altre tre cose di questa scheda che viaggiavano nelle immagini.
-    # memcfg: le copie della CMOS DI QUESTO esemplare, salvate prima di ogni
-    #   scrittura. Su un altro computer non descrivono niente, e sono roba di
-    #   Mattia che non ha motivo di stare in un'immagine pubblica.
-    # thermal-guard: a che clock era arrivata la guardia su questa scheda.
-    #   Altrove e un numero senza storia; si ricrea da sola al primo giro.
-    # ventola-appresi.json: i valori misurati su QUESTA ventola. Consegnarli
-    #   vuol dire far partire l'app con le misure di un altro esemplare
-    #   invece che con le proprie.
+    # The other three things of this board that travelled in the images.
+    # memcfg: the copies of the CMOS OF THIS unit, saved before every write. On
+    #   another computer they describe nothing, and they are Mattia's stuff with
+    #   no reason to be in a public image.
+    # thermal-guard: what clock the guard had reached on this board. Elsewhere
+    #   it is a number with no history; it recreates itself on the first run.
+    # ventola-appresi.json: the values measured on THIS fan. Delivering them
+    #   means the app starts with another unit's measurements instead of its
+    #   own.
     deposita /var/lib/skillfish/memcfg
     deposita /var/lib/skillfish/thermal-guard
     deposita /var/lib/skillfish/ventola-appresi.json
@@ -356,11 +355,11 @@ PY
 
 ripristina)
     rimetti_tutto
-    # Le impostazioni flatpak non si spostano (dentro ci sono anche i NOSTRI
-    # rimedi, che devono restare): si toglie solo la riga delle cartelle
-    # condivise e se ne tiene una copia. Quella copia va rimessa, altrimenti
-    # Steam resta senza la cartella dei giochi e senza il NAS - successo il
-    # 19/08/2026, e nessuno se ne accorge finche' non prova ad avviare un gioco.
+    # The flatpak settings are not moved (they also hold OUR workarounds, which
+    # must stay): only the shared folders line is removed and a copy is kept.
+    # That copy has to be put back, otherwise Steam is left without the games
+    # folder and without the NAS - happened on 19/08/2026, and nobody notices
+    # until they try to start a game.
     rifl=0
     for b in "$DEP"/_*flatpak_overrides_*; do
         [ -f "$b" ] || continue

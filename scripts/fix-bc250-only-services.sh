@@ -1,17 +1,16 @@
 #!/bin/bash
-# Aggiunge la guardia hardware ai servizi specifici della BC-250.
+# Adds the hardware guard to the BC-250-specific services.
 #
-# Senza guardia, su un PC che non e' una BC-250 questi servizi partono, non
-# trovano l'hardware, muoiono e systemd li fa ripartire all'infinito. Misurato
-# in VM sulla 26.06.3-rc2: cyan-skillfish-governor era al riavvio numero 231.
-# Il desktop funziona lo stesso, quindi il difetto passa inosservato mentre
-# brucia CPU e riempie il journal - proprio sull'edizione Generic, che e'
-# quella pensata per i PC normali.
+# Without a guard, on a PC that is not a BC-250 these services start, do not find
+# the hardware, die and systemd restarts them forever. Measured in a VM on
+# 26.06.3-rc2: cyan-skillfish-governor was at restart number 231. The desktop
+# works all the same, so the defect goes unnoticed while it burns CPU and fills
+# the journal - right on the Generic edition, the one meant for normal PCs.
 #
-# ExecCondition diverso da zero fa SALTARE l'unita', non fallire: nessuno
-# stato failed, nessun riavvio. E' esattamente la semantica che serve.
+# A non-zero ExecCondition makes the unit be SKIPPED, not fail: no failed state,
+# no restart. Exactly the semantics needed.
 #
-# Idempotente: si puo' rieseguire senza duplicare nulla.
+# Idempotent: it can be run again without duplicating anything.
 set -u
 
 GUARD=/usr/local/bin/skillfish-is-bc250
@@ -54,7 +53,7 @@ for u in $UNITS; do
         continue
     fi
     [ -f "$f.skfbak" ] || cp "$f" "$f.skfbak"
-    # la riga va nella sezione [Service], subito prima di ExecStart
+    # the line goes in the [Service] section, just before ExecStart
     if grep -q '^ExecStart=' "$f"; then
         sed -i "0,/^ExecStart=/s##ExecCondition=$GUARD\nExecStart=#" "$f"
         printf "  %-38s guardia aggiunta\n" "$u"

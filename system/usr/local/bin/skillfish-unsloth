@@ -1,25 +1,25 @@
 #!/bin/bash
-# skillfish-unsloth — avvia il motore AI di SkillFishOS (Unsloth Studio, Vulkan).
+# skillfish-unsloth — starts the SkillFishOS AI engine (Unsloth Studio, Vulkan).
 #
-# ⚠️ PERCHE' NON PUNTA PIU' A /root, ed e' un difetto che nessuno vedeva.
-# Questo script aveva dentro, scritto a mano:
+# ⚠️ WHY IT NO LONGER POINTS TO /root, a defect nobody saw.
+# This script had, written by hand:
 #
 #     export HOME=/root
 #     exec /root/.unsloth/studio/unsloth_studio/bin/unsloth studio -p 8888 -H 0.0.0.0
 #
-# Ma /root NON entra nell'immagine: e' escluso dallo squashfs apposta, per non
-# spedire il banco di lavoro. Quindi su un'installazione fresca questo percorso
-# non esiste, e il motore AI non parte per NESSUN utente. Funzionava solo sulla
-# scheda di sviluppo, dove Unsloth era stato installato da root.
+# But /root does NOT go into the image: it is excluded from the squashfs on
+# purpose, so as not to ship the workbench. So on a fresh installation this path
+# does not exist, and the AI engine starts for NO user. It only worked on the
+# development board, where Unsloth had been installed as root.
 #
-# Adesso si cerca l'installazione dell'utente vero, in questo ordine:
-#   1. l'utente indicato in /etc/skillfish/dashboard.json
-#   2. il proprietario della sessione grafica attiva
-#   3. il primo utente con uid >= 1000 che abbia ~/.unsloth
+# Now the real user's installation is searched, in this order:
+#   1. the user given in /etc/skillfish/dashboard.json
+#   2. the owner of the active graphical session
+#   3. the first user with uid >= 1000 that has ~/.unsloth
 #
-# ⚠️ E ascolta su 127.0.0.1, non piu' su 0.0.0.0. Il pannello e il cruscotto ci
-# arrivano da localhost comunque: aprire il motore AI su tutta la rete era un
-# predefinito che nessuno aveva scelto davvero.
+# ⚠️ And it listens on 127.0.0.1, no longer on 0.0.0.0. The panel and the
+# dashboard reach it from localhost anyway: opening the AI engine to the whole
+# network was a default nobody had really chosen.
 set -u
 export LC_ALL=C
 
@@ -29,15 +29,15 @@ PORTA="${UNSLOTH_PORT:-8888}"
 ASCOLTO="${UNSLOTH_BIND:-127.0.0.1}"
 
 trova_utente() {
-    # 1. quello che dice la dashboard
+    # 1. what the dashboard says
     if [ -r /etc/skillfish/dashboard.json ]; then
         u=$(python3 -c 'import json;print(json.load(open("/etc/skillfish/dashboard.json")).get("user",""))' 2>/dev/null)
         [ -n "$u" ] && [ -d "$(getent passwd "$u" | cut -d: -f6)/.unsloth" ] && { echo "$u"; return; }
     fi
-    # 2. chi ha la sessione grafica accesa
+    # 2. whoever has the graphical session on
     u=$(loginctl list-sessions --no-legend 2>/dev/null | awk '$3!="root"{print $3; exit}')
     [ -n "$u" ] && [ -d "$(getent passwd "$u" | cut -d: -f6)/.unsloth" ] && { echo "$u"; return; }
-    # 3. il primo utente vero che ce l'ha
+    # 3. the first real user that has it
     while IFS=: read -r nome _ uid _ _ casa _; do
         [ "$uid" -ge 1000 ] 2>/dev/null && [ "$uid" -lt 65534 ] && [ -d "$casa/.unsloth" ] && { echo "$nome"; return; }
     done < /etc/passwd
@@ -48,8 +48,8 @@ if [ -z "$U" ]; then
     echo "skillfish-unsloth: no Unsloth installation found." >&2
     echo "Install it from the SkillFishOS AI panel, or with:" >&2
     echo "    bash /usr/local/share/skillfish/install-unsloth.sh" >&2
-    # non e' un errore: non c'e' niente da servire. Uscire con 1 farebbe
-    # ripartire l'unita' ogni 10 secondi per una macchina senza Unsloth.
+    # not an error: there is nothing to serve. Exiting with 1 would restart the
+    # unit every 10 seconds on a machine without Unsloth.
     exit 0
 fi
 
@@ -60,8 +60,8 @@ if [ ! -x "$BIN" ]; then
     exit 1
 fi
 
-# UNSLOTH_FORCE_VULKAN va messo PRIMA: decide quale pacchetto di llama.cpp viene
-# usato, ed e' l'unica strada accelerata sulla BC-250 (gfx1013 non ha ROCm).
+# UNSLOTH_FORCE_VULKAN must come FIRST: it decides which llama.cpp package is used,
+# and it is the only accelerated path on the BC-250 (gfx1013 has no ROCm).
 # ⚠️ The groups of the GPU are added by hand: a user of an older installation is
 # not in "render", and once AI mode has closed the desktop session nothing else
 # opens /dev/dri for them. The engine would run on the CPU without a word.

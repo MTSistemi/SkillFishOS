@@ -1,10 +1,10 @@
 [Unit]
 Description=SkillFishOS first-boot snapper + grub-btrfs setup (installed system only)
 Documentation=https://skillfishos.com
-# Niente ConditionPathExists sul marcatore: la ISO si porta dietro il marcatore
-# della macchina di build, quindi la condizione era sempre falsa e il servizio
-# non partiva su nessuna installazione. Adesso decide lo script, guardando se
-# /.snapshots e' davvero un sottovolume btrfs.
+# No ConditionPathExists on the marker: the ISO carries along the build
+# machine's marker, so the condition was always false and the service did not
+# start on any installation. Now the script decides, by checking whether
+# /.snapshots really is a btrfs subvolume.
 DefaultDependencies=no
 After=local-fs.target
 Before=display-manager.service multi-user.target

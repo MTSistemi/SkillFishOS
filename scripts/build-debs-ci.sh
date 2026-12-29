@@ -8,9 +8,9 @@ VER="${1:-0.0~ci$(date +%Y%m%d)}"
 OUT="${OUT:-/tmp/sfx-debs}"
 rm -rf "$OUT"; mkdir -p "$OUT/out"
 
-# Ogni put/opt/putdir annota la SORGENTE in .sources. Serve a generare il
-# changelog del pacchetto dai commit che toccano davvero i SUOI file, invece di
-# un testo generico uguale per tutti.
+# Every put/opt/putdir records the SOURCE in .sources. It is used to generate the
+# package changelog from the commits that really touch ITS files, instead of a
+# generic text that is the same for all.
 
 note_src() { mkdir -p "$OUT/$1"; echo "$2" >> "$OUT/$1/.sources"; }
 
@@ -31,17 +31,17 @@ putdir() { # putdir <pkg> <src-dir> <dest-rel-dir>: install a whole tree (0644)
   done < <(cd "$2" && find . -type f ! -name 'icon-theme.cache' -printf '%P\n')
   note_src "$1" "$2"
 }
-# CHANGELOG E COPYRIGHT, che prima non c'erano affatto.
+# CHANGELOG AND COPYRIGHT, which were not there at all before.
 #
-# I nostri .deb non avevano nemmeno la cartella /usr/share/doc/<pkg>/. Per la
-# Debian Policy changelog.Debian.gz e copyright sono OBBLIGATORI, non un
-# optional: senza, chi installa non ha modo di sapere cosa e' cambiato ne' con
-# quale licenza sta usando il software. Su un sistema che si scarica da mezzo
-# mondo e' una mancanza seria.
+# Our .debs did not even have the /usr/share/doc/<pkg>/ folder. For Debian
+# Policy, changelog.Debian.gz and copyright are MANDATORY, not optional: without
+# them whoever installs cannot know what changed or under which license they are
+# using the software. On a system downloaded from all over the world it is a
+# serious gap.
 #
-# Il changelog NON e' un testo di comodo: si genera dai commit git che toccano
-# i file di QUEL pacchetto (l'elenco lo ha accumulato note_src). Se un pacchetto
-# non e' cambiato, la sua voce lo dice invece di inventare una riga.
+# The changelog is NOT filler text: it is generated from the git commits that
+# touch the files of THAT package (the list was collected by note_src). If a
+# package has not changed, its entry says so instead of making up a line.
 docs() { # docs <pkg>
   local p="$1" d="$OUT/$1/usr/share/doc/$1"
   mkdir -p "$d"
@@ -88,11 +88,11 @@ COPY
 ctrl() { # ctrl <pkg> <depends> <desc-first-line> [<corpo>]
   mkdir -p "$OUT/$1/DEBIAN"
   docs "$1"
-  # ⚠️ IL CORPO DELLA DESCRIZIONE LO LEGGONO L'HUB E `apt show`.
-  # Fino al 22/08 qui c'era una riga sola, «built from git by CI»: chi apriva
-  # la scheda di un nostro pacchetto leggeva soltanto che era stato compilato.
-  # Nel control ogni riga del corpo va rientrata di uno spazio e le righe
-  # vuote diventano un punto: sed fa esattamente quello.
+  # ⚠️ THE BODY OF THE DESCRIPTION IS READ BY THE HUB AND BY `apt show`.
+  # Until 22/08 there was a single line here, «built from git by CI»: whoever
+  # opened the page of one of our packages only read that it had been compiled.
+  # In control every body line must be indented by one space and empty lines
+  # become a dot: sed does exactly that.
   { printf 'Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: SkillFishOS <info@skillfishos.com>\nDepends: %s\nSection: utils\nPriority: optional\nHomepage: https://skillfishos.com\nDescription: %s\n' \
       "$1" "$VER" "$2" "$3"
     if [ -n "${4:-}" ]; then
@@ -125,35 +125,35 @@ P=skillfish-tuner
 put $P 0755 apps/control-center/lanciatori/skillfish-tuner usr/local/bin/skillfish-tuner
 put $P 0755 apps/tuner/skillfish-tuner-helper     usr/local/bin/skillfish-tuner-helper
 put $P 0755 system/usr/local/bin/skillfish-cu     usr/local/bin/skillfish-cu
-# Configurazione della memoria: nostra, GPL-3.0. Prima il Tuner cercava uno
-# strumento di terzi in /opt che non e' ridistribuibile e che su una macchina
-# installata da apt non esisteva: la voce della VRAM era li' e non funzionava.
+# Memory configuration: ours, GPL-3.0. The Tuner used to look for a third-party
+# tool in /opt that is not redistributable and did not exist on a machine
+# installed from apt: the VRAM entry was there and did not work.
 put $P 0755 system/usr/local/bin/skillfish-memcfg usr/local/bin/skillfish-memcfg
-# I sensori della scheda madre. Sta nel pacchetto del HUD per lo stesso
-# motivo degli helper qui sotto: e' cio' che rende visibili le ventole su un
-# PC qualunque, dove i chip Super-I/O sono su bus ISA e nessun driver si
-# carica da solo. Prima non era in NESSUN pacchetto - stava solo nel git e
-# sulla scheda, copiato a mano - quindi su una macchina installata non
-# esisteva, e con lui sparivano contagiri, tensioni e i ripieghi del HUD.
+# The motherboard sensors. It is in the HUD package for the same reason as the
+# helpers below: it is what makes fans visible on any PC, where the Super-I/O
+# chips are on the ISA bus and no driver loads by itself. It used to be in NO
+# package (only in git and on the board, copied by hand), so on an installed
+# machine it did not exist, and with it went the tachometers, voltages and HUD
+# fallbacks.
 put $P 0755 system/usr/local/bin/skillfish-sensori usr/local/bin/skillfish-sensori
 put $P 0644 system/etc/systemd/system/skillfish-sensori.service etc/systemd/system/skillfish-sensori.service
 put $P 0755 system/usr/local/bin/skillfish-hud-val usr/local/bin/skillfish-hud-val
 put $P 0755 system/usr/local/bin/skillfish-hud-config usr/local/bin/skillfish-hud-config
 put $P 0755 system/usr/local/bin/skillfish-hud-bt usr/local/bin/skillfish-hud-bt
-# ⚠️ Le barre dei thread NON stanno piu' nella configurazione di conky: le
-# stampa questo, a ogni giro, cosi' seguono i core che si accendono e si
-# spengono. Se manca dal pacchetto, la configurazione chiama un comando che
-# non c'e' e al posto delle barre resta una riga vuota.
+# ⚠️ The thread bars are NO LONGER in the conky configuration: this prints them,
+# at every round, so they follow the cores that turn on and off. If it is missing
+# from the package, the configuration calls a command that does not exist and an
+# empty line is left in place of the bars.
 put $P 0755 system/usr/local/bin/skillfish-hud-cpubars usr/local/bin/skillfish-hud-cpubars
-# Il lanciatore del HUD sta qui e non in un pacchetto suo perche' legge i due
-# helper qui sopra: separarli permetterebbe di installarlo senza i sensori che
-# gli servono. Deve essere un file eseguibile e non un comando dentro il
-# .desktop: KDE converte l'autostart in un servizio systemd e in quel passaggio
-# $HOME resta letterale, quindi conky non trovava la configurazione.
+# The HUD launcher is here and not in its own package because it reads the two
+# helpers above: separating them would allow installing it without the sensors it
+# needs. It must be an executable file and not a command inside the .desktop:
+# KDE turns autostart entries into a systemd service and in that step $HOME stays
+# literal, so conky did not find the configuration.
 put $P 0755 system/usr/local/bin/skillfish-hud     usr/local/bin/skillfish-hud
-# Il configuratore del HUD. Sta qui e non in un pacchetto suo perche' senza
-# skillfish-hud-config e skillfish-hud-val non avrebbe niente da configurare
-# ne' da mostrare in anteprima.
+# The HUD configurator. It is here and not in its own package because without
+# skillfish-hud-config and skillfish-hud-val it would have nothing to configure
+# or to show in the preview.
 put $P 0755 apps/hud/skillfish-hud-editor usr/local/bin/skillfish-hud-editor
 put $P 0644 system/usr/share/applications/os.skillfish.hud.desktop usr/share/applications/os.skillfish.hud.desktop
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-hud.png usr/share/icons/hicolor/48x48/apps/skillfish-hud.png
@@ -166,41 +166,41 @@ put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-tuner.png usr/sh
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-tuner.png usr/share/icons/hicolor/128x128/apps/skillfish-tuner.png
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-tuner.png usr/share/icons/hicolor/256x256/apps/skillfish-tuner.png
 put $P 0644 system/etc/systemd/system/skillfish-cu.service etc/systemd/system/skillfish-cu.service
-# umr NON e' nostro: e' di AMD, licenza MIT, e senza di lui skillfish-cu non
-# instrada niente. Prima non lo spediva nessun pacchetto e stava nelle immagini
-# solo perche' la ISO clona la scheda di sviluppo: chi installava i .deb altrove,
-# o costruiva la ISO con live-build, si ritrovava il pannello delle CU che
-# falliva senza spiegazione. Ricostruito senza LLVM e senza GUI per non
-# dipendere da un soname che in sid cambia ogni pochi mesi.
+# umr is NOT ours: it is AMD's, MIT license, and without it skillfish-cu routes
+# nothing. No package used to ship it and it was in the images only because the
+# ISO clones the development board: whoever installed the .debs elsewhere, or
+# built the ISO with live-build, got a CU panel that failed with no explanation.
+# Rebuilt without LLVM and without GUI so as not to depend on a soname that
+# changes every few months in sid.
 put $P 0755 vendor/umr/umr     usr/local/bin/umr
 put $P 0644 vendor/umr/LICENSE usr/share/doc/skillfish-tuner/umr-LICENSE
-# Il programma da solo non legge niente: gli serve il database dei registri.
-# ⚠️ Mettemmo nel pacchetto umr e ci fermammo li'. Sulla seconda BC-250,
-# installata dalla ISO fatta con live-build, il servizio delle CU falliva e
-# «Stato sistema» diceva 0/40: «Cannot open pci.did». Le ISO di eggs non lo
-# mostravano perche' clonano /opt della scheda di sviluppo.
-# Il percorso non e' una scelta nostra: e' quello cotto dentro al binario dal
-# CMake di umr (UMR_DB_DIR, prefisso /usr/local). Se si ricompila umr con un
-# prefisso diverso, questo va cambiato di conseguenza.
-# Solo il pezzo che serve a questa GPU: intero il database pesa 94 MB.
+# The program alone reads nothing: it needs the register database.
+# ⚠️ We put umr in the package and stopped there. On the second BC-250, installed
+# from the ISO made with live-build, the CU service failed and «Stato sistema»
+# said 0/40: «Cannot open pci.did». The eggs ISOs did not show it because they
+# clone /opt from the development board.
+# The path is not our choice: it is the one baked into the binary by umr's CMake
+# (UMR_DB_DIR, prefix /usr/local). If umr is rebuilt with a different prefix,
+# this must be changed accordingly.
+# Only the part this GPU needs: the whole database weighs 94 MB.
 putdir $P vendor/umr/database usr/local/share/umr/database
-# La taratura della curva tensione/frequenza della GPU.
-# Il verificatore e' compilato, come umr: vuole gli header OpenCL, che non e'
-# detto ci siano dove si costruiscono i pacchetti. Il sorgente sta accanto.
+# Calibration of the GPU voltage/frequency curve.
+# The checker is compiled, like umr: it wants the OpenCL headers, which may not
+# be there where the packages are built. The source is next to it.
 put $P 0755 system/usr/local/bin/skillfish-gpu-calibrate usr/local/bin/skillfish-gpu-calibrate
 put $P 0755 vendor/gpu-verify/skillfish-gpu-verify       usr/local/bin/skillfish-gpu-verify
 put $P 0644 vendor/gpu-verify/skillfish-gpu-verify.c     usr/share/doc/skillfish-tuner/skillfish-gpu-verify.c
 put $P 0644 system/etc/systemd/system/skillfish-gpu-calibrate-recovery.service etc/systemd/system/skillfish-gpu-calibrate-recovery.service
 opt $P 0644 system/usr/share/polkit-1/actions/os.skillfish.tuner.policy usr/share/polkit-1/actions/os.skillfish.tuner.policy
-# Il HUD viaggia dentro a skillfish-tuner, e la sua scheda pure.
+# The HUD travels inside skillfish-tuner, and so does its store page.
 shot $P apps/hud/os.skillfish.hud.metainfo.xml
 ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-base, libncurses6, libtinfo6, libpciaccess0, zlib1g, skillfish-control-center" "SkillFishOS Tuner - BC-250 hardware control GUI" \
   "Sets the CPU and GPU clocks, the voltage offset, how many compute units are
 in use and how much memory the graphics take. Presets from quiet to full, and
 a wizard that finds what this chip holds. Also brings the HUD configurator."
-# ⚠️ Dopo ctrl, non prima: ctrl() scrive un postinst predefinito e lo
-# sovrascriverebbe. Qui si aggiunge l'accensione del servizio dei sensori,
-# come si fa gia' per skillfish-unsloth.
+# ⚠️ After ctrl, not before: ctrl() writes a default postinst and would overwrite
+# it. Here we add enabling the sensor service, as is already done for
+# skillfish-unsloth.
 printf '#!/bin/sh\nset -e\nupdate-desktop-database -q 2>/dev/null || true\ngtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true\nappstreamcli refresh-cache --force >/dev/null 2>&1 || true\nsf_enable skillfish-cu.service skillfish-sensori.service skillfish-gpu-calibrate-recovery.service\nif [ -d /run/systemd/system ]; then\n  systemctl daemon-reload || true\n  sf_start skillfish-sensori.service\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
 
@@ -263,40 +263,39 @@ chmod 0755 "$OUT/$P/DEBIAN/postinst"
 P=skillfish-hub
 put $P 0755 apps/hub/skillfish-hub        usr/local/bin/skillfish-hub
 put $P 0755 apps/hub/skillfish-hub-helper usr/local/bin/skillfish-hub-helper
-# La seconda porta e il motore che condividono. ⚠️ Sono programmi separati
-# perche' polkit lega l'autorizzazione al percorso: una regola per quello che
-# arriva dai nostri repository, una piu' severa per i file presi da fuori.
+# The second door and the engine they share. ⚠️ They are separate programs
+# because polkit binds authorization to the path: one rule for what comes from
+# our repositories, a stricter one for files taken from outside.
 put $P 0755 apps/hub/skillfish-hub-local usr/local/bin/skillfish-hub-local
 put $P 0644 system/usr/local/lib/skillfish/hub-comune.sh usr/local/lib/skillfish/hub-comune.sh
 put $P 0755 system/usr/local/lib/skillfish/hub-run usr/local/lib/skillfish/hub-run
 put $P 0644 system/usr/share/polkit-1/actions/os.skillfish.hub.policy usr/share/polkit-1/actions/os.skillfish.hub.policy
 put $P 0644 system/usr/share/applications/os.skillfish.hub.desktop usr/share/applications/os.skillfish.hub.desktop
-# L'icona e' la borsa steampunk del NOSTRO tema — quella che SkillFishSteampunk
-# usa per Discover, di cui l'Hub prende il posto nella barra — copiata come
-# skillfish-hub invece di puntare al nome "plasmadiscover", che appartiene a
-# plasma-discover-common: se togliessimo Discover dalla ISO l'Hub resterebbe con
-# un quadrato vuoto.
-# Qui vanno solo le copie in HICOLOR, che sono l'icona propria dell'Hub e
-# funzionano con qualunque tema. La variante steampunk la spedisce
-# skillfish-theme insieme al resto del tema: due pacchetti che scrivono nella
-# stessa cartella del tema sarebbero un guaio inutile.
-# I PNG servono perche' nel codice l'icona della finestra e' un PERCORSO passato
-# a QPixmap, non un nome di tema.
+# The icon is the steampunk bag of OUR theme (the one SkillFishSteampunk uses for
+# Discover, whose place the Hub takes in the panel), copied as skillfish-hub
+# instead of pointing to the name "plasmadiscover", which belongs to
+# plasma-discover-common: if we removed Discover from the ISO the Hub would be
+# left with an empty square.
+# Only the HICOLOR copies go here, which are the Hub's own icon and work with any
+# theme. The steampunk variant is shipped by skillfish-theme with the rest of the
+# theme: two packages writing into the same theme folder would be needless
+# trouble.
+# The PNGs are needed because in the code the window icon is a PATH passed to
+# QPixmap, not a theme name.
 put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-hub.svg usr/share/icons/hicolor/scalable/apps/skillfish-hub.svg
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-hub.png   usr/share/icons/hicolor/48x48/apps/skillfish-hub.png
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-hub.png usr/share/icons/hicolor/128x128/apps/skillfish-hub.png
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-hub.png usr/share/icons/hicolor/256x256/apps/skillfish-hub.png
-# L'AVVISATORE E I DUE TIMER.
-# ⚠️ Sono la meta' che mancava per fare a meno di Discover. L'Hub gli
-# aggiornamenti li vede benissimo — ma solo quando lo apri, e nessuno apre un
-# centro software per sapere se ha qualcosa da fare. Senza l'avviso, togliere
-# Discover vorrebbe dire togliere l'unica cosa che avvisa l'utente.
-# Sono due timer separati perche' fanno due mestieri diversi: contare vuol dire
-# prendere il lock di apt (e si fa da root, una volta al giorno), avvisare vuol
-# dire parlare col bus della sessione (e si fa da utente, o la notifica non
-# arriva da nessuna parte).
-# Il blocco che tiene Discover fuori: sta qui perche' e' l'Hub a prenderne il
-# posto, e va tolto insieme all'Hub se un giorno si torna indietro.
+# THE NOTIFIER AND THE TWO TIMERS.
+# ⚠️ They are the half that was missing to do without Discover. The Hub sees
+# updates fine, but only when you open it, and nobody opens a software center to
+# find out whether it has something to do. Without the notice, removing Discover
+# would mean removing the only thing that warns the user.
+# They are two separate timers because they do two different jobs: counting means
+# taking the apt lock (done as root, once a day), notifying means talking to the
+# session bus (done as the user, or the notification gets nowhere).
+# The pin that keeps Discover out: it is here because the Hub takes its place,
+# and it has to go with the Hub if one day we turn back.
 put $P 0644 system/etc/apt/preferences.d/skillfish-no-discover.pref etc/apt/preferences.d/skillfish-no-discover.pref
 put $P 0755 apps/hub/skillfish-hub-notify usr/local/bin/skillfish-hub-notify
 put $P 0644 system/etc/systemd/system/skillfish-hub-refresh.service etc/systemd/system/skillfish-hub-refresh.service
@@ -309,7 +308,7 @@ ctrl $P "python3, python3-pyqt6, python3-apt, gir1.2-appstream-1.0, appstream, c
 pages, sources. Updates keep running if the window closes, because the work is
 handed to systemd. Opens .deb and .flatpakref files, and tells you when
 updates are waiting. It takes the place of Discover, which it removes."
-# ⚠️ Dopo ctrl, che scrive un postinst suo e lo sovrascriverebbe.
+# ⚠️ After ctrl, which writes its own postinst and would overwrite it.
 cat > "$OUT/$P/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
 set -e
@@ -323,8 +322,8 @@ sf_enable --user skillfish-hub-notify.timer
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
   sf_start skillfish-hub-refresh.timer
-  # Il primo conteggio subito e in sottofondo, per non far aspettare fino a
-  # domani chi ha appena installato.
+  # The first count right away and in the background, so that whoever has just
+  # installed does not wait until tomorrow.
   systemctl start --no-block skillfish-hub-refresh.service 2>/dev/null || true
 fi
 exit 0
@@ -340,13 +339,13 @@ chmod 0755 "$OUT/$P/DEBIAN/postinst"
 sed -i 's/^Depends: .*/&\nConflicts: plasma-discover/' "$OUT/$P/DEBIAN/control"
 
 P=skillfish-fan
-# SkillFishOS Fan Control. Tre programmi, e non e' una complicazione gratuita:
-#   skillfish-fand        gira sempre da root e muove la ventola. Il
-#                         raffreddamento non puo' dipendere da una finestra
-#                         aperta, ed e' anche l'emergenza termica.
-#   skillfish-fan         la finestra, che gira da utente e non muove niente.
-#   skillfish-fan-helper  l'unico che scrive, e che non si fida di cio' che
-#                         gli arriva: rifa' la configurazione campo per campo.
+# SkillFishOS Fan Control. Three programs, and it is not gratuitous complexity:
+#   skillfish-fand        always runs as root and drives the fan. Cooling cannot
+#                         depend on an open window, and it is also the thermal
+#                         emergency.
+#   skillfish-fan         the window, which runs as the user and drives nothing.
+#   skillfish-fan-helper  the only one that writes, and that does not trust what
+#                         it receives: it rebuilds the configuration field by field.
 put $P 0755 apps/control-center/lanciatori/skillfish-fan usr/local/bin/skillfish-fan
 put $P 0755 apps/fan/skillfish-fand              usr/local/bin/skillfish-fand
 put $P 0755 apps/fan/skillfish-fand-restore      usr/local/bin/skillfish-fand-restore
@@ -358,18 +357,18 @@ put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-fan.png usr/sh
 put $P 0644 system/usr/share/skillfish/ventola-giochi.json usr/share/skillfish/ventola-giochi.json
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-fan.png usr/share/icons/hicolor/256x256/apps/skillfish-fan.png
 put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-fan.svg usr/share/icons/hicolor/scalable/apps/skillfish-fan.svg
-# ⚠️ La dipendenza da skillfish-base non e' decorativa: li' dentro c'e' hwmon.py,
-# senza il quale il demone esce al primo giro. Meglio che lo sappia apt.
-# ⚠️ La scheda AppStream: senza, nell'Hub questa applicazione mostra solo la
-# riga del control, nessuno screenshot e nessuna novita'.
+# ⚠️ The dependency on skillfish-base is not decorative: it contains hwmon.py,
+# without which the daemon exits on the first round. Better that apt knows.
+# ⚠️ The AppStream page: without it, the Hub shows for this application only the
+# control line, no screenshot and no news.
 ctrl $P "python3, python3-pyqt6, skillfish-base, polkitd | policykit-1, skillfish-control-center" "SkillFishOS Fan Control - fan curve with anticipation" \
   "The fan curve, applied every second by a controller that runs with or without
 the window. It watches how fast the temperature climbs, and the watts on the
 BC-250, to start early. The emergency threshold cannot be switched off."
-# ⚠️ Dopo ctrl, che scrive un postinst suo e lo sovrascriverebbe.
-# Il servizio si accende all'installazione anche se non e' ancora configurato:
-# con `attivo` a falso non tocca la ventola, ma pubblica le letture, e senza di
-# lui la finestra si aprirebbe vuota con scritto che non gira niente.
+# ⚠️ After ctrl, which writes its own postinst and would overwrite it.
+# The service is enabled at install even if not configured yet: with `attivo`
+# false it does not touch the fan, but publishes the readings, and without it the
+# window would open empty saying that nothing is running.
 cat > "$OUT/$P/DEBIAN/postinst" <<'POSTFAN'
 #!/bin/sh
 set -e
@@ -391,10 +390,10 @@ fi
 exit 0
 POSTFAN
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
-# ⚠️ prerm: disinstallando, la ventola deve tornare al firmware. Senza questo
-# resterebbe inchiodata sull'ultimo valore scritto da noi, su una macchina da
-# cui il programma e' appena stato tolto — cioe' senza piu' nessuno che la
-# guardi. E' il caso peggiore che ci sia.
+# ⚠️ prerm: on uninstall, the fan must go back to the firmware. Without this it
+# would stay nailed at the last value we wrote, on a machine from which the
+# program has just been removed, that is with nobody watching it any more. It is
+# the worst case there is.
 # Only when it goes away: an update used to disable it too, and to leave the fan to
 # the firmware until the new package was configured.
 printf '#!/bin/sh\nset -e\nif [ "$1" = remove ] && [ -d /run/systemd/system ]; then\n  systemctl disable --now skillfish-fand.service 2>/dev/null || true\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/prerm"
@@ -419,13 +418,14 @@ printf '#!/bin/sh\nset -e\nupdate-mime-database /usr/share/mime >/dev/null 2>&1 
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
 
 # --------------------------------------------------------------- gddr6 ---
-# Le temperature dei chip di memoria. Un pacchetto a parte perche' scrive un
-# payload nella SRAM della SMU: chi non lo vuole se lo toglie senza perdere
-# altro, e il Control Center lo raccomanda invece di dipenderne.
+# Temperatures of the memory chips. A separate package because it writes a
+# payload into the SMU SRAM: whoever does not want it can remove it without
+# losing anything else, and the Control Center recommends it instead of depending
+# on it.
 #
-# ⚠️ NON si installa bc250-memory.service, l'unita' sempre accesa di monte: da
-# noi la lettura si accende a richiesta, e un file di unita' in una cartella
-# dove systemd non guarda serve solo a farla abilitare a qualcuno un giorno.
+# ⚠️ Upstream's always-on unit, bc250-memory.service, is NOT installed: with us
+# the reading is turned on on demand, and a unit file in a folder systemd does
+# not look at only serves to get someone to enable it one day.
 P=skillfish-gddr6
 put $P 0755 system/usr/local/bin/skillfish-gddr6-helper usr/local/bin/skillfish-gddr6-helper
 put $P 0644 system/usr/share/polkit-1/actions/os.skillfish.gddr6.policy usr/share/polkit-1/actions/os.skillfish.gddr6.policy
@@ -435,8 +435,8 @@ done
 for f in __init__.py api.py errors.py mailbox.py primitives.py transport.py; do
   put $P 0644 system/usr/lib/skillfish/gddr6/bc250_smu/$f usr/lib/skillfish/gddr6/bc250_smu/$f
 done
-# Il binario che finisce nella SMU, e il sorgente da cui esce: chi lo riceve
-# deve poter ricompilare quello che gli gira nel firmware.
+# The binary that ends up in the SMU, and the source it comes from: whoever
+# receives it must be able to rebuild what runs in their firmware.
 for f in SMUPayload.bin SMUPayload.elf main.c Makefile smu3.ld; do
   put $P 0644 system/usr/lib/skillfish/gddr6/payload/$f usr/lib/skillfish/gddr6/payload/$f
 done
@@ -468,10 +468,10 @@ put $P 0755 apps/control-center/lanciatori/skillfish-ai-panel usr/local/bin/skil
 put $P 0755 apps/ai-panel/skillfish-gtt      usr/local/bin/skillfish-gtt
 # the setup wizard shells out to this to install the Unsloth engine
 put $P 0755 scripts/install-unsloth.sh       usr/local/share/skillfish/install-unsloth.sh
-# ⚠️ Il lanciatore del motore AI e la sua unit NON erano in nessun pacchetto:
-#    stavano solo sul disco della scheda. Come per lo sfondo, una correzione non
-#    poteva arrivare a chi aveva gia' installato. E il lanciatore aveva dentro
-#    /root, che nell'immagine non c'e': il motore non partiva per nessuno.
+# ⚠️ The AI engine launcher and its unit were NOT in any package:
+#    they only lived on the board's disk. As with the wallpaper, a fix could not
+#    reach those who had already installed. And the launcher had /root inside,
+#    which is not in the image: the engine started for nobody.
 put $P 0755 system/usr/local/bin/skillfish-unsloth        usr/local/bin/skillfish-unsloth
 put $P 0755 system/usr/local/bin/skillfish-unsloth-update usr/local/bin/skillfish-unsloth-update
 put $P 0644 system/etc/systemd/system/skillfish-unsloth.service etc/systemd/system/skillfish-unsloth.service
@@ -508,27 +508,27 @@ POSTINST_AI
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
 
 P=skillfishos-archive-keyring
-# La scheda AppStream: senza, la descrizione esiste solo in inglese,
-# perche' apt la tiene nel control e li' la lingua e' una sola.
+# The AppStream page: without it the description exists only in English,
+# because apt keeps it in control and there is only one language there.
 shot $P apps/keyring/os.skillfish.archive-keyring.metainfo.xml
 put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfishos-archive-keyring.svg usr/share/icons/hicolor/scalable/apps/skillfishos-archive-keyring.svg
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfishos-archive-keyring.png usr/share/icons/hicolor/48x48/apps/skillfishos-archive-keyring.png
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfishos-archive-keyring.png usr/share/icons/hicolor/128x128/apps/skillfishos-archive-keyring.png
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfishos-archive-keyring.png usr/share/icons/hicolor/256x256/apps/skillfishos-archive-keyring.png
-# La sorgente apt e la chiave di firma erano gli ultimi due file di sistema che
-# non appartenevano a nessun pacchetto: scritti a mano sulla scheda, copiati
-# nella ISO, e da li' in poi immutabili. Se un giorno la chiave scade o cambia
-# indirizzo il repository, oggi non avremmo nessun modo di aggiornarli sulle
-# macchine gia' installate — proprio lo strumento che serve per rimediare
-# passerebbe da un repository che non si riesce piu' a verificare.
+# The apt source and the signing key were the last two system files that belonged
+# to no package: written by hand on the board, copied into the ISO, and from then
+# on immutable. If one day the key expires or the repository changes address,
+# today we would have no way to update them on machines already installed: the
+# very tool needed to remedy it would come from a repository that can no longer
+# be verified.
 #
-# Come per debian-archive-keyring: il pacchetto porta chiave e sorgente, e da
-# quel momento si aggiornano da soli con un apt upgrade.
+# As with debian-archive-keyring: the package carries key and source, and from
+# then on they update themselves with an apt upgrade.
 put $P 0644 system/usr/share/keyrings/skillfishos-archive-keyring.gpg usr/share/keyrings/skillfishos-archive-keyring.gpg
 put $P 0644 system/etc/apt/sources.list.d/skillfishos.sources          etc/apt/sources.list.d/skillfishos.sources
-# L'elenco dei mirror, lo script che lo aggiorna e il timer che lo lancia.
-# ⚠️ Senza l'elenco la sorgente qui sopra non punta a NIENTE: mirror+file
-# legge quel file, e se manca la macchina resta senza archivio.
+# The mirror list, the script that updates it and the timer that runs it.
+# ⚠️ Without the list the source above points to NOTHING: mirror+file reads that
+# file, and if it is missing the machine is left without an archive.
 put $P 0644 system/etc/apt/mirrors/skillfishos.list                    etc/apt/mirrors/skillfishos.list
 put $P 0755 system/usr/local/bin/skillfish-aggiorna-mirror             usr/local/bin/skillfish-aggiorna-mirror
 put $P 0644 system/usr/lib/systemd/system/skillfish-aggiorna-mirror.service usr/lib/systemd/system/skillfish-aggiorna-mirror.service
@@ -536,10 +536,10 @@ put $P 0644 system/usr/lib/systemd/system/skillfish-aggiorna-mirror.timer   usr/
 ctrl $P "gnupg | gpgv" "SkillFishOS archive keyring and APT source" \
   "The signing key of our archive and the apt source that uses it. Without it apt
 cannot check where a SkillFishOS package came from."
-# ⚠️ DOPO ctrl, non prima: la cartella DEBIAN/ la crea ctrl, e scrivendoci
-# dentro una riga sopra la costruzione moriva con «No such file or directory».
-# Con un heredoc invece che con printf, cosi' non ci sono percentuali da
-# contare ne' barre da proteggere.
+# ⚠️ AFTER ctrl, not before: ctrl creates the DEBIAN/ folder, and writing into it
+# one line earlier the build died with «No such file or directory».
+# With a heredoc rather than printf, so there are no percent signs to count or
+# backslashes to protect.
 cat > "$OUT/$P/DEBIAN/postinst" <<'POSTINST_KEYRING'
 #!/bin/sh
 set -e
@@ -579,9 +579,9 @@ chmod 0755 "$OUT/$P/DEBIAN/postinst"
 
 
 # ============================================================ skillfish-scx
-# Lo schedulatore di CachyOS, compilato da noi perche' in Debian non c'e'.
-# Misurato sulla scheda: la media non cambia, i minimi all'1% salgono del 20%
-# e quelli allo 0,1% del 49%. Cioe' toglie gli scatti. Vedi vendor/scx/README.md.
+# CachyOS's scheduler, built by us because Debian does not have it.
+# Measured on the board: the average does not change, the 1% lows rise by 20%
+# and the 0.1% lows by 49%. That is, it removes stutters. See vendor/scx/README.md.
 P=skillfish-audio-dolby
 # Real-time Dolby Digital 5.1 over HDMI/DisplayPort (MastaG/bc250-dual-audio):
 # a second sink that encodes AC-3 live for receivers that only take Dolby.
@@ -622,11 +622,11 @@ If the kernel ejects it twice the service refuses to start again until the
 counter is reset, because a scheduler that keeps being ejected wedges the
 desktop every forty seconds. Turn it on from the Control Center or from the
 Remote Manager."
-# ⚠️ I GANCI DI GAMEMODE STANNO IN /etc/gamemode.ini, che non e' di nessun
-# pacchetto: Debian ne spedisce solo l'esempio. Quindi il file lo tocchiamo noi,
-# aggiungendo le due righe se non ci sono, e le togliamo quando il pacchetto se
-# ne va. Senza quelle due righe il pacchetto e' installato e non si accende mai:
-# nessun errore, nessun sintomo, solo niente.
+# ⚠️ GAMEMODE HOOKS ARE IN /etc/gamemode.ini, which belongs to no package:
+# Debian only ships the example. So we touch the file ourselves, adding the two
+# lines if missing, and remove them when the package goes away. Without those two
+# lines the package is installed and never turns on: no error, no symptom, just
+# nothing.
 cat > "$OUT/$P/DEBIAN/postinst" <<'POSTSCX'
 #!/bin/sh
 set -e
@@ -643,8 +643,8 @@ if [ "$1" = configure ]; then
     fi
     mkdir -p /var/lib/skillfish
     [ -f /var/lib/skillfish/scx-espulsioni ] || echo 0 > /var/lib/skillfish/scx-espulsioni
-    # ⚠️ NON si accende da solo: il .path si abilita dal Control Center. Il
-    # servizio comunque non parte se il kernel non ha sched_ext.
+    # ⚠️ It does not turn on by itself: the .path is enabled from the Control
+    # Center. The service does not start anyway if the kernel lacks sched_ext.
     systemctl daemon-reload 2>/dev/null || true
 fi
 exit 0
@@ -663,19 +663,19 @@ PRESCX
 chmod 0755 "$OUT/$P/DEBIAN/prerm"
 
 P=skillfish-base
-# La scheda AppStream: senza, la descrizione esiste solo in inglese,
-# perche' apt la tiene nel control e li' la lingua e' una sola.
+# The AppStream page: without it the description exists only in English,
+# because apt keeps it in control and there is only one language there.
 shot $P apps/base/os.skillfish.base.metainfo.xml
 put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-base.svg usr/share/icons/hicolor/scalable/apps/skillfish-base.svg
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-base.png usr/share/icons/hicolor/48x48/apps/skillfish-base.png
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-base.png usr/share/icons/hicolor/128x128/apps/skillfish-base.png
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-base.png usr/share/icons/hicolor/256x256/apps/skillfish-base.png
-# Script nostri che stavano solo dentro l'immagine e non in un pacchetto: una
-# correzione a uno di questi non poteva raggiungere chi ha gia' installato.
+# Our scripts that were only inside the image and not in a package: a fix to one
+# of these could not reach those who had already installed.
 put $P 0755 system/usr/local/bin/skillfish-dp-hotswap.sh    usr/local/bin/skillfish-dp-hotswap.sh
-# ⚠️ Lo script partiva senza la sua unita', quindi nessun sistema installato
-# lo ha mai eseguito: con la TV spenta all'avvio lo schermo non veniva mai
-# rilevato e restava senza segnale.
+# ⚠️ The script shipped without its unit, so no installed system ever ran it:
+# with the TV off at boot the screen was never detected and stayed without
+# signal.
 put $P 0644 system/etc/systemd/system/skillfish-dp-hotswap.service etc/systemd/system/skillfish-dp-hotswap.service
 put $P 0755 system/usr/local/bin/skillfish-thermal-guard.sh usr/local/bin/skillfish-thermal-guard.sh
 # Steam as a flatpak leaves its overlay's Vulkan manifests on the old client's
@@ -684,31 +684,32 @@ put $P 0755 system/usr/local/bin/skillfish-thermal-guard.sh usr/local/bin/skillf
 put $P 0755 system/usr/local/bin/skillfish-steam-overlay-fix usr/local/bin/skillfish-steam-overlay-fix
 put $P 0644 system/usr/lib/systemd/user/skillfish-steam-overlay-fix.service usr/lib/systemd/user/skillfish-steam-overlay-fix.service
 put $P 0644 system/usr/lib/systemd/user/skillfish-steam-overlay-fix.path usr/lib/systemd/user/skillfish-steam-overlay-fix.path
-# ⚠️ Non lo citava NESSUN file del repository: viveva solo sulla scheda,
-# chiamato dalla configurazione di MangoHud. Serve perche' su gfx1013 il carico
-# GPU di MangoHud e' 655%: l'SMU non espone quella metrica e riporta 0xFFFF.
+# ⚠️ NO file of the repository mentioned it: it lived only on the board, called
+# by the MangoHud configuration. It is needed because on gfx1013 MangoHud's GPU
+# load is 655%: the SMU does not expose that metric and reports 0xFFFF.
 put $P 0755 system/usr/local/bin/skillfish-hud-gpu usr/local/bin/skillfish-hud-gpu
-# La modalita' AI: spegne il desktop per lasciare la memoria al modello.
-# ⚠️ Sta in skillfish-base e non nel Control Center perche' lo chiamano in due:
-# la finestra per accenderla e il Remote Manager per SPEGNERLA. Il secondo e'
-# quello che conta: con il desktop fermo il Control Center non esiste piu'.
+# AI mode: turns off the desktop to leave the memory to the model.
+# ⚠️ It is in skillfish-base and not in the Control Center because two things call
+# it: the window to turn it on and the Remote Manager to turn it OFF. The second
+# is the one that matters: with the desktop stopped the Control Center no longer
+# exists.
 put $P 0755 system/usr/local/bin/skillfish-ai-mode usr/local/bin/skillfish-ai-mode
 # The AI mode marker is removed at boot: after a reboot it is always stale.
 put $P 0644 system/usr/lib/tmpfiles.d/skillfish-ai-mode.conf usr/lib/tmpfiles.d/skillfish-ai-mode.conf
-# Lo schermo della modalita' AI: il disegno, lo script e l'unita' che lo
-# tiene sulla tty1. ⚠️ L'unita' NON si abilita: parte solo quando
-# skillfish-ai-mode la chiama, e ha una ConditionPathExists che la ferma se
-# il segno della modalita' non c'e'.
+# The AI mode screen: the drawing, the script and the unit that keeps it on
+# tty1. ⚠️ The unit is NOT enabled: it starts only when skillfish-ai-mode calls
+# it, and has a ConditionPathExists that stops it if the mode marker is not
+# there.
 put $P 0755 system/usr/local/bin/skillfish-ai-console usr/local/bin/skillfish-ai-console
-# Il motore nudo: llama-server senza Unsloth Studio, per i livelli in cui la
-# memoria conta piu' di quello che Studio sa fare in piu'.
+# The bare engine: llama-server without Unsloth Studio, for the levels where
+# memory matters more than what Studio can do on top.
 put $P 0755 system/usr/local/bin/skillfish-llama usr/local/bin/skillfish-llama
 put $P 0644 system/etc/systemd/system/skillfish-llama.service etc/systemd/system/skillfish-llama.service
 put $P 0644 system/usr/share/skillfish/ai-mode-art.txt usr/share/skillfish/ai-mode-art.txt
 put $P 0644 system/etc/systemd/system/skillfish-ai-console.service etc/systemd/system/skillfish-ai-console.service
-# Il cluster AI: elenco delle schede, telemetria via ssh, aggiunta di una
-# scheda nuova. ⚠️ Vuole sshpass, e SOLO per il primo collegamento: serve a
-# posare la chiave, dopo di che la password non si usa e non si salva.
+# The AI cluster: list of boards, telemetry over ssh, adding a new board.
+# ⚠️ It wants sshpass, and ONLY for the first connection: it is used to drop the
+# key, after which the password is neither used nor saved.
 put $P 0755 system/usr/local/bin/skillfish-cluster usr/local/bin/skillfish-cluster
 put $P 0644 system/etc/systemd/system/skillfish-cluster.service etc/systemd/system/skillfish-cluster.service
 put $P 0755 system/usr/local/bin/skillfish-gpu-util.sh      usr/local/bin/skillfish-gpu-util.sh
@@ -718,10 +719,10 @@ put $P 0755 system/usr/local/bin/skillfish-freeze-notify.sh usr/local/bin/skillf
 put $P 0644 system/etc/systemd/system/skillfish-freeze-check.service etc/systemd/system/skillfish-freeze-check.service
 put $P 0644 system/etc/xdg/autostart/skillfish-freeze-notify.desktop  etc/xdg/autostart/skillfish-freeze-notify.desktop
 
-# zram: swap compresso in RAM. Il kernel ce l'ha gia' (CONFIG_ZRAM=m, zstd), qui
-# arriva il pezzo che crea davvero il dispositivo all'avvio.
-# ⚠️ I due sysctl non sono decorativi: senza page-cluster=0 ogni pagina letta ne
-# tira dietro altre sette da decomprimere e buttare via.
+# zram: compressed swap in RAM. The kernel already has it (CONFIG_ZRAM=m, zstd),
+# here comes the piece that actually creates the device at boot.
+# ⚠️ The two sysctls are not decorative: without page-cluster=0 every page read
+# drags in seven more to decompress and throw away.
 put $P 0644 system/etc/systemd/zram-generator.conf    etc/systemd/zram-generator.conf
 put $P 0644 system/etc/sysctl.d/99-skillfish-zram.conf etc/sysctl.d/99-skillfish-zram.conf
 put $P 0644 system/etc/modules-load.d/skillfish-watchdog.conf         etc/modules-load.d/skillfish-watchdog.conf
@@ -744,24 +745,23 @@ put $P 0755 system/usr/local/bin/skillfish-wol-arm                    usr/local/
 # The BC-250 never wakes up from sleep: turn sleep off there (discussion #100).
 put $P 0644 system/etc/systemd/system/skillfish-no-sleep.service     etc/systemd/system/skillfish-no-sleep.service
 put $P 0755 system/usr/local/bin/skillfish-no-sleep                  usr/local/bin/skillfish-no-sleep
-# Snapshot Btrfs del primo avvio. Questi due file non appartenevano a NESSUN
-# pacchetto: arrivavano solo dentro la ISO, quindi non potevamo correggerli con
-# un aggiornamento. E c'era da correggere: il marcatore
-# /var/lib/skillfish/.snapshots-setup-done finiva nel squashfs preso dalla
-# macchina di build, la condizione della unit lo trovava e il servizio veniva
-# saltato su OGNI installazione. Nessun sottovolume /.snapshots, nessun punto di
-# ripristino, snapper-boot in failed.
+# First-boot Btrfs snapshot. These two files belonged to NO package: they only
+# came inside the ISO, so we could not fix them with an update. And there was
+# something to fix: the marker /var/lib/skillfish/.snapshots-setup-done ended up
+# in the squashfs taken from the build machine, the unit condition found it and
+# the service was skipped on EVERY install. No /.snapshots subvolume, no restore
+# point, snapper-boot failed.
 put $P 0755 system/usr/local/bin/skillfish-firstboot-snapshots.sh     usr/local/bin/skillfish-firstboot-snapshots.sh
 put $P 0644 system/etc/systemd/system/skillfish-firstboot-snapshots.service etc/systemd/system/skillfish-firstboot-snapshots.service
 # The service above restarts snapperd at boot; snapper-boot must wait for it
 # or it loses the daemon mid-request (see the comment in the drop-in).
 put $P 0644 system/usr/lib/systemd/system/snapper-boot.service.d/10-skillfish-after-snapshots.conf usr/lib/systemd/system/snapper-boot.service.d/10-skillfish-after-snapshots.conf
-# Il menu di ripristino: grub-btrfsd non lo aggiorna (durante apt fallisce, a
-# riposo non reagisce), quindi lo rigeneriamo noi a fine transazione apt.
+# The recovery menu: grub-btrfsd does not update it (during apt it fails, when
+# idle it does not react), so we regenerate it at the end of the apt transaction.
 put $P 0755 system/usr/local/bin/skillfish-snapshot-menu               usr/local/bin/skillfish-snapshot-menu
 put $P 0644 system/etc/apt/apt.conf.d/99-skillfish-snapshots           etc/apt/apt.conf.d/99-skillfish-snapshots
-# Tornare a uno snapshot per davvero: dal menu di avvio ci si entra in sola
-# lettura, e `snapper rollback` non funziona perche' grub.cfg fissa subvol=@.
+# Really going back to a snapshot: from the boot menu you get in read-only, and
+# `snapper rollback` does not work because grub.cfg pins subvol=@.
 put $P 0755 system/usr/local/bin/skillfish-rollback                    usr/local/bin/skillfish-rollback
 # Puts back a KDE desktop that an updater removed (issue #87). It lives in
 # base because base is what survives that removal, and on the website as
@@ -786,10 +786,10 @@ put $P 0755 system/usr/local/bin/skillfish-games-subvolume         usr/local/bin
 put $P 0755 system/usr/local/bin/skillfish-live-no-lock             usr/local/bin/skillfish-live-no-lock
 put $P 0755 system/usr/local/bin/skillfish-live-polkit              usr/local/bin/skillfish-live-polkit
 put $P 0644 system/etc/initramfs-tools/conf.d/skillfish-keymap.conf etc/initramfs-tools/conf.d/skillfish-keymap.conf
-# La correzione delle installazioni cifrate. La lancia Calamares a fine
-# installazione (shellprocess@cryptofix), ma deve stare anche sul sistema
-# installato: serve a chi ha gia una macchina rotta dalla issue #61 e la
-# ripara partendo da una live.
+# The fix for encrypted installs. Calamares runs it at the end of the install
+# (shellprocess@cryptofix), but it must also be on the installed system: whoever
+# already has a machine broken by issue #61 needs it and repairs it from a live
+# session.
 put $P 0755 system/usr/local/bin/skillfish-crypto-fix usr/local/bin/skillfish-crypto-fix
 # The CPU governor chosen in the Tuner (issue #95): the tool, the boot service
 # that puts it back, and the udev rule that puts it back on a CPU that comes
@@ -800,19 +800,19 @@ put $P 0644 system/usr/lib/udev/rules.d/60-skillfish-cpu-governor.rules usr/lib/
 # Run by the installer after mount: erases a stale LUKS signature next to a
 # fresh filesystem, which made the first boot stop in the initramfs (#72).
 put $P 0755 system/usr/local/bin/skillfish-wipe-stale-luks usr/local/bin/skillfish-wipe-stale-luks
-# Dizionario condiviso delle traduzioni: un file per lingua, comune a tutte le
-# app. Serve le lingue NUOVE (ru, es, pt...); italiano, polacco e ucraino
-# restano dentro le app, dove hanno le sfumature per contesto.
+# Shared translation dictionary: one file per language, common to all apps. It
+# serves the NEW languages (ru, es, pt...); Italian, Polish and Ukrainian stay
+# inside the apps, where they have per-context nuances.
 put $P 0644 system/usr/share/skillfish/i18n.py                       usr/share/skillfish/i18n.py
 # the same dictionary for the shell scripts: every one of them works without it, in English
 put $P 0644 system/usr/local/lib/skillfish/lang.sh                   usr/local/lib/skillfish/lang.sh
-# I dati del HUD, condivisi fra la finestra e il Remote Manager: sta qui per
-# lo stesso motivo di i18n.py, ed e' per questo che i due pacchetti che lo
-# usano dipendono da skillfish-base.
+# The HUD data, shared between the window and the Remote Manager: it is here for
+# the same reason as i18n.py, and that is why the two packages that use it depend
+# on skillfish-base.
 put $P 0644 system/usr/share/skillfish/hud_dati.py                   usr/share/skillfish/hud_dati.py
-# Il pallino «?» condiviso: le spiegazioni stanno dietro, non nella pagina.
-# Sta accanto a i18n.py perche' e' la stessa cosa — un modulo che tutte le
-# applicazioni importano da /usr/share/skillfish.
+# The shared «?» bubble: explanations sit behind it, not on the page. It is next
+# to i18n.py because it is the same thing: a module that all applications import
+# from /usr/share/skillfish.
 put $P 0644 system/usr/share/skillfish/aiuto.py                      usr/share/skillfish/aiuto.py
 # The colours of every window, read from the desktop theme in use, and the
 # small pictures (tick, arrows) the style sheets draw with.
@@ -820,24 +820,24 @@ put $P 0644 system/usr/share/skillfish/palette.py                    usr/share/s
 for _u in system/usr/share/skillfish/ui/*.svg; do
   put $P 0644 "$_u" "usr/share/skillfish/ui/$(basename "$_u")"
 done
-# Il riconoscimento dei sensori veri, condiviso come i due qui sopra: lo usa
-# il controllo ventola e sono gli stessi canali che leggono HUD e Monitor.
+# Recognition of real sensors, shared like the two above: fan control uses it and
+# they are the same channels that HUD and Monitor read.
 put $P 0644 system/usr/share/skillfish/hwmon.py                      usr/share/skillfish/hwmon.py
 for _l in system/usr/share/skillfish/i18n/*.json; do
   put $P 0644 "$_l" "usr/share/skillfish/i18n/$(basename "$_l")"
 done
 put $P 0644 system/etc/systemd/system/skillfish-live-no-lock.service etc/systemd/system/skillfish-live-no-lock.service
 put $P 0644 system/etc/systemd/system/skillfish-live-polkit.service etc/systemd/system/skillfish-live-polkit.service
-# Gancio del kernel: gira PRIMA di dkms (run-parts va in ordine alfabetico e
-# il gancio di DKMS si chiama "dkms"), cosi' il sorgente e' gia' a posto
-# quando DKMS prova a costruirlo. Con un nome tipo zz- avremmo corretto il
-# sorgente subito dopo il fallimento, cioe' mai in tempo.
+# Kernel hook: runs BEFORE dkms (run-parts goes in alphabetical order and the
+# DKMS hook is called "dkms"), so the source is already in place when DKMS tries
+# to build it. With a name like zz- we would have fixed the source right after
+# the failure, that is never in time.
 put $P 0755 system/etc/kernel/postinst.d/00-skillfish-nct6687       etc/kernel/postinst.d/00-skillfish-nct6687
 put $P 0755 system/usr/local/bin/skillfish-is-bc250                usr/local/bin/skillfish-is-bc250
-# Secure Boot: l'attrezzo che fa registrare la nostra chiave nel firmware,
-# e il certificato PUBBLICO che gli serve. Il certificato e' pubblico apposta:
-# e' quello che l'utente registra, e permette a chiunque di verificare che un
-# kernel di SkillFishOS sia davvero nostro.
+# Secure Boot: the tool that gets our key enrolled in the firmware, and the
+# PUBLIC certificate it needs. The certificate is public on purpose: it is what
+# the user enrolls, and lets anyone verify that a SkillFishOS kernel is really
+# ours.
 put $P 0755 system/usr/local/bin/skillfish-secureboot            usr/local/bin/skillfish-secureboot
 put $P 0644 secureboot/SkillFishOS-SB.cer                        usr/share/skillfishos/SkillFishOS-SB.cer
 put $P 0644 system/etc/systemd/system/skillfish-sshd-keygen.service etc/systemd/system/skillfish-sshd-keygen.service
@@ -847,21 +847,21 @@ put $P 0644 system/etc/systemd/system/skillfish-core-unlock.service   etc/system
 put $P 0755 system/usr/local/bin/skillfish-gpu-freq-sampler           usr/local/bin/skillfish-gpu-freq-sampler
 put $P 0644 system/etc/systemd/system/skillfish-gpu-freq.service      etc/systemd/system/skillfish-gpu-freq.service
 put $P 0644 system/etc/skel/.config/conky/skillfish.conf              etc/skel/.config/conky/skillfish.conf
-# L'autostart del HUD viaggia insieme alla configurazione conky qui sopra:
-# spedire l'una senza l'altro lascia il HUD che non parte, oppure un autostart
-# che punta a un file che non c'e'. Prima non apparteneva a NESSUN pacchetto,
-# quindi arrivava solo a chi installava dalla ISO.
+# The HUD autostart travels together with the conky configuration above: shipping
+# one without the other leaves the HUD not starting, or an autostart pointing to
+# a file that is not there. It used to belong to NO package, so it only reached
+# those who installed from the ISO.
 put $P 0644 system/etc/skel/.config/autostart/skillfish-conky.desktop etc/skel/.config/autostart/skillfish-conky.desktop
-# Spegne l'avvio automatico di Blueman: e' l'applet Bluetooth di GTK e Plasma ha
-# gia' il suo, a tema e nel vassoio. Con tutti e due accesi ne compaiono DUE, e
-# quello di Blueman passa da xembedsniproxy — fondo scuro quadrato, icona sua.
-# ⚠️ Non si disinstalla niente: si scrive Hidden=true in un file dell'utente, che
-# ha la precedenza su /etc/xdg/autostart. Chi vuole Blueman toglie quel file.
+# Turns off Blueman's autostart: it is the GTK Bluetooth applet and Plasma
+# already has its own, themed and in the tray. With both on, TWO appear, and
+# Blueman's goes through xembedsniproxy: square dark background, its own icon.
+# ⚠️ Nothing is uninstalled: Hidden=true is written in a user file, which takes
+# precedence over /etc/xdg/autostart. Whoever wants Blueman removes that file.
 put $P 0644 system/etc/skel/.config/autostart/blueman.desktop etc/skel/.config/autostart/blueman.desktop
-# skillfish-info: fastfetch in un terminale che resta aperto. Anche questi due
-# non appartenevano a nessun pacchetto. Il comando sta in uno script perche' nel
-# campo Exec di un .desktop "%s" e' un codice di sostituzione riservato e il "$"
-# va raddoppiato: desktop-file-validate rifiutava la vecchia riga.
+# skillfish-info: fastfetch in a terminal that stays open. These two did not
+# belong to any package either. The command is in a script because in the Exec
+# field of a .desktop "%s" is a reserved substitution code and "$" must be
+# doubled: desktop-file-validate rejected the old line.
 put $P 0755 system/usr/local/bin/skillfish-info                       usr/local/bin/skillfish-info
 put $P 0644 system/usr/share/applications/skillfish-info.desktop      usr/share/applications/skillfish-info.desktop
 put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-info.svg usr/share/icons/hicolor/scalable/apps/skillfish-info.svg
@@ -889,23 +889,21 @@ put $P 0644 system/usr/share/skillfish/coreunlock/LICENSE             usr/share/
 put $P 0644 system/usr/share/skillfish/coreunlock/main.c              usr/share/skillfish/coreunlock/main.c
 put $P 0644 system/usr/share/skillfish/coreunlock/Makefile            usr/share/skillfish/coreunlock/Makefile
 put $P 0755 system/usr/local/bin/skillfish-coreunlock-efi             usr/local/bin/skillfish-coreunlock-efi
-# La versione del SISTEMA (26.06.x), che non e' quella dei pacchetti (26.09.x).
-# Sta in iso/VERSIONE, cioe' nello stesso posto da cui la prende la ISO: un
-# numero solo, un posto solo. Cosi' chi aggiorna i pacchetti vede salire anche
-# la versione del sistema, invece di restare per sempre a quella dell'immagine
-# da cui aveva installato.
+# The SYSTEM version (26.06.x), which is not that of the packages (26.09.x).
+# It is in iso/VERSIONE, the same place the ISO takes it from: a single number,
+# a single place. So whoever updates the packages also sees the system version go
+# up, instead of staying forever at that of the image they installed from.
 MEDIA=$(tr -d ' \n' < iso/VERSIONE 2>/dev/null)
 [ -n "$MEDIA" ] || { echo "manca iso/VERSIONE: non so che versione timbrare" >&2; exit 2; }
-# ⚠️ SI METTE IL FILE DEL REPOSITORY, POI SI TIMBRA LA COPIA. Ogni `put`
-# annota la sorgente, e `ctrl` piu' avanti costruisce il changelog facendo
-# `git log` su ognuna: dandogli un file di /tmp, git usciva 128 e la
-# costruzione moriva in silenzio.
+# ⚠️ PUT THE REPOSITORY FILE, THEN STAMP THE COPY. Every `put` records the
+# source, and `ctrl` further on builds the changelog by running `git log` on each:
+# given a file from /tmp, git exited 128 and the build died silently.
 put $P 0644 system/usr/lib/os-release usr/lib/os-release
 
-# ⚠️ LA FINESTRA «INFORMAZIONI SUL SISTEMA» NON LEGGE os-release. Legge
-# /etc/xdg/kcm-about-distrorc, che diceva «26.06» su tutte e tre le macchine
-# mentre os-release diceva gia' 26.06.5. Il file e' di desktop-base, quindi
-# viaggia con un divert come gli altri.
+# ⚠️ THE «ABOUT THIS SYSTEM» WINDOW DOES NOT READ os-release. It reads
+# /etc/xdg/kcm-about-distrorc, which said «26.06» on all three machines while
+# os-release already said 26.06.5. The file belongs to desktop-base, so it
+# travels with a divert like the others.
 install -d "$OUT/$P/etc/xdg"
 cat > "$OUT/$P/etc/xdg/kcm-about-distrorc" <<KCM
 [General]
@@ -914,7 +912,7 @@ Version=${MEDIA} "Aetherium"
 KCM
 note_src $P system/usr/lib/os-release
 
-# /etc/lsb-release non appartiene a nessun pacchetto: lo scriviamo noi.
+# /etc/lsb-release belongs to no package: we write it.
 cat > "$OUT/$P/etc/lsb-release" <<LSB
 DISTRIB_ID=SkillFishOS
 DISTRIB_RELEASE=${MEDIA}
@@ -922,7 +920,7 @@ DISTRIB_CODENAME=aetherium
 DISTRIB_DESCRIPTION="SkillFishOS ${MEDIA} (Aetherium)"
 LSB
 
-# /etc/issue e issue.net sono di base-files: divert anche loro.
+# /etc/issue and issue.net belong to base-files: divert them too.
 printf 'SkillFishOS %s "Aetherium" \\n \\l\n\n' "$MEDIA" > "$OUT/$P/etc/issue"
 printf 'SkillFishOS %s "Aetherium"\n' "$MEDIA" > "$OUT/$P/etc/issue.net"
 echo "    versione anche in kcm-about-distrorc, lsb-release, issue: $MEDIA"
@@ -932,15 +930,14 @@ sed -i -e "s|^PRETTY_NAME=.*|PRETTY_NAME=\"SkillFishOS ${MEDIA} (Aetherium)\"|" 
        "$OUT/$P/usr/lib/os-release"
 echo "    os-release timbrato: $MEDIA"
 
-# ⚠️ skillfish-boot E' UNA DIPENDENZA, e la direzione e' voluta.
-# Quel pacchetto porta il frammento di /etc/default/grub.d che mette i
-# parametri della scheda solo su una BC-250, e skillfish-clean-cmdline che
-# li toglie dalle macchine che BC-250 non sono. Fino al 17/09/2026 non
-# dipendeva da lui NESSUNO (`apt-cache rdepends skillfish-boot` era vuoto):
-# arrivava solo installando da una ISO costruita dopo il 12/09, cioe' da
-# nessuna di quelle pubblicate. Al contrario non servirebbe a niente:
-# skillfish-boot non se lo installa nessuno per nome, mentre skillfish-base
-# ce l'hanno tutti.
+# ⚠️ skillfish-boot IS A DEPENDENCY, and the direction is intended.
+# That package brings the /etc/default/grub.d fragment that sets the board
+# parameters only on a BC-250, and skillfish-clean-cmdline, which takes them away
+# from machines that are not one. Until 17/09/2026 NOTHING depended on it
+# (`apt-cache rdepends skillfish-boot` was empty): it only arrived by installing
+# from an ISO built after 12/09, that is from none of the published ones. The other
+# way round would be useless: nobody installs skillfish-boot by name, while
+# everybody has skillfish-base.
 # skillfish-desktop-guard for the same reason as skillfish-boot: base is the
 # one package every installation already has, so this is how the guard reaches
 # machines installed before it existed (issue #87).
@@ -979,9 +976,9 @@ sed -i 's/^Depends: .*/&\nRecommends: skillfishos-kernel, nvtop, figlet, curl/' 
 cat > "$OUT/$P/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
 set -e
-# La regola sudo della sessione live non ha senso su un sistema installato:
-# li' l'utente live non esiste piu'. Se resta, e' una riga che aspetta solo
-# che qualcuno crei un utente con quel nome.
+# The sudo rule of the live session makes no sense on an installed system: the
+# live user no longer exists there. If it stays, it is a line just waiting for
+# someone to create a user with that name.
 if [ -f /etc/sudoers.d/99-skillfish-live ] && ! id live >/dev/null 2>&1; then
     rm -f /etc/sudoers.d/99-skillfish-live
 fi
@@ -1064,20 +1061,20 @@ if [ -d /run/systemd/system ]; then
   # Now, not at the next boot: the board that is updating may be the one that
   # goes to sleep in fifteen minutes and never comes back.
   /usr/local/bin/skillfish-no-sleep || true
-  # enable --now avvia solo se e' ferma: se era gia' attiva con la vecchia
-  # definizione, la nuova (RemainAfterExit + ExecStop) non entrerebbe in vigore
-  # fino al riavvio. Il try-restart e' innocuo: scrive il marcatore e lo
-  # riconsuma subito.
+  # enable --now starts it only if stopped: if it was already active with the old
+  # definition, the new one (RemainAfterExit + ExecStop) would not take effect
+  # until reboot. The try-restart is harmless: it writes the marker and consumes
+  # it again right away.
   systemctl try-restart skillfish-freeze-check.service || true
-  # Ritira le righe scritte dal rilevatore di prima del 18/08/2026, quello che
-  # chiamava freeze ogni riavvio pulito. Restano in un file accanto, non si
-  # cancellano: erano dati sbagliati, non dati di cui disfarsi.
-  # ⚠️ Si distingue dal FORMATO: il vecchio scriveva «unclean-shutdown cpu=»,
-  # il nuovo scrive «unclean-shutdown profile=». Cosi' chi ha anche piantate
-  # vere, registrate dal nuovo, se le tiene.
-  # ⚠️ Una volta sola: senza il segno, ogni aggiornamento rifarebbe il lavoro e
-  # su una macchina dove qualcuno avesse rimesso il file a mano glielo
-  # toglierebbe di nuovo.
+  # Withdraws the lines written by the detector from before 18/08/2026, the one
+  # that called every clean reboot a freeze. They stay in a file alongside, they
+  # are not deleted: they were wrong data, not data to throw away.
+  # ⚠️ Told apart by FORMAT: the old one wrote «unclean-shutdown cpu=», the new
+  # one writes «unclean-shutdown profile=». So whoever also has real hangs,
+  # recorded by the new one, keeps them.
+  # ⚠️ Only once: without the marker every update would redo the work, and on a
+  # machine where someone had put the file back by hand it would take it away
+  # again.
   FRZLOG=/var/log/skillfish-freeze.log
   FRZOLD=/var/log/skillfish-freeze.log.vecchio-rilevatore
   FRZMARK=/var/lib/skillfish/freeze-log-ritirato
@@ -1090,23 +1087,23 @@ if [ -d /run/systemd/system ]; then
     fi
     mkdir -p /var/lib/skillfish && : > "$FRZMARK"
   fi
-  # Ripulisce cio' che la live si lascia dietro su un sistema installato:
-  # l'accesso automatico dell'utente 'live' e il generatore di getty orfano.
-  # Non fa niente se non c'e' niente da fare, ed e' l'unico modo di arrivare
-  # a chi ha installato prima che la correzione esistesse.
+  # Cleans up what the live session leaves behind on an installed system: the
+  # autologin of the 'live' user and the orphan getty generator.
+  # It does nothing if there is nothing to do, and it is the only way to reach
+  # those who installed before the fix existed.
   /usr/local/bin/skillfish-clean-live-autologin >/dev/null 2>&1 || true
-  # Il gancio del kernel serve ai kernel FUTURI; chi ha gia' installato il
-  # 7.2 a mano, o lo installera' nella stessa transazione di questo
-  # pacchetto, ha bisogno che il sorgente sia corretto adesso.
+  # The kernel hook is for FUTURE kernels; whoever already installed 7.2 by hand,
+  # or will install it in the same transaction as this package, needs the source
+  # fixed now.
   /usr/local/bin/skillfish-fix-nct6687 >/dev/null 2>&1 || true
-  # Rimedi ai flatpak che su questo hardware non partono (per ora ProtonUp-Qt,
-  # che aborta all'avvio perche' GLX non ha configurazioni a buffer singolo).
+  # Remedies for flatpaks that do not start on this hardware (for now ProtonUp-Qt,
+  # which aborts at startup because GLX has no single-buffer configurations).
   /usr/local/bin/skillfish-flatpak-rimedi >/dev/null 2>&1 || true
-  # Lo sblocco degli 8 core dal 16/08/2026 e' A RICHIESTA: il servizio resta
-  # abilitato ma non parte senza il segnaposto. Chi aveva gia' gli 8 core li ha
-  # perche' il vecchio servizio glieli sbloccava da solo: se al momento
-  # dell'aggiornamento la maschera e' gia' 0xFF vuol dire che li stava usando, e
-  # non glieli spegniamo sotto il naso. Chi non li aveva resta com'era.
+  # Since 16/08/2026 the 8-core unlock is ON DEMAND: the service stays enabled
+  # but does not start without the flag file. Whoever already had 8 cores has
+  # them because the old service unlocked them on its own: if at update time the
+  # mask is already 0xFF it means they were using them, and we do not turn them
+  # off under their nose. Whoever did not have them stays as before.
   # ⚠️ Only coming from those versions. Without the check, whoever turned the
   # switch off and updated before the next power off (the 8 cores stay on until
   # then) got it back on.
@@ -1120,10 +1117,10 @@ if [ -d /run/systemd/system ]; then
       "# Si spegne dall'interruttore 8 core in SkillFishOS Tuner." \
       > /etc/skillfish/core-unlock.abilitato
   fi
-  # ntsync serve a Proton: caricalo subito, non al prossimo riavvio
+  # ntsync is needed by Proton: load it now, not at the next reboot
   modprobe ntsync 2>/dev/null || true
-  # guardia hardware sui servizi specifici della BC-250: senza, su un PC
-  # normale ripartono ogni 5 secondi all'infinito
+  # hardware guard on the BC-250-specific services: without it, on a normal PC
+  # they restart every 5 seconds forever
   for u in cyan-skillfish-governor skillfish-core-unlock skillfish-cu            skillfish-gpu-freq skillfish-gpu-util skillfish-thermal-guard            skillfish-dp-hotswap bc250-smu-oc; do
     f=""
     for d in /etc/systemd/system /usr/lib/systemd/system; do
@@ -1132,34 +1129,35 @@ if [ -d /run/systemd/system ]; then
     [ -n "$f" ] || continue
     grep -q 'ExecCondition=/usr/local/bin/skillfish-is-bc250' "$f" && continue
     grep -q '^ExecStart=' "$f" || continue
-    # Il ritorno a capo va scritto come \n nella sostituzione. Prima c'era un
-    # a capo VERO dentro le virgolette singole, e sed rispondeva
+    # The newline must be written as \n in the substitution. There used to be a
+    # REAL newline inside the single quotes, and sed answered
     #   sed: -e expression #1, char 65: unterminated `s' command
-    # cioe' non inseriva NIENTE: la guardia hardware non e' mai stata aggiunta a
-    # questi servizi, che e' proprio il guasto che doveva evitare.
+    # that is it inserted NOTHING: the hardware guard was never added to these
+    # services, which is exactly the fault it was meant to prevent.
     sed -i '0,/^ExecStart=/s|^ExecStart=|ExecCondition=/usr/local/bin/skillfish-is-bc250\nExecStart=|' "$f" || true
   done
   systemctl daemon-reload || true
   sf_start skillfish-gpu-freq.service
-  # lo stato failed di prima resta appiccicato anche dopo la correzione
+  # the earlier failed state stays stuck even after the fix
   systemctl reset-failed skillfish-wol.service bc250-smu-oc.service 2>/dev/null || true
   sf_start skillfish-wol.service
   udevadm control --reload 2>/dev/null || true
-  # Snapshot Btrfs: abilita il servizio e falli adesso, non al prossimo riavvio.
-  # Chi ha installato da una ISO precedente non ha /.snapshots come sottovolume e
-  # quindi non ha nemmeno un punto di ripristino: con questo aggiornamento lo
-  # ottiene subito. Sulla macchina di build lo script vede che c'e' gia' tutto ed
-  # esce in un istante.
+  # Btrfs snapshot: enable the service and take them now, not at the next reboot.
+  # Whoever installed from an earlier ISO does not have /.snapshots as a
+  # subvolume and so has not even one restore point: with this update they get it
+  # right away. On the build machine the script sees that everything is already
+  # there and exits in an instant.
   if [ -x /usr/local/bin/skillfish-firstboot-snapshots.sh ]; then
     /usr/local/bin/skillfish-firstboot-snapshots.sh || true
   fi
-  # Accesso automatico rimasto dalla sessione live. Sul sistema installato punta
-  # a un utente che li' non esiste: SDDM ci prova a ogni avvio, fallisce con
-  # "could not identify user" e ripiega sulla schermata di accesso. Nessun danno,
-  # ma una riga rossa nel journal a ogni avvio.
-  # La condizione e' precisa: si tocca il file SOLO se l'utente indicato non
-  # esiste. Sulla sessione live l'utente c'e' e il file resta dov'e', che e'
-  # esattamente quello che serve perche' la live parta senza chiedere nulla.
+  # Autologin left over from the live session. On the installed system it points
+  # to a user that does not exist there: SDDM tries at every boot, fails with
+  # "could not identify user" and falls back to the login screen. No harm, but a
+  # red line in the journal at every boot.
+  # The condition is precise: the file is touched ONLY if the named user does not
+  # exist. On the live session the user is there and the file stays where it is,
+  # which is exactly what is needed for the live to start without asking
+  # anything.
   AL=/etc/sddm.conf.d/autologin.conf
   if [ -f "$AL" ]; then
     u=$(sed -n 's/^ *User *= *//p' "$AL" | head -1)
@@ -1168,7 +1166,7 @@ if [ -d /run/systemd/system ]; then
       echo "SkillFishOS: tolto l'accesso automatico dell'utente «$u», che su questo sistema non esiste"
     fi
   fi
-  # e le voci di ripristino nel menu, subito
+  # and the recovery entries in the menu, right away
   [ -x /usr/local/bin/skillfish-snapshot-menu ] && /usr/local/bin/skillfish-snapshot-menu || true
   modprobe sp5100_tco 2>/dev/null || true
   modprobe nct6687 force=1 2>/dev/null || true
@@ -1178,33 +1176,32 @@ fi
 # ACPI P-states: the BC-250 firmware exposes no _PSS, so Linux has no cpufreq at all.
 # The helper injects an SSDT via GRUB's early initrd and no-ops on anything that is
 # not a BC-250. It only rewrites the GRUB config — the change lands on next boot.
-# "auto", non "enable": su una macchina che non e' una BC-250 la tabella non va
-# solo "non attivata", va TOLTA, perche' l'immagine se la porta dietro dalla
-# scheda di sviluppo dove era attiva. Con "enable" lo script si limitava a dire
-# "non e' una BC-250" e se ne andava, lasciando l'iniezione al suo posto e 32
-# errori ACPI a ogni avvio.
+# "auto", not "enable": on a machine that is not a BC-250 the table must not just
+# be left "not enabled", it must be REMOVED, because the image carries it over
+# from the development board where it was active. With "enable" the script only
+# said "not a BC-250" and left, leaving the injection in place and 32 ACPI errors
+# at every boot.
 /usr/local/bin/skillfish-acpi-pstates auto || true
 
-# HUD: niente piu' migrazione delle barre a mano.
-# Serviva quando le barre stavano scritte nella configurazione: passando da 6
-# a 8 core andavano riscritte le due righe. Da skillfish-hud-config v11 le
-# barre non stanno piu' li' - le stampa skillfish-hud-cpubars a ogni giro di
-# conky - e una configurazione piu' vecchia della v11 viene rigenerata da
-# skillfish-hud al primo avvio, grazie alla firma del generatore. Riscrivere
-# righe che non esistono piu' non farebbe danno, ma direbbe una bugia a chi
-# legge il codice.
+# HUD: no more manual migration of the bars.
+# It was needed when the bars were written in the configuration: going from 6 to
+# 8 cores the two lines had to be rewritten. Since skillfish-hud-config v11 the
+# bars are no longer there (skillfish-hud-cpubars prints them at every conky
+# round), and a configuration older than v11 is regenerated by skillfish-hud at
+# first start, thanks to the generator signature. Rewriting lines that no longer
+# exist would do no harm, but would tell a lie to whoever reads the code.
 
-# Le quattro lingue di SkillFishOS.
+# The four languages of SkillFishOS.
 #
-# Le traduzioni polacche (di cyryllo) sono nelle app da mesi, ma sull'immagine
-# risultavano generati solo en_US e it_IT: senza il locale generato, KDE non
-# mostra la lingua nel menu delle impostazioni e SDDM non la offre. Il polacco
-# era quindi presente nel codice e irraggiungibile per l'utente. Verificato
-# sulla scheda con `locale -a`: due voci in tutto.
+# The Polish translations (by cyryllo) have been in the apps for months, but on
+# the image only en_US and it_IT were generated: without the generated locale,
+# KDE does not show the language in the settings menu and SDDM does not offer it.
+# So Polish was present in the code and unreachable for the user. Checked on the
+# board with `locale -a`: two entries in all.
 #
-# Qui li abilitiamo tutti e quattro in locale.gen e rigeneriamo, ma solo se
-# qualcosa e' davvero cambiato: locale-gen ci mette parecchio e non ha senso
-# rifarlo a ogni aggiornamento del pacchetto.
+# Here we enable all four in locale.gen and regenerate, but only if something
+# really changed: locale-gen takes a long time and there is no point redoing it
+# at every package update.
 if [ -f /etc/locale.gen ]; then
   need=0
   for l in en_US.UTF-8 it_IT.UTF-8 pl_PL.UTF-8 uk_UA.UTF-8; do
@@ -1224,14 +1221,14 @@ if [ -f /etc/locale.gen ]; then
   fi
 fi
 
-# La guardia termica legge da qui la temperatura oltre la quale rallenta la
-# CPU. ⚠️ Prima quel limite stava scritto DENTRO lo script della guardia, e il
-# Tuner riscriveva l'intero script a ogni modifica: due copie della stessa
-# logica, e una correzione fatta nel file del pacchetto spariva alla prima
-# modifica dal Tuner. Ora lo script e' uno solo e il limite sta qui.
-# Chi aggiorna da una versione vecchia riparte dal predefinito: il valore che
-# aveva scelto vive comunque nel profilo del Tuner e torna da solo appena
-# riapplica il profilo.
+# The thermal guard reads from here the temperature above which it slows down the
+# CPU. ⚠️ That limit used to be written INSIDE the guard script, and the Tuner
+# rewrote the whole script at every change: two copies of the same logic, and a
+# fix made in the package file disappeared at the first change from the Tuner.
+# Now there is one script and the limit is here.
+# Whoever updates from an old version restarts from the default: the value they
+# had chosen still lives in the Tuner profile and comes back by itself as soon as
+# the profile is reapplied.
 if [ ! -f /etc/skillfish/thermal-guard.conf ]; then
   mkdir -p /etc/skillfish
   {
@@ -1313,25 +1310,25 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
 fi
 exit 0
 PRERM
-# ⚠️ IL DIVERT VA MESSO PRIMA CHE IL FILE ARRIVI. /usr/lib/os-release e' di
-# base-files: senza deviarlo, dpkg si rifiuta di scompattare skillfish-base e
-# lascia il sistema a meta' (e' successo il 13/09 con /etc/skel/.face). Il
-# divert serve anche dopo: senza, il primo aggiornamento di base-files si
-# riprende il file e la versione torna quella di Debian.
+# ⚠️ THE DIVERT MUST BE SET BEFORE THE FILE ARRIVES. /usr/lib/os-release belongs
+# to base-files: without diverting it, dpkg refuses to unpack skillfish-base and
+# leaves the system half done (it happened on 13/09 with /etc/skel/.face). The
+# divert is needed later too: without it, the first base-files update takes the
+# file back and the version becomes Debian's again.
 cat > "$OUT/$P/DEBIAN/preinst" <<'PREINST'
 #!/bin/sh
 set -e
 
-# ⚠️ NON SI DECIDE SUL CASO PULITO, SI DECIDE SU QUELLO CHE SI TROVA.
-# Su una macchina dove qualcuno ha lanciato a mano fix-osrelease-branding.sh
-# esiste gia' una deviazione LOCALE, che non appartiene a nessun pacchetto.
-# Aggiungerne una nostra sopra fa uscire dpkg-divert con 2: il preinst
-# fallisce, dpkg annulla l'aggiornamento, e chi aggiorna non capisce perche'.
-# Provato sulla scheda di sviluppo il 13/09/2026, ed e' andata esattamente
-# cosi'.
-# ⚠️ TRE FILE IN PIU', STESSA STORIA. kcm-about-distrorc e' di desktop-base,
-# issue e issue.net di base-files: senza deviarli dpkg rifiuta di scompattare e
-# lascia il sistema a meta'. lsb-release non e' di nessuno e non si devia.
+# ⚠️ DO NOT DECIDE ON THE CLEAN CASE, DECIDE ON WHAT YOU FIND.
+# On a machine where someone ran fix-osrelease-branding.sh by hand there is
+# already a LOCAL diversion, which belongs to no package. Adding ours on top makes
+# dpkg-divert exit with 2: the preinst fails, dpkg cancels the upgrade, and the
+# person updating does not understand why. Tried on the development board on
+# 13/09/2026, and that is exactly how it went.
+# ⚠️ THREE MORE FILES, SAME STORY. kcm-about-distrorc belongs to desktop-base,
+# issue and issue.net to base-files: without diverting them dpkg refuses to unpack
+# and leaves the system half done. lsb-release belongs to nobody and is not
+# diverted.
 for F in /etc/xdg/kcm-about-distrorc /etc/issue /etc/issue.net; do
     Q=$(dpkg-divert --listpackage "$F" 2>/dev/null || true)
     if [ "$Q" != "skillfish-base" ]; then
@@ -1353,28 +1350,27 @@ done
 CHI=$(dpkg-divert --listpackage /usr/lib/os-release 2>/dev/null || true)
 
 if [ "$CHI" != "skillfish-base" ]; then
-    # ⚠️ SI TOGLIE SENZA RINOMINARE. Rinominare vuol dire rimettere
-    # /usr/lib/os-release.debian al posto di /usr/lib/os-release, dove un file
-    # c'e' gia': il comando fallisce, e se l'errore si ingoia l'aggiunta dopo
-    # sbatte contro la deviazione ancora presente (uscita 2, aggiornamento
-    # annullato). Misurato sulla scheda di sviluppo il 13/09/2026.
-    # ⚠️ DI CHI E' LA DEVIAZIONE VA DETTO PER ESTESO. Dentro un maintainer
-    # script dpkg esporta DPKG_MAINTSCRIPT_PACKAGE e dpkg-divert lo assume come
-    # --package: un --remove nudo chiede di togliere la deviazione DI
-    # skillfish-base, e se quella presente e' locale le due non combaciano
-    # («corrispondenza errata sul pacchetto», uscita 2, aggiornamento
-    # annullato). A mano, in una shell, le stesse righe riuscivano: li' quella
-    # variabile non c'e'.
+    # ⚠️ REMOVE IT WITHOUT RENAMING. Renaming means putting
+    # /usr/lib/os-release.debian back in place of /usr/lib/os-release, where a
+    # file is already there: the command fails, and if the error is swallowed the
+    # add afterwards runs into the diversion still present (exit 2, upgrade
+    # cancelled). Measured on the development board on 13/09/2026.
+    # ⚠️ WHOSE DIVERSION IT IS MUST BE SPELLED OUT. Inside a maintainer script
+    # dpkg exports DPKG_MAINTSCRIPT_PACKAGE and dpkg-divert takes it as
+    # --package: a bare --remove asks to remove skillfish-base's diversion, and
+    # if the present one is local the two do not match («package mismatch», exit
+    # 2, upgrade cancelled). By hand, in a shell, the same lines worked: that
+    # variable is not there.
     if [ "$CHI" = LOCAL ]; then
         dpkg-divert --local --no-rename --remove /usr/lib/os-release
     elif [ -n "$CHI" ]; then
         dpkg-divert --package "$CHI" --no-rename --remove /usr/lib/os-release
     fi
 
-    # ⚠️ E QUI --rename SERVE, ma solo se il file di Debian non e' gia' da
-    # parte: sul caso pulito sposta quello di base-files in .debian invece di
-    # lasciarlo sotto il nostro. Se .debian c'e' gia', rinominare lo
-    # sovrascriverebbe.
+    # ⚠️ AND HERE --rename IS NEEDED, but only if the Debian file is not already
+    # set aside: in the clean case it moves the base-files one to .debian instead
+    # of leaving it under ours. If .debian is already there, renaming would
+    # overwrite it.
     if [ -e /usr/lib/os-release.debian ]; then
         dpkg-divert --package skillfish-base --divert /usr/lib/os-release.debian \
             --no-rename --add /usr/lib/os-release
@@ -1383,12 +1379,12 @@ if [ "$CHI" != "skillfish-base" ]; then
             --rename --add /usr/lib/os-release
     fi
 fi
-# se era gia' nostra non si tocca niente
+# if it was already ours, touch nothing
 
 exit 0
 PREINST
 
-# E quando il pacchetto se ne va, il file di Debian torna al suo posto.
+# And when the package goes away, the Debian file goes back in its place.
 cat > "$OUT/$P/DEBIAN/postrm" <<'POSTRM'
 #!/bin/sh
 set -e
@@ -1407,50 +1403,49 @@ chmod 0755 "$OUT/$P/DEBIAN/postinst" "$OUT/$P/DEBIAN/prerm" \
            "$OUT/$P/DEBIAN/preinst" "$OUT/$P/DEBIAN/postrm"
 
 P=skillfish-console
-# La scheda AppStream: senza, la descrizione esiste solo in inglese,
-# perche' apt la tiene nel control e li' la lingua e' una sola.
+# The AppStream page: without it the description exists only in English,
+# because apt keeps it in control and there is only one language there.
 shot $P apps/console/os.skillfish.console.metainfo.xml
 put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-console.svg usr/share/icons/hicolor/scalable/apps/skillfish-console.svg
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-console.png usr/share/icons/hicolor/48x48/apps/skillfish-console.png
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-console.png usr/share/icons/hicolor/128x128/apps/skillfish-console.png
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-console.png usr/share/icons/hicolor/256x256/apps/skillfish-console.png
 put $P 0755 system/usr/local/bin/skillfish-gaming-mode usr/local/bin/skillfish-gaming-mode
-# Le mappe Deck di Steam mandano alcuni giochi nativi (Portal 2) su Proton, dove
-# crollano: la console li riporta al runtime nativo prima di avviare Steam.
+# Steam's Deck maps send some native games (Portal 2) to Proton, where they
+# crash: the console puts them back on the native runtime before starting Steam.
 put $P 0755 system/usr/local/bin/skillfish-console-native usr/local/bin/skillfish-console-native
 put $P 0644 system/usr/share/wayland-sessions/skillfish-gaming.desktop usr/share/wayland-sessions/skillfish-gaming.desktop
-# Il comando che permette di USCIRE dalla console. Con -steamos3 Steam crede di
-# essere su SteamOS e per tornare al desktop esegue `steamos-session-select
-# desktop`: da noi non esisteva, quindi restava per sempre su "passaggio al
-# desktop in corso".
+# The command that lets you EXIT the console. With -steamos3 Steam thinks it is
+# on SteamOS and to go back to the desktop runs `steamos-session-select
+# desktop`: we did not have it, so it stayed forever on "switching to desktop".
 #
-# Due copie: una sull'host, una in /opt perche' Steam e' un flatpak e lo esegue
-# DENTRO il sandbox. Non puo' stare sotto /usr — li' il sandbox ha gia' il
-# proprio runtime e flatpak si rifiuta di montarci sopra il percorso dell'host.
+# Two copies: one on the host, one in /opt because Steam is a flatpak and runs it
+# INSIDE the sandbox. It cannot be under /usr: there the sandbox already has its
+# own runtime and flatpak refuses to mount the host path over it.
 put $P 0755 system/usr/local/bin/steamos-session-select usr/local/bin/steamos-session-select
 put $P 0755 system/usr/local/bin/steamos-session-select opt/skillfish/steam-bin/steamos-session-select
 put $P 0755 system/usr/local/bin/skillfish-console-permessi usr/local/bin/skillfish-console-permessi
 ctrl $P "gamescope, flatpak" "SkillFishOS Console - SteamOS-style Big Picture session" \
   "A session that opens straight into a full-screen interface driven with a
 controller. Separate from the desktop session, chosen at login."
-# Steam deve poter trovare ed eseguire quel comando, e poter spegnere la
-# macchina: i permessi stanno tutti in skillfish-console-permessi, che il
-# postinst chiama qui e skillfish-giochi-cartella di nuovo al primo avvio
-# (l'immagine perde le righe filesystems= quando viene ripulita).
+# Steam must be able to find and run that command, and to shut down the machine:
+# the permissions are all in skillfish-console-permessi, which the postinst calls
+# here and skillfish-giochi-cartella again at first boot (the image loses the
+# filesystems= lines when it is cleaned up).
 cat > "$OUT/$P/DEBIAN/postinst" <<'POSTCONS'
 #!/bin/sh
 set -e
 if command -v flatpak >/dev/null 2>&1; then
   /usr/local/bin/skillfish-console-permessi 2>/dev/null || true
-  # I lanciatori devono vedere /games appena installati. L'installatore crea
-  # il sottovolume @games (compress=zstd:1, copy-on-write disattivato) ma i
-  # flatpak vedono solo cio' che gli concediamo: senza questo, Steam non puo'
-  # scrivere nella cartella dei giochi e l'utente deve scoprirselo da solo.
+  # The launchers must see /games as soon as they are installed. The installer
+  # creates the @games subvolume (compress=zstd:1, copy-on-write disabled) but
+  # flatpaks only see what we grant them: without this, Steam cannot write in the
+  # games folder and the user has to work it out alone.
   for _app in com.valvesoftware.Steam com.heroicgameslauncher.hgl               io.github.ryubing.Ryujinx org.vinegarhq.Sober; do
     flatpak override --system --filesystem=/games "$_app" 2>/dev/null || true
   done
-  # ⚠️ MANGOHUD=1 NON si spedisce: accenderebbe la sovrimpressione su ogni
-  # gioco, sempre. La accende skillfish-banco quando c'e' da misurare.
+  # ⚠️ MANGOHUD=1 is NOT shipped: it would turn on the overlay on every game,
+  # always. skillfish-banco turns it on when there is something to measure.
 fi
 exit 0
 POSTCONS
@@ -1467,14 +1462,14 @@ put $P 0644 apps/dashboard/web/app.js      usr/share/skillfish/dashboard/app.js
 put $P 0644 apps/dashboard/web/theme.css   usr/share/skillfish/dashboard/theme.css
 put $P 0644 apps/dashboard/web/theme.js    usr/share/skillfish/dashboard/theme.js
 put $P 0644 apps/dashboard/web/icons.js    usr/share/skillfish/dashboard/icons.js
-# ⚠️ telem.js PRIMA di tutto: contiene i grafici e la tabella TELEM che
-# app.js usa. Se manca, la dashboard resta a schermo bianco.
+# ⚠️ telem.js FIRST of all: it contains the charts and the TELEM table that
+# app.js uses. If it is missing, the dashboard stays a white screen.
 put $P 0644 apps/dashboard/web/telem.js    usr/share/skillfish/dashboard/telem.js
 put $P 0644 apps/dashboard/web/telemetria.html usr/share/skillfish/dashboard/telemetria.html
-# i18n.js e' il dizionario condiviso delle pagine che NON caricano app.js
-# (tuner, hub, aichat). Se non viaggia nel pacchetto quelle tre pagine lo
-# chiedono, ricevono un 404 e restano senza traduzioni: il difetto sarebbe
-# passato inosservato perche' il testo statico resta comunque leggibile.
+# i18n.js is the shared dictionary of the pages that do NOT load app.js
+# (tuner, hub, aichat). If it does not travel in the package those three pages
+# request it, get a 404 and stay untranslated: the fault would have gone
+# unnoticed because the static text is still readable.
 put $P 0644 apps/dashboard/web/i18n.js     usr/share/skillfish/dashboard/i18n.js
 put $P 0644 apps/dashboard/web/aichat.html usr/share/skillfish/dashboard/aichat.html
 put $P 0644 apps/dashboard/web/tuner.html  usr/share/skillfish/dashboard/tuner.html
@@ -1484,13 +1479,13 @@ put $P 0644 apps/dashboard/web/profili.html usr/share/skillfish/dashboard/profil
 put $P 0644 apps/dashboard/web/hub.html    usr/share/skillfish/dashboard/hub.html
 put $P 0644 apps/dashboard/web/hud.html    usr/share/skillfish/dashboard/hud.html
 put $P 0644 apps/dashboard/web/snapshots.html usr/share/skillfish/dashboard/snapshots.html
-# Il modulo Ventola del Remote Manager. ⚠️ Non rifa' il controllo: legge
-# quello che skillfish-fand pubblica e scrive dal suo helper. Due controllori
-# sullo stesso PWM li abbiamo gia' avuti una volta, e si vedeva.
+# The Fan module of the Remote Manager. ⚠️ It does not redo the control: it reads
+# what skillfish-fand publishes and writes through its helper. We have already
+# had two controllers on the same PWM once, and it showed.
 put $P 0644 apps/dashboard/web/ventola.html usr/share/skillfish/dashboard/ventola.html
-# La favicon delle pagine della dashboard: la stessa del sito. Senza questa
-# riga la pagina la chiede e prende un 404, che nella scheda del browser si
-# vede come icona vuota — cioe' come prima.
+# The favicon of the dashboard pages: the same as the website. Without this line
+# the page requests it and gets a 404, which shows in the browser tab as an empty
+# icon, that is as before.
 put $P 0644 apps/dashboard/web/badge.png   usr/share/skillfish/dashboard/badge.png
 put $P 0644 system/etc/skillfish/dashboard.json usr/share/skillfish/dashboard-default.json
 put $P 0644 system/etc/systemd/system/skillfish-dashboard.service etc/systemd/system/skillfish-dashboard.service
@@ -1502,9 +1497,9 @@ put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-remote.png usr
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-remote.png usr/share/icons/hicolor/256x256/apps/skillfish-remote.png
 opt $P 0644 system/usr/share/polkit-1/actions/os.skillfish.remote-manager.policy usr/share/polkit-1/actions/os.skillfish.remote-manager.policy
 mkdir -p "$OUT/$P/DEBIAN"
-# Questo pacchetto scrive il proprio control a mano invece di usare ctrl(),
-# quindi va chiamata docs() esplicitamente: senza, era l'unico a restare senza
-# changelog e copyright.
+# This package writes its own control by hand instead of using ctrl(), so docs()
+# must be called explicitly: without it, it was the only one left without
+# changelog and copyright.
 docs $P
 cat > "$OUT/$P/DEBIAN/control" <<EOF
 Package: skillfish-dashboard
@@ -1524,33 +1519,33 @@ Description: SkillFishOS Remote Manager - web control dashboard for the BC-250
  logs, Wake-on-LAN and ZeroTier. Ships the always-available daemon plus the
  native Remote Manager toggle app.
 EOF
-# ⚠️ Si MASCHERA ttyd.service, non lo si disabilita soltanto.
-# Il pacchetto Debian ttyd porta una sua unita' abilitata, che parte con le
-# opzioni di /etc/default/ttyd (-W -i lo -p 7681 -O login) e occupa la porta
-# 7681 SENZA il percorso base /terminal. La dashboard inoltra /terminal/...
-# senza togliere il prefisso, perche' si aspetta il ttyd che avvia lei con
-# -b /terminal: con quello di systemd in mezzo, il terminale rispondeva 404.
-# Disabilitarla non basta: ha Restart=, e un aggiornamento di ttyd la
-# rimetterebbe in piedi. Con `-O login` per giunta il terminale richiedeva di
-# nuovo utente e password, buttando via il single sign-on della dashboard.
+# ⚠️ ttyd.service is MASKED, not just disabled.
+# The Debian ttyd package brings its own enabled unit, which starts with the
+# options of /etc/default/ttyd (-W -i lo -p 7681 -O login) and occupies port 7681
+# WITHOUT the /terminal base path. The dashboard forwards /terminal/... without
+# removing the prefix, because it expects the ttyd it starts itself with
+# -b /terminal: with systemd's one in the way, the terminal answered 404.
+# Disabling it is not enough: it has Restart=, and a ttyd update would bring it
+# up again. With `-O login` on top, the terminal asked for user and password
+# again, throwing away the dashboard single sign-on.
 printf '#!/bin/sh\nset -e\nmkdir -p /etc/skillfish\n[ -f /etc/skillfish/dashboard.json ] || cp /usr/share/skillfish/dashboard-default.json /etc/skillfish/dashboard.json\nif [ -d /run/systemd/system ]; then\n  systemctl daemon-reload || true\n  systemctl disable --now ttyd.service 2>/dev/null || true\n  systemctl mask ttyd.service 2>/dev/null || true\n  systemctl try-restart skillfish-dashboard.service 2>/dev/null || true\nfi\nupdate-desktop-database -q 2>/dev/null || true\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
 printf '#!/bin/sh\nset -e\nif [ "$1" = remove ] || [ "$1" = purge ]; then systemctl disable --now skillfish-dashboard.service 2>/dev/null || true; fi\nexit 0\n' > "$OUT/$P/DEBIAN/prerm"
 chmod 0755 "$OUT/$P/DEBIAN/postinst" "$OUT/$P/DEBIAN/prerm"
 
 P=skillfish-primo-avvio
-# La finestra che chiede cosa installare, e quello che serve a installarlo.
+# The window that asks what to install, and what is needed to install it.
 #
-# ⚠️ LA FINESTRA NON INSTALLA NIENTE. Passa le scelte all'helper via pkexec, e
-# l'helper fa partire il servizio. Un programma che l'utente puo' chiudere non
-# deve mai essere quello che decide se il sistema finisce di prepararsi.
+# ⚠️ THE WINDOW INSTALLS NOTHING. It passes the choices to the helper through
+# pkexec, and the helper starts the service. A program the user can close must
+# never be the one that decides whether the system finishes preparing itself.
 put $P 0755 apps/primo-avvio/skillfish-primo-avvio usr/local/bin/skillfish-primo-avvio
 put $P 0755 system/usr/local/bin/skillfish-primo-avvio-helper usr/local/bin/skillfish-primo-avvio-helper
 put $P 0755 system/usr/local/bin/skillfish-install-flatpaks usr/local/bin/skillfish-install-flatpaks
 put $P 0755 system/usr/local/bin/skillfish-giochi-cartella usr/local/bin/skillfish-giochi-cartella
-# ⚠️ L'elenco sta in un file, non nel codice: cambiare cosa proponiamo non deve
-# voler dire toccare un'applicazione. E ogni id va verificato su Flathub prima
-# di metterlo dentro: org.ryujinx.Ryujinx non esiste piu' da quando quel
-# progetto ha chiuso, e l'installazione falliva in silenzio.
+# ⚠️ The list is in a file, not in the code: changing what we offer must not mean
+# touching an application. And every id must be checked on Flathub before putting
+# it in: org.ryujinx.Ryujinx no longer exists since that project closed, and the
+# install failed silently.
 put $P 0644 system/usr/share/skillfish/primo-avvio-catalogo.json usr/share/skillfish/primo-avvio-catalogo.json
 put $P 0644 apps/primo-avvio/os.skillfish.primo-avvio.policy usr/share/polkit-1/actions/os.skillfish.primo-avvio.policy
 put $P 0644 system/etc/systemd/system/skillfish-firstboot-flatpaks.service etc/systemd/system/skillfish-firstboot-flatpaks.service
@@ -1573,26 +1568,25 @@ POSTPA
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
 
 P=skillfish-boot
-# Come si presenta e come parte la macchina: il tema del menu di avvio e il
-# frammento di configurazione.
+# How the machine presents itself and boots: the boot menu theme and the
+# configuration fragment.
 #
-# ⚠️ NON c'e' dentro nessun GRUB. Quello che usiamo e' il binario di Debian
-# firmato dalla loro CA (stesso md5 di grubx64.efi.signed), e LUKS ce l'ha gia'
-# dentro: cryptodisk, luks, luks2, argon2. Compilarne uno nostro vorrebbe dire
-# perdere quella firma e doverlo firmare con la nostra MOK.
+# ⚠️ There is NO GRUB inside. The one we use is Debian's binary signed by their
+# CA (same md5 as grubx64.efi.signed), and it already has LUKS inside:
+# cryptodisk, luks, luks2, argon2. Building our own would mean losing that
+# signature and having to sign it with our MOK.
 putdir $P theme/grub/skillfish boot/grub/themes/skillfish
 put $P 0644 system/etc/default/grub.d/80-skillfish-boot.cfg etc/default/grub.d/80-skillfish-boot.cfg
 put $P 0755 system/usr/local/bin/skillfish-sessione-x11 usr/local/bin/skillfish-sessione-x11
-# ⚠️ La pulizia della riga di comando. Il frammento qui sopra AGGIUNGE i
-# parametri della scheda solo su una BC-250, ed e' giusto, ma non toglie
-# quelli che le immagini pubblicate hanno gia' scritto in /etc/default/grub
-# clonandolo da una scheda. Provato il 17/09/2026: su un'installazione
-# Generic il solo frammento lasciava la riga identica.
+# ⚠️ Cleaning up the command line. The fragment above ADDS the board parameters
+# only on a BC-250, which is right, but does not remove those that the published
+# images already wrote into /etc/default/grub by cloning it from a board. Tried
+# on 17/09/2026: on a Generic install the fragment alone left the line identical.
 put $P 0755 system/usr/local/bin/skillfish-clean-cmdline usr/local/bin/skillfish-clean-cmdline
-# ⚠️ shim-signed E grub-efi-amd64-signed SONO LA PARTE CHE CONTA.
-# Nel chroot dell'immagine c'era solo grub-efi-amd64-unsigned: firmavamo i
-# kernel e non spedivamo la catena che li verifica, quindi su una scheda col
-# BIOS di serie e Secure Boot acceso l'installazione non avviava.
+# ⚠️ shim-signed AND grub-efi-amd64-signed ARE THE PART THAT COUNTS.
+# The image chroot only had grub-efi-amd64-unsigned: we signed the kernels and
+# did not ship the chain that verifies them, so on a board with stock BIOS and
+# Secure Boot on the install did not boot.
 ctrl $P "grub2-common, grub-efi-amd64-signed, shim-signed, mokutil" \
   "SkillFishOS boot look and kernel command line" \
   "The GRUB theme, the boot-time kernel parameters for the BC-250 and the
@@ -1600,26 +1594,26 @@ signed shim chain, so an installed system boots with Secure Boot on."
 cat > "$OUT/$P/DEBIAN/postinst" <<'POSTBOOT'
 #!/bin/sh
 set -e
-# ⚠️ Solo su un sistema vivo. Dentro un chroot update-grub non trova il disco e
-# scriverebbe un menu che punta a niente, e skillfish-acpi-pstates non ha un
-# /boot vero su cui lavorare.
+# ⚠️ Only on a live system. Inside a chroot update-grub cannot find the disk and
+# would write a menu pointing to nothing, and skillfish-acpi-pstates has no real
+# /boot to work on.
 if [ -d /run/systemd/system ]; then
-  # La tabella ACPI delle frequenze: "auto" la mette su una BC-250 e la TOGLIE
-  # altrove, che e' il caso che conta davvero (su una Generic la tabella
-  # dichiarerebbe frequenze di un'altra CPU).
+  # The ACPI frequency table: "auto" puts it on a BC-250 and REMOVES it
+  # elsewhere, which is the case that really matters (on a Generic the table
+  # would declare the frequencies of another CPU).
   if command -v skillfish-acpi-pstates >/dev/null 2>&1; then
     skillfish-acpi-pstates auto >/dev/null 2>&1 || true
   fi
-  # ⚠️ PRIMA di update-grub, non dopo: cosi' il menu si rigenera una volta
-  # sola, dal file gia' ripulito. Su una BC-250 vera lo script esce subito
-  # senza toccare niente.
+  # ⚠️ BEFORE update-grub, not after: this way the menu is regenerated only once,
+  # from the already cleaned file. On a real BC-250 the script exits right away
+  # without touching anything.
   if [ -x /usr/local/bin/skillfish-clean-cmdline ]; then
     /usr/local/bin/skillfish-clean-cmdline || true
   fi
   if command -v update-grub >/dev/null 2>&1; then
     update-grub >/dev/null 2>&1 || true
   fi
-  # La sessione proposta al primo accesso: Plasma su X11, non Wayland.
+  # The session offered at first login: Plasma on X11, not Wayland.
   [ -x /usr/local/bin/skillfish-sessione-x11 ] && /usr/local/bin/skillfish-sessione-x11 || true
 fi
 exit 0
@@ -1627,16 +1621,16 @@ POSTBOOT
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
 
 P=skillfish-theme
-# La scheda AppStream: senza, la descrizione esiste solo in inglese,
-# perche' apt la tiene nel control e li' la lingua e' una sola.
+# The AppStream page: without it the description exists only in English,
+# because apt keeps it in control and there is only one language there.
 shot $P apps/theme/os.skillfish.theme.metainfo.xml
 put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-theme.svg usr/share/icons/hicolor/scalable/apps/skillfish-theme.svg
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-theme.png usr/share/icons/hicolor/48x48/apps/skillfish-theme.png
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-theme.png usr/share/icons/hicolor/128x128/apps/skillfish-theme.png
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-theme.png usr/share/icons/hicolor/256x256/apps/skillfish-theme.png
-# L'icona dell'installatore. Il .desktop lo scrive un hook della ISO, ma
-# l'immagine deve arrivare da un pacchetto, altrimenti vive solo dentro
-# l'immagine e una correzione non raggiunge chi ha gia' installato.
+# The installer icon. The .desktop is written by an ISO hook, but the image must
+# come from a package, otherwise it lives only inside the image and a fix does not
+# reach those who have already installed.
 for m in 48x48 128x128 256x256; do
   put $P 0644 "system/usr/share/icons/hicolor/$m/apps/skillfish-installer.png" \
       "usr/share/icons/hicolor/$m/apps/skillfish-installer.png"
@@ -1657,11 +1651,11 @@ for n in $EMU_ICON_ALIASES; do
   put $P 0644 "theme/icons/SkillFishSteampunk/scalable/apps/$lc.svg" \
       "usr/share/icons/SkillFishSteampunk/scalable/apps/$n.svg"
 done
-# ⚠️ La riparazione del pulsante del menu, per chi AGGIORNA.
-# La configurazione del pannello sta nella home dell'utente e un pacchetto
-# non tocca le home: /etc/skel vale solo per chi arriva nuovo. Senza questo,
-# aggiornare il tema significa consegnare a tutti un menu con l'icona
-# sbagliata — e nessun modo, per loro, di capire perche'.
+# ⚠️ The repair of the menu button, for those who UPDATE.
+# The panel configuration is in the user's home and a package does not touch
+# homes: /etc/skel only applies to newcomers. Without this, updating the theme
+# means handing everyone a menu with the wrong icon, and no way for them to
+# understand why.
 put $P 0755 system/usr/local/bin/skillfish-menu-icon-fix usr/local/bin/skillfish-menu-icon-fix
 putdir $P theme/cursors/SkillFish-Steampunk-Cursors   usr/share/icons/SkillFish-Steampunk-Cursors
 putdir $P theme/plasma-theme/SkillFishSteampunk       usr/share/plasma/desktoptheme/SkillFishSteampunk
@@ -1679,48 +1673,48 @@ put $P 0644 system/etc/xdg/plasma-workspace/env/skillfish-qt-style.sh etc/xdg/pl
 # What Plasma does not change with the theme (wallpaper, lock screen, HUD, GTK).
 put $P 0755 system/usr/local/bin/skillfish-theme usr/local/bin/skillfish-theme
 put $P 0644 system/etc/xdg/autostart/skillfish-theme-sync.desktop etc/xdg/autostart/skillfish-theme-sync.desktop
-# Lo sfondo come vero PACCHETTO wallpaper, non come PNG sciolto.
-# Plasma, nella chiave Image= del look-and-feel, si aspetta una cartella con
-# metadata.json e contents/images/: davanti a un file singolo non lo risolve e
-# ricade sullo sfondo predefinito. Ecco perche' nessuno vedeva il nostro sfondo
-# ne' nella live ne' dopo l'installazione. Il percorso e' dichiarato in
+# The wallpaper as a real wallpaper PACKAGE, not as a loose PNG.
+# Plasma, in the look-and-feel Image= key, expects a folder with metadata.json
+# and contents/images/: faced with a single file it cannot resolve it and falls
+# back to the default wallpaper. That is why nobody saw our wallpaper, neither in
+# the live nor after installing. The path is declared in
 # theme/look-and-feel/org.skillfish.steampunk/contents/defaults.
 #
-# Queste righe stavano piu' in basso, in mezzo ai controlli: giravano dopo
-# dpkg-deb e i file non entravano mai nel pacchetto.
+# These lines used to be further down, among the checks: they ran after dpkg-deb
+# and the files never made it into the package.
 put $P 0644 system/usr/share/wallpapers/SkillFishOS/metadata.json \
     usr/share/wallpapers/SkillFishOS/metadata.json
 put $P 0644 system/usr/share/wallpapers/SkillFishOS/contents/images/3840x2160.png \
     usr/share/wallpapers/SkillFishOS/contents/images/3840x2160.png
-# Il desktop preconfigurato che ogni nuovo utente eredita. Era un file orfano
-# sul disco della scheda, come lo sfondo: nessun pacchetto lo possedeva, quindi
-# una correzione non poteva raggiungere chi aveva gia' installato.
+# The preconfigured desktop every new user inherits. It was an orphan file on the
+# board's disk, like the wallpaper: no package owned it, so a fix could not reach
+# those who had already installed.
 #
-# La sua chiave Image= vince su quella del look-and-feel, ed e' il motivo per
-# cui il pacchetto wallpaper da solo non bastava: puntava ancora al PNG grezzo
-# e Plasma, davanti a un file singolo, ricade sul proprio sfondo predefinito.
+# Its Image= key wins over the look-and-feel one, and that is why the wallpaper
+# package alone was not enough: it still pointed to the raw PNG and Plasma, faced
+# with a single file, falls back to its default wallpaper.
 put $P 0644 system/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc     etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc
-# La finestra di benvenuto di KDE: la spegniamo per la live e per l'utente
-# creato dall'installatore. Plasma la apre da solo su un profilo nuovo, non
-# c'e' un autostart da togliere.
+# The KDE welcome window: we turn it off for the live and for the user created by
+# the installer. Plasma opens it by itself on a new profile, there is no autostart
+# to remove.
 put $P 0644 system/etc/skel/.config/plasma-welcomerc                      etc/skel/.config/plasma-welcomerc
-# Lo sfondo va IMPOSTATO, non solo dichiarato: Plasma riscrive appletsrc al
-# primo accesso e butta via la nostra riga. Questo lo applica dopo.
+# The wallpaper must be SET, not just declared: Plasma rewrites appletsrc at
+# first login and throws away our line. This applies it afterwards.
 put $P 0755 system/usr/local/bin/skillfish-first-login-wallpaper usr/local/bin/skillfish-first-login-wallpaper
-# Il tema della schermata di accesso non apparteneva a NESSUN pacchetto: viveva
-# solo nel filesystem della ISO, quindi una correzione non poteva raggiungere
-# via apt chi aveva gia' installato. E ce n'era una da fare: le scritte erano
-# cablate in italiano ("Accedi") anche in polacco e ucraino — la primissima cosa
-# che si vede del sistema, nella lingua sbagliata.
+# The login screen theme belonged to NO package: it lived only in the ISO
+# filesystem, so a fix could not reach through apt those who had already
+# installed. And there was one to make: the texts were hardcoded in Italian
+# ("Accedi") even in Polish and Ukrainian: the very first thing you see of the
+# system, in the wrong language.
 putdir $P system/usr/share/sddm/themes/skillfish-brass usr/share/sddm/themes/skillfish-brass
 put $P 0644 system/etc/skel/.config/autostart/skillfish-wallpaper.desktop etc/skel/.config/autostart/skillfish-wallpaper.desktop
 
-# ⚠️ IL TEMA INSTALLATO NON E' IL TEMA APPLICATO.
-# Fino alla 26.09.6 /etc/skel aveva solo il pannello e lo sfondo: un utente
-# nuovo apriva la sessione con Breeze addosso e il nostro sfondo dietro. Si
-# vede benissimo nella live, ed e' esattamente quello che ottiene chi installa.
-# Questi sono i file che plasma-apply-lookandfeel scrive quando il tema lo si
-# applica a mano; messi qui, la sessione li trova gia' pronti al primo accesso.
+# ⚠️ THE INSTALLED THEME IS NOT THE APPLIED THEME.
+# Up to 26.09.6 /etc/skel only had the panel and the wallpaper: a new user opened
+# the session with Breeze on and our wallpaper behind. It shows clearly in the
+# live, and it is exactly what the person installing gets. These are the files
+# plasma-apply-lookandfeel writes when the theme is applied by hand; placed here,
+# the session finds them ready at first login.
 for f in plasmarc kcminputrc ksplashrc ksmserverrc kwalletrc mimeapps.list \
          plasmashellrc Kvantum/kvantum.kvconfig \
          gtk-3.0/settings.ini gtk-3.0/gtk.css \
@@ -1730,19 +1724,19 @@ for f in plasmarc kcminputrc ksplashrc ksmserverrc kwalletrc mimeapps.list \
          kdedefaults/kcminputrc kdedefaults/ksplashrc kdedefaults/kwinrc; do
   put $P 0644 "system/etc/skel/.config/$f" "etc/skel/.config/$f"
 done
-# Lo schema colori di Konsole: il terminale e' l'unica finestra che resta
-# aperta per ore, e con i colori di serie stona con tutto il resto.
+# The Konsole color scheme: the terminal is the only window that stays open for
+# hours, and with the default colors it clashes with everything else.
 put $P 0644 system/etc/skel/.local/share/konsole/SkillFishSteampunk.colorscheme \
     etc/skel/.local/share/konsole/SkillFishSteampunk.colorscheme
 
-# ⚠️ /etc/xdg VALE ANCHE PER CHI HA GIA' UNA HOME.
-# /etc/skel serve solo agli utenti creati dopo l'installazione del pacchetto:
-# chi ha gia' il suo profilo non lo vede mai. Questa riga invece la legge KDE
-# per tutti, come valore di partenza.
+# ⚠️ /etc/xdg ALSO APPLIES TO THOSE WHO ALREADY HAVE A HOME.
+# /etc/skel only serves users created after the package is installed: whoever
+# already has a profile never sees it. This line is instead read by KDE for
+# everyone, as a starting value.
 put $P 0644 system/etc/xdg/kdeglobals etc/xdg/kdeglobals
 
-# Le icone che sulla .40 non appartenevano a nessun pacchetto. Erano nelle ISO
-# solo perche' eggs fotocopiava la scheda.
+# The icons that on the .40 belonged to no package. They were in the ISOs only
+# because eggs photocopied the board.
 for i in 128x128/apps/skillfishos.png 256x256/apps/skillfishos.png \
          512x512/apps/skillfishos.png scalable/apps/skillfishos.svg \
          32x32/apps/skillfish-ai.png 64x64/apps/skillfish-ai.png \
@@ -1751,10 +1745,10 @@ for i in 128x128/apps/skillfishos.png 256x256/apps/skillfishos.png \
   put $P 0644 "system/usr/share/icons/hicolor/$i" "usr/share/icons/hicolor/$i"
 done
 
-# I COLORI vanno dentro kdeglobals, non basta il nome dello schema: KDE legge
-# le tinte da li', e il file .colors serve solo alla pagina delle impostazioni
-# per farlo scegliere. Si genera dallo stesso .colors che spediamo, cosi' i
-# valori stanno scritti in un posto solo.
+# The COLORS go inside kdeglobals, the scheme name is not enough: KDE reads the
+# tints from there, and the .colors file only serves the settings page to let you
+# pick it. Generated from the same .colors we ship, so the values are written in
+# one place only.
 install -d "$OUT/$P/etc/skel/.config"
 {
   cat theme/color-scheme/SkillFishSteampunk.colors
@@ -1762,27 +1756,25 @@ install -d "$OUT/$P/etc/skel/.config"
 } > "$OUT/$P/etc/skel/.config/kdeglobals"
 chmod 0644 "$OUT/$P/etc/skel/.config/kdeglobals"
 
-# ⚠️ IL TEMA DI AVVIO NON APPARTENEVA A NESSUN PACCHETTO.
-# Su entrambe le schede /usr/share/plymouth/themes/skillfish-brass esiste da
-# giugno, ma `dpkg -S` su quella cartella non risponde: qualcuno (io) ce l'ha
-# messo a mano. Fuori da quelle due schede non esisteva, quindi l'avvio di chi
-# installa era la parete di testo di systemd. Adesso viaggia nel pacchetto.
+# ⚠️ THE BOOT THEME BELONGED TO NO PACKAGE.
+# On both boards /usr/share/plymouth/themes/skillfish-brass has existed since
+# June, but `dpkg -S` on that folder gives no answer: someone (me) put it there by
+# hand. Outside those two boards it did not exist, so whoever installed booted to
+# systemd's wall of text. Now it travels in the package.
 putdir $P system/usr/share/plymouth/themes/skillfish-brass usr/share/plymouth/themes/skillfish-brass
-# L'avatar dell'utente e lo sfondo della schermata di blocco.
-# ⚠️ .face.icon lo legge KDE (KUser::faceIconPath), .face lo legge
-# accountsservice: sono due strade diverse per la stessa immagine e conviene
-# coprirle tutte e due, perche' quale delle due venga usata dipende da chi
-# disegna la schermata.
-# ⚠️ E kscreenlockerrc NON e' lo stesso file dello sfondo della scrivania: senza
-# la sua sezione [Greeter][Wallpaper] il blocco schermo mostra lo sfondo
-# predefinito di Debian, come e' successo sull'installazione di prova del
-# 13/09/2026.
+# The user avatar and the lock screen wallpaper.
+# ⚠️ KDE reads .face.icon (KUser::faceIconPath), accountsservice reads .face:
+# they are two different paths for the same image and it is best to cover both,
+# because which one is used depends on who draws the screen.
+# ⚠️ And kscreenlockerrc is NOT the same file as the desktop wallpaper: without
+# its [Greeter][Wallpaper] section the lock screen shows Debian's default
+# wallpaper, as happened on the test install of 13/09/2026.
 put $P 0644 system/usr/share/skillfish/avatar-fish.png usr/share/skillfish/avatar-fish.png
-# ⚠️ NON si spedisce /etc/skel/.face ne' .face.icon: sono di desktop-base, e
-# dpkg rifiuta l'aggiornamento con "trying to overwrite ... which is also in
-# package desktop-base" lasciando mezzo sistema scompattato e non configurato
-# (successo davvero con la 26.09.12). L'avatar lo mette skillfish-first-login-
-# wallpaper al primo accesso, copiandolo da /usr/share/skillfish.
+# ⚠️ /etc/skel/.face and .face.icon are NOT shipped: they belong to desktop-base,
+# and dpkg refuses the upgrade with "trying to overwrite ... which is also in
+# package desktop-base" leaving half the system unpacked and unconfigured (it
+# really happened with 26.09.12). skillfish-first-login-wallpaper sets the avatar
+# at first login, copying it from /usr/share/skillfish.
 put $P 0644 system/etc/skel/.config/kscreenlockerrc    etc/skel/.config/kscreenlockerrc
 
 for a in theme/avatars/steampunk-*.png; do
@@ -1791,17 +1783,17 @@ done
 ctrl $P "hicolor-icon-theme, plymouth, plymouth-label" "SkillFishOS themes - Steampunk (default) and Abyss: icons, cursors, Plasma theme and colours" \
   "Icons, cursors, Plasma theme, colours and panel layout. Also puts the menu
 button back if an update changed it."
-# NON generare una icon-theme.cache per i nostri temi: TOGLIERLA.
+# Do NOT generate an icon-theme.cache for our themes: REMOVE it.
 #
-# Qui c'era `gtk-update-icon-cache -f` sul tema, con `|| rm -f` come ripiego.
-# L'intenzione era "costruisci la cache, e se non ci riesci togli quella
-# vecchia". Ma il comando RIESCE, e la cache che produce Qt non la sa usare:
-# risultato, tutti i lanciatori della barra diventano fogli bianchi. Successo
-# davvero l'11/08/2026 sulla scheda, e sarebbe ricapitato su OGNI macchina a
-# ogni aggiornamento del pacchetto.
+# There used to be `gtk-update-icon-cache -f` on the theme here, with `|| rm -f`
+# as a fallback. The intent was "build the cache, and if you cannot, remove the
+# old one". But the command SUCCEEDS, and Qt cannot use the cache it produces:
+# result, all the panel launchers become blank sheets. It really happened on
+# 11/08/2026 on the board, and would have happened again on EVERY machine at
+# every package update.
 #
-# Senza cache Qt legge direttamente le cartelle del tema, che funziona sempre.
-# La cache di hicolor invece va aggiornata, e la fa gia' ctrl().
+# Without a cache Qt reads the theme folders directly, which always works.
+# The hicolor cache must be updated instead, and ctrl() already does it.
 cat > "$OUT/$P/DEBIAN/postinst" <<'POSTTHEME'
 #!/bin/sh
 set -e
@@ -1810,13 +1802,13 @@ for t in SkillFishSteampunk SkillFish-Steampunk-Cursors; do
 done
 [ -x /usr/local/bin/skillfish-menu-icon-fix ] && /usr/local/bin/skillfish-menu-icon-fix || true
 
-# Il tema di avvio. plymouth-set-default-theme cambia solo il collegamento:
-# il tema entra davvero nell'initramfs quando lo si rigenera.
+# The boot theme. plymouth-set-default-theme only changes the link: the theme
+# really enters the initramfs when it is regenerated.
 #
-# ⚠️ La rigenerazione si fa SOLO su un sistema vivo. Dentro il chroot di
-# live-build /run/systemd/system non esiste, e li' ci pensa gia' l'hook che
-# costruisce l'initramfs dopo di noi: farlo qui vorrebbe dire generarlo due
-# volte, la seconda contro il kernel sbagliato.
+# ⚠️ Regeneration happens ONLY on a live system. Inside the live-build chroot
+# /run/systemd/system does not exist, and there the hook that builds the
+# initramfs after us already takes care of it: doing it here would mean
+# generating it twice, the second time against the wrong kernel.
 if [ -x /usr/sbin/plymouth-set-default-theme ] || command -v plymouth-set-default-theme >/dev/null 2>&1; then
   plymouth-set-default-theme skillfish-brass >/dev/null 2>&1 || true
   if [ -d /run/systemd/system ]; then
@@ -1832,29 +1824,29 @@ POSTTHEME
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
 
 
-# ⚠️ COMPILARE NON E' AVVIARE. Il pannello AI della 26.08.37 compilava e non si
-# apriva: una costante chiamava L() venti righe prima che L() esistesse, cioe'
-# un errore di esecuzione che py_compile e i controlli sul testo non vedono.
+# ⚠️ COMPILING IS NOT STARTING. The AI panel of 26.08.37 compiled and did not
+# open: a constant called L() twenty lines before L() existed, that is a runtime
+# error that py_compile and text checks do not see.
 #
-# Qui il corpo del modulo viene ESEGUITO davvero (import, costanti, classi) con
-# un nome diverso da __main__, quindi main() non parte: niente finestre, niente
-# password, nessun demone. Serve solo a rispondere alla domanda "si apre?".
+# Here the module body is really EXECUTED (imports, constants, classes) with a
+# name other than __main__, so main() does not run: no windows, no passwords, no
+# daemons. It only answers the question "does it open?".
 #
-# ⚠️⚠️ E QUESTO NON BASTA. NON CONFONDERE QUESTA PROVA CON UNA PROVA.
-# Il 22/08/2026 questo passo era verde mentre l'Hub, gia' nelle mani degli
-# utenti, non mostrava NESSUN flatpak installato (mai, su nessuna macchina) e
-# moriva di SIGSEGV al primo cambio di filtro. Nessuna delle due cose si vede
-# eseguendo il corpo del modulo: vivono dietro un clic.
+# ⚠️⚠️ AND THIS IS NOT ENOUGH. DO NOT MISTAKE THIS CHECK FOR A TEST.
+# On 22/08/2026 this step was green while the Hub, already in users' hands, showed
+# NO installed flatpak (ever, on any machine) and died of SIGSEGV at the first
+# filter change. Neither shows by executing the module body: they live behind a
+# click.
 #
-# Prima di pubblicare un'applicazione la si apre sulla BC-250 e si tocca OGNI
-# scheda, OGNI filtro, OGNI tendina, OGNI pulsante, guardando il risultato con
-# una schermata. Anche il caso vuoto. E si guarda coredumpctl dopo, perche' un
-# crash nativo non stampa niente in Python.
+# Before publishing an application, open it on the BC-250 and touch EVERY tab,
+# EVERY filter, EVERY dropdown, EVERY button, looking at the result with a
+# screenshot. The empty case too. And check coredumpctl afterwards, because a
+# native crash prints nothing in Python.
 avvia() { # avvia <sorgente-python>
-  # I moduli condivisi (hud_dati, aiuto, i18n) su una macchina vera stanno in
-  # /usr/share/skillfish, messi li' da skillfish-base. Qui quel pacchetto non
-  # e' installato: si indica la stessa cartella dentro al sorgente, altrimenti
-  # la prova boccia l'app per un file che nella CI non c'e' mai stato.
+  # On a real machine the shared modules (hud_dati, aiuto, i18n) are in
+  # /usr/share/skillfish, put there by skillfish-base. Here that package is not
+  # installed: point to the same folder inside the source, otherwise the check
+  # fails the app for a file that was never there in CI.
   if QT_QPA_PLATFORM=offscreen \
      PYTHONPATH="$PWD/system/usr/share/skillfish:${PYTHONPATH:-}" \
      python3 - "$1" <<'PYAVVIO' >/tmp/avvio.$$ 2>&1
@@ -1874,16 +1866,16 @@ PYAVVIO
 
 echo "== building =="
 P=skillfish-iso-mount
-# La scheda AppStream: senza, la descrizione esiste solo in inglese,
-# perche' apt la tiene nel control e li' la lingua e' una sola.
+# The AppStream page: without it the description exists only in English,
+# because apt keeps it in control and there is only one language there.
 shot $P apps/iso-mount/os.skillfish.iso-mount.metainfo.xml
 put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-iso-mount.svg usr/share/icons/hicolor/scalable/apps/skillfish-iso-mount.svg
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-iso-mount.png usr/share/icons/hicolor/48x48/apps/skillfish-iso-mount.png
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-iso-mount.png usr/share/icons/hicolor/128x128/apps/skillfish-iso-mount.png
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-iso-mount.png usr/share/icons/hicolor/256x256/apps/skillfish-iso-mount.png
-# Era rimasto nel vecchio apps/build-debs.sh, che prende i file dal disco della
-# scheda: fuori dalla catena automatica, quindi fermo a 26.06 mentre tutto il
-# resto avanzava, e una correzione qui non sarebbe mai arrivata a nessuno.
+# It had been left in the old apps/build-debs.sh, which takes files from the
+# board's disk: outside the automatic chain, so stuck at 26.06 while everything
+# else moved on, and a fix here would never have reached anyone.
 put $P 0755 system/usr/local/bin/skillfish-iso-mount usr/local/bin/skillfish-iso-mount
 put $P 0644 system/usr/share/kio/servicemenus/skillfish-iso.desktop usr/share/kio/servicemenus/skillfish-iso.desktop
 put $P 0644 system/etc/polkit-1/rules.d/49-skillfish-udisks.rules etc/polkit-1/rules.d/49-skillfish-udisks.rules
@@ -1891,30 +1883,30 @@ ctrl $P "udisks2, polkitd | policykit-1" "SkillFishOS native ISO mounting for KD
   "Mounts an ISO from the file manager and releases it from the same menu,
 through udisks. No terminal, no root."
 P=skillfish-snapshots
-# «SkillFishOS Snapshot»: gli snapshot in una finestra, senza terminale e senza
-# il vocabolario del filesystem. Risponde a tre domande e basta: che snapshot
-# ho, fammene uno adesso, riportami li'.
-# ⚠️ Btrfs Assistant NON e' piu' installato: tolto il 20/08/2026, perche'
-# questa applicazione non si appoggia a lui in nessun punto e due porte per la
-# stessa cosa sono una scelta in piu' da spiegare all'utente.
+# «SkillFishOS Snapshot»: snapshots in a window, without a terminal and without
+# filesystem vocabulary. It answers three questions and that is all: which
+# snapshots do I have, make me one now, take me back there.
+# ⚠️ Btrfs Assistant is NO LONGER installed: removed on 20/08/2026, because this
+# application does not rely on it anywhere and two doors to the same thing are
+# one more choice to explain to the user.
 #
-# Tre file e non uno perche' /.snapshots e' leggibile solo da root: anche solo
-# per MOSTRARE l'elenco serve passare da pkexec, e polkit lega l'autorizzazione
-# al percorso del programma. Separando la lettura dalla modifica si puo' dare
-# l'elenco senza password e chiedere la password per cancellare o ripristinare.
-# Se fossero un programma solo, o si chiede la password ogni volta che si apre
-# la finestra, o non la si chiede mai, nemmeno per cancellare.
+# Three files and not one because /.snapshots is readable only by root: even just
+# to SHOW the list you must go through pkexec, and polkit binds authorization to
+# the program path. Separating reading from changing lets the list be given
+# without a password and the password be asked to delete or restore.
+# If they were a single program, either the password is asked every time the
+# window opens, or it is never asked, not even to delete.
 put $P 0755 apps/control-center/lanciatori/skillfish-snapshots usr/local/bin/skillfish-snapshots
 put $P 0755 apps/snapshots/skillfish-snapshots-read   usr/local/bin/skillfish-snapshots-read
 put $P 0755 apps/snapshots/skillfish-snapshots-helper usr/local/bin/skillfish-snapshots-helper
-# La manutenzione programmata: la chiamano sia il programma di lettura (per
-# lo stato) sia l'aiutante (per impostarla), e cosi' non serve una terza
-# autorizzazione polkit.
+# Scheduled maintenance: both the reading program (for the status) and the helper
+# (to set it) call it, so a third polkit authorization is not needed.
 put $P 0755 apps/snapshots/skillfish-btrfs-manutenzione usr/local/bin/skillfish-btrfs-manutenzione
 put $P 0644 system/usr/share/polkit-1/actions/os.skillfish.snapshots.policy usr/share/polkit-1/actions/os.skillfish.snapshots.policy
 put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-snapshots.svg usr/share/icons/hicolor/scalable/apps/skillfish-snapshots.svg
-# L'icona: il tema la porta gia' dentro skillfish-theme (tutto l'albero),
-# ma serve anche in hicolor, per chi cambia tema e per la finestra stessa.
+# The icon: the theme already carries it inside skillfish-theme (the whole tree),
+# but it is also needed in hicolor, for those who change theme and for the window
+# itself.
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-snapshots.png usr/share/icons/hicolor/48x48/apps/skillfish-snapshots.png
 put $P 0644 system/usr/share/icons/hicolor/64x64/apps/skillfish-snapshots.png usr/share/icons/hicolor/64x64/apps/skillfish-snapshots.png
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-snapshots.png usr/share/icons/hicolor/128x128/apps/skillfish-snapshots.png
@@ -1926,17 +1918,17 @@ btrfs swaps the subvolume. The second tab keeps btrfs in shape on a schedule."
 
 
 P=skillfish-menu
-# La scheda AppStream: senza, la descrizione esiste solo in inglese,
-# perche' apt la tiene nel control e li' la lingua e' una sola.
+# The AppStream page: without it the description exists only in English,
+# because apt keeps it in control and there is only one language there.
 shot $P apps/menu/os.skillfish.menu.metainfo.xml
 put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-menu.svg usr/share/icons/hicolor/scalable/apps/skillfish-menu.svg
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-menu.png usr/share/icons/hicolor/48x48/apps/skillfish-menu.png
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-menu.png usr/share/icons/hicolor/128x128/apps/skillfish-menu.png
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-menu.png usr/share/icons/hicolor/256x256/apps/skillfish-menu.png
-# Questo non stava in NESSUNO script: esisteva solo come .deb costruito a mano
-# chissa' quando. Definisce la categoria "SkillFishOS" nel menu delle
-# applicazioni — i due .menu (uno per il menu XDG, uno per quello di Plasma) e
-# la voce di categoria con nome e descrizione.
+# This one was in NO script: it existed only as a .deb built by hand who knows
+# when. It defines the "SkillFishOS" category in the application menu: the two
+# .menu files (one for the XDG menu, one for Plasma's) and the category entry
+# with name and description.
 put $P 0644 system/etc/xdg/menus/applications-merged/skillfishos.menu etc/xdg/menus/applications-merged/skillfishos.menu
 put $P 0644 system/etc/xdg/menus/plasma-applications-merged/skillfishos.menu etc/xdg/menus/plasma-applications-merged/skillfishos.menu
 put $P 0644 system/usr/share/desktop-directories/skillfishos.directory usr/share/desktop-directories/skillfishos.directory
@@ -1946,17 +1938,17 @@ ctrl $P "" "SkillFishOS application menu group" \
 leaving them among the system entries."
 
 P=skillfish-emulators
-# La scheda AppStream: senza, la descrizione esiste solo in inglese,
-# perche' apt la tiene nel control e li' la lingua e' una sola.
+# The AppStream page: without it the description exists only in English,
+# because apt keeps it in control and there is only one language there.
 shot $P apps/emulators/os.skillfish.emulators.metainfo.xml
-# Gli emulatori NON possono viaggiare nella ISO: EmuDeck installa tutto nella
-# home dell'utente (flatpak --user e AppImage in ~/Applications), e la ISO
-# replica /etc/skel, non la home di chi ha costruito il sistema. Vanno quindi
-# reinstallati su ogni macchina, e servono due voci nel menu GIOCHI — che e'
-# esattamente dove si va a cercarli e non si trovava niente.
-# Due voci e non una perche' fanno cose diverse: EmuDeck configura anche
-# cartelle ROM, BIOS e controlli ma nasce per Steam Deck; l'altro prende singoli
-# emulatori da Flathub e basta.
+# The emulators CANNOT travel in the ISO: EmuDeck installs everything in the
+# user's home (flatpak --user and AppImage in ~/Applications), and the ISO
+# replicates /etc/skel, not the home of whoever built the system. So they must be
+# reinstalled on every machine, and two entries are needed in the GAMES menu,
+# which is exactly where people look for them and found nothing.
+# Two entries and not one because they do different things: EmuDeck also
+# configures ROM folders, BIOS and controllers but was made for Steam Deck; the
+# other just takes individual emulators from Flathub.
 put $P 0755 scripts/install-emudeck.sh    usr/local/share/skillfish/install-emudeck.sh
 put $P 0755 scripts/install-emulators.sh  usr/local/share/skillfish/install-emulators.sh
 put $P 0644 system/usr/share/applications/os.skillfish.emudeck.desktop   usr/share/applications/os.skillfish.emudeck.desktop
@@ -2025,13 +2017,13 @@ installed and does nothing: its boot service checks for a BC-250 first."
 printf '#!/bin/sh\nset -e\nif [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
 
-# ⚠️ OGNI PACCHETTO NUOVO VA AGGIUNTO QUI, o si stagiona in $OUT e non
-# diventa mai un .deb. Succede senza un rumore: i file ci sono, il control
-# c'e', e alla fine manca solo l'archivio.
+# ⚠️ EVERY NEW PACKAGE MUST BE ADDED HERE, or it sits in $OUT and never becomes a
+# .deb. It happens without a sound: the files are there, the control is there,
+# and in the end only the archive is missing.
 for P in skillfish-primo-avvio skillfish-boot skillfish-control-center skillfish-audio-dolby skillfish-tuner skillfish-fan skillfish-hub skillfish-monitor skillfish-kernel-manager skillfish-ai-panel skillfish-base skillfish-console skillfish-dashboard skillfish-theme skillfish-emulators skillfish-iso-mount skillfish-snapshots skillfish-menu skillfish-scx skillfish-gddr6 skillfish-desktop-guard skillfish-smu-oc skillfishos-archive-keyring; do
   find "$OUT/$P" -name '__pycache__' -type d -exec rm -rf {} + 2>/dev/null || true
-  # .sources e' l'elenco di lavoro usato per generare il changelog: sta nella
-  # radice del pacchetto, quindi finirebbe dentro il .deb come file spurio.
+  # .sources is the work list used to generate the changelog: it is in the package
+  # root, so it would end up inside the .deb as a stray file.
   rm -f "$OUT/$P/.sources"
   # settings changed by hand and units turned off by hand survive an update
   bash scripts/deb-snippets/apply.sh "$P" "$OUT/$P"
@@ -2040,16 +2032,16 @@ done
 ls -l "$OUT/out"
 
 echo "== ogni pacchetto ha changelog e copyright? =="
-# Debian Policy li rende obbligatori, e fino a oggi NON c'erano: i nostri .deb
-# non avevano nemmeno /usr/share/doc/<pkg>/. Qui si verifica che ci siano tutti,
-# perche' e' il tipo di cosa che si dimentica al primo pacchetto nuovo.
+# Debian Policy makes them mandatory, and until today they were NOT there: our
+# .debs did not even have /usr/share/doc/<pkg>/. Here we check they are all there,
+# because it is the sort of thing forgotten with the first new package.
 manca=0
 for d in "$OUT"/out/*.deb; do
   p=$(dpkg-deb -f "$d" Package)
-  # l'elenco si scrive su file: con `dpkg-deb -c | grep -q` grep esce al primo
-  # riscontro, chiude la pipe e dpkg-deb muore di SIGPIPE — con pipefail attivo
-  # il risultato e' un falso negativo su un pacchetto perfettamente a posto
-  # (successo davvero con skillfish-theme, 839 file).
+  # the list is written to a file: with `dpkg-deb -c | grep -q` grep exits at the
+  # first match, closes the pipe and dpkg-deb dies of SIGPIPE; with pipefail on,
+  # the result is a false negative on a perfectly fine package (it really
+  # happened with skillfish-theme, 839 files).
   dpkg-deb -c "$d" > /tmp/elenco.$$ 2>/dev/null || true
   for f in "usr/share/doc/$p/changelog.Debian.gz" "usr/share/doc/$p/copyright"; do
     grep -qF "$f" /tmp/elenco.$$ || { echo "FAIL $p: manca $f" >&2; manca=1; }
@@ -2060,33 +2052,33 @@ done
 [ "$manca" = 0 ] && echo "OK  tutti i pacchetti hanno changelog e copyright" || exit 1
 
 echo "== content verification (the bogus-deb guard) =="
-notcheck() { # come check, ma FALLISCE se il testo e' presente
+notcheck() { # like check, but FAILS if the text is present
   dpkg-deb --fsys-tarfile "$OUT/out/$1" | tar -xO "$2" | grep -F "$3" >/dev/null   && { echo "FAIL $1: $2 contiene '$3' e non dovrebbe" >&2; exit 1; }   || echo "OK  $1: $2 non contiene '$3'"; }
-# Come check(), ma per un file che deve ESISTERE nella cartella di preparazione
-# invece che per una stringa dentro a un file.
+# Like check(), but for a file that must EXIST in the staging folder instead of
+# for a string inside a file.
 deve_esserci() { [ -s "$1" ] && echo "OK  $2" || { echo "FAIL manca: $2 ($1)" >&2; exit 1; }; }
 check() { dpkg-deb --fsys-tarfile "$OUT/out/$1" | tar -xO "$2" | grep "$3" >/dev/null \
   && echo "OK  $1: $2 contains '$3'" || { echo "FAIL $1: $2 missing '$3'" >&2; exit 1; }; }
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-tuner-helper  gov-mode
 check skillfish-hub_${VER}_all.deb           ./usr/local/bin/skillfish-hub           "return None"
-# L'ambito dei flatpak va detto sempre: senza --system, con flathub configurato
-# sia a sistema sia per utente, ogni installazione dall'Hub falliva con
-# "Remote flathub found in multiple installations".
+# The flatpak scope must always be given: without --system, with flathub
+# configured both system-wide and per user, every install from the Hub failed
+# with "Remote flathub found in multiple installations".
 check skillfish-hub_${VER}_all.deb           ./usr/local/bin/skillfish-hub           '"--system", "flathub"' 
-# Il portachiavi deve contenere la chiave GIUSTA: nel repository ne girava una
-# RSA che NON firma l'archivio, e chi l'avesse usata si sarebbe trovato apt che
-# rifiuta il repository senza capire perche'. L'impronta e' quella della ed25519
-# con cui reprepro firma davvero.
-# Il portachiavi deve contenere la chiave GIUSTA: nel repository ne girava una
-# RSA che NON firma l'archivio, e chi l'avesse usata si sarebbe trovato apt che
-# rifiuta il repository senza capire perche'.
+# The keyring must contain the RIGHT key: an RSA one that does NOT sign the
+# archive was going around in the repository, and whoever used it would have found
+# apt rejecting the repository without understanding why. The fingerprint is that
+# of the ed25519 reprepro really signs with.
+# The keyring must contain the RIGHT key: an RSA one that does NOT sign the
+# archive was going around in the repository, and whoever used it would have found
+# apt rejecting the repository without understanding why.
 #
-# Due trappole, in cui sono cascato scrivendo questo controllo:
-#  - con pipefail, `... | grep -q` esce al primo riscontro e fa morire dpkg-deb
-#    di SIGPIPE: falso negativo su un pacchetto perfetto (la stessa cosa gia'
-#    documentata piu' sopra per `dpkg-deb -c`). Si passa da un file temporaneo.
-#  - gpg, in forma leggibile a occhio, stampa l'impronta a gruppi di quattro:
-#    il confronto non tornerebbe mai. Serve --with-colons.
+# Two traps I fell into while writing this check:
+#  - with pipefail, `... | grep -q` exits at the first match and makes dpkg-deb
+#    die of SIGPIPE: false negative on a perfect package (the same thing already
+#    documented above for `dpkg-deb -c`). Go through a temporary file.
+#  - gpg, in human-readable form, prints the fingerprint in groups of four:
+#    the comparison would never match. --with-colons is needed.
 dpkg-deb --fsys-tarfile "$OUT/out/skillfishos-archive-keyring_${VER}_all.deb" > /tmp/kr.$$ 2>/dev/null || true
 tar -xOf /tmp/kr.$$ ./usr/share/keyrings/skillfishos-archive-keyring.gpg > /tmp/krg.$$ 2>/dev/null || true
 gpg --show-keys --with-colons /tmp/krg.$$ 2>/dev/null | grep "^fpr" > /tmp/krf.$$ || true
@@ -2099,19 +2091,19 @@ else
 fi
 rm -f /tmp/kr.$$ /tmp/krg.$$ /tmp/krf.$$
 check skillfishos-archive-keyring_${VER}_all.deb ./etc/apt/sources.list.d/skillfishos.sources 'Signed-By: /usr/share/keyrings/skillfishos-archive-keyring.gpg'
-# ⚠️ Se questi due non ci sono, la sorgente punta a un elenco che non
-# viene spedito e la macchina resta senza archivio: si controlla.
+# ⚠️ If these two are missing, the source points to a list that is not shipped and
+# the machine is left without an archive: check it.
 check skillfishos-archive-keyring_${VER}_all.deb ./etc/apt/sources.list.d/skillfishos.sources 'URIs: mirror+file:/etc/apt/mirrors/skillfishos.list'
 check skillfishos-archive-keyring_${VER}_all.deb ./etc/apt/mirrors/skillfishos.list 'https://mtsistemi.github.io/SkillFishOS'
 deve_esserci "$OUT/skillfishos-archive-keyring/usr/local/bin/skillfish-aggiorna-mirror" "keyring: lo script che aggiorna i mirror"
 check skillfishos-archive-keyring_${VER}_all.deb ./etc/apt/sources.list.d/skillfishos.sources 'Suites: aetherium'
-check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-dp-hotswap.sh compositore
+check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-dp-hotswap.sh trigger_hotplug
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-dp-hotswap.sh 'card0-DP-1/status'
 check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-dp-hotswap.service 'ExecCondition=/usr/local/bin/skillfish-is-bc250'
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mode    have_screen
-# Il nome del sottovolume di sistema NON si ricava da findmnt: dopo un
-# ripristino quello risponde col nome del sistema messo da parte, e
-# --annulla non trova piu' niente da recuperare (visto sulla Generic).
+# The name of the system subvolume is NOT derived from findmnt: after a restore it
+# answers with the name of the system set aside, and --annulla no longer finds
+# anything to recover (seen on the Generic).
 check skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-rollback 'sottovol_da_fstab'
 check skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-repair-desktop 'zz-skillfish-repair-testing'
 # The leftovers of the 26.06 ISOs found by the SYSFORM review (27/10/2026):
@@ -2149,52 +2141,53 @@ check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-hear
 check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-panic.service 'product_name = "AMD BC-250"'
 check skillfish-base_${VER}_all.deb          ./usr/local/lib/skillfish/panic.sysctl 'kernel.panic_on_oops = 1'
 check skillfish-base_${VER}_all.deb          ./etc/modprobe.d/zz-skillfish-gpu-recovery.conf 'options amdgpu gpu_recovery=-1'
-# Il rilevatore di blocchi decide guardando un marcatore che scrive LUI stesso
-# allo spegnimento. Le due righe qui sotto sono quelle che lo rendono possibile:
-# senza RemainAfterExit systemd non esegue mai ExecStop, il marcatore non viene
-# scritto e ogni avvio denuncia un blocco che non c'e' stato.
+# The hang detector decides by looking at a marker that it writes ITSELF at
+# shutdown. The two lines below are what make this possible: without
+# RemainAfterExit systemd never runs ExecStop, the marker is not written and every
+# boot reports a hang that never happened.
 check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-freeze-check.service RemainAfterExit=yes
 check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-freeze-check.service 'ExecStop=/usr/local/bin/skillfish-freeze-check.sh shutdown'
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-core-unlock     0x5A870
 check skillfish-base_${VER}_all.deb          ./etc/modules-load.d/skillfish-ntsync.conf ntsync
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-fix-boot-extents sparse=never
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-clean-live-autologin '\[Autologin\]'
-# Lo stesso script maschera anche il generatore di getty che live-config-systemd
-# si lascia dietro: senza, l'errore compariva 32 volte per avvio su una BC-250
-# installata. Il controllo serve perche' e' una riga sola, facile da perdere.
+# The same script also masks the getty generator that live-config-systemd leaves
+# behind: without it, the error appeared 32 times per boot on an installed
+# BC-250. The check is there because it is a single line, easy to lose.
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-clean-live-autologin live-config-getty-generator
-# Il gancio DEVE chiamarsi 00-: e' l'unica cosa che lo fa girare prima di dkms.
+# The hook MUST be called 00-: it is the only thing that makes it run before dkms.
 check skillfish-base_${VER}_all.deb          ./etc/kernel/postinst.d/00-skillfish-nct6687 skillfish-fix-nct6687
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-fix-nct6687 'strscpy(valcp, val, sizeof(valcp))'
-# Il rilevatore di snapshot va sospeso durante l'installazione: con snapshot
-# gia' presenti sul bersaglio, grub-mkconfig muore con uscita 32 dentro il
-# chroot, dove /dev/disk/by-uuid non c'e'. Segnalato da Cyryl Sochacki.
+# The snapshot detector must be suspended during the install: with snapshots
+# already on the target, grub-mkconfig dies with exit 32 inside the chroot, where
+# /dev/disk/by-uuid does not exist. Reported by Cyryl Sochacki.
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-grub-btrfs GRUB_BTRFS_DISABLE
-# chattr +C su /games vale solo finche' e' vuota: il flag non converte i file
-# gia' scritti. Se sparisce quella riga, i giochi finiscono in copy-on-write
-# e nessuno se ne accorge, perche' tutto continua a funzionare - piano.
+# chattr +C on /games only works while it is empty: the flag does not convert
+# files already written. If that line disappears, the games end up in
+# copy-on-write and nobody notices, because everything keeps working, slowly.
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-games-subvolume 'chattr +C'
-# Prendere "il primo uid >= 1000" durante l'installazione significa prendere
-# l'utente della live, che poi viene cancellato: /games resta di un uid orfano.
+# Taking "the first uid >= 1000" during the install means taking the live user,
+# which is then deleted: /games stays owned by an orphan uid.
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-games-subvolume 'nessuna password: e. la live'
-# La condizione e' quello che tiene la correzione fuori dal sistema installato:
-# senza, si consegnerebbe a tutti un sistema senza blocco schermo.
+# The condition is what keeps the fix out of the installed system: without it,
+# everyone would get a system with no screen lock.
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-live-no-lock 'run/live/medium'
-# Stessa ragione per il permesso degli snapshot: e' la condizione sulla live
-# a tenerlo fuori dal sistema installato. Senza, si consegnerebbe a tutti un
-# sistema in cui riportare indietro il sistema non chiede piu' niente.
+# Same reason for the snapshot permission: the condition on the live session is
+# what keeps it out of the installed system. Without it, everyone would get a
+# system where rolling the system back no longer asks for anything.
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-live-polkit 'run/live'
-# Senza questo file umr non legge un registro e le CU restano 0/40. Si
-# controlla proprio il registro che skillfish-cu scrive per instradarle:
-# cosi' se un domani il sottoinsieme del database viene sfoltito troppo, la
-# build si ferma qui invece di far scoprire il buco a chi installa.
+# Without this file umr cannot read a register and the CUs stay 0/40. We check
+# precisely the register that skillfish-cu writes to route them: so if one day
+# the database subset is trimmed too much, the build stops here instead of
+# letting the person installing find the hole.
 check skillfish-tuner_${VER}_all.deb         ./usr/local/share/umr/database/ip/gc_10_1_0.reg 'SPI_PG_ENABLE_STATIC_WGP_MASK'
-# La rete di sicurezza della taratura e' il segnaposto: senza, una taratura
-# interrotta da una piantata lascerebbe applicata proprio la curva che ha appena
-# steso la macchina. Se sparisce dal programma, la build si ferma qui.
+# The safety net of the calibration is the flag file: without it, a calibration
+# interrupted by a hang would leave applied exactly the curve that has just
+# brought the machine down. If it disappears from the program, the build stops
+# here.
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-gpu-calibrate 'gpu-calibrazione-in-corso'
-# idleTime=0 per powerdevil vuol dire SUBITO, non mai: con lo zero la live
-# spegne lo schermo appena resta ferma. Il controllo pretende il valore lungo.
+# idleTime=0 for powerdevil means IMMEDIATELY, not never: with zero the live turns
+# off the screen as soon as it sits idle. The check demands the long value.
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-live-no-lock 'idleTime=86400'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n.py 'def traduttore'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n.py '__main__'
@@ -2203,36 +2196,36 @@ check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/aiuto.py 'cla
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/palette.py 'def restyle'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/ui/check-dark.svg '<svg'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/hwmon.py 'def scopri'
-# La ventola. Il demone deve contenere i suoi freni: l'emergenza che non
-# passa dalla curva, e il ripristino chiamato da ExecStopPost. Sono le due
-# righe fra cui sta la differenza tra una ventola e una scheda cotta.
+# The fan. The daemon must contain its brakes: the emergency that does not go
+# through the curve, and the restore called by ExecStopPost. These are the two
+# lines that make the difference between a fan and a cooked board.
 check skillfish-fan_${VER}_all.deb           ./usr/local/bin/skillfish-fand 'emergency'
 check skillfish-fan_${VER}_all.deb           ./usr/local/bin/skillfish-fand 'ripristina_da_fuori'
 check skillfish-fan_${VER}_all.deb           ./etc/systemd/system/skillfish-fand.service 'ExecStopPost'
 check skillfish-fan_${VER}_all.deb           ./usr/local/bin/skillfish-fand-restore 'ventola-originale.txt'
 check skillfish-fan_${VER}_all.deb           ./usr/local/bin/skillfish-fand 'blocca_in_memoria'
 check skillfish-fan_${VER}_all.deb           ./usr/local/bin/skillfish-fan-helper 'MINIMO_ASSOLUTO'
-# La soglia decide se la spiegazione esce come bollicina o come riquadro:
-# se sparisse, i testi lunghi del Tuner tornerebbero in una bollicina che si
-# chiude al primo movimento del mouse.
+# The threshold decides whether the explanation comes out as a bubble or as a
+# panel: if it disappeared, the long texts of the Tuner would go back into a
+# bubble that closes at the first mouse movement.
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/aiuto.py 'SOGLIA'
-# ⚠️ Le tre applicazioni devono reggere l'assenza del modulo: base e le app
-# sono pacchetti diversi. Senza il try, un aggiornamento a meta' spegnerebbe
-# tre finestre invece di togliere tre pallini.
+# ⚠️ The three applications must cope with the module being absent: base and the
+# apps are different packages. Without the try, a half-done update would take
+# down three windows instead of removing three bubbles.
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n/ru.json 'Телеметрия'
-# ⚠️ it.json NON serve alle app — per loro l'italiano sta nel codice, e i18n.py
-# lo esclude apposta. Serve alle PAGINE WEB della dashboard, che leggono un
-# dizionario e basta: senza, un utente italiano vedrebbe le categorie dell'Hub
-# in inglese. Ed e' generato dai sorgenti, quindi se qualcuno lo cancella non
-# se ne accorge nessuno: l'inglese e' anche il ripiego buono.
+# ⚠️ The apps do NOT need it.json (for them Italian is in the code, and i18n.py
+# excludes it on purpose). The dashboard WEB PAGES need it, since they only read a
+# dictionary: without it, an Italian user would see the Hub categories in
+# English. And it is generated from the sources, so if someone deletes it nobody
+# notices: English is also the good fallback.
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n/it.json 'Giochi da tavolo'
-# ⚠️ Tutte le lingue, sempre: e' una regola del progetto, e finora stava
-# solo nella testa di chi scriveva. Qui la costruzione si ferma se anche
-# una sola delle otto non ha le frasi dell'applicazione degli snapshot.
-# Una traduzione che manca non da' nessun segno: l'app ripiega
-# sull'inglese e sembra tutto a posto.
+# ⚠️ All languages, always: it is a project rule, and so far it only lived in the
+# head of whoever was writing. Here the build stops if even one of the eight
+# lacks the phrases of the snapshot application.
+# A missing translation gives no sign: the app falls back to English and
+# everything looks fine.
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n/de.json 'Jetzt einen Schnappschuss machen'
-# e le frasi della manutenzione, che sono arrivate dopo
+# and the maintenance strings, which came later
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n/de.json 'Datenprüfung'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n/fr.json 'Vérification des données'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n/pl.json 'Sprawdzenie danych'
@@ -2240,7 +2233,7 @@ check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n/uk.json 
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n/ru.json 'Проверка данных'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n/es.json 'Comprobación de los datos'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n/pt.json 'Verificação dos dados'
-# e l'italiano, che ora dice «snapshot» e non piu' «fotografie»
+# and the Italian, which now says «snapshot» and no longer «fotografie»
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n/it.json 'Fai uno snapshot adesso'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n/es.json 'Hacer una instantánea ahora'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n/fr.json 'Prendre un instantané maintenant'
@@ -2254,60 +2247,59 @@ check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-is-bc250 
 check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-sshd-keygen.service ssh-keygen
 check skillfish-base_${VER}_all.deb          ./etc/ssh/sshd_config.d/10-skillfish.conf PasswordAuthentication
 check skillfish-base_${VER}_all.deb          ./etc/systemd/coredump.conf.d/10-skillfish.conf ExternalSizeMax
-# I tre guasti trovati installando la 26.06.4 in macchina virtuale.
-# 1. Il servizio degli snapshot deve decidere guardando il filesystem: se torna a
-#    fidarsi del solo marcatore, la ISO se lo porta dietro dalla macchina di
-#    build e nessuno ha piu' i punti di ripristino.
+# The three faults found installing 26.06.4 in a virtual machine.
+# 1. The snapshot service must decide by looking at the filesystem: if it goes back
+#    to trusting the marker alone, the ISO carries it over from the build machine
+#    and nobody gets restore points any more.
 check    skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-firstboot-snapshots.sh 'btrfs subvolume show /.snapshots'
 notcheck skillfish-base_${VER}_all.deb ./etc/systemd/system/skillfish-firstboot-snapshots.service 'ConditionPathExists=!/var/lib/skillfish/.snapshots-setup-done'
-# 2. Il Wake-on-LAN non deve stare dentro la unit: systemd si mangia \K e \S.
+# 2. Wake-on-LAN must not live inside the unit: systemd eats \K and \S.
 check    skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-wol-arm 'Supports Wake-on'
 check    skillfish-base_${VER}_all.deb ./etc/systemd/system/skillfish-wol.service '/usr/local/bin/skillfish-wol-arm'
 notcheck skillfish-base_${VER}_all.deb ./etc/systemd/system/skillfish-wol.service 'grep -oP'
-# 9. Lo sblocco degli otto core deve chiedere il riavvio SENZA restare in attesa:
-#    con `systemctl reboot` e basta, il servizio aspetta systemd e systemd aspetta
-#    il servizio — 90 secondi di stallo per avvio, misurati, e un riavvio sporco
-#    che non conservava la maschera (quindi due giri invece di uno).
+# 9. The eight-core unlock must request the reboot WITHOUT waiting for it:
+#    with a plain `systemctl reboot` the service waits for systemd and systemd waits
+#    for the service — 90 seconds of stall per boot, measured, and a dirty reboot
+#    that did not keep the mask (so two rounds instead of one).
 check    skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-core-unlock 'systemctl --no-block reboot'
-# Le guardie che impediscono alla scheda di riavviarsi durante l'installazione
-# (issue #31). Senza queste tre righe basta una modifica distratta per
-# rimettere in circolo il difetto piu' grave che abbiamo avuto: una ISO che non
-# si riesce a installare su hardware vero.
+# The guards that stop the board from rebooting during installation (issue #31).
+# Without these three lines one careless edit is enough to bring back the worst
+# defect we have had: an ISO that cannot be installed on real hardware.
 check    skillfish-base_${VER}_all.deb ./etc/systemd/system/skillfish-core-unlock.service 'ConditionKernelCommandLine=!boot=live'
 check    skillfish-base_${VER}_all.deb ./etc/systemd/system/skillfish-core-unlock.service 'ConditionPathExists=/etc/skillfish/core-unlock.abilitato'
 check    skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-core-unlock 'core-unlock.abilitato'
-# E l'interruttore nel Tuner, che e' l'unico modo che ha l'utente di accenderlo.
+# And the switch in the Tuner, which is the user's only way to turn it on.
 notcheck skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-core-unlock 'os.system("systemctl reboot")'
-# 7. Il menu di ripristino non deve dipendere da grub-btrfsd, che non lo aggiorna.
+# 7. The restore menu must not depend on grub-btrfsd, which does not update it.
 check    skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-snapshot-menu 'grub-mkconfig'
 check    skillfish-base_${VER}_all.deb ./etc/apt/apt.conf.d/99-skillfish-snapshots 'DPkg::Post-Invoke'
-# 8. Il ripristino permanente: deve spostare anche il sottovolume .snapshots,
-#    altrimenti si torna indietro buttando via tutta la cronologia.
+# 8. The permanent restore: it must move the .snapshots subvolume too,
+#    otherwise rolling back throws away the whole history.
 check    skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-rollback 'btrfs subvolume snapshot'
 check    skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-rollback 'mv "$DAPARTE/.snapshots"'
 check    skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-rollback 'annulla|--undo)'
-# 4. Lo spegnimento della dashboard non deve stare dentro la unit: il pkill
-#    trovava la propria shell e si ammazzava, lasciando il servizio in failed.
+# 4. Turning the dashboard off must not live inside the unit: pkill found its
+#    own shell and killed itself, leaving the service in failed state.
 check    skillfish-dashboard_${VER}_all.deb ./usr/local/bin/skillfish-dashboard-stop 'ttyd -i lo'
-# Il terminale rispondeva 404 perche' il ttyd del pacchetto Debian teneva la
-# porta senza -b /terminal. Il postinst lo deve mascherare: se questa riga
-# sparisce, il guasto torna e nessuno lo collega alla causa.
+# The terminal answered 404 because the ttyd from the Debian package held the
+# port without -b /terminal. The postinst must mask it: if this line goes away,
+# the fault comes back and nobody connects it to the cause.
 grep -q 'mask ttyd.service' "$OUT/skillfish-dashboard/DEBIAN/postinst" \
   && echo "OK  postinst della dashboard: ttyd.service mascherato" \
   || { echo "FATAL: il postinst non maschera ttyd.service" >&2; exit 1; }
 check    skillfish-dashboard_${VER}_all.deb ./etc/systemd/system/skillfish-dashboard.service 'ExecStopPost=/usr/local/bin/skillfish-dashboard-stop'
 notcheck skillfish-dashboard_${VER}_all.deb ./etc/systemd/system/skillfish-dashboard.service 'ExecStopPost=/bin/sh'
-# la pagina della ventola, e che parli col demone e non col PWM
+# the fan page, and that it talks to the daemon and not to the PWM
 check skillfish-dashboard_${VER}_all.deb  ./usr/share/skillfish/dashboard/ventola.html '/api/ventola'
 check skillfish-dashboard_${VER}_all.deb  ./usr/local/bin/skillfish-dashboardd 'ventola_demone'
-# 5. La tabella ACPI della BC-250 va TOLTA sulle macchine che non lo sono, non
-#    solo "non attivata": l'immagine se la porta dietro gia' attiva.
+# 5. The BC-250 ACPI table must be REMOVED on machines that are not one, not just
+#    "not enabled": the image carries it already enabled.
 check    skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-acpi-pstates '  auto)'
-# 6. Categorie dei menu: una sola categoria principale, o la voce compare piu' volte.
+# 6. Menu categories: only one main category, or the entry shows up several times.
 notcheck skillfish-dashboard_${VER}_all.deb ./usr/share/applications/os.skillfish.remote-manager.desktop 'Categories=System;Settings;Network'
-# 3. La guardia hardware deve coprire anche bc250-smu-oc, l'ottavo servizio.
-#    Sta nel postinst, che vive nell'archivio di controllo e non in quello dei
-#    dati: --fsys-tarfile non lo vedrebbe, serve `dpkg-deb -I`.
+# 3. The hardware guard must also cover bc250-smu-oc, the eighth service.
+#    It is in the postinst, which lives in the control archive and not in the data
+#    one: --fsys-tarfile would not see it, `dpkg-deb -I` is needed.
 if dpkg-deb -I "$OUT/out/skillfish-base_${VER}_all.deb" postinst 2>/dev/null | grep -q 'bc250-smu-oc'; then
   echo "OK  skillfish-base: la guardia hardware copre anche bc250-smu-oc"
 else
@@ -2317,11 +2309,11 @@ check skillfish-console_${VER}_all.deb       ./opt/skillfish/steam-bin/steamos-s
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mode    /usr/games
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mode    skillfish-console-native
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-native steamlinuxruntime
-# Spegni / Riavvia / Sospendi dal menu di Steam nella console: Steam chiama
-# logind dal sandbox, e senza il permesso resta uno schermo vuoto a macchina
-# accesa. I permessi della console stanno in skillfish-console-permessi, che
-# deve girare sia dal postinst sia al primo avvio (la pulizia dell'immagine
-# toglie le righe filesystems=).
+# Shut down / Restart / Suspend from the Steam menu in the console: Steam calls
+# logind from the sandbox, and without the permission you get a blank screen on a
+# running machine. The console permissions are in skillfish-console-permessi,
+# which must run both from the postinst and at first boot (the image cleanup
+# removes the filesystems= lines).
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-permessi 'system-talk-name=org.freedesktop.login1'
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-permessi '/opt/skillfish/steam-bin:ro'
 if dpkg-deb -I "$OUT/out/skillfish-console_${VER}_all.deb" postinst 2>/dev/null | grep -q 'skillfish-console-permessi'; then
@@ -2330,14 +2322,14 @@ else
   echo "FAIL skillfish-console: il postinst non chiama skillfish-console-permessi" >&2; exit 1
 fi
 check skillfish-primo-avvio_${VER}_all.deb     ./usr/local/bin/skillfish-giochi-cartella 'skillfish-console-permessi'
-# e che il primo avvio AGGIUNGA agli override invece di riscriverli: riscritti,
-# cancellavano i permessi messi dagli altri pacchetti.
+# and that first boot ADDS to the overrides instead of rewriting them: rewritten,
+# they wiped the permissions set by the other packages.
 notcheck skillfish-primo-avvio_${VER}_all.deb  ./usr/local/bin/skillfish-giochi-cartella '> "/var/lib/flatpak/overrides'
 check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-dashboardd     "SkillFish Remote"
-# Il motore AI non deve piu' puntare a /root: nell'immagine non esiste, e il
-# risultato era che su un'installazione fresca non partiva per nessuno.
-# ⚠️ Si guarda il CODICE, non i commenti: lo script SPIEGA il vecchio difetto e
-#    quindi la stringa /root compare, giustamente, in un commento.
+# The AI engine must no longer point to /root: it does not exist in the image, and
+# as a result on a fresh install it started for nobody.
+# ⚠️ Check the CODE, not the comments: the script EXPLAINS the old defect, so the
+#    string /root rightly appears in a comment.
 dpkg-deb --fsys-tarfile "$OUT/out/skillfish-ai-panel_${VER}_all.deb"   | tar -xO ./usr/local/bin/skillfish-unsloth 2>/dev/null   | grep -vE '^[[:space:]]*#' | grep -qE '/root/\.unsloth|HOME=/root'   && { echo "FATAL: skillfish-unsloth punta ancora a /root nel codice" >&2; exit 1; }   || echo "OK  skillfish-unsloth: il codice non punta piu' a /root"
 check    skillfish-ai-panel_${VER}_all.deb ./usr/local/bin/skillfish-unsloth '127.0.0.1'
 dpkg-deb --control "$OUT/out/skillfish-ai-panel_${VER}_all.deb" "$OUT/.ctrl-ai" >/dev/null 2>&1
@@ -2350,63 +2342,63 @@ check    skillfish-ai-panel_${VER}_all.deb ./usr/local/bin/skillfish-unsloth-upd
 check    skillfish-ai-panel_${VER}_all.deb ./usr/local/bin/skillfish-unsloth-update 'Desktop/unsloth-studio.desktop'
 check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-hub-catalog    AppStream
 check skillfish-dashboard_${VER}_all.deb     ./usr/share/skillfish/dashboard/hub.html "SkillFishOS Hub"
-# La dashboard web dev'essere in quattro lingue: il dizionario condiviso c'e', e
-# le pagine lo agganciano. Senza i18n.js le tre pagine che non caricano app.js
-# resterebbero in inglese fisso.
+# The web dashboard must be in four languages: the shared dictionary is there, and
+# the pages hook into it. Without i18n.js the three pages that do not load app.js
+# would stay hardcoded in English.
 check skillfish-dashboard_${VER}_all.deb     ./usr/share/skillfish/dashboard/i18n.js  'uk:'
-# Il dizionario condiviso arriva alle pagine dalla rotta /api/i18n del server, e
-# sfC() e' la funzione che lo consulta. Se salta uno dei due, le categorie
-# dell'Hub restano in inglese in tutte le lingue — senza errori a video.
+# The shared dictionary reaches the pages through the server's /api/i18n route, and
+# sfC() is the function that looks it up. If either one goes missing, the Hub
+# categories stay in English in every language — with no error on screen.
 check skillfish-dashboard_${VER}_all.deb     ./usr/share/skillfish/dashboard/i18n.js  'function sfC'
 check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-dashboardd      '/api/i18n'
-# Le tabelle delle categorie devono portare i nomi INGLESI: sono le chiavi del
-# dizionario condiviso. Se qualcuno ci rimette l'italiano, la traduzione non
-# aggancia piu' niente.
+# The category tables must carry the ENGLISH names: they are the keys of the
+# shared dictionary. If someone puts the Italian back, the translation no longer
+# matches anything.
 check skillfish-dashboard_${VER}_all.deb     ./usr/share/skillfish/dashboard/hub.html  '"Word processors"'
-# La tendina delle lingue e la favicon: se saltano, la pagina funziona lo
-# stesso e nessuno se ne accorge — una fila di nove bottoni e un'icona vuota
-# non sono un errore, sono solo brutte.
+# The language drop-down and the favicon: if they break, the page works anyway and
+# nobody notices — a row of nine buttons and an empty icon are not an error, just
+# ugly.
 check skillfish-dashboard_${VER}_all.deb     ./usr/share/skillfish/dashboard/index.html '<details class="langmenu"'
 check skillfish-dashboard_${VER}_all.deb     ./usr/share/skillfish/dashboard/tuner.html data-i18n
 check skillfish-dashboard_${VER}_all.deb     ./usr/share/skillfish/dashboard/app.js   'pl:'
-# app.js NON deve contenere S("...": la funzione di traduzione si chiama T().
-# I miei script ne avevano scritte 52, ReferenceError alla prima scheda e
-# dashboard con la pagina vuota. `node --check` non lo vede: e' sintassi valida.
+# app.js must NOT contain S("...": the translation function is called T().
+# My scripts had written 52 of them: ReferenceError at the first tab and a
+# dashboard with an empty page. `node --check` does not see it: valid syntax.
 notcheck skillfish-dashboard_${VER}_all.deb  ./usr/share/skillfish/dashboard/app.js   'S("'
-# Il HUD: il lanciatore deve esserci E deve contenere il controllo
-# sull'hardware, altrimenti partirebbe su PC dove la finestra collassa a 15x15.
-# Il HUD non si tira piu' indietro fuori dalla BC-250: genera la configurazione
-# dai sensori che la macchina espone. Qui si controlla che i due pezzi di quel
-# meccanismo ci siano davvero nel pacchetto - senza il generatore, skillfish-hud
-# ripiegherebbe sulla configurazione di /etc/skel, cablata sulla scheda, e su un
-# PC qualunque conky tornerebbe a rimpicciolirsi fino a sparire.
+# The HUD: the launcher must be there AND contain the hardware check, otherwise it
+# would start on PCs where the window collapses to 15x15.
+# The HUD no longer backs out outside the BC-250: it generates the configuration
+# from the sensors the machine exposes. Here we check that the two pieces of that
+# mechanism really are in the package - without the generator, skillfish-hud
+# would fall back to the /etc/skel configuration, hardwired to the board, and on
+# any other PC conky would again shrink until it disappeared.
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-hud            skillfish-hud-config
-# e il pezzo che disegna le barre: la configurazione lo chiama per nome, quindi
-# deve esserci, ed e' l'unico posto dove il numero di thread viene deciso.
+# and the piece that draws the bars: the configuration calls it by name, so it
+# must be there, and it is the only place where the thread count is decided.
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-hud-cpubars    cpubar
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-hud-config     skillfish-hud-cpubars
-# e che i ripieghi generici dei sensori non vengano persi in una riscrittura
+# and that the generic sensor fallbacks are not lost in a rewrite
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-hud-val        cpu_temp_generico
-# Il payload che va nella SMU, e l'indirizzo a cui punta la coda 3: se il
-# binario e patcher.py si separano, la coda salta in mezzo a una costante.
+# The payload that goes into the SMU, and the address queue 3 points to: if the
+# binary and patcher.py drift apart, the queue jumps into the middle of a constant.
 check skillfish-gddr6_${VER}_all.deb         ./usr/lib/skillfish/gddr6/patcher.py    0x3AACC
 check skillfish-gddr6_${VER}_all.deb         ./usr/local/bin/skillfish-gddr6-helper  systemd-run
-# I sensori della scheda madre: lo script E l'unita' che lo fa partire.
-# Questo file e' rimasto per mesi nel repository senza essere in nessun
-# pacchetto e senza che lo lanciasse nessuno, e non se n'e' accorto nessuno
-# perche' un file fuori da ogni elenco non manca a nessuno. Ora manca qui.
+# The motherboard sensors: the script AND the unit that starts it.
+# This file sat in the repository for months without being in any package and
+# without anything running it, and nobody noticed, because a file left out of
+# every list is missed by no one. Now it is missed here.
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-sensori        modprobe
-# Il configuratore del HUD e il generatore devono restare d'accordo: le
-# chiavi dei blocchi sono le stesse scritte nelle preferenze, e se una delle
-# due parti le rinomina l'ordine salvato non viene piu' capito — in silenzio.
+# The HUD configurator and the generator must stay in agreement: the block keys
+# are the same ones written in the preferences, and if either side renames them
+# the saved order is no longer understood — silently.
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-hud-editor     'ORDINE_PREDEFINITO'
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-hud-config     'ORDINE_PREDEFINITO'
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-hud-config     'if_existing /sys/class/bluetooth/hci0'
-# e che il generatore non esegua una voce inventata nel file delle preferenze
+# and that the generator does not execute a made-up entry in the preferences file
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-hud-config     'type "b_\$voce"'
 check skillfish-tuner_${VER}_all.deb         ./etc/systemd/system/skillfish-sensori.service  ExecStart=/usr/local/bin/skillfish-sensori
-# L'autostart deve chiamare il percorso assoluto: con "sh -c" e le virgolette,
-# KDE lo converte in servizio systemd e $HOME resta letterale.
+# The autostart must call the absolute path: with "sh -c" and quotes,
+# KDE turns it into a systemd service and $HOME stays literal.
 check skillfish-base_${VER}_all.deb          ./etc/skel/.config/autostart/skillfish-conky.desktop "Exec=/usr/local/bin/skillfish-hud"
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-info           fastfetch
 check skillfish-base_${VER}_all.deb          ./etc/skel/.config/autostart/blueman.desktop 'Hidden=true'
@@ -2415,66 +2407,65 @@ check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-steam-ove
 check skillfish-base_${VER}_all.deb          ./usr/lib/systemd/user/skillfish-steam-overlay-fix.path 'steamoverlayvulkanlayer.so'
 grep -q -- 'sf_enable --user skillfish-steam-overlay-fix' "$OUT/skillfish-base/DEBIAN/postinst" \
   || { echo "FAIL skillfish-base: the postinst does not enable the Steam overlay fix" >&2; exit 1; }
-# L'icona dell'Hub: che sia davvero un'immagine e non un file vuoto.
+# The Hub icon: it must really be an image and not an empty file.
 check skillfish-hub_${VER}_all.deb           ./usr/share/icons/hicolor/scalable/apps/skillfish-hub.svg "svg"
-# Gli emulatori: il repository giusto e' emudeck-electron, non dragoonDorise —
-# quest'ultimo non ha allegati nelle release e lo scaricamento fallirebbe.
+# The emulators: the right repository is emudeck-electron, not dragoonDorise —
+# the latter has no release assets and the download would fail.
 check skillfish-emulators_${VER}_all.deb     ./usr/local/share/skillfish/install-emudeck.sh   emudeck-electron
 check skillfish-emulators_${VER}_all.deb     ./usr/local/share/skillfish/install-emulators.sh flathub
-# I due pacchetti rientrati oggi nella catena automatica: erano fermi a 26.06
-# perche' uno stava nel vecchio script e l'altro in nessuno.
+# The two packages brought back into the automatic chain today: they were stuck at
+# 26.06 because one was in the old script and the other in none.
 check skillfish-iso-mount_${VER}_all.deb    ./usr/local/bin/skillfish-iso-mount              udisks
-# Si cerca il TESTO polacco, non la chiave "Comment[pl]": quella passa a grep
-# come espressione regolare, dove [pl] vale "un carattere fra p e l" e non
-# combacia mai. Cercare la traduzione vera verifica anche di piu'.
+# Search for the Polish TEXT, not the key "Comment[pl]": grep takes that as a
+# regular expression, where [pl] means "one character, p or l" and never
+# matches. Looking for the actual translation also checks more.
 check skillfish-menu_${VER}_all.deb         ./usr/share/desktop-directories/skillfishos.directory "Narzędzia SkillFishOS"
-# Le tre cose che, se saltano, non si vedono finche' non serve il ripristino:
-# l'applicazione senza la voce di menu, la voce fuori dal nostro gruppo, e
-# soprattutto la regola polkit senza la quale l'elenco chiede la password a
-# ogni apertura (o peggio, la cancellazione non la chiede piu').
+# The three things that, if broken, go unseen until a restore is needed: the
+# application without its menu entry, the entry outside our group, and above all
+# the polkit rule without which the list asks for the password every time it is
+# opened (or worse, deletion no longer asks for it).
 check skillfish-snapshots_${VER}_all.deb ./usr/share/polkit-1/actions/os.skillfish.snapshots.policy '<allow_active>yes</allow_active>'
 check skillfish-snapshots_${VER}_all.deb ./usr/share/polkit-1/actions/os.skillfish.snapshots.policy 'auth_admin_keep'
-# L'aiutante NON deve accettare un numero qualunque: lo snapshot 0 e' il
-# sistema in funzione, e cancellarlo non ha senso.
-# L'aiutante parla inglese con un'etichetta davanti: e' la finestra a
-# tradurre. Si controlla l'ETICHETTA, che e' cio' che l'applicazione
-# riconosce; il testo inglese puo' cambiare senza rompere la costruzione.
+# The helper must NOT accept just any number: snapshot 0 is the running
+# system, and deleting it makes no sense.
+# The helper speaks English with a label in front: the window does the
+# translating. We check the LABEL, which is what the application recognizes;
+# the English text can change without breaking the build.
 check skillfish-snapshots_${VER}_all.deb ./usr/local/bin/skillfish-snapshots-helper 'ERR:zero'
-# E il programma di sola lettura non deve accettare argomenti: e' quello che
-# gira senza password.
+# And the read-only program must not accept arguments: it is the one that
+# runs without a password.
 check skillfish-snapshots_${VER}_all.deb ./usr/local/bin/skillfish-snapshots-read 'ERR:argomenti'
-# Il drop-in DEVE chiamarsi zz-...: systemd legge i drop-in in ordine
-# alfabetico, e questo deve venire dopo schedule.conf, che btrfsmaintenance
-# rigenera con la sola periodicita'. Rinominarlo vorrebbe dire che l'ora
-# scelta non ha piu' effetto, e nessuno se ne accorgerebbe.
+# The drop-in MUST be named zz-...: systemd reads drop-ins in alphabetical order,
+# and this one must come after schedule.conf, which btrfsmaintenance
+# regenerates with the periodicity only. Renaming it would mean the chosen time
+# no longer has any effect, and nobody would notice.
 check skillfish-snapshots_${VER}_all.deb ./usr/local/bin/skillfish-btrfs-manutenzione 'zz-skillfish.conf'
-# Il refresh dei timer lo chiamiamo NOI: il .path che dovrebbe farlo e'
-# spento, e senza questa riga la configurazione cambierebbe a vuoto.
+# WE trigger the timer refresh: the .path that should do it is off, and without
+# this line the configuration would change with no effect.
 check skillfish-snapshots_${VER}_all.deb ./usr/local/bin/skillfish-btrfs-manutenzione 'btrfsmaintenance-refresh-cron.sh'
 check skillfish-snapshots_${VER}_all.deb ./usr/local/bin/skillfish-snapshots-read 'skillfish-btrfs-manutenzione stato'
-# Le spiegazioni stanno dietro a un «?», non nella pagina: e' lo standard
-# delle applicazioni nuove (come su PrintFlow). Se qualcuno rimettesse i
-# paragrafi nella finestra, questo controllo non se ne accorgerebbe, ma
-# almeno il pallino deve esserci.
-# Nella barra deve esserci il NOSTRO Hub. Il collegamento a Discover era rimasto
-# solo nello skel, quindi non si vedeva sulla board — dove il pannello era gia'
-# stato sistemato a mano — ma lo ereditava chiunque installasse da ISO.
+# Explanations live behind a «?», not on the page: it is the standard for new
+# applications (as on PrintFlow). If someone put the paragraphs back in the
+# window this check would not notice, but at least the dot must be there.
+# The bar must hold OUR Hub. The link to Discover had survived only in skel, so
+# it did not show on the board — where the panel had already been fixed by
+# hand — but anyone installing from the ISO inherited it.
 check skillfish-theme_${VER}_all.deb         ./etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc os.skillfish.hub.desktop
-# L'ICONA DEL MENU VA PER PERCORSO, E IL FILE DEVE ESSERE NEL TEMA.
-# Qui c'era scritto il contrario — «va per nome, un percorso assoluto lascia il
-# pulsante vuoto» — e il 22/08 la prova sulla scheda ha detto un'altra cosa:
-# col NOME il pannello disegna l'icona piu' piccola delle altre e slavata,
-# perche' la tratta come icona di tema (margini e ricolorazione); col PERCORSO
-# esce identica a com'era. Il pulsante vuoto di allora si spiega col file
-# puntato che non era dentro a nessun pacchetto: adesso il percorso punta al
-# tema, che quel file lo installa, e la riga sotto lo verifica.
-# ⚠️ Non e' piu' «skillfish-tuner»: quello era un nome di applicazione con
-# dentro il logo, e il giorno in cui il Tuner ha avuto la sua icona il menu si
-# e' ritrovato i cursori.
+# THE MENU ICON GOES BY PATH, AND THE FILE MUST BE IN THE THEME.
+# This used to say the opposite — «by name, an absolute path leaves the button
+# empty» — and on 22/08 the test on the board said otherwise: by NAME the panel
+# draws the icon smaller than the others and washed out, because it treats it as
+# a theme icon (margins and recolouring); by PATH it comes out exactly as it is.
+# The empty button back then is explained by the file pointed to not being in
+# any package: now the path points into the theme, which installs that file,
+# and the line below verifies it.
+# ⚠️ It is no longer «skillfish-tuner»: that was an application name holding the
+# logo, and the day the Tuner got its own icon the menu ended up with the
+# sliders.
 check skillfish-theme_${VER}_all.deb         ./etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc '^icon=skillfish-menu-button$'
-# ...e l'icona con quel nome deve stare DENTRO al nostro tema. Se manca, KDE
-# taglia dopo il trattino, trova "skillfish" nel tema e disegna il pesce
-# stilizzato al posto di quello di ottone, senza dire niente a nessuno.
+# ...and the icon with that name must be INSIDE our theme. If it is missing, KDE
+# cuts after the hyphen, finds "skillfish" in the theme and draws the stylized
+# fish instead of the brass one, without telling anyone.
 deve_esserci "$OUT/skillfish-theme/usr/share/icons/SkillFishSteampunk/256x256/apps/skillfish-tuner.png" "skillfish-theme: l icona del Tuner e dentro al tema"
 # Both spellings of every emulator icon must be in the package: the repository
 # only carries the lowercase one, the capitalised one is made at build time.
@@ -2484,11 +2475,11 @@ for n in $EMU_ICON_ALIASES; do
     deve_esserci "$OUT/skillfish-theme/usr/share/icons/SkillFishSteampunk/scalable/apps/$f.svg" "skillfish-theme: emulator icon $f.svg"
   done
 done
-# La schermata di accesso non deve piu' dire "Accedi" a un polacco: si controlla
-# che il testo passi dalla funzione di traduzione e non sia piu' una costante.
+# The login screen must no longer say "Accedi" to a Polish user: check that the
+# text goes through the translation function and is no longer a constant.
 check skillfish-theme_${VER}_all.deb         ./usr/share/sddm/themes/skillfish-brass/Main.qml "root.tr(root.txtLogin)"
-# I diacritici polacchi nei preset: "Wydajnosc" non esiste, si scrive
-# "Wydajnosc" con la n accentata. Senza questo controllo tornerebbero a perdersi.
+# The Polish diacritics in the presets: "Wydajnosc" does not exist, it is written
+# "Wydajnosc" with an accented n. Without this check they would get lost again.
 check skillfish-tuner_${VER}_all.deb         ./usr/share/skillfish/tuner-presets.json "Wydajność"
 check skillfish-theme_${VER}_all.deb         ./usr/share/icons/SkillFishSteampunk/index.theme        SkillFish
 check skillfish-theme_${VER}_all.deb ./usr/share/icons/SkillFishAbyss/index.theme "Inherits=breeze-dark,hicolor"
@@ -2507,18 +2498,18 @@ check skillfish-theme_${VER}_all.deb ./etc/skel/.config/plasma-org.kde.plasma.de
 check skillfish-theme_${VER}_all.deb ./usr/local/bin/skillfish-first-login-wallpaper plasma-apply-wallpaperimage
 check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.steampunk/contents/defaults usr/share/wallpapers/SkillFishOS
 
-# Le applicazioni con la finestra: si controlla che si APRANO, non solo che
-# compilino. E' il controllo che mancava quando il pannello AI e' uscito rotto.
+# The applications with a window: check that they OPEN, not just that they
+# compile. This is the check that was missing when the AI panel shipped broken.
 avvia apps/fan/skillfish-fan
 avvia apps/hud/skillfish-hud-editor
 
-# ⚠️ Ogni finestra deve dire a KDE qual e' il suo file .desktop, o la barra
-# delle applicazioni scrive «python3» e perde anche l'icona. Sette app su otto
-# lo facevano gia': la ottava se n'e' accorta solo passandoci sopra col mouse.
-# ⚠️ apps/monitor/skillfish-monitor non e' piu' in questo elenco perche' non
-# esiste piu': dal 26.09 il Monitor e' una pagina del Control Center, il .deb
-# installa un lanciatore, e quel sorgente era rimasto indietro a farsi
-# migliorare da chi non sapeva che nessuno lo installa.
+# ⚠️ Every window must tell KDE which .desktop file is its own, or the taskbar
+# shows «python3» and loses the icon too. Seven apps out of eight already did:
+# the eighth was noticed only by hovering over it with the mouse.
+# ⚠️ apps/monitor/skillfish-monitor is no longer in this list because it no longer
+# exists: since 26.09 the Monitor is a Control Center page, the .deb installs a
+# launcher, and that source had been left behind, still being improved by people
+# who did not know nobody installed it.
 for _app in apps/fan/skillfish-fan apps/hud/skillfish-hud-editor \
             apps/hub/skillfish-hub \
             apps/snapshots/skillfish-snapshots apps/ai-panel/skillfish-ai-panel \
@@ -2539,12 +2530,11 @@ avvia apps/snapshots/skillfish-snapshots
 avvia apps/kernel-manager/skillfish-kernel-manager
 
 
-# LE ICONE DELLE APPLICAZIONI.
-# Ogni applicazione ha la sua: fino al 21/08 AI, Tuner e Info mostravano lo
-# stesso identico file e nel menu non si distinguevano. Qui si verifica sia
-# che il disegno viaggi dentro al pacchetto, sia che il .desktop lo chiami
-# PER NOME — col percorso di un PNG il tema non puo' sostituirlo e KDE non
-# puo' scegliere la misura.
+# THE APPLICATION ICONS.
+# Each application has its own: until 21/08 AI, Tuner and Info showed the very
+# same file and could not be told apart in the menu. Here we check both that the
+# artwork travels inside the package and that the .desktop calls it BY NAME —
+# with a PNG path the theme cannot replace it and KDE cannot choose the size.
 check skillfish-monitor_${VER}_all.deb ./usr/share/icons/hicolor/scalable/apps/skillfish-monitor.svg "<svg"
 check skillfish-tuner_${VER}_all.deb ./usr/share/icons/hicolor/scalable/apps/skillfish-tuner.svg "<svg"
 check skillfish-fan_${VER}_all.deb ./usr/share/icons/hicolor/scalable/apps/skillfish-fan.svg "<svg"
@@ -2563,13 +2553,13 @@ check skillfish-emulators_${VER}_all.deb ./usr/share/icons/hicolor/scalable/apps
 check skillfish-emulators_${VER}_all.deb ./usr/share/applications/os.skillfish.emulators.desktop "Icon=skillfish-emulators"
 
 
-# L'HUB SENZA DISCOVER.
-# ⚠️ La transazione deve partire STACCATA (systemd-run): se torna a essere un
-# processo figlio della finestra, il primo aggiornamento che sostituisce le Qt
-# la uccide a meta' e lascia dpkg da riparare a mano.
+# THE HUB WITHOUT DISCOVER.
+# ⚠️ The transaction must start DETACHED (systemd-run): if it goes back to being a
+# child process of the window, the first update that replaces Qt kills it
+# halfway and leaves dpkg to be repaired by hand.
 check skillfish-hub_${VER}_all.deb ./usr/local/lib/skillfish/hub-comune.sh "systemd-run"
 check skillfish-hub_${VER}_all.deb ./usr/local/bin/skillfish-hub-helper "tx-start"
-# Il firmware c'e', e NON viene portato via da «Aggiorna tutto».
+# The firmware is there, and «Aggiorna tutto» does NOT remove it.
 check skillfish-hub_${VER}_all.deb ./usr/local/bin/skillfish-hub-helper "fw-list"
 check skillfish-hub_${VER}_all.deb ./usr/local/bin/skillfish-hub "def firmware"
 # L'avviso e i suoi due timer.
@@ -2579,43 +2569,42 @@ check skillfish-hub_${VER}_all.deb ./usr/lib/systemd/user/skillfish-hub-notify.t
 check skillfish-hub_${VER}_all.deb ./usr/lib/systemd/user/skillfish-hub-notify.service "ConditionUser=!@system"
 
 
-# IL CONFIGURATORE DEL HUD, ANCHE DAL WEB.
-# ⚠️ La finestra e la pagina devono dire la STESSA cosa su quali voci la
-# macchina puo' dare: la logica sta in hud_dati.py e le due strade la
-# importano. Se qualcuno ne rimettesse una copia dentro all'applicazione,
-# al primo sensore nuovo le due direbbero cose diverse.
+# THE HUD CONFIGURATOR, FROM THE WEB TOO.
+# ⚠️ The window and the page must say the SAME thing about which entries the
+# machine can offer: the logic is in hud_dati.py and both paths import it. If
+# someone put a copy of it back inside the application, at the first new sensor
+# the two would say different things.
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/hud_dati.py 'def disponibili'
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-hud-editor 'import hud_dati'
 check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-dashboardd 'import hud_dati'
 check skillfish-dashboard_${VER}_all.deb     ./usr/share/skillfish/dashboard/hud.html 'api/hud/conf'
-# ⚠️ Il HUD e' dell'utente del desktop: il demone gira da root e se scrivesse
-# nella home di root non cambierebbe niente sullo schermo di nessuno.
+# ⚠️ The HUD belongs to the desktop user: the daemon runs as root, and if it wrote
+# into root's home nothing would change on anyone's screen.
 check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-dashboardd 'def hud_utente'
 
-# L'HUB APRE I FILE CHE APRIVA DISCOVER.
-# .deb, .flatpakref, .flatpakrepo e i link appstream:// e apt://. Senza
-# queste tre righe si puo' togliere Discover e scoprire dopo che il doppio
-# clic su un pacchetto scaricato non apre piu' niente.
+# THE HUB OPENS THE FILES DISCOVER USED TO OPEN.
+# .deb, .flatpakref, .flatpakrepo and appstream:// and apt:// links. Without these
+# three lines one can remove Discover and find out later that double-clicking a
+# downloaded package no longer opens anything.
 check skillfish-hub_${VER}_all.deb ./usr/local/bin/skillfish-hub "def bersaglio"
 check skillfish-hub_${VER}_all.deb ./usr/share/applications/os.skillfish.hub.desktop 'application/vnd.flatpak.ref'
-# ⚠️ L'helper gira da root: ogni percorso che arriva da fuori si controlla.
+# ⚠️ The helper runs as root: every path coming from outside is checked.
 check skillfish-hub_${VER}_all.deb ./usr/local/lib/skillfish/hub-comune.sh 'percorso_sicuro'
 
-# IL PULSANTE DEL MENU.
-# ⚠️ Il pesce del pannello sta nel tema col nome del logo, e il pannello lo
-# chiede per PERCORSO: col nome Plasma lo ricolora e lo rimpicciolisce.
-# Prima stava in un file chiamato «skillfish-tuner» — un nome di
-# applicazione con dentro il logo — e il giorno in cui il Tuner ha avuto la
-# sua icona il menu si e' ritrovato i cursori.
+# THE MENU BUTTON.
+# ⚠️ The panel fish is in the theme under the logo's name, and the panel asks for
+# it by PATH: by name Plasma recolours and shrinks it.
+# It used to be in a file called «skillfish-tuner» — an application name holding
+# the logo — and the day the Tuner got its own icon the menu ended up with the
+# sliders.
 deve_esserci "$OUT/skillfish-theme/usr/share/icons/SkillFishSteampunk/256x256/apps/skillfish-menu-button.png" "skillfish-theme: il pesce del pannello"
 check skillfish-theme_${VER}_all.deb ./etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc 'customButtonImage=skillfish-menu-button$'
 check skillfish-theme_${VER}_all.deb ./usr/local/bin/skillfish-menu-icon-fix 'org.kde.plasma.kickoff'
 
 
-# LE ICONE DEI PACCHETTI DI SERVIZIO.
-# ⚠️ Il nome del file DEVE essere il nome del pacchetto: l'Hub cerca
-# quello, esatto, e una lettera sbagliata riporta il riquadro grigio
-# senza dire niente a nessuno.
+# THE ICONS OF THE SERVICE PACKAGES.
+# ⚠️ The file name MUST be the package name: the Hub looks for exactly that, and
+# one wrong letter brings back the grey box without telling anyone.
 check skillfish-base_${VER}_all.deb ./usr/share/icons/hicolor/scalable/apps/skillfish-base.svg '<svg'
 check skillfish-console_${VER}_all.deb ./usr/share/icons/hicolor/scalable/apps/skillfish-console.svg '<svg'
 check skillfish-iso-mount_${VER}_all.deb ./usr/share/icons/hicolor/scalable/apps/skillfish-iso-mount.svg '<svg'
@@ -2624,10 +2613,10 @@ check skillfish-theme_${VER}_all.deb ./usr/share/icons/hicolor/scalable/apps/ski
 check skillfishos-archive-keyring_${VER}_all.deb ./usr/share/icons/hicolor/scalable/apps/skillfishos-archive-keyring.svg '<svg'
 
 
-# ⚠️ IL TUNER DEVE CHIEDERE LA PASSWORD.
-# Fino al 22/08 la sua politica diceva <allow_any>yes</allow_any>: l'helper
-# che cambia frequenze e tensioni partiva senza autenticazione, anche da una
-# sessione remota. Se qualcuno rimette 'yes', questa riga lo ferma.
+# ⚠️ THE TUNER MUST ASK FOR THE PASSWORD.
+# Until 22/08 its policy said <allow_any>yes</allow_any>: the helper that changes
+# frequencies and voltages started without authentication, even from a remote
+# session. If someone puts 'yes' back, this line stops it.
 check skillfish-tuner_${VER}_all.deb ./usr/share/polkit-1/actions/os.skillfish.tuner.policy '<allow_active>auth_admin_keep</allow_active>'
 notcheck skillfish-tuner_${VER}_all.deb ./usr/share/polkit-1/actions/os.skillfish.tuner.policy '<allow_any>yes</allow_any>'
 
@@ -2636,11 +2625,11 @@ check skillfish-hub_${VER}_all.deb ./etc/apt/preferences.d/skillfish-no-discover
 dpkg-deb -f "$OUT/out/skillfish-hub_${VER}_all.deb" Conflicts | grep -qx 'plasma-discover'   && echo "OK  skillfish-hub: Conflicts plasma-discover"   || { echo "FAIL skillfish-hub: the Conflicts on plasma-discover is gone" >&2; exit 1; }
 
 
-# LE DUE PORTE DELL'HUB.
-# ⚠️ La differenza fra le due regole vive nel fatto che l'helper comodo NON
-# sappia fare le azioni dell'altro. Se qualcuno gli aggiunge «deb», la
-# password una volta per sessione varrebbe anche per un pacchetto che
-# nessuno ha firmato, e la divisione non servirebbe piu' a niente.
+# THE HUB'S TWO DOORS.
+# ⚠️ The difference between the two rules rests on the convenient helper NOT being
+# able to do the other's actions. If someone adds «deb» to it, the
+# once-per-session password would also cover a package nobody has signed, and
+# the split would be pointless.
 check skillfish-hub_${VER}_all.deb ./usr/share/polkit-1/actions/os.skillfish.hub.policy 'os.skillfish.hub.local'
 check skillfish-hub_${VER}_all.deb ./usr/local/bin/skillfish-hub-local 'flatpakbundle'
 notcheck skillfish-hub_${VER}_all.deb ./usr/local/bin/skillfish-hub-helper 'flatpakbundle'

@@ -16,48 +16,48 @@ from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QH
                              QSizePolicy, QProgressBar, QAbstractButton, QLayout)
 
 ICON = "/usr/share/icons/hicolor/256x256/apps/skillfishos.png"
-# L'icona dell'APPLICAZIONE non e' il logo qui sopra. Il logo SkillFishOS resta
-# nell'intestazione della finestra e come ripiego per i programmi senza icona,
-# ma nella barra l'Hub deve mostrare la borsa steampunk del nostro tema — la
-# stessa che il tema usa per Discover, di cui l'Hub prende il posto.
-# Senza questa distinzione il lanciatore mostrava la borsa e la finestra aperta
-# il pesce, cioe' due icone diverse per la stessa cosa.
+# The APPLICATION icon is not the logo above. The SkillFishOS logo stays in the
+# window header and as the fallback for programs without an icon, but in the task
+# bar the Hub must show the steampunk bag of our theme — the same one the theme
+# uses for Discover, whose place the Hub takes.
+# Without this distinction the launcher showed the bag and the open window the
+# fish, two different icons for the same thing.
 ICON_APP = "/usr/share/icons/hicolor/256x256/apps/skillfish-hub.png"
-# Le due porte privilegiate. ⚠️ Non è una duplicazione: polkit lega
-# l'autorizzazione al percorso del programma, quindi due regole diverse
-# vogliono due programmi. Dai nostri repository si passa da HELPER (password
-# una volta per sessione), da fuori si passa da LOCALE (password ogni volta).
+# The two privileged doors. ⚠️ Not a duplication: polkit ties the authorisation
+# to the program path, so two different rules need two programs. From our
+# repositories it goes through HELPER (password once per session), from outside
+# through LOCALE (password every time).
 HELPER = "/usr/local/bin/skillfish-hub-helper"
 LOCALE = "/usr/local/bin/skillfish-hub-local"
-# Le azioni che cambiano di chi ci si fida: file non firmati da noi e
-# sorgenti nuove.
+# The actions that change who you trust: files not signed by us and new
+# sources.
 DA_FUORI = ("deb", "flatpakref", "flatpakrepo", "flatpakbundle")
 AETHERIUM = "aetherium"
 CFG_DIR = os.path.expanduser("~/.config/skillfishos")
 CFG_FILE = os.path.join(CFG_DIR, "hub.json")
 CACHE_DIR = os.path.join(os.path.expanduser("~/.cache"), "skillfish-hub")
-# Le copie che i nostri .deb installano: ripiego quando la rete non c'e'.
+# The copies installed by our .debs: fallback when there is no network.
 SHOT_DIR = "/usr/share/skillfish/screenshots"
 SNAP_SOCK = "/run/snapd.socket"
 ODRS = "https://odrs.gnome.org/1.0/reviews/api"
 
 # ---------- i18n ----------
 def _detect_lang():
-    # Ordine standard dei locale: LC_ALL batte LC_MESSAGES batte LANG;
-    # LANGUAGE (la lista con i due punti di gettext) e' l'ultimo ripiego.
+    # Standard locale order: LC_ALL beats LC_MESSAGES beats LANG;
+    # LANGUAGE (gettext's colon-separated list) is the last fallback.
     val = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
            or os.environ.get("LANG") or os.environ.get("LANGUAGE") or "")
     v = val.lower()
     if v.startswith("it"): return "it"
     if v.startswith("pl"): return "pl"
-    # "uk" e' il codice ISO 639-1 della lingua ucraina. "ua" e' il codice del
-    # PAESE e non dovrebbe comparire qui, ma nei locale scritti a mano capita.
+    # "uk" is the ISO 639-1 code of the Ukrainian language. "ua" is the COUNTRY
+    # code and should not show up here, but in hand-written locales it happens.
     if v.startswith("uk") or v.startswith("ua"): return "uk"
-    # Qualsiasi altra lingua: si restituisce il codice a due lettere e sara' il
-    # dizionario condiviso (/usr/share/skillfish/i18n/<lingua>.json) a servirla.
-    # ⚠️ Prima qui c'era "return en" secco: un elenco chiuso di tre lingue. Con
-    # quello, aggiungere una traduzione nuova non aveva alcun effetto - la
-    # lingua veniva scartata prima di arrivare al dizionario.
+    # Any other language: return the two-letter code and the shared dictionary
+    # (/usr/share/skillfish/i18n/<language>.json) will serve it.
+    # ⚠️ There used to be a plain "return en" here: a closed list of three
+    # languages. With that, adding a new translation had no effect at all - the
+    # language was dropped before reaching the dictionary.
     codice = v.replace("-", "_").split(".")[0].split("@")[0].split("_")[0].strip()
     if len(codice) == 2 and codice.isalpha():
         return codice
@@ -65,10 +65,10 @@ def _detect_lang():
 
 LANG = _detect_lang()
 
-# --- dizionario condiviso per le lingue nuove -------------------------------
-# ⚠️ Non deve mai impedire alla app di partire: se il modulo o il file della
-# lingua mancano, si resta all'inglese. Una traduzione assente e' un fastidio,
-# una app che non si apre e' un guasto.
+# --- shared dictionary for the new languages --------------------------------
+# ⚠️ It must never stop the app from starting: if the module or the language
+# file is missing, we stay in English. A missing translation is a nuisance,
+# an app that does not open is a fault.
 try:
     sys.path.insert(0, "/usr/share/skillfish")
     from i18n import traduttore as _traduttore
@@ -101,12 +101,12 @@ except Exception:
         return sheet
 
 
-# Traduzione polacca di Cyryl Sochacki (github.com/cyryllo).
-# Le chiavi sono le stringhe INGLESI passate a L(): cosi' L(it, en) mantiene
-# la stessa firma e tutte le chiamate esistenti restano valide. Una stringa
-# non ancora tradotta ricade sull'inglese invece di sparire.
+# Polish translation by Cyryl Sochacki (github.com/cyryllo).
+# The keys are the ENGLISH strings passed to L(): this way L(it, en) keeps the
+# same signature and all existing calls stay valid. A string not translated yet
+# falls back to English instead of disappearing.
 PL = {
-    # stringhe con segnaposto (il valore entra dopo la traduzione)
+    # strings with placeholders (the value goes in after translation)
     "! Operation failed (rc=%d)": "! Operacja nie powiodła się (rc=%d)",
     "%d ratings": "%d ocen",
     "%d updates available": "Dostępne aktualizacje: %d",
@@ -228,12 +228,12 @@ PL = {
     "without asking": "bez pytania",
 }
 
-# Traduzione ucraina. NON e' opera di un madrelingua: l'ho scritta io e va
-# rivista da chi parla ucraino, come il polacco e' stato rivisto da cyryllo.
-# Stesso meccanismo del dizionario PL: la chiave e' la stringa inglese passata
-# a L(), e una stringa non tradotta ricade sull'inglese invece di sparire.
+# Ukrainian translation. It is NOT by a native speaker: I wrote it and it needs
+# review by someone who speaks Ukrainian, as cyryllo reviewed the Polish.
+# Same mechanism as the PL dictionary: the key is the English string passed to
+# L(), and an untranslated string falls back to English instead of disappearing.
 UK = {
-    # stringhe con segnaposto (il valore entra dopo la traduzione)
+    # strings with placeholders (the value goes in after translation)
     "! Operation failed (rc=%d)": "! Операція не вдалася (rc=%d)",
     "%d ratings": "%d оцінок",
     "%d updates available": "Доступно оновлень: %d",
@@ -419,7 +419,7 @@ UK = {
 
 
 def L(it, en):
-    """Restituisce la stringa IT, PL o EN secondo il locale rilevato."""
+    """Returns the IT, PL or EN string according to the detected locale."""
     if LANG == "it": return it
     if LANG == "pl": return PL.get(en) or _TR(en)
     if LANG == "uk": return UK.get(en) or _TR(en)
@@ -500,11 +500,11 @@ def top_category_of(cats):
 SRC_LABEL = {"apt": "APT", "flatpak": "Flatpak", "snap": "Snap"}
 
 
-# Le tendine: lo stile del progetto, elenco aperto compreso.
+# The drop-downs: the project style, open list included.
 #
-# ⚠️ Vestire QComboBox non basta: l'elenco che si apre e' un widget suo
-# (QAbstractItemView) e senza una regola propria resta con l'aspetto di sistema,
-# fondo chiaro e testo nero in mezzo all'ottone.
+# ⚠️ Styling QComboBox is not enough: the list that opens is its own widget
+# (QAbstractItemView) and without its own rule it keeps the system look, light
+# background and black text in the middle of the brass.
 # What the whole window shares: flat text (Kvantum draws a frame around bare
 # labels), thin scroll bars, one kind of button and of menu.
 STILE_APP = """
@@ -545,19 +545,19 @@ QComboBox QAbstractItemView::item:hover{background:rgba(216,168,73,0.16);}
 
 
 def vesti_tendina(c):
-    u"""Applica lo stile a una tendina, elenco compreso.
+    u"""Apply the style to a drop-down, list included.
 
-    Il delegato non e' un vezzo: con quello predefinito parecchi stili Qt
-    ignorano il foglio di stile sulle VOCI, e rientro e colore di selezione non
-    si vedono — sembra che lo stile non funzioni mentre e' Qt che non lo guarda.
+    The delegate is not a whim: with the default one many Qt styles ignore the
+    style sheet on the ENTRIES, and indent and selection colour do not show. It
+    looks as if the style did not work, while Qt is simply not looking at it.
     """
     c.setStyleSheet(STILE_TENDINA)
     try:
         c.setItemDelegate(QStyledItemDelegate(c))
     except Exception as e:
-        # Non e' fatale: la tendina funziona lo stesso, solo con le voci meno
-        # rifinite. Ma se succede vogliamo saperlo, perche' vuol dire che lo
-        # stile non si applica e sembrera' che il foglio di stile sia rotto.
+        # Not fatal: the drop-down works anyway, only with less polished entries.
+        # But we want to know, because it means the style is not applied and it
+        # will look as if the style sheet were broken.
         print("hub: delegato della tendina non applicato (%s)" % e, file=sys.stderr)
     v = c.view()
     if v is not None:
@@ -626,10 +626,10 @@ class Catalog:
         arr = comps.as_array() if hasattr(comps, "as_array") else list(comps)
         for c in arr:
             try:
-                # ⚠️ Non solo le applicazioni con finestra: un pacchetto di
-                # servizio (il tema, la base, il portachiavi) puo' avere la sua
-                # scheda, ed e' l'unico modo perche' la sua descrizione esista
-                # in una lingua diversa dall'inglese.
+                # ⚠️ Not only applications with a window: a service package (the
+                # theme, the base, the keyring) can have its own card, and it is
+                # the only way for its description to exist in a language other
+                # than English.
                 if c.get_kind() not in (AS.ComponentKind.DESKTOP_APP,
                                         AS.ComponentKind.GENERIC,
                                         AS.ComponentKind.ADDON):
@@ -639,12 +639,11 @@ class Catalog:
                 except Exception: bundle = None
                 if bundle is not None:
                     a = self._mk(AS, c, "flatpak", bundle.get_id(), bundle.get_id())
-                    # ⚠️ bundle.get_id() e' il riferimento LUNGO,
-                    # «app/<id>/<architettura>/<ramo>», mentre «flatpak list
-                    # --columns=application» stampa il solo <id>. Confrontarli
-                    # cosi' com'erano non riusciva mai, e nella scheda
-                    # «Installati» non compariva un solo flatpak nemmeno
-                    # avendone quindici sul disco.
+                    # ⚠️ bundle.get_id() is the LONG reference,
+                    # "app/<id>/<arch>/<branch>", while "flatpak list
+                    # --columns=application" prints only the <id>. Compared as they
+                    # were they never matched, and the "Installed" tab did not show
+                    # a single flatpak even with fifteen of them on the disk.
                     rif = bundle.get_id() or ""
                     ident = (rif.split("/")[1]
                              if rif.startswith("app/") and rif.count("/") >= 2
@@ -856,11 +855,11 @@ class Catalog:
         return uniq
 
     def updates(self):
-        u"""Cosa c'è da aggiornare, sorgente per sorgente.
+        u"""What there is to update, source by source.
 
-        ⚠️ Le voci hanno CINQUE campi e il quinto vale solo per il firmware:
-        e' l'identificativo del dispositivo, l'unica cosa con cui fwupd sa quale
-        aggiornare. Per apt, flatpak e snap resta vuoto.
+        ⚠️ The entries have FIVE fields and the fifth is only for firmware: the
+        device identifier, the one thing that tells fwupd which device to update.
+        It stays empty for apt, flatpak and snap.
         """
         ups = []
         if have("apt-get"):
@@ -869,11 +868,11 @@ class Catalog:
                 m = re.match(r'Inst (\S+) \[([^\]]*)\] \(([^ ]+)', ln)
                 if m: ups.append(("apt", m.group(1), m.group(2), m.group(3), ""))
         if have("flatpak"):
-            # ⚠️ ANCHE IL RAMO, non solo l'identificativo. Senza, GL.default
-            # 24.08 e 25.08 sono due righe identiche, e org.kde.Platform 6.9 e
-            # 6.10 pure: sembrano la stessa cosa elencata due volte che non si
-            # aggiorna mai. Un runtime spesso non ha una versione da mostrare,
-            # e allora il ramo e' l'unica cosa che distingue le due righe.
+            # ⚠️ THE BRANCH TOO, not just the ID. Without it, GL.default 24.08 and
+            # 25.08 are two identical rows, and so are org.kde.Platform 6.9 and
+            # 6.10: they look like the same thing listed twice that never gets
+            # updated. A runtime often has no version to show, and then the
+            # branch is the only thing that tells the two rows apart.
             rc, out, _ = run(["flatpak", "remote-ls", "--updates",
                               "--columns=application,version,branch"], 40)
             for ln in out.splitlines():
@@ -892,16 +891,15 @@ class Catalog:
 
     @staticmethod
     def firmware():
-        u"""I dispositivi che hanno un firmware nuovo.
+        u"""The devices with a new firmware.
 
-        E' la cosa che Discover faceva e noi no, ed e' anche quella da trattare
-        con piu' rispetto: un pacchetto sbagliato si reinstalla, un firmware
-        sbagliato lo si porta in assistenza. Per questo qui si LEGGE soltanto —
-        l'aggiornamento vero parte da un pulsante suo, uno per dispositivo, e
-        non dal pulsante «Aggiorna tutto».
+        Discover did this and we did not, and it is also the one to treat with
+        most respect: a wrong package is reinstalled, a wrong firmware goes to the
+        repair shop. So here it is only READ: the real update starts from a button
+        of its own, one per device, and not from "Update all".
 
-        ⚠️ `fwupdmgr get-updates` esce con codice diverso da zero quando non c'è
-        niente da aggiornare: non e' un errore e non va trattato come tale.
+        ⚠️ `fwupdmgr get-updates` exits with a non-zero code when there is nothing
+        to update: it is not an error and must not be treated as one.
         """
         if not have("fwupdmgr"):
             return []
@@ -1018,18 +1016,18 @@ class ImgLoad(Thread):
                         os.replace(tmp, cf)
                     pm.load(cf)
                 else:
-                    # ⚠️ AppStream torna l'URI INTERO: per uno screenshot locale
-                    # e' «file:///usr/share/...», e os.path.exists() su quella
-                    # stringa e' falso sempre. Era per questo che il carosello
-                    # restava vuoto su tutte le nostre app.
+                    # ⚠️ AppStream returns the WHOLE URI: for a local screenshot it
+                    # is «file:///usr/share/...», and os.path.exists() on that
+                    # string is always false. That is why the carousel stayed empty
+                    # on all our apps.
                     p = url[7:] if url.startswith("file://") else url
                     if os.path.exists(p):
                         pm.load(p)
             except Exception:
                 pm = QPixmap()
             if pm.isNull():
-                # Ultima spiaggia: la copia che il pacchetto ha installato. Serve
-                # a chi non ha rete, o quando il sito non risponde.
+                # Last resort: the copy the package installed. For those with no
+                # network, or when the site does not answer.
                 loc = os.path.join(SHOT_DIR, os.path.basename(url.split("?")[0]))
                 if os.path.exists(loc):
                     pm.load(loc)
@@ -1037,16 +1035,15 @@ class ImgLoad(Thread):
                 self.ready.emit(i, pm)
 
 
-# ============================ LA TRANSAZIONE ============================
-# ⚠️ L'AGGIORNAMENTO NON E' PIU' FIGLIO DELLA FINESTRA.
-# Prima l'apt girava come processo figlio dell'Hub, con l'uscita in una pipe:
-# bastava che la finestra morisse perche' la pipe si chiudesse e l'apt se ne
-# andasse a meta' strada, con dpkg in mezzo al guado. E la finestra muore
-# facile, perche' l'aggiornamento sostituisce sotto di lei le librerie Qt —
-# quando non aggiorna l'Hub stesso.
-# Ora il lavoro sta in una unita' systemd transitoria che non e' figlia di
-# nessuno: qui si LEGGE il suo registro. Chiudere la finestra non ferma niente,
-# e riaprendo l'Hub ci si riattacca a quello che sta girando.
+# ============================ THE TRANSACTION ===========================
+# ⚠️ THE UPDATE IS NO LONGER A CHILD OF THE WINDOW.
+# apt used to run as a child process of the Hub, with its output in a pipe: if the
+# window died the pipe closed and apt went away halfway, with dpkg mid-stream.
+# And the window dies easily, because the update replaces the Qt libraries under
+# it — when it is not updating the Hub itself.
+# Now the work is in a transient systemd unit that is nobody's child: here we
+# READ its log. Closing the window stops nothing, and reopening the Hub
+# re-attaches to what is running.
 STATO_DIR = "/var/lib/skillfish/hub"
 TX_LOG = os.path.join(STATO_DIR, "tx.log")
 TX_JSON = os.path.join(STATO_DIR, "tx.json")
@@ -1062,7 +1059,7 @@ def _leggi_json(percorso):
 
 
 def tx_stato():
-    u"""Che sta facendo la transazione: {} se non ce n'e' mai stata una."""
+    u"""What the transaction is doing: {} if there has never been one."""
     return _leggi_json(TX_JSON)
 
 
@@ -1097,10 +1094,10 @@ ANNULLATA = "cancelled"
 
 
 def tx_avvia(azione, *argomenti):
-    u"""Chiede all'helper di avviarla. Torna (ok, messaggio).
+    u"""Ask the helper to start it. Returns (ok, message).
 
-    Non aspetta la fine — sarebbe il contrario di tutto questo: torna appena la
-    transazione e' partita, e a seguirla ci pensa la finestra.
+    It does not wait for the end — that would be the opposite of all this: it
+    returns as soon as the transaction has started, and the window follows it.
     """
     porta = LOCALE if azione in DA_FUORI else HELPER
     # ten minutes: this includes the time the password takes to be typed
@@ -1113,18 +1110,17 @@ def tx_avvia(azione, *argomenti):
 
 
 def conteggio():
-    u"""Quanti aggiornamenti aveva contato l'ultimo giro del timer."""
+    u"""How many updates the last run of the timer counted."""
     return _leggi_json(CONTEGGIO)
 
 
 class SeguiTransazione(QDialog):
-    u"""Guarda una transazione che gira per conto suo.
+    u"""Watch a transaction that runs on its own.
 
-    Non lancia niente e non uccide niente: apre il registro, legge i byte
-    aggiunti da quando ha guardato l'ultima volta e li mostra. Per questo il
-    pulsante «Chiudi» e' attivo da subito — chiudere la finestra qui non ha
-    nessun effetto sull'aggiornamento, ed e' il motivo per cui l'abbiamo
-    staccato.
+    It launches nothing and kills nothing: it opens the log, reads the bytes
+    added since the last look and shows them. That is why the «Chiudi» button is
+    active at once — closing the window here has no effect on the update, which
+    is why we detached it.
     """
     def __init__(self, parent, titolo, alla_fine=None):
         super().__init__(parent)
@@ -1165,9 +1161,9 @@ class SeguiTransazione(QDialog):
             dimensione = os.path.getsize(TX_LOG)
         except OSError:
             dimensione = 0
-        # ⚠️ Il registro viene azzerato all'inizio di ogni transazione: se e'
-        # piu' corto di dove eravamo arrivati, e' una transazione NUOVA e si
-        # riparte da capo. Senza questo controllo non si vedrebbe piu' niente.
+        # ⚠️ The log is truncated at the start of every transaction: if it is
+        # shorter than where we had got to, it is a NEW transaction and we start
+        # over. Without this check nothing more would show up.
         if dimensione < self._pos:
             self._pos = 0
             self.log.clear()
@@ -1254,9 +1250,9 @@ def badge(text, color="#b9a07a"):
     l = QLabel(text); l.setStyleSheet("background:rgba(216,168,73,0.14);color:%s;border-radius:7px;padding:1px 7px;font-size:11px;" % color)
     l.setMaximumHeight(20); return l
 
-# Applicazioni nostre il cui PACCHETTO si chiama diversamente dall'icona.
-# ⚠️ Solo applicazioni: i pacchetti di servizio tengono l'icona generica,
-# perche' non sono applicazioni e fingere il contrario confonde e basta.
+# Our applications whose PACKAGE is named differently from the icon.
+# ⚠️ Applications only: service packages keep the generic icon, because they are
+# not applications and pretending otherwise just confuses.
 ICONE_NOSTRE = {
     "skillfish-ai-panel": "skillfish-ai",
     "skillfish-kernel-manager": "skillfish-kernel",
@@ -1271,14 +1267,14 @@ ICONE_NOSTRE = {
 
 
 def _icona_esatta(nome):
-    """Esiste un'icona che si chiama PROPRIO cosi'?
+    """Is there an icon with EXACTLY this name?
 
-    ⚠️ QIcon.fromTheme() non basta: la specifica dei nomi ricade sul prefisso, e
-    «skillfish-base» — che un'icona sua non ce l'ha — tornerebbe «skillfish»,
-    cioe' il pesce. Cosi' ogni nostro pacchetto di servizio si prendeva il
-    marchio del sistema: sei riquadri col pesce e nessuno che dicesse cosa fa
-    quel pacchetto. I pacchetti che non sono applicazioni tengono l'icona
-    generica, che e' la verita': non sono applicazioni.
+    ⚠️ QIcon.fromTheme() is not enough: the naming spec falls back to the prefix,
+    and «skillfish-base» — which has no icon of its own — would come back as
+    «skillfish», the fish. So each of our service packages took the system brand:
+    six tiles with the fish and none saying what the package does. Packages that
+    are not applications keep the generic icon, which is the truth: they are not
+    applications.
     """
     if not nome or "/" in nome:
         return None
@@ -1302,10 +1298,10 @@ def pixmap_for(app, size=48):
         pm = QPixmap(app.icon)
         if not pm.isNull():
             return pm.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-    # Un pacchetto senza scheda AppStream non porta un'icona. Se pero' ne
-    # installa una col proprio nome — skillfish-snapshots, skillfish-fan e le
-    # altre applicazioni nostre — quella e' la sua, ed e' meglio di un riquadro
-    # grigio uguale per tutti.
+    # A package without an AppStream entry brings no icon. But if it installs one
+    # under its own name — skillfish-snapshots, skillfish-fan and our other
+    # applications — that one is its icon, and better than the same grey tile
+    # for everyone.
     pkg = (getattr(app, "pkgid", "") or "").strip()
     for nome in (ICONE_NOSTRE.get(pkg, ""),
                  getattr(app, "appid", "") or "", pkg):
@@ -1507,18 +1503,17 @@ class Carousel(QWidget):
         self.dots.setText("" if len(self.urls) <= 1 else "  ".join("●" if i == self.idx else "○" for i in range(len(self.urls))))
 
 
-# ======================= QUELLO CHE CI HANNO CHIESTO DI APRIRE =======================
-# ⚠️ Discover era il gestore di .deb, .flatpakref, .flatpakrepo e dei link
-# appstream:// e apt://. Togliendolo senza mettere questo, un doppio clic su un
-# pacchetto scaricato o su un pulsante «installa» di Flathub non aprirebbe piu'
-# niente — e non e' un errore che l'utente riesce a collegare a noi: gli si
-# rompe il doppio clic, e basta.
+# ============================= WHAT WE WERE ASKED TO OPEN ============================
+# ⚠️ Discover was the handler for .deb, .flatpakref, .flatpakrepo and for
+# appstream:// and apt:// links. Removing it without adding this, a double click on
+# a downloaded package or on a Flathub "install" button would open nothing any
+# more — and the user cannot connect that error to us: their double click just
+# breaks.
 #
-# ⚠️ QUI NON SI INSTALLA NIENTE. Si capisce COSA ci hanno passato e lo si
-# racconta all'utente; a installare e' la solita transazione staccata, dopo un
-# si' esplicito. Un file arrivato da fuori che si installa da solo perche' ci
-# hanno cliccato sopra e' esattamente il modo in cui si prende un pacchetto
-# malevolo.
+# ⚠️ NOTHING IS INSTALLED HERE. We work out WHAT we were given and tell the user;
+# the usual detached transaction does the installing, after an explicit yes. A
+# file from outside that installs itself because someone clicked on it is exactly
+# how you catch a malicious package.
 BERSAGLI = {
     ".deb": "deb",
     ".flatpakref": "flatpakref",
@@ -1528,12 +1523,11 @@ BERSAGLI = {
 
 
 def bersaglio(argomenti):
-    u"""(tipo, valore) di cio' che ci hanno passato, o None.
+    u"""(type, value) of what we were given, or None.
 
-    Accetta un percorso, un file:// (KDE passa quello) e i due schemi che
-    gestiva Discover. ⚠️ Il file deve esistere ed essere un file normale: un
-    percorso inventato, una cartella o un dispositivo non devono arrivare
-    all'helper, che gira da root.
+    Accepts a path, a file:// URL (KDE passes that) and the two schemes Discover
+    handled. ⚠️ The file must exist and be a regular file: a made-up path, a
+    folder or a device must not reach the helper, which runs as root.
     """
     for a in (argomenti or []):
         if not a or a.startswith("-"):
@@ -1553,7 +1547,7 @@ def bersaglio(argomenti):
 
 
 def _ini(percorso):
-    u"""Le chiavi di un .flatpakref o .flatpakrepo, che sono file ini."""
+    u"""The keys of a .flatpakref or .flatpakrepo, which are ini files."""
     fuori = {}
     try:
         with open(percorso, encoding="utf-8", errors="replace") as f:
@@ -1567,10 +1561,10 @@ def _ini(percorso):
 
 
 def descrivi(tipo, percorso):
-    u"""Che cosa sto per installare: nome, versione, provenienza.
+    u"""What I am about to install: name, version, origin.
 
-    Serve perche' la domanda «vuoi installarlo?» abbia una risposta possibile.
-    Chiedere su un nome di file non e' chiedere: e' far premere Si'.
+    Needed so that the question «do you want to install it?» can be answered.
+    Asking about a file name is not asking: it is getting people to press Yes.
     """
     nome = os.path.basename(percorso)
     righe = []
@@ -1606,12 +1600,12 @@ def descrivi(tipo, percorso):
 
 
 def avviso_bersaglio(tipo):
-    u"""⚠️ Un file preso da fuori non e' un pacchetto dei nostri repository.
+    u"""⚠️ A file taken from outside is not a package from our repositories.
 
-    Nessuna delle nostre chiavi lo ha firmato: chi lo installa si fida di chi
-    glielo ha dato. Dirlo non e' burocrazia — e' l'unica differenza che conta
-    fra installare dall'Hub e installare un file trovato in giro, e l'utente
-    non ha modo di saperlo se non glielo diciamo qui.
+    None of our keys signed it: whoever installs it trusts whoever gave it to
+    them. Saying so is not red tape — it is the only difference that matters
+    between installing from the Hub and installing a file found somewhere, and
+    the user cannot know it unless we say it here.
     """
     if tipo == "flatpakrepo":
         return L("Stai aggiungendo una fonte di software nuova. Da quel momento "
@@ -1630,11 +1624,11 @@ POLKIT_DIR = "/usr/share/polkit-1/actions"
 
 
 def permessi_apt(pkgid, appid=""):
-    u"""Le autorizzazioni che questo pacchetto dichiara a polkit.
+    u"""The authorisations this package declares to polkit.
 
-    ⚠️ Si guarda quali file di politica il PACCHETTO installa, non quali
-    contengono il suo nome: e' l'unico legame vero fra un .deb e le
-    autorizzazioni che chiede, e non si sbaglia con i nomi che si somigliano.
+    ⚠️ We look at which policy files the PACKAGE installs, not which ones contain
+    its name: that is the only real link between a .deb and the authorisations it
+    asks for, and similar names cannot mislead it.
     """
     if not pkgid:
         return ""
@@ -1653,7 +1647,7 @@ def permessi_apt(pkgid, appid=""):
         except OSError:
             continue
         for azione in re.findall(r'<action id="[^"]*">(.*?)</action>', testo, re.S):
-            # la descrizione nella lingua dell'utente, se c'e'
+            # the description in the user's language, if there is one
             d = (re.search(r'<description xml:lang="%s">(.*?)</description>' % LANG, azione, re.S)
                  or re.search(r'<description>(.*?)</description>', azione, re.S))
             if not d:
@@ -1685,15 +1679,15 @@ class Hub(QMainWindow):
         self.cfg = load_cfg()
         self.cfg.setdefault("flatpak", have("flatpak")); self.cfg.setdefault("snap", have("snap"))
         self.cfg.setdefault("sort", "name"); self.cfg.setdefault("filter", "all")
-        # ⚠️ Aperti su un file (.deb, .flatpakref…) o su un link
-        # appstream://: era il mestiere di Discover, e senza questo un
-        # doppio clic su un pacchetto scaricato non aprirebbe piu' niente.
+        # ⚠️ Opened on a file (.deb, .flatpakref…) or on an appstream:// link:
+        # that was Discover's job, and without this a double click on a
+        # downloaded package would open nothing any more.
         self._bersaglio = bersaglio(sys.argv[1:])
         self._app_da_aprire = None
         QTimer.singleShot(400, self.apri_bersaglio)
-        # se una transazione sta gia' girando (l'Hub magari e' morto
-        # proprio perche' l'aggiornamento gli ha cambiato le Qt sotto),
-        # ci si riattacca invece di far finta di niente
+        # if a transaction is already running (the Hub may have died just
+        # because the update changed the Qt libraries under it), re-attach
+        # to it instead of ignoring it
         QTimer.singleShot(800, self._riattacca_transazione)
 
         root = QWidget(); self.setCentralWidget(root)
@@ -1724,8 +1718,8 @@ class Hub(QMainWindow):
         for key, label, emoji in [("home", L("Esplora", "Explore"), "✦"), ("installed", L("Installati", "Installed"), "✓"),
                                   ("updates", L("Aggiornamenti", "Updates"), "⟳"), ("sources", L("Sorgenti", "Sources"), "⚙")]:
             self.nav[key] = navbtn("  %s   %s" % (emoji, label), lambda _c, k=key: self.go(k))
-        # Spenti finche' il catalogo non c'e'. Un pulsante che si puo'
-        # premere e non fa niente e' quello che ha invitato il clic di #73.
+        # Disabled until the catalogue is there. A button you can press that does
+        # nothing is what invited the click of #73.
         for _b in self.nav.values():
             _b.setEnabled(False)
         sep = QLabel(L("CATEGORIE", "CATEGORIES")); sep.setStyleSheet("color:#8a7a55;font-size:11px;font-weight:700;letter-spacing:1px;padding:12px 12px 4px;"); nv.addWidget(sep)
@@ -1758,12 +1752,12 @@ class Hub(QMainWindow):
         self.p_loading = self._loading_pane()
         self.p_scroll = QScrollArea(); self.p_scroll.setWidgetResizable(True); self.p_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.p_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        # ⚠️ LA BARRA VERTICALE RESTA SEMPRE, ANCHE QUANDO NON SERVE.
-        # Le schede sono in un layout che manda a capo da solo: quando la
-        # barra compare la larghezza cala, le schede si riordinano, l'altezza
-        # scende sotto la finestra, la barra sparisce, la larghezza torna...
-        # e da fuori si vede tutto che lampeggia. Riservandole lo spazio, la
-        # larghezza non cambia piu' e l'oscillazione non puo' innescarsi.
+        # ⚠️ THE VERTICAL SCROLL BAR IS ALWAYS THERE, EVEN WHEN NOT NEEDED.
+        # The cards are in a layout that wraps by itself: when the bar appears the
+        # width shrinks, the cards rearrange, the height drops below the window,
+        # the bar disappears, the width comes back... and from outside everything
+        # flickers. With the space reserved the width no longer changes and the
+        # oscillation cannot start.
         self.p_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.p_scroll.setStyleSheet("QScrollArea{background:transparent;}"
                                     "")
@@ -1825,7 +1819,7 @@ class Hub(QMainWindow):
     def on_loaded(self, cat):
         self._snap_fatte = set()
         self.cat = cat; self.statusBar().clearMessage()
-        # Il catalogo c'e': adesso il menu' puo' rispondere.
+        # The catalogue is there: now the menu can answer.
         for _b in self.nav.values():
             _b.setEnabled(True)
         self.refresh.setEnabled(True)
@@ -1838,8 +1832,8 @@ class Hub(QMainWindow):
             if a:
                 self.open_app(a)
             else:
-                # non trovata per nome esatto: meglio la ricerca che una
-                # finestra vuota senza spiegazioni
+                # not found by exact name: better the search than an empty
+                # window with no explanation
                 self.search.setText(chiesta)
                 self.do_search()
             return
@@ -1852,12 +1846,11 @@ class Hub(QMainWindow):
             else: self.go(view)
 
     def apri_bersaglio(self):
-        u"""Il file (o il link) con cui ci hanno aperti.
+        u"""The file (or link) we were opened with.
 
-        ⚠️ Si chiede prima, sempre, e si mostra COSA: nome, versione, chi lo
-        mantiene, da dove viene. Un pacchetto che parte da solo perche' l'utente
-        ci ha fatto doppio clic sopra e' il modo classico di installare qualcosa
-        che non si voleva.
+        ⚠️ Always ask first, and show WHAT: name, version, maintainer, where it
+        comes from. A package that starts by itself because the user double
+        clicked it is the classic way of installing something you did not want.
         """
         b = getattr(self, "_bersaglio", None)
         if not b:
@@ -1865,7 +1858,7 @@ class Hub(QMainWindow):
         tipo, valore = b
         self._bersaglio = None
         if tipo == "app":
-            # l'app la si apre quando il catalogo c'e': ci pensa on_loaded
+            # the app is opened once the catalogue is there: on_loaded does it
             self._app_da_aprire = valore
             return
         nome, righe = descrivi(tipo, valore)
@@ -1938,11 +1931,11 @@ class Hub(QMainWindow):
 
     # navigation
     def go(self, key, push=True):
-        # ⚠️ Il catalogo arriva da un thread e fino ad allora self.cat e' None.
-        # I pulsanti del menu' pero' esistono e si cliccano da subito: senza
-        # questa riga, un clic durante il caricamento diventava None.apps o
-        # None.updates, e PyQt6 un'eccezione dentro uno slot la trasforma in
-        # qFatal, cioe' in un core dump. Segnalato come issue #73.
+        # ⚠️ The catalogue comes from a thread and until then self.cat is None.
+        # But the menu buttons exist and can be clicked at once: without this
+        # line, a click during loading became None.apps or None.updates, and
+        # PyQt6 turns an exception inside a slot into qFatal, that is a core
+        # dump. Reported as issue #73.
         if self.cat is None:
             self.statusBar().showMessage(
                 L("Sto ancora caricando il catalogo…", "Still loading the catalogue…"), 2000)
@@ -1979,21 +1972,20 @@ class Hub(QMainWindow):
         fl = QComboBox(); fl.addItem(L("Tutte le fonti", "All sources"), "all")
         for b in ("apt", "flatpak", "snap"):
             if self.backend_on(b) or b == "apt": fl.addItem(SRC_LABEL[b], b)
-        # ⚠️ Un filtro salvato che punta a una fonte non installata NON si
-        # applica: altrimenti la pagina esce vuota e sembra un guasto. E'
-        # successo davvero con «snap» rimasto in configurazione su una scheda
-        # dove snap non c'e'.
+        # ⚠️ A saved filter pointing to a source that is not installed is NOT
+        # applied: otherwise the page comes out empty and looks broken. It really
+        # happened, with «snap» left in the configuration on a board without snap.
         salvato = self.cfg.get("filter", "all")
         if salvato not in ("all", "apt") and not self.backend_on(salvato):
             salvato = "all"
             self.cfg["filter"] = "all"
             save_cfg(self.cfg)
         idx = fl.findData(salvato); fl.setCurrentIndex(idx if idx >= 0 else 0)
-        # ⚠️ NON ricostruire la pagina qui dentro: _refresh_current() distrugge
-        # la barra, cioe' questo stesso menu, mentre Qt sta ancora elaborando il
-        # clic. Al ritorno Qt cerca l'oggetto per l'accessibilita' e trova
-        # memoria liberata: segmentation fault, non un'eccezione Python.
-        # singleShot(0) rimanda al primo momento in cui Qt ha finito.
+        # ⚠️ Do NOT rebuild the page in here: _refresh_current() destroys the
+        # bar, that is this very menu, while Qt is still processing the click.
+        # On return Qt looks up the object for accessibility and finds freed
+        # memory: a segmentation fault, not a Python exception.
+        # singleShot(0) defers to the first moment Qt is done.
         fl.currentIndexChanged.connect(lambda: (self.cfg.__setitem__("filter", fl.currentData()), save_cfg(self.cfg), QTimer.singleShot(0, self._refresh_current)))
         so = QComboBox(); so.addItem(L("Nome", "Name"), "name"); so.addItem(L("Valutazione", "Rating"), "rating")
         so.setCurrentIndex(0 if self.cfg.get("sort") == "name" else 1)
@@ -2012,9 +2004,9 @@ class Hub(QMainWindow):
             tb.layout().addWidget(cnt)
             self.p_lay.addWidget(tb)
         if not apps:
-            # Quante ce ne sarebbero senza filtro: se sono tante, il vuoto non
-            # e' «non hai niente installato», e' «stai guardando dalla fessura
-            # sbagliata». Dirlo evita di far credere che l'Hub sia rotto.
+            # How many there would be without the filter: if many, the empty page
+            # is not "you have nothing installed" but "you are looking through
+            # the wrong slot". Saying so avoids making the Hub look broken.
             filtro = self.cfg.get("filter", "all")
             senza = len(self._visible(tutte, ignora_filtro=True)) if toolbar else 0
             if toolbar and filtro != "all" and senza:
@@ -2102,17 +2094,17 @@ class Hub(QMainWindow):
 
     def show_home(self):
         self.title.setText(""); self._clear()
-        # ⚠️ Si riconosce dal NOME del pacchetto, non dall'origine: le nostre
-        # applicazioni installate da un .deb locale non hanno origine, e la
-        # vetrina restava senza il Tuner, l'Hub, la Ventola e le altre.
+        # ⚠️ Recognised by the package NAME, not by the origin: our applications
+        # installed from a local .deb have no origin, and the showcase was left
+        # without the Tuner, the Hub, the Fan app and the others.
         def e_nostro(a):
             if a.backend != "apt":
                 return False
             return (a.origin == AETHERIUM
                     or (a.pkgid or "").startswith(("skillfish-", "skillfishos-"))
                     or (a.appid or "").startswith("os.skillfish."))
-        # prima le applicazioni, poi i pacchetti di servizio: in vetrina si
-        # mette cio' che si apre, non la base del sistema.
+        # applications first, then the service packages: the showcase holds what
+        # you open, not the base of the system.
         nostri = [a for a in list(self.cat.apps.values()) if e_nostro(a)]
         ours = (sorted([a for a in nostri if a.appid.startswith("os.skillfish.")],
                        key=lambda a: a.name.lower())
@@ -2138,8 +2130,8 @@ class Hub(QMainWindow):
         self.show_category(CATEGORIES[0][0])
 
     def show_category(self, key, push=True):
-        # Stessa ragione di go(): i pulsanti delle categorie nella barra
-        # laterale arrivano qui senza passare di la'.
+        # Same reason as go(): the category buttons in the sidebar get here
+        # without going through it.
         if self.cat is None:
             self.statusBar().showMessage(
                 L("Sto ancora caricando il catalogo…", "Still loading the catalogue…"), 2000)
@@ -2159,10 +2151,10 @@ class Hub(QMainWindow):
         shown = [a for a in apps if self._subcat in (a.cats or [])] if self._subcat else apps
         self._grid(shown)
         self.stack.setCurrentWidget(self.p_scroll)
-        # ⚠️ UNA VOLTA SOLA PER CATEGORIA, o si torna al ciclo infinito:
-        # questa ricerca finisce in _append_snap, che chiama
-        # _refresh_current(), che richiama show_category, che la
-        # rilancerebbe. La pagina si svuotava e si ridisegnava per sempre.
+        # ⚠️ ONLY ONCE PER CATEGORY, or we are back in the infinite loop: this
+        # search ends in _append_snap, which calls _refresh_current(), which
+        # calls show_category, which would start it again. The page emptied and
+        # redrew itself forever.
         if (self.backend_on("snap") and not self._subcat
                 and key not in getattr(self, "_snap_fatte", set())):
             self._snapw = Worker(lambda k=key: self.cat.snap_category(k))
@@ -2185,8 +2177,8 @@ class Hub(QMainWindow):
         if tok != getattr(self, "_vtok", 0): return
         cur = self._hist[-1] if self._hist else None
         if not apps or not cur or cur != ("cat", key): return
-        # segnata PRIMA di ridisegnare: il ridisegno passa da
-        # show_category, e deve trovarla gia' fatta.
+        # marked BEFORE redrawing: the redraw goes through show_category, which
+        # must find it already done.
         self._snap_fatte = getattr(self, "_snap_fatte", set()) | {key}
         self._refresh_current()
 
@@ -2218,7 +2210,7 @@ class Hub(QMainWindow):
 
     # ---------- detail ----------
     def _riquadro_app(self):
-        u"""Il riquadro che ospita la scheda, creato la prima volta che serve."""
+        u"""The box that hosts the card, created the first time it is needed."""
         if getattr(self, "_fr_app", None) is not None:
             return self._fr_app
         fr = QFrame(self.stack)
@@ -2256,10 +2248,10 @@ class Hub(QMainWindow):
         return fr
 
     def _posiziona_riquadro_app(self):
-        u"""Sopra all'area centrale, con un margine che lascia vedere l'elenco.
+        u"""Over the central area, with a margin that leaves the list visible.
 
-        ⚠️ Il margine non e' estetica: e' quello che fa capire che sotto c'è
-        ancora la pagina di prima, e che questo si chiude.
+        ⚠️ The margin is not cosmetic: it is what shows that the previous page is
+        still underneath, and that this one can be closed.
         """
         fr = getattr(self, "_fr_app", None)
         if fr is None or not fr.isVisible():
@@ -2274,8 +2266,8 @@ class Hub(QMainWindow):
         fr = getattr(self, "_fr_app", None)
         if fr is not None:
             fr.hide()
-        # ⚠️ Si toglie anche dalla cronologia, o il tasto «indietro» riaprirebbe
-        # la scheda che l'utente ha appena chiuso.
+        # ⚠️ It is removed from the history too, or the back button would reopen
+        # the card the user has just closed.
         if self._hist and self._hist[-1][0] == "detail":
             self._hist.pop()
         self.stack.setCurrentWidget(self.p_scroll)
@@ -2365,16 +2357,16 @@ class Hub(QMainWindow):
         self._rev_box = QVBoxLayout(); v.addLayout(self._rev_box)
         if app.odrs_id: self._load_reviews(app)
         if app.odrs_id:
-            # ⚠️ Il pulsante sta qui e non dentro a _show_reviews: li' verrebbe
-            # disegnato solo quando le recensioni ci sono gia', e la prima
-            # recensione di un programma non la scriverebbe mai nessuno.
+            # ⚠️ The button is here and not inside _show_reviews: there it would
+            # be drawn only when reviews already exist, and nobody would ever
+            # write the first review of a program.
             scrivi = QPushButton(L("Scrivi una recensione", "Write a review"))
             scrivi.setStyleSheet("QPushButton{background:rgba(216,168,73,0.18);color:#f1e3c6;"
                                  "border-radius:9px;padding:7px 16px;}")
             scrivi.clicked.connect(lambda _c=False, a=app: self.scrivi_recensione(a))
             v.addWidget(scrivi, 0, Qt.AlignmentFlag.AlignLeft)
         v.addStretch(1)
-        # la scheda si apre SOPRA all'elenco, non al suo posto
+        # the card opens ON TOP of the list, not in its place
         fr = self._riquadro_app()
         self.fr_scroll.setWidget(w)
         self._fr_titolo.setText(app.name)
@@ -2414,11 +2406,11 @@ class Hub(QMainWindow):
             if app.backend == "flatpak":
                 rc, out, _ = run(["flatpak", "info", "--show-permissions", app.pkgid], 12) if app.installed else (1, "", "")
                 if rc != 0:
-                    # Anche qui va detto l'ambito: nominare "flathub" quando il
-                    # remote esiste sia a sistema sia per utente fa fallire il
-                    # comando con "No remote chosen to resolve 'flathub' which
-                    # exists in multiple installations", e la scheda dell'app
-                    # restava senza l'elenco dei permessi.
+                    # The scope must be given here too: naming "flathub" when the
+                    # remote exists both system-wide and per user makes the command
+                    # fail with "No remote chosen to resolve 'flathub' which
+                    # exists in multiple installations", and the app card was left
+                    # without the list of permissions.
                     rc, out, _ = run(["flatpak", "remote-info", "--system",
                                       "--show-metadata", "flathub", app.pkgid], 20)
                 share = re.search(r'shared=([^\n]+)', out); sock = re.search(r'sockets=([^\n]+)', out)
@@ -2433,26 +2425,25 @@ class Hub(QMainWindow):
                 c = app.confinement or "strict"
                 return L("Confinamento: %s", "Confinement: %s") % c
             if app.backend == "apt":
-                # Un .deb non dichiara permessi come un Flatpak, ma se ha
-                # bisogno di root lo dichiara a polkit: quelle sono le sue
-                # autorizzazioni, e sono gia' scritte e tradotte.
+                # A .deb does not declare permissions like a Flatpak, but if it
+                # needs root it declares it to polkit: those are its
+                # authorisations, already written and translated.
                 return permessi_apt(app.pkgid, app.appid)
         except Exception:
             return ""
         return ""
 
     def scrivi_recensione(self, app):
-        u"""Le stelle e due righe di testo, e li manda a ODRS.
+        u"""The stars and two lines of text, sent to ODRS.
 
-        ⚠️ QUELLO CHE SI SCRIVE QUI DIVENTA PUBBLICO. ODRS e' l'archivio comune
-        delle recensioni (lo stesso che legge GNOME Software), non un quaderno
-        locale: una volta spedita, la recensione la leggono tutti. La finestra
-        lo dice prima di far premere il pulsante, perche' dopo e' tardi.
+        ⚠️ WHAT IS WRITTEN HERE BECOMES PUBLIC. ODRS is the shared review store
+        (the same one GNOME Software reads), not a local notebook: once sent,
+        everyone reads the review. The window says so before the button is
+        pressed, because afterwards it is too late.
 
-        ⚠️ E NON SI MANDA NIENTE CHE IDENTIFICHI LA MACCHINA. L'identificativo
-        richiesto dal servizio e' una impronta, la stessa che gia' si usa per
-        leggere le recensioni: serve solo perche' ODRS sappia riconoscere due
-        voti della stessa persona.
+        ⚠️ AND NOTHING THAT IDENTIFIES THE MACHINE IS SENT. The identifier the
+        service requires is a hash, the same one already used to read reviews:
+        it only lets ODRS recognise two votes from the same person.
         """
         dlg = QDialog(self)
         dlg.setWindowTitle("SkillFishOS Hub")
@@ -2462,7 +2453,7 @@ class Hub(QMainWindow):
         t.setStyleSheet("color:#e8c878;font-size:16px;font-weight:700;")
         v.addWidget(t)
 
-        # le stelle: si cliccano, e quella scelta resta accesa
+        # the stars: click one and that choice stays lit
         stelle = {"n": 0}
         rs = QHBoxLayout()
         rs.setSpacing(2)
@@ -2536,8 +2527,8 @@ class Hub(QMainWindow):
                 "distro": "SkillFishOS",
                 "version": odrs_version(app),
                 "user_skey": getattr(self, "_odrs_keys", {}).get(app.key, ""),
-                # ⚠️ ODRS vuole il voto da 0 a 100 a passi di 20, non da 1 a 5:
-                # mandando 5 si pubblica una recensione da una stella.
+                # ⚠️ ODRS wants a rating from 0 to 100 in steps of 20, not 1 to 5:
+                # sending 5 publishes a one-star review.
                 "rating": stelle["n"] * 20,
                 "user_hash": self._odrs_user(),
                 "user_display": nome.text().strip() or "anon",
@@ -2603,10 +2594,10 @@ class Hub(QMainWindow):
         if skey:    # what proves, when a review is sent, who had asked for them
             self._odrs_keys = dict(getattr(self, "_odrs_keys", {}), **{key: skey})
         if quale != self._scheda: return
-        # ⚠️ ODRS restituisce anche voci senza testo: un voto e basta, o un
-        # record vuoto. Disegnate cosi' com'erano davano un riquadro vuoto
-        # firmato «anon» sotto al titolo «Recensioni» — sembrava un guasto
-        # nostro. Una recensione senza parole non e' una recensione.
+        # ⚠️ ODRS also returns entries without text: just a rating, or an empty
+        # record. Drawn as they were they gave an empty box signed «anon» under
+        # the title «Recensioni» — it looked like a fault of ours. A review with
+        # no words is not a review.
         reviews = [r for r in reviews
                    if (r.get("summary") or "").strip()
                    or (r.get("description") or "").strip()]
@@ -2627,10 +2618,10 @@ class Hub(QMainWindow):
 
     # ---------- operations ----------
     def do_op(self, app, action):
-        # ⚠️ Per APT si passa sempre dalla transazione staccata: un'installazione
-        # o una rimozione interrotta a meta' lascia dpkg da riparare a mano, e
-        # a interromperla basta che questa finestra muoia. Flatpak e snap no:
-        # li' un'interruzione al massimo lascia un file da riscaricare.
+        # ⚠️ APT always goes through the detached transaction: an install or
+        # removal interrupted halfway leaves dpkg to repair by hand, and this
+        # window dying is enough to interrupt it. Not so for Flatpak and snap:
+        # there an interruption at worst leaves a file to download again.
         if app.backend == "apt":
             azione = "installa" if action == "install" else "rimuovi"
             verbo = (L("Installazione", "Installing") if action == "install"
@@ -2645,23 +2636,23 @@ class Hub(QMainWindow):
             self.statusBar().showMessage(L("Backend non supportato: ", "Unsupported backend: ") + app.backend, 5000); return
         self._run_op(argv, "%s %s…" % (verb, app.name))
 
-    # L'AMBITO DEI FLATPAK VA DETTO SEMPRE.
+    # THE FLATPAK SCOPE MUST ALWAYS BE GIVEN.
     #
-    # Qui c'era `flatpak install -y --noninteractive flathub <id>`, senza
-    # --system ne' --user. Su questa macchina flathub e' configurato in
-    # ENTRAMBI gli ambiti, e flatpak si rifiuta:
+    # This used to be `flatpak install -y --noninteractive flathub <id>`, without
+    # --system or --user. On this machine flathub is configured in BOTH scopes,
+    # and flatpak refuses:
     #
     #   error: Remote 'flathub' found in multiple installations,
     #          unable to proceed in non-interactive mode
     #
-    # Non poteva nemmeno chiedere all'utente quale usare, perche'
-    # --noninteractive glielo vieta. Risultato: nessuna installazione dall'Hub
-    # funzionava, e l'errore non era ovvio perche' parla di "installations"
-    # intendendo gli ambiti di flatpak, non i programmi.
+    # It could not even ask the user which one to use, because --noninteractive
+    # forbids it. Result: no installation from the Hub worked, and the error was
+    # not obvious because by "installations" it means the flatpak scopes, not the
+    # programs.
     #
-    # Si installa a SISTEMA, come gia' si fa per apt e snap: e' un centro
-    # software di macchina, non del singolo utente, e cosi' l'app la vedono
-    # tutti. Serve pkexec, esattamente come per gli altri due backend.
+    # We install SYSTEM-WIDE, as already done for apt and snap: this is a software
+    # centre for the machine, not for one user, so everyone sees the app. It
+    # needs pkexec, exactly like the other two backends.
     def _install_cmd(self, app):
         if app.backend == "apt": return ["pkexec", HELPER, "apt-install", app.pkgid]
         if app.backend == "flatpak":
@@ -2673,12 +2664,12 @@ class Hub(QMainWindow):
         return None
 
     def _flatpak_scope(self, pkgid):
-        """Dove e' installato davvero: --user o --system.
+        """Where it is really installed: --user or --system.
 
-        Non si puo' rimuovere sempre da --system: sulla scheda ci sono 9 app
-        installate per utente (le ha messe EmuDeck) e 6 a sistema. Disinstallare
-        con l'ambito sbagliato fallisce dicendo che l'app non e' installata,
-        che per chi guarda e' semplicemente falso.
+        We cannot always remove from --system: the board has 9 apps installed per
+        user (EmuDeck put them there) and 6 system-wide. Uninstalling with the
+        wrong scope fails saying the app is not installed, which to the person
+        watching is simply false.
         """
         rc, _, _ = run(["flatpak", "info", "--user", pkgid], 10)
         return "--user" if rc == 0 else "--system"
@@ -2688,8 +2679,8 @@ class Hub(QMainWindow):
         if app.backend == "flatpak":
             scope = self._flatpak_scope(app.pkgid)
             argv = ["flatpak", "uninstall", "-y", "--noninteractive", scope, app.pkgid]
-            # per l'ambito utente non serve nessun privilegio, e chiederlo
-            # sarebbe solo una richiesta di password in piu' senza motivo
+            # the user scope needs no privilege, and asking for it would just be
+            # one more password prompt for no reason
             return argv if scope == "--user" else ["pkexec"] + argv
         if app.backend == "snap": return ["pkexec", "snap", "remove", app.pkgid]
         return None
@@ -2733,11 +2724,10 @@ class Hub(QMainWindow):
             nm = QLabel(name); nm.setStyleSheet("color:#f1e3c6;font-weight:600;"); rl.addWidget(nm); rl.addWidget(badge(SRC_LABEL.get(backend, backend))); rl.addStretch(1)
             if newv: rl.addWidget(QLabel("→ %s" % newv))
             self.p_lay.addWidget(row)
-        # ⚠️ IL FIRMWARE STA PER CONTO SUO, E NON LO PORTA VIA «AGGIORNA TUTTO».
-        # Un pacchetto sbagliato si reinstalla; un firmware sbagliato lascia la
-        # scheda dov'e'. Perche' parta ci vuole un pulsante su QUEL dispositivo e
-        # un si' esplicito: e' l'unica operazione dell'Hub che non si puo'
-        # disfare.
+        # ⚠️ FIRMWARE IS ON ITS OWN, AND «AGGIORNA TUTTO» DOES NOT TAKE IT ALONG.
+        # A bad package can be reinstalled; bad firmware leaves the board where it
+        # is. To start it takes a button on THAT device and an explicit yes: it is
+        # the only operation of the Hub that cannot be undone.
         if firmware:
             fl = QLabel(L("Firmware", "Firmware"))
             fl.setStyleSheet("color:#e8c878;font-size:16px;font-weight:700;margin-top:14px;")
@@ -2765,7 +2755,7 @@ class Hub(QMainWindow):
         self.p_lay.addStretch(1)
 
     def aggiorna_firmware(self, nome, ident):
-        u"""Aggiorna il firmware di UN dispositivo, dopo averlo chiesto sul serio."""
+        u"""Update the firmware of ONE device, after really asking."""
         if not ident:
             self.statusBar().showMessage(
                 L("Questo dispositivo non dice il suo identificativo: fwupd non "
@@ -2793,11 +2783,11 @@ class Hub(QMainWindow):
                                   "Updating the whole system…"))
 
     def _avvia_transazione(self, azione, argomenti, titolo):
-        u"""Fa partire il lavoro e apre la finestra che lo guarda.
+        u"""Start the work and open the window that watches it.
 
-        ⚠️ Qui non si esegue niente: si chiede all'helper di farlo partire per
-        conto suo. Se la finestra muore — e durante un aggiornamento delle Qt
-        muore — il lavoro continua lo stesso, ed e' tutto il punto.
+        ⚠️ Nothing is run here: we ask the helper to start it on its own. If the
+        window dies — and during a Qt update it does — the work carries on anyway,
+        and that is the whole point.
         """
         # Off the window's thread: the answer comes only when the password has been
         # typed, and until then the Hub would be frozen behind that dialog.
@@ -2834,18 +2824,18 @@ class Hub(QMainWindow):
         dlg.exec()
 
     def _riattacca_transazione(self):
-        u"""All'avvio: se qualcosa sta girando, riattaccatici.
+        u"""At startup: if something is running, re-attach to it.
 
-        E' la meta' che mancava allo staccare la transazione — se l'Hub riparte
-        e fa finta di niente, l'utente vede un sistema che si muove da solo
-        senza sapere perche'.
+        This is the half that was missing from detaching the transaction — if the
+        Hub restarts and ignores it, the user sees a system moving by itself
+        without knowing why.
         """
         if not tx_in_corso():
             return
         self._dlg_tx = SeguiTransazione(
             self, L("C'è un aggiornamento in corso", "An update is running"),
             alla_fine=lambda rc: self.reload_catalog())
-        self._dlg_tx.show()   # non modale: l'Hub resta usabile mentre guarda
+        self._dlg_tx.show()   # not modal: the Hub stays usable while it looks
 
     def refresh_updates_badge(self):
         self._ub = Worker(self.cat.updates)
@@ -2856,8 +2846,8 @@ class Hub(QMainWindow):
         self.nav["updates"].setText("  ⟳   " + L("Aggiornamenti", "Updates") + (" (%d)" % n if n else ""))
 
     def manual_refresh(self):
-        # un aggiornamento chiesto a mano deve saltare anche la cache di 24 ore
-        # delle valutazioni ODRS
+        # a manually requested refresh must also skip the 24-hour cache of the
+        # ODRS ratings
         try:
             os.remove(os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")),
                                    "skillfish-hub", "odrs-ratings.json"))
@@ -3062,25 +3052,24 @@ class Hub(QMainWindow):
 
 
 def _non_morire(tipo, valore, traccia):
-    u"""Un errore imprevisto si vede, non ammazza il programma.
+    u"""An unexpected error is shown, it does not kill the program.
 
-    ⚠️ PyQt6 chiama qFatal() quando una eccezione Python esce da uno slot, e
-    qFatal abortisce: e' il motivo per cui la issue #73 arrivava come core dump
-    da 9,8 MB invece che come messaggio. Con questo gancio la traccia va
-    comunque su stderr - quindi nel journal resta quello che restava prima - e
-    chi sta davanti allo schermo legge una frase invece di veder sparire la
-    finestra.
+    ⚠️ PyQt6 calls qFatal() when a Python exception escapes a slot, and qFatal
+    aborts: that is why issue #73 arrived as a 9.8 MB core dump instead of a
+    message. With this hook the traceback still goes to stderr - so the journal
+    keeps what it kept before - and the person at the screen reads a sentence
+    instead of watching the window vanish.
     """
     import traceback
-    # La traccia va SEMPRE nel log: e' da li' che questa segnalazione e'
-    # arrivata, dal journal di chi l'ha vista.
+    # The traceback ALWAYS goes to the log: that is where this report came from,
+    # the journal of the person who saw it.
     traceback.print_exception(tipo, valore, traccia)
     if issubclass(tipo, (KeyboardInterrupt, SystemExit)):
         return
-    # ⚠️ UNA finestra sola. Se l'errore nasce in qualcosa che si ripete (un
-    # ridisegno, un timer, un segnale che riparte) le modali si impilano e
-    # l'utente preme OK venti volte per riprendere in mano il programma: il
-    # crash sarebbe stato piu' gentile. Dalla seconda in poi resta il log.
+    # ⚠️ ONE window only. If the error comes from something that repeats (a
+    # redraw, a timer, a signal that fires again) the modals pile up and the user
+    # presses OK twenty times to get the program back: the crash would have been
+    # kinder. From the second one on there is only the log.
     if getattr(_non_morire, "_gia_detto", False):
         return
     _non_morire._gia_detto = True

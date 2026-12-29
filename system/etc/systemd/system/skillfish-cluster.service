@@ -1,7 +1,7 @@
 [Unit]
 Description=SkillFishOS - telemetria del cluster AI
-# ⚠️ Non e' il cluster: e' solo chi lo guarda. Il nodo RPC lo accende l'utente
-# quando gli serve, questo servizio si limita a scrivere in /run com'e' messo.
+# ⚠️ This is not the cluster: only the thing watching it. The user starts the
+# RPC node when needed, this service just writes in /run how it is set up.
 After=network-online.target
 
 [Service]
@@ -10,7 +10,7 @@ ExecStart=/usr/local/bin/skillfish-cluster demone 5
 Restart=on-failure
 RestartSec=15
 Nice=10
-# Legge sysfs e apre connessioni ssh: non serve altro.
+# Reads sysfs and opens ssh connections: nothing else is needed.
 ProtectHome=read-only
 PrivateTmp=yes
 

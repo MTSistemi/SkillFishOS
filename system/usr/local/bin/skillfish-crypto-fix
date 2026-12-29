@@ -1,63 +1,62 @@
 #!/bin/bash
-# Prepara un'installazione cifrata perche' parta davvero (issue #61).
+# Prepares an encrypted installation so that it actually boots (issue #61).
 #
-#   skillfish-crypto-fix pre    il crypttab
-#   skillfish-crypto-fix post   la riga di avvio e la tastiera di GRUB
-#   skillfish-crypto-fix        tutto (per riparare a mano da una live)
+#   skillfish-crypto-fix pre    the crypttab
+#   skillfish-crypto-fix post   the boot line and the GRUB keyboard
+#   skillfish-crypto-fix        everything (to repair by hand from a live system)
 #
-# ⚠️ DUE MOMENTI, NON UNO SOLO, e questo e' il cuore della faccenda. Calamares
-# fa le sue cose in un ordine, e le nostre correzioni vanno infilate in due
-# punti diversi:
+# ⚠️ TWO MOMENTS, NOT ONE, and this is the heart of the matter. Calamares does its
+# things in an order, and our fixes have to go in at two different points:
 #
 #   ... initramfscfg
-#       cryptofix PRE            <- il crypttab, prima che l'immagine sia fatta
+#       cryptofix PRE            <- the crypttab, before the image is built
 #       shellprocess@mkinitramfs
-#       grubcfg                  <- QUI Calamares RISCRIVE /etc/default/grub
+#       grubcfg                  <- HERE Calamares REWRITES /etc/default/grub
 #       bootloader
-#       cryptofix POST           <- lo splash, dopo che grubcfg ha scritto
+#       cryptofix POST           <- the splash, after grubcfg has written
 #       shellprocess@boot_reconfigure
 #
-# Se si fa tutto PRIMA, grubcfg riscrive /etc/default/grub e lo splash torna.
-# Se si fa tutto DOPO, il crypttab arriva quando l'immagine di avvio e' gia'
-# costruita. Ci siamo cascati in tutti e due i modi, uno per volta.
+# Do everything BEFORE, and grubcfg rewrites /etc/default/grub and the splash is back.
+# Do everything AFTER, and the crypttab arrives when the boot image is already built.
+# We fell into both, one at a time.
 #
-# ─── PRIMO: il sistema non parte e finisce al prompt di busybox ───
+# ─── FIRST: the system does not boot and ends up at the busybox prompt ───
 #
-# Calamares scrive in /etc/crypttab:
+# Calamares writes in /etc/crypttab:
 #     luks-XXXX  UUID=YYYY  none  luks,keyscript=/bin/cat
-# cioe' «per aprire il disco esegui /bin/cat sul file di chiave». Ma il file di
-# chiave e' la parola `none`: non esiste. L'initramfs esegue `cat none`,
-# fallisce, e siccome e' configurato per leggere la chiave da un file NON
-# ripiega chiedendo la passphrase: si arrende in silenzio e lascia busybox.
+# meaning «to open the disk run /bin/cat on the key file». But the key file is the
+# word `none`: it does not exist. The initramfs runs `cat none`, fails, and since it
+# is configured to read the key from a file it does NOT fall back to asking for the
+# passphrase: it gives up silently and leaves busybox.
 #
-# ⚠️ E NON SI RIMEDIA RIGENERANDO DOPO. Dentro l'installatore update-initramfs
-# si rifiuta di lavorare: «update-initramfs is disabled (live system is running
-# without media mounted on /run/live/medium)». Cioe' la prima versione di questo
-# script, che correggeva e poi rigenerava, non poteva funzionare in nessun caso —
-# la rigenerazione era un no-op silenzioso. L'unica strada e' correggere PRIMA e
-# lasciare che l'immagine la costruisca Calamares.
+# ⚠️ AND REGENERATING AFTERWARDS DOES NOT FIX IT. Inside the installer
+# update-initramfs refuses to work: «update-initramfs is disabled (live system is
+# running without media mounted on /run/live/medium)». So the first version of this
+# script, which fixed and then regenerated, could not work in any case — the
+# regeneration was a silent no-op. The only way is to fix BEFORE and let Calamares
+# build the image.
 #
-# ─── SECONDO: la passphrase viene chiesta e non si vede ───
+# ─── SECOND: the passphrase is asked for and cannot be seen ───
 #
-# ⚠️ Ho sbagliato due volte prima di capirlo, dando la colpa al nostro tema di
-# plymouth e modificandolo per disegnare la richiesta. Non funzionava: il tema
-# corretto era installato, l'immagine rigenerata, e lo schermo restava muto.
-# Non e' il tema — plymouth non chiede affatto sullo schermo grafico: la domanda
-# finisce sulla console di testo, che lo splash copre.
-# Si toglie `splash`, e SOLO sui dischi cifrati: chi non cifra tiene l'avvio
-# grafico di sempre.
+# ⚠️ I got it wrong twice before understanding, blaming our plymouth theme and
+# changing it to draw the prompt. It did not work: the fixed theme was installed,
+# the image regenerated, and the screen stayed mute.
+# It is not the theme — plymouth does not ask on the graphical screen at all: the
+# question ends up on the text console, which the splash covers.
+# `splash` is removed, and ONLY on encrypted disks: those who do not encrypt keep
+# the usual graphical boot.
 #
-# ─── TERZO: la tastiera al prompt di GRUB ───
+# ─── THIRD: the keyboard at the GRUB prompt ───
 #
-# ⚠️ La PRIMA richiesta di passphrase e' di GRUB, non dell'initramfs, perche'
-# /boot sta dentro al volume cifrato (`Enter passphrase for hd0,gpt2`). GRUB ha
-# una tastiera sua, americana, e KEYMAP=y nell'initramfs non la tocca.
+# ⚠️ The FIRST passphrase request is GRUB's, not the initramfs's, because /boot is
+# inside the encrypted volume (`Enter passphrase for hd0,gpt2`). GRUB has its own
+# keyboard, US layout, and KEYMAP=y in the initramfs does not touch it.
 #
-# ⚠️ GRUB_TERMINAL_INPUT tiene DUE terminali, "console at_keyboard":
-# at_keyboard parla col controller PS/2 e su certe macchine UEFI con tastiera
-# USB non riceve niente. Da solo, un errore li' vorrebbe dire tastiera morta al
-# prompt della passphrase — un computer che non parte piu', molto peggio del
-# layout sbagliato che stiamo correggendo.
+# ⚠️ GRUB_TERMINAL_INPUT keeps TWO terminals, "console at_keyboard": at_keyboard
+# talks to the PS/2 controller and on some UEFI machines with a USB keyboard gets
+# nothing. On its own, a mistake there would mean a dead keyboard at the passphrase
+# prompt — a computer that no longer boots, far worse than the wrong layout we are
+# fixing.
 set -u
 
 FASE="${1:-tutto}"
@@ -65,14 +64,14 @@ REG=/var/log/skillfish-crypto-fix.log
 CRYPTTAB=/etc/crypttab
 GRUBDEF=/etc/default/grub
 
-# ⚠️ Un registro, sempre. La prima versione non lo aveva: girava dentro
-# all'installatore, sbagliava, e non lasciava una riga da nessuna parte. Per
-# capire cosa fosse successo ho dovuto ricostruirlo dagli indizi sul disco.
+# ⚠️ A log, always. The first version had none: it ran inside the installer, got it
+# wrong, and left not one line anywhere. To understand what had happened I had to
+# reconstruct it from the clues on the disk.
 mkdir -p "$(dirname "$REG")" 2>/dev/null
 exec > >(tee -a "$REG") 2>&1
 echo "=== skillfish-crypto-fix [$FASE] — $(date '+%Y-%m-%d %H:%M:%S') ==="
 
-# Cifrato o no? Se non c'e' una riga vera in crypttab non si tocca niente.
+# Encrypted or not? Without a real line in crypttab nothing is touched.
 if [ ! -s "$CRYPTTAB" ] || ! grep -qvE '^\s*(#|$)' "$CRYPTTAB"; then
     echo "disk not encrypted: nothing to do"
     exit 0
@@ -95,7 +94,7 @@ fi
 # ================================================================= POST
 if [ "$FASE" = post ] || [ "$FASE" = tutto ]; then
 
-    # --- lo splash che copre la richiesta -------------------------------
+    # --- the splash that covers the prompt ------------------------------
     if [ -f "$GRUBDEF" ] && grep -q 'splash' "$GRUBDEF"; then
         cp "$GRUBDEF" "$GRUBDEF.prima-della-correzione" 2>/dev/null
         sed -i 's/\bsplash\b//g; s/  */ /g; s/ "/"/g' "$GRUBDEF"
@@ -105,7 +104,7 @@ if [ "$FASE" = post ] || [ "$FASE" = tutto ]; then
         echo "boot line: no splash to remove"
     fi
 
-    # --- la tastiera al prompt di GRUB ----------------------------------
+    # --- the keyboard at the GRUB prompt --------------------------------
     LAYOUT=$(sed -n 's/^XKBLAYOUT="\([^"]*\)".*/\1/p' /etc/default/keyboard 2>/dev/null | cut -d, -f1)
     VARIANTE=$(sed -n 's/^XKBVARIANT="\([^"]*\)".*/\1/p' /etc/default/keyboard 2>/dev/null | cut -d, -f1)
     if [ -n "${LAYOUT:-}" ] && command -v ckbcomp >/dev/null && command -v grub-mklayout >/dev/null; then
@@ -137,7 +136,7 @@ FINE
         echo "GRUB keyboard: skipped (layout '${LAYOUT:-?}', ckbcomp and grub-mklayout are needed)"
     fi
 
-    # --- si riscrive grub.cfg, se no niente di sopra ha effetto ---------
+    # --- rewrite grub.cfg, or none of the above has any effect ----------
     if command -v update-grub >/dev/null; then
         echo "writing the GRUB configuration again:"
         update-grub 2>&1 | sed 's/^/   /'
@@ -146,10 +145,10 @@ FINE
     fi
 fi
 
-# =========================================================== avvisi utili
-# ⚠️ Se il crypttab e' stato corretto DOPO che l'immagine di avvio era gia'
-# fatta, la correzione non arriva dove serve. Vale la pena dirlo: e' esattamente
-# l'errore in cui siamo cascati, e non lasciava traccia da nessuna parte.
+# =========================================================== useful warnings
+# ⚠️ If the crypttab was fixed AFTER the boot image had already been built, the
+# fix does not get where it is needed. Worth saying: it is exactly the mistake we
+# fell into, and it left no trace anywhere.
 if [ "$FASE" != pre ]; then
     for img in /boot/initrd.img-*; do
         [ -e "$img" ] || continue

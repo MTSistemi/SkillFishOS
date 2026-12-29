@@ -1181,12 +1181,12 @@ class Governor:
         self.parlante = parlante
         self.tetto = c["freq_max"]
         self.freq = c["freq_min"]
-        self.droop = 0          # mV di compensazione, misurati sul rail vivo
+        self.droop = 0          # compensation mV, measured on the live rail
         self.corta_da = 0       # ticks in a row short of volts with none left
         self.tetto_linea = 0    # the highest clock the rail could feed...
         self.linea_fino = 0.0   # ...and until when we believe it
-        self.riagganci = 0      # quante volte abbiamo dovuto rimandare il comando
-        self.crollato_da = 0    # giri consecutivi con il clock a terra
+        self.riagganci = 0      # how many times the command had to be sent again
+        self.crollato_da = 0    # consecutive rounds with the clock at idle
         # The clock we have commanded and that took. None only until the first one:
         # nothing sets it back to None, because everything below does arithmetic
         # with it. (It used to be cleared when the clock collapsed, and the
@@ -1206,8 +1206,8 @@ class Governor:
         self.occupata_da = None          # since when the SMU lock is refused to us
         self.anticipato = False          # the last pause was cut short by a load
         self.temperatura_persa = None    # when the sensor stopped answering
-        # letture lente di fila con il carico sotto soglia: si scende solo
-        # quando ne sono passate abbastanza (vedi conferme_giu)
+        # slow readings in a row with load below the threshold: go down only
+        # when enough have passed (see conferme_giu)
         self.giu_di_fila = 0
         # The mV actually on the rail, which is NOT mv_per(curva, applicata) once
         # an ascent margin is in play. Everything that reports the rail reads
@@ -1824,13 +1824,13 @@ class Governor:
         if veloce is None:
             motivo = "carico ignoto: tengo"
         elif c.get("isteresi_fine"):
-            # ⚠️ Due soglie per lato, prese da Oberon: la soglia alta salta agli
-            # estremi, quella bassa si muove di un gradino. Sotto un carico che
-            # ondeggia — un gioco vero — la frequenza si assesta invece di
-            # rimbalzare fra tetto e fondo, e ogni rimbalzo risparmiato e' una
-            # transizione in meno, cioe' un'occasione in meno di piantarsi.
-            # ⚠️ Il carico VELOCE per salire, il LENTO per scendere: salire tardi
-            # si paga in fotogrammi, scendere presto si paga in stabilita'.
+            # ⚠️ Two thresholds per side, taken from Oberon: the high one jumps
+            # to the extremes, the low one moves one step. Under a wavering load
+            # (a real game) the frequency settles instead of bouncing between top
+            # and bottom, and every bounce saved is one transition less, that is
+            # one chance less of hanging.
+            # ⚠️ FAST load to go up, SLOW to go down: going up late costs
+            # frames, going down early costs stability.
             if veloce >= c["carico_salto"]:
                 self.freq = self.tetto
                 self.giu_di_fila = 0
@@ -1840,9 +1840,9 @@ class Governor:
                 self.giu_di_fila = 0
                 motivo = f"+1 ({veloce:.0f}%)"
             elif lento <= c["carico_fondo"] and lento_ora:
-                # ⚠️ anche il tuffo al fondo vuole le sue conferme: una
-                # schermata di caricamento e' "ferma" per la GPU e senza
-                # conferme il governor parcheggia a 350 in mezzo al gioco
+                # ⚠️ the dive to the bottom also wants its confirmations: a
+                # loading screen is "idle" for the GPU and without confirmations
+                # the governor parks at 350 in the middle of the game
                 self.giu_di_fila += 1
                 if self.giu_di_fila >= c.get("conferme_giu", 3):
                     self.freq = self.pavimento()
@@ -1859,15 +1859,15 @@ class Governor:
                 else:
                     motivo = f"aspetto ({lento:.0f}%, {self.giu_di_fila})"
             else:
-                # ⚠️ si azzera SOLO su una lettura lenta: nei giri veloci il
-                # carico non e' stato guardato, e azzerare li' significa non
-                # scendere mai piu'
+                # ⚠️ reset ONLY on a slow reading: in the fast rounds the load
+                # was not looked at, and resetting there means never going down
+                # again
                 if lento_ora:
                     self.giu_di_fila = 0
                 motivo = f"fermo ({lento:.0f}%)"
         elif veloce >= c["carico_su"]:
-            # ⚠️ NON PIU' DRITTO AL TETTO: l'08/09/2026 due blocchi su un salto
-            # da 350 a 2230 MHz in un giro solo, col carico all'1%.
+            # ⚠️ NO LONGER STRAIGHT TO THE TOP: on 08/09/2026 two hangs on a jump
+            # from 350 to 2230 MHz in a single round, with load at 1%.
             self.freq = min(self.tetto, self.freq + c.get("passo_su", 400))
             motivo = f"su {veloce:.0f}%"
         elif lento <= c["carico_giu"] and lento_ora:
@@ -1880,11 +1880,11 @@ class Governor:
         # one 50 MHz step at a time instead of one 300 MHz drop.
         self.freq = max(self.pavimento(), min(self.freq, self.tetto))
 
-        # --- il clock e' davvero dove lo abbiamo messo? ---------------------
-        # ⚠️ Il governor puo' credere di aver applicato 2100 mentre il chip sta
-        # a 350: successo l'08/09 con il governor inchiodato, e per 109 secondi
-        # su 150 di banco. Senza questo controllo non se ne accorge nessuno,
-        # perche' MSG_GET_FREQ ripete la richiesta invece di misurare.
+        # --- is the clock really where we put it? ---------------------------
+        # ⚠️ The governor may believe it has applied 2100 while the chip sits at
+        # 350: it happened on 08/09 with the governor stuck, for 109 seconds out of
+        # 150 of a bench run. Without this check nobody notices, because
+        # MSG_GET_FREQ repeats the request instead of measuring.
         #
         # ⚠️ ONLY UNDER A REAL LOAD. When the load goes away the chip drops to 350
         # by itself, and that is not a fault. Reading it as one forced 2100 MHz back
@@ -1923,11 +1923,11 @@ class Governor:
                                   f" il sensore ne legge {vera}: riparto dal fondo")
                 self.incerto = True
 
-        # --- inseguimento del rail ------------------------------------------
-        # ⚠️ Si guarda quello che ARRIVA, non quello che si e' chiesto. Con
-        # Superposition il rail cade di 100 mV sotto il valore di curva e il
-        # chip finisce sotto il suo pavimento: e' li' che nascono gli errori di
-        # parita' e i bit sbagliati negli indirizzi.
+        # --- rail tracking ---------------------------------------------------
+        # ⚠️ Look at what ARRIVES, not at what was requested. With Superposition
+        # the rail drops 100 mV below the curve value and the chip ends up under
+        # its floor: that is where parity errors and wrong address bits come
+        # from.
         if c.get("droop_attivo") and self.applicata and \
                 self.applicata >= c.get("droop_da", 1600):
             vero = millivolt()
@@ -1938,8 +1938,8 @@ class Governor:
                         or self.droop >= c.get("droop_max", 120))
             if vero is not None:
                 if corta:
-                    # sotto il pavimento: si sale SUBITO, un errore di calcolo
-                    # costa la scheda, qualche grado no
+                    # below the floor: go up AT ONCE, a wrong sum costs the
+                    # board, a few degrees do not
                     #
                     # ⚠️ BUT ONLY ON TOP OF WHAT THE RAIL WAS REALLY GIVEN. Until
                     # 26.12.5 this kept adding at a steady clock and applied nothing
@@ -1952,7 +1952,7 @@ class Governor:
                         self.droop = min(c.get("droop_max", 120),
                                          self.droop + c.get("droop_su", 15))
                 elif vero > pavimento + c.get("droop_tolleranza", 10) * 3:
-                    # abbondantemente sopra: si molla piano, per non oscillare
+                    # well above: back off slowly, to avoid oscillating
                     self.droop = max(0, self.droop - c.get("droop_giu", 5))
             # No more volts to give and the rail is still short: this clock cannot
             # be fed on this board, under this load. The other way out is down.

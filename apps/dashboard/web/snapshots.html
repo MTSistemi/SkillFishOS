@@ -4,21 +4,21 @@
 <link rel="icon" href="/static/badge.png" type="image/png">
 <title>SkillFishOS Snapshot</title>
 <!--
-  SkillFishOS Snapshot, dal browser.
+  SkillFishOS Snapshots, in the browser.
 
-  ⚠️ DA QUI NON SI RIPARA UN SISTEMA CHE NON SI AVVIA. Quella parte esiste, ma
-  vive nella finestra sulla macchina avviata da chiavetta live: un sistema che
-  non parte non ha nemmeno questo Remote Manager acceso, quindi offrirla qui
-  sarebbe una voce che non puo' funzionare per definizione. La pagina lo dice a
-  chiare lettere invece di lasciarlo intuire.
+  ⚠️ A SYSTEM THAT DOES NOT BOOT CANNOT BE REPAIRED FROM HERE. That part exists,
+  but it lives in the window on a machine started from a live USB stick: a system
+  that does not boot does not have this Remote Manager running either, so offering
+  it here would be an entry that cannot work by definition. The page says so in
+  plain words instead of leaving it to be guessed.
 
-  ⚠️ I dati arrivano da /api/snapshots, che chiama gli stessi due programmi
-  della finestra (skillfish-snapshots-read e -helper). Nessuna seconda lettura
-  di /.snapshots: due letture della stessa cosa finiscono sempre per divergere.
+  ⚠️ The data come from /api/snapshots, which calls the same two programs as the
+  window (skillfish-snapshots-read and -helper). No second reading of /.snapshots:
+  two readings of the same thing always end up diverging.
 
-  Le date arrivano in UTC dentro info.xml e si convertono qui, come fa la
-  finestra: convertirle nel programma che legge toglierebbe a chi guarda il modo
-  di sapere se il fuso e' gia' stato applicato.
+  The dates arrive in UTC inside info.xml and are converted here, as the window
+  does: converting them in the program that reads would leave the viewer no way to
+  know whether the time zone has already been applied.
 -->
 <link rel="stylesheet" href="/static/theme.css"/>
 <script src="/api/theme.js"></script>
@@ -97,9 +97,9 @@ const $=(s,r)=>(r||document).querySelector(s);
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),3200);}
 const api=SF.ask, esc=SF.esc;
 
-// ⚠️ La data dentro info.xml e' in UTC senza fuso scritto: aggiungendo la Z si
-// dice a Date() come leggerla. Senza, il browser la prende per ora locale e
-// tutte le date sbagliano di quanto vale il fuso — due ore d'estate da noi.
+// ⚠️ The date inside info.xml is UTC with no zone written: adding the Z tells
+// Date() how to read it. Without it the browser takes it as local time and all
+// dates are off by the zone offset — two hours in summer here.
 function quando(s){
   if(!s) return "—";
   const d = new Date(s.replace(" ","T") + "Z");

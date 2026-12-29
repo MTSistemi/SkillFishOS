@@ -15,7 +15,7 @@
 # a CI secret is a decision for Mattia to take deliberately, not something to
 # slip in inside a workflow. Until he decides, the last step stays manual:
 #
-#     skillfish-rilascio --pubblica <i .deb scaricati da qui>
+#     skillfish-rilascio --pubblica <the .debs downloaded from here>
 #     python scripts/sincronizza-ghpages.py <versione>
 name: Packages — build from git and attach to the release
 
@@ -29,7 +29,7 @@ on:
         required: true
 
 permissions:
-  contents: write              # serve per allegare i file al rilascio
+  contents: write              # needed to attach the files to the release
 
 jobs:
   costruisci:
@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0       # il changelog dei pacchetti nasce dai commit
+          fetch-depth: 0       # the package changelog is built from the commits
 
       - uses: actions/setup-python@v7
         with: { python-version: '3.12' }

@@ -9,10 +9,9 @@
 #  - Live hardware panel: GPU + CPU model, VRAM and RAM available.
 #  - GTT slider: tune how much system RAM the GPU/LLM may use (ttm.pages_limit).
 #  - On the generic OS build the GPU is auto-detected (unknown hardware).
-# shutil e urllib.request servivano solo al vecchio stack Ollama: shutil.which
-# per cercare docker, urllib per interrogare la sua API sulla 11434. Rimossi
-# quelli, gli import restavano orfani e ruff (regola F, bloccante in CI) faceva
-# fallire la build.
+# shutil and urllib.request were only needed by the old Ollama stack (finding docker,
+# asking its API on 11434). With that gone the imports were orphans, and ruff (rule F,
+# blocking in CI) made the build fail.
 import sys, os, json, subprocess
 from PyQt6.QtCore import Qt, QTimer, QThread, pyqtSignal
 from PyQt6.QtGui import QIcon, QPixmap
@@ -30,10 +29,10 @@ WEBUI_URL  = "http://localhost:8080"
 # never tries to mint credentials on the user's behalf.
 UNSLOTH_BIN = "/usr/local/bin/skillfish-unsloth"
 
-# Il pallino «?» condiviso: le spiegazioni stanno dietro, non nel pannello.
-# ⚠️ Se skillfish-base e' piu' vecchio e non ce l'ha, si resta senza pallino e
-# il testo torna dov'era: meglio una spiegazione di troppo che una finestra
-# che non si apre.
+# The shared "?" dot: explanations live behind it, not in the panel.
+# ⚠️ If skillfish-base is older and lacks it, there is no dot and the text
+# goes back where it was: better one explanation too many than a window that
+# does not open.
 
 sys.path.insert(0, "/usr/share/skillfish")
 try:
@@ -97,30 +96,30 @@ CATALOG = [
 ]
 
 def _detect_lang():
-    # Ordine standard dei locale: LC_ALL batte LC_MESSAGES batte LANG;
-    # LANGUAGE (la lista con i due punti di gettext) e' l'ultimo ripiego.
+    # Standard locale order: LC_ALL beats LC_MESSAGES beats LANG;
+    # LANGUAGE (gettext's colon-separated list) is the last fallback.
     val = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
            or os.environ.get("LANG") or os.environ.get("LANGUAGE") or "")
     v = val.lower()
     if v.startswith("it"): return "it"
     if v.startswith("pl"): return "pl"
-    # "uk" e' il codice ISO 639-1 della lingua ucraina; "ua" e' quello del paese.
+    # "uk" is the ISO 639-1 code of the Ukrainian language; "ua" is the country's.
     if v.startswith("uk") or v.startswith("ua"): return "uk"
-    # Qualsiasi altra lingua: si restituisce il codice a due lettere e sara' il
-    # dizionario condiviso (/usr/share/skillfish/i18n/<lingua>.json) a servirla.
-    # ⚠️ Prima qui c'era "return en" secco: un elenco chiuso di tre lingue. Con
-    # quello, aggiungere una traduzione nuova non aveva alcun effetto - la
-    # lingua veniva scartata prima di arrivare al dizionario.
+    # Any other language: return the two-letter code and the shared dictionary
+    # (/usr/share/skillfish/i18n/<language>.json) will serve it.
+    # ⚠️ There used to be a plain "return en" here: a closed list of three
+    # languages. With that, adding a new translation had no effect at all - the
+    # language was dropped before reaching the dictionary.
     codice = v.replace("-", "_").split(".")[0].split("@")[0].split("_")[0].strip()
     if len(codice) == 2 and codice.isalpha():
         return codice
     return "en"
 LANG = _detect_lang()
 
-# --- dizionario condiviso per le lingue nuove -------------------------------
-# ⚠️ Non deve mai impedire alla app di partire: se il modulo o il file della
-# lingua mancano, si resta all'inglese. Una traduzione assente e' un fastidio,
-# una app che non si apre e' un guasto.
+# --- shared dictionary for the new languages --------------------------------
+# ⚠️ It must never stop the app from starting: if the module or the language
+# file is missing, we stay in English. A missing translation is a nuisance,
+# an app that does not open is a fault.
 try:
     sys.path.insert(0, "/usr/share/skillfish")
     from i18n import traduttore as _traduttore
@@ -130,13 +129,13 @@ except Exception:
         return en
 
 
-# Le chiavi sono le stringhe INGLESI passate a L(), come nelle altre app.
-# Percio' una stringa formattata prima di arrivare a L() — l'errore che avevamo
-# qui — non si trova mai nel dizionario: il segnaposto va lasciato dentro il
-# testo tradotto e riempito dopo, L("Modello attivo: %s", "Active model: %s") % n.
-# Se una chiave manca si ricade sull'inglese, mai sull'italiano.
+# The keys are the ENGLISH strings passed to L(), as in the other apps.
+# So a string formatted before reaching L() — the mistake we had here — is
+# never found in the dictionary: leave the placeholder inside the translated
+# text and fill it afterwards, L("Modello attivo: %s", "Active model: %s") % n.
+# If a key is missing we fall back to English, never to Italian.
 PL = {
-    # stringhe con segnaposto (il valore entra dopo la traduzione)
+    # strings with placeholders (the value goes in after translation)
     "! command failed (rc=%s) — continuing": "! polecenie nie powiodło się (rc=%s) — kontynuuję",
     "! error pulling %s": "! błąd pobierania %s",
     "%d models installed": "Zainstalowane modele: %d",
@@ -193,11 +192,11 @@ PL = {
     "requested %d MB (%s)": "zażądano %d MB (%s)",
 }
 
-# Polacco e ucraino di questo pannello: li ho scritti io, NON un madrelingua.
-# Il polacco delle altre app e' di cyryllo (github.com/cyryllo), qui il
-# dizionario era rimasto vuoto e quindi tutto restava in inglese.
+# Polish and Ukrainian for this panel: I wrote them, NOT a native speaker.
+# The Polish of the other apps is by cyryllo (github.com/cyryllo); here the
+# dictionary had stayed empty, so everything remained in English.
 UK = {
-    # stringhe con segnaposto (il valore entra dopo la traduzione)
+    # strings with placeholders (the value goes in after translation)
     "! command failed (rc=%s) — continuing": "! команда не вдалася (rc=%s) — продовжую",
     "! error pulling %s": "! помилка завантаження %s",
     "%d models installed": "Встановлено моделей: %d",
@@ -255,7 +254,7 @@ UK = {
 }
 
 def L(it, en):
-    """Restituisce la stringa IT, PL o EN secondo il locale rilevato."""
+    """Returns the IT, PL or EN string according to the detected locale."""
     if LANG == "it": return it
     if LANG == "pl": return PL.get(en) or _TR(en)
     if LANG == "uk": return UK.get(en) or _TR(en)
@@ -334,13 +333,13 @@ def gtt_info():
 
 
 def gtt_richiesto():
-    """Quanto GTT chiede la riga di avvio, e con quale leva.
+    """How much GTT the boot command line asks for, and with which knob.
 
-    Si rispecchia la regola del driver, non se ne inventa un'altra: se c'e'
-    amdgpu.gttsize ed e' diverso da -1 comanda lui (deprecato, ma su un sistema
-    non ancora aggiornato e' ancora il valore che vale), altrimenti il GTT sono
-    le pagine da 4 KiB di ttm.pages_limit. Leggerne una sola voleva dire
-    mostrare un numero che non era quello in vigore.
+    It mirrors the driver's rule rather than inventing one: if amdgpu.gttsize
+    is there and differs from -1 it wins (deprecated, but on a system not yet
+    updated it is still the value in force), otherwise the GTT is the 4 KiB
+    pages of ttm.pages_limit. Reading only one of them meant showing a number
+    that was not the one in effect.
     """
     tok = {}
     try:
@@ -375,11 +374,11 @@ def unsloth_installed():
     return os.path.exists(UNSLOTH_BIN)
 
 def engine_kind():
-    """Il motore e' uno solo: Unsloth Studio.
+    """There is only one engine: Unsloth Studio.
 
-    Qui c'era la scelta col vecchio stack Ollama su Docker. Docker e' stato
-    disinstallato e /opt/stacks rimossa, quindi quel ramo non era piu'
-    percorribile: restava solo a far credere che ci fosse un'alternativa.
+    There used to be a choice with the old Ollama stack on Docker. Docker has
+    been uninstalled and /opt/stacks removed, so that branch could no longer
+    be taken: it only suggested there was an alternative.
     """
     return "unsloth"
 
@@ -391,13 +390,13 @@ def engine_running():
     return unsloth_running()
 
 def installed_models():
-    # Unsloth tiene i modelli dietro la propria API autenticata: non li elenchiamo
-    # da qui, si scelgono dalla sua interfaccia.
+    # Unsloth keeps the models behind its own authenticated API: we do not list
+    # them from here, they are chosen from its interface.
     return []
 
 def stack_installed():
-    """Vero quando il motore e' davvero installato: la procedura di primo avvio
-    compare SOLO quando e' falso."""
+    """True when the engine is really installed: the first-run procedure shows
+    up ONLY when this is false."""
     return unsloth_installed()
 
 def is_configured():
@@ -405,10 +404,10 @@ def is_configured():
     return stack_installed()
 
 # ---------- worker threads ----------
-# ⚠️ DOPO def L(), non prima: il corpo di un modulo si esegue dall'alto in
-# basso, e messa in cima questa riga chiamava una funzione che non esisteva
-# ancora — l'applicazione non si apriva affatto (NameError). py_compile non
-# se ne accorge: e' un errore di esecuzione, non di sintassi.
+# ⚠️ AFTER def L(), not before: a module body runs top to bottom, and placed
+# at the top this line called a function that did not exist yet — the
+# application did not open at all (NameError). py_compile does not catch it:
+# it is a runtime error, not a syntax one.
 
 AIUTO_GTT = L(
     "Sul BC-250 la memoria è condivisa GPU/CPU: questo alza la quota di RAM di "
@@ -447,8 +446,8 @@ class SetupWizard(QWizard):
         self.chosen_model = None
         self.addPage(self._welcome())
         self.install_page = InstallPage(); self.addPage(self.install_page)
-        # La pagina di scelta del modello non c'e': i modelli si scaricano dentro
-        # Unsloth Studio, che ha il proprio catalogo dietro la propria autenticazione.
+        # There is no model selection page: models are downloaded inside Unsloth
+        # Studio, which has its own catalogue behind its own authentication.
         self.addPage(self._finish())
 
     def _welcome(self):
@@ -504,14 +503,14 @@ class InstallPage(QWizardPage):
     def _append(self, s): self.log.append(s)
     def run(self):
         self.btn.setEnabled(False); self.bar.show()
-        # Un solo passo privilegiato: l'installer scarica Unsloth, forza il bundle
-        # llama.cpp con Vulkan e installa la unit systemd.
+        # A single privileged step: the installer downloads Unsloth, forces the
+        # llama.cpp bundle with Vulkan and installs the systemd unit.
         #
-        # ATTENZIONE, qui c'era un difetto: si impostava self.steps mentre _next()
-        # legge self._queue, che non veniva creato da nessuna parte. Premere
-        # «Installa» sollevava un AttributeError. Non si vedeva perche' questa
-        # procedura compare solo quando il motore NON e' ancora installato, e sulla
-        # macchina di sviluppo lo e' sempre stato.
+        # WARNING, there was a bug here: self.steps was set while _next() reads
+        # self._queue, which nothing ever created. Pressing «Installa» raised an
+        # AttributeError. It went unnoticed because this procedure shows up only
+        # when the engine is NOT installed yet, and on the development machine
+        # it always was.
         self._queue = [f"pkexec sh -c 'UNSLOTH_FORCE_VULKAN=1 bash {UNSLOTH_INSTALLER}'"]
         self._next()
     def _next(self):
@@ -594,9 +593,9 @@ class Panel(QMainWindow):
         v.addWidget(gh)
 
         # Shared memory for the model (GTT)
-        # ⚠️ Il titolo del riquadro non e' piu' quello del QGroupBox ma una riga
-        # sua, per poterci mettere accanto il pallino: dentro l'intestazione di
-        # un QGroupBox non si possono aggiungere altri widget.
+        # ⚠️ The box title is no longer the QGroupBox one but a row of its own,
+        # so the dot can sit next to it: no other widgets can be added inside
+        # the header of a QGroupBox.
         gg = QGroupBox(); ggv = QVBoxLayout(gg)
         _tt = QHBoxLayout()
         _lb = QLabel(L("Memoria condivisa per il modello", "Shared memory for the model"))
@@ -615,9 +614,9 @@ class Panel(QMainWindow):
         sr.addWidget(self.gtt); sr.addWidget(self.gtt_val); ggv.addLayout(sr)
         self.gtt_apply = QPushButton(L("Applica e riavvia", "Apply and reboot"))
         self.gtt_apply.clicked.connect(self.apply_gtt); ggv.addWidget(self.gtt_apply)
-        # La spiegazione e' finita dietro al «?» del titolo, qui sopra. Se il
-        # pallino non c'e' (skillfish-base vecchio) si rimette com'era: meglio
-        # un paragrafo di troppo che una spiegazione che sparisce.
+        # The explanation moved behind the "?" of the title above. If the dot is
+        # missing (old skillfish-base) it goes back as before: better one
+        # paragraph too many than an explanation that disappears.
         if Aiuto is None:
             hint = QLabel(AIUTO_GTT)
             hint.setStyleSheet("color:#b9a07a;"); hint.setWordWrap(True); ggv.addWidget(hint)
@@ -718,9 +717,9 @@ class Panel(QMainWindow):
     def pull_model(self):
         name = self.modelbox.currentText().strip()
         if not name: return
-        # Scaricare il modello da qui era possibile con Ollama. Unsloth Studio ha il
-        # proprio catalogo dietro la propria autenticazione: non possiamo farlo al
-        # posto dell'utente, e dirglielo e' meglio che un pulsante che non fa nulla.
+        # Downloading the model from here was possible with Ollama. Unsloth Studio
+        # has its own catalogue behind its own authentication: we cannot do it
+        # for the user, and saying so beats a button that does nothing.
         QMessageBox.information(self, "SkillFish AI",
                                 L("I modelli si scaricano dentro Unsloth Studio: apri «Apri Chat» "
                                   "e scegli il modello da lì.",

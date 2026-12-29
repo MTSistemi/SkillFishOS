@@ -15,29 +15,28 @@
 FLAG=/run/skillfish-freeze-detected
 [ -f "$FLAG" ] || exit 0
 
-# ⚠️ UNA VOLTA SOLA PER AVVIO, non a ogni accesso.
-# Il flag sta in /run, quindi vive quanto l'avvio: questo script parte a ogni
-# accesso e fino al 12/09/2026 rimostrava lo stesso avviso ogni volta che uno
-# usciva e rientrava. Con la modalita' AI, che spegne e riaccende il desktop,
-# sarebbe diventato un avviso a ogni ritorno. Il segno sta accanto al flag,
-# quindi al prossimo avvio riparte tutto pulito.
+# ⚠️ ONLY ONCE PER BOOT, not at every login.
+# The flag is in /run, so it lives as long as the boot: this script starts at every
+# login and until 12/09/2026 it showed the same warning again every time someone
+# logged out and back in. With AI mode, which turns the desktop off and on, it would
+# have become a warning at every return. The mark sits next to the flag, so at the
+# next boot everything starts clean.
 #
-# ⚠️ E' PER UTENTE: su una macchina con due profili il secondo deve vederlo
-# comunque, perche' quell'avviso spiega perche' il computer si e' piantato.
-# ⚠️ IL SEGNO VA IN CASA, NON IN /run: /run e' di root e 755, e questo script
-# gira come utente del desktop. Il segno la' dentro non si creava mai, il
-# `|| true` mangiava l'errore, e l'avviso tornava a ogni accesso: esattamente
-# il guasto che questa riga doveva chiudere (visto sulla .32 il 13/09/2026).
+# ⚠️ IT IS PER USER: on a machine with two profiles the second one must see it too,
+# because that warning explains why the computer froze.
+# ⚠️ THE MARK GOES IN HOME, NOT IN /run: /run is root's and 755, and this script
+# runs as the desktop user. The mark was never created there, `|| true` swallowed
+# the error, and the warning came back at every login: exactly the fault this line
+# was meant to close (seen on the .32 on 13/09/2026).
 #
-# Legato all'identificativo dell'avvio, cosi' "una volta per avvio" vale anche
-# quando la sessione grafica si spegne e si riaccende - cioe' ogni volta che si
-# esce dalla modalita' AI.
+# Tied to the boot id, so "once per boot" also holds when the graphical session is
+# turned off and on again - that is, every time you leave AI mode.
 AVVIO=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d -)
 CASA="${XDG_CACHE_HOME:-$HOME/.cache}/skillfish"
 VISTO="$CASA/freeze-visto-${AVVIO:-0}"
 [ -e "$VISTO" ] && exit 0
 mkdir -p "$CASA" 2>/dev/null || true
-# i segni degli avvii passati non servono piu'
+# the marks of past boots are no longer needed
 rm -f "$CASA"/freeze-visto-* 2>/dev/null || true
 : > "$VISTO" 2>/dev/null || true
 

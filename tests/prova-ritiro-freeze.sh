@@ -1,11 +1,11 @@
 #!/bin/bash
-# Prova il blocco che ritira le righe del vecchio rilevatore, sui tre casi che
-# capitano davvero. Gira in una cartella temporanea: non tocca il sistema.
+# Tests the block that withdraws the old detector's lines, on the three cases that
+# really happen. It runs in a temporary folder: it does not touch the system.
 #
-# ⚠️ Il caso che conta e' il secondo. Se il filtro fosse sbagliato, a chi ha
-# avuto una piantata VERA gliela porteremmo via insieme a quelle finte, e non
-# se ne accorgerebbe nessuno: il numero scende, e un numero che scende sembra
-# sempre una buona notizia.
+# ⚠️ The case that matters is the second. If the filter were wrong, those who had
+# a REAL crash would have it taken away together with the fake ones, and nobody
+# would notice: the number goes down, and a number going down always looks like
+# good news.
 set -u
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
@@ -14,7 +14,7 @@ VECCHIA1='2026-07-14T10:54:52+02:00 unclean-shutdown cpu=frequency=3500 gpu_max=
 VECCHIA2='2026-07-30T11:12:41+02:00 unclean-shutdown cpu=frequency=3500 gpu_max=1500MHz'
 NUOVA='2026-08-25T09:01:00+02:00 unclean-shutdown profile=bc250 cpu=3700 gpu_max=2230MHz'
 
-ritira() {   # la stessa logica del postinst, con i percorsi nella cartella di prova
+ritira() {   # the same logic as the postinst, with the paths in the test folder
     FRZLOG="$T/freeze.log"
     FRZOLD="$T/freeze.log.vecchio"
     FRZMARK="$T/marca"
@@ -28,7 +28,7 @@ ritira() {   # la stessa logica del postinst, con i percorsi nella cartella di p
     fi
 }
 
-esito() {  # esito <atteso-nel-log> <atteso-da-parte> <nome>
+esito() {  # esito <expected-in-the-log> <expected-aside> <name>
     a=$( { wc -l < "$T/freeze.log"; } 2>/dev/null | tr -d ' '); a=${a:-0}
     b=$( { wc -l < "$T/freeze.log.vecchio"; } 2>/dev/null | tr -d ' '); b=${b:-0}
     if [ "$a" = "$1" ] && [ "$b" = "$2" ]; then

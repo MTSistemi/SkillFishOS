@@ -5,10 +5,9 @@ const api = (p, opt) => fetch(p, Object.assign({ credentials: "same-origin" }, o
 const post = (p, body) => api(p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 
 // ---------------- i18n ----------------
-// Il rilevamento riconosceva SOLO l'italiano e mandava tutti gli altri
-// sull'inglese, polacchi e ucraini compresi. Ora si guarda il prefisso della
-// lingua del browser; se non e' una delle nostre resta l'inglese, che e' il
-// ripiego giusto.
+// Detection recognised ONLY Italian and sent everyone else to English, Poles
+// and Ukrainians included. Now the prefix of the browser language is checked;
+// if it is not one of ours we stay in English, which is the right fallback.
 let LANG = localStorage.getItem("sflang") || (function () {
   var n = (navigator.language || "en").toLowerCase();
   if (n.startsWith("it")) return "it";
@@ -76,9 +75,9 @@ const STR = {
            ru: "KV cache → q8_0? Перезапустит локальный движок ИИ.", es: "¿KV cache → q8_0? Reinicia el motor de IA local.", pt: "KV cache → q8_0? Reinicia o motor de IA local.", de: "KV-Zwischenspeicher → q8_0? Startet den örtlichen KI-Motor neu.",
            fr: "Cache KV → q8_0 ? Relance le moteur d'IA local." },
   x_open: { it: "Apri ", en: "Open ", pl: "Otwórz ", uk: "Відкрити ", ru: "Открыть ", es: "Abrir ", pt: "Abrir ", de: "Öffnen ", fr: "Ouvrir " },
-  // Chiavi arrivate dallo schema `const it = LANG === "it"` + `it ? ... : ...`,
-  // che era testo fuori dal dizionario: chi non usava italiano o inglese
-  // vedeva l'inglese comunque, qualunque lingua avesse scelto.
+  // Keys that came from the pattern `const it = LANG === "it"` + `it ? ... : ...`,
+  // which was text outside the dictionary: whoever did not use Italian or
+  // English saw English anyway, whatever language they had chosen.
   x_ctx: { it: "Contesto", en: "Context", pl: "Kontekst", uk: "Контекст", ru: "Контекст", es: "Contexto", pt: "Contexto", de: "Kontext", fr: "Contexte" },
   x_gttcap: { it: "Cap GTT", en: "GTT cap", pl: "Limit GTT", uk: "Ліміт GTT", ru: "Предел GTT", es: "Límite del GTT", pt: "Limite do GTT", de: "GTT-Grenze", fr: "Limite du GTT" },
   x_unlocked: { it: "sbloccato", en: "unlocked", pl: "odblokowane", uk: "розблоковано", ru: "разблокировано", es: "desbloqueado", pt: "liberado", de: "freigegeben", fr: "déverrouillé" },
@@ -161,8 +160,9 @@ const STR = {
   x_closed: { it: "Schede chiuse", en: "Closed cards", pl: "Zamknięte karty", uk: "Закриті картки",
               ru: "Закрытые карточки", es: "Fichas cerradas", pt: "Cartões fechados", de: "Geschlossene Karten",
               fr: "Cartes fermées" },
-  // Chiavi arrivate dai ternari LANG === "it" ? ... : ... , che erano
-  // testo fuori dal dizionario e quindi NON traducibile in altre lingue.
+  // Keys that came from the LANG === "it" ? ... : ... ternaries, which were
+  // text outside the dictionary and therefore NOT translatable into other
+  // languages.
   ly_saved: { it: "Disposizione salvata", en: "Layout saved", pl: "Zapisano układ", uk: "Розташування збережено",
               ru: "Расположение сохранено", es: "Disposición guardada", pt: "Disposição salva", de: "Anordnung gesichert",
               fr: "Disposition enregistrée" },
@@ -431,9 +431,9 @@ function T(k, vars) {
   return s;
 }
 
-// ⚠️ Il numero da solo non si puo' interpretare. Con la data accanto la riga
-// si archivia da sola: chi legge «4 · ultimo il 30/07/2026» capisce subito che
-// e' storia vecchia, e chi legge «2 · ultimo oggi» capisce che deve guardare.
+// ⚠️ The number alone cannot be interpreted. With the date next to it the line
+// files itself: whoever reads «4 · ultimo il 30/07/2026» understands at once it
+// is old history, and whoever reads «2 · ultimo oggi» knows to take a look.
 function frzTesto(s){
   const n = s.freezes || 0;
   if (!n) return T("s_frz_none");
@@ -480,8 +480,8 @@ async function aiTune(card, it) {
   box.innerHTML = '<div class="stub">…</div>';
   let s; try { s = await (await api("/api/ai/tune")).json(); } catch (e) { box.innerHTML = '<div class="stub">' + T("neterr") + '</div>'; return; }
   const row = (a, b) => `<div class="r"><span>${a}</span><span>${b}</span></div>`;
-  // KV cache, contesto e flash-attention sono parametri del compose di Ollama:
-  // con Unsloth stanno dentro Studio, quindi qui restano solo le leve di sistema.
+  // KV cache, context and flash-attention are parameters of the Ollama compose
+  // file: with Unsloth they live inside Studio, so only the system knobs remain.
   const uns = s.engine === "unsloth";
   let h = '<div class="rows" style="margin-top:8px">' +
     (uns ? "" : row("KV cache", s.kv_cache || "-") + row(T("x_ctx"), s.context || "-")) +
@@ -517,12 +517,12 @@ async function openSettings() {
   $("#set-x", m).onclick = () => m.style.display = "none";
   m.querySelectorAll("[data-m]").forEach(cb => cb.onchange = async () => {
     await action("/api/config", { module: cb.dataset.m, on: cb.checked }, T("x_updated"));
-    // ⚠️ DUE MECCANISMI, NON UNO. Oltre a `modules` sul server, c'e'
-    // `layout.hidden` nel localStorage, dove finisce ogni scheda chiusa con la
-    // ✕. buildDashboard() controlla anche quello e vince lui. Senza questa
-    // riga, chi aveva chiuso una scheda la trovava gia' spuntata qui, la
-    // toglieva, la rimetteva, e non succedeva niente: un interruttore che
-    // mente. Chi accende un modulo lo vuole vedere.
+    // ⚠️ TWO MECHANISMS, NOT ONE. Besides `modules` on the server there is
+    // `layout.hidden` in localStorage, where every card closed with the ✕ ends
+    // up. buildDashboard() checks that too and it wins. Without this line,
+    // whoever had closed a card found it already ticked here, unticked it,
+    // ticked it again, and nothing happened: a switch that lies. Whoever turns
+    // a module on wants to see it.
     if (cb.checked && layout.hidden.includes(cb.dataset.m)) {
       _toggleArr(layout.hidden, cb.dataset.m, false);
       localStorage.setItem("sflayout", JSON.stringify(layout));
@@ -556,10 +556,9 @@ function resetLayout() { localStorage.removeItem("sflayout"); layout = { order: 
 const RENDER = {
   telemetry(card) {
     card.classList.add("span2");
-    // ⤢ apre la telemetria a schermo intero, in una scheda sua, come fanno
-    // gia' HUD, Hub, Tuner e AI. La pagina usa lo stesso flusso /api/telemetry
-    // e lo stesso telem.js: non e' una seconda telemetria, e' la stessa vista
-    // larga.
+    // ⤢ opens the telemetry full screen, in its own tab, as HUD, Hub, Tuner and
+    // AI already do. The page uses the same /api/telemetry stream and the same
+    // telem.js: it is not a second telemetry, it is the same view, wide.
     card.innerHTML = '<h3>📊 ' + (T("m_telem")) + ' <span class="pill" id="tlive">' + T("live") + '</span>'
       + '<button class="fr-btn" id="tfull" title="' + T("m_telem") + '" style="float:right;background:none;border:0;color:inherit;cursor:pointer">⤢</button>'
       + '</h3><div class="charts"></div>' +
@@ -586,9 +585,9 @@ const RENDER = {
     card.innerHTML = "<h3>🧊 " + (T("m_sys")) + '</h3><div class="rows" id="srows">…</div>';
     const fill = async () => { try { const s = await (await api("/api/status")).json();
       const row = (a, b) => `<div class="r"><span>${esc(a)}</span><span>${esc(b || "–")}</span></div>`;
-      // Una riga per scheda di rete: cavo, Wi-Fi o ZeroTier, con l'indirizzo
-      // oppure «non connessa». Un indirizzo solo, come c'era prima, non dice
-      // da quale delle due sta passando ne' se l'altra e' attaccata.
+      // One row per network card: cable, Wi-Fi or ZeroTier, with the address or
+      // «non connessa». A single address, as before, does not say which of the
+      // two it goes through nor whether the other is plugged in.
       const reti = (s.reti || []).map(r => {
         const segno = r.tipo === "wifi" ? "📶" : (r.tipo === "zerotier" ? "🌐" : "🔌");
         const che = r.tipo === "wifi" ? "Wi-Fi" : (r.tipo === "zerotier" ? "ZeroTier" : (sfC("wired")));
@@ -621,8 +620,8 @@ const RENDER = {
     });
   },
   async giochi(card) {
-    // Giochi: driver, schedulatore, Proton. La scheda mostra lo stato e apre
-    // la pagina vera, come fanno Ventola e Snapshot.
+    // Games: driver, scheduler, Proton. The card shows the state and opens the
+    // real page, as Fan and Snapshot do.
     const it = LANG === "it";
     card.innerHTML = "<h3>🎮 " + sfC("Games") + '</h3><div id="gk">…</div>';
     let d = {};
@@ -638,7 +637,7 @@ const RENDER = {
     $("#opengiochi", card).onclick = () => openFrame("SkillFishOS " + sfC("Games"), "/static/giochi.html");
   },
   async profili(card) {
-    // Profili: un bottone per profilo, come nella finestra.
+    // Profiles: one button per profile, as in the window.
     const it = LANG === "it";
     card.innerHTML = "<h3>🎚️ " + sfC("Profiles") + '</h3><div id="pk">…</div>';
     let d = {};
@@ -650,9 +649,9 @@ const RENDER = {
     $("#openprofili", card).onclick = () => openFrame("SkillFishOS " + sfC("Profiles"), "/static/profili.html");
   },
   async ventola(card) {
-    // ⚠️ La scheda mostra i due numeri che si guardano e apre il modulo vero.
-    // Non rifà il controllo: quello è di skillfish-fand, e due controllori
-    // sullo stesso PWM li abbiamo già avuti una volta.
+    // ⚠️ The card shows the two numbers people look at and opens the real module.
+    // It does not redo the control: that belongs to skillfish-fand, and we have
+    // already had two controllers on the same PWM once.
     const nome = (typeof sfT === "function" ? sfT("v_fanmod") : "Ventola");
     card.innerHTML = "<h3>🌀 " + nome + '</h3><div id="vk">…</div>';
     let d = {};
@@ -670,9 +669,9 @@ const RENDER = {
       () => openFrame("SkillFishOS " + nome, "/static/ventola.html");
   },
   async snapshots(card) {
-    // ⚠️ La scheda NON gestisce gli snapshot: mostra quanti sono, quando e'
-    // stato fatto l'ultimo, e apre la pagina. Due posti che cancellano gli
-    // stessi snapshot sono due posti in cui sbagliare.
+    // ⚠️ The card does NOT manage snapshots: it shows how many there are, when
+    // the last one was made, and opens the page. Two places deleting the same
+    // snapshots are two places to get it wrong.
     const nome = (typeof sfT === "function" ? sfT("s_mod") : "Snapshot");
     card.innerHTML = "<h3>🕒 " + nome + '</h3><div id="snk">…</div>';
     let d = {};
@@ -680,7 +679,8 @@ const RENDER = {
     const s = d.snapshot || [];
     const daparte = d.daparte || [];
     const ultimo = s.length ? s[0] : null;
-    // La data arriva in UTC senza fuso scritto: la Z dice a Date() come leggerla.
+    // The date arrives in UTC with no zone written: the Z tells Date() how to
+    // read it.
     let quando = "—";
     if (ultimo && ultimo.data) {
       const t = new Date(ultimo.data.replace(" ", "T") + "Z");
@@ -701,9 +701,10 @@ const RENDER = {
       () => openFrame("SkillFishOS " + nome, "/static/snapshots.html");
   },
   async hud(card) {
-    // ⚠️ La scheda non configura niente: dice se il pannello e' acceso, di chi
-    // e' e quante voci mostra, e apre il modulo. Il HUD appartiene all'utente
-    // del desktop — non a chi e' collegato da qui — ed e' giusto vederlo.
+    // ⚠️ The card configures nothing: it says whether the panel is on, whose it
+    // is and how many items it shows, and opens the module. The HUD belongs to
+    // the desktop user — not to whoever is connected from here — and it is
+    // right to see that.
     card.innerHTML = '<h3>🪟 HUD</h3><div id="hdk">…</div>';
     let d = {};
     try { d = await (await api("/api/hud")).json(); } catch (e) {}
@@ -813,13 +814,13 @@ const RENDER = {
         '<button class="dbtn" id="aihub"' + (studio ? "" : " disabled") + '>' + T("ai_openhub") + ' ↗</button></div>' +
         '<pre id="aidl" class="stub" style="white-space:pre-wrap;margin-top:4px"></pre>' +
         '<div class="brow" style="margin-top:10px"><button class="dbtn" id="aitunebtn" style="border-color:var(--gold)">⚡ ' + T("x_optai") + '</button>' +
-        // Un solo pulsante che cambia scritta: acceso dice come spegnerlo,
-        // spento dice come accenderlo. Due pulsanti sarebbero uno sempre
-        // inutile.
+        // A single button that changes its label: when on it says how to turn
+        // it off, when off how to turn it on. With two buttons one would always
+        // be useless.
         '<button class="dbtn" id="aimode" style="border-color:var(--gold)">🖥️ ' + T(s.ai_mode ? "x_aimode_off" : "x_aimode_on") + '</button></div>' +
-        // ⚠️ Il livello dice QUANTO si spegne. Misurato su una BC-250 col
-        // modello caricato: con Studio acceso il sistema tiene 567 MB, senza
-        // ne tiene 115. Quei 450 MB sul BC-250 sono contesto in piu'.
+        // ⚠️ The level says HOW MUCH gets switched off. Measured on a BC-250
+        // with the model loaded: with Studio on the system holds 567 MB, without
+        // it 115. Those 450 MB on the BC-250 are extra context.
         '<div class="brow" style="margin-top:6px;align-items:center;gap:8px"><span class="stub">' + T("x_ailevel") + '</span>' +
         '<select id="ailiv" class="dsel" style="flex:1">' +
         ["studio", "motore", "motore-api"].map(v =>
@@ -879,9 +880,10 @@ const RENDER = {
       if ($("#ailcode", card)) $("#ailcode", card).onchange = livelloCambia;
       if ($("#ailrem", card)) $("#ailrem", card).onchange = livelloCambia;
       if ($("#aimode", card)) $("#aimode", card).onclick = async () => {
-        // ⚠️ Accendendola si spegne il desktop di chi e' davanti alla scheda e
-        // si chiude quello che ha aperto, senza salvare. Da remoto non si vede
-        // se c'e' qualcuno: la domanda e' l'unica difesa che abbiamo.
+        // ⚠️ Turning it on shuts down the desktop of whoever is in front of the
+        // board and closes what they have open, without saving. Remotely you
+        // cannot see whether someone is there: the question is the only defence
+        // we have.
         if (!s.ai_mode && !confirm(T("x_aimode_ask"))) return;
         await action("/api/ai/mode", { azione: s.ai_mode ? "off" : "on" },
                      T(s.ai_mode ? "x_aimode_off" : "x_aimode_on"));
@@ -1066,8 +1068,8 @@ function showLogin() {
   $("#lsub").textContent = T("login_sub"); $("#u").placeholder = T("user"); $("#p").placeholder = T("pass"); $("#lbtn").textContent = T("enter");
   $("#u").focus();
 }
-// I suggerimenti dei bottoni: erano scritti in italiano dentro l'HTML e li
-// vedevano tutti cosi'. Adesso l'HTML porta l'inglese e qui si traduce.
+// The button tooltips: they were written in Italian inside the HTML and everyone
+// saw them that way. Now the HTML carries English and they are translated here.
 function applicaTitoli() {
   document.querySelectorAll("[data-i18n-title]").forEach(function (el) {
     var t = T(el.getAttribute("data-i18n-title"));
@@ -1077,9 +1079,9 @@ function applicaTitoli() {
   if (m) SF.menu(m, { desktop: T("th_desktop"), steampunk: T("th_steampunk"), abyss: T("th_abyss"), light: T("th_light") });
 }
 
-// Il riquadro chiuso della tendina mostra la lingua in uso. Senza questo
-// resterebbe "IT · Italiano" scritto nell'HTML per tutti, che e' il genere di
-// difetto che non si vede finche' qualcuno non cambia lingua.
+// The closed box of the drop-down shows the language in use. Without this,
+// "IT · Italiano" written in the HTML would stay for everyone, the kind of flaw
+// you do not see until someone changes language.
 const LANGNAMES = { it: "Italiano", en: "English", de: "Deutsch", es: "Español",
                     fr: "Français", pl: "Polski", pt: "Português (BR)",
                     ru: "Русский", uk: "Українська" };

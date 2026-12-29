@@ -7,23 +7,22 @@
 --per-serie: the stock governor is about to start. Does not mind a heartbeat left
 by a governor that died, tries three times, and leaves the performance level alone.
 
-⚠️ A COSA SERVE. Il nostro governor, quando si ferma, NON rilascia l'SMU: se
-non c'e' il governor di serie a cui ridare il volante (da noi e' mascherato)
-parcheggia il clock a riposo e lo tiene forzato. E' lo stato sicuro, ma
-finche' la coppia resta forzata il firmware RIFIUTA RequestGfxclk: qualunque
-altra cosa piloti la GPU da pp_od_clk_voltage — Oberon, il nostro
-governor-od, il Tuner in modalita' OverDrive — riceve "Set sclk failed!" e
-muore. Per giorni abbiamo dato la colpa alle patch del kernel: la prova sul
-ferro del 09/09/2026 dice che il kernel non c'entra, bastava rilasciare.
+⚠️ WHAT IT IS FOR. Our governor, when it stops, does NOT release the SMU: if
+there is no stock governor to hand the wheel back to (we mask it) it parks the
+clock at idle and keeps it forced. That is the safe state, but as long as the
+pair stays forced the firmware REFUSES RequestGfxclk: anything else driving the
+GPU through pp_od_clk_voltage (Oberon, our governor-od, the Tuner in OverDrive
+mode) gets "Set sclk failed!" and dies. For days we blamed the kernel patches:
+the test on hardware of 09/09/2026 says the kernel has nothing to do with it,
+releasing was enough.
 
-⚠️ DOPO IL RILASCIO LA GPU E' DEL FIRMWARE. L'ordine e' obbligato: prima la
-tensione, poi la frequenza (al contrario si lascia il rail inchiodato a 700 mV
-con il firmware libero di salire, che e' il modo migliore per piantarla). E si
-rimette il livello di prestazione su "auto", o pp_od_clk_voltage resta a meta'
-strada.
+⚠️ AFTER THE RELEASE THE GPU BELONGS TO THE FIRMWARE. The order is mandatory:
+voltage first, then frequency (the other way round leaves the rail nailed at
+700 mV with the firmware free to go up, the best way to hang it). And the
+performance level is set back to "auto", or pp_od_clk_voltage is left halfway.
 
-⚠️ NON e' un comando da usare per "spegnere il governor": per quello basta
-fermare il servizio. Questo serve solo PRIMA di dare la GPU a un altro.
+⚠️ NOT a command to "turn off the governor": stopping the service is enough for
+that. This is only needed BEFORE handing the GPU to someone else.
 """
 import fcntl
 import os
@@ -76,7 +75,7 @@ def prendi_lucchetto(attesa=2.0):
 
 def rilascia(per_serie):
     """Hand the voltage and the clock back to the firmware."""
-    # ⚠️ tensione prima, frequenza dopo: e' lo specchio dell'ordine di salita
+    # ⚠️ voltage first, frequency after: the mirror of the order for going up
     for nome, msg in (("tensione", MSG_UNFORCE_VID), ("frequenza", MSG_UNFORCE_FREQ)):
         errore = smu(msg)
         for _ in range(2 if per_serie else 0):

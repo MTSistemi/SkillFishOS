@@ -17,20 +17,19 @@
 # "Could not resolve symbol \_PR.C000" messages in dmesg are NOT from these tables:
 # they still appear with CST removed, so they come from the board's own firmware.
 #
-#   skillfish-acpi-pstates auto     <- attiva sulla BC-250, TOGLIE altrove
+#   skillfish-acpi-pstates auto     <- enable on the BC-250, disable elsewhere
 #   skillfish-acpi-pstates enable   (default)
 #   skillfish-acpi-pstates disable
 #   skillfish-acpi-pstates status
 #
-# PERCHE' ESISTE "auto"
-# "enable" su una macchina che non e' una BC-250 si limita a non fare nulla. Non
-# basta: la ISO e' un'istantanea della scheda di sviluppo, dove la tabella E'
-# attiva, quindi arriva gia' installata e gia' scritta in /etc/default/grub. Su
-# un PC normale la guardia non entra mai in gioco perche' non c'e' niente da
-# attivare — c'e' da TOGLIERE. Misurato installando la Generic in macchina
-# virtuale: 32 righe di
+# WHY "auto" EXISTS
+# "enable" on a machine that is not a BC-250 simply does nothing. Not enough: the ISO
+# is a snapshot of the development board, where the table IS active, so it arrives
+# already installed and already written in /etc/default/grub. On a normal PC the guard
+# never comes into play because there is nothing to turn on, there is something to
+# REMOVE. Measured by installing the Generic in a virtual machine: 32 lines of
 #   ACPI BIOS Error (bug): Could not resolve symbol [\_PR.P000], AE_NOT_FOUND
-# a ogni avvio, perche' la tabella si aggancia a P000..P00F che li' non esistono.
+# at every boot, because the table hooks onto P000..P00F, which do not exist there.
 set -e
 AMLDIR=/usr/share/skillfish/acpi
 AML="$AMLDIR/SSDT-PST.aml"
@@ -53,8 +52,8 @@ case "$ACTION" in
     if is_bc250; then
       exec "$0" enable
     fi
-    # Non e' una BC-250. Se la tabella non c'e', non c'e' niente da fare e usciamo
-    # in silenzio; se c'e' (arrivata con l'immagine), va tolta.
+    # Not a BC-250. If the table is not there, there is nothing to do and we exit
+    # silently; if it is (it came with the image), it has to be removed.
     if [ -f "$CPIO" ] || grep -q '^GRUB_EARLY_INITRD_LINUX_CUSTOM=' "$GRUBDEF" 2>/dev/null; then
       echo "not a BC-250: removing the ACPI table that came with the image"
       exec "$0" disable

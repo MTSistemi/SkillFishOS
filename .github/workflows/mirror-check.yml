@@ -12,8 +12,8 @@ name: Mirrors — do they agree?
 
 on:
   schedule:
-    - cron: '17 6 * * *'      # ogni giorno, presto, a un minuto non tondo
-  workflow_dispatch:           # e a mano, quando si e' appena pubblicato
+    - cron: '17 6 * * *'      # every day, early, at a non-round minute
+  workflow_dispatch:           # and by hand, right after publishing
 
 permissions:
   contents: read
@@ -27,18 +27,18 @@ jobs:
         id: fetch
         run: |
           set -u
-          # ⚠️ skillfishos.com/apt NON C'E' PIU' dal 13/09/2026: lo spazio
-          # di OVH si era riempito e l'archivio e' stato tolto da li'. Finche'
-          # e' rimasto in questo elenco, il controllo apriva la stessa issue
-          # ogni mattina per una porta murata.
+          # ⚠️ skillfishos.com/apt IS GONE since 13/09/2026: the OVH space
+          # had filled up and the archive was removed from there. While it
+          # stayed on this list, the check opened the same issue every
+          # morning for a bricked-up door.
           SPECCHIO="https://mtsistemi.github.io/SkillFishOS"
-          # Il terzo, in casa. Ultimo nell'elenco che vedono i client, ma
-          # qui conta quanto gli altri: se resta indietro, chi ci finisce
-          # sopra si vede rifiutare l'aggiornamento.
+          # The third one, at home. Last in the list the clients see, but
+          # here it counts as much as the others: if it falls behind, whoever
+          # lands on it gets the update refused.
           TERZO="https://deb.skillfishos.com"
           guasti=""
 
-          leggi() {   # <url> <nome> -> stampa "pacchetto versione" per riga
+          leggi() {   # <url> <name> -> prints "package version", one per line
             local u="$1/dists/aetherium/main/binary-amd64/Packages.gz"
             local code
             code=$(curl -sSL -o "/tmp/$2.gz" -w '%{http_code}' --max-time 60 "$u" || echo 000)
@@ -84,8 +84,8 @@ jobs:
         if: steps.fetch.outputs.differiscono == 'no'
         run: |
           set -u
-          # Un indice puo' essere allineato e puntare a un file che non esiste:
-          # e' successo con gh-pages svuotato da un tar sbagliato.
+          # An index can be in sync and point to a file that does not exist:
+          # it happened with gh-pages emptied by a wrong tar.
           v=$(awk '$1=="skillfish-base"{print $2}' /tmp/v-specchio.txt)
           [ -n "$v" ] || { echo "::error::skillfish-base non e' nell'indice"; exit 1; }
           for m in "https://mtsistemi.github.io/SkillFishOS" "https://deb.skillfishos.com"; do
@@ -104,7 +104,7 @@ jobs:
             const fs = require('fs');
             const corpo = fs.readFileSync('/tmp/rapporto.txt', 'utf8');
             const titolo = 'The two apt mirrors disagree';
-            // non si apre una issue nuova ogni giorno: si aggiorna quella che c'e'
+            // no new issue every day: the open one is updated
             const aperte = await github.rest.issues.listForRepo({
               owner: context.repo.owner, repo: context.repo.repo,
               state: 'open', labels: 'mirror',

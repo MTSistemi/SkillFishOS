@@ -1,14 +1,14 @@
-# Ci sono credenziali nel repository?
+# Are there credentials in the repository?
 #
-# Il 16 agosto 2026 la password di root del container e' finita in
-# scripts/sincronizza-ghpages.py e ci e' rimasta quattro giorni, su un
-# repository pubblico. Nessuno se n'e' accorto: CodeQL cerca difetti nel
-# codice, e il rilevamento automatico di GitHub riconosce i FORMATI noti dei
-# token (ghp_, chiavi AWS) — una password qualunque no.
+# On 16 August 2026 the container's root password ended up in
+# scripts/sincronizza-ghpages.py and stayed there for four days, on a public
+# repository. Nobody noticed: CodeQL looks for defects in the code, and
+# GitHub's secret scanning recognises the known token FORMATS (ghp_, AWS
+# keys) — an ordinary password it does not.
 #
-# Questo gira dopo il push, quindi non impedisce la fuga: la segnala forte.
-# Cio' che la impedisce e' l'hook pre-push, che pero' va installato a mano su
-# ogni copia. I due si coprono a vicenda.
+# This runs after the push, so it does not prevent the leak: it reports it
+# loudly. What prevents it is the pre-push hook, which has to be installed by
+# hand on every clone. The two cover each other.
 name: Credentials — is anything exposed?
 
 on:

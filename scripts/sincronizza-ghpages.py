@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Porta l'archivio apt del container sul ramo gh-pages di GitHub.
+"""Brings the container's apt archive to the GitHub gh-pages branch.
 
-PERCHE' SERVE
-skillfish-rilascio riempie l.archivio sul container e il mirror di casa, ma NON
-GitHub Pages, e
-la sorgente apt dentro le ISO punta proprio a mtsistemi.github.io. Senza questo
-passaggio si costruirebbero immagini che scaricano ancora i pacchetti vecchi:
-verificato oggi, skillfishos.com era a 26.08.24 e Pages fermo a 26.08.23.
+WHY IT IS NEEDED
+skillfish-rilascio fills the archive on the container and the home mirror, but
+NOT GitHub Pages, and
+the apt source inside the ISOs points precisely to mtsistemi.github.io. Without
+this step we would build images that still download the old packages: verified
+today, skillfishos.com was at 26.08.24 and Pages stuck at 26.08.23.
 
-⚠️ NIENTE TAR. La nota in memoria dice che pubblicare i .deb passando dal tar
-di Git Bash rompe i percorsi e ha gia' svuotato gh-pages una volta. Qui i file
-si copiano uno per uno con SFTP e si committano con git: l'archivio e' di 36
-file per 25 MB, non vale la pena rischiare per risparmiare qualche secondo.
+⚠️ NO TAR. The note in memory says that publishing the .deb files through Git
+Bash's tar breaks the paths and has already emptied gh-pages once. Here the
+files are copied one by one over SFTP and committed with git: the archive is 36
+files for 25 MB, not worth the risk to save a few seconds.
 """
 import hashlib
 import io
@@ -26,15 +26,14 @@ import sys
 import paramiko
 
 
-# --- le credenziali del container, da FUORI il repository -------------------
-# ⚠️ Qui c'era la password scritta in chiaro, ed e' finita su un repository
-# PUBBLICO (16/08/2026, commit 1655aa3). Adesso si legge da
-# ~/.skillfishos/deploy.env, che e' lo stesso posto delle credenziali OVH e non
-# e' mai stato dentro al repository.
+# --- the container credentials, from OUTSIDE the repository -------------------
+# ⚠️ The password used to be written here in clear text, and it ended up in a
+# PUBLIC repository (16/08/2026, commit 1655aa3). Now it is read from
+# ~/.skillfishos/deploy.env, which is the same place as the OVH credentials and
+# has never been inside the repository.
 #
-# Non si mette un valore predefinito: un ripiego silenzioso qui vorrebbe dire
-# rimettere una password nel codice fra sei mesi, quando qualcuno lo trovera'
-# comodo.
+# No default value: a silent fallback here would mean putting a password back in
+# the code in six months, when someone finds it convenient.
 def _credenziali():
     percorso = os.path.join(os.path.expanduser("~"), ".skillfishos", "deploy.env")
     valori = {}
@@ -64,11 +63,11 @@ APT_HOST, APT_USER, APT_PASS = _credenziali()
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 
-# ⚠️ SI LAVORA FUORI DA DROPBOX. Questo script sta dentro una cartella
-# sincronizzata, e Dropbox tiene aperti i file mentre li indicizza: la
-# cancellazione dell'albero fallisce, `ignore_errors=True` la fa fallire in
-# SILENZIO, e la copia successiva muore con "il file esiste gia'". E' lo stesso
-# motivo per cui il sito si costruisce in C:\sfweb e non nel repository.
+# ⚠️ WORK OUTSIDE DROPBOX. This script sits in a synced folder, and Dropbox
+# keeps files open while indexing them: deleting the tree fails,
+# `ignore_errors=True` makes it fail SILENTLY, and the following copy dies with
+# "il file esiste gia'". It is the same reason the site is built in C:\sfweb and
+# not in the repository.
 LAVORO = os.path.join(tempfile.gettempdir(), "skillfishos-ghpages")
 SCARICO = os.path.join(LAVORO, "apt-nuovo")
 CLONE = os.path.join(LAVORO, "gh-pages")
@@ -76,12 +75,12 @@ REPO = "https://github.com/MTSistemi/SkillFishOS.git"
 
 
 def butta(percorso):
-    """Cancella un albero anche quando Windows fa i capricci.
+    """Deletes a tree even when Windows acts up.
 
-    git lascia gli oggetti in sola lettura e Windows si rifiuta di cancellarli;
-    `shutil.rmtree(ignore_errors=True)` non protesta e lascia mezzo albero al
-    suo posto. Qui si toglie la sola lettura e si riprova, e se proprio non si
-    riesce lo si dice invece di andare avanti su una cartella sporca.
+    git leaves objects read-only and Windows refuses to delete them;
+    `shutil.rmtree(ignore_errors=True)` does not complain and leaves half a tree
+    in place. Here the read-only flag is removed and we retry, and if it really
+    cannot be done we say so instead of carrying on over a dirty folder.
     """
     def riprova(funzione, p, _):
         os.chmod(p, stat.S_IWRITE)
@@ -92,25 +91,25 @@ def butta(percorso):
     if os.path.exists(percorso):
         sys.exit("   non riesco a cancellare %s: chiudi i programmi che lo tengono aperto" % percorso)
 
-# ⚠️ La versione si passa da fuori. Prima era scritta dentro, in due punti: il
-# controllo di sicurezza e il messaggio di commit. Al rilascio dopo il controllo
-# fermava tutto per la versione sbagliata, e il messaggio avrebbe raccontato la
-# storia del rilascio precedente.
+# ⚠️ The version is passed in from outside. It used to be written inside, in two
+# places: the safety check and the commit message. At the next release the check
+# stopped everything over the wrong version, and the message would have told the
+# story of the previous release.
 #     python sincronizza-ghpages.py 26.08.26
 if len(sys.argv) < 2:
     sys.exit("uso: sincronizza-ghpages.py <versione>   (esempio: 26.08.26)")
 VERSIONE = sys.argv[1]
-# ⚠️ Due forme, ed e' giusto cosi': le nostre applicazioni si numerano
-# 26.08.51, il meta-pacchetto del kernel usa la forma Debian 7.2.0-1. Prima
-# passava solo la prima, e per pubblicare il kernel bisognava scavalcare questo
-# controllo — cioe' togliere la rete di sicurezza nel rilascio piu' delicato.
+# ⚠️ Two forms, and rightly so: our applications are numbered 26.08.51, the
+# kernel meta-package uses the Debian form 7.2.0-1. Only the first used to pass,
+# and to publish the kernel one had to bypass this check - that is, remove the
+# safety net on the most delicate release.
 if not re.match(r"^\d+\.\d+\.\d+(-\d+)?$", VERSIONE):
     sys.exit("versione non riconosciuta: %r (attesa tipo 26.08.26 oppure 7.2.0-1)" % VERSIONE)
 print("   allineo GitHub Pages alla %s" % VERSIONE)
 
 
 def scarica_ricorsivo(sftp, remoto, locale):
-    """Copia una cartella remota intera, contando i file."""
+    """Copy a whole remote folder, counting the files."""
     n = 0
     os.makedirs(locale, exist_ok=True)
     for voce in sftp.listdir_attr(remoto):
@@ -176,9 +175,9 @@ def not_matching(root):
 
 butta(SCARICO)
 c = paramiko.SSHClient()
-# Qui dentro viaggia la password del container. Accettare qualunque chiave
-# dell'host significa consegnarla al primo che si mette in mezzo sulla rete:
-# si controlla che sia quella conosciuta, e se non lo e' ci si ferma.
+# The container password travels in here. Accepting any host key means handing
+# it to the first one who gets in the middle on the network: we check it is the
+# known one, and if not we stop.
 c.load_system_host_keys()
 c.set_missing_host_key_policy(paramiko.RejectPolicy())
 try:
@@ -192,9 +191,9 @@ tot = 0
 for cartella in ("dists", "pool"):
     tot += scarica_ricorsivo(sf, "/srv/apt/" + cartella,
                              os.path.join(SCARICO, cartella))
-# ⚠️ mirrors.list.gpg compreso: e' l'elenco firmato dei mirror, e un client
-# che ripiega su questo mirror deve trovarlo QUI, se no non scopre mai i
-# mirror nuovi proprio quando gli servirebbe.
+# ⚠️ mirrors.list.gpg included: it is the signed list of mirrors, and a client
+# falling back to this mirror must find it HERE, otherwise it never discovers
+# the new mirrors just when it would need them.
 for chiave in ("skillfishos-archive-keyring.asc", "skillfishos-archive-keyring.gpg",
                "mirrors.list.gpg"):
     try:
@@ -209,15 +208,15 @@ bad = not_matching(SCARICO)
 if bad:
     sys.exit("   FERMO: %d file non combaciano con gli indici: %s" % (len(bad), ", ".join(bad[:5])))
 
-# --- 2. il ramo gh-pages ----------------------------------------------------
+# --- 2. the gh-pages branch -------------------------------------------------
 butta(CLONE)
 def _token():
-    """Il token, da dove c'e'.
+    """The token, from wherever it is.
 
-    ⚠️ Prima lo chiedeva solo a `gh`, che sta sul portatile: su una macchina
-    che pubblica da sola lo script moriva con "niente token". L'ordine e'
-    quello della fiducia: l'ambiente per un giro solo, il file 600 accanto alle
-    altre credenziali, e gh per ultimo.
+    ⚠️ It used to ask only `gh`, which is on the laptop: on a machine that
+    publishes by itself the script died with "niente token". The order is that
+    of trust: the environment for a single run, the 600 file next to the other
+    credentials, and gh last.
     """
     t = os.environ.get("GITHUB_TOKEN", "").strip()
     if t:
@@ -229,8 +228,8 @@ def _token():
                 if riga.startswith("GITHUB_TOKEN="):
                     return riga.split("=", 1)[1].strip()
     except OSError:
-        # il file del token non c'e' su tutte le macchine: si prova la strada
-        # dopo, e se non ce n'e' nessuna lo dice chi chiama.
+        # the token file is not on every machine: try the next way, and if there
+        # is none the caller says so.
         pass
     try:
         return subprocess.run(["gh", "auth", "token"], capture_output=True, text=True).stdout.strip()
@@ -279,17 +278,17 @@ if r.returncode != 0:
     sys.exit("   clone fallito: " + re.sub(r"//[^/@\s]+@", "//***@", r.stderr or "")[:300])
 print("   ramo gh-pages clonato")
 
-# --- 3. sostituzione ---------------------------------------------------------
-# Si sostituiscono SOLO dists e pool: index.html, .nojekyll e .gitattributes
-# sono del sito, non dell'archivio, e vanno lasciati stare. (.nojekyll in
-# particolare: senza, GitHub Pages ignora le cartelle che iniziano per underscore
-# e l'archivio smetterebbe di funzionare.)
+# --- 3. replacement -----------------------------------------------------------
+# ONLY dists and pool are replaced: index.html, .nojekyll and .gitattributes
+# belong to the site, not the archive, and must be left alone. (.nojekyll in
+# particular: without it GitHub Pages ignores folders starting with an
+# underscore and the archive would stop working.)
 for cartella in ("dists", "pool"):
     butta(os.path.join(CLONE, cartella))
     shutil.copytree(os.path.join(SCARICO, cartella), os.path.join(CLONE, cartella))
-# ⚠️ mirrors.list.gpg compreso: e' l'elenco firmato dei mirror, e un client
-# che ripiega su questo mirror deve trovarlo QUI, se no non scopre mai i
-# mirror nuovi proprio quando gli servirebbe.
+# ⚠️ mirrors.list.gpg included: it is the signed list of mirrors, and a client
+# falling back to this mirror must find it HERE, otherwise it never discovers
+# the new mirrors just when it would need them.
 for chiave in ("skillfishos-archive-keyring.asc", "skillfishos-archive-keyring.gpg",
                "mirrors.list.gpg"):
     s = os.path.join(SCARICO, chiave)
@@ -300,14 +299,14 @@ rimasti = [n for n in (".nojekyll", "index.html", ".gitattributes")
            if os.path.exists(os.path.join(CLONE, n))]
 print("   file del sito lasciati intatti: %s" % ", ".join(rimasti))
 
-# --- 4. controllo PRIMA di pubblicare ---------------------------------------
+# --- 4. check BEFORE publishing ---------------------------------------------
 pacchetti = []
 for radice, _, files in os.walk(os.path.join(CLONE, "pool")):
     pacchetti += [f for f in files if f.endswith(".deb")]
-# ⚠️ NON si cerca la versione in skillfish-base: da quando si pubblica solo
-# cio' che cambia davvero, un rilascio puo' non toccarlo affatto (la 26.08.45
-# ha cambiato il solo skillfish-hub). Si controlla invece che la versione ci
-# sia in QUALCUNO dei nostri pacchetti e che l'albero non sia monco.
+# ⚠️ We do NOT look for the version in skillfish-base: since only what really
+# changes is published, a release may not touch it at all (26.08.45 changed only
+# skillfish-hub). Instead we check that the version is in SOME of our packages
+# and that the tree is not truncated.
 base = [p for p in pacchetti if p.startswith("skillfish-base_")]
 con_versione = [p for p in pacchetti if ("_%s_" % VERSIONE) in p]
 print("   pacchetti nell'albero: %d, alla %s: %s"

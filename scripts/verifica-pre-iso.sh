@@ -1,12 +1,12 @@
 #!/bin/bash
-# Controllo completo prima di generare le ISO.
+# Full check before generating the ISOs.
 #
-# Verifica gli ARTEFATTI VERI sulla board (file installati, contenuto dei .deb,
-# testo reso dalle app), non quello che il repo dice che dovrebbe esserci.
-# Oggi tre controlli su quattro erano verdi su roba rotta, sempre perche'
-# guardavano la cosa sbagliata: flatpak come root invece che come utente, le
-# icone con il tema sbagliato, il servizio conky lanciato a mano invece che dal
-# login. Qui si guarda il risultato.
+# Checks the REAL ARTEFACTS on the board (installed files, .deb contents, text
+# rendered by the apps), not what the repo says should be there.
+# Today three checks out of four were green on broken stuff, always because they
+# were looking at the wrong thing: flatpak as root instead of as the user, icons
+# with the wrong theme, the conky service launched by hand instead of from the
+# login. Here we look at the result.
 PASS=0; FAIL=0; WARN=0
 ok()   { printf '  \033[32mOK\033[0m   %s\n' "$1"; PASS=$((PASS+1)); }
 ko()   { printf '  \033[31mNO\033[0m   %s\n' "$1"; FAIL=$((FAIL+1)); }
@@ -14,8 +14,8 @@ warn() { printf '  \033[33m??\033[0m   %s\n' "$1"; WARN=$((WARN+1)); }
 sec()  { printf '\n\033[1m== %s\033[0m\n' "$1"; }
 
 U=skillfish; UID_N=$(id -u $U 2>/dev/null || echo 1000)
-# QT_QPA_PLATFORM=offscreen: senza, Qt prova xcb, non trova il display e
-# ABORTISCE — il test moriva invece di dare un risultato.
+# QT_QPA_PLATFORM=offscreen: without it Qt tries xcb, finds no display and
+# ABORTS - the test died instead of giving a result.
 AS="sudo -u $U env XDG_RUNTIME_DIR=/run/user/$UID_N QT_QPA_PLATFORM=offscreen"
 
 sec "1. Le app compilano e sono tradotte"
@@ -134,12 +134,12 @@ for d in emudeck emulators; do
 done
 
 sec "7. Pacchetti .deb"
-# ATTENZIONE: questa sezione guardava in /tmp/debs/out e /tmp/newdebs/out, che
-# sono le cartelle dei VECCHI script di build. Dopo un riavvio /tmp e' vuoto:
-# il ciclo non trovava nessun file, saltava tutto e il riepilogo diceva
-# comunque "nessun errore". Undici controlli spariti in silenzio.
-# Adesso le cartelle si cercano, e se non c'e' NESSUN pacchetto e' un errore,
-# non un motivo per stare zitti.
+# CAUTION: this section looked in /tmp/debs/out and /tmp/newdebs/out, which are
+# the folders of the OLD build scripts. After a reboot /tmp is empty: the loop
+# found no files, skipped everything and the summary still said "nessun errore".
+# Eleven checks gone silently.
+# Now the folders are searched for, and if there is NO package at all it is an
+# error, not a reason to keep quiet.
 DEBDIR=""
 for d in /root/debs-new/out /tmp/sfx-debs/out /tmp/debs/out /tmp/newdebs/out; do
     [ -d "$d" ] && ls "$d"/*.deb >/dev/null 2>&1 && { DEBDIR="$d"; break; }
@@ -152,8 +152,9 @@ else
         n=$(basename "$d")
         dpkg-deb -I "$d" >/dev/null 2>&1 && ok "$n leggibile ($(du -h "$d" | cut -f1))" || ko "$n corrotto"
     done
-    # l'elenco va su file: con `dpkg-deb -c | grep -q` grep chiude la pipe al
-    # primo riscontro e dpkg-deb muore di SIGPIPE, dando falsi negativi
+    # the listing goes to a file: with `dpkg-deb -c | grep -q` grep closes the
+    # pipe at the first match and dpkg-deb dies of SIGPIPE, giving false
+    # negatives
     T=$(ls "$DEBDIR"/skillfish-tuner_*.deb 2>/dev/null | head -1)
     if [ -n "$T" ]; then
         dpkg-deb -c "$T" > /tmp/vpi.$$ 2>/dev/null
@@ -172,14 +173,14 @@ else
         N=$(grep -c 'skillfish-hub\.\(png\|svg\)' /tmp/vpi.$$)
         [ "$N" -ge 4 ] && ok "icone dell'Hub nel pacchetto ($N file)" || ko "solo $N icone dell'Hub nel pacchetto"
         rm -f /tmp/vpi.$$
-        # la correzione che faceva fallire ogni installazione flatpak
+        # the fix that made every flatpak installation fail
         dpkg-deb --fsys-tarfile "$H" | tar -xO ./usr/local/bin/skillfish-hub 2>/dev/null \
             | grep -qF '"--system", "flathub"' \
             && ok "Hub: le installazioni flatpak indicano l'ambito" \
             || ko "Hub: manca --system, nessuna installazione flatpak funzionerebbe"
     else ko "skillfish-hub non costruito"; fi
 
-    # changelog e copyright, obbligatori per la Debian Policy
+    # changelog and copyright, mandatory under Debian Policy
     senza=0
     for d in "$DEBDIR"/*.deb; do
         p=$(dpkg-deb -f "$d" Package)
@@ -199,17 +200,17 @@ for f in /etc/os-release /etc/lsb-release /etc/issue; do
 done
 
 sec "9. Calamares"
-# Il branding attivo si LEGGE da settings.conf invece di darlo per scontato:
-# cercavo in skillfishos/, ma quello in uso e' eggs/ e la cartella skillfish/
-# contiene una vecchia versione italiana che non viene mai mostrata.
+# The active branding is READ from settings.conf instead of assumed: I was
+# looking in skillfishos/, but the one in use is eggs/ and the skillfish/ folder
+# holds an old Italian version that is never shown.
 BR=$(grep -m1 "^branding:" /etc/calamares/settings.conf | cut -d: -f2 | tr -d " ")
 ok "branding attivo: $BR"
 
-# LA SORGENTE, non solo il risultato.
-# eggs RIGENERA /etc/calamares/branding/*/show.qml a ogni produce, prendendola
-# dai propri addon. Controllare solo il file generato non dice niente su cosa
-# finira' nella ISO: e' l'errore che ci e' costato due immagini rifatte, con
-# l'installazione in polacco e le diapositive in italiano.
+# THE SOURCE, not just the result.
+# eggs REGENERATES /etc/calamares/branding/*/show.qml at every produce, taking
+# it from its own addons. Checking only the generated file says nothing about
+# what will end up in the ISO: it is the mistake that cost us two rebuilt
+# images, with a Polish install and the slides in Italian.
 n_sorg=0
 for f in /usr/lib/penguins-eggs/addons/*/theme/calamares/branding/show.qml; do
     [ -f "$f" ] || continue
@@ -231,8 +232,8 @@ if [ -f "$S" ]; then
 else warn "show.qml non trovato in $S"; fi
 
 printf '\n\033[1m== 10. Roba della scheda che non deve finire nell'"'"'immagine ==\033[0m\n'
-# L'immagine si costruisce dal sistema vivo: tutto quello che sta sulla scheda ci
-# finisce dentro. Qui elenchiamo cio' che va tolto PRIMA della produce.
+# The image is built from the live system: everything on the board ends up in it.
+# Here we list what has to be removed BEFORE produce.
 n=$(find /usr/local/bin /usr/share/skillfish /etc/calamares /etc/skillfish \
       \( -name '*.bak' -o -name '*.bak.*' -o -name '*.bak-*' -o -name '*.skfbak' -o -name '*~' -o -name '*.pre-respin' -o -name '*.dpkg-old' -o -name '*.dpkg-new' \) \
       2>/dev/null | wc -l)
@@ -245,8 +246,8 @@ else
       2>/dev/null | head -12 | sed 's/^/       /'
 fi
 
-# La presentazione deve rileggere la lingua quando parte, non alla creazione del
-# componente: era la ragione per cui usciva sempre in inglese.
+# The slideshow must re-read the language when it starts, not when the component
+# is created: that was why it always came out in English.
 for f in /usr/lib/penguins-eggs/addons/*/theme/calamares/branding/show.qml; do
     [ -f "$f" ] || continue
     grep -q 'presentation.lang = ' "$f" \

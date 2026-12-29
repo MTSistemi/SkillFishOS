@@ -1,18 +1,18 @@
 [Unit]
 Description=SkillFishOS: aggiorna l'elenco dei mirror apt
 Documentation=https://skillfishos.com
-# Senza rete non c'e' niente da chiedere a nessuno.
+# Without a network there is nobody to ask.
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/skillfish-aggiorna-mirror
-# Se fallisce non e' un guasto: si tiene l'elenco di prima e si riprova la
-# settimana dopo. Un servizio che va in stato «failed» per questo riempirebbe
-# il pannello di allarmi rossi per niente.
+# A failure is not a fault: we keep the previous list and try again the week after.
+# A service going to the «failed» state for this would fill the panel with red
+# alarms for nothing.
 SuccessExitStatus=0 1
-# Tocca un file solo, e nient'altro deve poter toccare.
+# It touches a single file, and nothing else must be writable.
 ProtectSystem=strict
 ReadWritePaths=/etc/apt/mirrors
 ProtectHome=yes

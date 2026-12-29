@@ -129,8 +129,8 @@ def perche_no():
         if stato and stato != "ready":
             return "The last reading was cut off badly: a restart is needed."
     except (OSError, ValueError):
-        # Niente file di guardia, o illeggibile: e' il caso normale prima della
-        # prima lettura dopo un avvio. Non e' una ragione per rifiutare.
+        # No guard file, or unreadable: the normal case before the first read
+        # after a boot. Not a reason to refuse.
         pass
     # ⚠️ THE PAYLOAD IS PINNED TO ONE BIOS. patcher.py refuses anything that is
     # not P3.0/P3.00, and the SMU offsets it writes are only right for that build.
@@ -149,9 +149,9 @@ def perche_no():
             motivo = (p.stderr or p.stdout or "").strip().splitlines()
             return motivo[-1][:200] if motivo else "The program that reads the memory refuses this machine."
     except Exception:
-        # Il preflight del collettore e' un di piu': dice in anticipo cio' che
-        # l'avvio direbbe comunque. Se non si lascia eseguire, si prova lo
-        # stesso invece di bloccare il pulsante per un controllo mancato.
+        # The collector preflight is an extra: it says in advance what the start
+        # would say anyway. If it cannot be run, try all the same instead of
+        # blocking the button over a failed check.
         pass
     return None
 

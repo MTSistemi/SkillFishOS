@@ -1,27 +1,26 @@
 #!/bin/bash
-# Rende lo sfondo SkillFishOS quello predefinito, davvero.
+# Makes the SkillFishOS wallpaper the default one, for real.
 #
-# IL PROBLEMA
-# Il look-and-feel org.skillfish.steampunk dichiarava:
+# THE PROBLEM
+# The look-and-feel org.skillfish.steampunk declared:
 #     [Wallpaper]
 #     Image=/usr/share/skillfish/skillfish-wallpaper.png
-# cioe' un PNG grezzo. Plasma in quella chiave si aspetta un **pacchetto**
-# wallpaper (una cartella con metadata.json e contents/images/), non un file:
-# non riuscendo a risolverlo ricade sullo sfondo predefinito di Plasma.
+# that is, a raw PNG. In that key Plasma expects a wallpaper **package** (a
+# folder with metadata.json and contents/images/), not a file: unable to resolve
+# it, it falls back to the default Plasma wallpaper.
 #
-# Risultato: chi installa non vede lo sfondo di SkillFishOS ne' nella live ne'
-# nel sistema installato. Sulla macchina di sviluppo sembrava funzionare solo
-# perche' era stato impostato a mano.
+# Result: whoever installs does not see the SkillFishOS wallpaper, neither in
+# the live nor in the installed system. It seemed to work on the development
+# machine only because it had been set by hand.
 #
-# In piu' l'immagine non apparteneva a NESSUN pacchetto: stava sul disco della
-# scheda e finiva nella ISO solo perche' l'immagine si costruisce dal sistema
-# vivo. Chi installava skillfish-theme da apt su un'altra macchina non se la
-# portava dietro.
+# Besides, the image belonged to NO package: it sat on the board's disk and got
+# into the ISO only because the image is built from the live system. Installing
+# skillfish-theme from apt on another machine did not bring it along.
 #
-# LA CORREZIONE
-# Creare un vero pacchetto wallpaper in /usr/share/wallpapers/SkillFishOS e
-# puntarci il look-and-feel. Cosi' lo sfondo compare anche nel selettore di
-# Plasma, che prima non lo mostrava.
+# THE FIX
+# Create a real wallpaper package in /usr/share/wallpapers/SkillFishOS and point
+# the look-and-feel at it. This way the wallpaper also shows up in the Plasma
+# chooser, which did not list it before.
 set -u
 
 SRC=/usr/share/skillfish/skillfish-wallpaper.png
@@ -33,7 +32,7 @@ LNF=/usr/share/plasma/look-and-feel/org.skillfish.steampunk/contents/defaults
 echo "=== creo il pacchetto wallpaper ==="
 mkdir -p "$PKG/contents/images" "$PKG/contents/screenshots"
 
-# Plasma sceglie l'immagine dal nome <larghezza>x<altezza>.png
+# Plasma picks the image from its name <width>x<height>.png
 read -r W H <<EOF
 $(python3 - "$SRC" <<'PY' 2>/dev/null || echo "3840 2160"
 import struct, sys

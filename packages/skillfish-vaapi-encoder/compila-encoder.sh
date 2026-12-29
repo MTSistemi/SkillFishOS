@@ -11,14 +11,14 @@
 # on the first frame and, once it stops crashing, produces a picture no decoder
 # reproduces.
 #
-# ⚠️ IL PREFISSO NON E' UN DETTAGLIO. Gli shader vengono cercati a un percorso
-# compilato dentro la libreria, che CMake ricava da CMAKE_INSTALL_PREFIX. Con
-# il valore di serie finirebbero in /usr/local/share, e un pacchetto Debian li'
-# non ci scrive: si compila con prefisso /usr e gli shader vanno in
-# /usr/share/bc250/shaders, dove la libreria li trova da sola.
+# ⚠️ THE PREFIX IS NOT A DETAIL. The shaders are looked up at a path compiled
+# into the library, which CMake derives from CMAKE_INSTALL_PREFIX. With the
+# default they would end up in /usr/local/share, where a Debian package does not
+# write: we build with prefix /usr and the shaders go to
+# /usr/share/bc250/shaders, where the library finds them on its own.
 #
-# ⚠️ I test non si compilano di proposito: su alcune versioni mancano degli
-# include e fanno fallire tutta la build, mentre la libreria sta benissimo.
+# ⚠️ Tests are deliberately not built: on some versions they miss some includes
+# and make the whole build fail, while the library is perfectly fine.
 set -eu
 RAMO="${1:-fix/hevc-rate-control}"
 ORIGINE=https://github.com/MTSistemi/bc250-encoding-decoding-fix.git

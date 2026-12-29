@@ -1,13 +1,13 @@
 [Unit]
-# Nella live il blocco schermo chiude fuori l'utente: la password non esiste.
+# In the live, the screen lock shuts the user out: there is no password.
 #
-# Deve girare PRIMA di SDDM, perche' Plasma legge kscreenlockerrc all'avvio
-# della sessione: scriverlo dopo non avrebbe effetto fino al riavvio, che in
-# una live nessuno fa.
+# It must run BEFORE SDDM, because Plasma reads kscreenlockerrc when the session
+# starts: writing it later would have no effect until a reboot, which nobody
+# does in a live.
 Description=SkillFishOS - niente blocco schermo nella sessione live
 Documentation=man:kscreenlocker(1)
-# ⚠️ Questa condizione e' cio' che tiene la correzione FUORI dal sistema
-# installato: /run/live/medium lo crea live-boot e su un disco non c'e'.
+# ⚠️ This condition is what keeps the fix OUT of the installed system:
+# /run/live/medium is created by live-boot and does not exist on a disk.
 ConditionPathExists=/run/live/medium
 Before=sddm.service display-manager.service
 After=local-fs.target

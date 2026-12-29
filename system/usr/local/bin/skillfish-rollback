@@ -1,29 +1,29 @@
 #!/bin/bash
-# SkillFishOS — riporta il sistema a uno snapshot, per davvero.
+# SkillFishOS — rolls the system back to a snapshot, for real.
 #
-# IL PROBLEMA CHE RISOLVE
-# Dal menu di avvio si entra in uno snapshot, ma in SOLA LETTURA: e' un
-# ambiente di soccorso, ci si guarda dentro e si recuperano file, non ci si
-# lavora. E `snapper rollback` qui non serve a niente, perche' cambia il
-# sottovolume predefinito mentre la riga del kernel in grub.cfg dice
-# rootflags=subvol=@ e vince lei: il kernel monterebbe comunque @.
+# THE PROBLEM IT SOLVES
+# From the boot menu you can enter a snapshot, but READ-ONLY: it is a rescue
+# environment, you look inside and recover files, you do not work in it. And
+# `snapper rollback` is no use here, because it changes the default subvolume
+# while the kernel line in grub.cfg says rootflags=subvol=@ and wins: the kernel
+# would mount @ anyway.
 #
-# La strada che funziona e' un'altra: si sposta @ da parte e si crea un @ nuovo
-# e SCRIVIBILE a partire dallo snapshot scelto. Al riavvio GRUB monta subvol=@
-# come ha sempre fatto, e si riparte da li'. Niente da toccare in grub.cfg.
+# The way that works is different: @ is moved aside and a new, WRITABLE @ is
+# created from the chosen snapshot. At reboot GRUB mounts subvol=@ as it always
+# has, and you start again from there. Nothing to touch in grub.cfg.
 #
-# LE DUE TRAPPOLE, gestite qui sotto
-# 1. /.snapshots e' un sottovolume ANNIDATO dentro @, e btrfs non copia i
-#    sottovolumi annidati quando fa uno snapshot: il nuovo @ si ritroverebbe un
-#    .snapshots vuoto e tutta la cronologia resterebbe prigioniera del vecchio
-#    @. Qui il sottovolume viene spostato nel nuovo @.
-# 2. @home e' separato e NON viene toccato: si torna indietro col sistema e si
-#    tengono i propri file. E' il comportamento giusto, ma va detto a chi lo usa,
-#    perche' chi si aspetta di recuperare un documento cancellato resta deluso.
+# THE TWO TRAPS, handled below
+# 1. /.snapshots is a subvolume NESTED inside @, and btrfs does not copy nested
+#    subvolumes when it takes a snapshot: the new @ would end up with an empty
+#    .snapshots and the whole history would stay locked in the old @. Here the
+#    subvolume is moved into the new @.
+# 2. @home is separate and is NOT touched: the system goes back and you keep your
+#    files. It is the right behavior, but users must be told, because whoever
+#    expects to recover a deleted document is disappointed.
 #
-# Funziona sia dal sistema normale sia da dentro uno snapshot avviato in sola
-# lettura: si lavora sempre sul livello superiore del filesystem, montato a
-# parte, quindi la radice in sola lettura non da' fastidio.
+# It works both from the normal system and from inside a snapshot booted
+# read-only: the work is always done on the top level of the filesystem, mounted
+# separately, so a read-only root is no problem.
 set -u
 
 PROG=$(basename "$0")
@@ -79,18 +79,18 @@ touched: the system goes back, your files stay as they are now.
 END
 }
 
-# L'aiuto non deve montare niente: la prima versione lo chiedeva dopo il mount e
-# falliva prima di stampare una riga.
+# Help must not mount anything: the first version asked for it after the mount and
+# failed before printing a line.
 case "${1:-}" in
     ""|-h|--help|--aiuto) uso; exit 0 ;;
 esac
 
 [ "$(id -u)" = 0 ] || errore "$(L "serve essere root (usa sudo)" "this needs root (use sudo)")"
 
-# --- su quale sistema si lavora ------------------------------------------
-# Di norma su quello che sta girando. Dalla live invece il sistema da riparare
-# sta su un altro disco, ed e' proprio il caso in cui questo programma serve di
-# piu': quello rotto non si avvia, quindi non puo' ripararsi da solo.
+# --- which system we work on ----------------------------------------------
+# Normally the one that is running. From the live session the system to repair is
+# on another disk, and that is exactly when this program is needed most: the
+# broken one does not boot, so it cannot repair itself.
 BERSAGLIO=""
 if [ "${1:-}" = "--disco" ] || [ "${1:-}" = "--disk" ]; then
     BERSAGLIO="${2:-}"
@@ -98,8 +98,8 @@ if [ "${1:-}" = "--disco" ] || [ "${1:-}" = "--disk" ]; then
     shift 2
 fi
 
-# Elenca i sistemi installati che si vedono da qui. Non monta niente in
-# scrittura e non tocca niente: e' solo per sapere cosa scrivere dopo --disco.
+# Lists the installed systems visible from here. Mounts nothing for writing and
+# touches nothing: it is only to know what to write after --disco.
 if [ "${1:-}" = "--dischi" ] || [ "${1:-}" = "--disks" ]; then
     VIVO=$(findmnt -no SOURCE / 2>/dev/null | sed 's/\[.*//')
     trovati=0
@@ -129,8 +129,8 @@ if [ -n "$BERSAGLIO" ]; then
     [ "$(blkid -o value -s TYPE "$BERSAGLIO" 2>/dev/null)" = "btrfs" ] \
         || errore "$(L "«$BERSAGLIO» non e' formattata btrfs" "«$BERSAGLIO» is not a btrfs partition")"
     VIVO=$(findmnt -no SOURCE / 2>/dev/null | sed 's/\[.*//')
-    # ⚠️ Lavorare sul disco da cui si e' avviati vorrebbe dire spostare da parte
-    # il sottovolume che si sta usando in quel momento.
+    # ⚠️ Working on the disk we booted from would mean moving aside the subvolume
+    # that is in use at that moment.
     [ "$BERSAGLIO" != "$VIVO" ] \
         || errore "$(L "«$BERSAGLIO» e' il disco da cui sta girando questo sistema: usa il comando senza --disco" "«$BERSAGLIO» is the disk this system is running from: use the command without --disk")"
     DISPOSITIVO="$BERSAGLIO"
@@ -141,21 +141,21 @@ else
         || errore "$(L "la radice non e' su btrfs: qui non c'e' niente da ripristinare. Dalla chiavetta live usa --dischi" "the system is not on btrfs: there is nothing to restore here. From the live USB stick use --disks")"
 fi
 
-# Il nome del sottovolume di sistema NON e' sempre "@": Calamares crea @, ma la
-# scheda di sviluppo ha @rootfs, e altre installazioni possono avere altro
-# ancora. Lo si ricava da dove e' montata la radice:
+# The name of the system subvolume is NOT always "@": Calamares creates @, but the
+# development board has @rootfs, and other installations may have something else
+# again. It is derived from where the root is mounted:
 #     /dev/sda2[/@]                        -> @
-#     /dev/sda2[/@/.snapshots/4/snapshot]  -> @   (avviati dentro uno snapshot)
-# ⚠️ NON si ricava da findmnt. Il ripristino RINOMINA il sottovolume su cui il
-# sistema sta girando, e il kernel aggiorna il mount: subito dopo, findmnt
-# risponde /dev/sdb2[/@-rotto-20260820-161548] e il nome del sistema
-# diventerebbe quello del rottame. Da li' --annulla non trova piu' niente da
-# recuperare (misurato sulla Generic), e un secondo ripristino sposterebbe da
-# parte il sistema gia' messo da parte, lasciando orfano il vero @.
+#     /dev/sda2[/@/.snapshots/4/snapshot]  -> @   (booted inside a snapshot)
+# ⚠️ It is NOT derived from findmnt. The rollback RENAMES the subvolume the system
+# is running on, and the kernel updates the mount: right after, findmnt answers
+# /dev/sdb2[/@-rotto-20260820-161548] and the system name would become that of
+# the wreck. From there --annulla finds nothing to recover any more (measured on
+# Generic), and a second rollback would move aside the system already set aside,
+# orphaning the real @.
 #
-# Il nome giusto sta dove un ripristino non arriva: in fstab (cio' che verra'
-# montato al prossimo avvio) e in rootflags= del kernel (cio' che e' stato
-# montato a questo). findmnt resta solo come ultimo ripiego.
+# The right name is where a rollback does not reach: in fstab (what will be
+# mounted at the next boot) and in the kernel's rootflags= (what was mounted at
+# this one). findmnt remains only as a last resort.
 sottovol_da_fstab() {
     findmnt -no OPTIONS --fstab / 2>/dev/null \
         | tr ',' '\n' | sed -n 's|^subvol=/*||p' | cut -d/ -f1 | head -1
@@ -167,9 +167,9 @@ sottovol_da_cmdline() {
 sottovol_da_mount() {
     findmnt -no SOURCE / | sed -n 's/.*\[\/\([^]]*\)\].*/\1/p' | cut -d/ -f1
 }
-# ⚠️ Col bersaglio esplicito questi tre non valgono: fstab e /proc/cmdline
-# descrivono il sistema che sta GIRANDO, cioe' la live. Il nome si cerca dentro
-# al filesystem del bersaglio, subito dopo averlo montato.
+# ⚠️ With an explicit target these three do not apply: fstab and /proc/cmdline
+# describe the system that is RUNNING, that is the live one. The name is searched
+# inside the target's filesystem, right after mounting it.
 if [ -z "$BERSAGLIO" ]; then
     SOTTOVOL=$(sottovol_da_fstab)
     [ -n "$SOTTOVOL" ] || SOTTOVOL=$(sottovol_da_cmdline)
@@ -179,8 +179,8 @@ else
     SOTTOVOL=""
 fi
 
-# Rete di sicurezza: se comunque uscisse il nome di un sistema messo da parte,
-# meglio fermarsi che lavorare sul sottovolume sbagliato.
+# Safety net: if the name of a set-aside system came out anyway, better to stop
+# than to work on the wrong subvolume.
 case "$SOTTOVOL" in
     *-rotto-*|*-annullato-*)
         errore "$(L "il sottovolume di sistema risulta «$SOTTOVOL», che e' un sistema messo da parte: mi fermo" "the system subvolume appears to be «$SOTTOVOL», which is a system set aside: stopping here")" ;;
@@ -189,9 +189,9 @@ esac
 mount -o subvolid=5 "$DISPOSITIVO" "$CIMA" 2>/dev/null || errore "$(L "non riesco a montare il livello superiore di $DISPOSITIVO" "cannot mount the top level of $DISPOSITIVO")"
 FATTO_MOUNT=1
 
-# Col bersaglio esplicito il nome si ricava solo adesso, guardando dentro: si
-# cerca un sottovolume che sia davvero una radice di sistema (ha etc/fstab e
-# usr). @ e @rootfs si provano per primi perche' sono quelli che usiamo noi.
+# With an explicit target the name is derived only now, by looking inside: we
+# search for a subvolume that really is a system root (it has etc/fstab and usr).
+# @ and @rootfs are tried first because they are the ones we use.
 if [ -z "$SOTTOVOL" ]; then
     for c in @ @rootfs $(ls -1 "$CIMA" 2>/dev/null); do
         case "$c" in *-rotto-*|*-annullato-*) continue ;; esac
@@ -249,7 +249,7 @@ case "${1:-}" in
         echo "$(L 'torno a' 'going back to') $(basename "$ULTIMO")"
         RIMESSO="$CIMA/${SOTTOVOL}-annullato-$(date +%Y%m%d-%H%M%S)"
         mv "$RADICE" "$RIMESSO" || errore "$(L "non riesco a spostare il sottovolume di sistema attuale" "cannot move the present system subvolume")"
-        # la cronologia degli snapshot segue il sistema, non resta indietro
+        # the snapshot history follows the system, it does not stay behind
         if [ -d "$RIMESSO/.snapshots" ] && [ ! -d "$ULTIMO/.snapshots" ]; then
             mv "$RIMESSO/.snapshots" "$ULTIMO/.snapshots"
         fi
@@ -275,7 +275,7 @@ case "${1:-}" in
                 echo "$(L cancellato deleted) $(basename "$v")"
                 n=$((n+1))
             else
-                # succede quando dentro c'e' ancora un sottovolume annidato
+                # happens when there is still a nested subvolume inside
                 echo "$(L 'non sono riuscito a cancellare' 'could not delete') $(basename "$v"):" >&2
                 btrfs subvolume list -o "$v" 2>/dev/null | awk -v t="$(L 'contiene ancora' 'still holds')" '{print "   " t ": " $NF}' >&2
                 falliti=$((falliti+1))
@@ -318,8 +318,8 @@ fi
 DAPARTE="$CIMA/${SOTTOVOL}-rotto-$(date +%Y%m%d-%H%M%S)"
 
 mv "$RADICE" "$DAPARTE" || errore "$(L "non riesco a spostare «$SOTTOVOL» da parte" "cannot set «$SOTTOVOL» aside")"
-# Da qui in poi il sistema NON e' avviabile finche' non ricreiamo il sottovolume:
-# se qualcosa fallisce, rimettiamo tutto com'era prima di uscire.
+# From here on the system is NOT bootable until we recreate the subvolume:
+# if something fails, we put everything back before exiting.
 ripara() { mv "$DAPARTE" "$RADICE" 2>/dev/null; }
 
 if ! btrfs subvolume snapshot "$DAPARTE/.snapshots/$NUM/snapshot" "$RADICE" >/dev/null 2>&1; then
@@ -327,9 +327,9 @@ if ! btrfs subvolume snapshot "$DAPARTE/.snapshots/$NUM/snapshot" "$RADICE" >/de
     errore "$(L "non riesco a creare il nuovo «$SOTTOVOL» dallo snapshot $NUM" "cannot make the new «$SOTTOVOL» from snapshot $NUM")"
 fi
 
-# La trappola numero uno: il .snapshots dentro il sottovolume nuovo e' solo una
-# cartella vuota, perche' btrfs non copia i sottovolumi annidati. Se lo
-# lasciassimo cosi', ci saremmo ripristinati buttando via tutta la cronologia.
+# Trap number one: the .snapshots inside the new subvolume is just an empty
+# folder, because btrfs does not copy nested subvolumes. If we left it that way,
+# we would have rolled back and thrown away the whole history.
 if [ -d "$RADICE/.snapshots" ] && [ -z "$(ls -A "$RADICE/.snapshots" 2>/dev/null)" ]; then
     rmdir "$RADICE/.snapshots"
 fi

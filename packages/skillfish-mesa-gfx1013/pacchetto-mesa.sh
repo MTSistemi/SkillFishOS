@@ -1,8 +1,8 @@
 #!/bin/bash
 # Package our Mesa: the whole driver, not only the Vulkan half.
 #
-#     pacchetto-mesa.sh [versione-pacchetto] [versione-mesa] [versione-llvm]
-#         esempio: pacchetto-mesa.sh 26.12.5 26.3.3 22
+#     pacchetto-mesa.sh [package-version] [mesa-version] [llvm-version]
+#         example: pacchetto-mesa.sh 26.12.5 26.3.3 22
 #
 # ⚠️ FROM 26.09.4 THIS SHIPS THE WHOLE STACK. Until 26.09.3 the package held one
 # file, libvulkan_radeon.so, and the machine kept Debian's Mesa for everything
@@ -10,8 +10,8 @@
 # built by compila-mesa-pubblica.sh goes in whole, and /etc/ld.so.conf.d points
 # the 64-bit side of the machine at it.
 #
-# ⚠️ LE DUE VERSIONI SONO DUE COSE DIVERSE: la prima e' il numero del nostro
-# pacchetto, la seconda la Mesa che ci mettiamo dentro.
+# ⚠️ THE TWO VERSIONS ARE TWO DIFFERENT THINGS: the first is the number of our
+# package, the second the Mesa we put inside it.
 set -u
 VER="${1:-$(date +%y.%m).4}"
 MESA="${2:-26.3.3}"
@@ -23,19 +23,19 @@ QUI=$(dirname "$0")
 [ -d "$ALBERO/lib/x86_64-linux-gnu" ] || {
     echo "non trovo $ALBERO: prima compila-mesa-pubblica.sh $MESA" >&2; exit 1; }
 
-# ⚠️ Si controlla che le librerie dicano davvero quella versione, invece di
-# fidarsi del nome della cartella.
+# ⚠️ Check that the libraries really report that version, instead of trusting the
+# folder name.
 for f in libvulkan_radeon.so libgallium-$MESA.so; do
     [ -f "$ALBERO/lib/x86_64-linux-gnu/$f" ] || { echo "manca $f" >&2; exit 1; }
     DENTRO=$(strings "$ALBERO/lib/x86_64-linux-gnu/$f" | grep -oE 'Mesa [0-9]+\.[0-9]+\.[0-9]+' | head -1 | cut -d' ' -f2)
     [ "$DENTRO" = "$MESA" ] || { echo "$f dice Mesa $DENTRO, non $MESA" >&2; exit 1; }
 done
 
-# ⚠️ E CHE RADV NON SI SIA PORTATO DIETRO LLVM. Con -Dllvm=enabled per radeonsi,
-# anche libvulkan_radeon.so finisce legata a libLLVM.so.<n>, che dentro il
-# sandbox flatpak dei giochi non esiste: il caricatore Vulkan scarta il nostro
-# ICD in silenzio e il gioco parte con il driver del runtime. Si vede solo
-# misurando, quindi si controlla qui.
+# ⚠️ AND THAT RADV HAS NOT PULLED IN LLVM. With -Dllvm=enabled for radeonsi,
+# libvulkan_radeon.so also ends up linked to libLLVM.so.<n>, which does not exist
+# inside the games' flatpak sandbox: the Vulkan loader silently discards our ICD
+# and the game starts with the runtime's driver. It only shows by measuring, so
+# check it here.
 if objdump -p "$ALBERO/lib/x86_64-linux-gnu/libvulkan_radeon.so" | grep -q LLVM; then
     echo "RADV e' legata a libLLVM: ricompila con -Damd-use-llvm=false" >&2; exit 1
 fi
@@ -56,10 +56,10 @@ cp -a "$ALBERO" "$P/opt/skillfish-gfx1013"
 # the headers and pkgconfig files are for building against Mesa: not our job
 rm -rf "$P/opt/skillfish-gfx1013/include" "$P/opt/skillfish-gfx1013/lib/x86_64-linux-gnu/pkgconfig"
 
-# ⚠️ L'ICD DEL SANDBOX HA IL PERCORSO ASSOLUTO, e serve solo ai flatpak: sul
-# sistema il file di Debian (percorso relativo) risolve gia' alla nostra
-# libreria attraverso la cache di ldconfig, e mettere un secondo file negli
-# elenchi del caricatore farebbe comparire la stessa GPU due volte.
+# ⚠️ THE SANDBOX ICD HAS AN ABSOLUTE PATH, and is only for flatpaks: on the
+# system the Debian file (relative path) already resolves to our library through
+# the ldconfig cache, and putting a second file in the loader's lists would make
+# the same GPU show up twice.
 cat > "$P/opt/skillfish-gfx1013/share/vulkan/icd.d/radeon_icd.x86_64.json" <<'JSON'
 {
     "ICD": {
@@ -147,10 +147,10 @@ if [ "$1" = "triggered" ]; then
     /usr/bin/skillfish-mesa avvio || true
     exit 0
 fi
-# ⚠️ libdisplay-info: la nostra .so e' compilata su sid e la chiede, ma il
-# runtime flatpak dei giochi non ce l'ha. Si copia quella del sistema accanto
-# alla nostra invece di spedirne una copia nostra: cosi' resta allineata agli
-# aggiornamenti e non ridistribuiamo il binario di qualcun altro.
+# ⚠️ libdisplay-info: our .so is built on sid and needs it, but the games'
+# flatpak runtime does not have it. Copy the system one next to ours instead of
+# shipping our own copy: it stays in step with updates and we do not redistribute
+# someone else's binary.
 # ⚠️ It goes in flatpak-lib, the only directory on the flatpaks' LD_LIBRARY_PATH,
 # NOT next to our Mesa: see "LD_LIBRARY_PATH POINTS AT DIPENDENZE" in
 # skillfish-mesa. Copies left in the Mesa directory by older versions (and the

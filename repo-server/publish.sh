@@ -1,6 +1,6 @@
 #!/bin/bash
-# Pubblica uno o piu' .deb nel repo SkillFishOS (codename: skillfishos).
-# Installato sul host repo come /opt/skillfishos-repo/publish.sh
+# Publishes one or more .deb files to the SkillFishOS repo (codename: skillfishos).
+# Installed on the repo host as /opt/skillfishos-repo/publish.sh
 set -e
 BASE=/srv/skillfishos-repo
 CODENAME=skillfishos

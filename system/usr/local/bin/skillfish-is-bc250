@@ -1,22 +1,21 @@
 #!/bin/sh
-# Esce 0 se siamo su una AMD BC-250, 1 altrimenti.
+# Exits 0 if we are on an AMD BC-250, 1 otherwise.
 #
-# Serve come ExecCondition= per i servizi specifici della scheda. systemd
-# tratta un ExecCondition diverso da zero come "salta l'unita'", NON come
-# fallimento: niente stato failed, niente riavvii, niente journal sporco.
+# Used as ExecCondition= for the board-specific services. systemd treats a
+# non-zero ExecCondition as "skip the unit", NOT as a failure: no failed state,
+# no restarts, no noise in the journal.
 #
-# PERCHE' ESISTE
-# La cyan-skillfish-governor.service non aveva nessuna guardia: su un PC che
-# non e' una BC-250 partiva, non trovava la GPU, moriva e ripartiva ogni 5
-# secondi all'infinito. Misurato in una VM: 231 riavvii in pochi minuti.
-# Su una edizione che si chiama "Generic", pensata per PC qualunque, era il
-# comportamento peggiore possibile - e invisibile, perche' il desktop
-# funziona lo stesso mentre il servizio brucia CPU e riempie il journal.
+# WHY IT EXISTS
+# cyan-skillfish-governor.service had no guard at all: on a PC that is not a
+# BC-250 it started, did not find the GPU, died and restarted every 5 seconds
+# forever. Measured in a VM: 231 restarts in a few minutes.
+# On an edition called "Generic", meant for any PC, it was the worst possible
+# behavior - and invisible, because the desktop works anyway while the service
+# burns CPU and fills the journal.
 #
-# Il riconoscimento guarda il nome del modello in /proc/cpuinfo, che sulla
-# BC-250 e' letteralmente "AMD BC-250", con un secondo controllo sul device
-# id PCI della GPU (0x13fe, "Cyan Skillfish") per i casi in cui il primo non
-# bastasse.
+# Detection looks at the model name in /proc/cpuinfo, which on the BC-250 is
+# literally "AMD BC-250", with a second check on the GPU's PCI device id
+# (0x13fe, "Cyan Skillfish") for the cases where the first is not enough.
 set -u
 
 if grep -qi 'AMD BC-250' /proc/cpuinfo 2>/dev/null; then

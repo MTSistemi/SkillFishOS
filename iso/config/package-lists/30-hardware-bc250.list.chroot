@@ -19,11 +19,11 @@ spirv-cross
 lm-sensors
 
 # --- DKMS ---
-# dkms e build-essential erano elencati sia qui sia in 00-base. Restano in
-# 00-base perche' non servono solo a nct6687: servono a ricompilare qualunque
-# modulo esterno contro il kernel tkg, che e' una scelta di base, non hardware
-# specifica della BC-250.
+# dkms and build-essential were listed both here and in 00-base. They stay in
+# 00-base because they are not needed only for nct6687: they are needed to rebuild
+# any external module against the tkg kernel, which is a base choice, not specific
+# to the BC-250 hardware.
 
-# Il controllo della ventola: senza, la scheda resta con la curva del
-# firmware. ⚠️ Vuole il modulo nct6687 (hook 0050), non nct6683.
+# Fan control: without it the board keeps the firmware curve.
+# ⚠️ It needs the nct6687 module (hook 0050), not nct6683.
 skillfish-fan

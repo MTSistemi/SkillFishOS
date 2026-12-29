@@ -46,7 +46,7 @@ def test_app_defaults_are_safe(hub):
 # --------------------------------------------------------------------------
 RADICE = pathlib.Path(__file__).resolve().parents[1]
 HELPER_SRC = RADICE / "apps" / "hub" / "skillfish-hub-helper"
-# La porta severa e il motore che le due porte condividono.
+# The strict door and the engine that the two doors share.
 LOCAL_SRC = RADICE / "apps" / "hub" / "skillfish-hub-local"
 MOTORE_SRC = RADICE / "system" / "usr" / "local" / "lib" / "skillfish" / "hub-comune.sh"
 RUN_SRC = RADICE / "system" / "usr" / "local" / "lib" / "skillfish" / "hub-run"
@@ -129,8 +129,8 @@ def test_helper_starts_the_work_detached():
     """
     testo = MOTORE_SRC.read_text(encoding="utf-8")
     assert "systemd-run" in testo
-    assert "setsid nohup" in testo          # il ripiego senza systemd
-    assert "--force-confold" in testo       # apt non deve fermarsi a chiedere
+    assert "setsid nohup" in testo          # the fallback without systemd
+    assert "--force-confold" in testo       # apt must not stop to ask
     assert "Dpkg::Use-Pty=0" in testo
 
 
@@ -208,7 +208,7 @@ def test_the_warning_says_it_is_unsigned():
     hubsrc = (pathlib.Path(__file__).resolve().parents[1]
               / "apps" / "hub" / "skillfish-hub").read_text(encoding="utf-8")
     assert "def avviso_bersaglio" in hubsrc
-    assert "avviso_bersaglio(tipo)" in hubsrc          # e viene mostrato davvero
+    assert "avviso_bersaglio(tipo)" in hubsrc          # and it is really shown
 
 
 def test_helper_checks_every_path_it_is_given():
@@ -221,9 +221,9 @@ def test_helper_checks_every_path_it_is_given():
 
 
 # --------------------------------------------------------------------------
-# Le due porte. Chi arriva dai nostri repository paga la password una volta per
-# sessione; chi porta un file preso da fuori la paga sempre. La differenza sta
-# tutta nel fatto che le due porte NON sappiano fare il lavoro l'una dell'altra.
+# The two doors. What comes from our repositories costs the password once per
+# session; whoever brings a file taken from outside pays it every time. The whole
+# difference is that the two doors must NOT be able to do each other's job.
 # --------------------------------------------------------------------------
 DA_FUORI = ("deb", "flatpakref", "flatpakrepo", "flatpakbundle")
 DA_NOI = ("aggiorna", "installa", "rimuovi", "elenchi", "firmware")
@@ -265,7 +265,7 @@ def test_neither_door_calls_the_other():
             spoglia = riga.strip()
             if spoglia.startswith("#") or altro not in spoglia:
                 continue
-            # nominarlo in un messaggio d'errore va bene: eseguirlo no
+            # naming it in an error message is fine: running it is not
             assert 'echo' in spoglia or 'usa ' in spoglia, spoglia
 
 
@@ -274,8 +274,8 @@ def test_the_window_picks_the_door_by_the_action():
     testo = HUB.read_text(encoding="utf-8")
     assert 'DA_FUORI = ("deb", "flatpakref", "flatpakrepo", "flatpakbundle")' in testo
     assert "porta = LOCALE if azione in DA_FUORI else HELPER" in testo
-    # sorgenti e chiavi passano sempre dalla porta severa: aggiungere un
-    # repository vuol dire fidarsi di chi lo tiene, da adesso in avanti
+    # sources and keys always go through the strict door: adding a repository
+    # means trusting whoever runs it, from now on
     for op in ("repo-add", "repo-remove", "repo-enable", "key-add"):
         assert 'HELPER, "%s"' % op not in testo, op
         assert 'LOCALE, "%s"' % op in testo, op
@@ -289,7 +289,8 @@ def test_the_policy_declares_both_and_only_the_easy_one_keeps():
     severa = testo.split('id="os.skillfish.hub.local"', 1)[1].split("</action>", 1)[0]
     assert "<allow_active>auth_admin_keep</allow_active>" in comoda
     assert "auth_admin_keep" not in severa
-    # polkit lega l'autorizzazione al percorso: se non combacia, si torna al ripiego
+    # polkit ties the authorization to the path: if it does not match, we are back
+    # to the fallback
     assert "/usr/local/bin/skillfish-hub-helper" in comoda
     assert "/usr/local/bin/skillfish-hub-local" in severa
 
@@ -305,7 +306,7 @@ def test_the_final_state_is_written_even_when_the_action_stops_early():
     never ends: the button stays dead and nothing says why."""
     testo = RUN_SRC.read_text(encoding="utf-8")
     assert "trap 'scrivi_stato finita" in testo
-    # gli argomenti si salvano prima: il trap gira dopo lo shift della funzione
+    # the arguments are saved first: the trap runs after the function's shift
     assert 'RICHIESTA="$*"' in testo
 
 
@@ -332,7 +333,7 @@ def test_apt_waits_for_the_lock_instead_of_dying():
     """
     testo = MOTORE_SRC.read_text(encoding="utf-8")
     assert "DPkg::Lock::Timeout" in testo
-    # anche gli apt-get update, che non passano da APTOPT
+    # the apt-get update calls too, which do not go through APTOPT
     for riga in testo.splitlines():
         if "apt-get" in riga and " update" in riga and not riga.strip().startswith("#"):
             assert "ATTESA" in riga, riga

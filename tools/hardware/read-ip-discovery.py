@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-u"""Legge la tabella di scoperta della BC-250: quali blocchi il chip dichiara.
+u"""Reads the BC-250 discovery table: which blocks the chip declares.
 
-Le strutture non sono indovinate: i nomi degli HWID e i formati vengono letti
-da discovery.h e soc15_hw_ip.h presi dal kernel, così se domani AMD
-aggiunge un blocco il lettore non racconta bugie.
+The structures are not guessed: the HWID names and the formats are read from
+discovery.h and soc15_hw_ip.h taken from the kernel, so if AMD adds a block
+tomorrow the reader does not tell lies.
 """
 from __future__ import unicode_literals
 import io, re, struct, sys
@@ -12,19 +12,19 @@ BIN = sys.argv[1] if len(sys.argv) > 1 else "discovery.bin"
 with open(BIN, "rb") as f:
     dati = f.read()
 
-# --- i nomi dei blocchi, dal sorgente -------------------------------------
+# --- block names, from the source ------------------------------------------
 with io.open("discovery.h", encoding="utf-8", errors="replace") as f:
     h = f.read()
-# ⚠️ Gli HWID NON stanno in discovery.h: sono in soc15_hw_ip.h. Senza
-# questo file il lettore stampa «sconosciuto» per ogni blocco, e sembra
-# che il chip non dichiari niente.
+# ⚠️ The HWIDs are NOT in discovery.h: they are in soc15_hw_ip.h. Without this
+# file the reader prints «sconosciuto» for every block, and it looks as if the
+# chip declared nothing.
 with io.open("soc15_hw_ip.h", encoding="utf-8", errors="replace") as f:
     h += f.read()
 
 hwid = {}
 for m in re.finditer(r'#define\s+(\w+)_HWID\s+(\d+)', h):
     hwid[int(m.group(2))] = m.group(1)
-# gli alias tipo «#define VCN_HWID UVD_HWID» dicono che due nomi sono lo stesso id
+# aliases like «#define VCN_HWID UVD_HWID» say that two names are the same id
 alias = {}
 for m in re.finditer(r'#define\s+(\w+)_HWID\s+(\w+)_HWID', h):
     alias.setdefault(m.group(2), []).append(m.group(1))
@@ -55,7 +55,7 @@ for i in range(6):
         print("   %-14s assente" % nome)
 print()
 
-# --- elenco dei blocchi ----------------------------------------------------
+# --- list of the blocks ----------------------------------------------------
 off, _ = tavole["IP_DISCOVERY"]
 firma, versione, sz, tid, ndie = struct.unpack_from("<IHHIH", dati, off)
 print("Tabella dei blocchi: firma 0x%08X (%s), versione %d, %d die"
@@ -64,10 +64,10 @@ print()
 
 righe = []
 for d in range(ndie):
-    # ⚠️ L'elenco dei die comincia al byte 14, non 16: l'intestazione è
-    # firma(4) + versione(2) + dimensione(2) + id(4) + numero die(2), senza
-    # nessun riempimento. Contandone 16 si legge spazzatura che sembra vera —
-    # 10273 blocchi su un die, e il lettore va a sbattere.
+    # ⚠️ The die list starts at byte 14, not 16: the header is signature(4) +
+    # version(2) + size(2) + id(4) + number of dies(2), with no padding at all.
+    # Counting 16 you read garbage that looks real — 10273 blocks on one die,
+    # and the reader crashes into it.
     die_id, die_off = struct.unpack_from("<HH", dati, off + 14 + d * 4)
     dh_id, num_ips = struct.unpack_from("<HH", dati, die_off)
     print("Die %d (id 0x%04X): %d blocchi" % (d, dh_id, num_ips))
@@ -79,7 +79,7 @@ for d in range(ndie):
         righe.append((nome, hw, ist, maj, mino, rev, harv & 0xF, basi))
         p += 8 + 4 * nbase
 
-# raggruppo per nome, contando le istanze
+# group by name, counting the instances
 visti = {}
 for nome, hw, ist, maj, mino, rev, harv, basi in righe:
     k = (nome, hw, maj, mino, rev)
@@ -94,7 +94,7 @@ for (nome, hw, maj, mino, rev), v in sorted(visti.items()):
           % (nome, hw, "%d.%d.%d" % (maj, mino, rev), len(v["ist"]),
              "sì" if any(v["harv"]) else "no"))
 
-# --- quello che il chip dichiara di NON avere ------------------------------
+# --- what the chip says it does NOT have -----------------------------------
 if "HARVEST_INFO" in tavole:
     off, sz = tavole["HARVEST_INFO"]
     firma, versione = struct.unpack_from("<II", dati, off)
@@ -109,7 +109,7 @@ if "HARVEST_INFO" in tavole:
     if not trovato:
         print("   vuota: il chip non dichiara nessun blocco disattivato")
 
-# --- la tabella GC: quante unità di calcolo -------------------------------
+# --- the GC table: how many compute units ---------------------------------
 if "GC" in tavole:
     off, sz = tavole["GC"]
     tid, vmaj_gc, vmin_gc, hsz = struct.unpack_from("<IHHI", dati, off)

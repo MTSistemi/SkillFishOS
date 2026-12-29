@@ -1,29 +1,28 @@
-# SkillFishOS - i pacchetti che fanno di questa immagine il prodotto e non un
-# Debian sid con KDE sopra.
+# SkillFishOS - the packages that make this image the product and not just a
+# Debian sid with KDE on top.
 #
-# Da dove viene l'elenco: sono i pacchetti che risultano installati a mano
-# sulla BC-250 di sviluppo (192.168.5.40), la macchina che cloniamo per fare
-# la release, incrociati con quelli davvero pubblicati nell'archivio
-# (dists/aetherium/main/binary-amd64/Packages.gz). Elenco verificato il
-# 12/09/2026 con "reprepro -b /srv/apt list aetherium": ogni pacchetto qui
-# sotto esiste davvero nell'archivio (versioni singole, non piu' un unico
-# numero comune come una volta). Arrivano da config/archives/aetherium.*.
+# Where the list comes from: the manually installed packages on the development
+# BC-250 (192.168.5.40), the machine we clone to make the release, crossed with
+# those actually published in the archive
+# (dists/aetherium/main/binary-amd64/Packages.gz). List checked on
+# 12/09/2026 with "reprepro -b /srv/apt list aetherium": every package below
+# really exists in the archive (individual versions, no longer a single common
+# number as before). They come from config/archives/aetherium.*.
 
-# --- Sistema e hardware BC-250 ---
-# skillfish-base e' il cuore: sblocco 8 core via SMU, watchdog hardware,
-# rilevatore di freeze, campionatore di frequenza GPU, WoL, tabelle ACPI
-# P-state/C-state, blacklist di nct6683 con force=1 su nct6687 (senza la quale
-# il PWM della ventola viene rifiutato in silenzio), aggancio apt che rigenera
-# le voci di ripristino nel menu di avvio.
+# --- System and BC-250 hardware ---
+# skillfish-base is the core: 8-core unlock through SMU, hardware watchdog,
+# freeze detector, GPU frequency sampler, WoL, P-state/C-state ACPI tables,
+# blacklist of nct6683 with force=1 on nct6687 (without which fan PWM is silently
+# refused), apt hook that regenerates the recovery entries in the boot menu.
 skillfish-base
 
-# --- Aspetto ---
-# Tema steampunk: icone, cursori, schema colori, Kvantum, sfondo al primo
-# accesso. Il motore Kvantum arriva da 10-desktop-kde.list.chroot
-# (qt6-style-kvantum), qui c'e' solo il tema.
+# --- Look ---
+# Steampunk theme: icons, cursors, color scheme, Kvantum, wallpaper on first
+# login. The Kvantum engine comes from 10-desktop-kde.list.chroot
+# (qt6-style-kvantum), here there is only the theme.
 skillfish-theme
-# Gruppo "SkillFishOS" nel menu applicazioni: senza, le nostre app finiscono
-# sparpagliate nelle categorie generiche di Plasma.
+# "SkillFishOS" group in the application menu: without it our apps end up
+# scattered across the generic Plasma categories.
 skillfish-menu
 
 # --- Applicazioni native ---
@@ -34,23 +33,23 @@ skillfish-dashboard
 skillfish-ai-panel
 skillfish-kernel-manager
 skillfish-iso-mount
-# Gli snapshot in una finestra: senza questo, l'unica strada
-# per tornare indietro resta il terminale (snapper rollback).
+# Snapshots in a window: without this, the only way back is the terminal
+# (snapper rollback).
 skillfish-snapshots
 
-# --- Sessione di gioco ---
-# Fornisce la sessione di gioco Gamescope (wayland-sessions) e
+# --- Gaming session ---
+# Provides the Gamescope gaming session (wayland-sessions) and
 # steamos-session-select.
 skillfish-console
-# Installatore degli emulatori (post-installazione, via flatpak).
+# Installer of the emulators (after the installation, through flatpak).
 skillfish-emulators
 
-# --- Governor GPU ---
-# skillfish-vf-governor sostituisce il vecchio cyan-skillfish-governor-smu:
-# e' un pacchetto normale del repository aetherium, porta gia' con se' il
-# proprio systemd unit e la propria ExecCondition per la BC-250. Non serve
-# piu' nessun hook per installarlo o abilitarlo (era
-# 0030-bc250-governor.hook.chroot, rimosso).
+# --- GPU governor ---
+# skillfish-vf-governor replaces the old cyan-skillfish-governor-smu: it is a
+# normal package from the aetherium repository, and already brings its own
+# systemd unit and its own ExecCondition for the BC-250. No hook is needed to
+# install or enable it any more (that was
+# 0030-bc250-governor.hook.chroot, removed).
 skillfish-vf-governor
 
 # --- skillfishos-kernel: the package that brings newer kernels (#103) ---
@@ -61,46 +60,45 @@ skillfish-vf-governor
 # versions downloaded the kernel of the BUILD machine inside the chroot.
 skillfishos-kernel
 
-# --- Dipendenze consigliate che apt qui NON tira dentro da solo ---
-# auto/config imposta --apt-recommends false, quindi i Recommends dei nostri
-# .deb vengono ignorati. Questi sono i Recommends di skillfish-dashboard, e
-# risultano tutti installati sulla BC-250: senza, la dashboard si avvia ma i
-# riquadri corrispondenti restano morti.
+# --- Recommended dependencies that apt does NOT pull in on its own here ---
+# auto/config sets --apt-recommends false, so the Recommends of our .debs are
+# ignored. These are the Recommends of skillfish-dashboard, and all are installed
+# on the BC-250: without them the dashboard starts but the matching panels stay
+# dead.
 ttyd
 novnc
 websockify
 x11vnc
 ethtool
 wakeonlan
-# Backend snap dell'Hub. Se un domani l'ISO deve dimagrire, questo e' il primo
-# candidato: e' l'unica riga qui dentro che non serve a far funzionare
-# qualcosa, solo ad ampliare il catalogo.
+# Snap backend of the Hub. If the ISO ever has to slim down, this is the first
+# candidate: it is the only line here that is not needed to make something work,
+# only to widen the catalog.
 snapd
 
 # --- Conky ---
-# skillfish-base installa /etc/skel/.config/autostart/skillfish-conky.desktop
-# e la configurazione, ma non dichiara la dipendenza. Sulla BC-250 conky-all
-# risulta installato a mano e nessun altro pacchetto lo tira dentro: se manca,
-# ogni nuovo utente si ritrova un autostart che punta a un binario assente.
+# skillfish-base installs /etc/skel/.config/autostart/skillfish-conky.desktop
+# and the configuration, but does not declare the dependency. On the BC-250
+# conky-all was installed by hand and no other package pulls it in: if it is
+# missing, every new user gets an autostart entry pointing to an absent binary.
 conky-all
 
-# La chiave del nostro archivio come pacchetto, non solo come file
-# copiato da live-build: e' cosi' che l'aggiornamento continua a
-# funzionare quando la chiave cambia.
+# The key of our archive as a package, not only as a file copied by live-build:
+# this way updates keep working when the key changes.
 skillfishos-archive-keyring
 
-# Lo schedulatore dei giochi (scx_bpfland via GameMode). Il pacchetto
-# non lo accende: l'interruttore sta nel Control Center.
+# The game scheduler (scx_bpfland through GameMode). The package does not turn
+# it on: the switch is in the Control Center.
 skillfish-scx
 
-# La finestra del primo accesso: chiede cosa installare (browser compreso,
-# nessuno e' di serie), scarica i flatpak con una barra per ognuno, prepara
-# /games e i permessi che servono a Steam e Heroic per arrivarci. Senza questa
-# riga il pacchetto esiste su apt ma non e' nell'immagine, e su un sistema
-# appena installato non si apre niente: e' cosi' fino alla 26.06.5.
+# The first-login window: asks what to install (browser included, none comes
+# preinstalled), downloads the flatpaks with a bar for each, prepares /games
+# and the permissions Steam and Heroic need to get there. Without this line the
+# package exists on apt but is not in the image, and nothing opens on a freshly
+# installed system: that is how it was up to 26.06.5.
 skillfish-primo-avvio
 
-# Il menu di avvio e la riga di comando del kernel. ⚠️ Si tira dietro
-# shim-signed e grub-efi-amd64-signed, che nell'immagine non c'erano: senza
-# quelli un'installazione su una macchina con Secure Boot acceso non parte.
+# The boot menu and the kernel command line. ⚠️ It pulls in shim-signed and
+# grub-efi-amd64-signed, which were not in the image: without them an install on
+# a machine with Secure Boot enabled does not boot.
 skillfish-boot

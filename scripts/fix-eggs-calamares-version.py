@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-u"""Fa mostrare a Calamares la VERSIONE DEL RILASCIO invece della data di build.
-Corregge anche il nome della voce del bootloader.
+u"""Makes Calamares show the RELEASE VERSION instead of the build date.
+Also fixes the name of the bootloader entry.
 
    fix-eggs-calamares-version.py 26.06.5
 
-⚠️ LA VERSIONE SI PASSA DA FUORI. Prima stava scritta dentro in due posti - qui
-come '26.06' e nei branding.desc come '26.06.4' - e nessuno dei due era legato
-alla ISO che si stava costruendo. Risultato: la 26.06.5 prodotta il 19/08/2026
-presentava l'installatore come "SkillFishOS 26.06.4 Aetherium". Un utente che
-prova l'immagine nuova legge il numero vecchio e non ha modo di accorgersi che
-sta guardando la cosa giusta.
+⚠️ THE VERSION IS PASSED IN FROM OUTSIDE. It used to be written inside, in two
+places - here as '26.06' and in the branding.desc files as '26.06.4' - and
+neither was tied to the ISO being built. Result: the 26.06.5 produced on
+19/08/2026 presented the installer as "SkillFishOS 26.06.4 Aetherium". A user
+trying the new image reads the old number and cannot tell that they are
+looking at the right thing.
 
-Adesso build-iso.sh ricava il numero dal nome del file .iso e lo passa qui, cosi'
-non c'e' un secondo posto da ricordarsi di aggiornare.
+Now build-iso.sh takes the number from the .iso file name and passes it here,
+so there is no second place to remember to update.
 """
 import os
 import re
@@ -28,13 +28,13 @@ if not re.match(r"^\d+\.\d+(\.\d+)?$", VER):
 NOME = "SkillFishOS %s Aetherium" % VER
 print("   versione da mostrare: %s" % NOME)
 
-# --- 1. il generatore di eggs ------------------------------------------------
+# --- 1. the eggs generator ----------------------------------------------------
 f = "/usr/lib/penguins-eggs/dist/classes/incubation/branding.js"
 if os.path.exists(f):
     if not os.path.exists(f + ".skfbak"):
         shutil.copy(f, f + ".skfbak")
-    # si riparte SEMPRE dall'originale: applicare la toppa su una gia' toppata
-    # lascerebbe dentro la versione del rilascio precedente.
+    # ALWAYS start again from the original: patching an already patched file
+    # would leave the previous release version inside.
     with open(f + ".skfbak", encoding="utf-8") as _f:
         s = _f.read()
     reps = [
@@ -62,10 +62,10 @@ if os.path.exists(f):
 else:
     print("   ATTENZIONE: non trovo branding.js di eggs")
 
-# --- 2. i branding.desc gia' generati ----------------------------------------
-# eggs li scrive prima che questo script giri, quindi contengono ancora il
-# numero del rilascio precedente. Si riscrivono qui, altrimenti l'installatore
-# mostra il vecchio anche con branding.js corretto.
+# --- 2. the branding.desc files already generated -----------------------------
+# eggs writes them before this script runs, so they still hold the previous
+# release number. They are rewritten here, otherwise the installer shows the
+# old one even with a correct branding.js.
 campi = {
     "shortVersion": VER,
     "version": VER,

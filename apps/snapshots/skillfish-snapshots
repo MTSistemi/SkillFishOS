@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
-# SkillFishOS Snapshot — gli snapshot del sistema in una finestra: guardarli,
-# farne uno, tornare indietro. PyQt6, tema ottone/steampunk come le altre.
+# SkillFishOS Snapshot — the system snapshots in a window: look at them, take one,
+# go back. PyQt6, brass/steampunk theme like the others.
 #
-# PERCHE' NON BASTAVA BTRFS ASSISTANT
-# Btrfs Assistant c'e' gia' ed e' un buon programma, ma parla la lingua del
-# filesystem: sottovolumi, qgroup, configurazioni di snapper, schede diverse per
-# btrfs-maintenance e per snapper. Chi vuole solo tornare a ieri sera perche'
-# un aggiornamento ha rotto qualcosa deve prima imparare tutto quello.
+# WHY BTRFS ASSISTANT WAS NOT ENOUGH
+# Btrfs Assistant already exists and is a good program, but it speaks the
+# language of the filesystem: subvolumes, qgroups, snapper configurations,
+# separate tabs for btrfs-maintenance and for snapper. Who only wants to go back
+# to last night because an update broke something has to learn all that first.
 #
-# Qui si risponde a tre domande e basta:
-#   - che snapshot ho?                -> l'elenco, con date leggibili
-#   - me ne faccio uno adesso         -> un bottone
-#   - torno a quello                  -> un bottone e un riavvio
-# In piu' una seconda scheda programma la manutenzione di btrfs.
+# Here three questions get answered, and that is it:
+#   - what snapshots do I have?       -> the list, with readable dates
+#   - I take one now                  -> one button
+#   - I go back to that one           -> one button and a reboot
+# A second tab also schedules the btrfs maintenance.
 #
-# ⚠️ Btrfs Assistant NON c'e' piu': tolto dalla distribuzione il 20/08/2026,
-# perche' questa applicazione non si appoggia a lui in nessun punto e due
-# porte per la stessa cosa sono una scelta in piu' da spiegare.
+# ⚠️ Btrfs Assistant is NOT there any more: removed from the distribution on
+# 20/08/2026, because this application does not rely on it anywhere and two
+# doors for the same thing are one more choice to explain.
 #
-# COSA GIRA CON I PRIVILEGI E COSA NO
-# La finestra gira da utente normale. /.snapshots pero' e' leggibile solo da
-# root, quindi anche il semplice elenco passa da un programma a parte
-# (skillfish-snapshots-read, senza password) e le operazioni che cambiano
-# qualcosa da un secondo (skillfish-snapshots-helper, con password). Vedi la
-# regola polkit os.skillfish.snapshots.policy.
+# WHAT RUNS WITH PRIVILEGES AND WHAT DOES NOT
+# The window runs as a normal user. But /.snapshots is readable only by root, so
+# even the plain list goes through a separate program (skillfish-snapshots-read,
+# no password) and the operations that change something through a second one
+# (skillfish-snapshots-helper, with password). See the polkit rule
+# os.skillfish.snapshots.policy.
 import os
 import subprocess
 import sys
@@ -36,11 +36,11 @@ from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QH
                              QMessageBox, QFrame, QScrollArea, QInputDialog, QLineEdit,
                              QTabWidget, QComboBox, QTimeEdit, QToolButton, QToolTip)
 
-# ⚠️ Il nome dell'icona e' «skillfish-snapshots» e deve esistere ESATTAMENTE
-# cosi' dentro SkillFishSteampunk, anche in png: se nel tema attivo non c'e',
-# KDE taglia dopo l'ultimo trattino e ripiega su «skillfish», che nel tema c'e'
-# — e sullo schermo esce il pesce del sistema al posto dell'icona giusta, senza
-# un errore da nessuna parte. Successo col Tuner, che aveva solo lo scalable.
+# ⚠️ The icon name is «skillfish-snapshots» and it must exist EXACTLY like that
+# inside SkillFishSteampunk, as png too: if the active theme lacks it, KDE cuts
+# at the last hyphen and falls back to «skillfish», which the theme has — and the
+# system fish shows up instead of the right icon, with no error anywhere. It
+# happened with the Tuner, which only had the scalable one.
 ICON = "/usr/share/icons/hicolor/256x256/apps/skillfish-snapshots.png"
 LEGGI = "/usr/local/bin/skillfish-snapshots-read"
 HELPER = "/usr/local/bin/skillfish-snapshots-helper"
@@ -48,15 +48,15 @@ HELPER = "/usr/local/bin/skillfish-snapshots-helper"
 
 # ---------- i18n ----------
 def _detect_lang():
-    # Ordine standard dei locale: LC_ALL batte LC_MESSAGES batte LANG;
-    # LANGUAGE (la lista con i due punti di gettext) e' l'ultimo ripiego.
+    # Standard locale order: LC_ALL beats LC_MESSAGES beats LANG;
+    # LANGUAGE (gettext's colon-separated list) is the last fallback.
     val = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
            or os.environ.get("LANG") or os.environ.get("LANGUAGE") or "")
     v = val.lower()
     if v.startswith("it"):
         return "it"
-    # "uk" e' il codice della lingua ucraina; "ua" e' il codice del PAESE e non
-    # dovrebbe comparire, ma nei locale scritti a mano capita.
+    # "uk" is the code of the Ukrainian language; "ua" is the COUNTRY code and
+    # should not appear, but in hand-written locales it happens.
     if v.startswith("ua"):
         return "uk"
     codice = v.replace("-", "_").split(".")[0].split("@")[0].split("_")[0].strip()
@@ -67,9 +67,9 @@ def _detect_lang():
 
 LANG = _detect_lang()
 
-# ⚠️ Il dizionario condiviso non deve mai impedire alla finestra di aprirsi: se
-# il modulo o il file della lingua mancano, si resta all'inglese. Una frase non
-# tradotta e' un fastidio, un'applicazione che non parte e' un guasto.
+# ⚠️ The shared dictionary must never stop the window from opening: if the module
+# or the language file is missing, we stay in English. An untranslated sentence
+# is a nuisance, an application that does not start is a fault.
 try:
     sys.path.insert(0, "/usr/share/skillfish")
     from i18n import traduttore as _traduttore
@@ -80,12 +80,12 @@ except Exception:
 
 
 def L(it, en):
-    """La stringa in italiano o in inglese, o quella del dizionario condiviso.
+    """The string in Italian or English, or the one from the shared dictionary.
 
-    Le due stringhe devono essere COSTANTI: se il testo viene formattato prima
-    (una f-string, o un "%s" % x), la chiave cercata nel dizionario contiene
-    gia' il valore e non la si trova mai. Il segnaposto va lasciato dentro e
-    riempito dopo: L("Snapshot %s", "Snapshot %s") % n.
+    The two strings must be CONSTANTS: if the text is formatted first (an
+    f-string, or "%s" % x), the key looked up in the dictionary already contains
+    the value and is never found. Leave the placeholder in and fill it
+    afterwards: L("Snapshot %s", "Snapshot %s") % n.
     """
     if LANG == "it":
         return it
@@ -100,16 +100,16 @@ def sh(cmd, t=60):
         return 1, "", str(e)
 
 
-# ---------- il pallino «?» ----------
-# La spiegazione sta dietro al pallino, non nella pagina: e' lo standard delle
-# nostre applicazioni (vedi /usr/share/skillfish/aiuto.py).
+# ---------- the «?» dot ----------
+# The explanation is behind the dot, not on the page: it is the standard of our
+# applications (see /usr/share/skillfish/aiuto.py).
 #
-# ⚠️ Il modulo arriva da skillfish-base, che e' un pacchetto DIVERSO da questo:
-# su una macchina aggiornata a meta' puo' non esserci. In quel caso si usa la
-# copia qui sotto, che fa la stessa cosa in venti righe. Un aiuto meno curato
-# e' un fastidio; un'applicazione che non si apre e' un guasto.
+# ⚠️ The module comes from skillfish-base, a DIFFERENT package from this one: on
+# a half-updated machine it may be missing. In that case the copy below is used,
+# which does the same in twenty lines. A less polished help is a nuisance; an
+# application that does not open is a fault.
 try:
-    from aiuto import Aiuto           # sys.path ha gia' /usr/share/skillfish
+    from aiuto import Aiuto           # sys.path already has /usr/share/skillfish
 except Exception:
     class Aiuto(QToolButton):
         def __init__(self, testo, parent=None):
@@ -161,11 +161,11 @@ class Snapshot:
 
     @staticmethod
     def _locale(s):
-        """La data di info.xml e' in UTC: va portata all'ora della macchina.
+        """The date in info.xml is in UTC: convert it to the machine's time.
 
-        ⚠️ Senza questa conversione gli orari escono sbagliati di quanto vale il
-        fuso - due ore, in Italia d'estate - e uno snapshot fatto adesso
-        sembrerebbe di due ore fa. `snapper list` la converte, info.xml no.
+        ⚠️ Without this conversion the times are off by the timezone offset - two
+        hours, in Italy in summer - and a snapshot taken now would look two hours
+        old. `snapper list` converts it, info.xml does not.
         """
         if not s:
             return None
@@ -187,9 +187,9 @@ class Snapshot:
         s = (datetime.now(timezone.utc) - self.quando.astimezone(timezone.utc)).total_seconds()
         if s < 90:
             return L("adesso", "just now")
-        # ⚠️ Il singolare va scritto a parte. Con il solo plurale usciva
-        # «1 minuti fa» — visto nella finestra, non dedotto: e' il tipo di cosa
-        # che nel codice sembra a posto e sullo schermo no.
+        # ⚠️ The singular must be written separately. With only the plural it came
+        # out as «1 minuti fa» — seen in the window, not deduced: the kind of
+        # thing that looks fine in the code and not on screen.
         if s < 5400:
             n = int(s // 60)
             return L("un minuto fa", "one minute ago") if n == 1 else \
@@ -203,11 +203,11 @@ class Snapshot:
             L("%d giorni fa", "%d days ago") % n
 
     def in_parole(self):
-        """La descrizione di snapper detta in italiano corrente.
+        """The snapper description in everyday language.
 
-        snapper scrive «apt» e «pre»/«post», che dicono tutto a chi sa gia' come
-        funziona e niente a tutti gli altri. Le descrizioni scritte da chi usa il
-        programma si mostrano invece com'e' stato scritto, senza toccarle.
+        snapper writes «apt» and «pre»/«post», which say everything to those who
+        already know how it works and nothing to everyone else. Descriptions
+        written by the user of the program are shown as written, untouched.
         """
         d = (self.descrizione or "").strip()
         if d in ("apt", "zypp(apt)"):
@@ -220,10 +220,10 @@ class Snapshot:
             return L("snapshot periodico", "scheduled snapshot")
         if d in ("manual snapshot", ""):
             return L("fatto da te", "made by you")
-        # ⚠️ «boot» e «clean install» li scrivono i nostri ganci, e restavano
-        # cosi' com'erano: sulla Generic l'elenco diceva "boot" tre volte su
-        # quattro. Sono le due descrizioni piu' frequenti in assoluto — quelle
-        # che uno vede sempre - e sono proprio quelle che non dicevano niente.
+        # ⚠️ «boot» and «clean install» are written by our hooks, and stayed as
+        # they were: on the Generic the list said "boot" three times out of four.
+        # They are by far the two most frequent descriptions — the ones you always
+        # see - and exactly the ones that said nothing.
         b = d.lower()
         if b == "boot":
             return L("all'avvio del sistema", "at system startup")
@@ -233,7 +233,7 @@ class Snapshot:
 
 
 class Bersaglio:
-    """Un sistema installato su disco, visto dalla live."""
+    """A system installed on disk, seen from the live session."""
 
     def __init__(self, dev, sottovol, nome):
         self.dev = dev
@@ -241,51 +241,51 @@ class Bersaglio:
         self.nome = nome or "SkillFishOS"
         self.snap = []
         self.daparte = []
-        self.spazio = None     # (libero, totale) del disco che si ripara
+        self.spazio = None     # (free, total) of the disk being repaired
 
     def etichetta(self):
         return "%s  —  %s" % (self.nome, self.dev)
 
 
 def leggi_tutto():
-    """Chiede l'elenco al programma di sola lettura. Torna (snapshot, spazio, daparte)."""
+    """Ask the read-only program for the list. Returns (snapshot, spazio, daparte)."""
     rc, out, err = sh(["pkexec", LEGGI], 60)
     if rc != 0:
-        # ⚠️ Il messaggio grezzo di pkexec NON va mostrato: e' in inglese
-        # qualunque lingua parli la finestra, ed e' scritto per chi sviluppa.
-        # Visto sulla Generic aprendo l'app in tedesco: sotto un elenco vuoto
-        # compariva «Error creating textual authentication agent: Error opening
-        # current controlling terminal for the process ('/dev/tty')». Chi legge
-        # non ne ricava niente, e nemmeno capisce che ha solo negato il permesso.
+        # ⚠️ The raw pkexec message must NOT be shown: it is in English whatever
+        # language the window speaks, and is written for developers. Seen on the
+        # Generic opening the app in German: under an empty list appeared «Error
+        # creating textual authentication agent: Error opening current
+        # controlling terminal for the process ('/dev/tty')». The reader gets
+        # nothing from it, and does not even understand they just denied access.
         #
-        # 126 e 127 sono i codici con cui pkexec dice «non autorizzato» oppure
-        # «non sono nemmeno riuscito a chiedere»: da' quasi sempre su chi ha
-        # premuto Annulla, e non e' un guasto.
-        # ⚠️ Stesso numero di valori degli altri ritorni, o chi scompatta
-        # esplode con "not enough values to unpack" proprio quando qualcosa e'
-        # gia' andato storto.
+        # 126 and 127 are the codes pkexec uses to say «not authorised» or «I
+        # could not even ask»: it almost always means someone pressed Cancel,
+        # and it is not a fault.
+        # ⚠️ Same number of values as the other returns, or the unpacking blows
+        # up with "not enough values to unpack" just when something has already
+        # gone wrong.
         if rc in (126, 127):
             return (None, None, None,
                     L("operazione annullata", "operation cancelled"), {}, None, None, [])
-        # ⚠️ Stesso numero di valori del ritorno buono, o chi scompatta esplode
-        # con "not enough values to unpack" proprio quando qualcosa e' andato
-        # storto: l'errore vero sparirebbe dietro a un errore di programmazione.
+        # ⚠️ Same number of values as the good return, or the unpacking blows up
+        # with "not enough values to unpack" just when something has gone wrong:
+        # the real error would vanish behind a programming error.
         return (None, None, None,
                 L("Non riesco a leggere gli snapshot.", "cannot read the snapshots"),
                 {}, None, None, [])
     snap, spazio, daparte = [], None, []
     manutenzione, disco, verifica = {}, None, None
-    bersagli = []          # i sistemi installati, quando si gira dalla live
+    bersagli = []          # the installed systems, when running from the live session
     for riga in out.splitlines():
         p = riga.split("\t")
-        # ⚠️ L'ULTIMA riga perde i campi vuoti in coda: l'output arriva da sh(),
-        # che fa .strip(), e lo strip si porta via anche il tabulatore finale.
-        # Cosi' la riga VERIFICA — che e' l'ultima — usciva con 4 campi invece
-        # di 5, il controllo sulla lunghezza la scartava, e nella finestra
-        # mancava l'esito dell'ultima verifica. Senza un errore, ovviamente.
+        # ⚠️ The LAST line loses its trailing empty fields: the output comes from
+        # sh(), which does .strip(), and the strip takes the final tab too. So the
+        # VERIFICA line — which is the last one — came out with 4 fields instead
+        # of 5, the length check discarded it, and the window lacked the result of
+        # the last scrub. With no error, of course.
         #
-        # Si riempie fino alla lunghezza massima invece di contare i campi: un
-        # dato in meno vale come vuoto, che e' esattamente quello che era.
+        # Pad to the maximum length instead of counting the fields: a missing
+        # value counts as empty, which is exactly what it was.
         p += [""] * (8 - len(p))
         if p[0] == "SNAP" and p[1]:
             snap.append(Snapshot(p[1], p[2], p[3], p[4], p[5]))
@@ -293,17 +293,17 @@ def leggi_tutto():
             spazio = (p[1], p[2])
         elif p[0] == "DAPARTE" and p[1]:
             daparte.append(p[1])
-        # Le tre righe dei sistemi installati su disco. Le manda il lettore solo
-        # quando si gira dalla live; sul sistema normale non arrivano mai, e
-        # questo ramo non fa niente.
+        # The three lines of the systems installed on disk. The reader sends them
+        # only when running from the live session; on the normal system they never
+        # arrive, and this branch does nothing.
         elif p[0] == "BERSAGLIO" and p[1]:
             bersagli.append(Bersaglio(p[1], p[2], p[4]))
         elif p[0] == "SNAPB" and p[1] and bersagli:
-            # ⚠️ Si attacca all'ULTIMO bersaglio annunciato: il lettore stampa
-            # prima la riga BERSAGLIO e poi i suoi snapshot. Cercare il disco
-            # nell'elenco a ogni riga costerebbe uguale e si romperebbe se un
-            # giorno il lettore cambiasse ordine; qui si romperebbe subito e in
-            # modo visibile, che e' meglio.
+            # ⚠️ Attached to the LAST target announced: the reader prints the
+            # BERSAGLIO line first and then its snapshots. Looking the disk up in
+            # the list on every line would cost the same and would break if the
+            # reader one day changed the order; here it would break at once and
+            # visibly, which is better.
             for b in bersagli:
                 if b.dev == p[1]:
                     b.snap.append(Snapshot(p[2], p[3], p[4], p[5], p[6]))
@@ -318,9 +318,9 @@ def leggi_tutto():
                 if b.dev == p[1]:
                     b.daparte.append(p[2])
                     break
-        # ⚠️ I campi si contano PRIMA di leggerli: una riga piu' corta del
-        # previsto — un lavoro spento, un systemctl che non risponde — manderebbe
-        # in errore la finestra invece di mostrare quello che c'e'.
+        # ⚠️ The fields are counted BEFORE reading them: a line shorter than
+        # expected — a job switched off, a systemctl that does not answer — would
+        # make the window error out instead of showing what is there.
         elif p[0] == "LAVORO" and p[1]:
             manutenzione[p[1]] = {"periodo": p[2], "ora": p[3], "attivo": p[4],
                                   "prossima": p[5], "ultima": p[6], "esito": p[7]}
@@ -334,7 +334,7 @@ def leggi_tutto():
     return snap, spazio, daparte, None, manutenzione, disco, verifica, bersagli
 
 
-# ---------- finestra ----------
+# ---------- window ----------
 class Snapshots(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -347,7 +347,7 @@ class Snapshots(QMainWindow):
         self.manutenzione = {}
         self.disco = None
         self.verifica = None
-        # i sistemi installati visti dalla live, e quello scelto
+        # the installed systems seen from the live session, and the chosen one
         self.bersagli = []
         self.bersaglio = None
 
@@ -378,9 +378,9 @@ class Snapshots(QMainWindow):
         h.addStretch(1)
         v.addLayout(h)
 
-        # --- il sistema da riparare, quando si gira dalla chiavetta live ---
-        # Resta nascosto sul sistema normale: chi non e' partito dalla chiavetta
-        # non deve nemmeno sapere che esiste.
+        # --- the system to repair, when running from the live USB stick ---
+        # Stays hidden on the normal system: who did not boot from the stick
+        # does not even need to know it exists.
         self.riga_bersaglio = QFrame()
         self.riga_bersaglio.setStyleSheet(
             "QFrame{border:1px solid #7a6034;border-radius:6px;"
@@ -397,7 +397,7 @@ class Snapshots(QMainWindow):
         v.addWidget(self.riga_bersaglio)
         self.riga_bersaglio.hide()
 
-        # avviso del sistema messo da parte (compare solo dopo un ripristino)
+        # notice about the system set aside (appears only after a restore)
         self.avviso = QFrame()
         self.avviso.setStyleSheet("QFrame{border:1px solid #7a6034;border-radius:6px;"
                                   "background:rgba(120,90,40,0.18);}")
@@ -416,11 +416,10 @@ class Snapshots(QMainWindow):
         self.avviso.hide()
         v.addWidget(self.avviso)
 
-        # Due schede: le fotografie e la manutenzione. Sono due cose che si
-        # fanno in momenti diversi — le fotografie quando qualcosa e' andato
-        # storto, la manutenzione una volta e poi mai piu' — e tenerle nella
-        # stessa pagina avrebbe riempito di comandi una finestra che vive di
-        # essere semplice.
+        # Two tabs: the snapshots and the maintenance. They are things done at
+        # different times — snapshots when something went wrong, maintenance once
+        # and never again — and keeping them on the same page would have filled
+        # with controls a window that lives on being simple.
         self.schede = QTabWidget()
         v.addWidget(self.schede, 1)
 
@@ -428,7 +427,7 @@ class Snapshots(QMainWindow):
         pv = QVBoxLayout(pagina_foto)
         pv.setContentsMargins(0, 8, 0, 0)
 
-        # elenco
+        # list
         self.box = QGroupBox(L("I tuoi snapshot", "Your snapshots"))
         bv = QVBoxLayout(self.box)
         bv.setSpacing(6)
@@ -448,7 +447,7 @@ class Snapshots(QMainWindow):
         self.stato.setStyleSheet("color:#b9a07a;")
         pv.addWidget(self.stato)
 
-        v = pv     # i bottoni qui sotto vanno nella pagina, non nella finestra
+        v = pv     # the buttons below go in the page, not in the window
         b = QHBoxLayout()
         self.bcancella = QPushButton(L("Cancella", "Delete"))
         self.bcancella.clicked.connect(self.cancella)
@@ -472,10 +471,11 @@ class Snapshots(QMainWindow):
         self.grp = QButtonGroup(self)
         self.ricarica()
 
-    # ---- manutenzione ----
-    # I quattro lavori, nell'ordine in cui contano a chi usa la macchina.
-    # Il testo non dice mai "scrub" o "balance": sono i nomi dello strumento,
-    # non della cosa che fa. Chi sa cosa sono li riconosce dalla descrizione.
+    # ---- maintenance ----
+    # The four jobs, in the order they matter to whoever uses the machine.
+    # The text never says "scrub" or "balance": those are the names of the tool,
+    # not of what it does. Who knows what they are recognises them from the
+    # description.
     LAVORI = (
         ("verifica",
          L("Verifica dei dati", "Data check"),
@@ -527,9 +527,9 @@ class Snapshots(QMainWindow):
 
         self.m_righe = {}
         for chiave, titolo, spiega in self.LAVORI:
-            # ⚠️ Niente QGroupBox col titolo: il titolo va in una riga sua,
-            # accanto al «?», o il pallino finirebbe dentro al riquadro e non
-            # accanto al nome di cio' che spiega.
+            # ⚠️ No QGroupBox with a title: the title goes on its own row, next to
+            # the «?», or the dot would end up inside the box and not next to the
+            # name of what it explains.
             g = QFrame()
             g.setStyleSheet("QFrame{border:1px solid #4a3c26;border-radius:6px;}")
             gv = QVBoxLayout(g)
@@ -539,7 +539,7 @@ class Snapshots(QMainWindow):
             tt = QLabel(titolo)
             tt.setStyleSheet("border:0;font-weight:700;color:#e8c878;")
             testa.addWidget(tt)
-            # La spiegazione sta QUI DENTRO, non nella pagina.
+            # The explanation is IN HERE, not on the page.
             a = Aiuto(spiega)
             testa.addWidget(a)
             testa.addStretch(1)
@@ -565,7 +565,7 @@ class Snapshots(QMainWindow):
             stato.setStyleSheet("border:0;color:#8d7a5c;")
             gv.addWidget(stato)
 
-            # l'ora non ha senso se il lavoro non si fa mai
+            # the time makes no sense if the job is never run
             def collega(c=quando, o=ora, e=etich_ora):
                 def cambiato():
                     attivo = c.currentData() != "mai"
@@ -591,9 +591,9 @@ class Snapshots(QMainWindow):
 
         b = QHBoxLayout()
         b.addStretch(1)
-        # ⚠️ Un bottone solo, non uno per lavoro: pkexec ricorda l'autorizzazione
-        # per qualche minuto, ma cambiando quattro cose una per volta si
-        # rischierebbero quattro richieste di password.
+        # ⚠️ A single button, not one per job: pkexec remembers the authorisation
+        # for a few minutes, but changing four things one at a time would risk
+        # four password prompts.
         self.m_salva = QPushButton(L("Salva la programmazione", "Save the schedule"))
         self.m_salva.clicked.connect(self.salva_manutenzione)
         b.addWidget(self.m_salva)
@@ -601,16 +601,16 @@ class Snapshots(QMainWindow):
         return p
 
     def mostra_manutenzione(self):
-        """Riempie la scheda con quello che ha detto il programma di lettura."""
+        """Fill the tab with what the reading program said."""
         for chiave, r in self.m_righe.items():
             d = self.manutenzione.get(chiave)
             if d is None:
                 r["stato"].setText(L("stato sconosciuto", "state unknown"))
                 continue
-            # il periodo
+            # the period
             i = r["quando"].findData(d["periodo"])
             r["quando"].setCurrentIndex(i if i >= 0 else 0)
-            # l'ora: se non l'abbiamo scelta noi, il timer parte a mezzanotte
+            # the time: if we did not choose it, the timer starts at midnight
             hh, mm = (d["ora"] or "03:00").split(":")[:2] if d["ora"] else ("00", "00")
             r["ora"].setTime(QTime(int(hh), int(mm)))
             r["attiva"]()
@@ -622,9 +622,9 @@ class Snapshots(QMainWindow):
                 pezzi.append(L("non programmata", "not scheduled"))
             if d["ultima"]:
                 pezzi.append(L("ultima: %s", "last: %s") % d["ultima"])
-            # Il dato che riguarda QUESTO lavoro sta sotto questo lavoro, non in
-            # un paragrafo in cima alla pagina: cosi' si legge accanto al
-            # comando che lo cambia.
+            # The figure about THIS job sits under this job, not in a paragraph at
+            # the top of the page: so it is read next to the control that changes
+            # it.
             if chiave == "spazio" and self.disco:
                 _libero, allocato, usato = self.disco
                 try:
@@ -646,16 +646,16 @@ class Snapshots(QMainWindow):
         if self.disco:
             libero, allocato, usato = self.disco
             t.append(L("Spazio libero: %s.", "Free space: %s.") % bytes_leggibili(libero))
-        # ⚠️ In cima resta SOLO il dato. Prima qui c'erano tre frasi di fila —
-        # spazio libero, cos'e' lo spazio tenuto da parte, esito dell'ultima
-        # verifica — ed erano la prima cosa che si leggeva ogni volta che si
-        # apriva la pagina. Quello che riguarda un singolo lavoro e' finito
-        # sotto quel lavoro, e il perche' dietro al suo «?».
+        # ⚠️ Only the figure stays at the top. There used to be three sentences in
+        # a row here — free space, what the reserved space is, result of the last
+        # scrub — and they were the first thing read every time the page was
+        # opened. What concerns a single job went under that job, and the why
+        # behind its «?».
         self.m_testa.setText(" ".join(t))
 
     def salva_manutenzione(self):
-        # Solo cio' che e' cambiato davvero: riscrivere un lavoro che sta gia'
-        # cosi' vuol dire rigenerare i timer per niente.
+        # Only what really changed: rewriting a job that is already like that
+        # means regenerating the timers for nothing.
         da_fare = []
         for chiave, r in self.m_righe.items():
             periodo = r["quando"].currentData()
@@ -670,9 +670,9 @@ class Snapshots(QMainWindow):
             self.m_stato.setStyleSheet("color:#b9a07a;")
             return
 
-        # ⚠️ La deframmentazione si accende solo dopo aver detto per esteso cosa
-        # comporta. E' l'unico lavoro che puo' far crescere lo spazio occupato
-        # invece di ridurlo, e chi la accende di solito si aspetta il contrario.
+        # ⚠️ Defragmentation is turned on only after spelling out what it implies.
+        # It is the only job that can increase the used space instead of reducing
+        # it, and whoever turns it on usually expects the opposite.
         for chiave, periodo, _ora in da_fare:
             if chiave == "deframmenta" and periodo != "mai":
                 r = QMessageBox.question(
@@ -707,7 +707,7 @@ class Snapshots(QMainWindow):
                                  L("Programmazione salvata.", "Schedule saved."))
             self.m_stato.setStyleSheet("color:#9ccf6a;font-weight:600;")
 
-    # ---- elenco ----
+    # ---- list ----
     def ricarica(self):
         for btn in list(self.grp.buttons()):
             self.grp.removeButton(btn)
@@ -720,9 +720,9 @@ class Snapshots(QMainWindow):
          self.manutenzione, self.disco, self.verifica,
          self.bersagli) = leggi_tutto()
 
-        # Dalla chiavetta: si mostra il selettore e si lavora sul sistema
-        # scelto. Il primo si sceglie da solo, che nel caso normale — un disco,
-        # un sistema — vuol dire che non c'e' niente da scegliere.
+        # From the USB stick: show the selector and work on the chosen system.
+        # The first one is chosen automatically, which in the normal case — one
+        # disk, one system — means there is nothing to choose.
         if self.bersagli:
             vecchio = self.bersaglio.dev if self.bersaglio else None
             self.scelta_bersaglio.blockSignals(True)
@@ -740,7 +740,7 @@ class Snapshots(QMainWindow):
             self.riga_bersaglio.show()
             self.snap = self.bersaglio.snap
             self.daparte = self.bersaglio.daparte
-            # lo spazio che conta e' quello del disco che si ripara
+            # the space that matters is that of the disk being repaired
             if self.bersaglio.spazio:
                 spazio = self.bersaglio.spazio
             self.sub.setText(
@@ -752,17 +752,17 @@ class Snapshots(QMainWindow):
             self.bersaglio = None
             self.riga_bersaglio.hide()
         if errore:
-            # ⚠️ Se l'utente annulla la richiesta di autorizzazione finiamo qui:
-            # non e' un guasto, e non va detto come se lo fosse.
+            # ⚠️ If the user cancels the authorisation request we end up here: it
+            # is not a fault, and must not be said as if it were.
             self.stato.setText(errore)
             self.stato.setStyleSheet("color:#cf8a6a;")
             self.snap = []
             return
 
-        # ⚠️ Lo spazio libero NON va nel sottotitolo: quello dice a cosa serve la
-        # finestra, ed e' la prima cosa che legge chi la apre la prima volta.
-        # Scrivendocelo sopra si perdeva la spiegazione per un numero che sta
-        # benissimo in fondo, accanto al conteggio.
+        # ⚠️ The free space does NOT go in the subtitle: that says what the window
+        # is for, and is the first thing read by whoever opens it the first time.
+        # Writing over it lost the explanation for a number that is perfectly fine
+        # at the bottom, next to the count.
         self.spazio = spazio
         if self.daparte:
             self.avviso_testo.setText(
@@ -776,14 +776,14 @@ class Snapshots(QMainWindow):
             self.avviso.hide()
 
         if not self.snap:
-            # ⚠️ Due elenchi vuoti che sembrano uguali e non lo sono affatto.
+            # ⚠️ Two empty lists that look the same and are not at all.
             #
-            # Dopo un ripristino la cronologia non e' persa: SEGUE il sistema
-            # nuovo, e quello parte al riavvio. Fino ad allora questa finestra
-            # gira sul sistema vecchio, dove /.snapshots non c'e' piu' — e
-            # scrivere «non c'e' ancora nessuna fotografia» proprio a chi ha
-            # appena ripristinato vorrebbe dire annunciargli di avergli perso
-            # tutto. Visto sulla Generic subito dopo un ripristino vero.
+            # After a restore the history is not lost: it FOLLOWS the new system,
+            # which starts at reboot. Until then this window runs on the old
+            # system, where /.snapshots is no longer there — and writing «non c'e'
+            # ancora nessuna fotografia» to someone who has just restored would
+            # mean telling them we lost everything. Seen on the Generic right
+            # after a real restore.
             if self.daparte:
                 testo = L("Hai appena ripristinato. Gli snapshot sono nel sistema "
                           "che parte al prossimo riavvio: riappariranno tutti da lì.",
@@ -799,8 +799,8 @@ class Snapshots(QMainWindow):
             self.listlay.addWidget(vuoto)
             self.listlay.addStretch(1)
             self.aggiorna_bottoni()
-            # ⚠️ anche qui: senza elenco la scheda della manutenzione resterebbe
-            # vuota, e non c'entra niente col fatto che non ci siano fotografie.
+            # ⚠️ here too: without a list the maintenance tab would stay empty,
+            # and that has nothing to do with there being no snapshots.
             self.mostra_manutenzione()
             return
 
@@ -857,9 +857,9 @@ class Snapshots(QMainWindow):
 
     def aggiorna_bottoni(self):
         c = self.scelto() is not None
-        # Su un altro disco si RIPARA e basta: creare o cancellare uno snapshot
-        # passa da snapper, che lavora sulla configurazione del sistema in
-        # funzione. Spenti invece che nascosti, cosi' si vede che ci sono.
+        # On another disk you only REPAIR: creating or deleting a snapshot goes
+        # through snapper, which works on the configuration of the running system.
+        # Disabled rather than hidden, so you can see they exist.
         altrove = self.bersaglio is not None
         self.bcancella.setEnabled(c and not altrove)
         self.bripristina.setEnabled(c)
@@ -879,9 +879,9 @@ class Snapshots(QMainWindow):
             self.ricarica()
 
     def esegui(self, argomenti, attesa=600):
-        # ⚠️ Il disco si mette PRIMA dell'azione: l'aiutante lo legge come primo
-        # argomento e poi scorre. Metterlo in coda lo farebbe scambiare per il
-        # numero di uno snapshot.
+        # ⚠️ The disk goes BEFORE the action: the helper reads it as first
+        # argument and then shifts. Putting it last would get it mistaken for a
+        # snapshot number.
         if self.bersaglio:
             argomenti = ["--disco", self.bersaglio.dev] + list(argomenti)
         rc, out, err = sh(["pkexec", HELPER] + argomenti, attesa)
@@ -889,18 +889,18 @@ class Snapshots(QMainWindow):
 
     @staticmethod
     def spiega(testo):
-        """Traduce i messaggi dell'aiutante, che parla inglese con un'etichetta.
+        """Translate the messages of the helper, which speaks English with a tag.
 
-        L'aiutante e' un programma a se': gira da root, e lo si puo' chiamare
-        anche da terminale. Non puo' sapere in che lingua sta la finestra, e
-        scrivere italiano li' dentro vorrebbe dire mostrarlo pari pari a un
-        tedesco. Quindi manda «ERR:zero snapshot 0 is the running system…» e la
-        traduzione la mette qui chi la lingua la conosce.
+        The helper is a program of its own: it runs as root, and can also be
+        called from a terminal. It cannot know the window's language, and writing
+        Italian in it would mean showing it as is to a German. So it sends
+        «ERR:zero snapshot 0 is the running system…» and the translation is added
+        here, by whoever knows the language.
 
-        ⚠️ L'etichetta sconosciuta NON si scarta: si mostra il testo inglese che
-        l'accompagna. Se un giorno l'aiutante e' piu' nuovo dell'applicazione —
-        succede, sono due pacchetti — chi guarda legge comunque qualcosa di
-        sensato invece di una riga vuota.
+        ⚠️ An unknown tag is NOT discarded: the English text that comes with it is
+        shown. If one day the helper is newer than the application — it happens,
+        they are two packages — the reader still gets something sensible instead
+        of an empty line.
         """
         t = (testo or "").strip()
         if not t.startswith("ERR:"):
@@ -936,8 +936,8 @@ class Snapshots(QMainWindow):
         self.stato.setText(L("Sto facendo lo snapshot…", "Taking the snapshot…"))
         QApplication.processEvents()
         rc, out, err = self.esegui(["crea", testo.strip()], 300)
-        self.ricarica()          # prima l'elenco, poi l'esito: al contrario
-                                 # la ricarica cancellava il messaggio
+        self.ricarica()          # list first, then the result: the other way round
+                                 # the reload wiped the message
         if rc == 0:
             self.bene(L("Fatto.", "Done."))
         else:
@@ -957,31 +957,31 @@ class Snapshots(QMainWindow):
         if r != QMessageBox.StandardButton.Yes:
             return
         rc, out, err = self.esegui(["cancella", s.num], 300)
-        self.ricarica()          # prima l'elenco, poi l'esito: al contrario
-                                 # la ricarica cancellava il messaggio
+        self.ricarica()          # list first, then the result: the other way round
+                                 # the reload wiped the message
         if rc == 0:
             self.bene(L("Cancellato.", "Deleted."))
         else:
             self.male(self.spiega(err or out))
 
-    # ---- la pulizia ----
-    # Quante fotografie recenti restano comunque. Tre e' il numero che snapper
-    # tiene gia' per conto suo (NUMBER_LIMIT), quindi non introduce una regola
-    # nuova da spiegare: e' la stessa che il sistema applica da solo.
+    # ---- the cleanup -----
+    # How many recent snapshots are kept anyway. Three is the number snapper
+    # already keeps by itself (NUMBER_LIMIT), so there is no new rule to
+    # explain: it is the same one the system applies on its own.
     TIENE = 3
 
     def da_buttare(self):
-        """Quali si propone di cancellare, e quali restano. Mai a indovinare.
+        """Which ones we propose to delete, and which stay. Never by guessing.
 
-        Restano sempre, oltre alle piu' recenti:
-          - quella dell'installazione, che e' l'unico punto di ritorno al
-            sistema com'era appena uscito dalla ISO, e non si rifa' piu';
-          - quella da cui il sistema e' partito, se ci si e' dentro (l'aiutante
-            rifiuterebbe comunque, ma proporla e poi fallire sarebbe scortese).
+        Besides the most recent ones, these always stay:
+          - the installation one, the only way back to the system as it came
+            out of the ISO, and it cannot be made again;
+          - the one the system booted from, if we are inside it (the helper
+            would refuse anyway, but proposing it and then failing is rude).
         """
         radice = sh(["findmnt", "-no", "SOURCE", "/"], 10)[1]
         tieni, butta = [], []
-        for i, s in enumerate(self.snap):        # gia' ordinati, i piu' recenti in cima
+        for i, s in enumerate(self.snap):        # already sorted, most recent first
             d = (s.descrizione or "").lower()
             protetta = (i < self.TIENE
                         or "clean install" in d
@@ -1002,11 +1002,10 @@ class Snapshots(QMainWindow):
         elenco = "\n".join("   • %s   %s" % (s.data_scritta(), s.in_parole()) for s in butta)
         resta = "\n".join("   • %s   %s" % (s.data_scritta(), s.in_parole()) for s in tieni)
 
-        # PRIMA conferma: cosa succede, per esteso. Qui si legge.
-        # ⚠️ Non si promette un numero di gigabyte liberati: le quote btrfs sono
-        # spente, e con gli snapshot lo spazio recuperato dipende da quanto
-        # ciascuno condivide con gli altri. Dire una cifra inventata sarebbe
-        # peggio che non dirla.
+        # FIRST confirmation: what happens, in full. This is where one reads.
+        # ⚠️ No number of freed gigabytes is promised: btrfs quotas are off,
+        # and with snapshots the space recovered depends on how much each one
+        # shares with the others. A made-up figure would be worse than none.
         d1 = QMessageBox(self)
         d1.setWindowTitle(L("Fare pulizia?", "Clean up?"))
         d1.setText(L("Butto %d snapshot e ne tengo %d.",
@@ -1023,8 +1022,8 @@ class Snapshots(QMainWindow):
         if d1.exec() != QMessageBox.StandardButton.Yes:
             return
 
-        # SECONDA conferma: corta, secca, e con il No gia' selezionato. Serve a
-        # spezzare il doppio clic distratto sul primo «Sì».
+        # SECOND confirmation: short, blunt, with No already selected. It is
+        # there to break the absent-minded double click on the first «Yes».
         d2 = QMessageBox(self)
         d2.setIcon(QMessageBox.Icon.Warning)
         d2.setWindowTitle(L("Sicuro?", "Are you sure?"))
@@ -1070,16 +1069,16 @@ class Snapshots(QMainWindow):
         self.stato.setText(L("Sto tornando indietro…", "Going back…"))
         QApplication.processEvents()
         rc, out, err = self.esegui(["ripristina", s.num], 900)
-        # anche qui: prima l'elenco, poi l'esito, o la ricarica lo cancella
+        # here too: list first, then the result, or the reload wipes it
         self.ricarica()
         if rc != 0:
             self.male(self.spiega(err or out))
             return
-        # ⚠️ Riparando un ALTRO disco dalla chiavetta, «riavvia adesso» sarebbe
-        # un consiglio sbagliato: riavviando si torna nella chiavetta, non nel
-        # sistema riparato. Chi lo seguisse non troverebbe niente di cambiato e
-        # concluderebbe che il ripristino non ha funzionato. Qui si dice invece
-        # l'unica cosa che serve fare: togliere la chiavetta e avviare da disco.
+        # ⚠️ When repairing ANOTHER disk from the USB stick, «reboot now» would
+        # be wrong advice: a reboot goes back into the stick, not into the
+        # repaired system. Whoever followed it would find nothing changed and
+        # conclude the restore did not work. So we say the only thing to do:
+        # remove the stick and boot from the disk.
         if self.bersaglio:
             self.bene(L("Fatto. Togli la chiavetta e avvia da disco: "
                         "partirà il sistema di quella data.",
@@ -1089,9 +1088,9 @@ class Snapshots(QMainWindow):
 
         self.bene(L("Fatto. Al prossimo riavvio parte il sistema di quella data.",
                     "Done. On the next restart the system from that date will boot."))
-        # ⚠️ Titolo e corpo non possono essere la stessa chiave inglese con due
-        # italiani diversi: nel dizionario condiviso la chiave e' la stringa
-        # inglese, quindi una delle due traduzioni scaccerebbe l'altra.
+        # ⚠️ Title and body cannot be the same English key with two different
+        # Italian texts: in the shared dictionary the key is the English string,
+        # so one of the two translations would push out the other.
         if QMessageBox.question(
                 self, L("Riavviare adesso?", "Restart now?"),
                 L("Al ritorno troverai il sistema di quella data.",
@@ -1108,8 +1107,8 @@ class Snapshots(QMainWindow):
         if r != QMessageBox.StandardButton.Yes:
             return
         rc, out, err = self.esegui(["annulla"], 600)
-        self.ricarica()          # prima l'elenco, poi l'esito: al contrario
-                                 # la ricarica cancellava il messaggio
+        self.ricarica()          # list first, then the result: the other way round
+                                 # the reload wiped the message
         if rc == 0:
             self.bene(L("Fatto. Riavvia per tornare al sistema di prima.",
                         "Done. Restart to go back to the previous system."))
@@ -1126,8 +1125,8 @@ class Snapshots(QMainWindow):
         if r != QMessageBox.StandardButton.Yes:
             return
         rc, out, err = self.esegui(["pulisci"], 600)
-        self.ricarica()          # prima l'elenco, poi l'esito: al contrario
-                                 # la ricarica cancellava il messaggio
+        self.ricarica()          # list first, then the result: the other way round
+                                 # the reload wiped the message
         if rc == 0:
             self.bene(L("Spazio liberato.", "Space freed."))
         else:
@@ -1139,8 +1138,8 @@ class Snapshots(QMainWindow):
         self.stato.setStyleSheet("color:#9ccf6a;font-weight:600;")
 
     def male(self, msg):
-        # pkexec esce con 126 quando l'autorizzazione viene negata o annullata:
-        # non e' un guasto del programma e non va scritto come tale.
+        # pkexec exits with 126 when authorization is denied or cancelled: it is
+        # not a fault of the program and must not be reported as one.
         if not msg:
             msg = L("operazione annullata", "operation cancelled")
         self.stato.setText(msg)

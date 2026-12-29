@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-u"""Legge le tabelle ATOM del VBIOS della BC-250.
+u"""Reads the ATOM tables of the BC-250 VBIOS.
 
-Niente strutture ricopiate a mano: campi e scostamenti si ricavano da
-atomfirmware.h, il file del kernel. È il motivo per cui questo lettore trova
-la tabella dati e il primo tentativo no: gli scostamenti scritti a occhio
-sbagliavano di due byte e leggevano zero dove c'era un puntatore.
+No structures copied by hand: fields and offsets are derived from
+atomfirmware.h, the kernel file. That is why this reader finds the data table and
+the first attempt did not: the offsets written by eye were off by two bytes and
+read zero where there was a pointer.
 
-Uso:  python leggi_atom.py vbios.rom [atomfirmware.h]
+Usage:  python leggi_atom.py vbios.rom [atomfirmware.h]
 """
 from __future__ import unicode_literals
 import io, re, struct, sys
@@ -26,11 +26,11 @@ STRUTTURE = set(re.findall(r'struct\s+(atom_\w+)\s*\{', h))
 
 
 def campi(nome):
-    u"""Campi scalari di una struct, con lo scostamento calcolato.
+    u"""Scalar fields of a struct, with the computed offset.
 
-    ⚠️ Si ferma al primo campo che non è uno scalare o un vettore di scalari:
-    da lì gli scostamenti non sarebbero più affidabili, e un numero sbagliato
-    detto con sicurezza è peggio di nessun numero.
+    ⚠️ It stops at the first field that is not a scalar or an array of scalars:
+    from there on the offsets would no longer be reliable, and a wrong number
+    stated with confidence is worse than no number.
     """
     m = re.search(r'struct\s+' + nome + r'\s*\{(.*?)\n\};', h, re.S)
     if not m:
@@ -85,10 +85,10 @@ def mostra(nome_struct, base, limite=40):
         print("      (%s)" % nota)
 
 
-# Il nome nell'elenco e quello della struct non coincidono, e non si ricavano
-# l'uno dall'altro: «integratedsysteminfo» sta in atom_integrated_system_info,
-# «dce_info» in atom_display_controller_info. Questa corrispondenza è scritta,
-# non indovinata.
+# The name in the list and the struct name do not match, and cannot be derived
+# from each other: «integratedsysteminfo» is in atom_integrated_system_info,
+# «dce_info» in atom_display_controller_info. This mapping is written down, not
+# guessed.
 CORRISPONDENZE = {
     "firmwareinfo": "firmware_info",
     "integratedsysteminfo": "integrated_system_info",
@@ -107,13 +107,13 @@ CORRISPONDENZE = {
 
 
 def struttura_per(tabella, fr, cr):
-    u"""Il nome della struct per questa tabella e questa versione.
+    u"""The struct name for this table and this version.
 
-    ⚠️ Prima qui c'era un punteggio di somiglianza fra nomi. A parità di
-    punteggio l'ordine dipendeva da un insieme, e Python mescola gli insiemi a
-    ogni avvio: lo stesso VBIOS dava «display_controller_info» in una stampa e
-    «asic_profiling_info» in quella dopo, con i numeri sbagliati stampati con la
-    stessa faccia sicura. Meglio dire «non lo so» che tirare a indovinare.
+    ⚠️ There used to be a similarity score between names here. On a tie the order
+    depended on a set, and Python shuffles sets at every start: the same VBIOS
+    gave «display_controller_info» in one printout and «asic_profiling_info» in
+    the next, with the wrong numbers printed with the same confident face. Better
+    to say «I do not know» than to guess.
     """
     base = CORRISPONDENZE.get(tabella)
     if not base:

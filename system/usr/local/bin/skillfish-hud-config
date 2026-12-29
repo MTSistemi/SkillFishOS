@@ -1,53 +1,51 @@
 #!/bin/bash
-# Genera la configurazione del HUD dai sensori che questa macchina ha davvero,
-# e nell'ordine che ha scelto chi lo usa.
+# Generates the HUD configuration from the sensors this machine really has, in the
+# order chosen by whoever uses it.
 #
-# PERCHE' ESISTE
-# La configurazione di conky era scritta a mano sulla BC-250: 16 barre perche'
-# quella scheda ha 16 thread, sensori amdgpu, ventola nct6686, VRAM, Compute
-# Unit. Su un PC diverso quelle voci tornano VUOTE, conky non riesce a misurare
-# l'ingombro del testo, riduce la finestra a pochi pixel e sparisce. Non
-# degrada: sparisce. Per questo il HUD era stato limitato alla sola BC-250 —
-# una toppa onesta, ma sull'edizione Generic voleva dire spedire un avvio
-# automatico e una configurazione che non potevano funzionare per nessuno.
+# WHY IT EXISTS
+# The conky configuration was written by hand on the BC-250: 16 bars because that
+# board has 16 threads, amdgpu sensors, nct6686 fan, VRAM, Compute Units. On a
+# different PC those entries come back EMPTY, conky cannot measure the size of the
+# text, shrinks the window to a few pixels and disappears. It does not degrade: it
+# disappears. That is why the HUD had been limited to the BC-250 alone — an honest
+# patch, but on the Generic edition it meant shipping an autostart and a
+# configuration that could not work for anyone.
 #
-# Qui si fa il contrario: si chiede a `skillfish-hud-val` ogni valore, si tiene
-# solo quello che risponde, e si scrive una configurazione su misura. Su una
-# BC-250 esce esattamente il HUD di prima; su un portatile Intel escono CPU,
-# RAM e disco; su un PC con scheda NVIDIA esce anche la temperatura della GPU.
+# Here we do the opposite: ask `skillfish-hud-val` for every value, keep only what
+# answers, and write a tailored configuration. On a BC-250 you get exactly the
+# previous HUD; on an Intel laptop you get CPU, RAM and disk; on a PC with an
+# NVIDIA card you also get the GPU temperature.
 #
-# LE PREFERENZE (novita' del 21/08/2026)
-# Che cosa mostrare, in che ordine, dove e quanto grande lo decide chi usa la
-# macchina, con SkillFishOS HUD. Le scelte stanno in ~/.config/skillfish/hud.json
-# e questo script le legge.
+# THE PREFERENCES (new on 21/08/2026)
+# What to show, in which order, where and how big is decided by whoever uses the
+# machine, with SkillFishOS HUD. The choices are in ~/.config/skillfish/hud.json
+# and this script reads them.
 #
-# ⚠️ SENZA QUEL FILE NON CAMBIA NIENTE. L'ordine predefinito e i valori
-# predefiniti sono esattamente quelli di prima, byte per byte: chi ha gia' il
-# HUD sulla scheda non deve accorgersi che e' cambiato qualcosa finche' non
-# apre l'applicazione e sceglie.
+# ⚠️ WITHOUT THAT FILE NOTHING CHANGES. The default order and default values are
+# exactly the previous ones, byte for byte: whoever already has the HUD on the board
+# must not notice that anything changed until they open the application and choose.
 #
-# ⚠️ E le preferenze non possono far sparire il HUD. Un blocco scelto ma senza
-# dati non viene scritto (e' il motivo per cui questo script esiste), e se
-# l'utente li spegne TUTTI si rimette almeno il titolo: una finestra senza testo
-# e' la finestra da 15x15 pixel da cui siamo partiti.
+# ⚠️ And the preferences cannot make the HUD disappear. A block that is chosen but
+# has no data is not written (the reason this script exists), and if the user turns
+# ALL of them off at least the title is put back: a window without text is the
+# 15x15 pixel window we started from.
 #
-#   uso:  skillfish-hud-config [percorso]     (default: ~/.config/conky/skillfish.conf)
+#   usage:  skillfish-hud-config [path]     (default: ~/.config/conky/skillfish.conf)
 set -u
 
-# Versione del GENERATORE, non del HUD. Si alza ogni volta che cambia cio che
-# viene scritto nella configurazione: skillfish-hud confronta questo numero
-# con quello scritto dentro e rigenera se non coincide.
+# Version of the GENERATOR, not of the HUD. It is raised every time what gets written
+# in the configuration changes: skillfish-hud compares this number with the one
+# written inside and regenerates if they differ.
 #
-# PERCHE SERVE: il controllo di prima guardava solo il numero di barre contro
-# i thread. Su una macchina che non cambia hardware quei due numeri coincidono
-# per sempre, quindi una configurazione scritta mesi fa non veniva MAI
-# aggiornata: la riga della versione del kernel, aggiunta il 18/08, non
-# compariva a chi aveva gia il HUD in funzione. Misurato sulla BC-250, che
-# aveva ancora la configurazione del 9 agosto.
+# WHY IT IS NEEDED: the previous check only looked at the number of bars against the
+# threads. On a machine that does not change hardware those two numbers match
+# forever, so a configuration written months ago was NEVER updated: the kernel
+# version line, added on 18/08, did not appear to those who already had the HUD
+# running. Measured on the BC-250, which still had the configuration of 9 August.
 #
-# ⚠️ Da 9 in poi la versione dipende ANCHE dalle preferenze: due macchine con
-# lo stesso hardware possono volere HUD diversi, quindi il confronto da solo
-# non basta piu' e skillfish-hud guarda anche la data del file delle scelte.
+# ⚠️ From 9 on the version ALSO depends on the preferences: two machines with the
+# same hardware may want different HUDs, so the comparison alone is not enough any
+# more and skillfish-hud also looks at the date of the choices file.
 #
 # 12: Bluetooth decided by conky at run time (see b_bluetooth). Raising the
 #     number is what rewrites the configurations that lost the section.
@@ -57,10 +55,10 @@ OUT="${1:-$HOME/.config/conky/skillfish.conf}"
 PREF="${SKILLFISH_HUD_PREF:-$HOME/.config/skillfish/hud.json}"
 [ -x "$VAL" ] || { echo "$VAL is missing" >&2; exit 1; }
 
-# --- le preferenze -----------------------------------------------------------
-# Si leggono con python3, che c'e' sempre (lo vogliono tutte le nostre app), e
-# senza fidarsi: un file rotto o scritto a mano non deve impedire al HUD di
-# partire, quindi ogni lettura ha il suo valore di ripiego.
+# --- the preferences ---------------------------------------------------------
+# Read with python3, which is always there (all our apps require it), and without
+# trusting it: a broken or hand-written file must not stop the HUD from starting,
+# so every read has its fallback value.
 pref(){ python3 - "$PREF" "$1" "$2" <<'PY' 2>/dev/null || printf '%s' "$2"
 import io, json, sys
 percorso, chiave, ripiego = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -77,12 +75,11 @@ PY
 }
 
 ORDINE_PREDEFINITO="titolo kernel cpu barre gpu gpubar volt vram ram fan disco bluetooth"
-# ⚠️ «nessuna preferenza» e «ho scelto di non mostrare niente» sono due cose
-# diverse, e trattarle uguali dava il risultato peggiore: chi spegneva tutte le
-# voci si ritrovava il HUD completo, cioe' l'esatto contrario di quello che
-# aveva chiesto. Il segnaposto distingue i due casi — la chiave assente ricade
-# sull'ordine di sempre, la lista vuota resta vuota e finisce sul ripiego del
-# titolo, che e' l'unica cosa che non si puo' togliere.
+# ⚠️ «no preference» and «I chose to show nothing» are two different things, and
+# treating them alike gave the worst result: whoever turned off every entry got the
+# full HUD, the exact opposite of what they had asked for. The placeholder tells the
+# two cases apart — a missing key falls back to the usual order, an empty list stays
+# empty and ends up on the title fallback, the only thing that cannot be removed.
 ORDINE=$(pref voci "@@ASSENTE@@")
 [ "$ORDINE" = "@@ASSENTE@@" ] && ORDINE="$ORDINE_PREDEFINITO"
 POSIZIONE=$(pref posizione top_right)
@@ -91,58 +88,57 @@ OPACITA=$(pref opacita 165)
 FONT=$(pref font 9)
 INTERVALLO=$(pref intervallo 2)
 
-# c'e' <chiave>: vero se il valore non e' vuoto e non e' un segnaposto
+# c'e' <key>: true if the value is not empty and not a placeholder
 ce(){ v=$("$VAL" "$1" 2>/dev/null); [ -n "$v" ] && [ "$v" != "?" ] && [ "$v" != "0" ]; }
-# gpu_util torna 0 anche quando il dato non c'e': si distingue guardando la fonte
+# gpu_util returns 0 even when the data is missing: tell apart by looking at the source
 ce_util(){ [ -r /run/skillfish-gpu-util ] || \
            for d in /sys/class/drm/card[0-9]/device/gpu_busy_percent; do [ -e "$d" ] && return 0; done
            [ -r /run/skillfish-gpu-util ]; }
 
 THREAD=$(nproc 2>/dev/null || echo 4)
 PER_RIGA=8
-# la larghezza della barra della GPU segue la larghezza della finestra
+# the width of the GPU bar follows the width of the window
 BARRA_GPU=$(( LARGHEZZA - 32 ))
 
-# ============================ i blocchi =====================================
-# Uno per riga del HUD. Ognuno scrive se stesso oppure NIENTE quando i dati non
-# ci sono: e' quello che permette alla stessa configurazione di funzionare su
-# una BC-250 e su un portatile Intel.
+# ============================ the blocks ====================================
+# One per HUD line. Each writes itself or NOTHING when there is no data: that is
+# what lets the same configuration work on a BC-250 and on an Intel laptop.
 
 b_titolo(){
   printf '${font DejaVu Sans:bold:size=%s}${color}SkillFish${color1}OS${font}${alignr}${color1}${time %%a %%d  %%H:%%M}\n' "$((FONT+3))"
 }
 
-# La versione del kernel sotto al nome: e' identita', non una misura, quindi
-# sta in alto e in tono spento invece che fra i sensori.
+# The kernel version under the name: it is identity, not a measurement, so it goes
+# at the top in a dim shade rather than among the sensors.
 #
-# ⚠️ Della stessa dimensione delle altre righe, non due punti piu' piccola.
-# Resta spenta di COLORE — che e' quello che la fa leggere come identita' e non
-# come un sensore — ma a sette punti su uno schermo grande non si leggeva
-# proprio, ed e' la riga che serve quando qualcuno chiede «che kernel hai?».
+# ⚠️ Same size as the other lines, not two points smaller. It stays dim in COLOUR —
+# which is what makes it read as identity and not as a sensor — but at seven points
+# on a large screen it could not be read at all, and it is the line you need when
+# someone asks «which kernel do you have?».
 b_kernel(){
   printf '${voffset 1}${color2}${font DejaVu Sans:size=%s}${execi 9999 skillfish-hud-val kernel}${font}\n' "$FONT"
 }
 
-# --- CPU: la frequenza e il carico ci sono su qualunque macchina -------------
+# --- CPU: frequency and load are there on any machine ------------------------
 b_cpu(){
   printf '${voffset 5}${color2}CPU   ${color1}${freq_g} GHz'
   ce cpu_temp && printf '${color2}    ${color1}${execi %s skillfish-hud-val cpu_temp}°C' "$INTERVALLO"
   printf '${color2}    ${execi 9999 skillfish-hud-val lbl_use} ${color1}${cpu cpu0}%%\n'
 }
 
-b_barre(){                       # le barre dei thread, disegnate al volo
-  # ⚠️ NON si scrivono qui le barre una per una. Il numero di thread cambia —
-  # si sbloccano due core, se ne spengono per una prova — e una configurazione
-  # scritta una volta sola continuerebbe a disegnarne sedici con le ultime
-  # ferme a zero. È la prima cosa su cui cade l'occhio.
-  # conky rilegge e interpreta l'uscita di execpi a ogni giro, quindi il numero
-  # di barre segue i thread ONLINE senza riavviare niente.
+b_barre(){                       # the thread bars, drawn on the fly
+  # ⚠️ The bars are NOT written here one by one. The number of threads changes —
+  # two cores get unlocked, some are switched off for a test — and a configuration
+  # written once would keep drawing sixteen with the last ones stuck at zero.
+  # It is the first thing the eye falls on.
+  # conky re-reads and parses the output of execpi at every round, so the number
+  # of bars follows the ONLINE threads without restarting anything.
   printf '${execpi %s skillfish-hud-cpubars}\n' "$INTERVALLO"
 }
 
-# --- GPU: solo le voci che questa scheda espone ------------------------------
-# I pezzi si uniscono con un separatore SOLO se qualcosa li precede, altrimenti
-# la riga comincia con uno spazio vuoto e sembra un difetto grafico.
+# --- GPU: only the entries this board exposes --------------------------------
+# The pieces are joined with a separator ONLY if something precedes them, otherwise
+# the line starts with a blank and looks like a graphical defect.
 b_gpu(){
   riga_gpu=""
   unisci(){ [ -n "$riga_gpu" ] && riga_gpu="${riga_gpu}"'${color2}  '; riga_gpu="${riga_gpu}$1"; }
@@ -163,10 +159,10 @@ b_volt(){
   [ -n "$linea" ] && printf '%s\n' "$linea"
 }
 
-# VRAM: dove il driver dice quanta ne e' in uso si scrive "usata / totale",
-# dove dice solo quanta ce n'e' si scrive il totale e basta. Su AMD i due numeri
-# stanno in sysfs; altrove il totale lo dichiara Vulkan e lo deposita
-# skillfish-sensori all'avvio, mentre l'uso non lo espone nessuno.
+# VRAM: where the driver says how much is in use we write "used / total", where it
+# only says how much there is we write the total alone. On AMD both numbers are in
+# sysfs; elsewhere Vulkan declares the total and skillfish-sensori stores it at
+# boot, while nobody exposes the usage.
 b_vram(){
   linea=""
   if ce vram && ce vram_tot; then
@@ -176,42 +172,42 @@ b_vram(){
   elif ce vram; then
     linea='${color2}VRAM  ${color1}${execi 2 skillfish-hud-val vram} MiB'
   fi
-  # La frequenza della memoria video la espone amdgpu; nouveau e i915 no.
-  # ⚠️ Forma compatta, senza unita'. Con "245 / 8192 MiB @ 450 MHz  CU 40/40" per
-  # esteso la riga usciva dalla finestra e le CU venivano tagliate: il HUD e' largo
-  # 240 pixel e allargarlo cambierebbe l'aspetto su tutte le macchine.
+  # amdgpu exposes the video memory frequency; nouveau and i915 do not.
+  # ⚠️ Compact form, without units. With "245 / 8192 MiB @ 450 MHz  CU 40/40" in
+  # full the line ran out of the window and the CUs were cut off: the HUD is 240
+  # pixels wide and widening it would change the look on every machine.
   ce vram_mhz && linea="${linea}"'${color2} @${color1}${execi 5 skillfish-hud-val vram_mhz}'
-  # Unita' di calcolo: 40/40 sulla BC-250, il numero dichiarato da Vulkan altrove
-  # (CU su AMD, CUDA core su NVIDIA). Dove nessuno lo dice, la voce non compare.
+  # Compute units: 40/40 on the BC-250, elsewhere the number declared by Vulkan
+  # (CU on AMD, CUDA cores on NVIDIA). Where nobody says, the entry does not appear.
   ce cu   && linea="${linea}"'${color2}  CU ${color1}${execi 5 skillfish-hud-val cu}'
   [ -n "$linea" ] && printf '%s\n' "$linea"
 }
 
-# --- memoria, ventola, disco -------------------------------------------------
-# Un solo segno di percento, non due: prima la riga si stampava con printf,
-# che converte il doppio in singolo; adesso passa da una variabile stampata
-# con %s, che non converte niente.
+# --- memory, fan, disk -------------------------------------------------------
+# A single percent sign, not two: the line used to be printed with printf, which
+# turns the double one into one; now it goes through a variable printed with %s,
+# which converts nothing.
 b_ram(){
   riga_ram='${color2}RAM   ${color1}${mem} / ${memmax}${color2}   ${color1}${memperc}%'
-  # La frequenza dei moduli la sa solo dmidecode, che vuole root: la legge
-  # skillfish-sensori all'avvio e la deposita in /run. Non cambia mai, quindi
-  # si chiede una volta sola.
-  # ⚠️ Forma compatta, senza unita'. Con " @ 2400 MT/s" per esteso la riga usciva
-  # dalla finestra e "MT/s" veniva tagliato a meta': il HUD e' largo 240 pixel e
-  # allargarlo cambierebbe l'aspetto anche sulla BC-250, dove va bene com'e'.
+  # Only dmidecode knows the module frequency, and it wants root: skillfish-sensori
+  # reads it at boot and stores it in /run. It never changes, so it is asked
+  # only once.
+  # ⚠️ Compact form, without units. With " @ 2400 MT/s" in full the line ran out of
+  # the window and "MT/s" was cut in half: the HUD is 240 pixels wide and widening
+  # it would change the look on the BC-250 too, where it is fine as it is.
   ce ram_mhz && riga_ram="${riga_ram}"'${color2} @${color1}${execi 9999 skillfish-hud-val ram_mhz}'
   printf '%s\n' "$riga_ram"
 }
 
-# VENTOLE. Sulla BC-250 ce n'e' una sola e resta com'era. Su un PC normale ce
-# ne sono diverse - processore, case, a volte due sul case - e il driver quasi
-# mai dice quale sia quale: si mostrano tutte, nell'ordine in cui il chip le
-# espone, che almeno e' stabile fra un avvio e l'altro. Inventare le etichette
-# sarebbe peggio che non metterle.
+# FANS. On the BC-250 there is only one and it stays as it was. On a normal PC there
+# are several - processor, case, sometimes two on the case - and the driver almost
+# never says which is which: they are all shown, in the order the chip exposes
+# them, which is at least stable from one boot to the next. Inventing labels would
+# be worse than not having them.
 #
-# ⚠️ Su molte macchine le ventole NON si vedono finche' skillfish-sensori non
-# carica il driver del chip Super-I/O: sta su bus ISA e il kernel non puo'
-# enumerarlo, quindi nessuno lo carica da solo.
+# ⚠️ On many machines the fans are NOT visible until skillfish-sensori loads the
+# driver of the Super-I/O chip: it is on the ISA bus and the kernel cannot
+# enumerate it, so nobody loads it by itself.
 b_fan(){
   riga_fan=""
   if ce fan_all; then
@@ -219,13 +215,13 @@ b_fan(){
   elif ce fan; then
     riga_fan='${color2}FAN   ${color1}${execi 2 skillfish-hud-val fan} rpm'
   fi
-  # La ventola della scheda video: giri se la scheda ha un contagiri, altrimenti
-  # la percentuale del PWM, che e' il solo dato vero che quelle schede dichiarano.
-  # ⚠️ Se la macchina non ha una ventola di sistema leggibile, qui riga_fan e'
-  # ancora vuota: accodare "   GPU 39%" lascerebbe la percentuale senza
-  # etichetta, due righe sotto "GPU 34°C", e si legge come carico della GPU.
-  # Visto sulla Generic (Xeon + GTX 1050 Ti). Sulla BC-250 non si manifesta,
-  # perche' li' la ventola di sistema c'e' sempre.
+  # The graphics card fan: rpm if the card has a tachometer, otherwise the PWM
+  # percentage, which is the only real figure those cards declare.
+  # ⚠️ If the machine has no readable system fan, riga_fan is still empty here:
+  # appending "   GPU 39%" would leave the percentage without a label, two lines
+  # below "GPU 34°C", and it reads as GPU load. Seen on the Generic (Xeon +
+  # GTX 1050 Ti). It does not show on the BC-250, because there the system fan is
+  # always there.
   if ce fan_gpu; then
     if [ -n "$riga_fan" ]; then
       riga_fan="${riga_fan}"'${color2}   GPU ${color1}${execi 2 skillfish-hud-val fan_gpu}'
@@ -254,14 +250,14 @@ b_bluetooth(){
   printf '${execpi 15 skillfish-hud-bt}\n${endif}'
 }
 
-# la rete: non c'era, ed e' la voce che chiede chiunque non abbia una BC-250
+# the network: it was missing, and it is what anyone without a BC-250 asks for
 b_rete(){
   iff=$(ip -o route get 1.1.1.1 2>/dev/null | grep -oP 'dev \K\S+' | head -1)
   [ -n "$iff" ] || return 0
   printf '${color2}NET   ${color1}${downspeed %s}${color2} ↓  ${color1}${upspeed %s}${color2} ↑\n' "$iff" "$iff"
 }
 
-# il tempo da cui la macchina e' accesa
+# how long the machine has been up
 b_uptime(){
   printf '${color2}UP    ${color1}${uptime_short}\n'
 }
@@ -287,11 +283,11 @@ printf 'conky.config = {
 ' "'$POSIZIONE'" "$LARGHEZZA" "$LARGHEZZA" "'normal'" \
   "'undecorated,below,sticky,skip_taskbar,skip_pager'" "'Conky'" "$OPACITA" "'14100a'"
 cat <<TESTA
--- background = false: conky NON deve sganciarsi.
+-- background = false: conky must NOT detach.
 --
--- KDE avvia l'autostart come servizio utente di systemd. Se conky forka e il
--- processo padre esce, systemd considera il servizio finito e ripulisce tutto
--- il gruppo, ammazzando anche il figlio.
+-- KDE starts the autostart entry as a systemd user service. If conky forks and the
+-- parent process exits, systemd considers the service finished and cleans up the
+-- whole group, killing the child too.
 background = false,
     double_buffer = true,
     update_interval = $INTERVALLO,
@@ -311,9 +307,9 @@ background = false,
 conky.text = [[
 TESTA
 
-# ⚠️ Si esegue solo un blocco che esiste davvero: una voce scritta a mano nel
-# file delle preferenze non deve poter eseguire niente. `type` e' il controllo,
-# e il prefisso b_ e' la gabbia.
+# ⚠️ Only a block that really exists is run: an entry written by hand in the
+# preferences file must not be able to execute anything. `type` is the check, and
+# the b_ prefix is the cage.
 scritto=0
 for voce in $ORDINE; do
   case "$voce" in
@@ -333,9 +329,9 @@ for voce in $ORDINE; do
     esac
   fi
 done
-# ⚠️ Mai una finestra senza testo: conky non riesce a misurarne l'ingombro e la
-# riduce a un puntino di 15x15 pixel nell'angolo. E' il guasto da cui e' partito
-# tutto questo script, e le preferenze non devono poterlo far tornare.
+# ⚠️ Never a window without text: conky cannot measure its size and shrinks it to a
+# 15x15 pixel dot in the corner. It is the fault this whole script started from,
+# and the preferences must not be able to bring it back.
 [ "$scritto" -gt 0 ] || b_titolo
 
 printf ']];\n'

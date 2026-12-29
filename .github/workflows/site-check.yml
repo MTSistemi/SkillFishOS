@@ -5,11 +5,10 @@
 # something you check by hand. And a broken Astro build is only discovered at
 # deploy time, because the deploy is a manual SFTP push.
 #
-# ⚠️ E dal 15/09/2026 guarda anche DOVE PORTANO i pulsanti. Quel giorno la
-# pagina annunciava la 26.06.5 e go.php consegnava la 26.06.4, da tre giorni:
-# i testi erano stati spostati tutti, il passaggio dei download no. La build
-# passava, i collegamenti interni pure, perche' nessuno dei due chiedeva cosa
-# ti arriva quando clicchi.
+# ⚠️ Since 15/09/2026 it also checks WHERE the buttons LEAD. That day the page had
+# been announcing 26.06.5 for three days while go.php delivered 26.06.4: the texts
+# had all been moved, the download step had not. The build passed and so did the
+# internal links, because neither asked what you get when you click.
 #
 # This runs on every change that touches the site.
 name: Site — build and links
@@ -31,9 +30,9 @@ jobs:
       run:
         working-directory: website
     env:
-      # ⚠️ astro.config.mjs impone outDir = os.tmpdir()/skillfishos-website-dist,
-      #    sempre: e' l'accorgimento contro il filtro di Dropbox, e vale anche
-      #    qui. Il dist NON e' website/dist.
+      # ⚠️ astro.config.mjs forces outDir = os.tmpdir()/skillfishos-website-dist,
+      #    always: it is the workaround for the Dropbox filter, and it applies
+      #    here too. The dist is NOT website/dist.
       DIST: /tmp/skillfishos-website-dist
     steps:
       - uses: actions/checkout@v7
@@ -46,8 +45,8 @@ jobs:
       - run: npm ci
 
       - name: Build
-        # ⚠️ Fuori da Dropbox non serve build.ps1: quello esiste solo perche' il
-        #    filtro di Dropbox blocca la cache .astro sulla macchina di Mattia.
+        # ⚠️ Outside Dropbox build.ps1 is not needed: it exists only because the
+        #    Dropbox filter locks the .astro cache on Mattia's machine.
         run: npm run build
         env:
           CI: 'true'
@@ -55,7 +54,7 @@ jobs:
       - name: The build must not be half-done
         run: |
           set -u
-          # Un dist con l'HTML e senza CSS e' gia' finito online una volta.
+          # A dist with the HTML and no CSS has already gone online once.
           html=$(find "$DIST" -name '*.html' 2>/dev/null | wc -l)
           css=$(find "$DIST" -name '*.css' 2>/dev/null | wc -l)
           img=$(find "$DIST" -path '*img*' -type f 2>/dev/null | wc -l)
@@ -69,7 +68,7 @@ jobs:
           set -u
           cd "$DIST"
           mancanti=0
-          # si guardano solo i link interni: quelli esterni cambiano per conto loro
+          # only internal links are checked: external ones change on their own
           grep -rhoE 'href="/[^"#?]*"' . 2>/dev/null | sed 's/href="//;s/"$//' | sort -u \
           | while read -r p; do
               case "$p" in */) f=".${p}index.html" ;; *.*) f=".$p" ;; *) f=".$p/index.html" ;; esac
@@ -86,8 +85,8 @@ jobs:
       - name: No links to releases we withdrew
         run: |
           set -u
-          # Le 26.06, .1, .2 e .3 sono state ritirate perche' contenevano file
-          # privati della macchina di costruzione: non devono piu' comparire.
+          # 26.06, .1, .2 and .3 were withdrawn because they contained private
+          # files of the build machine: they must not show up again.
           if grep -rqE 'SkillFishOS-26\.06(\.[123])?-Aetherium' "$DIST" 2>/dev/null; then
             echo "::error::il sito offre ancora immagini ritirate:"
             grep -rhoE 'SkillFishOS-26\.06(\.[123])?-Aetherium[^"]*' "$DIST" | sort -u | head -10
@@ -102,14 +101,14 @@ jobs:
       - name: A document must not link out of its own language
         run: |
           set -u
-          # ⚠️ Trovati cinque casi il 17/08/2026: documenti inglesi con
-          # ](/docs/...) invece di ](/en/docs/...). Senza prefisso e' italiano,
-          # che e' la lingua predefinita. Il controllo dei link rotti non li
-          # vede, perche' la pagina di destinazione esiste davvero: e' solo
-          # nella lingua sbagliata, e se ne accorge solo il lettore.
+          # ⚠️ Five cases found on 17/08/2026: English documents with
+          # ](/docs/...) instead of ](/en/docs/...). Without a prefix it is
+          # Italian, the default language. The broken link check does not see
+          # them, because the target page does exist: it is just in the wrong
+          # language, and only the reader notices.
           #
-          # Si guardano i SORGENTI, non l'HTML: nell'HTML il selettore di
-          # lingua rimanda alle altre lingue apposta, ed e' giusto cosi'.
+          # Check the SOURCES, not the HTML: in the HTML the language selector
+          # points to the other languages on purpose, and that is correct.
           guasti=0
           for lang in en pl uk; do
             d="website/src/content/docs/$lang"

@@ -15,17 +15,15 @@ Rectangle {
     property color surf: "#20180b"
 
     /*
-     * Le due scritte della schermata di accesso erano cablate in ITALIANO
-     * ("Accedi") anche in un'installazione polacca o ucraina: e' la primissima
-     * cosa che si vede del sistema, e diceva la lingua sbagliata a chiunque non
-     * fosse italiano.
+     * The two texts of the login screen were hard-wired in ITALIAN ("Accedi") even
+     * in a Polish or Ukrainian installation: it is the very first thing seen of the
+     * system, and it spoke the wrong language to anyone who was not Italian.
      *
-     * Un tema SDDM potrebbe usare i cataloghi .qm di Qt, ma vorrebbe dire
-     * introdurre lupdate/lrelease per due stringhe. Qui si usa lo stesso
-     * meccanismo gia' in opera nella presentazione di Calamares: si legge
-     * Qt.locale(), che nel greeter viene dal locale di sistema impostato
-     * dall'installazione. Se la lingua non e' fra le nostre si ricade
-     * sull'inglese, mai sull'italiano.
+     * An SDDM theme could use Qt's .qm catalogues, but that would mean bringing in
+     * lupdate/lrelease for two strings. This uses the same mechanism already at work
+     * in the Calamares slideshow: it reads Qt.locale(), which in the greeter comes
+     * from the system locale set by the installation. If the language is not one of
+     * ours it falls back to English, never to Italian.
      */
     property string lang: {
         var n = Qt.locale().name;          // es. "pl_PL"
@@ -187,9 +185,9 @@ Rectangle {
         anchors.right: parent.right; anchors.bottom: parent.bottom
         anchors.margins: 24
         spacing: 16
-        // I due pulsanti sono solo simboli: senza suggerimento chi non li
-        // riconosce non sa quale spegne e quale riavvia, e qui un clic
-        // sbagliato spegne la macchina.
+        // The two buttons are only symbols: without a tooltip, whoever does not
+        // recognize them cannot tell which one powers off and which one restarts,
+        // and a wrong click here powers off the machine.
         Button {
             text: "⏻"
             onClicked: sddm.powerOff()

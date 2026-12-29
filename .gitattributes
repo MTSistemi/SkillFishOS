@@ -8,10 +8,10 @@ apps/**/skillfish-* text eol=lf
 
 system/** text=auto eol=lf
 
-# L'albero live-build finisce su una macchina Linux anche per copia diretta,
-# non solo con git clone. Con i fine riga di Windows auto/config muore alla
-# prima riga (#!/bin/bash seguito da CR) e gli script della ISO escono con lo
-# shebang rotto.
+# The live-build tree also reaches a Linux machine by direct copy, not only
+# through git clone. With Windows line endings auto/config dies on the first
+# line (#!/bin/bash followed by CR) and the ISO scripts come out with a
+# broken shebang.
 iso/** text=auto eol=lf
 proton/patches/*.patch text eol=lf
 *.tar.xz binary

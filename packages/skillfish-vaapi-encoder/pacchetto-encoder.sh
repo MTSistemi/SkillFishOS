@@ -4,18 +4,18 @@
 #     pacchetto-encoder.sh [versione]
 #         esempio: pacchetto-encoder.sh 26.09.1
 #
-# ⚠️ SI ACCENDE SOLO SU UNA BC-250, e non e' pignoleria. Questo driver
-# decodifica sul processore, quindi dire a tutto il sistema
-# LIBVA_DRIVER_NAME=bc250 significa mettere lui al posto di uno che decodifica
-# sulla scheda grafica, e Firefox, mpv e VLC ci rimettono. Sulla BC-250 non si
-# perde niente perche' li' un VA-API non c'e': radeonsi_drv_video.so fallisce
-# l'init anche forzando --display drm --device /dev/dri/renderD128, misurato.
-# Su un PC normale, dove radeonsi o iHD funzionano benissimo, la stessa riga
-# sarebbe un danno - e le nostre immagini finiscono anche sui PC.
+# ⚠️ IT TURNS ON ONLY ON A BC-250, and that is not nitpicking. This driver
+# decodes on the CPU, so telling the whole system LIBVA_DRIVER_NAME=bc250 means
+# putting it in place of one that decodes on the graphics card, and Firefox, mpv
+# and VLC lose out. On the BC-250 nothing is lost because there is no VA-API
+# there: radeonsi_drv_video.so fails init even when forcing --display drm
+# --device /dev/dri/renderD128, measured.
+# On a normal PC, where radeonsi or iHD work fine, the same line would be damage,
+# and our images end up on PCs too.
 #
-# Quindi la variabile non sta in un file fisso: la scrive un generatore di
-# ambiente di systemd, che gira all'apertura della sessione SULLA MACCHINA VERA
-# e decide li', chiedendo a skillfish-is-bc250.
+# So the variable is not in a fixed file: it is written by a systemd environment
+# generator, which runs when the session opens ON THE ACTUAL MACHINE and decides
+# there, by asking skillfish-is-bc250.
 set -u
 VER="${1:-$(date +%y.%m).1}"
 QUI=$(dirname "$(readlink -f "$0")")
@@ -27,9 +27,9 @@ ALBERO=$LAVORO/costruito
     echo "non trovo $ALBERO: prima compila-encoder.sh" >&2; exit 1; }
 COMMIT=$(cat "$LAVORO/commit.txt" 2>/dev/null || echo sconosciuto)
 
-# ⚠️ Si controlla che la libreria sia davvero la nostra, non una v0.4.3 di
-# monte: senza le correzioni l'HEVC va in segfault al primo fotogramma, e un
-# pacchetto che fa quello e' peggio di nessun pacchetto.
+# ⚠️ Check that the library really is ours, not an upstream v0.4.3: without the
+# fixes HEVC segfaults on the first frame, and a package that does that is worse
+# than no package.
 if ! strings "$ALBERO/bc250_drv_video.so" | grep -q 'BC250_HEVC_SLICES'; then
     echo "questa libreria non conosce BC250_HEVC_SLICES: non e' il nostro ramo" >&2
     exit 1
@@ -51,9 +51,9 @@ install -d "$P/DEBIAN" \
 install -m 0644 "$ALBERO/bc250_drv_video.so" "$P/usr/lib/x86_64-linux-gnu/dri/"
 install -m 0644 "$ALBERO"/*.spv "$P/usr/share/bc250/shaders/"
 
-# ⚠️ La scheda nell'Hub esiste solo se il pacchetto porta un metainfo.
-# Senza, il driver non sta nel catalogo che l'Hub legge e la sua descrizione
-# vive solo in `apt show`, solo in inglese.
+# ⚠️ The Hub page exists only if the package carries a metainfo. Without it the
+# driver is not in the catalog the Hub reads and its description lives only in
+# `apt show`, only in English.
 install -m 0644 "$QUI/os.skillfish.vaapi.metainfo.xml" "$P/usr/share/metainfo/"
 ICONE=$RADICE/system/usr/share/icons/hicolor
 install -m 0644 "$ICONE/scalable/apps/skillfish-vaapi-encoder.svg" \
@@ -111,8 +111,8 @@ cat > "$P/DEBIAN/postinst" <<'POST'
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
-    # ⚠️ La cache di ldconfig non c'entra: il driver lo apre libva per nome,
-    # dalla cartella dri/. Qui si dice solo che c'e', e a chi.
+    # ⚠️ The ldconfig cache is irrelevant: libva opens the driver by name, from
+    # the dri/ folder. Here we only say that it is there, and to whom.
     if [ -x /usr/local/bin/skillfish-is-bc250 ] && /usr/local/bin/skillfish-is-bc250 >/dev/null 2>&1; then
         echo "skillfish-vaapi-encoder: BC-250 riconosciuta, la codifica hardware si accende al prossimo accesso"
     else

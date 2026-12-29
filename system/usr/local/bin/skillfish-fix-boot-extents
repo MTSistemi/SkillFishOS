@@ -1,48 +1,47 @@
 #!/bin/sh
-# Riscrive kernel e initrd in /boot perche' GRUB riesca a leggerli.
+# Rewrites kernel and initrd in /boot so that GRUB can read them.
 #
-# LA CAUSA VERA, TROVATA IL 15/08/2026
-# Calamares copia il sistema con `rsync -aHAXSr`. Quella **S** e' `--sparse`:
-# rsync riconosce le lunghe sequenze di zeri e invece di scriverle scava un
-# buco nel file. Il nostro vmlinuz finisce con 512 byte a zero, quindi sul
-# disco arriva con un buco in coda.
+# THE REAL CAUSE, FOUND ON 15/08/2026
+# Calamares copies the system with `rsync -aHAXSr`. That **S** is `--sparse`:
+# rsync recognizes long runs of zeros and instead of writing them punches a hole
+# in the file. Our vmlinuz ends with 512 zero bytes, so it lands on disk with a
+# hole at the end.
 #
-# Su btrfs un buco non ha extent. La mappa del file copre 3685 blocchi su
-# 3686, e all'ultimo extent manca il flag `eof`. Linux il file lo legge lo
-# stesso (dove c'e' il buco restituisce zeri, che e' esattamente il contenuto
-# giusto), ma GRUB legge l'albero degli extent, vede che finisce prima della
-# dimensione dichiarata e si ferma:
+# On btrfs a hole has no extent. The file map covers 3685 blocks out of 3686,
+# and the last extent lacks the `eof` flag. Linux reads the file anyway (where
+# the hole is it returns zeros, which is exactly the right content), but GRUB
+# reads the extent tree, sees that it ends before the declared size and stops:
 #
 #     error: premature end of file /@/boot/vmlinuz-...
 #     error: you need to load the kernel first.
 #
-# ed e' la issue #12: installazione perfetta, sistema che non parte.
+# and that is issue #12: perfect installation, system that does not boot.
 #
-# ⚠️ PERCHE' LA VERSIONE PRECEDENTE NON RIPARAVA NIENTE
-# Riscriveva i file con `cp --reflink=never`, ma senza `--sparse=never`. GNU cp
-# di suo e' "sparse=auto": riconosce il buco nell'originale e lo **riproduce
-# fedelmente** nella copia. Lo script girava, diceva di aver riscritto due file,
-# e lasciava il difetto esattamente com'era. Verificato: dopo la riscrittura la
-# mappa era ancora 3685 blocchi senza `eof`; aggiungendo --sparse=never diventa
-# 3686 con `eof`, e la macchina si avvia.
+# ⚠️ WHY THE PREVIOUS VERSION REPAIRED NOTHING
+# It rewrote the files with `cp --reflink=never`, but without `--sparse=never`.
+# GNU cp by default is "sparse=auto": it recognizes the hole in the original and
+# **faithfully reproduces** it in the copy. The script ran, said it had rewritten
+# two files, and left the defect exactly as it was. Verified: after the rewrite
+# the map was still 3685 blocks without `eof`; adding --sparse=never it becomes
+# 3686 with `eof`, and the machine boots.
 #
-# Si vede solo su alcuni file perche' dipende da come finiscono: l'initrd, che
-# non termina con zeri, e' sempre stato a posto. Ed e' un problema solo di
-# btrfs: su ext4 GRUB non usa una mappa di extent fatta cosi'.
+# It shows only on some files because it depends on how they end: the initrd,
+# which does not end with zeros, was always fine. And it is a btrfs only
+# problem: on ext4 GRUB does not use an extent map like this.
 #
-# Sta in uno script invece che dentro il YAML di Calamares perche' il modulo
-# shellprocess espande le variabili $... come proprie e fallisce con
-# "variabili mancanti: f,f,f,f,f" appena vede un ciclo di shell.
+# It is in a script rather than inside the Calamares YAML because the
+# shellprocess module expands $... variables as its own and fails with
+# "variabili mancanti: f,f,f,f,f" as soon as it sees a shell loop.
 #
-# Idempotente e innocuo su un sistema sano: riscrive e basta.
+# Idempotent and harmless on a healthy system: it just rewrites.
 set -u
 
 BOOT=/boot
 [ -d "$BOOT" ] || exit 0
 
-# Un file "pieno" occupa almeno tanti settori da 512 quanti ne servono per la
-# sua dimensione. Se ne occupa meno, ha dei buchi: e' il controllo che prima
-# mancava, ed e' il motivo per cui il guasto e' passato inosservato.
+# A "full" file takes at least as many 512 byte sectors as its size needs. If it
+# takes fewer, it has holes: this is the check that was missing before, and why
+# the fault went unnoticed.
 ha_buchi() {
     _s=$(stat -c%s "$1" 2>/dev/null) || return 1
     _b=$(stat -c%b "$1" 2>/dev/null) || return 1
@@ -56,12 +55,12 @@ for f in "$BOOT"/vmlinuz-* "$BOOT"/initrd.img-*; do
     [ -f "$f" ] || continue
     tmp="$f.sfxnew"
     rm -f "$tmp"
-    # --sparse=never e' il punto di tutto lo script: senza, i buchi passano
-    # nella copia e non si ripara niente.
+    # --sparse=never is the whole point of the script: without it, the holes go
+    # into the copy and nothing gets repaired.
     if cp --reflink=never --sparse=never --preserve=all "$f" "$tmp" 2>/dev/null; then
         :
     elif cat "$f" > "$tmp" 2>/dev/null; then
-        # ripiego per un cp non-GNU: cat scrive tutti i byte, zeri compresi
+        # fallback for a non GNU cp: cat writes all the bytes, zeros included
         touch -r "$f" "$tmp" 2>/dev/null
         chmod --reference="$f" "$tmp" 2>/dev/null
     else
@@ -78,9 +77,8 @@ for f in "$BOOT"/vmlinuz-* "$BOOT"/initrd.img-*; do
         sospetti=$((sospetti + 1))
         continue
     fi
-    # Si controlla il risultato invece di darlo per buono: e' proprio la
-    # verifica che mancava, e per mesi lo script ha "funzionato" senza fare
-    # niente.
+    # Check the result instead of taking it for granted: this is the check that
+    # was missing, and for months the script "worked" without doing anything.
     if ha_buchi "$f"; then
         echo "skillfish-fix-boot-extents: WARNING, $f still has holes:" >&2
         echo "   GRUB may not be able to start it (issue #12)." >&2
@@ -93,7 +91,7 @@ echo "skillfish-fix-boot-extents: $riscritti files rewritten in $BOOT"
 if [ "$sospetti" -gt 0 ]; then
     echo "skillfish-fix-boot-extents: $sospetti files are still suspect" >&2
 fi
-# Si esce comunque bene: se qui si fallisse, l'installazione morirebbe subito
-# dopo e l'utente si ritroverebbe con meno di quanto ha adesso. Il messaggio
-# sul registro basta a capire cosa e' andato storto.
+# We exit successfully anyway: failing here, the installation would die right
+# after and the user would be left with less than they have now. The message in
+# the log is enough to understand what went wrong.
 exit 0

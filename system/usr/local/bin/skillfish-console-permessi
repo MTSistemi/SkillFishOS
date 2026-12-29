@@ -1,26 +1,26 @@
 #!/bin/sh
-# skillfish-console-permessi — i permessi che servono a Steam nella console.
+# skillfish-console-permessi — the permissions Steam needs in the console.
 #
-# Un posto solo, chiamato da due momenti:
-#   - il postinst di skillfish-console (installazione e aggiornamenti);
-#   - skillfish-giochi-cartella al primo avvio. Serve perche' l'immagine viene
-#     ripulita da igienizza-immagine.sh, che toglie OGNI riga filesystems= dagli
-#     override: la cartella /opt/skillfish/steam-bin sparirebbe prima ancora
-#     che la macchina si accenda la prima volta.
+# A single place, called at two moments:
+#   - the postinst of skillfish-console (installation and updates);
+#   - skillfish-giochi-cartella at first boot. Needed because the image is cleaned
+#     by igienizza-immagine.sh, which removes EVERY filesystems= line from the
+#     overrides: the folder /opt/skillfish/steam-bin would be gone before the
+#     machine is even switched on for the first time.
 #
-# Cosa concede, e perche':
-#   - /opt/skillfish/steam-bin e il PATH che la contiene: li' c'e'
-#     steamos-session-select, che Steam esegue per "Torna al desktop".
-#   - org.freedesktop.Flatpak (bus di sessione): flatpak-spawn --host, con cui
-#     quello script agisce fuori dal sandbox.
-#   - org.freedesktop.login1 (bus di SISTEMA): Spegni / Riavvia / Sospendi.
-#     Con -steamos3 Steam chiude la propria interfaccia e poi esegue, dentro il
+# What it grants, and why:
+#   - /opt/skillfish/steam-bin and the PATH that contains it: that is where
+#     steamos-session-select is, which Steam runs for "Return to desktop".
+#   - org.freedesktop.Flatpak (session bus): flatpak-spawn --host, with which
+#     that script acts outside the sandbox.
+#   - org.freedesktop.login1 (SYSTEM bus): Shut down / Restart / Suspend.
+#     With -steamos3 Steam closes its own interface and then runs, inside the
 #     sandbox, `dbus-send --system --dest=org.freedesktop.login1 ...
-#     Manager.PowerOff`. Senza permesso flatpak risponde ServiceUnknown, la
-#     macchina resta accesa e gamescope mostra uno schermo vuoto (col tasto
-#     destro: "Forward" e "Print...").
+#     Manager.PowerOff`. Without the permission flatpak answers ServiceUnknown, the
+#     machine stays on and gamescope shows an empty screen (with right click:
+#     "Forward" and "Print...").
 #
-# `flatpak override` AGGIUNGE: non tocca le altre voci dell'override di Steam.
+# `flatpak override` ADDS: it does not touch the other entries of Steam's override.
 set -u
 
 command -v flatpak >/dev/null 2>&1 || exit 0

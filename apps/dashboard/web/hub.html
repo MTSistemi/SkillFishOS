@@ -289,9 +289,9 @@ async function render(){
 let qt;$("#q").addEventListener("input",e=>{clearTimeout(qt);const v=e.target.value.trim();
   qt=setTimeout(()=>{if(v.length>=2){ST.view="search";ST.q=v;render();}else if(!v){ST.view="home";render();}},350);});
 $("#refresh").onclick=async()=>{await api("/api/hub/refresh",{});$("#main").innerHTML='<div class="stub"><span class="spin"></span> '+sfT("p_rebuilding")+'</div>';setTimeout(render,3000);};
-// ⚠️ Il dizionario condiviso arriva dalla rete: se si disegna prima,
-// le categorie escono in inglese e non si aggiornano piu', perche'
-// render() non viene richiamato da solo.
+// ⚠️ The shared dictionary comes over the network: if you draw first, the
+// categories come out in English and are never updated, because render() is
+// not called again by itself.
 sfCarica().then(async()=>{ sfApply(); render(); refreshBadge();
   // an operation started before, here or on another device: its progress comes back
   const j=await api("/api/hub/log"); if(j.running) startJob(j.title||""); });

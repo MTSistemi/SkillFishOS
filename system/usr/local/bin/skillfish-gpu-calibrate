@@ -1,41 +1,41 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-u"""SkillFishOS — taratura automatica della curva tensione/frequenza della GPU.
+u"""SkillFishOS — automatic tuning of the GPU voltage/frequency curve.
 
-PERCHE' ESISTE. Due BC-250 con la stessa identica curva si comportano in modo
-diverso. Sulla scheda di sviluppo, al punto di lavoro di serie (2200 MHz con il
-punto di curva a 1000 mV, 987 misurati sotto carico), la GPU dava migliaia di
-risultati SBAGLIATI e ogni tanto piantava l'anello grafico; sull'altra, stessa
-curva, mai un errore. Alzando il punto alto a 1040 mV la stessa scheda diventa
-pulita. Non e' silicio da buttare: e' silicio che vuole i suoi valori.
+WHY IT EXISTS. Two BC-250 with the very same curve behave differently. On the
+development board, at the stock operating point (2200 MHz with the curve point at
+1000 mV, 987 measured under load), the GPU gave thousands of WRONG results and now
+and then hung the graphics ring; on the other one, same curve, never an error.
+Raising the high point to 1040 mV makes the same board clean. It is not silicon to
+throw away: it is silicon that wants its own values.
 
-⚠️ IL GUASTO NON SI VEDE. La GPU non si spegne e non da' errori: continua a
-lavorare e restituisce numeri diversi da quelli giusti. In un gioco e' un pixel
-storto, una fisica che sobbalza, ogni tanto un blocco dato per colpa del gioco.
-Chi ha la scheda non ha modo di accorgersene, e infatti ce ne siamo accorti noi
-solo perche' abbiamo confrontato i risultati con quelli calcolati dalla CPU.
+⚠️ THE FAULT CANNOT BE SEEN. The GPU does not shut down and reports no errors: it
+keeps working and returns numbers different from the right ones. In a game it is a
+crooked pixel, physics that jumps, now and then a hang blamed on the game. Whoever
+has the board has no way of noticing, and in fact we only noticed because we
+compared the results with those computed by the CPU.
 
-COME SI TARA. Si alza la tensione di tutta la curva finche' i conti tornano, e
-si tiene il valore piu' basso che regge — non il piu' alto: con piu' tensione
-la GPU arriva prima al tetto di corrente e va PIU' PIANO (misurato: +70 mV
-costano il 15% dei giri). La tensione in piu' non e' gratis.
+HOW IT IS TUNED. The voltage of the whole curve is raised until the sums come out
+right, and the lowest value that holds is kept — not the highest: with more voltage
+the GPU hits the current limit earlier and goes SLOWER (measured: +70 mV cost 15%
+of the rounds). The extra voltage is not free.
 
-⚠️ SI PROVA ANCHE LA SALITA, NON SOLO IL REGIME. Il primo giro di prove ci ha
-fregati: a regime la scheda era pulita, e gli errori erano tutti nei primi 30
-secondi, mentre il clock saliva passando per i punti intermedi della curva.
-Per questo il carico qui e' a ondate — fermo, carico, fermo, carico — e non una
-lunga tirata continua: una prova che parte gia' calda non vede il guasto.
+⚠️ THE CLIMB IS TESTED TOO, NOT ONLY THE STEADY STATE. The first round of tests
+fooled us: at steady state the board was clean, and the errors were all in the first
+30 seconds, while the clock was climbing through the intermediate points of the
+curve. That is why the load here comes in waves — idle, load, idle, load — and not
+one long continuous pull: a test that starts already warm does not see the fault.
 
-⚠️ E SI PROVA A LUNGO. Una prova da 90 secondi ha dichiarato "pulita" una curva
-che alla tenuta lunga sbagliava. Con un guasto che va e viene, le prove corte
-dicono quello che vuoi sentire.
+⚠️ AND THE TEST IS LONG. A 90-second test declared "clean" a curve that failed over
+the long run. With a fault that comes and goes, short tests tell you what you want
+to hear.
 
-LA RETE DI SICUREZZA. Tarare vuol dire, per mestiere, provare valori che possono
-piantare la macchina. Prima di toccare qualcosa si scrive un segnaposto con
-dentro la curva buona di partenza: se la scheda si pianta e riparte, il servizio
-skillfish-gpu-calibrate-recovery trova il segnaposto e rimette quella curva
-prima ancora che si accenda il desktop. Senza questo, una taratura interrotta
-lascerebbe la macchina con la curva che l'ha appena piantata.
+THE SAFETY NET. Tuning means, by its nature, trying values that can hang the
+machine. Before touching anything a marker file is written holding the good starting
+curve: if the board hangs and restarts, the service
+skillfish-gpu-calibrate-recovery finds the marker and restores that curve before
+the desktop even comes up. Without it, an interrupted tuning would leave the machine
+with the curve that has just hung it.
 """
 from __future__ import unicode_literals, print_function
 import io
@@ -60,9 +60,9 @@ MV_MAX = 1075
 MV_MIN = 700
 F_TOP = 2200
 
-# Pendenza della curva in mV per MHz. Ricavata dalla curva che regge sulla
-# scheda di sviluppo (da 2200/1040 a 1200/910). Piu' ripida di cosi' e la salita
-# passa per punti troppo bassi: e' li' che comparivano gli errori.
+# Slope of the curve in mV per MHz. Derived from the curve that holds on the
+# development board (from 2200/1040 to 1200/910). Any steeper and the climb goes
+# through points that are too low: that is where the errors appeared.
 PENDENZA = 0.13
 
 
@@ -133,11 +133,11 @@ def con_curva(testo, punti):
 
 
 def curva(mv_top):
-    u"""Punti della curva per una data tensione di punta.
+    u"""Curve points for a given peak voltage.
 
-    Il punto di riposo resta a 350 MHz / 700 mV e non si alza: a riposo la
-    frequenza e' bassissima e alzare li' la tensione vuol dire solo scaldare e
-    consumare per niente.
+    The idle point stays at 350 MHz / 700 mV and is not raised: at idle the
+    frequency is very low, and raising the voltage there only means heating and
+    drawing power for nothing.
     """
     punti = [(350, 700)]
     for f in range(600, F_TOP + 1, 200):
@@ -145,7 +145,7 @@ def curva(mv_top):
         punti.append((f, max(MV_MIN, min(MV_MAX, v))))
     if punti[-1][0] != F_TOP:
         punti.append((F_TOP, min(MV_MAX, mv_top)))
-    # niente doppioni di frequenza, e tensione mai in discesa salendo di clock
+    # no duplicate frequencies, and voltage never going down as the clock goes up
     fuori, vprec = [], 0
     for f, v in punti:
         v = max(v, vprec) if f > 350 else v
@@ -158,7 +158,7 @@ def curva(mv_top):
 
 def scrivi_curva(punti):
     scrivi_file(GOV, con_curva(io.open(GOV, encoding="utf-8").read(), punti))
-    # fermo, respiro, riparto: il SMU della BC-250 si pianta sui salti bruschi
+    # stop, breathe, restart: the BC-250 SMU hangs on abrupt jumps
     sh("systemctl stop cyan-skillfish-governor")
     time.sleep(2)
     sh("systemctl start cyan-skillfish-governor")
@@ -172,12 +172,12 @@ def leggi_curva():
 
 
 def anelli():
-    u"""Quante volte il kernel ha dovuto resettare l'anello grafico.
+    u"""How many times the kernel had to reset the graphics ring.
 
-    ⚠️ Non si vede dai risultati: la GPU si pianta, il driver la recupera, e il
-    programma muore senza spiegazioni. Se non si contano queste righe, una curva
-    che pianta la scheda puo' passare per buona solo perche' la prova e' morta
-    prima di trovare errori.
+    ⚠️ It does not show in the results: the GPU hangs, the driver recovers it, and
+    the program dies without explanation. If these lines are not counted, a curve
+    that hangs the board can pass as good only because the test died before
+    finding errors.
     """
     r = sh("dmesg | grep -c 'ring reset'")
     try:
@@ -187,7 +187,7 @@ def anelli():
 
 
 def una_prova(secondi):
-    u"""Una passata verificata. Torna (errori, morto)."""
+    u"""One verified pass. Returns (errors, dead)."""
     amb = dict(os.environ, RUSTICL_ENABLE="radeonsi")
     try:
         p = subprocess.run([VERIFICA, "calcolo", str(secondi), "1048576", "5000"],
@@ -199,12 +199,12 @@ def una_prova(secondi):
     m = re.search(r'errori a numeri interi (\d+)', testo)
     n = re.search(r'errori in virgola +(\d+)', testo)
     if not m:
-        return (0, True)          # non e' arrivato in fondo: piantata
+        return (0, True)          # it did not get to the end: hung
     return (int(m.group(1)) + int(n.group(1) if n else 0), False)
 
 
 def prova_a_ondate(ondate, carico, pausa=15):
-    u"""Fermo e carico a turno: e' nella salita che si vedono gli errori."""
+    u"""Idle and load in turns: the errors show up in the climb."""
     prima = anelli()
     totale = 0
     for i in range(ondate):
@@ -254,14 +254,14 @@ def taratura(rapida=False):
     print(msg("(a ondate: fermo e carico a turno, perche' gli errori nascono nella salita)", "(in waves: idle and load in turn, because the errors come while the clock rises)"))
     print()
 
-    # La conferma lunga sta DENTRO il ciclo, non dopo.
-    # ⚠️ Prima era fuori: si trovava una candidata, la si confermava, e se alla
-    # conferma cedeva il programma provava un solo gradino piu' su e poi si
-    # arrendeva rimettendo la curva di partenza — cioe' lasciava la scheda
-    # esattamente com'era, rotta, dopo mezz'ora di prove. Non ha senso: se una
-    # candidata cede alla lunga, la risposta e' salire ancora, come si farebbe a
-    # mano. Cosi' il primo valore che passa TUTTE E DUE le prove e' anche il piu'
-    # basso che le passa, che e' quello che vogliamo.
+    # The long confirmation is INSIDE the loop, not after it.
+    # ⚠️ It used to be outside: a candidate was found and confirmed, and if it gave
+    # way at confirmation the program tried just one step higher and then gave up,
+    # restoring the starting curve — that is, it left the board exactly as it was,
+    # broken, after half an hour of tests. Makes no sense: if a candidate fails over
+    # the long run, the answer is to climb further, as you would by hand. This way
+    # the first value that passes BOTH tests is also the lowest that passes them,
+    # which is what we want.
     conf_ondate, conf_carico = (3, 60) if rapida else (6, 90)
     vincente = None
     for mv in range(mv_partenza, MV_MAX + 1, 20):
@@ -370,7 +370,7 @@ def ripristina():
 
 
 def recupero():
-    u"""Chiamata all'avvio: se una taratura e' rimasta a meta', rimette la curva buona."""
+    u"""Called at boot: if a tuning was left halfway, restores the good curve."""
     if not os.path.exists(SEGNAPOSTO):
         return 0
     try:
@@ -391,11 +391,11 @@ def recupero():
 
 
 def main():
-    # ⚠️ Riga per riga, anche quando l'uscita finisce in un file o in una pipe.
-    # Senza, Python accumula e non stampa niente: una taratura dura mezz'ora e
-    # chi guarda vede un registro vuoto e crede che sia bloccata. Peggio ancora
-    # quando l'avanzamento lo legge un'interfaccia: mostrerebbe una barra ferma
-    # dall'inizio alla fine.
+    # ⚠️ Line by line, even when the output goes to a file or a pipe.
+    # Otherwise Python buffers and prints nothing: a tuning takes half an hour and
+    # whoever watches sees an empty log and thinks it is stuck. Worse still when an
+    # interface reads the progress: it would show a bar standing still from start
+    # to finish.
     try:
         sys.stdout.reconfigure(line_buffering=True)
     except AttributeError:

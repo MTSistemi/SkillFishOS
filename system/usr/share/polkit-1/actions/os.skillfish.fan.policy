@@ -3,19 +3,19 @@
  "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
 <!--
-  Una sola autorizzazione, e con la password.
+  One authorization only, and with the password.
 
-  Qui non c'e' la coppia lettura/scrittura che hanno gli snapshot: lo stato
-  della ventola lo pubblica il demone in /run/skillfish/ventola.json, che e'
-  leggibile da chiunque, quindi la finestra non ha bisogno di privilegi per
-  MOSTRARE niente. Serve root solo per SCRIVERE la curva.
+  There is no read/write pair here as the snapshots have: the daemon publishes the
+  state of the fan in /run/skillfish/ventola.json, which anyone can read, so the
+  window needs no privileges to SHOW anything. Root is only needed to WRITE the
+  curve.
 
-  E la password si chiede davvero: una curva sbagliata puo' lasciare la ventola
-  al minimo mentre la scheda scalda. Con auth_admin_keep chi sistema la curva a
-  tentativi non se la vede chiedere a ogni salvataggio.
+  And the password is really asked for: a wrong curve can leave the fan at its
+  minimum while the board heats up. With auth_admin_keep whoever adjusts the curve
+  by trial and error is not asked again at every save.
 
-  ⚠️ polkit lega l'autorizzazione al PERCORSO del programma, non al nome: se un
-  giorno l'helper si sposta, va cambiato anche qui.
+  ⚠️ polkit ties the authorization to the PATH of the program, not to its name: if
+  the helper ever moves, it has to be changed here too.
 -->
 <policyconfig>
   <vendor>SkillFishOS</vendor>

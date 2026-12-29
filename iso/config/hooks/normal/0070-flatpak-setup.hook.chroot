@@ -1,20 +1,19 @@
 #!/bin/sh
 set -e
-# Il remote di Flathub, e basta.
+# The Flathub remote, and nothing else.
 #
-# ⚠️ QUI NON SI INSTALLA E NON SI DECIDE PIU' NIENTE.
-# Fino alla 26.06.5 questo hook scriveva anche il servizio e l'elenco delle
-# applicazioni da scaricare al primo avvio: una lista fissa, uguale per tutti,
-# che fra le altre cose conteneva un id di Ryujinx morto da mesi e falliva in
-# silenzio. Adesso il servizio, l'elenco e la finestra che fa la domanda
-# arrivano dal pacchetto skillfish-primo-avvio, cosi' si correggono con un
-# aggiornamento invece che con una ISO nuova.
+# ⚠️ NOTHING IS INSTALLED OR DECIDED HERE ANY MORE.
+# Up to 26.06.5 this hook also wrote the service and the list of applications to
+# download at first boot: a fixed list, the same for everyone, which among
+# other things held a Ryujinx id dead for months and failed silently. Now the
+# service, the list and the window that asks come from the skillfish-primo-avvio
+# package, so they are fixed with an update instead of a new ISO.
 flatpak remote-add --system --if-not-exists flathub \
     https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
 
-# Il servizio lo abilita il postinst del pacchetto; qui si controlla solo che
-# sia arrivato, perche' senza di lui un sistema appena installato resta senza
-# Steam e senza browser e nessuno sa perche'.
+# The service is enabled by the package postinst; here we only check that it
+# arrived, because without it a freshly installed system is left without Steam
+# and without a browser and nobody knows why.
 if [ -x /usr/local/bin/skillfish-primo-avvio ]; then
     echo "[flatpak] remote pronto; la scelta la fa skillfish-primo-avvio."
 else
