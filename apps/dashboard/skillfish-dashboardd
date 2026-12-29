@@ -622,7 +622,7 @@ def tuner_cmd(reqs, timeout=40):
             try:
                 last = json.loads(line)
             except Exception:
-                pass
+                pass                # not every line is an answer: the last one that is counts
         return last
     except Exception as e:
         return {"ok": False, "error": str(e)}
@@ -2116,7 +2116,7 @@ def hub_sources():
             if f and f[0]:
                 remotes.append({"name": f[0].strip(), "uri": f[1].strip() if len(f) > 1 else ""})
     except Exception:
-        pass
+        pass                        # no Flatpak here: the list of its remotes stays empty
     return {"ok": True, "sources": out, "flatpak_remotes": remotes}
 
 
@@ -3502,7 +3502,7 @@ def hud_utente():
             if len(campi) == 2 and campi[1] == "conky" and campi[0] != "root":
                 return campi[0]
     except Exception:
-        pass
+        pass                        # no answer from ps: it goes by the account below
     # nobody at the desktop now (AI mode, or not logged in yet): whose desktop it is
     import pwd as _pwd
     try:
@@ -3781,7 +3781,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _lang(self):
         """The language of the page: the choice made in the panel, else the browser's."""
-        m = re.search(r"(?:^|;\s*)sflang=([a-z]{2})\b", self.headers.get("Cookie") or "")
+        m = re.search(r"(?:^|;\s?)sflang=([a-z]{2})\b", self.headers.get("Cookie") or "")
         m = m or re.match(r"\s*([a-zA-Z]{2})\b", self.headers.get("Accept-Language") or "")
         return m.group(1).lower() if m else "en"
 
@@ -3886,10 +3886,10 @@ class Handler(BaseHTTPRequestHandler):
                         break
                     cli.sendall(chunk)
             except Exception:
-                pass
+                pass                        # one of the two sides went away: the session is over
             finally:
                 try: b.close()
-                except Exception: pass
+                except Exception: pass  # already closed by the other side
 
     def _client_ip(self):
         return self.client_address[0]
