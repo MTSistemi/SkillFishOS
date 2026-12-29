@@ -81,7 +81,7 @@ def scrivi(percorso, dati):
 
 
 def apri_hub():
-    u"""Opens the Hub outside this service.
+    u"""Opens the Hub outside this service, on the updates it has announced.
 
     ⚠️ We are a oneshot unit: when we end, systemd closes everything left in our
     cgroup, and the Hub we had just started went with it. It gets its own unit.
@@ -89,11 +89,11 @@ def apri_hub():
     hub = "/usr/local/bin/skillfish-hub"
     try:
         if subprocess.call(["systemd-run", "--user", "--collect", "--quiet",
-                            "--slice=app.slice", hub]) == 0:
+                            "--slice=app.slice", "--setenv=SFX_HUB_VIEW=updates", hub]) == 0:
             return
     except OSError:
         pass   # no systemd-run: started as a child, better than nothing
-    subprocess.Popen([hub], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.Popen([hub], env=dict(os.environ, SFX_HUB_VIEW="updates"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def avvisa(titolo, corpo):

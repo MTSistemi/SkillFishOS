@@ -217,6 +217,7 @@ def test_the_notifier_starts_the_hub_in_its_own_unit(monkeypatch):
     monkeypatch.setattr(m.subprocess, "Popen", lambda *a, **k: pytest.fail("child of the service"))
     m.apri_hub()
     assert seen[0][:2] == ["systemd-run", "--user"] and seen[0][-1].endswith("/skillfish-hub")
+    assert "--setenv=SFX_HUB_VIEW=updates" in seen[0]
 
 
 # ------------------------------------------------------- the calibration --

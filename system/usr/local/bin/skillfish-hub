@@ -1222,7 +1222,8 @@ def _icona_esatta(nome):
     if not nome or "/" in nome:
         return None
     for base in ("/usr/share/icons", os.path.expanduser("~/.local/share/icons")):
-        for tema in ("SkillFishSteampunk", "hicolor", "breeze-dark", "breeze"):
+        # the theme in use first: with Abyss our own applications wore brass here
+        for tema in (QIcon.themeName() or "hicolor", "SkillFishSteampunk", "hicolor", "breeze-dark", "breeze"):
             for misura in ("scalable", "256x256", "128x128", "64x64", "48x48"):
                 for est in (".svg", ".png"):
                     p = os.path.join(base, tema, misura, "apps", nome + est)
@@ -2945,6 +2946,8 @@ def _new_theme(app, window, colours):
         sheet = getattr(w, "_brass_sheet", None)
         if sheet is not None:
             _set_sheet(w, restyle(sheet))
+        if isinstance(w, (GridCard, ListCard)) and (w.app.pkgid or "").startswith("skillfish"):
+            w.ic.setPixmap(pixmap_for(w.app, 56))
         w.update()
     window._build_categories()
 
