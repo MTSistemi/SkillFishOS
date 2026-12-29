@@ -95,7 +95,8 @@ does not support it) run from one section:
 - **Memory**: VRAM, GTT, RAM, swap and the model budget, plus a GTT limit
   slider — the kernel parameter `ttm.pages_limit`, applied after a reboot.
   Here is AI mode too: how much to switch off, and, with the engine alone, the
-  model, the context and *Faster when it edits code* (see [AI.md](AI.md)).
+  model, the context, *Faster when it edits code* and *Remember on the SSD what
+  it has already read* (see [AI.md](AI.md)).
 - **Network**: "reachable from the local network" sets `UNSLOTH_BIND=0.0.0.0`
   and `UNSLOTH_PARALLEL=<slots>` in `/etc/default/skillfish-unsloth`, read by
   `skillfish-unsloth.service`. Studio keeps its own login regardless.

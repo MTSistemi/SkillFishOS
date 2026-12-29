@@ -41,11 +41,12 @@ The engines need the GPU's groups (`render`, `video`). In the desktop the sessio
 
 #### The engine alone
 
-With the level *Engine only*, AI mode also stops Unsloth Studio and runs `llama-server` by itself on the same port, with the same key: about 450 MB more for the model. Three things can be set, in the Control Center and in the Remote Manager:
+With the level *Engine only*, AI mode also stops Unsloth Studio and runs `llama-server` by itself on the same port, with the same key: about 450 MB more for the model. Four things can be set, in the Control Center and in the Remote Manager:
 
 - **Model**: any GGUF on the disk.
 - **Context**: from 8k to 128k, or *as much as fits*, which leaves 3 GB free for the system. Coding tools want 32k or more.
 - **Faster when it edits code**: for models that carry an MTP head (Qwen3.8 does). The model guesses the next words and keeps the right ones. It pays when the answer repeats most of what you gave it; writing something new is slower, code included (166 tok/s instead of 187).
+- **Remember on the SSD what it has already read**: shown only when the installed engine can do it (llama.cpp from the end of December 2026). A long text or a project comes back without being read again, even after a restart. It is off by default because the conversations stay on the disk as they are, in `~/.cache/skillfish/ai-prompts`, a folder only your user can open. It takes at most 16 GB, saves nothing when less than 20 GB would stay free, and turning it off deletes everything. llama.cpp calls this function experimental.
 
 The next word is chosen on the GPU when the engine can do it. Measured on the BC‑250 with Qwen3.8‑2B Q4, tokens per second:
 

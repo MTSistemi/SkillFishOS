@@ -26,6 +26,7 @@ all'altro.
 import glob
 import grp
 import json
+import mmap
 import os
 import pwd
 import re
@@ -53,6 +54,12 @@ MEMORY_LEFT = 3072
 # told otherwise. Here RAM and video memory are the same chip: on a full board
 # that would end in swap. One GB is enough to come back to the last ones.
 PROMPTS_KEPT = 1024
+# With "remember" on, the conversations that leave that GB go to the disk, up to
+# this many MiB. Under DISK_LEFT MiB of free space nothing is saved.
+PROMPTS_ON_DISK = 16384
+DISK_LEFT = 20480
+# In the home of the user, which is not in the system snapshots.
+PROMPTS_DIR = ".cache/skillfish/ai-prompts"
 
 PREDEFINITI = {
     "livello": "studio",     # studio | motore | motore-api
@@ -60,6 +67,7 @@ PREDEFINITI = {
     "contesto": 8192,
     "parallelo": 1,
     "code": False,           # guess ahead with the model's own MTP head
+    "remember": False,       # keep the conversations already read on the disk
     "kv": "",                # memory of the conversation: q8_0, f16, "" = by model
 }
 KV_TYPES = ("", "q8_0", "f16")
@@ -227,6 +235,60 @@ def engine_knows(u, binary, option):
         return False
 
 
+def can_remember(binary):
+    """Whether this engine can keep the conversations on the disk (llama.cpp of
+    late December 2026). For the settings page: the name of the option is looked
+    for in its files, because starting it takes long and needs the right user."""
+    folder = os.path.dirname(binary)
+    for path in [binary] + sorted(glob.glob(os.path.join(folder, "*.so"))):
+        try:
+            with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+                if data.find(b"--cache-disk-max-size") >= 0:
+                    return True
+        except (OSError, ValueError):
+            # not readable, or empty
+            continue
+    return False
+
+
+def prompts_dir(u):
+    return os.path.join(pwd.getpwnam(u).pw_dir, PROMPTS_DIR)
+
+
+def disk_room(u):
+    """How many MiB the conversations may take on the disk; 0 = nothing is saved."""
+    try:
+        s = os.statvfs(pwd.getpwnam(u).pw_dir)
+    except OSError:
+        return 0
+    free = s.f_bavail * s.f_frsize >> 20
+    used = 0
+    try:
+        with os.scandir(prompts_dir(u)) as entries:
+            used = sum(e.stat(follow_symlinks=False).st_size for e in entries) >> 20
+    except OSError:
+        # not there yet: nothing used
+        pass
+    return min(PROMPTS_ON_DISK, max(0, free + used - DISK_LEFT))
+
+
+def make_prompts_dir(u):
+    """The folder of the conversations, that only this user can open. Made as the
+    user and never as root: it is in a place the user can change."""
+    d = prompts_dir(u)
+    r = subprocess.run(as_user(u, ["sh", "-c", 'mkdir -p "$1" && chmod 700 "$1"', "sh", d]),
+                       capture_output=True, text=True, timeout=20)
+    return d if r.returncode == 0 else ""
+
+
+def forget_prompts(u):
+    """Deletes the conversations kept on the disk. An engine that is running finds
+    the folder gone and saves nothing more."""
+    if os.path.lexists(prompts_dir(u)):
+        subprocess.run(as_user(u, ["rm", "-rf", "--", prompts_dir(u)]),
+                       capture_output=True, text=True, timeout=60)
+
+
 def modelli(u=""):
     """The .gguf files on the disk, largest first.
 
@@ -366,6 +428,14 @@ def riga_comando():
     # wrong guesses are thrown away.
     if c.get("code") and has_mtp(m):
         cmd += ["--spec-type", "draft-mtp"]
+    # ⚠️ Off unless chosen: the files hold the conversations as they are.
+    if c.get("remember") and engine_knows(u, b, "--cache-disk-max-size"):
+        room = disk_room(u)
+        folder = make_prompts_dir(u) if room >= PROMPTS_KEPT else ""
+        if folder:
+            cmd += ["--cache-disk", folder, "--cache-disk-max-size", str(room)]
+        else:
+            print("not enough space on the disk to keep the conversations", file=sys.stderr)
     if c.get("livello") == "motore-api":
         cmd.append("--no-webui")
     r = nodi_rpc()
@@ -407,6 +477,7 @@ def main():
         c["ok"] = True
         c["binario"] = bool(binario(utente())) if utente() else False
         c["key"] = has_key()
+        c["can_remember"] = c["binario"] and can_remember(binario(utente()))
         print(json.dumps(c, indent=1, sort_keys=True))
         return 0
 
@@ -431,10 +502,12 @@ def main():
             if k == "kv" and v not in KV_TYPES:
                 print(json.dumps({"ok": False, "errore": "Invalid values."}))
                 return 2
-            if k == "code":
+            if k in ("code", "remember"):
                 v = v in ("1", "true", "True")
             c[k] = v
         salva(c)
+        if not c["remember"] and utente():
+            forget_prompts(utente())
         c["ok"] = True
         print(json.dumps(c, indent=1, sort_keys=True))
         return 0

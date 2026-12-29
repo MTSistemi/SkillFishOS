@@ -184,3 +184,60 @@ def test_the_memory_of_the_conversation_is_kept_at_8_bits_by_both_engines(llama)
     assert values() == ["q8_0", "q8_0", "1", str(llama.PROMPTS_KEPT)]
     # what somebody wrote by hand stays
     assert values(LLAMA_ARG_CACHE_TYPE_K="f16")[0] == "f16"
+
+
+def test_conversations_go_to_the_disk_only_when_asked(llama, monkeypatch):
+    monkeypatch.setattr(llama, "disk_room", lambda u: 5000)
+    monkeypatch.setattr(llama, "make_prompts_dir", lambda u: "/home/someone/prompts")
+    assert "--cache-disk" not in llama.riga_comando()[1]
+    llama.salva(dict(llama.conf(), remember=True))
+    cmd = llama.riga_comando()[1]
+    assert cmd[cmd.index("--cache-disk") + 1] == "/home/someone/prompts"
+    assert cmd[cmd.index("--cache-disk-max-size") + 1] == "5000"
+    monkeypatch.setattr(llama, "disk_room", lambda u: 100)
+    assert "--cache-disk" not in llama.riga_comando()[1]
+    monkeypatch.setattr(llama, "engine_knows", lambda u, b, option: False)
+    monkeypatch.setattr(llama, "disk_room", lambda u: 5000)
+    assert "--cache-disk" not in llama.riga_comando()[1]
+
+
+@pytest.fixture()
+def home(llama, monkeypatch):
+    class User:
+        pw_dir = str(llama.tmp)
+    monkeypatch.setattr(llama.pwd, "getpwnam", lambda u: User)
+    monkeypatch.setattr(llama, "as_user", lambda u, cmd: cmd)
+    return llama
+
+
+def test_only_the_user_can_open_the_conversations_and_off_deletes_them(home, monkeypatch, capsys):
+    folder = home.make_prompts_dir("someone")
+    assert os.stat(folder).st_mode & 0o777 == 0o700
+    with open(os.path.join(folder, "a"), "wb") as f:
+        f.write(b"x")
+    monkeypatch.setattr(sys, "argv", ["skillfish-llama", "imposta", "remember=1"])
+    assert home.main() == 0 and os.path.exists(folder)
+    monkeypatch.setattr(sys, "argv", ["skillfish-llama", "imposta", "remember=0"])
+    assert home.main() == 0 and not os.path.exists(folder)
+    assert os.path.isdir(os.path.dirname(folder))
+
+
+def test_a_disk_that_is_nearly_full_is_left_alone(home, monkeypatch):
+    class Disk:
+        f_frsize = 1 << 20
+        f_bavail = home.DISK_LEFT - 1
+    monkeypatch.setattr(home.os, "statvfs", lambda p: Disk)
+    assert home.disk_room("someone") == 0
+    Disk.f_bavail = home.DISK_LEFT + 3000
+    assert home.disk_room("someone") == 3000
+    Disk.f_bavail = 1 << 20
+    assert home.disk_room("someone") == home.PROMPTS_ON_DISK
+
+
+def test_the_setting_is_offered_only_by_an_engine_that_has_it(llama):
+    engine = llama.tmp / "llama-server"
+    engine.write_bytes(b"\x7fELF")
+    (llama.tmp / "libempty.so").write_bytes(b"")
+    assert not llama.can_remember(str(engine))
+    (llama.tmp / "libllama-common.so").write_bytes(b"..--cache-disk-max-size..")
+    assert llama.can_remember(str(engine))

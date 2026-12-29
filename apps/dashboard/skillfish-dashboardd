@@ -2694,6 +2694,8 @@ def ai_llama():
             "modello": c.get("modello") or "",
             "contesto": c.get("contesto", 8192),
             "code": bool(c.get("code")),
+            "remember": bool(c.get("remember")),
+            "can_remember": bool(c.get("can_remember")),
             "modelli": m.get("modelli") or []}
 
 
@@ -2702,7 +2704,7 @@ def ai_llama():
 LIVELLI_AI = ("studio", "motore", "motore-api")
 
 
-def ai_livello(livello="", modello="", contesto=None, code=None):
+def ai_livello(livello="", modello="", contesto=None, code=None, remember=None):
     """Cambia la scelta. ⚠️ Non accende e non spegne niente: accendere e'
     un'altra rotta, con la sua domanda."""
     # ⚠️ I DUE VALORI ARRIVANO DAL BROWSER E NON ENTRANO NELLA RIGA DI COMANDO.
@@ -2733,6 +2735,8 @@ def ai_livello(livello="", modello="", contesto=None, code=None):
         cmd.append("modello=" + scelto)
     if code is not None:
         cmd.append("code=%d" % bool(code))
+    if remember is not None:
+        cmd.append("remember=%d" % bool(remember))
     if contesto is not None:
         try:
             cmd.append("contesto=%d" % int(contesto))
@@ -4522,7 +4526,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return self._json(200, ai_livello(data.get("livello", ""),
                                               data.get("modello", ""),
-                                              data.get("contesto"), data.get("code")))
+                                              data.get("contesto"), data.get("code"),
+                                              data.get("remember")))
         if path == "/api/ai/mode":
             if not self._guard("ai"):
                 return

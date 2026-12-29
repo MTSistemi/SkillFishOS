@@ -837,7 +837,9 @@ const RENDER = {
             [0, 8192, 16384, 32768, 65536, 131072].map(n => '<option value="' + n + '"' + (s.contesto === n ? " selected" : "") + '>' +
               (n ? (n / 1024) + "k" : sfC("As much as fits")) + "</option>").join("") + "</select></div>" +
             ((s.modelli || []).some(m => m.file === s.modello && m.mtp)
-              ? '<label class="chk" style="margin-top:6px" title="' + esc(sfC("It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function.")) + '"><input type="checkbox" id="ailcode"' + (s.code ? " checked" : "") + '/> ' + sfC("Faster when it edits code") + "</label>" : "")
+              ? '<label class="chk" style="margin-top:6px" title="' + esc(sfC("It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function.")) + '"><input type="checkbox" id="ailcode"' + (s.code ? " checked" : "") + '/> ' + sfC("Faster when it edits code") + "</label>" : "") +
+            (s.can_remember || s.remember
+              ? '<label class="chk" style="margin-top:6px" title="' + esc(sfC("A long text or a project it has already read comes back at once, even after a restart. The conversations stay on this SSD, readable by whoever can open your files, up to 16 GB. Turning it off deletes them.")) + '"><input type="checkbox" id="ailrem"' + (s.remember ? " checked" : "") + '/> ' + sfC("Remember on the SSD what it has already read") + "</label>" : "")
           : "") + (s.livello && s.livello !== "studio" && !s.has_key ? '<div class="stub" style="margin-top:4px">' +
           sfC("Without an API key the engine answers only from this machine. Create one to use it from other computers.") + '</div>' : "") +
         '<div id="aitune"></div>' +
@@ -866,7 +868,8 @@ const RENDER = {
           livello: $("#ailiv", card).value,
           modello: $("#ailmod", card) ? $("#ailmod", card).value : "",
           ...($("#ailctx", card) ? { contesto: +$("#ailctx", card).value } : {}),
-          ...($("#ailcode", card) ? { code: $("#ailcode", card).checked } : {})
+          ...($("#ailcode", card) ? { code: $("#ailcode", card).checked } : {}),
+          ...($("#ailrem", card) ? { remember: $("#ailrem", card).checked } : {})
         }, T("x_ailevel"));
         setTimeout(refresh, 600);
       };
@@ -874,6 +877,7 @@ const RENDER = {
       if ($("#ailmod", card)) $("#ailmod", card).onchange = livelloCambia;
       if ($("#ailctx", card)) $("#ailctx", card).onchange = livelloCambia;
       if ($("#ailcode", card)) $("#ailcode", card).onchange = livelloCambia;
+      if ($("#ailrem", card)) $("#ailrem", card).onchange = livelloCambia;
       if ($("#aimode", card)) $("#aimode", card).onclick = async () => {
         // ⚠️ Accendendola si spegne il desktop di chi e' davanti alla scheda e
         // si chiude quello che ha aperto, senza salvare. Da remoto non si vede

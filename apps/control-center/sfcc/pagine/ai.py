@@ -510,6 +510,13 @@ class Pagina(PaginaBase):
         self.per_codice.setVisible(False)
         self.per_codice.toggled.connect(self._livello_scelto)
         self.c_mem.aggiungi(self.per_codice)
+        self.ricorda = QCheckBox(L("Ricorda sull'SSD quello che ha già letto", "Remember on the SSD what it has already read"))
+        self.ricorda.setToolTip(L(
+            "Un testo lungo o un progetto che ha già letto torna subito, anche dopo un riavvio. Le conversazioni restano su questo SSD, leggibili da chi può aprire i tuoi file, fino a 16 GB. Se lo spegni vengono cancellate.",
+            "A long text or a project it has already read comes back at once, even after a restart. The conversations stay on this SSD, readable by whoever can open your files, up to 16 GB. Turning it off deletes them."))
+        self.ricorda.setVisible(False)
+        self.ricorda.toggled.connect(self._livello_scelto)
+        self.c_mem.aggiungi(self.ricorda)
 
         # Shown only when it matters: the engine alone, and no key.
         self.senza_chiave = QLabel(L(
@@ -1053,6 +1060,12 @@ class Pagina(PaginaBase):
         self.per_codice.blockSignals(False)
         self.per_codice.setVisible((c.get("livello") or "studio") != "studio"
                                    and self.modello_motore.currentData() in self.con_mtp)
+        self.puo_ricordare = bool(c.get("can_remember"))
+        self.ricorda.blockSignals(True)
+        self.ricorda.setChecked(bool(c.get("remember")))
+        self.ricorda.blockSignals(False)
+        self.ricorda.setVisible((c.get("livello") or "studio") != "studio"
+                                and (self.puo_ricordare or self.ricorda.isChecked()))
         self.con_chiave = bool(c.get("key", True))
         self.senza_chiave.setVisible(self.livello.currentData() != "studio" and not self.con_chiave)
 
@@ -1062,9 +1075,11 @@ class Pagina(PaginaBase):
         self.w_modello_motore.setVisible(liv != "studio")
         self.w_contesto.setVisible(liv != "studio")
         self.per_codice.setVisible(liv != "studio" and mod in getattr(self, "con_mtp", ()))
+        self.ricorda.setVisible(liv != "studio" and (getattr(self, "puo_ricordare", False) or self.ricorda.isChecked()))
         self.senza_chiave.setVisible(liv != "studio" and not getattr(self, "con_chiave", True))
         r = self.demone.cmd(cmd="ai-livello", livello=liv, modello=mod,
                             contesto=self.contesto.currentData(), code=self.per_codice.isChecked(),
+                            remember=self.ricorda.isChecked(),
                             insisti=True)
         if not r.get("ok"):
             self.toast(r.get("errore") or r.get("err") or L("non riuscito", "failed"))
