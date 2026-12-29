@@ -99,3 +99,13 @@ def test_a_copy_that_does_not_match_its_indexes_is_seen(tmp_path):
     package.write_bytes(b"whole")
     index.write_text(index.read_text() + "\n")
     assert check(str(tmp_path)) == ["main/binary-amd64/Packages"]
+
+
+def test_no_script_leaves_a_windows_checkout_with_windows_line_endings():
+    """Maintainer scripts and tools without an extension used to be left out."""
+    with open(os.path.join(ROOT, ".gitattributes"), encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    rules = [line.split() for line in lines
+             if line.strip() and not line.startswith("#")]
+    assert rules[0] == ["*", "text=auto", "eol=lf"]
+    assert not [rule for rule in rules[1:] if "eol=crlf" in rule or "-eol" in rule]
