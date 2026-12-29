@@ -103,7 +103,9 @@ def test_a_copy_that_does_not_match_its_indexes_is_seen(tmp_path):
 
 def test_no_script_leaves_a_windows_checkout_with_windows_line_endings():
     """Maintainer scripts and tools without an extension used to be left out."""
-    rules = [line.split() for line in (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
+    with open(os.path.join(ROOT, ".gitattributes"), encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    rules = [line.split() for line in lines
              if line.strip() and not line.startswith("#")]
     assert rules[0] == ["*", "text=auto", "eol=lf"]
     assert not [rule for rule in rules[1:] if "eol=crlf" in rule or "-eol" in rule]
