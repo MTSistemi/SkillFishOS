@@ -107,8 +107,8 @@
 </div>
 
 <div class="panel"><h3 data-i18n="t_h_cpu">🧠 CPU</h3>
-  <div class="row"><label data-i18n-c="Clock">Clock</label><input type="range" id="cmhz" min="2000" max="4500" step="1"><input type="number" id="cmhzn" min="2000" max="4500" step="1"><span class="val">MHz</span></div>
-  <div class="row"><label data-i18n-c="Undervolt">Undervolt</label><input type="range" id="cscale" min="-60" max="0" step="1"><input type="number" id="cscalen" min="-60" max="0" step="1"><span class="val" id="cscalev"></span></div>
+  <div class="row"><label data-i18n-c="Clock">Clock</label><input type="range" id="cmhz" min="3500" max="4500" step="1"><input type="number" id="cmhzn" min="3500" max="4500" step="1"><span class="val">MHz</span></div>
+  <div class="row"><label data-i18n-c="Undervolt">Undervolt</label><input type="range" id="cscale" min="-40" max="0" step="1"><input type="number" id="cscalen" min="-40" max="0" step="1"><span class="val" id="cscalev"></span></div>
   <div class="row"><label data-i18n-c="Degree limit">Degree limit</label><input type="range" id="ctemp" min="60" max="100" step="1"><input type="number" id="ctempn" min="60" max="100" step="1"><span class="val">°C</span></div>
   <div class="brow">
     <button class="btn sec" id="cpuuv" data-i18n-c="Suggest UV">Suggest UV</button>
@@ -291,7 +291,7 @@ async function caricaGov(){
   const r=await api("/api/tuner/gov"); if(!r||!r.ok) return; GOV=r;
   if(trascina<0&&!toccata&&!$("#ktab").contains(document.activeElement)&&document.activeElement!==$("#tetto")){ const c=r.conf||{}; PUNTI=(c.curva||[[350,700],[2100,1050]]).map(q=>[q[0],q[1]]); TETTO=c.freq_max||PUNTI[PUNTI.length-1][0]; $("#tetto").value=TETTO; tabellaVF(); }
   const vivo=r.battito && (Date.now()/1000-r.battito.quando<5);
-  const b=$("#govstato"); b.className="badge "+(r.prova?"b-q":(vivo?"b-ok":"b-no")); b.textContent=r.prova?C("trial running"):(vivo?C("governor running"):C("governor stopped"));
+  const b=$("#govstato"); b.className="badge "+(r.prova||(!vivo&&!r.abilitato)?"b-q":(vivo?"b-ok":"b-no")); b.textContent=r.prova?C("trial running"):(vivo?C("governor running"):r.abilitato?C("governor stopped"):C("governor off"));
   $("#govcb").checked=!!r.abilitato; if(!$("#gpunota").textContent) $("#gpunota").textContent=C("curve in use"); disegnaVF();
 }
 $("#govcb").onchange=async e=>{ const x=await api("/api/tuner/gov",{azione:"attiva",on:e.target.checked}); if(!x.ok) toast(x.error); setTimeout(caricaGov,1500); };
@@ -299,7 +299,7 @@ $("#govcb").onchange=async e=>{ const x=await api("/api/tuner/gov",{azione:"atti
 let provaTimer=null, provaResto=0;
 async function provaFine(tieni){ clearInterval(provaTimer); provaTimer=null; $("#prova").style.display="none";
   const x=await api("/api/tuner/gov",{azione:tieni?"conferma":"annulla"});
-  toast(tieni?(x.ok?C("applied"):x.error):C("cancelled: the previous curve is back")); toccata=false; $("#gpunota").textContent=""; setTimeout(caricaGov,2000); }
+  toast(!x.ok?x.error:tieni?C("applied"):C("cancelled: the previous curve is back")); toccata=false; $("#gpunota").textContent=""; setTimeout(caricaGov,2000); }
 $("#provasi").onclick=()=>provaFine(true); $("#provano").onclick=()=>provaFine(false);
 $("#gpuapply").onclick=async()=>{ const conf=Object.assign({},GOV&&GOV.conf||{},{curva:PUNTI.map(q=>[q[0],q[1]]),freq_max:TETTO});
   toast(C("starting the trial…")); const x=await api("/api/tuner/gov",{azione:"prova",conf});
@@ -358,12 +358,15 @@ function cuDaNumero(n){ let coppie=Math.max(0,Math.floor((n-24)/2)); CU_ROWS.for
   for(let w=0;w<5;w++){ if((cuFloor>>w)&1) continue; for(const [k] of CU_ROWS){ if(coppie<=0) break; cuMask[k]|=(1<<w); coppie--; } } renderCU(); }
 $("#cun").onchange=()=>cuDaNumero(Math.max(24,Math.min(40,+$("#cun").value||24)));
 document.querySelectorAll("[data-cun]").forEach(b=> b.onclick=()=>cuDaNumero(+b.dataset.cun));
+// what the board accepts, from the program that applies it
+function limiti(l){ [["cmhz","freq"],["cscale","scale"],["ctemp","temp"]].forEach(([id,k])=>{ if(l[k+"_min"]==null) return;
+  [$("#"+id),$("#"+id+"n")].forEach(e=>{ e.min=l[k+"_min"]; e.max=l[k+"_max"]; }); }); }
 function fill(){ const s=STATE; const c=s.cpu||{}, cu=s.cu||{}, vr=s.vram||{};
   setMhz(c.frequency||3500); setScale(c.scale||0); setTemp(c.max_temperature||95);
   cuFloor=cu.floor!=null?cu.floor:7; cuMask=Object.assign({"0.0":31,"0.1":31,"1.0":31,"1.1":31},cu.rows||{}); renderCU();
   $("#live").textContent="CU: "+(cu.active!=null?cu.active:"–")+" / "+(cu.max!=null?cu.max:"–");
   $("#vram").value=vr.uma_mb||8192; }
-async function load(){ const r=await api("/api/tuner"); STATE=(r.state&&r.state.data)||{};
+async function load(){ const r=await api("/api/tuner"); STATE=(r.state&&r.state.data)||{}; limiti(r.limits||{});
   const pc=$("#presets"); pc.innerHTML=""; (r.presets||[]).forEach(p=>{ const b=document.createElement("button"); b.className="btn sec"; b.textContent=p.label||p.name; b.title=p.desc||"";
     b.onclick=async()=>{ if(p.cpu>3800&&!confirm(C("This preset raises the CPU a lot and not every board holds it. If the board freezes, switch it off and on again: the saved settings come back. Go ahead?"))) return; $("#presetdesc").textContent=p.desc||""; const x=await api("/api/tuner/preset",{name:p.name}); toast(x.ok?(T("p_presetapp").replace("{x}",p.label||p.name)):x.error); setTimeout(load,600); setTimeout(caricaGov,3000); }; pc.appendChild(b); });
   fill(); }
@@ -373,7 +376,7 @@ $("#cpucoresapply").onclick=async()=>{ const cores=CPU_CORES.map(c=>({core:c.cor
   if(x&&x.ok){ CPU_CORES=x.cores||CPU_CORES; cpuWant={}; CPU_CORES.forEach(c=>cpuWant[c.core]=c.online); renderCPUCores(); toast(T("p_coresapp")+(x.nproc||"?")+" thread"); } else toast(x.error); };
 $("#smtcb").onchange=async()=>{ const on=$("#smtcb").checked; const x=await api("/api/tuner/cpu-cores",{smt:on}); if(x&&x.ok){ await loadCPUCores(); } else { toast(x.error); await loadCPUCores(); }; };
 $("#cuapply").onclick=async()=>{ const rows=CU_ROWS.map(([k])=>cuMask[k]|cuFloor); const x=await api("/api/tuner/cu",{rows}); toast(x.ok?(T("p_cuapp")+(x.active||cuActive())):x.error); setTimeout(load,500); };
-$("#cutest").onclick=async()=>{ if(!confirm(C("Turns on one extra CU pair at a time under vkpeak and watches for GPU errors. Two or three minutes. Proceed?"))) return; const l=$("#cutestlog"); l.style.display="block"; l.textContent=T("p_cutest"); $("#cutest").disabled=true; const x=await api("/api/tuner/cu-test",{}); $("#cutest").disabled=false; l.textContent=JSON.stringify(x,null,2); };
+$("#cutest").onclick=async()=>{ if(!confirm(C("Turns on one extra CU pair at a time under vkpeak and watches for GPU errors. About five minutes. Proceed?"))) return; const l=$("#cutestlog"); l.style.display="block"; l.textContent=T("p_cutest"); $("#cutest").disabled=true; const x=await api("/api/tuner/cu-test",{}); $("#cutest").disabled=false; l.textContent=JSON.stringify(x,null,2); };
 document.querySelectorAll("[data-vram]").forEach(b=> b.onclick=()=>{ $("#vram").value=+b.dataset.vram; });
 $("#vramapply").onclick=async()=>{ const mb=Math.max(512,Math.min(12288,+$("#vram").value||8192)); if(!confirm(C("VRAM to %d MB? A reboot is needed.").replace("%d",mb))) return; const x=await api("/api/tuner/vram",{mb}); toast(x.ok?T("p_vramset"):x.error); };
 async function loadProfiles(){ const r=await api("/api/tuner/cu-profiles"); const sel=$("#cuprof"); const cur=sel.value; const names=Object.keys(r.profiles||{}); sel.innerHTML=names.length?names.map(n=>'<option>'+esc(n)+'</option>').join(""):'<option value="">–</option>'; if(cur&&names.includes(cur)) sel.value=cur; }

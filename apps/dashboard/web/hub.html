@@ -232,7 +232,7 @@ async function openApp(key){
   h+='<div class="metarow">'+(a.ver?'<span>'+C("Version")+' <b>'+esc(a.ver)+'</b></span>':'')+
     (a.license?'<span>'+C("License")+' <b>'+esc(a.license)+'</b></span>':'')+
     (a.size?'<span>'+C("Size")+' <b>'+(Math.round(a.size/1024))+' MB</b></span>':'')+
-    (a.homepage?'<span><a href="'+esc(a.homepage)+'" target="_blank" rel="noreferrer noopener">'+sfT("p_website")+'</a></span>':'')+'</div>';
+    (/^https?:\/\//i.test(a.homepage||"")?'<span><a href="'+esc(a.homepage)+'" target="_blank" rel="noreferrer noopener">'+sfT("p_website")+'</a></span>':'')+'</div>';
   if((a.screens||[]).length)h+='<div class="shots">'+a.screens.map(s=>'<img loading="lazy" src="'+esc(s)+'" onerror="this.remove()">').join("")+'</div>';
   if(a.desc)h+='<div class="sec"><h3>'+sfT("p_desc")+'</h3><div class="desc">'+sanitize(a.desc)+'</div></div>';
   if((a.releases||[]).length)h+='<div class="sec"><h3>'+sfT("p_whatsnew")+'</h3>'+a.releases.map(r=>'<div style="margin:6px 0"><b style="color:var(--gold-lt)">'+esc(r[0])+'</b><div class="desc">'+sanitize(r[1])+'</div></div>').join("")+'</div>';
@@ -243,8 +243,18 @@ async function openApp(key){
     if(inst&&!confirm(sfT("p_removeq").replace("{x}",a.name)))return;
     doOp(inst?"remove":"install",a.backend,a.pkgid,C(inst?"Removing %s":"Installing %s").replace("%s",a.name));};
 }
-function sanitize(html){const d=ce("div");d.innerHTML=html||"";d.querySelectorAll("script,style").forEach(e=>e.remove());
-  d.querySelectorAll("*").forEach(e=>{[...e.attributes].forEach(at=>{if(/^on/i.test(at.name)||at.name==="href"&&/javascript:/i.test(at.value))e.removeAttribute(at.name);});});return d.innerHTML;}
+// The description of a program is written by whoever publishes it. Only these tags are
+// kept, without attributes, and everything else becomes its text: a list of what to
+// remove always misses something. A document made by DOMParser runs nothing.
+const KEPT=new Set(["P","UL","OL","LI","EM","CODE","B","I","STRONG","BR"]);
+function sanitize(html){
+  const walk=n=>[...n.childNodes].map(c=>{
+    if(c.nodeType===3)return esc(c.data);
+    if(c.nodeType!==1||/^(script|style|template|iframe|noscript)$/i.test(c.tagName))return "";
+    if(c.tagName==="BR")return "<br>";
+    return KEPT.has(c.tagName)?"<"+c.tagName+">"+walk(c)+"</"+c.tagName+">":walk(c);
+  }).join("");
+  return walk(new DOMParser().parseFromString(html||"","text/html").body);}
 
 async function installedView(){const m=$("#main"),on=still();m.innerHTML='<div class="stub">'+C("Loading…")+'</div>';
   const r=await api("/api/hub/installed");if(!on())return;const g=ce("div","grid");

@@ -459,8 +459,10 @@ def cpu_cores_set(states):
     """
     want = {}
     for s in states or []:
-        try: want[int(s["core"])] = bool(s["online"])
-        except Exception: pass
+        try:
+            want[int(s["core"])] = bool(s["online"])
+        except (KeyError, TypeError, ValueError):
+            continue                        # not a core: the others still count
     if not want: return {"ok": False, "err": "no core given"}
     cur = cpu_cores_get()["cores"]
     if not any(want.get(e["core"], e["online"]) for e in cur):

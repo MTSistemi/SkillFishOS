@@ -29,8 +29,8 @@ from PyQt6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboB
 from palette import mix
 
 from .. import stile
-from ..comune import (GOV_CONF, L, Aiuto, battito, data_file, gradi_cpu, hwmon_valore, leggi_json,
-                      leggi_testo, sh)
+from ..comune import (GOV_CONF, L, Aiuto, battito, data_file, governor_badge, gradi_cpu,
+                      hwmon_valore, leggi_json, leggi_testo, sh)
 from ..demone import in_sfondo
 from ..finestra import PaginaBase
 from ..grafico import CurvaVF
@@ -293,8 +293,8 @@ class Pagina(PaginaBase):
         self.b_stato = Stato("", "quieto")
         testa.addWidget(self.b_stato)
         self.interruttore = QCheckBox("Governor")
-        self.interruttore.setToolTip(L("Spento: il clock torna al governor di serie.",
-                                       "Off: the clock goes back to the stock governor."))
+        self.interruttore.setToolTip(L("Spento: la frequenza torna al driver.",
+                                       "Off: the clock goes back to the driver."))
         self.interruttore.clicked.connect(self._governor_on_off)
         # the boot state is re-read on a timer of its own, see _gov_al_boot
         self._gov_boot = None
@@ -647,8 +647,9 @@ class Pagina(PaginaBase):
                 t.aggiorna({"etichetta": etichetta, "unita": unita, "colore": colore, "visibile": True,
                             "punti": [(adesso, v)] if v is not None else []})
         self.curva.aggiorna_vivo(val.get("gpu_mhz"), mv)
-        self.b_stato.setText(L("governor attivo", "governor running") if vivo else L("governor fermo", "governor stopped"))
-        self.b_stato.tono("bene" if vivo else "male")
+        testo, tono = governor_badge(vivo)
+        self.b_stato.setText(testo)
+        self.b_stato.tono(tono)
         al_boot = self._gov_al_boot()
         # ticked only when both halves agree: running now AND coming back. A box
         # that only knew the first half read as "on and staying on" to a user

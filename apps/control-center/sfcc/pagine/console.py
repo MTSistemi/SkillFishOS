@@ -52,12 +52,18 @@ class Pagina(PaginaBase):
         self.hz.setCurrentIndex(i if i >= 0 else 0)
         r.addWidget(self.hz)
         r.addStretch(1)
+        self.ris.activated.connect(self._salva_misura)
+        self.hz.activated.connect(self._salva_misura)
         self.c_avvia.aggiungi(r)
         self.c_avvia.bottoni((L("Avvia la console", "Start the console"), self._avvia, True),
                              (L("Torna al desktop", "Back to the desktop"), self._desktop, False))
 
         self.c_sessione = Scheda(L("Dalla schermata di accesso", "From the login screen"), L("Nella schermata di accesso scegli la sessione «SkillFishOS Console»: la scheda parte in Steam senza desktop.",
             "On the login screen pick the «SkillFishOS Console» session: the board starts into Steam, no desktop."))
+        nota = QLabel(L("Risoluzione e Hz scelti qui accanto valgono anche dalla schermata di accesso.",
+                        "The resolution and Hz chosen here hold from the login screen too."))
+        nota.setWordWrap(True)
+        self.c_sessione.aggiungi(nota)
         self.r_sess = self.c_sessione.riga(L("Sessione installata", "Session installed"))
         self.r_gs = self.c_sessione.riga("gamescope")
         self.r_steam = self.c_sessione.riga("Steam")
@@ -67,7 +73,8 @@ class Pagina(PaginaBase):
         rc, out, _ = sh("/usr/games/gamescope --version 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | grep -oE '[0-9]+\\.[0-9]+[0-9a-z.-]*' | head -1", 5)
         self.r_gs.setText(out.strip() or L("presente", "present") if os.path.exists("/usr/games/gamescope") else L("manca", "missing"))
         rc, out, _ = sh("flatpak info com.valvesoftware.Steam --show-ref 2>/dev/null", 10)
-        self.r_steam.setText(L("flatpak", "flatpak") if rc == 0 else L("manca", "missing"))
+        self.steam = rc == 0
+        self.r_steam.setText("flatpak" if self.steam else L("manca", "missing"))
 
     def aggiorna(self):
         rc, out, _ = sh("pgrep -x gamescope >/dev/null && echo si", 5)
@@ -75,16 +82,23 @@ class Pagina(PaginaBase):
         self.b_stato.setText(L("in corso", "running") if on else L("ferma", "stopped"))
         self.b_stato.tono("bene" if on else "quieto")
 
+    def _salva_misura(self, *_):
+        w, h = self.ris.currentData()
+        imp = leggi_json(IMPOSTAZIONI, {}) or {}
+        imp["console"] = {"w": w, "h": h, "r": self.hz.currentData()}
+        scrivi_json(IMPOSTAZIONI, imp)
+        return imp["console"]
+
     def _avvia(self):
         if not os.path.exists(GAMING_MODE):
             self.toast(L("manca skillfish-console", "skillfish-console is missing"))
             return
-        w, h = self.ris.currentData()
-        r = self.hz.currentData()
-        imp = leggi_json(IMPOSTAZIONI, {}) or {}
-        imp["console"] = {"w": w, "h": h, "r": r}
-        scrivi_json(IMPOSTAZIONI, imp)
-        env = dict(os.environ, GAMESCOPE_W=str(w), GAMESCOPE_H=str(h), GAMESCOPE_R=str(r))
+        # it may have been installed with this page open
+        if not self.steam and sh("flatpak info com.valvesoftware.Steam --show-ref 2>/dev/null", 10)[0] != 0:
+            self.toast(L("%s non è installato", "%s is not installed") % "Steam", 6)
+            return
+        c = self._salva_misura()
+        env = dict(os.environ, GAMESCOPE_W=str(c["w"]), GAMESCOPE_H=str(c["h"]), GAMESCOPE_R=str(c["r"]))
         subprocess.Popen([GAMING_MODE], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def _desktop(self):

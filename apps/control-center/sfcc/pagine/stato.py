@@ -16,8 +16,9 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton
 
 from .. import stile
-from ..comune import (CMD_TEMA, CU_STATO, FREEZE_FLAG, FREEZE_LOG, GOV_CONF, L, battito,
-                      giri_ventola, gradi_cpu, hwmon_valore, leggi_json, leggi_testo, sh,
+from ..comune import (CMD_TEMA, CU_STATO, FREEZE_FLAG, FREEZE_LOG, GOV_CONF, IMPOSTAZIONI, L,
+                      battito, giri_ventola, governor_badge, governor_state, gradi_cpu, hwmon_valore,
+                      leggi_json, leggi_testo, scrivi_json, sh,
                       temi_installati, ventola_viva, versione_pacchetto)
 from ..demone import in_sfondo
 from ..finestra import PaginaBase
@@ -51,6 +52,18 @@ class Pagina(PaginaBase):
         v.addWidget(intestazione(L("Stato", "Status"), L(
             "Cosa sta facendo la macchina adesso. Qui non si imposta niente: si guarda.",
             "What the machine is doing right now. Nothing is set here: you look.")))
+
+        # --- the first thing to do on a new board, until it is done or refused
+        self.c_consiglio = Scheda(L("La GPU può andare più veloce", "The GPU can go faster"))
+        e = QLabel(L("Il governor della GPU è spento, quindi la GPU resta alla frequenza del driver. Accendilo nel Tuner con l'interruttore Governor: usa la nostra curva, fino a 2100 MHz, e abbassa la frequenza quando la scheda scalda.",
+                     "The GPU governor is off, so the GPU stays at the clock of the driver. Turn it on in the Tuner with the Governor switch: it uses our curve, up to 2100 MHz, and lowers the clock when the board gets hot."))
+        e.setWordWrap(True)
+        self.c_consiglio.aggiungi(e)
+        self.c_consiglio.bottoni((L("Vai al Tuner", "Open the Tuner"), lambda: self.finestra.mostra("tuner"), True),
+                                 (L("Lascialo spento", "Leave it off"), self._niente_consiglio, False))
+        self._consiglio_no = bool((leggi_json(IMPOSTAZIONI, {}) or {}).get("governor_hint_off"))
+        self.c_consiglio.setVisible(self._serve_consiglio())
+        v.addWidget(self.c_consiglio)
 
         # --- the four numbers
         self.c_gpu = Scheda("GPU", L("Frequenza forzata dal governor e tetto: sotto carico sale al tetto, che scende se la scheda scalda o tira troppo.",
@@ -126,6 +139,17 @@ class Pagina(PaginaBase):
         v.addStretch(1)
         self._statico()
         in_sfondo(self._leggi_mesa, self._mesa_letta, self)
+
+    def _serve_consiglio(self):
+        return bool(self.finestra.bc250) and not self._consiglio_no and governor_state() == "off"
+
+    def _niente_consiglio(self):
+        """"Leave it off" is an answer: do not ask again."""
+        self._consiglio_no = True
+        self.c_consiglio.hide()
+        imp = leggi_json(IMPOSTAZIONI, {}) or {}
+        imp["governor_hint_off"] = True
+        scrivi_json(IMPOSTAZIONI, imp)
 
     def _riga_bc250(self, scheda, etichetta):
         """A row that means something on the board only: elsewhere it is not shown,
@@ -217,6 +241,7 @@ class Pagina(PaginaBase):
 
     def aggiorna(self):
         b = battito()
+        vivo = False
         if b:
             self.n_gpu.imposta(b["mhz"])
             self.r_tetto.setText("%d MHz" % b["tetto"])
@@ -226,8 +251,6 @@ class Pagina(PaginaBase):
             self.a_gpu.imposta(b["carico"])
             import time
             vivo = time.time() - b["quando"] < 5
-            self.b_gov.setText(L("governor attivo", "governor running") if vivo else L("governor fermo", "governor stopped"))
-            self.b_gov.tono("bene" if vivo else "male")
         else:
             self.a_gpu.imposta(None)
             mhz = hwmon_valore("amdgpu", "freq1_input")
@@ -236,10 +259,14 @@ class Pagina(PaginaBase):
             self.r_gpu_c.setText("%d °C" % (t // 1000) if t else "—")
             w = hwmon_valore("amdgpu", "power1_average") or hwmon_valore("amdgpu", "power1_input")
             self.r_gpu_w.setText("%.0f W" % (w / 1e6) if w else "—")
-            self.b_gov.setText(L("governor assente", "no governor"))
-            self.b_gov.tono("quieto")
-            conf = leggi_json(GOV_CONF, {})
-            self.r_tetto.setText("%s MHz" % conf.get("freq_max", "—"))
+            # the ceiling is the governor's: with the governor off there is none
+            conf = leggi_json(GOV_CONF, {}) if governor_state() == "on" else {}
+            self.r_tetto.setText("%s MHz" % conf["freq_max"] if conf.get("freq_max") else "—")
+            self.r_gpu_carico.setText("—")
+        testo, tono = governor_badge(vivo)
+        self.b_gov.setText(testo)
+        self.b_gov.tono(tono)
+        self.c_consiglio.setVisible(not vivo and self._serve_consiglio())
         mv = hwmon_valore("amdgpu", "in0_input")
         self.r_gpu_mv.setText("%d mV" % mv if mv else "—")
 

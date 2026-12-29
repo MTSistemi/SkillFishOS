@@ -91,6 +91,25 @@ scrivi_stato() { # scrivi_stato <indice-corrente> <percentuale> <fase>
     mv -f "$STATO.nuovo" "$STATO"
 }
 
+# --- the network -------------------------------------------------------------
+# After a fresh install the Wi-Fi has no password yet: whoever ticks the
+# applications and connects afterwards would find every download failed, and
+# nothing trying again until the next start. So it waits here, up to twelve
+# hours, and the window says what it is waiting for.
+online() { getent ahosts dl.flathub.org >/dev/null 2>&1; }
+
+wait_for_network() { # wait_for_network <current index>
+    local n
+    online && return 0
+    log "no network: waiting for it"
+    for ((n = 0; n < 8640; n++)); do
+        scrivi_stato "$1" 0 "rete"
+        sleep 5
+        online && { log "the network is there"; return 0; }
+    done
+    return 1
+}
+
 # --- how much has arrived ---------------------------------------------------
 # ⚠️ The percentage is NOT read from the flatpak output: it is written with
 # terminal carriage returns and changes from one version to another. Instead we
@@ -125,6 +144,7 @@ if [ -n "$LIBERI" ] && [ "$LIBERI" -lt 3000 ]; then
     exit 0
 fi
 
+wait_for_network -1
 scrivi_stato 0 0 "inizio"
 
 for i in "${!IDS[@]}"; do
@@ -137,30 +157,39 @@ for i in "${!IDS[@]}"; do
     fi
 
     log "installing $nome ($id) ..."
-    ATTESO=$(peso_atteso "$id")
-    PARTENZA=$(kb_repo)
-    scrivi_stato "$i" 0 "scarico"
+    done_ok=""
+    for try in 1 2 3; do
+        ATTESO=$(peso_atteso "$id")
+        PARTENZA=$(kb_repo)
+        scrivi_stato "$i" 0 "scarico"
 
-    flatpak install -y --system --noninteractive flathub "$id" \
-        >> /var/log/skillfish-flatpaks.log 2>&1 &
-    PID=$!
+        flatpak install -y --system --noninteractive flathub "$id" \
+            >> /var/log/skillfish-flatpaks.log 2>&1 &
+        PID=$!
 
-    while kill -0 "$PID" 2>/dev/null; do
-        if [ "${ATTESO:-0}" -gt 0 ]; then
-            ORA=$(kb_repo)
-            P=$(( (ORA - PARTENZA) * 100 / ATTESO ))
-            [ "$P" -gt 99 ] && P=99
-            [ "$P" -lt 0 ] && P=0
-        else
-            P=-1   # unknown: the window shows an indeterminate bar
+        while kill -0 "$PID" 2>/dev/null; do
+            if [ "${ATTESO:-0}" -gt 0 ]; then
+                ORA=$(kb_repo)
+                P=$(( (ORA - PARTENZA) * 100 / ATTESO ))
+                [ "$P" -gt 99 ] && P=99
+                [ "$P" -lt 0 ] && P=0
+            else
+                P=-1   # unknown: the window shows an indeterminate bar
+            fi
+            scrivi_stato "$i" "$P" "scarico"
+            sleep 2
+        done
+
+        if wait "$PID"; then
+            log "$nome installed."
+            done_ok=1
+            break
         fi
-        scrivi_stato "$i" "$P" "scarico"
-        sleep 2
+        # a line that dropped is worth another try, from where it had arrived
+        log "$nome: attempt $try failed"
+        [ "$try" -lt 3 ] && wait_for_network "$i"
     done
-
-    if wait "$PID"; then
-        log "$nome installed."
-    else
+    if [ -z "$done_ok" ]; then
         log "WARNING: $nome was not installed, trying again at the next start."
         ERRORI[$i]=1
     fi

@@ -2,8 +2,8 @@
 # SkillFishOS Remote Manager - native control panel for the SkillFish Remote dashboard.
 # Master toggle (persistent via systemd) + per-module checkboxes + access URL.
 # Reads status unprivileged; privileged changes go through `pkexec skillfish-remote-ctl`.
-import sys, os, json, subprocess, webbrowser
-from PyQt6.QtCore import Qt
+import sys, os, json, subprocess, threading, webbrowser
+from PyQt6.QtCore import QEventLoop, Qt, QTimer
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                              QGridLayout, QLabel, QPushButton, QCheckBox, QFrame, QMessageBox)
@@ -171,7 +171,10 @@ except Exception:
 def ctl(args, privileged=False):
     cmd = (["pkexec", CTL] if privileged else [CTL]) + args
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        # no time limit where a password is asked: whoever types it takes their time
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=None if privileged else 30)
+        if privileged and p.returncode == 126:
+            return False, ""                # the password window was closed: nothing to report
         return p.returncode == 0, (p.stdout or p.stderr).strip()
     except Exception as e:
         return False, str(e)
@@ -228,6 +231,21 @@ class Manager(QMainWindow):
         self._loading = False
         self.refresh()
 
+    def _privileged(self, args):
+        """A change that asks for the password. Done aside, so the window goes on
+        drawing itself while the question is on the screen."""
+        answer = []
+        job = threading.Thread(target=lambda: answer.append(ctl(args, privileged=True)), daemon=True)
+        loop, tick = QEventLoop(), QTimer()
+        tick.timeout.connect(lambda: None if job.is_alive() else loop.quit())
+        self.centralWidget().setEnabled(False)
+        job.start()
+        tick.start(50)
+        loop.exec()
+        tick.stop()
+        self.centralWidget().setEnabled(True)
+        return answer[0] if answer else (False, "")
+
     def refresh(self):
         ok, out = ctl(["status"])
         try:
@@ -253,10 +271,12 @@ class Manager(QMainWindow):
         self._loading = False
 
     def _toggle_master(self):
-        ok, out = ctl(["status"]); active = False
-        try: active = json.loads(out).get("active") == "active"
-        except Exception: pass
-        ok, out = ctl(["disable" if active else "enable"], privileged=True)
+        ok, out = ctl(["status"])
+        try:
+            active = json.loads(out).get("active") == "active"
+        except (ValueError, AttributeError):
+            active = False                  # no answer: switching it on is the useful thing
+        ok, out = self._privileged(["disable" if active else "enable"])
         if not ok and out:
             QMessageBox.warning(self, "SkillFishOS Remote Manager", out)
         self.refresh()
@@ -264,7 +284,7 @@ class Manager(QMainWindow):
     def _set_module(self, mid, on):
         if self._loading:
             return
-        ok, out = ctl(["set", mid, "1" if on else "0"], privileged=True)
+        ok, out = self._privileged(["set", mid, "1" if on else "0"])
         if not ok and out:
             QMessageBox.warning(self, "SkillFishOS Remote Manager", out)
         self.refresh()
