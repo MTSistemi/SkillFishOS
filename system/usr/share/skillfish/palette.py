@@ -108,7 +108,9 @@ def readable(colour, background, least, also=None):
 
 
 # ------------------------------------------------- the theme of the desktop --
-def _config_home():
+def _config_home(home=None):
+    if home:
+        return os.path.join(home, ".config")
     return os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
 
 
@@ -117,6 +119,8 @@ def _read(path):
     # value: a strict parser would refuse the file.
     ini = configparser.RawConfigParser(strict=False, allow_no_value=True, delimiters=("=",))
     ini.optionxform = str
+    if not os.path.isfile(path):
+        return None
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             ini.read_string(f.read())
@@ -125,15 +129,15 @@ def _read(path):
     return ini
 
 
-def _cascade():
-    home = _config_home()
+def _cascade(home=None):
+    home = _config_home(home)
     files = [os.path.join(home, "kdeglobals"), os.path.join(home, "kdedefaults", "kdeglobals"),
              "/etc/xdg/kdeglobals"]
     return [ini for ini in map(_read, files) if ini is not None]
 
 
-def _scheme_file(name):
-    data = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+def _scheme_file(name, home=None):
+    data = os.path.join(home, ".local", "share") if home else os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
     for folder in (os.path.join(data, "color-schemes"),) + SCHEMES:
         ini = _read(os.path.join(folder, name + ".colors"))
         if ini is not None:
@@ -190,14 +194,15 @@ def from_scheme(ini, accent=None):
     return p
 
 
-def detect():
-    """The palette for the desktop theme in use.
+def detect(home=None):
+    """The palette for the desktop theme in use, of this user or of the one whose
+    home is given (the web panel runs as root and asks for the desktop user).
 
     The colour scheme decides, not the global theme: somebody can keep our theme
     and choose other colours. Without any of the two it is not a Plasma desktop,
     or a home that never chose: brass, as always.
     """
-    layers = _cascade()
+    layers = _cascade(home)
 
     def first(group, key):
         for ini in layers:
@@ -218,12 +223,35 @@ def detect():
     if raw and re.match(r"^\d+,\d+,\d+", raw):
         c = hexa(int(v) for v in raw.split(",")[:3])
         accent = None if c in (BRASS["accent"], ABYSS["accent"]) else c
-    for ini in ([_scheme_file(name)] if name else []) + layers:
+    for ini in ([_scheme_file(name, home)] if name else []) + layers:
         found = from_scheme(ini, accent) if ini is not None else None
         if found:
             return found
     return dict(BRASS)
 
+
+
+# A light theme for the web panel, where there may be no KDE scheme to read.
+LIGHT = """[Colors:Window]
+BackgroundNormal=243,245,248
+ForegroundNormal=28,34,42
+[Colors:View]
+BackgroundNormal=255,255,255
+ForegroundNormal=28,34,42
+[Colors:Button]
+BackgroundNormal=236,240,244
+[Colors:Selection]
+BackgroundNormal=20,136,122
+"""
+
+
+def web_themes(home=None):
+    """The themes offered by the web panel, by name."""
+    ini = configparser.RawConfigParser()
+    ini.optionxform = str
+    ini.read_string(LIGHT)
+    return {"desktop": detect(home), "steampunk": dict(BRASS), "abyss": dict(ABYSS),
+            "light": dict(from_scheme(ini), name="light")}
 
 # ------------------------------------- the style sheets written in brass --
 # The Hub, the first-run window and the small tools have their colours written in
