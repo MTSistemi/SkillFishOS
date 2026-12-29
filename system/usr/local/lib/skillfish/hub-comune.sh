@@ -280,14 +280,19 @@ repo_aggiungi() {   # repo_aggiungi <nome> <base64 del file .sources>
   local NAME="${1:-}" B64="${2:-}"
   safe_name "$NAME"
   local F="${SRCDIR}/${NAME}.sources" RC=0
+  # never over one that is there: "debian" would take the place of Debian's
+  [ ! -e "$F" ] || { echo "repo-add ${NAME}: already there" >&2; exit 1; }
   # apt does not read a file with this ending: a source written halfway never counts
   printf '%s' "$B64" | base64 -d > "$F.nuovo" && [ -s "$F.nuovo" ] \
     || { rm -f "$F.nuovo"; echo "sorgente non valida: ${NAME}" >&2; exit 1; }
   chmod 0644 "$F.nuovo"; mv -f "$F.nuovo" "$F"
   # The result is that of apt: with a wrong address or a missing key it used to
   # say OK, and the repository gave nothing.
-  apt-get "${ATTESA[@]}" update || RC=$?
-  [ "$RC" -eq 0 ] || { echo "repo-add ${NAME}: apt rc=$RC" >&2; exit "$RC"; }
+  # Asked for this source alone, and taken away if it does not answer: a dead
+  # address left there would give an error at every update from then on.
+  apt-get "${ATTESA[@]}" update -o Dir::Etc::sourcelist="$F" -o Dir::Etc::sourceparts=/dev/null \
+    -o APT::Get::List-Cleanup=0 -o APT::Update::Error-Mode=any || RC=$?
+  [ "$RC" -eq 0 ] || { rm -f "$F"; echo "repo-add ${NAME}: apt rc=$RC" >&2; exit "$RC"; }
   echo "OK repo-add ${NAME}"
 }
 
@@ -317,6 +322,8 @@ chiave_aggiungi() {   # chiave_aggiungi <nome> <base64 della chiave armored>
   local NAME="${1:-}" B64="${2:-}"
   safe_name "$NAME"
   local F="${KEYDIR}/${NAME}.gpg"
+  # the keys that came with a package, Debian's and ours among them, stay as they are
+  if dpkg -S "$F" >/dev/null 2>&1; then echo "key-add ${NAME}: this key belongs to a package" >&2; exit 1; fi
   # a page that is not a key (a 404, say) must not replace a good one
   printf '%s' "$B64" | base64 -d | gpg --dearmor > "$F.nuovo" && [ -s "$F.nuovo" ] \
     || { rm -f "$F.nuovo"; echo "chiave non valida: ${NAME}" >&2; exit 1; }

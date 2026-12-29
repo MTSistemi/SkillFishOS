@@ -456,7 +456,10 @@ def test_a_repository_that_does_not_work_is_not_ok(box):
     box.fake("apt-get", "exit 100")
     r, _s, src, _k = engine(box, "repo_aggiungi prova VHlwZXM6IGRlYgo=")
     assert r.returncode == 100 and "OK" not in r.stdout
-    assert sorted(p.name for p in src.iterdir()) == ["prova.sources"]
+    assert not list(src.iterdir()), "a dead source would break every update from now on"
+    (src / "debian.sources").write_text("the real one")
+    r, _s, src, _k = engine(box, "repo_aggiungi debian VHlwZXM6IGRlYgo=")
+    assert r.returncode == 1 and (src / "debian.sources").read_text() == "the real one"
     r, _s, src, _k = engine(box, "repo_aggiungi altra '%%%'")
     assert r.returncode == 1 and not (src / "altra.sources").exists()
 

@@ -291,3 +291,46 @@ def test_the_badge_counts_what_the_page_shows(hub, window):
     window.cfg["flatpak"] = False
     window._badge([("apt", "a", "", "", ""), ("flatpak", "b", "", "", ""), ("firmware", "c", "", "", "")])
     assert window.nav["updates"].text().endswith("(2)")
+
+
+SIMULATED = """NOTE: This is only a simulation!
+The following packages will be REMOVED:
+  kate* kde-standard* okular*
+Purg kde-standard [5:173]
+Purg kate [4:26.04]
+Purg okular [4:26.04]
+"""
+
+
+def test_what_goes_away_with_a_package_is_said_before(hub, window, monkeypatch):
+    asked, done = [], []
+    monkeypatch.setattr(hub.QMessageBox, "question",
+                        lambda *a: asked.append(a[2]) or hub.QMessageBox.StandardButton.No)
+    monkeypatch.setattr(window, "do_op", lambda *a: done.append(a))
+    monkeypatch.setattr(hub, "run", lambda cmd, t=0: (0, SIMULATED, ""))
+    app = hub.App("apt", "org.kde.kate.desktop", "kate", "Kate")
+    window.card_remove(app)
+    spin(lambda: asked)
+    assert "kde-standard, okular" in asked[0] and "(2)" in asked[0] and not done
+
+    monkeypatch.setattr(hub, "run", lambda cmd, t=0: (
+        0, "WARNING: The following essential packages will be removed.\nPurg kate [1]\n", ""))
+    window.card_remove(app)
+    spin(lambda: window.said)
+    assert window.said[-1][0] == "warning" and len(asked) == 1 and not done
+
+
+def test_a_repository_never_takes_the_place_of_another(hub, window, monkeypatch):
+    ran = []
+    monkeypatch.setattr(window, "_list_apt_repos", lambda: [("debian", "", True, None)])
+    monkeypatch.setattr(window, "_run_op", lambda *a: ran.append(a))
+
+    def fill(dialog):
+        name, uri = dialog.findChildren(hub.QLineEdit)[:2]
+        name.setText("debian")
+        uri.setText("https://example.org")
+        return hub.QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(hub.QDialog, "exec", fill)
+    window.add_repo_dialog()
+    assert window.said[-1][0] == "warning" and not ran

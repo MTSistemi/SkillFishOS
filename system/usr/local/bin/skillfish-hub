@@ -930,6 +930,22 @@ def odrs_version(app):
     return app.ver_inst or app.ver or newest or "unknown"
 
 
+def removal(pkgid):
+    """What goes away with a package: (allowed, names of the others).
+
+    Removing one can take a metapackage along, and the cleaning that follows then
+    takes everything that one had brought: a click on a text editor can end in
+    forty packages less. apt knows beforehand, and says it without touching
+    anything. ⚠️ In English: the answer is read here."""
+    rc, out, _err = run(["env", "LC_ALL=C", "apt-get", "-s", "purge", "--autoremove", "--", pkgid], 60)
+    if rc != 0:
+        return True, []         # no answer: apt itself will say what is wrong
+    if "essential packages will be removed" in out:
+        return False, []
+    gone = re.findall(r"^(?:Purg|Remv) (\S+)", out, re.M)
+    return True, sorted(set(gone) - {pkgid})
+
+
 # ============================ THREADS ============================
 class Thread(QThread):
     """A thread that stays alive until it has really finished.
@@ -2055,8 +2071,27 @@ class Hub(QMainWindow):
         self.do_op(app, "install")
 
     def card_remove(self, app):
-        if QMessageBox.question(self, "SkillFishOS",
-                L("Rimuovere %s?", "Remove %s?") % (app.name,)) == QMessageBox.StandardButton.Yes:
+        if app.backend != "apt":
+            self._ask_remove(app, (True, []))
+            return
+        self.statusBar().showMessage(L("Guardo cosa se ne va insieme…", "Looking at what goes away with it…"))
+        self._rmw = Worker(lambda: removal(app.pkgid))
+        self._rmw.done.connect(lambda r: self._ask_remove(app, r or (True, [])))
+        self._rmw.start()
+
+    def _ask_remove(self, app, answer):
+        self.statusBar().clearMessage()
+        allowed, others = answer
+        if not allowed:
+            QMessageBox.warning(self, "SkillFishOS Hub", L(
+                "%s non si può rimuovere: con lui se ne andrebbero pezzi di cui il sistema ha bisogno.",
+                "%s cannot be removed: parts the system needs would go away with it.") % app.name)
+            return
+        text = L("Rimuovere %s?", "Remove %s?") % app.name
+        if others:
+            text += "\n\n" + L("Se ne vanno anche questi pacchetti (%d):", "These packages go away too (%d):") % len(others)
+            text += "\n" + ", ".join(others[:20]) + ("…" if len(others) > 20 else "")
+        if QMessageBox.question(self, "SkillFishOS", text) == QMessageBox.StandardButton.Yes:
             self.do_op(app, "remove")
 
     def _section_title(self, text):
@@ -2993,6 +3028,11 @@ class Hub(QMainWindow):
         if d.exec() != QDialog.DialogCode.Accepted: return
         nm = re.sub(r'[^a-zA-Z0-9_-]', '', name.text().strip())
         if not nm or not uri.text().strip(): return
+        if nm in [r[0] for r in self._list_apt_repos()]:
+            # it would take the place of the one that is there, Debian's included
+            QMessageBox.warning(self, "SkillFishOS Hub", L("C'è già un repository che si chiama %s: scegli un altro nome.",
+                                                           "There is already a repository called %s: choose another name.") % nm)
+            return
         import base64
         signed = ""
         if keyurl.text().strip():
