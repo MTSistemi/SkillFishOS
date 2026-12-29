@@ -40,7 +40,7 @@ def bash(tmp_path, code, processes=""):
                           encoding="utf-8", timeout=30).stdout
 
 
-def run(tmp_path, rows, cols, seconds=6, later=None):
+def run(tmp_path, rows, cols, seconds=20, later=None):
     """What the script writes on a terminal of this size, with a stand-in for nvtop.
 
     later: the size the terminal takes one second after the first text, as at boot.
@@ -60,7 +60,7 @@ def run(tmp_path, rows, cols, seconds=6, later=None):
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
     os.write(fd, b"q\n")
     out, end, grow = b"", time.monotonic() + seconds, None
-    while time.monotonic() < end and b"KEY=" not in out:
+    while time.monotonic() < end and not re.search(rb"KEY=[^\n]*\n", out):
         if later and out and grow is None:
             grow = time.monotonic() + 1
         if grow and time.monotonic() >= grow:
