@@ -98,6 +98,7 @@ import errno
 import io
 import json
 import os
+import re
 import signal
 import socket
 import sys
@@ -139,6 +140,11 @@ SLOWDOWN = 2.0
 # below this many degrees per second it is the jitter of the sensor.
 SLOPE_WINDOW = 4.0
 SLOPE_NOISE = 0.3
+# A sensor that answered and does not any more: its last value holds for this
+# many seconds (one failed read is not a fault), then the fan goes to full speed.
+SENSOR_PATIENCE = 4.0
+# A session shorter than this says nothing about how much a game draws.
+MEASURE_AFTER = 180.0
 # Quanti secondi di storia il demone tiene e pubblica per il grafico.
 STORIA = 300
 
@@ -175,7 +181,7 @@ def _leggi_json(percorso, ripiego):
         return ripiego
 
 
-def _scrivi_json(percorso, dati):
+def _scrivi_json(percorso, dati, compact=False):
     cartella = os.path.dirname(percorso)
     if cartella and not os.path.isdir(cartella):
         try:
@@ -186,7 +192,10 @@ def _scrivi_json(percorso, dati):
     tmp = percorso + ".tmp"
     try:
         with io.open(tmp, "w", encoding="utf-8") as f:
-            f.write(json.dumps(dati, indent=2, ensure_ascii=False, sort_keys=True))
+            # Compact for what is written every second: with an indent each sample
+            # takes a line of its own, 73 KB instead of 29.
+            f.write(json.dumps(dati, ensure_ascii=False, separators=(",", ":")) if compact
+                    else json.dumps(dati, indent=2, ensure_ascii=False, sort_keys=True))
         os.rename(tmp, percorso)
         return True
     except (IOError, OSError):
@@ -251,6 +260,15 @@ def blocca_in_memoria():
         return False
 
 
+def _number(v, low, high, otherwise):
+    """v as a number between low and high, or `otherwise` when it is not one."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return otherwise
+    return max(low, min(high, v)) if v == v else otherwise
+
+
 def carica_conf():
     u"""La configurazione, con i buchi riempiti dai valori predefiniti.
 
@@ -260,15 +278,29 @@ def carica_conf():
     c = dict(CONF_PREDEFINITA)
     letta = _leggi_json(CONF, {})
     p = dict(CONF_PREDEFINITA["predittivo"])
-    p.update(letta.get("predittivo") or {})
+    if isinstance(letta.get("predittivo"), dict):
+        p.update(letta["predittivo"])
     c.update(letta)
     c["predittivo"] = p
     # I limiti si fanno rispettare qui, una volta, invece di fidarsi del file.
-    c["minimo"] = max(SOGLIA_MINIMA, min(100, int(c.get("minimo") or 0)))
-    c["emergenza"] = float(c.get("emergenza") or 88.0)
-    c["isteresi"] = max(0.0, float(c.get("isteresi") or 0.0))
-    curva = [tuple(p2) for p2 in (c.get("curva") or []) if len(p2) == 2]
+    # A value that is not a number becomes the default one: this file can also be
+    # written by hand, and stopping here would leave nobody at the fan.
+    c["minimo"] = int(_number(c.get("minimo"), SOGLIA_MINIMA, 100, SOGLIA_MINIMA))
+    c["emergenza"] = _number(c.get("emergenza"), 50.0, 105.0, 88.0)
+    c["isteresi"] = _number(c.get("isteresi"), 0.0, 20.0, 0.0)
+    for k, v in CONF_PREDEFINITA["predittivo"].items():
+        if k != "attivo":
+            p[k] = _number(p.get(k), 0.0, 1000.0, v)
+    curva = []
+    for point in c["curva"] if isinstance(c.get("curva"), list) else []:
+        if isinstance(point, (list, tuple)) and len(point) == 2:
+            t, duty = (_number(x, -40.0, 150.0, None) for x in point)
+            if t is not None and duty is not None:
+                curva.append((t, max(0.0, min(100.0, duty))))
     c["curva"] = sorted(curva) or list(CONF_PREDEFINITA["curva"])
+    c["sorgente"] = [k for k in (c.get("sorgente") if isinstance(c.get("sorgente"), list) else [])
+                     if isinstance(k, str)]
+    c["pwm"] = c["pwm"] if isinstance(c.get("pwm"), str) else ""
     return c
 
 
@@ -302,6 +334,8 @@ class Uscita(object):
     def __init__(self, chiave):
         # vero quando il registro rifiuta quello che ci scriviamo
         self.rifiutato = False
+        self.written = []       # the last values written, newest last
+        self.ignored = 0        # rounds in a row in which none of them was there
         self.chiave = chiave
         self.percorso = None
         self.originale = None
@@ -337,8 +371,12 @@ class Uscita(object):
         if not self.esiste() or self.preso:
             return self.preso
         gia = _leggi_json(ORIGINALE, {})
-        if gia.get("chiave") == self.chiave and gia.get("percorso") == self.percorso:
-            self.originale = gia
+        if gia.get("chiave") == self.chiave and gia.get("percorso"):
+            # The same output, maybe under another hwmonN: the numbers change when
+            # the driver is loaded again. What is in the register now is ours.
+            self.originale = dict(gia, percorso=self.percorso)
+            if gia["percorso"] != self.percorso:
+                _scrivi_json(ORIGINALE, self.originale)
         else:
             # ⚠️ IL DRIVER TIENE I REGISTRI IN CACHE PER CIRCA UN SECONDO.
             # Misurato sul nct6687: si scrive 255 e per 1,0-1,2 secondi la
@@ -366,14 +404,26 @@ class Uscita(object):
         if not self.preso:
             return
         v = int(round(max(0, min(100, percento)) * PWM_MAX / 100.0))
-        self._scrivi(self.percorso, v)
         # ⚠️ SI RILEGGE. Su alcune macchine il registro lo tiene il firmware e la
         # scrittura viene scartata senza un errore: sul Fujitsu PRIMERGY si
         # scrive 255 su pwm1 e si rilegge 51. Senza questo controllo l'utente
         # muove una curva che non tocca niente, e non c'e' niente che glielo
         # dica. Una tolleranza serve perche' certi chip arrotondano il valore.
-        riletto = self._leggi(self.percorso)
-        self.rifiutato = riletto is not None and abs(riletto - v) > 8
+        # ⚠️ What is read is what was written in the rounds BEFORE this one: the
+        # driver answers with the old value for about a second, so reading right
+        # after writing said "refused" every time the fan changed speed.
+        found = self._leggi(self.percorso)
+        if self.written and (found is None or all(abs(found - w) > 8 for w in self.written)):
+            self.ignored += 1
+        else:
+            self.ignored = 0
+        self.rifiutato = self.ignored >= 3
+        # The chip can take the fan back by itself, for example after a sleep:
+        # then it would go on ignoring the values, without an error.
+        if self._leggi(self.percorso + "_enable") not in (None, 1):
+            self._scrivi(self.percorso + "_enable", 1)
+        self._scrivi(self.percorso, v)
+        self.written = (self.written + [v])[-3:]
 
     def rilascia(self):
         self.rifiutato = False
@@ -427,15 +477,20 @@ def ripristina_da_fuori():
 
 
 # ------------------------------------------------------------- i giochi
+# What Steam keeps next to the games. Not everything that starts with "Steam":
+# SteamWorld Dig is a game.
+NOT_GAMES = re.compile(r"(Proton($|[ -])|SteamLinuxRuntime|Steamworks Shared|SteamVR|Steam Controller Configs)")
+
+
 class Giochi(object):
     u"""Chi e' partito, e se vale la pena raffreddare prima."""
 
     def __init__(self, conf):
         self.conf = conf
-        self.visti = set()
         self.appresi = _leggi_json(APPRESI, {})
         self.catalogo = _leggi_json(CATALOGO, {})
         self.in_corso = {}       # nome -> watt di picco misurati
+        self.started = {}        # name -> when it was first seen running
         self.lancio = 0.0
         self.titolo = ""
         self.pesante = False
@@ -487,21 +542,26 @@ class Giochi(object):
 
         Si riconosce dal percorso: tutto quello che Steam installa sta sotto
         steamapps/common/<Titolo>/. Vale anche per lo Steam Flatpak, che cambia
-        la radice ma non quel pezzo — ed e' proprio il nostro caso."""
-        marca = "steamapps/common/"
-        i = riga.find(marca)
-        if i < 0:
-            return ""
-        resto = riga[i + len(marca):]
-        nome = resto.split("/")[0].strip()
-        # Roba di servizio che sta nella stessa cartella ma non e' un gioco.
-        if not nome or nome.startswith(("Proton", "Steam", "SteamLinuxRuntime")):
-            return ""
-        return nome
+        la radice ma non quel pezzo — ed e' proprio il nostro caso.
+
+        A Windows game is started by a line that names the runtime first, then
+        Proton, then the game, and the game's own process has a Windows path
+        (Z:\\...\\steamapps\\common\\...): so every name in the line is looked at."""
+        for part in riga.replace("\\", "/").split("steamapps/common/")[1:]:
+            nome = part.split("/")[0].strip()
+            # Roba di servizio che sta nella stessa cartella ma non e' un gioco.
+            if nome and not NOT_GAMES.match(nome):
+                return nome
+        return ""
+
+    def _learnt(self, name):
+        known = self.appresi.get(name)
+        watt = known.get("picco_watt") if isinstance(known, dict) else None
+        return watt if isinstance(watt, (int, float)) else None
 
     def peso(self, nome):
         u"""«pesante» o no, dando la precedenza a cio' che si e' misurato."""
-        watt = self.appresi.get(nome, {}).get("picco_watt")
+        watt = self._learnt(nome)
         if watt is not None:
             return watt >= self.conf["predittivo"]["watt_pesante"]
         c = self.catalogo.get(nome)
@@ -514,19 +574,22 @@ class Giochi(object):
 
     def aggiorna(self, watt):
         u"""Da chiamare a ogni giro. Restituisce True se stiamo pre-raffreddando."""
-        adesso = time.time()
+        # Not the clock on the wall: that one jumps when the network sets it.
+        adesso = time.monotonic()
         vivi = {}
         for pid, riga in self._processi():
             nome = self._nome_gioco(riga)
             if not nome:
                 continue
             vivi[pid] = nome
-            if pid not in self.visti:
-                self.visti.add(pid)
+            # A game that is already running and opens another process is not
+            # starting again.
+            if nome not in self.in_corso:
                 self.titolo = nome
                 self.lancio = adesso
                 self.pesante = self.peso(nome)
-                self.in_corso.setdefault(nome, 0.0)
+                self.in_corso[nome] = 0.0
+                self.started[nome] = adesso
         # i watt di picco, che serviranno la prossima volta
         if vivi and watt:
             for nome in set(vivi.values()):
@@ -536,11 +599,14 @@ class Giochi(object):
         finiti = [n for n in list(self.in_corso) if n not in set(vivi.values())]
         for nome in finiti:
             picco = self.in_corso.pop(nome)
+            if adesso - self.started.pop(nome, adesso) < MEASURE_AFTER:
+                # Closed in the menu, or crashed: it can show that a game is
+                # heavy, never that it is light.
+                picco = picco if picco > (self._learnt(nome) or float("inf")) else 0
             if picco > 0:
                 self.appresi[nome] = {"picco_watt": round(picco, 1),
-                                      "visto": int(adesso)}
+                                      "visto": int(time.time())}
                 _scrivi_json(APPRESI, self.appresi)
-        self.visti = set(vivi)
         p = self.conf["predittivo"]
         return bool(self.pesante and self.lancio
                     and adesso - self.lancio < p["durata_prelancio"])
@@ -559,6 +625,7 @@ class Demone(object):
         self.conf_mtime = 0
         self.giochi = Giochi(self.conf)
         self.motivo = ""
+        self.sources = {}           # sensor -> (when, value) of its last good read
         # i canali che hanno letto qualcosa di diverso da zero almeno
         # una volta da quando la macchina e' accesa (vedi pubblica)
         self.mai_vivi = set()
@@ -575,15 +642,25 @@ class Demone(object):
 
         ⚠️ Se NESSUNA sorgente risponde si restituisce None, e chi chiama va al
         massimo. E' il caso «il chip e' sparito», che senza questa riga
-        lascerebbe la ventola all'ultimo valore scritto."""
+        lascerebbe la ventola all'ultimo valore scritto.
+
+        ⚠️ The same when ONE of them stops answering: with the processor and the
+        SSD chosen, losing the processor left the fan to a cool SSD. A sensor that
+        never answered is not counted: it may be a disk that was taken out."""
+        now = time.monotonic()
         valori = []
         for k in self.conf.get("sorgente") or []:
             c = canali.get(k)
-            if c is None:
-                continue
-            v = c.leggi()
+            v = c.leggi() if c is not None else None
             if v is not None and -40 < v < 150:
-                valori.append(v)
+                self.sources[k] = (now, v)
+            elif k not in self.sources:
+                continue
+            else:
+                seen, v = self.sources[k]
+                if now - seen > SENSOR_PATIENCE:
+                    return None
+            valori.append(v)
         return max(valori) if valori else None
 
     @staticmethod
@@ -699,7 +776,7 @@ class Demone(object):
                 self.uscita = None
 
     def giro(self, canali, pwm):
-        adesso = time.time()
+        adesso = time.monotonic()
         t = self.temperatura(canali)
         w = self.watt(canali)
         if t is not None:
@@ -713,6 +790,11 @@ class Demone(object):
         prelancio = self.giochi.aggiorna(w)
         duty = self.decidi(t, adesso, prelancio)
 
+        if self.uscita is not None:
+            now_at = (pwm or {}).get(self.uscita.chiave)
+            if now_at is not None and now_at.percorso != self.uscita.percorso:
+                # the driver was loaded again and the output has another path
+                self.uscita = None
         if self.conf.get("attivo") and self.conf.get("pwm"):
             if self.uscita is None:
                 self.uscita = Uscita(self.conf["pwm"])
@@ -799,7 +881,7 @@ class Demone(object):
             "preset": self.conf.get("preset", ""),
             "sensori": sensori,
             "storia": self.storia,
-        })
+        }, compact=True)
 
     def _segna(self, chiave, adesso, valore):
         u"""Un campione nella storia, e via quelli piu' vecchi della finestra.
@@ -816,12 +898,16 @@ class Demone(object):
         cose vere all'ora sbagliata.
         """
         s = self.storia.get(chiave)
-        if s is None:
+        buchi = adesso - (s["t0"] + len(s["v"])) if s else 0
+        if s is None or not -5 <= buchi <= STORIA:
+            # ⚠️ Also when the clock was set, which on a board without a battery
+            # happens at every start: filling years of missing seconds left the
+            # graph empty for ever.
             self.storia[chiave] = {"t0": adesso, "v": [valore]}
             return
-        buchi = adesso - (s["t0"] + len(s["v"]))
-        if buchi > 0:
-            s["v"].extend([None] * min(buchi, STORIA))
+        if buchi < 0:
+            return      # this second is already there
+        s["v"].extend([None] * buchi)
         s["v"].append(valore)
         troppi = len(s["v"]) - STORIA
         if troppi > 0:
@@ -830,16 +916,16 @@ class Demone(object):
 
 
     def esegui(self):
-        canali, pwm = self._canali()
-        scad = 0
+        canali, pwm = {}, {}
+        scad = None
         while True:
-            self.ricarica_se_cambiata()
-            if time.time() > scad:
-                # I chip non compaiono e spariscono di continuo: rileggerli ogni
-                # dieci secondi basta e avanza, e a ogni giro costerebbe.
-                canali, pwm = self._canali()
-                scad = time.time() + 10
             try:
+                self.ricarica_se_cambiata()
+                if scad is None or time.monotonic() > scad:
+                    # I chip non compaiono e spariscono di continuo: rileggerli ogni
+                    # dieci secondi basta e avanza, e a ogni giro costerebbe.
+                    canali, pwm = self._canali()
+                    scad = time.monotonic() + 10
                 self.giro(canali, pwm)
             except Exception as e:      # noqa: BLE001 — vedi sotto
                 # ⚠️ Qualunque cosa vada storta, la ventola va al massimo e il
@@ -898,7 +984,7 @@ def main():
         print("configuration: %s" % CONF)
         print("  active   : %s" % d.conf.get("attivo"))
         print("  pwm      : %s" % (d.conf.get("pwm") or "(none)"))
-        print("  sources  : %s" % ", ".join(d.conf.get("sorgente") or []) or "(none)")
+        print("  sources  : %s" % (", ".join(d.conf.get("sorgente") or []) or "(none)"))
         print("  curve    : %s" % d.conf.get("curva"))
         print("readings:")
         print("  temperature: %s" % ("%.1f C" % t if t is not None else "none"))

@@ -130,6 +130,8 @@ def scrivi_json(percorso, dati):
     tmp = percorso + ".tmp"
     with io.open(tmp, "w", encoding="utf-8") as f:
         f.write(json.dumps(dati, indent=2, ensure_ascii=False, sort_keys=True))
+        f.flush()
+        os.fsync(f.fileno())
     os.chmod(tmp, 0o644)
     os.rename(tmp, percorso)
 

@@ -46,7 +46,8 @@ def fand(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_loader("skillfish_fand", loader)
     mod = importlib.util.module_from_spec(spec)
     loader.exec_module(mod)
-    # nothing in the tests may touch the real system
+    # nothing in the tests may touch the real system, or wait for a real chip
+    monkeypatch.setattr(mod.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(mod, "CONF", str(tmp_path / "ventola.json"))
     monkeypatch.setattr(mod, "STATO", str(tmp_path / "stato.json"))
     monkeypatch.setattr(mod, "ORIGINALE", str(tmp_path / "originale.json"))
@@ -285,6 +286,13 @@ def test_value_is_restored_before_the_mode(fand, tmp_path, monkeypatch):
     ("/x/steamapps/common/Proton - Experimental/proton waitforexitandrun", ""),
     ("/x/steamapps/common/SteamLinuxRuntime_sniper/_v2-entry-point", ""),
     ("/usr/bin/firefox", ""),
+    # how Steam really starts a Windows game, and how its process looks after
+    ("/s/SteamLaunch AppId=1091500 -- /s/steamapps/common/SteamLinuxRuntime_sniper/_v2-entry-point "
+     "--verb=waitforexitandrun -- /s/steamapps/common/Proton 10.0/proton waitforexitandrun "
+     "/s/steamapps/common/Cyberpunk 2077/REDprelauncher.exe", "Cyberpunk 2077"),
+    ("Z:\\home\\u\\.local\\share\\Steam\\steamapps\\common\\Cyberpunk 2077\\bin\\x64\\Cyberpunk2077.exe",
+     "Cyberpunk 2077"),
+    ("/x/steamapps/common/SteamWorld Dig/game", "SteamWorld Dig"),
 ])
 def test_game_name_from_command_line(fand, cmdline, expected):
     assert fand.Giochi._nome_gioco(cmdline) == expected
@@ -412,3 +420,122 @@ def test_command_lines_are_read_once_per_process(fand, monkeypatch):
     assert letture == ["400"]
     assert "200" not in righe and "400" in righe
     assert "200" not in g._righe, "a dead pid must be forgotten"
+
+
+# ------------------------------------------------- second reading, 29/12/2026
+@pytest.mark.parametrize("broken", [
+    {"minimo": "abc"}, {"emergenza": [], "isteresi": {}}, {"predittivo": "yes"},
+    {"predittivo": {"finestra": None, "guadagno": "x"}}, {"curva": [["a", 1], 5, [40, 30]]},
+    {"curva": 7, "sorgente": "x", "pwm": 3}, {"emergenza": float("nan")},
+])
+def test_wrong_values_in_the_config_become_the_default_ones(fand, broken):
+    import json
+    with open(fand.CONF, "w") as f:
+        json.dump(broken, f)
+    d = fand.Demone()
+    assert 20 <= d.conf["minimo"] <= 100
+    assert 50 <= d.conf["emergenza"] <= 105
+    assert 20 <= d.decidi(60.0, 1.0, False) <= 100
+    assert d.temperatura({}) is None
+
+
+class Sensor(object):
+    tipo = "temp"
+    unita = "C"
+
+    def __init__(self, v):
+        self.v = v
+
+    def leggi(self):
+        return self.v
+
+    def etichetta(self, _):
+        return "x"
+
+
+def test_a_sensor_that_stops_answering_means_full_speed_even_if_another_is_cool(fand, monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(fand.time, "monotonic", lambda: now[0])
+    d = fand.Demone()
+    d.conf["sorgente"] = ["cpu", "ssd", "gone"]
+    cpu, ssd = Sensor(80.0), Sensor(40.0)
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) == 80.0
+    cpu.v = None
+    now[0] += 1
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) == 80.0, "one failed read is not a fault"
+    now[0] += 5
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) is None
+    cpu.v = 70.0
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) == 70.0
+
+
+def test_the_fan_is_taken_back_and_a_refusal_needs_three_rounds(fand, tmp_path, monkeypatch):
+    pwm = _fake_pwm(fand, tmp_path, monkeypatch, value=94, mode=2)
+    mode = tmp_path / "pwm2_enable"
+    u = fand.Uscita("test.0:pwm2")
+    u.prendi()
+    u.scrivi(50)
+    mode.write_text("2")                # what a sleep does
+    u.scrivi(100)
+    assert mode.read_text() == "1" and pwm.read_text() == "255"
+    assert not u.rifiutato
+    for n in range(3):
+        assert not u.rifiutato
+        pwm.write_text("51")            # the firmware puts its own back
+        u.scrivi(100)
+    assert u.rifiutato
+    u.scrivi(100)
+    assert not u.rifiutato
+
+
+def test_an_output_with_a_new_path_keeps_the_value_of_the_firmware(fand, tmp_path, monkeypatch):
+    _fake_pwm(fand, tmp_path, monkeypatch, value=94, mode=2)
+    fand.Uscita("test.0:pwm2").prendi()
+    other = tmp_path / "hwmon9"
+    other.mkdir()
+    pwm = _fake_pwm(fand, other, monkeypatch, value=200, mode=1)
+    u = fand.Uscita("test.0:pwm2")
+    u.prendi()
+    assert (u.originale["valore"], u.originale["modo"], u.originale["percorso"]) == (94, 2, str(pwm))
+    assert (tmp_path / "originale.txt").read_text() == "%s 94 2\n" % pwm
+
+
+def test_the_graph_starts_again_when_the_clock_is_set(fand):
+    d = fand.Demone()
+    for s in (1000, 1001, 1003):
+        d._segna("k", s, 1)
+    assert d.storia["k"] == {"t0": 1000, "v": [1, 1, None, 1]}
+    d._segna("k", 1003, 2)
+    assert len(d.storia["k"]["v"]) == 4
+    d._segna("k", 1790000000, 3)
+    assert d.storia["k"] == {"t0": 1790000000, "v": [3]}
+    d._segna("k", 1789990000, 4)
+    assert d.storia["k"] == {"t0": 1789990000, "v": [4]}
+
+
+def test_a_short_session_does_not_make_a_game_light(fand, monkeypatch):
+    now, running = [100.0], []
+    monkeypatch.setattr(fand.time, "monotonic", lambda: now[0])
+    g = fand.Giochi(fand.CONF_PREDEFINITA)
+    monkeypatch.setattr(g, "_processi", lambda: list(running))
+    line = "/x/steamapps/common/Big/g"
+
+    def session(seconds, watt):
+        running[:] = [("1", line)]
+        g.aggiorna(watt)
+        now[0] += seconds
+        running.append(("2", line))
+        starting = g.aggiorna(watt)
+        running[:] = []
+        g.aggiorna(watt)
+        now[0] += 1
+        return starting
+
+    session(10, 20.0)
+    assert g.peso("Big") is True and "Big" not in g.appresi
+    assert session(600, 80.0) is False, "a second process is not a second start"
+    assert g.appresi["Big"]["picco_watt"] == 80.0
+    session(10, 20.0)
+    assert g.appresi["Big"]["picco_watt"] == 80.0
+    session(600, 20.0)
+    assert g.peso("Big") is False
