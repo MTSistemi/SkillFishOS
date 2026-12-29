@@ -30,6 +30,9 @@ PROG=$(basename "$0")
 CIMA=$(mktemp -d /tmp/skillfish-rollback.XXXXXX)
 FATTO_MOUNT=0
 
+L() { printf '%s' "$2"; }
+[ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
+
 pulisci() {
     [ "$FATTO_MOUNT" = 1 ] && umount "$CIMA" 2>/dev/null
     rmdir "$CIMA" 2>/dev/null
@@ -39,6 +42,7 @@ trap pulisci EXIT
 errore() { echo "$PROG: $*" >&2; exit 1; }
 
 uso() {
+    [ "${SF_LANG:-en}" = it ] || { usage_en; return; }
     cat <<FINE
 uso:
   $PROG --elenco              mostra gli snapshot disponibili
@@ -57,13 +61,31 @@ adesso.
 FINE
 }
 
+usage_en() {
+    cat <<END
+usage:
+  $PROG --list                show the snapshots there are
+  $PROG <number>              take the system back to that snapshot
+  $PROG --undo                return to the system as it was before the last restore
+  $PROG --clean               delete the old systems set aside
+
+From the live USB stick, to repair a system that no longer starts:
+  $PROG --disks               list the installed systems it can find
+  $PROG --disk /dev/sdX2 --list
+  $PROG --disk /dev/sdX2 <number>
+
+A restore takes effect at the next restart. Your own files (/home) are not
+touched: the system goes back, your files stay as they are now.
+END
+}
+
 # L'aiuto non deve montare niente: la prima versione lo chiedeva dopo il mount e
 # falliva prima di stampare una riga.
 case "${1:-}" in
     ""|-h|--help|--aiuto) uso; exit 0 ;;
 esac
 
-[ "$(id -u)" = 0 ] || errore "serve essere root (usa sudo)"
+[ "$(id -u)" = 0 ] || errore "$(L "serve essere root (usa sudo)" "this needs root (use sudo)")"
 
 # --- su quale sistema si lavora ------------------------------------------
 # Di norma su quello che sta girando. Dalla live invece il sistema da riparare
@@ -72,7 +94,7 @@ esac
 BERSAGLIO=""
 if [ "${1:-}" = "--disco" ] || [ "${1:-}" = "--disk" ]; then
     BERSAGLIO="${2:-}"
-    [ -n "$BERSAGLIO" ] || errore "--disco vuole una partizione, per esempio /dev/sda2"
+    [ -n "$BERSAGLIO" ] || errore "$(L "--disco vuole una partizione, per esempio /dev/sda2" "--disk needs a partition, for example /dev/sda2")"
     shift 2
 fi
 
@@ -90,33 +112,33 @@ if [ "${1:-}" = "--dischi" ] || [ "${1:-}" = "--disks" ]; then
                 [ -f "$t/$c/etc/fstab" ] && [ -d "$t/$c/usr" ] || continue
                 n=$(ls -1 "$t/$c/.snapshots" 2>/dev/null | grep -cxE '[0-9]+')
                 nome=$(sed -n 's/^PRETTY_NAME="\(.*\)"/\1/p' "$t/$c/etc/os-release" 2>/dev/null | head -1)
-                printf '%s  sottovolume %s  snapshot %s  %s\n' \
-                       "$dev" "$c" "${n:-0}" "${nome:-sistema sconosciuto}"
+                printf "%s  $(L sottovolume subvolume) %s  snapshot %s  %s\n" \
+                       "$dev" "$c" "${n:-0}" "${nome:-$(L 'sistema sconosciuto' 'unknown system')}"
                 trovati=$((trovati+1))
             done
             umount "$t" 2>/dev/null
         fi
         rmdir "$t" 2>/dev/null
     done
-    [ "$trovati" = 0 ] && echo "nessun sistema installato trovato su questi dischi"
+    [ "$trovati" = 0 ] && echo "$(L "nessun sistema installato trovato su questi dischi" "no installed system found on these disks")"
     exit 0
 fi
 
 if [ -n "$BERSAGLIO" ]; then
-    [ -b "$BERSAGLIO" ] || errore "«$BERSAGLIO» non e' una partizione"
+    [ -b "$BERSAGLIO" ] || errore "$(L "«$BERSAGLIO» non e' una partizione" "«$BERSAGLIO» is not a partition")"
     [ "$(blkid -o value -s TYPE "$BERSAGLIO" 2>/dev/null)" = "btrfs" ] \
-        || errore "«$BERSAGLIO» non e' formattata btrfs"
+        || errore "$(L "«$BERSAGLIO» non e' formattata btrfs" "«$BERSAGLIO» is not a btrfs partition")"
     VIVO=$(findmnt -no SOURCE / 2>/dev/null | sed 's/\[.*//')
     # ⚠️ Lavorare sul disco da cui si e' avviati vorrebbe dire spostare da parte
     # il sottovolume che si sta usando in quel momento.
     [ "$BERSAGLIO" != "$VIVO" ] \
-        || errore "«$BERSAGLIO» e' il disco da cui sta girando questo sistema: usa il comando senza --disco"
+        || errore "$(L "«$BERSAGLIO» e' il disco da cui sta girando questo sistema: usa il comando senza --disco" "«$BERSAGLIO» is the disk this system is running from: use the command without --disk")"
     DISPOSITIVO="$BERSAGLIO"
 else
     DISPOSITIVO=$(findmnt -no SOURCE / | sed 's/\[.*//')
-    [ -n "$DISPOSITIVO" ] || errore "non riesco a capire su quale disco sta la radice"
+    [ -n "$DISPOSITIVO" ] || errore "$(L "non riesco a capire su quale disco sta la radice" "cannot tell which disk the system is on")"
     [ "$(findmnt -no FSTYPE /)" = "btrfs" ] \
-        || errore "la radice non e' su btrfs: qui non c'e' niente da ripristinare. Dalla chiavetta live usa --dischi"
+        || errore "$(L "la radice non e' su btrfs: qui non c'e' niente da ripristinare. Dalla chiavetta live usa --dischi" "the system is not on btrfs: there is nothing to restore here. From the live USB stick use --disks")"
 fi
 
 # Il nome del sottovolume di sistema NON e' sempre "@": Calamares crea @, ma la
@@ -152,7 +174,7 @@ if [ -z "$BERSAGLIO" ]; then
     SOTTOVOL=$(sottovol_da_fstab)
     [ -n "$SOTTOVOL" ] || SOTTOVOL=$(sottovol_da_cmdline)
     [ -n "$SOTTOVOL" ] || SOTTOVOL=$(sottovol_da_mount)
-    [ -n "$SOTTOVOL" ] || errore "la radice non sta su un sottovolume: non so cosa ripristinare"
+    [ -n "$SOTTOVOL" ] || errore "$(L "la radice non sta su un sottovolume: non so cosa ripristinare" "the system is not on a subvolume: nothing that can be restored")"
 else
     SOTTOVOL=""
 fi
@@ -161,10 +183,10 @@ fi
 # meglio fermarsi che lavorare sul sottovolume sbagliato.
 case "$SOTTOVOL" in
     *-rotto-*|*-annullato-*)
-        errore "il sottovolume di sistema risulta «$SOTTOVOL», che e' un sistema messo da parte: mi fermo" ;;
+        errore "$(L "il sottovolume di sistema risulta «$SOTTOVOL», che e' un sistema messo da parte: mi fermo" "the system subvolume appears to be «$SOTTOVOL», which is a system set aside: stopping here")" ;;
 esac
 
-mount -o subvolid=5 "$DISPOSITIVO" "$CIMA" 2>/dev/null || errore "non riesco a montare il livello superiore di $DISPOSITIVO"
+mount -o subvolid=5 "$DISPOSITIVO" "$CIMA" 2>/dev/null || errore "$(L "non riesco a montare il livello superiore di $DISPOSITIVO" "cannot mount the top level of $DISPOSITIVO")"
 FATTO_MOUNT=1
 
 # Col bersaglio esplicito il nome si ricava solo adesso, guardando dentro: si
@@ -178,17 +200,17 @@ if [ -z "$SOTTOVOL" ]; then
         break
     done
     [ -n "$SOTTOVOL" ] \
-        || errore "su $DISPOSITIVO non trovo un sistema installato (nessun sottovolume con etc/fstab)"
-    echo "sistema trovato su $DISPOSITIVO, sottovolume «$SOTTOVOL»"
+        || errore "$(L "su $DISPOSITIVO non trovo un sistema installato (nessun sottovolume con etc/fstab)" "no installed system on $DISPOSITIVO (no subvolume with etc/fstab)")"
+    echo "$(L "sistema trovato su $DISPOSITIVO, sottovolume «$SOTTOVOL»" "system found on $DISPOSITIVO, subvolume «$SOTTOVOL»")"
 fi
 
 RADICE="$CIMA/$SOTTOVOL"
-[ -d "$RADICE" ] || errore "non trovo il sottovolume «$SOTTOVOL» su $DISPOSITIVO"
+[ -d "$RADICE" ] || errore "$(L "non trovo il sottovolume «$SOTTOVOL» su $DISPOSITIVO" "there is no subvolume «$SOTTOVOL» on $DISPOSITIVO")"
 CARTELLA_SNAP="$RADICE/.snapshots"
 
 elenco() {
-    [ -d "$CARTELLA_SNAP" ] || errore "non ci sono snapshot"
-    printf '  %-5s %-20s %-8s %s\n' "num" "data" "tipo" "descrizione"
+    [ -d "$CARTELLA_SNAP" ] || errore "$(L "non ci sono snapshot" "there are no snapshots")"
+    printf '  %-5s %-20s %-8s %s\n' "$(L num no.)" "$(L data date)" "$(L tipo type)" "$(L descrizione description)"
     # ordine NUMERICO: col glob semplice usciva 1, 10, 11, 2, 3...
     for n in $(ls -1 "$CARTELLA_SNAP" 2>/dev/null | grep -xE '[0-9]+' | sort -n); do
         d="$CARTELLA_SNAP/$n"
@@ -213,20 +235,20 @@ IN_USO=""
 
 case "${1:-}" in
     --elenco|--list)
-        echo "sottovolume di sistema: $SOTTOVOL   su $DISPOSITIVO"
-        echo "snapshot disponibili:"
+        echo "$(L "sottovolume di sistema: $SOTTOVOL   su $DISPOSITIVO" "system subvolume: $SOTTOVOL   on $DISPOSITIVO")"
+        echo "$(L "snapshot disponibili:" "snapshots:")"
         elenco
         echo
-        echo "sistemi messi da parte da ripristini precedenti:"
-        ls -1d $DAPARTE_GLOB 2>/dev/null | sed 's|.*/|  |' || echo "  nessuno"
+        echo "$(L "sistemi messi da parte da ripristini precedenti:" "systems set aside by earlier restores:")"
+        ls -1d $DAPARTE_GLOB 2>/dev/null | sed 's|.*/|  |' | grep . || echo "  $(L nessuno none)"
         exit 0 ;;
 
     --annulla|--undo)
         ULTIMO=$(ls -1d $DAPARTE_GLOB 2>/dev/null | sort | tail -1)
         [ -n "$ULTIMO" ] || { echo "ERR:niente-da-parte there is no system set aside to go back to" >&2; exit 1; }
-        echo "torno a $(basename "$ULTIMO")"
+        echo "$(L 'torno a' 'going back to') $(basename "$ULTIMO")"
         RIMESSO="$CIMA/${SOTTOVOL}-annullato-$(date +%Y%m%d-%H%M%S)"
-        mv "$RADICE" "$RIMESSO" || errore "non riesco a spostare il sottovolume di sistema attuale"
+        mv "$RADICE" "$RIMESSO" || errore "$(L "non riesco a spostare il sottovolume di sistema attuale" "cannot move the present system subvolume")"
         # la cronologia degli snapshot segue il sistema, non resta indietro
         if [ -d "$RIMESSO/.snapshots" ] && [ ! -d "$ULTIMO/.snapshots" ]; then
             mv "$RIMESSO/.snapshots" "$ULTIMO/.snapshots"
@@ -235,10 +257,10 @@ case "${1:-}" in
             # without this the disk would be left with no system to boot
             [ -d "$RIMESSO/.snapshots" ] || mv "$ULTIMO/.snapshots" "$RIMESSO/.snapshots" 2>/dev/null
             mv "$RIMESSO" "$RADICE"
-            errore "non riesco a rimettere al suo posto $ULTIMO: il sistema resta com'era"
+            errore "$(L "non riesco a rimettere al suo posto $ULTIMO: il sistema resta com'era" "cannot put $ULTIMO back in its place: the system stays as it was")"
         fi
-        echo "fatto. Riavvia per tornare al sistema di prima."
-        echo "Il sistema ripristinato resta da parte come $(basename "$RIMESSO")."
+        echo "$(L "fatto. Riavvia per tornare al sistema di prima." "done. Restart to go back to the earlier system.")"
+        echo "$(L 'Il sistema ripristinato resta da parte come' 'The restored system is set aside as') $(basename "$RIMESSO")."
         exit 0 ;;
 
     --pulisci|--clean)
@@ -250,12 +272,12 @@ case "${1:-}" in
                 continue
             fi
             if btrfs subvolume delete "$v" >/dev/null 2>&1; then
-                echo "cancellato $(basename "$v")"
+                echo "$(L cancellato deleted) $(basename "$v")"
                 n=$((n+1))
             else
                 # succede quando dentro c'e' ancora un sottovolume annidato
-                echo "non sono riuscito a cancellare $(basename "$v"):" >&2
-                btrfs subvolume list -o "$v" 2>/dev/null | awk '{print "   contiene ancora: " $NF}' >&2
+                echo "$(L 'non sono riuscito a cancellare' 'could not delete') $(basename "$v"):" >&2
+                btrfs subvolume list -o "$v" 2>/dev/null | awk -v t="$(L 'contiene ancora' 'still holds')" '{print "   " t ": " $NF}' >&2
                 falliti=$((falliti+1))
             fi
         done
@@ -264,45 +286,45 @@ case "${1:-}" in
             exit 1
         fi
         [ "$falliti" = 0 ] || { echo "ERR:da-parte $falliti systems set aside could not be deleted" >&2; exit 1; }
-        [ "$n" = 0 ] && echo "non c'era niente da cancellare"
+        [ "$n" = 0 ] && echo "$(L "non c'era niente da cancellare" "there was nothing to delete")"
         exit 0 ;;
 esac
 
 NUM="$1"
 case "$NUM" in
-    ''|*[!0-9]*) errore "«$NUM» non e' un numero di snapshot. Prova: $PROG --elenco" ;;
+    ''|*[!0-9]*) errore "$(L "«$NUM» non e' un numero di snapshot. Prova: $PROG --elenco" "«$NUM» is not the number of a snapshot. Try: $PROG --list")" ;;
 esac
 
 ORIGINE="$CARTELLA_SNAP/$NUM/snapshot"
-[ -d "$ORIGINE" ] || errore "lo snapshot $NUM non esiste. Prova: $PROG --elenco"
+[ -d "$ORIGINE" ] || errore "$(L "lo snapshot $NUM non esiste. Prova: $PROG --elenco" "there is no snapshot $NUM. Try: $PROG --list")"
 
 DESC=$(sed -n 's:.*<description>\(.*\)</description>.*:\1:p' "$CARTELLA_SNAP/$NUM/info.xml" 2>/dev/null)
 DATA=$(sed -n 's:.*<date>\(.*\)</date>.*:\1:p' "$CARTELLA_SNAP/$NUM/info.xml" 2>/dev/null)
 
-echo "Sto per riportare il sistema allo snapshot $NUM"
-echo "   data:        ${DATA:-sconosciuta}"
-echo "   descrizione: ${DESC:-nessuna}"
+echo "$(L "Sto per riportare il sistema allo snapshot $NUM" "About to take the system back to snapshot $NUM")"
+echo "   $(L 'data:       ' 'date:       ') ${DATA:-$(L sconosciuta unknown)}"
+echo "   $(L descrizione: description:) ${DESC:-$(L nessuna none)}"
 echo
-echo "La cartella personale (/home) NON viene toccata."
-echo "Il sistema attuale non viene cancellato: resta da parte, e con --annulla si torna indietro."
+echo "$(L "La cartella personale (/home) NON viene toccata." "Your own files (/home) are NOT touched.")"
+echo "$(L "Il sistema attuale non viene cancellato: resta da parte, e con --annulla si torna indietro." "The present system is not deleted: it is set aside, and --undo brings it back.")"
 echo
 
 if [ "${2:-}" != "--si" ] && [ "${2:-}" != "--yes" ]; then
-    printf "Procedo? scrivi «si» per confermare: "
+    printf '%s' "$(L "Procedo? scrivi «si» per confermare: " "Go on? type «yes» to confirm: ")"
     read -r risposta
-    case "$risposta" in si|SI|Si|sì|Sì|s|S|y|yes) ;; *) echo "annullato."; exit 1 ;; esac
+    case "$risposta" in si|SI|Si|sì|Sì|s|S|y|yes) ;; *) echo "$(L annullato. cancelled.)"; exit 1 ;; esac
 fi
 
 DAPARTE="$CIMA/${SOTTOVOL}-rotto-$(date +%Y%m%d-%H%M%S)"
 
-mv "$RADICE" "$DAPARTE" || errore "non riesco a spostare «$SOTTOVOL» da parte"
+mv "$RADICE" "$DAPARTE" || errore "$(L "non riesco a spostare «$SOTTOVOL» da parte" "cannot set «$SOTTOVOL» aside")"
 # Da qui in poi il sistema NON e' avviabile finche' non ricreiamo il sottovolume:
 # se qualcosa fallisce, rimettiamo tutto com'era prima di uscire.
 ripara() { mv "$DAPARTE" "$RADICE" 2>/dev/null; }
 
 if ! btrfs subvolume snapshot "$DAPARTE/.snapshots/$NUM/snapshot" "$RADICE" >/dev/null 2>&1; then
     ripara
-    errore "non riesco a creare il nuovo «$SOTTOVOL» dallo snapshot $NUM"
+    errore "$(L "non riesco a creare il nuovo «$SOTTOVOL» dallo snapshot $NUM" "cannot make the new «$SOTTOVOL» from snapshot $NUM")"
 fi
 
 # La trappola numero uno: il .snapshots dentro il sottovolume nuovo e' solo una
@@ -313,12 +335,12 @@ if [ -d "$RADICE/.snapshots" ] && [ -z "$(ls -A "$RADICE/.snapshots" 2>/dev/null
 fi
 if [ -d "$DAPARTE/.snapshots" ]; then
     mv "$DAPARTE/.snapshots" "$RADICE/.snapshots" \
-        || echo "$PROG: attenzione, non ho potuto spostare la cronologia degli snapshot" >&2
+        || echo "$PROG: $(L "attenzione, non ho potuto spostare la cronologia degli snapshot" "warning, the history of the snapshots could not be moved")" >&2
 fi
 
 echo
-echo "Fatto. Al prossimo riavvio parte il sistema dello snapshot $NUM."
-echo "Il sistema di prima e' da parte come $(basename "$DAPARTE"):"
-echo "   per tornare indietro:  $PROG --annulla"
-echo "   per cancellarlo:       $PROG --pulisci"
+echo "$(L "Fatto. Al prossimo riavvio parte il sistema dello snapshot $NUM." "Done. The system of snapshot $NUM starts at the next restart.")"
+echo "$(L "Il sistema di prima e' da parte come" 'The earlier system is set aside as') $(basename "$DAPARTE"):"
+echo "$(L "   per tornare indietro:  $PROG --annulla" "   to go back to it:  $PROG --undo")"
+echo "$(L "   per cancellarlo:       $PROG --pulisci" "   to delete it:      $PROG --clean")"
 exit 0

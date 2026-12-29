@@ -55,25 +55,25 @@ nomi_pacchetto() {
   local n
   for n in "$@"; do
     [[ $n =~ ^[a-z0-9][a-z0-9+.-]*[a-z0-9+.](:[a-z0-9]+)?$ ]] \
-      || { echo "nome di pacchetto non valido: $n" >&2; return 1; }
+      || { echo "not a valid package name: $n" >&2; return 1; }
   done
 }
 # fwupd: the id of a device is a SHA-1, or a GUID.
 id_dispositivi() {
   local d
   for d in "$@"; do
-    [[ $d =~ ^[0-9a-fA-F][0-9a-fA-F-]{7,63}$ ]] || { echo "dispositivo non valido: $d" >&2; return 1; }
+    [[ $d =~ ^[0-9a-fA-F][0-9a-fA-F-]{7,63}$ ]] || { echo "not a valid device: $d" >&2; return 1; }
   done
 }
 
-safe_name() { case "$1" in (''|*/*|*..*) echo "nome non valido" >&2; exit 2;; esac; }
+safe_name() { case "$1" in (''|*/*|*..*) echo "not a valid name" >&2; exit 2;; esac; }
 
 # ⚠️ Un percorso che arriva da fuori, e qui siamo root: deve essere assoluto e
 # deve essere un FILE. Una cartella, un dispositivo o un percorso che non esiste
 # non devono nemmeno arrivare ad apt.
 percorso_sicuro() {
-  case "$1" in (/*) ;; (*) echo "percorso non assoluto: $1" >&2; return 1;; esac
-  [ -f "$1" ] || { echo "non e' un file: $1" >&2; return 1; }
+  case "$1" in (/*) ;; (*) echo "not an absolute path: $1" >&2; return 1;; esac
+  [ -f "$1" ] || { echo "not a file: $1" >&2; return 1; }
   return 0
 }
 
@@ -98,8 +98,8 @@ scrivi_stato() {   # scrivi_stato <stato> <rc> <azione...>
 # guado. Qui il lavoro parte in un'unità systemd transitoria, che non è figlia
 # di nessuno: la finestra lo GUARDA leggendo il registro.
 tx_start() {   # tx_start <azione> [argomenti...]
-  [ $# -ge 1 ] || { echo "manca l'azione"; exit 2; }
-  if tx_attiva; then echo "una transazione e' gia' in corso"; exit 3; fi
+  [ $# -ge 1 ] || { echo "no action given"; exit 2; }
+  if tx_attiva; then echo "a transaction is already running"; exit 3; fi
   : > "$REGISTRO"; chmod 0644 "$REGISTRO"
   scrivi_stato in-corso null "$@"
   if command -v systemd-run >/dev/null 2>&1; then
@@ -109,13 +109,13 @@ tx_start() {   # tx_start <azione> [argomenti...]
       --property=StandardOutput=append:"$REGISTRO" \
       --property=StandardError=append:"$REGISTRO" \
       "$ESECUTORE" "$@" \
-      || { scrivi_stato finita 1 "$@"; echo "systemd-run ha rifiutato"; exit 1; }
+      || { scrivi_stato finita 1 "$@"; echo "systemd-run refused"; exit 1; }
   else
     # Ripiego per un sistema senza systemd: setsid stacca comunque il processo
     # dalla sessione, che è l'unica cosa che conta qui.
     setsid nohup "$ESECUTORE" "$@" >> "$REGISTRO" 2>&1 < /dev/null &
   fi
-  echo "avviata: $*"
+  echo "started: $*"
 }
 
 # ⚠️ LE INSTALLAZIONI FLATPAK SONO DUE, e questa transazione gira da root.
@@ -172,13 +172,13 @@ esegui_azione() {
       fi
       ;;
     installa)
-      [ $# -ge 1 ] || { echo "nessun pacchetto"; exit 2; }
+      [ $# -ge 1 ] || { echo "no package given"; exit 2; }
       nomi_pacchetto "$@" || exit 2
       apt-get "${ATTESA[@]}" update || true
       apt-get "${APTOPT[@]}" install "$@" || RC=$?
       ;;
     rimuovi)
-      [ $# -ge 1 ] || { echo "nessun pacchetto"; exit 2; }
+      [ $# -ge 1 ] || { echo "no package given"; exit 2; }
       nomi_pacchetto "$@" || exit 2
       apt-get "${APTOPT[@]}" purge "$@" || RC=$?
       apt-get "${APTOPT[@]}" autoremove || true
@@ -186,7 +186,7 @@ esegui_azione() {
     firmware)
       # ⚠️ Il firmware si aggiorna UNO alla volta e solo se richiesto per id.
       # Non è un pacchetto: se va storto non si reinstalla, si cambia scheda.
-      [ $# -ge 1 ] || { echo "nessun dispositivo"; exit 2; }
+      [ $# -ge 1 ] || { echo "no device given"; exit 2; }
       id_dispositivi "$@" || exit 2
       for d in "$@"; do
         fwupdmgr update "$d" -y --no-reboot-check || RC=$?
@@ -196,17 +196,17 @@ esegui_azione() {
       # Un pacchetto scaricato a mano. ⚠️ Non viene dai nostri repository e
       # nessuna delle nostre chiavi lo ha firmato: per questo ci si arriva da
       # skillfish-hub-local, che la password la chiede sempre.
-      [ $# -ge 1 ] || { echo "nessun file"; exit 2; }
+      [ $# -ge 1 ] || { echo "no file given"; exit 2; }
       percorso_sicuro "$1" || exit 2
       apt-get "${APTOPT[@]}" install "$1" || RC=$?
       ;;
     flatpakref)
-      [ $# -ge 1 ] || { echo "nessun file"; exit 2; }
+      [ $# -ge 1 ] || { echo "no file given"; exit 2; }
       percorso_sicuro "$1" || exit 2
       flatpak install -y --noninteractive --system --from "$1" || RC=$?
       ;;
     flatpakrepo)
-      [ $# -ge 1 ] || { echo "nessun file"; exit 2; }
+      [ $# -ge 1 ] || { echo "no file given"; exit 2; }
       percorso_sicuro "$1" || exit 2
       NOME=$(basename "$1"); NOME="${NOME%.flatpakrepo}"
       # ⚠️ Il nome del remote viene dal nome del file: si tiene solo ciò che è
@@ -216,7 +216,7 @@ esegui_azione() {
       flatpak remote-add --if-not-exists --system --from "$NOME" "$1" || RC=$?
       ;;
     flatpakbundle)
-      [ $# -ge 1 ] || { echo "nessun file"; exit 2; }
+      [ $# -ge 1 ] || { echo "no file given"; exit 2; }
       percorso_sicuro "$1" || exit 2
       flatpak install -y --noninteractive --system --bundle "$1" || RC=$?
       ;;
@@ -241,7 +241,7 @@ conta_aggiornamenti() {   # conta_aggiornamenti [dentro]
   # chiamata che arriva dalla fine della transazione stessa, quando apt ha già
   # finito e il lock è libero: lì il conteggio è proprio quello che serve.
   if [ "${1:-}" != dentro ] && tx_attiva; then
-    echo "transazione in corso: non conto"; exit 0
+    echo "a transaction is running: not counting"; exit 0
   fi
   apt-get "${ATTESA[@]}" update >/dev/null 2>&1 || true
   APT=$(apt-get -s full-upgrade 2>/dev/null | grep -c '^Inst ')
@@ -284,7 +284,7 @@ repo_aggiungi() {   # repo_aggiungi <nome> <base64 del file .sources>
   [ ! -e "$F" ] || { echo "repo-add ${NAME}: already there" >&2; exit 1; }
   # apt does not read a file with this ending: a source written halfway never counts
   printf '%s' "$B64" | base64 -d > "$F.nuovo" && [ -s "$F.nuovo" ] \
-    || { rm -f "$F.nuovo"; echo "sorgente non valida: ${NAME}" >&2; exit 1; }
+    || { rm -f "$F.nuovo"; echo "not a valid source: ${NAME}" >&2; exit 1; }
   chmod 0644 "$F.nuovo"; mv -f "$F.nuovo" "$F"
   # The result is that of apt: with a wrong address or a missing key it used to
   # say OK, and the repository gave nothing.
@@ -308,7 +308,7 @@ repo_accendi() {   # repo_accendi <nome> <0|1>
   local NAME="${1:-}" EN="${2:-1}" F
   safe_name "$NAME"
   F="${SRCDIR}/${NAME}.sources"
-  [ -f "$F" ] || { echo "repository inesistente: ${NAME}"; exit 2; }
+  [ -f "$F" ] || { echo "no such repository: ${NAME}"; exit 2; }
   if grep -qi '^Enabled:' "$F"; then
     sed -i "s/^[Ee]nabled:.*/Enabled: $([ "$EN" = 1 ] && echo yes || echo no)/" "$F"
   else
@@ -326,7 +326,7 @@ chiave_aggiungi() {   # chiave_aggiungi <nome> <base64 della chiave armored>
   if dpkg -S "$F" >/dev/null 2>&1; then echo "key-add ${NAME}: this key belongs to a package" >&2; exit 1; fi
   # a page that is not a key (a 404, say) must not replace a good one
   printf '%s' "$B64" | base64 -d | gpg --dearmor > "$F.nuovo" && [ -s "$F.nuovo" ] \
-    || { rm -f "$F.nuovo"; echo "chiave non valida: ${NAME}" >&2; exit 1; }
+    || { rm -f "$F.nuovo"; echo "not a valid key: ${NAME}" >&2; exit 1; }
   chmod 0644 "$F.nuovo"; mv -f "$F.nuovo" "$F"
   echo "OK key-add ${NAME}"
 }

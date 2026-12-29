@@ -123,3 +123,18 @@ def traduttore(codice=None):
     def tr(en):
         return d.get(en, en) if d else en
     return tr
+
+
+def L(it, en):
+    u"""The sentence in the language of the person: for the command line tools."""
+    c = lingua()
+    return it if c == "it" else carica(c).get(en, en)
+
+
+if __name__ == "__main__":
+    # i18n.py <language> <English sentence>: for the shell scripts, see lang.sh.
+    # Written without a new line, and as UTF-8 whatever the locale says.
+    import sys
+    if len(sys.argv) != 3:
+        sys.exit(2)
+    sys.stdout.buffer.write(carica(sys.argv[1]).get(sys.argv[2], sys.argv[2]).encode("utf-8"))

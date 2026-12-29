@@ -28,7 +28,7 @@ REPO=/var/lib/flatpak/repo
 log() { echo "[skillfish-flatpaks] $*" | tee -a /var/log/skillfish-flatpaks.log; }
 
 if grep -qw 'boot=live' /proc/cmdline 2>/dev/null; then
-    log "sessione live: non scarico niente, la memoria serve per provare il sistema"
+    log "live session: nothing is downloaded, the memory is needed to try the system"
     exit 0
 fi
 
@@ -37,7 +37,7 @@ fi
 # detto cosa vuole. Se il file non c'e', il servizio esce e la finestra di
 # primo avvio fara' la domanda al prossimo accesso.
 if [ ! -s "$SCELTE" ]; then
-    log "nessuna scelta ancora: aspetto che l'utente dica cosa vuole"
+    log "no choice yet: waiting for the user to say what they want"
     exit 0
 fi
 
@@ -62,7 +62,7 @@ PY
 mapfile -t IDS < "$SCELTE"
 NOMI=()
 for id in "${IDS[@]}"; do NOMI+=("$(nome_di "$id")"); done
-log "da installare: ${IDS[*]}"
+log "to install: ${IDS[*]}"
 
 mkdir -p "$(dirname "$STATO")"
 declare -A ERRORI=()
@@ -120,7 +120,7 @@ peso_atteso() { # peso_atteso <id> -> KB, 0 se non si sa
 # The window is told, or it would wait for ever in front of an empty page.
 LIBERI=$(df -BM --output=avail /var/lib/flatpak 2>/dev/null | tail -1 | tr -dc '0-9')
 if [ -n "$LIBERI" ] && [ "$LIBERI" -lt 3000 ]; then
-    log "solo ${LIBERI} MB liberi: ne servono almeno 3000, riprovo al prossimo avvio"
+    log "only ${LIBERI} MB free: at least 3000 are needed, trying again at the next start"
     scrivi_stato -1 0 "spazio"
     exit 0
 fi
@@ -131,12 +131,12 @@ for i in "${!IDS[@]}"; do
     id="${IDS[$i]}"; nome="${NOMI[$i]}"
 
     if flatpak info --system "$id" >/dev/null 2>&1; then
-        log "$nome c'e' gia'."
+        log "$nome is there already."
         scrivi_stato $((i + 1)) 0 "scarico"
         continue
     fi
 
-    log "installo $nome ($id) ..."
+    log "installing $nome ($id) ..."
     ATTESO=$(peso_atteso "$id")
     PARTENZA=$(kb_repo)
     scrivi_stato "$i" 0 "scarico"
@@ -159,9 +159,9 @@ for i in "${!IDS[@]}"; do
     done
 
     if wait "$PID"; then
-        log "$nome installato."
+        log "$nome installed."
     else
-        log "ATTENZIONE: $nome non si e' installato, ci riprovo al prossimo avvio."
+        log "WARNING: $nome was not installed, trying again at the next start."
         ERRORI[$i]=1
     fi
     scrivi_stato $((i + 1)) 0 "scarico"
@@ -172,7 +172,7 @@ done
 # applicazione che esiste.
 if [ -x /usr/local/bin/skillfish-giochi-cartella ]; then
     /usr/local/bin/skillfish-giochi-cartella >> /var/log/skillfish-flatpaks.log 2>&1 \
-        || log "ATTENZIONE: la cartella dei giochi non si e' configurata"
+        || log "WARNING: the games folder was not set up"
 fi
 
 # --- il menu si accorge delle applicazioni nuove ----------------------------
@@ -198,8 +198,8 @@ if [ -n "$PL" ] && [ -r "/proc/$PL/environ" ]; then
         XDG_DATA_DIRS="$(var_di XDG_DATA_DIRS)" \
         DBUS_SESSION_BUS_ADDRESS="$(var_di DBUS_SESSION_BUS_ADDRESS)" \
         kbuildsycoca6 --noincremental >/dev/null 2>&1 \
-        && log "menu aggiornato: le applicazioni nuove hanno la loro icona" \
-        || log "menu non aggiornato: si sistema al prossimo accesso"
+        && log "menu updated: the new applications have their icon" \
+        || log "menu not updated: it sorts itself out at the next login"
 fi
 
 # Il segnaposto lo scrive lo script, non systemd con un ExecStartPost.
@@ -211,9 +211,9 @@ if [ "$MANCATE" -eq 0 ]; then
     mkdir -p "$(dirname "$SEGNA")"
     touch "$SEGNA"
     scrivi_stato "${#IDS[@]}" 100 "finito"
-    log "tutte installate."
+    log "all installed."
 else
     scrivi_stato "${#IDS[@]}" 100 "incompleto"
-    log "$MANCATE non installate: non segno il lavoro come concluso."
+    log "$MANCATE not installed: the job is not marked as finished."
 fi
 exit 0

@@ -25,7 +25,7 @@ log() { echo "[skillfish-giochi] $*"; }
 # invece del nome perche' il nome lo sceglie chi installa.
 UTENTE=$(awk -F: '$3 >= 1000 && $3 < 65000 { print $1; exit }' /etc/passwd)
 if [ -z "$UTENTE" ]; then
-    log "nessun utente: non c'e' niente da configurare"
+    log "no user: nothing to set up"
     exit 0
 fi
 CASA=$(getent passwd "$UTENTE" | cut -d: -f6)
@@ -34,7 +34,7 @@ GRUPPO=$(id -gn "$UTENTE")
 # --- la cartella ------------------------------------------------------------
 if [ ! -d "$GIOCHI" ]; then
     install -d -o "$UTENTE" -g "$GRUPPO" -m 755 "$GIOCHI"
-    log "creata $GIOCHI"
+    log "$GIOCHI made"
 fi
 for d in "$GIOCHI/SteamLibrary" "$GIOCHI/Heroic" "$GIOCHI/Heroic/Prefixes"; do
     [ -d "$d" ] || install -d -o "$UTENTE" -g "$GRUPPO" -m 755 "$d"
@@ -56,7 +56,7 @@ override() { # override <id|global> <opzioni di flatpak override...>
         flatpak override --system "$@"
     else
         flatpak override --system "$@" "$id"
-    fi && log "permessi per $id" || log "ATTENZIONE: permessi per $id non scritti"
+    fi && log "permissions for $id" || log "WARNING: permissions for $id not written"
 }
 
 # ⚠️ '~/...' VA TRA APICI: non e' la casa di root (che esegue lo script), e'
@@ -72,8 +72,8 @@ if ha com.valvesoftware.Steam; then
     # filesystems=, e il postinst di skillfish-console non gira di nuovo.
     if [ -x /usr/local/bin/skillfish-console-permessi ]; then
         /usr/local/bin/skillfish-console-permessi \
-            && log "permessi della console per Steam" \
-            || log "ATTENZIONE: permessi della console per Steam non scritti"
+            && log "console permissions for Steam" \
+            || log "WARNING: console permissions for Steam not written"
     fi
 fi
 
@@ -126,7 +126,7 @@ if [ ! -e "$CONF_H" ]; then
   }
 }
 CONF
-    log "Heroic installa in $GIOCHI/Heroic"
+    log "Heroic installs in $GIOCHI/Heroic"
 fi
 
 # --- dove installa Steam ----------------------------------------------------
@@ -145,10 +145,10 @@ runuser -u "$UTENTE" -- mkdir -p "$GIOCHI/SteamLibrary/steamapps"
 # domani qualcun altro scrive li' dentro da root.
 if [ -d "$CASA/.var" ] && [ ! -L "$CASA/.var" ]; then
     if [ "$(stat -c %U "$CASA/.var")" != "$UTENTE" ]; then
-        log "~/.var era di $(stat -c %U "$CASA/.var"): la rendo di $UTENTE"
+        log "~/.var belonged to $(stat -c %U "$CASA/.var"): given back to $UTENTE"
     fi
     chown -hR "$UTENTE:$GRUPPO" "$CASA/.var"
 fi
 
-log "fatto."
+log "done."
 exit 0

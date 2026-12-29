@@ -214,7 +214,7 @@ def test_the_boot_parameters_are_replaced_whole(box):
     grub.chmod(0o640)
     s = box.script(BIN / "skillfish-clean-cmdline", **{"/etc/default/grub": grub, "/sys/devices/virtual/dmi/id/product_name": box.tmp / "none"})
     box.fake("sync", "exit 1")
-    assert "resta com'era" in box.run("bash", s).stderr and grub.read_text() == line
+    assert "left as it was" in box.run("bash", s).stderr and grub.read_text() == line
     box.fake("sync")
     box.run("bash", s)
     assert grub.read_text() == 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\n' and grub.stat().st_mode & 0o777 == 0o640

@@ -61,7 +61,7 @@ def valida(testo):
         if not riga or riga.startswith("#"):
             continue
         if not re.match(r"^https://[A-Za-z0-9.:@_-]+(/[A-Za-z0-9._~%/-]*)?$", riga):
-            sys.stderr.write("riga scartata, non e' un indirizzo https: %s\n" % riga[:60])
+            sys.stderr.write("line dropped, not an https address: %s\n" % riga[:60])
             continue
         url.append(riga.rstrip("/"))
     return url
@@ -102,7 +102,7 @@ def scarica_e_verifica(base):
         sys.stderr.write("%s: %s\n" % (base, e))
         return None
     if not os.path.exists(CHIAVE):
-        sys.stderr.write("manca la chiave %s: non verifico, non scrivo\n" % CHIAVE)
+        sys.stderr.write("the key %s is missing: nothing checked, nothing written\n" % CHIAVE)
         return None
     with tempfile.NamedTemporaryFile(delete=False) as t:
         t.write(firmato)
@@ -133,16 +133,16 @@ def scarica_e_verifica(base):
         if p is None:
             # Fallire CHIUSO: senza poter verificare, un elenco scaricato non
             # vale piu' di uno inventato, quindi si tiene quello che si ha.
-            sys.stderr.write("nessun verificatore di firme (gpgv o gpg):"
-                             " non aggiorno\n")
+            sys.stderr.write("nothing to check signatures with (gpgv or gpg):"
+                             " not updated\n")
             return None
         if p.returncode != 0:
-            sys.stderr.write("%s: firma non valida, lo butto\n%s\n" % (base, p.stderr[-300:]))
+            sys.stderr.write("%s: bad signature, thrown away\n%s\n" % (base, p.stderr[-300:]))
             return None
         # il testo dentro la firma in chiaro
         dentro = testo_firmato(firmato)
         if dentro is None:
-            sys.stderr.write("%s: non e' una firma in chiaro\n" % base)
+            sys.stderr.write("%s: not a clear signature\n" % base)
             return None
         return valida(dentro)
     finally:
@@ -172,7 +172,7 @@ def testata_attuale():
                     break
     except (IOError, OSError):
         pass
-    return "\n".join(righe) or "# Da dove SkillFishOS scarica gli aggiornamenti."
+    return "\n".join(righe) or "# Where SkillFishOS downloads its updates from."
 
 
 def scrivi(url):
@@ -192,7 +192,7 @@ def scrivi(url):
 def main():
     conosciuti = leggi_locale()
     if not conosciuti:
-        sys.stderr.write("nessun mirror conosciuto: non so a chi chiedere\n")
+        sys.stderr.write("no mirror known: nobody to ask\n")
         return 1
     for base in conosciuti:
         url = scarica_e_verifica(base)
@@ -201,17 +201,17 @@ def main():
         # ⚠️ Non si scrive un elenco che non contiene nessun mirror: meglio
         # tenersi quello di prima che restare senza sorgenti.
         if len(url) < 1:
-            sys.stderr.write("%s: elenco vuoto, non lo uso\n" % base)
+            sys.stderr.write("%s: empty list, not used\n" % base)
             continue
         if url == conosciuti:
-            print("elenco gia' aggiornato (%d mirror)" % len(url))
+            print("list already up to date (%d mirrors)" % len(url))
             return 0
         scrivi(url)
-        print("elenco aggiornato da %s: %d mirror" % (base, len(url)))
+        print("list updated from %s: %d mirrors" % (base, len(url)))
         for u in url:
             print("   " + u)
         return 0
-    sys.stderr.write("nessun mirror ha dato un elenco valido: tengo quello che ho\n")
+    sys.stderr.write("no mirror gave a valid list: keeping the present one\n")
     return 0          # non e' un errore da far fallire il timer: si riprova
 
 

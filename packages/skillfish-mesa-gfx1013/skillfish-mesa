@@ -78,6 +78,13 @@ import pwd
 import subprocess
 import sys
 
+sys.path.insert(0, "/usr/share/skillfish")
+try:
+    from i18n import L
+except ImportError:
+    def L(it, en):
+        return en
+
 PREFISSO = "/opt/skillfish-gfx1013"
 LIBS = PREFISSO + "/lib/x86_64-linux-gnu"
 ICD = PREFISSO + "/share/vulkan/icd.d/radeon_icd.x86_64.json"
@@ -339,13 +346,14 @@ def accendi_tutto(zitto=False):
     motivo = perche_no()
     if motivo and "--forza" not in sys.argv:
         if not zitto:
-            print("non accendo: %s" % motivo)
+            print(L("non accendo: %s", "not turning it on: %s") % motivo)
         return 1
     if radice():
         host_accendi()
         migra_utenti()
     elif not zitto:
-        print("il mezzo di sistema vuole i permessi di root: faccio solo i lanciatori")
+        print(L("il mezzo di sistema vuole i permessi di root: faccio solo i lanciatori",
+                "the system half needs root: only the launchers are done"))
     for a in APP:
         for dove in cartelle_override():
             accendi(a, dove)
@@ -413,15 +421,20 @@ def dati():
             "versione": sh("dpkg-query -W -f='${Version}' %s 2>/dev/null" % PACCHETTO, 10).stdout.strip()}
 
 
+def whose(ours):
+    return L("NOSTRO", "OURS") if ours else L("di serie", "stock")
+
+
 def stato():
     d = dati()
-    print("%-32s %s" % ("sistema (desktop e non solo)", "NOSTRO" if d["host"] else "di serie"))
+    print("%-32s %s" % (L("sistema (desktop e non solo)", "system (desktop and more)"), whose(d["host"])))
     for a in APP:
-        print("%-32s %s" % (a, "NOSTRO" if d["app"][a] else "di serie"))
+        print("%-32s %s" % (a, whose(d["app"][a])))
     if d["motivo"]:
-        print("nota: %s" % d["motivo"])
+        print(L("nota: %s", "note: %s") % d["motivo"])
     elif d["spenta_a_mano"]:
-        print("nota: spenta a mano, resta spenta anche dopo un riavvio (skillfish-mesa on)")
+        print(L("nota: spenta a mano, resta spenta anche dopo un riavvio (skillfish-mesa on)",
+                "note: turned off by hand, it stays off after a restart too (skillfish-mesa on)"))
     return 0
 
 

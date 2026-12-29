@@ -37,21 +37,24 @@ rpcs3|net.rpcs3.RPCS3|RPCS3|PlayStation 3 - pesante, su questo hardware aspettat
 vita3k|org.vita3k.Vita3K|Vita3K|PlayStation Vita - ancora sperimentale|PlayStation Vita - still experimental|no
 "
 
+L() { printf '%s' "$2"; }
+Lf() { shift; _f="$1"; shift; printf "$_f" "$@"; }
+[ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
 ok()   { printf '  \033[32m%s\033[0m %s\n' "OK" "$1"; }
 ko()   { printf '  \033[31m%s\033[0m %s\n' "!!" "$1"; }
 info() { printf '%s\n' "$1"; }
 
 need_flatpak() {
     if ! command -v flatpak >/dev/null; then
-        ko "flatpak non e' installato."
-        info "  Installalo con:  sudo apt install flatpak"
+        ko "$(L "flatpak non e' installato." "flatpak is not installed.")"
+        info "  $(L 'Installalo con:' 'Install it with:')  sudo apt install flatpak"
         exit 1
     fi
     # Senza il remote flathub non c'e' niente da scaricare. Lo aggiungo per
     # l'utente (--user), non a sistema: cosi' non serve essere root e resta
     # coerente con il modo in cui sono installati Steam e Heroic.
     if ! flatpak remotes --user 2>/dev/null | grep -q flathub; then
-        info "Aggiungo il repository Flathub per l'utente..."
+        info "$(L "Aggiungo il repository Flathub per l'utente..." "Adding the Flathub repository for the user...")"
         flatpak remote-add --user --if-not-exists flathub \
             https://dl.flathub.org/repo/flathub.flatpakrepo || exit 1
     fi
@@ -60,17 +63,16 @@ need_flatpak() {
 riga_di() { echo "$EMU" | awk -F'|' -v k="$1" '$1==k {print; exit}'; }
 
 elenco() {
-    printf '\n%-13s %-12s %s\n' "CHIAVE" "CONSIGLIATO" "EMULATORE"
+    printf '\n%-13s %-12s %s\n' "$(L CHIAVE KEY)" "$(L CONSIGLIATO RECOMMENDED)" "$(L EMULATORE EMULATOR)"
     printf '%s\n' "-------------------------------------------------------------------"
     echo "$EMU" | while IFS='|' read -r k id nome desc desc_en cons; do
         [ -z "$k" ] && continue
-        # the list speaks the terminal's language, English everywhere but it_*
-        case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in it*) d="$desc" ;; *) d="$desc_en" ;; esac
-        stato="no"
-        flatpak info "$id" >/dev/null 2>&1 && stato="GIA' INSTALLATO"
+        # the list speaks the terminal's language
+        d=$(L "$desc" "$desc_en")
+        [ "$cons" = si ] && cons=$(L si yes)
         printf '%-13s %-12s %s\n' "$k" "$cons" "$nome"
         printf '%-13s %-12s   %s\n' "" "" "$d"
-        [ "$stato" = "GIA' INSTALLATO" ] && printf '%-13s %-12s   -> %s\n' "" "" "$stato"
+        flatpak info "$id" >/dev/null 2>&1 && printf '%-13s %-12s   -> %s\n' "" "" "$(L "GIA' INSTALLATO" "ALREADY INSTALLED")"
     done
     echo
 }
@@ -78,24 +80,24 @@ elenco() {
 installa() {
     local k="$1" riga id nome
     riga=$(riga_di "$k")
-    if [ -z "$riga" ]; then ko "chiave sconosciuta: $k"; return 1; fi
+    if [ -z "$riga" ]; then ko "$(L "chiave sconosciuta: $k" "no emulator has this key: $k")"; return 1; fi
     id=$(echo "$riga" | cut -d'|' -f2); nome=$(echo "$riga" | cut -d'|' -f3)
-    if flatpak info "$id" >/dev/null 2>&1; then ok "$nome era gia' installato"; return 0; fi
-    info "Installo $nome ($id)..."
-    if flatpak install --user -y flathub "$id"; then ok "$nome installato"; else ko "$nome NON installato"; return 1; fi
+    if flatpak info "$id" >/dev/null 2>&1; then ok "$(Lf "%s era gia' installato" '%s was already installed' "$nome")"; return 0; fi
+    info "$(Lf 'Installo %s (%s)...' 'Installing %s (%s)...' "$nome" "$id")"
+    if flatpak install --user -y flathub "$id"; then ok "$(Lf '%s installato' '%s installed' "$nome")"; else ko "$(Lf '%s NON installato' '%s was NOT installed' "$nome")"; return 1; fi
 }
 
 case "${1:-}" in
-    --tutti)       need_flatpak; SEL=$(echo "$EMU" | awk -F'|' 'NF>1 {print $1}') ;;
-    --consigliati) need_flatpak; SEL=$(echo "$EMU" | awk -F'|' '$6=="si" {print $1}') ;;
+    --tutti|--all)       need_flatpak; SEL=$(echo "$EMU" | awk -F'|' 'NF>1 {print $1}') ;;
+    --consigliati|--recommended) need_flatpak; SEL=$(echo "$EMU" | awk -F'|' '$6=="si" {print $1}') ;;
     "")
         elenco
-        info "Scrivi le chiavi separate da spazio, oppure 'consigliati' o 'tutti'."
+        info "$(L "Scrivi le chiavi separate da spazio, oppure 'consigliati' o 'tutti'." "Type the keys with a space between them, or 'recommended', or 'all'.")"
         read -r -p "> " risposta
         case "$risposta" in
-            tutti)       SEL=$(echo "$EMU" | awk -F'|' 'NF>1 {print $1}') ;;
-            consigliati) SEL=$(echo "$EMU" | awk -F'|' '$6=="si" {print $1}') ;;
-            "")          info "Niente da fare."; exit 0 ;;
+            tutti|all)       SEL=$(echo "$EMU" | awk -F'|' 'NF>1 {print $1}') ;;
+            consigliati|recommended) SEL=$(echo "$EMU" | awk -F'|' '$6=="si" {print $1}') ;;
+            "")          info "$(L "Niente da fare." "Nothing to do.")"; exit 0 ;;
             *)           SEL="$risposta" ;;
         esac
         need_flatpak
@@ -109,14 +111,14 @@ for k in $SEL; do installa "$k" || FALLITI=$((FALLITI + 1)); done
 
 echo
 if [ "$FALLITI" -gt 0 ]; then
-    ko "$FALLITI non installati: rileggi i messaggi qui sopra."
+    ko "$(Lf '%s non installati: rileggi i messaggi qui sopra.' '%s not installed: see the messages above.' "$FALLITI")"
 else
-    ok "fatto."
+    ok "$(L "fatto." "done.")"
 fi
 
 # Il menu di KDE tiene una cache dei .desktop: senza questo le voci nuove
 # possono non comparire finche' non si riavvia la sessione.
 command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 --noincremental >/dev/null 2>&1
-info "Le voci compaiono nel menu sotto Giochi."
+info "$(L "Le voci compaiono nel menu sotto Giochi." "They are in the menu, under Games.")"
 
 exit $([ "$FALLITI" -gt 0 ] && echo 1 || echo 0)

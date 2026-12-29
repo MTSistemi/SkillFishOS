@@ -1572,11 +1572,11 @@ def coreunlock_efi_get():
         return {"ok": True, "supportato": False}
     r = sh("%s stato" % COREUNLOCK_EFI, 20)
     out = r.stdout or ""
-    voce = re.search(r'voce di avvio: (Boot[0-9A-F]{4})', out)
-    ordine = re.search(r'ordine: ([0-9A-F,]+)', out)
+    voce = re.search(r'(?:boot entry|voce di avvio): (Boot[0-9A-F]{4})', out)
+    ordine = re.search(r'(?:order|ordine): ([0-9A-F,]+)', out)
     primo = bool(voce and ordine and ordine.group(1).split(",")[0] == voce.group(1)[4:])
     return {"ok": True, "supportato": True, "installato": bool(voce), "primo": primo,
-            "programma": "presente" in out, "secure_boot": os.path.exists("/sys/firmware/efi/efivars") and any(
+            "programma": bool(re.search(r"(?:program|programma): present", out)), "secure_boot": os.path.exists("/sys/firmware/efi/efivars") and any(
                 n.startswith("SecureBoot-") for n in os.listdir("/sys/firmware/efi/efivars"))}
 
 

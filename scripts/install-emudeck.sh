@@ -42,19 +42,23 @@ DESKTOP="$HOME/.local/share/applications/emudeck.desktop"
 #   https://raw.githubusercontent.com/dragoonDorise/EmuDeck/main/install.sh
 API="https://api.github.com/repos/EmuDeck/emudeck-electron/releases/latest"
 
+L() { printf '%s' "$2"; }
+Lf() { shift; _f="$1"; shift; printf "$_f" "$@"; }
+[ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
+
 ok()   { printf '  \033[32mOK\033[0m %s\n' "$1"; }
 ko()   { printf '  \033[31m!!\033[0m %s\n' "$1"; }
 info() { printf '%s\n' "$1"; }
 
 # --- requisiti -------------------------------------------------------------
 for c in curl flatpak; do
-    command -v "$c" >/dev/null || { ko "manca $c. Installalo con: sudo apt install $c"; exit 1; }
+    command -v "$c" >/dev/null || { ko "$(Lf 'manca %s. Installalo con: %s' '%s is missing. Install it with: %s' "$c" "sudo apt install $c")"; exit 1; }
 done
 
 # EmuDeck installa i suoi emulatori da Flathub, con --user. Senza il remote non
 # potrebbe scaricare niente, e fallirebbe a meta' lavoro invece che subito.
 if ! flatpak remotes --user 2>/dev/null | grep -q flathub; then
-    info "Aggiungo il repository Flathub per l'utente..."
+    info "$(L "Aggiungo il repository Flathub per l'utente..." "Adding the Flathub repository for the user...")"
     flatpak remote-add --user --if-not-exists flathub \
         https://dl.flathub.org/repo/flathub.flatpakrepo || exit 1
 fi
@@ -64,10 +68,10 @@ fi
 # EmuDeck non avvisa: si ferma a meta' con un errore poco chiaro.
 LIBERI=$(df -BG --output=avail "$HOME" | tail -1 | tr -dc '0-9')
 if [ "${LIBERI:-0}" -lt 15 ]; then
-    ko "solo ${LIBERI} GB liberi in $HOME."
-    info "  Un set completo di emulatori ne vuole almeno 15. Libera spazio o"
-    info "  scegli meno emulatori dentro EmuDeck."
-    read -r -p "  Continuo lo stesso? [s/N] " r
+    ko "$(Lf 'solo %s GB liberi in %s.' 'only %s GB free in %s.' "$LIBERI" "$HOME")"
+    info "  $(L "Un set completo di emulatori ne vuole almeno 15. Libera spazio o scegli meno emulatori dentro EmuDeck." \
+                "A full set of emulators wants at least 15. Free some space, or pick fewer emulators in EmuDeck.")"
+    read -r -p "  $(L "Continuo lo stesso?" "Go on anyway?") [$(L s y)/N] " r
     case "$r" in s|S|y|Y) ;; *) exit 1 ;; esac
 fi
 
@@ -75,8 +79,8 @@ fi
 mkdir -p "$APPDIR" "$(dirname "$DESKTOP")"
 
 if [ -f "$APPIMG" ]; then
-    ok "EmuDeck.AppImage e' gia' in $APPDIR"
-    info "  Lo sovrascrivo con l'ultima versione."
+    ok "$(Lf "EmuDeck.AppImage e' gia' in %s" 'EmuDeck.AppImage is already in %s' "$APPDIR")"
+    info "  $(L "Lo sovrascrivo con l'ultima versione." "The latest version takes its place.")"
 fi
 
 # 3) dalla 2.7 ci sono DUE AppImage, EmuDeck-<versione>-arm64.AppImage e
@@ -87,17 +91,17 @@ fi
 case "$(uname -m)" in
     x86_64)        ARCH=x86_64; ALTRE='arm64|aarch64' ;;
     aarch64|arm64) ARCH=arm64;  ALTRE='x86_64|amd64'  ;;
-    *) ko "architettura $(uname -m) non supportata da EmuDeck."; exit 1 ;;
+    *) ko "$(Lf 'architettura %s non supportata da EmuDeck.' 'EmuDeck does not support the %s architecture.' "$(uname -m)")"; exit 1 ;;
 esac
 
-info "Cerco l'ultima versione su GitHub..."
+info "$(L "Cerco l'ultima versione su GitHub..." "Looking for the latest version on GitHub...")"
 TUTTE=$(curl -fsSL "$API" | grep -o 'https://[^"]*EmuDeck[^"]*\.AppImage' | sort -u)
 URL=$(printf '%s\n' "$TUTTE" | grep -E -- "[-_.]${ARCH}\.AppImage\$" | head -1)
 [ -n "$URL" ] || URL=$(printf '%s\n' "$TUTTE" | grep -Ev -- "($ALTRE)" | head -1)
 if [ -z "$URL" ]; then
-    ko "non riesco a trovare l'AppImage nelle release."
-    info "  Puo' essere GitHub che limita le richieste, o un cambio di nome del file."
-    info "  Scaricalo a mano da: https://github.com/EmuDeck/emudeck-electron/releases"
+    ko "$(L "non riesco a trovare l'AppImage nelle release." "there is no AppImage in the releases.")"
+    info "  $(L "Puo' essere GitHub che limita le richieste, o un cambio di nome del file." "GitHub may be limiting the requests, or the file may have a new name.")"
+    info "  $(L "Scaricalo a mano da:" "Download it by hand from:") https://github.com/EmuDeck/emudeck-electron/releases"
     exit 1
 fi
 info "  $URL"
@@ -107,19 +111,19 @@ info "  $URL"
 TMP=$(mktemp "$APPDIR/.emudeck.XXXXXX") || exit 1
 trap 'rm -f "$TMP"' EXIT
 if ! curl -fL --progress-bar -o "$TMP" "$URL"; then
-    ko "scaricamento fallito."; exit 1
+    ko "$(L "scaricamento fallito." "download failed.")"; exit 1
 fi
 # un AppImage valido comincia con l'intestazione ELF: se GitHub ha risposto con
 # una pagina di errore HTML, questo se ne accorge subito
 if ! head -c 4 "$TMP" | grep -q ELF; then
-    ko "il file scaricato non e' un eseguibile (probabilmente una pagina di errore)."
+    ko "$(L "il file scaricato non e' un eseguibile (probabilmente una pagina di errore)." "what was downloaded is not a program (probably an error page).")"
     exit 1
 fi
 mv "$TMP" "$APPIMG"; trap - EXIT
 # 755 e non "chmod +x": mktemp crea a 600, e +x lasciava un 711 che funziona ma
 # e' scomodo da ispezionare
 chmod 755 "$APPIMG"
-ok "scaricato in $APPIMG ($(du -h "$APPIMG" | cut -f1))"
+ok "$(Lf 'scaricato in %s (%s)' 'downloaded to %s (%s)' "$APPIMG" "$(du -h "$APPIMG" | cut -f1)")"
 
 # --- voce di menu ----------------------------------------------------------
 cat > "$DESKTOP" <<EOF
@@ -140,7 +144,7 @@ Terminal=false
 Categories=Game;Emulator;
 Keywords=emulator;emudeck;retro;roms;
 EOF
-ok "voce di menu creata (Giochi > EmuDeck)"
+ok "$(L "voce di menu creata (Giochi > EmuDeck)" "menu entry made (Games > EmuDeck)")"
 
 # Il menu di KDE tiene una cache dei .desktop: senza questo la voce puo' non
 # comparire finche' non si riavvia la sessione.
@@ -148,28 +152,26 @@ command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 --noincremental >/dev/null 
 
 # --- avvio -----------------------------------------------------------------
 echo
-info "Da qui in avanti comanda EmuDeck: ti chiedera' dove tenere le ROM"
-info "(consigliato un disco con spazio, non la partizione di sistema) e quali"
-info "emulatori installare."
+info "$(L "Da qui in avanti comanda EmuDeck: ti chiedera' dove tenere le ROM (consigliato un disco con spazio, non la partizione di sistema) e quali emulatori installare." \
+          "From here on EmuDeck is in charge: it asks where to keep the ROMs (better a roomy disk than the system partition) and which emulators to install.")"
 info ""
-info "Sulla BC-250 vanno bene RetroArch, Dolphin, PCSX2, DuckStation, PPSSPP,"
-info "melonDS e Flycast. RPCS3 e Vita3K girano male su questo hardware."
+info "$(L "Sulla BC-250 vanno bene RetroArch, Dolphin, PCSX2, DuckStation, PPSSPP, melonDS e Flycast. RPCS3 e Vita3K girano male su questo hardware." \
+          "RetroArch, Dolphin, PCSX2, DuckStation, PPSSPP, melonDS and Flycast run well on the BC-250. RPCS3 and Vita3K do not.")"
 echo
 
 # EmuDeck e' una applicazione Electron: senza server grafico non parte e muore
 # con "Missing X server or $DISPLAY". Chi lancia questo script da SSH ha appena
 # scaricato 107 MB e se lo vedrebbe buttare via con un errore poco chiaro.
 if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-    ok "installazione completata."
-    info "  Non avvio EmuDeck perche' qui non c'e' un server grafico"
-    info "  (nessun DISPLAY: probabilmente sei collegato via SSH)."
-    info "  Aprilo dal menu Giochi sul desktop della macchina, oppure esegui:"
+    ok "$(L "installazione completata." "installed.")"
+    info "  $(L "Non avvio EmuDeck perche' qui non c'e' un desktop (probabilmente sei collegato via SSH)." "EmuDeck is not started, because there is no desktop here (you are probably connected over SSH).")"
+    info "  $(L "Aprilo dal menu Giochi sul desktop della macchina, oppure esegui:" "Open it from the Games menu on the desktop of the machine, or run:")"
     info "    $APPIMG"
     exit 0
 fi
 
-read -r -p "Avvio EmuDeck adesso? [S/n] " r
+read -r -p "$(L "Avvio EmuDeck adesso?" "Start EmuDeck now?") [$(L S Y)/n] " r
 case "$r" in
-    n|N) info "Lo trovi nel menu sotto Giochi, o esegui: $APPIMG" ;;
+    n|N) info "$(Lf 'Lo trovi nel menu sotto Giochi, o esegui: %s' 'It is in the menu under Games, or run: %s' "$APPIMG")" ;;
     *)   exec "$APPIMG" ;;
 esac

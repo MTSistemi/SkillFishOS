@@ -97,6 +97,7 @@ import atexit
 import errno
 import io
 import json
+import math
 import os
 import re
 import signal
@@ -266,7 +267,7 @@ def _number(v, low, high, otherwise):
         v = float(v)
     except (TypeError, ValueError):
         return otherwise
-    return max(low, min(high, v)) if v == v else otherwise
+    return otherwise if math.isnan(v) else max(low, min(high, v))
 
 
 def carica_conf():

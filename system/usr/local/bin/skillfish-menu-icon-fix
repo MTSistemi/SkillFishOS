@@ -148,7 +148,7 @@ def main():
         except OSError:
             continue          # one home we cannot enter does not stop the others
     for p in fatti:
-        print("pulsante del menu rimesso a posto: %s" % p)
+        print("menu button put right: %s" % p)
     return 0
 
 

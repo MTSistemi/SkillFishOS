@@ -53,7 +53,7 @@ case "$target" in
     *)
         # Un target che non conosciamo: meglio non fare niente che fare la cosa
         # sbagliata, ma non fallire, o Steam resta appeso ad aspettare.
-        echo "steamos-session-select: target '$target' non gestito" >&2
+        echo "steamos-session-select: unknown target '$target'" >&2
         ;;
 esac
 

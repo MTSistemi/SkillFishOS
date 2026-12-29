@@ -129,7 +129,7 @@ if btrfs subvolume show /.snapshots >/dev/null 2>&1; then
   log "done"
   touch "$MARK"
 else
-  log "ATTENZIONE: /.snapshots non e' un sottovolume btrfs, riprovo al prossimo avvio"
+  log "WARNING: /.snapshots is not a btrfs subvolume, trying again at the next start"
 fi
 
 # Niente `systemctl disable`: il servizio si disabilitava da solo dopo la prima

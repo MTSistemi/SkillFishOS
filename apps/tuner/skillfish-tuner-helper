@@ -395,11 +395,10 @@ def cu_apply(rows):
         # parte e fallisce con «Cannot open pci.did», che a un utente non dice
         # niente. Successo davvero, sulla seconda BC-250 installata da ISO.
         if not os.path.exists("/usr/local/bin/umr"):
-            return {"ok": False, "err": "manca /usr/local/bin/umr, "
-                    "senza il quale le CU non si possono instradare"}
+            return {"ok": False, "err": "/usr/local/bin/umr is missing: "
+                    "without it the CUs cannot be routed"}
         if not os.path.exists("/usr/local/share/umr/database/pci.did"):
-            return {"ok": False, "err": "manca il database dei registri di umr "
-                    "(/usr/local/share/umr/database): reinstalla skillfish-tuner"}
+            return {"ok": False, "err": "the umr register database is missing: reinstall skillfish-tuner"}
         r=[int(x)&0x1f for x in rows][:4]
         while len(r)<4: r.append(0x07)
         p=sh("/usr/local/bin/skillfish-cu set-rows %s"%(" ".join(str(x) for x in r)))
@@ -463,10 +462,10 @@ def cpu_cores_set(states):
     for s in states or []:
         try: want[int(s["core"])] = bool(s["online"])
         except Exception: pass
-    if not want: return {"ok": False, "err": "nessun core specificato"}
+    if not want: return {"ok": False, "err": "no core given"}
     cur = cpu_cores_get()["cores"]
     if not any(want.get(e["core"], e["online"]) for e in cur):
-        return {"ok": False, "err": "almeno un core deve restare acceso"}
+        return {"ok": False, "err": "at least one core has to stay on"}
     for e in cur:
         tgt = want.get(e["core"])
         if tgt is None: continue
@@ -480,7 +479,7 @@ def cpu_cores_set(states):
 def cpu_smt_set(on):
     """Global SMT switch — halves or restores the thread count in one go."""
     p = "/sys/devices/system/cpu/smt/control"
-    if not os.path.exists(p): return {"ok": False, "err": "SMT non controllabile su questo kernel"}
+    if not os.path.exists(p): return {"ok": False, "err": "this kernel does not let SMT be switched"}
     _wr(p, "on" if on else "off")
     time.sleep(1)
     return cpu_cores_get()
@@ -512,7 +511,7 @@ def set_cu(unlock):
     to use instead of getting a bare "unknown command".
     """
     return {"ok": False, "reboot": False,
-            "err": "le compute unit si cambiano a caldo: usa cu-apply, senza riavvio"}
+            "err": "the compute units change on the fly: use cu-apply, no restart"}
 
 # ---------- BENCHMARK / TEST ----------
 def _govs_get():
@@ -584,7 +583,7 @@ def _write_cpu_conf(mhz,scale,tmp):
 def test_cpu(mhz,scale,tmp):
     prev=get()["cpu"]
     if not apply_cpu(mhz,scale,tmp,salva=False):
-        return {"ok":False,"phase":"apply","err":"applicazione fallita"}
+        return {"ok":False,"phase":"apply","err":"could not be applied"}
     # CRASH SAFETY: while the candidate is being benched, keep the LAST-KNOWN-GOOD
     # values on disk. A hard freeze mid-bench must not leave the unstable candidate
     # in the conf that bc250-smu-oc.service re-applies at boot (freeze loop).
@@ -594,7 +593,7 @@ def test_cpu(mhz,scale,tmp):
     if not stable:
         apply_cpu(prev["frequency"],prev["scale"],prev["max_temperature"])  # rollback
         return {"ok":False,"applied":False,"bench":b,
-                "err":"Instabile/throttle: %d MHz sotto carico (target %d). Ripristinato."%(b["min_mhz"],mhz)}
+                "err":"Unstable or throttling: %d MHz under load (target %d). Put back."%(b["min_mhz"],mhz)}
     _write_cpu_conf(mhz,scale,tmp)  # passed: persist the candidate
     return {"ok":True,"applied":True,"bench":b}
 
@@ -620,11 +619,11 @@ def suggest_uv(mhz):
 def test_gpu(minmhz,minmv,maxmhz,maxmv):
     prev=get()["gpu"]
     if not apply_gpu(minmhz,minmv,maxmhz,maxmv):
-        return {"ok":False,"phase":"apply","err":"applicazione fallita"}
+        return {"ok":False,"phase":"apply","err":"could not be applied"}
     b=bench_gpu()
     if not b["ok"]:
         apply_gpu(prev["min_mhz"],prev["min_mv"],prev["max_mhz"],prev["max_mv"])
-        return {"ok":False,"applied":False,"bench":b,"err":"Benchmark GPU fallito/instabile. Ripristinato."}
+        return {"ok":False,"applied":False,"bench":b,"err":"The GPU benchmark failed or was unstable. Put back."}
     return {"ok":True,"applied":True,"bench":b}
 
 def thermal_guard(limit):
@@ -675,8 +674,8 @@ def core_unlock_set(on):
         if on:
             os.makedirs("/etc/skillfish", exist_ok=True)
             _wr(SEGNAPOSTO_CORE,
-                "# La presenza di questo file accende lo sblocco degli 8 core.\n"
-                "# Lo gestisce SkillFishOS Tuner.\n")
+                "# While this file is here the 8 cores are unlocked.\n"
+                "# SkillFishOS Tuner takes care of it.\n")
         elif os.path.exists(SEGNAPOSTO_CORE):
             os.remove(SEGNAPOSTO_CORE)
     except OSError as e:
@@ -720,10 +719,10 @@ def scx_get():
 def scx_set(on):
     """Accende o spegne lo schedulatore, adesso e ai prossimi avvii."""
     if not os.path.isdir("/sys/kernel/sched_ext"):
-        return {"ok": False, "err": "questo kernel non ha sched_ext"}
+        return {"ok": False, "err": "this kernel has no sched_ext"}
     r = sh("systemctl %s %s" % ("enable --now" if on else "disable --now", SERVIZIO_SCX))
     if r.returncode != 0:
-        return {"ok": False, "err": "systemctl ha rifiutato (%d)" % r.returncode}
+        return {"ok": False, "err": "systemctl refused (%d)" % r.returncode}
     # ⚠️ systemctl torna appena il processo e' partito, ma lavd ci mette qualche
     # secondo a caricare il programma BPF e agganciarsi al kernel: misurato,
     # circa cinque. Leggendo subito si rispondeva «acceso ma non caricato», che
@@ -762,7 +761,7 @@ def handle(req):
     if c=="test-cpu": return test_cpu(req["mhz"],req["scale"],req["temp"])
     if c=="test-gpu": return test_gpu(req["minmhz"],req["minmv"],req["maxmhz"],req["maxmv"])
     if c=="suggest-uv": return suggest_uv(req["mhz"])
-    return {"ok":False,"err":"comando sconosciuto"}
+    return {"ok":False,"err":"unknown command"}
 
 def main():
     # one-shot mode (for testing): arg 'get' prints once

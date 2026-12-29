@@ -445,11 +445,13 @@ def test_closing_during_a_download_asks_first(window, monkeypatch):
     monkeypatch.setattr(QMessageBox, "question",
                         lambda *a, **k: asked.append(a[2]) or QMessageBox.StandardButton.No)
     w.show()
-    assert not w.close() and w.isVisible() and giochi.Scarica.lungo in asked[0]
+    closed = w.close()
+    assert not closed and w.isVisible() and giochi.Scarica.lungo in asked[0]
     assert demone.lavori_in_corso(w) and not w.riapri()
     # the system closes it: nobody is there to answer
     w.senza_domande = True
-    assert w.close() and len(asked) == 2
+    closed = w.close()
+    assert closed and len(asked) == 2
     go.set()
     t.wait(5000)
     assert not demone.lavori_in_corso(w)

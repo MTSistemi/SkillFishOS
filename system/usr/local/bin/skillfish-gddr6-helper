@@ -206,7 +206,7 @@ def main():
     # meant the window never saw the state at all, and silently fell back to the
     # default message as if nothing were running.
     if azione in ("avvia", "ferma") and os.geteuid() != 0:
-        esci(False, errore="serve root")
+        esci(False, errore="this needs root")
     if azione == "avvia":
         # An argument used to set the length of the session. Accepted and
         # ignored, so an old .desktop file or a script does not break.

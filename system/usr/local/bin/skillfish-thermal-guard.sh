@@ -103,7 +103,7 @@ while true; do
         if [ "$t" -gt "$LIMITE" ] && [ "$cur" -gt "$MINIMO" ]; then
             nuova=$((cur - PASSO))
             [ "$nuova" -lt "$MINIMO" ] && nuova=$MINIMO
-            echo "caldo: ${t}C sopra il limite di ${LIMITE}C, scendo da ${cur} a ${nuova} MHz"
+            echo "hot: ${t}C over the limit of ${LIMITE}C, going down from ${cur} to ${nuova} MHz"
             applica "$nuova"
             freddi=0
         elif [ "$t" -lt "$RIPRISTINO" ] && [ "$cur" -lt "$obiettivo" ]; then
@@ -115,7 +115,7 @@ while true; do
             if [ "$freddi" -ge "$ATTESA" ]; then
                 nuova=$((cur + PASSO))
                 [ "$nuova" -gt "$obiettivo" ] && nuova=$obiettivo
-                echo "freddo: ${t}C da $((ATTESA * 10))s, risalgo da ${cur} a ${nuova} MHz (obiettivo ${obiettivo})"
+                echo "cool: ${t}C for $((ATTESA * 10))s, going back up from ${cur} to ${nuova} MHz (aiming at ${obiettivo})"
                 applica "$nuova"
                 freddi=0
             fi

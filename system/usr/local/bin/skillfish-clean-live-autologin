@@ -50,11 +50,11 @@ for f in "$SDDMD"/*.conf; do
     u=$(utente_di "$f")
     [ -n "$u" ] || continue
     if esiste_utente "$u"; then
-        echo "skillfish: $(basename "$f") accede come '$u', che esiste: lo lascio"
+        echo "skillfish: $(basename "$f") logs in as '$u', who exists: left alone"
     else
         rm -f "$f"
         tolti=$((tolti + 1))
-        echo "skillfish: tolto $(basename "$f"): accesso automatico per '$u', utente inesistente"
+        echo "skillfish: removed $(basename "$f"): automatic login for '$u', who does not exist"
     fi
 done
 
@@ -66,11 +66,11 @@ if [ -f "$SDDMC" ]; then
     if [ -n "$u" ] && ! esiste_utente "$u"; then
         sed -i '/^\[Autologin\]/,/^\[/{ /^\[Autologin\]/d; /^User[[:space:]]*=/d; /^Session[[:space:]]*=/d; /^Relogin[[:space:]]*=/d }' "$SDDMC"
         tolti=$((tolti + 1))
-        echo "skillfish: ripulita la sezione [Autologin] di sddm.conf (utente '$u' inesistente)"
+        echo "skillfish: cleaned the [Autologin] section of sddm.conf (user '$u' does not exist)"
     elif [ -z "$u" ] && grep -q '^\[Autologin\]' "$SDDMC" 2>/dev/null; then
         sed -i '/^\[Autologin\]/,/^\[/{ /^\[Autologin\]/d; /^Session[[:space:]]*=/d; /^Relogin[[:space:]]*=/d }' "$SDDMC"
         tolti=$((tolti + 1))
-        echo "skillfish: ripulita la sezione [Autologin] senza utente in sddm.conf"
+        echo "skillfish: cleaned the [Autologin] section of sddm.conf, which names no user"
     fi
 fi
 
@@ -91,10 +91,10 @@ if [ -x "$RADICE/usr/lib/systemd/system-generators/$GEN" ] \
     mkdir -p "$RADICE/etc/systemd/system-generators"
     ln -sfn /dev/null "$RADICE/etc/systemd/system-generators/$GEN"
     tolti=$((tolti + 1))
-    echo "skillfish: mascherato $GEN (la live e' andata via, il generatore e' rimasto)"
+    echo "skillfish: masked $GEN (the live system is gone, its generator stayed)"
 fi
 
 if [ "$tolti" -eq 0 ]; then
-    echo "skillfish: nessun accesso automatico da ripulire"
+    echo "skillfish: no automatic login to clean"
 fi
 exit 0

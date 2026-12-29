@@ -16,25 +16,25 @@ set -u
 
 n=$(ip -o route get 1.1.1.1 2>/dev/null | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -1)
 if [ -z "$n" ]; then
-    echo "nessuna interfaccia di uscita predefinita: niente da armare"
+    echo "no default network interface: nothing to arm"
     exit 0
 fi
 
 if ! command -v ethtool >/dev/null 2>&1; then
-    echo "ethtool non installato: salto"
+    echo "ethtool is not installed: skipped"
     exit 0
 fi
 
 # "Supports Wake-on: <lettere>" - la 'g' e' il magic packet, l'unica che ci serve
 if ! ethtool "$n" 2>/dev/null | sed -n 's/.*Supports Wake-on: *//p' | grep -q g; then
-    echo "$n non dichiara il magic packet fra le modalita' supportate: salto"
+    echo "$n does not list the magic packet among its modes: skipped"
     exit 0
 fi
 
 if out=$(ethtool -s "$n" wol g 2>&1); then
-    echo "Wake-on-LAN armato su $n"
+    echo "Wake-on-LAN armed on $n"
 else
     # succede sulle schede virtuali: dichiarano il supporto e poi rifiutano
-    echo "impossibile armare il Wake-on-LAN su $n: ${out:-errore sconosciuto} (ignoro)"
+    echo "cannot arm Wake-on-LAN on $n: ${out:-unknown error} (passed over)"
 fi
 exit 0

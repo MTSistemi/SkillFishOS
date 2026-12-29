@@ -213,7 +213,7 @@ def prova_a_ondate(ondate, carico, pausa=15):
         totale += err
         if morto:
             return (totale, True, anelli() - prima)
-        print("    ondata %d/%d: %d errori" % (i + 1, ondate, err))
+        print(msg("    ondata %d/%d: %d errori", "    wave %d/%d: %d errors") % (i + 1, ondate, err))
     return (totale, False, anelli() - prima)
 
 
@@ -236,7 +236,7 @@ def togli_segno():
 
 def taratura(rapida=False):
     if not os.path.exists(VERIFICA):
-        print("manca %s: senza il programma di verifica non si tara niente" % VERIFICA,
+        print(msg("manca %s: senza il programma di verifica non si tara niente", "%s is missing: nothing can be calibrated without the checking program") % VERIFICA,
               file=sys.stderr)
         return 2
 
@@ -250,8 +250,8 @@ def taratura(rapida=False):
     segna(partenza)
 
     ondate, carico = (2, 40) if rapida else (3, 60)
-    print("taratura della GPU — parto da %d mV di punta" % mv_partenza)
-    print("(a ondate: fermo e carico a turno, perche' gli errori nascono nella salita)")
+    print(msg("taratura della GPU — parto da %d mV di punta", "GPU calibration: starting from a peak of %d mV") % mv_partenza)
+    print(msg("(a ondate: fermo e carico a turno, perche' gli errori nascono nella salita)", "(in waves: idle and load in turn, because the errors come while the clock rises)"))
     print()
 
     # La conferma lunga sta DENTRO il ciclo, non dopo.
@@ -266,37 +266,39 @@ def taratura(rapida=False):
     vincente = None
     for mv in range(mv_partenza, MV_MAX + 1, 20):
         punti = curva(mv)
-        print("  provo %d mV di punta  (%s)" % (mv, " ".join("%d/%d" % p for p in punti[-3:])))
+        print(msg("  provo %d mV di punta  (%s)", "  trying a peak of %d mV  (%s)") % (mv, " ".join("%d/%d" % p for p in punti[-3:])))
         scrivi_curva(punti)
 
         err, morto, reset = prova_a_ondate(ondate, carico)
         if morto:
-            print("    -> la GPU si e' piantata (%d reset dell'anello)" % reset)
+            print(msg("    -> la GPU si e' piantata (%d reset dell'anello)", "    -> the GPU hung (%d ring resets)") % reset)
             continue
         if reset:
-            print("    -> %d reset dell'anello: non va bene" % reset)
+            print(msg("    -> %d reset dell'anello: non va bene", "    -> %d ring resets: no good") % reset)
             continue
         if err:
-            print("    -> %d risultati sbagliati" % err)
+            print(msg("    -> %d risultati sbagliati", "    -> %d wrong results") % err)
             continue
 
-        print("    -> pulita alla prova corta; conferma lunga (circa %d minuti)"
+        print(msg("    -> pulita alla prova corta; conferma lunga (circa %d minuti)", "    -> clean in the short trial; long confirmation (about %d minutes)")
               % ((conf_ondate * (conf_carico + 20)) // 60))
         err, morto, reset = prova_a_ondate(conf_ondate, conf_carico)
         if err or morto or reset:
-            print("    -> alla lunga cede: %d errori, %d reset%s. Salgo ancora."
-                  % (err, reset, ", piantata" if morto else ""))
+            print(msg("    -> alla lunga cede: %d errori, %d reset%s. Salgo ancora.", "    -> it gives way in the long run: %d errors, %d resets%s. Going higher.")
+                  % (err, reset, msg(", piantata", ", hung") if morto else ""))
             continue
 
-        print("    -> confermata")
+        print(msg("    -> confermata", "    -> confirmed"))
         vincente = mv
         break
 
     if vincente is None:
         print()
-        print("Nessuna tensione fino a %d mV rende questa GPU affidabile." % MV_MAX)
-        print("Rimetto la curva di partenza. Da qui si prova ad abbassare il clock,")
-        print("non ad alzare ancora la tensione.")
+        print(msg("Nessuna tensione fino a %d mV rende questa GPU affidabile.", "No voltage up to %d mV makes this GPU reliable.") % MV_MAX)
+        print(msg("Rimetto la curva di partenza. Da qui si prova ad abbassare il clock,\n"
+                  "non ad alzare ancora la tensione.",
+                  "The curve is back to where it started. From here one tries a lower clock,\n"
+                  "not a higher voltage."))
         scrivi_curva(partenza)
         togli_segno()
         return 1
@@ -310,24 +312,26 @@ def taratura(rapida=False):
     }, indent=1))
     togli_segno()
     print()
-    print("Fatto. Questa scheda vuole %d mV di punta (di partenza erano %d)."
+    print(msg("Fatto. Questa scheda vuole %d mV di punta (di partenza erano %d).",
+              "Done. This board wants a peak of %d mV (it started from %d).")
           % (vincente, mv_partenza))
-    print("Curva scritta in %s, esito in %s." % (GOV, ESITO))
+    print(msg("Curva scritta in %s, esito in %s.", "Curve written to %s, outcome in %s.") % (GOV, ESITO))
     return 0
 
 
 def verifica(secondi=180):
-    print("verifica della curva in uso (%d secondi, a ondate)" % secondi)
+    print(msg("verifica della curva in uso (%d secondi, a ondate)", "checking the curve in use (%d seconds, in waves)") % secondi)
     err, morto, reset = prova_a_ondate(3, secondi // 3)
     print()
     if morto:
-        print("ESITO: la GPU si e' piantata. Questa curva non e' utilizzabile.")
+        print(msg("ESITO: la GPU si e' piantata. Questa curva non e' utilizzabile.", "RESULT: the GPU hung. This curve cannot be used."))
         return 1
     if err or reset:
-        print("ESITO: %d risultati sbagliati, %d reset dell'anello." % (err, reset))
-        print(altro_governor() or "Serve una taratura: skillfish-gpu-calibrate taratura")
+        print(msg("ESITO: %d risultati sbagliati, %d reset dell'anello.", "RESULT: %d wrong results, %d ring resets.") % (err, reset))
+        print(altro_governor() or msg("Serve una taratura: skillfish-gpu-calibrate taratura",
+                                     "A calibration is needed: skillfish-gpu-calibrate calibrate"))
         return 1
-    print("ESITO: nessun errore. La curva in uso regge.")
+    print(msg("ESITO: nessun errore. La curva in uso regge.", "RESULT: no errors. The curve in use holds."))
     return 0
 
 
@@ -336,31 +340,32 @@ def stato():
     if perche:
         print(perche)
         return 0
-    print("curva in uso:")
+    print(msg("curva in uso:", "curve in use:"))
     for f, v in leggi_curva():
         print("  %5d MHz  %4d mV" % (f, v))
     if os.path.exists(ESITO):
         d = json.loads(io.open(ESITO, encoding="utf-8").read())
-        print("\nultima taratura: %s — punta %d mV (prima %d)"
-              % (time.strftime("%d/%m/%Y %H:%M", time.localtime(d["quando"])),
+        print(msg("\nultima taratura: %s — punta %d mV (prima %d)",
+                  "\nlast calibration: %s, peak %d mV (before: %d)")
+              % (time.strftime("%Y-%m-%d %H:%M", time.localtime(d["quando"])),
                  d["mv_punta"], d["mv_partenza"]))
     else:
-        print("\nmai tarata su questa scheda")
+        print(msg("\nmai tarata su questa scheda", "\nnever calibrated on this board"))
     if os.path.exists(SEGNAPOSTO):
-        print("⚠️ risulta una taratura interrotta: %s" % SEGNAPOSTO)
+        print(msg("⚠️ risulta una taratura interrotta: %s", "⚠️ a calibration was cut short: %s") % SEGNAPOSTO)
     return 0
 
 
 def ripristina():
     if not os.path.exists(PARTENZA):
-        print("non c'e' nessuna curva messa da parte da rimettere", file=sys.stderr)
+        print(msg("non c'e' nessuna curva messa da parte da rimettere", "there is no earlier curve to put back"), file=sys.stderr)
         return 1
     scrivi_file(GOV, io.open(PARTENZA, encoding="utf-8").read())
     sh("systemctl stop cyan-skillfish-governor")
     time.sleep(2)
     sh("systemctl start cyan-skillfish-governor")
     togli_segno()
-    print("rimessa la curva che c'era prima della taratura")
+    print(msg("rimessa la curva che c'era prima della taratura", "the curve from before the calibration is back"))
     return 0
 
 
@@ -375,12 +380,12 @@ def recupero():
         punti = None
     if punti:
         scrivi_file(GOV, con_curva(io.open(GOV, encoding="utf-8").read(), punti))
-        print("taratura interrotta: rimessa la curva di partenza")
+        print(msg("taratura interrotta: rimessa la curva di partenza", "calibration cut short: the starting curve is back"))
     elif os.path.exists(PARTENZA):
         # a mark that cannot be read still says that the calibration was cut
         # short: the whole file put aside before it does the same job
         scrivi_file(GOV, io.open(PARTENZA, encoding="utf-8").read())
-        print("taratura interrotta: rimessa la configurazione di partenza")
+        print(msg("taratura interrotta: rimessa la configurazione di partenza", "calibration cut short: the starting configuration is back"))
     togli_segno()
     return 0
 
@@ -397,15 +402,15 @@ def main():
         pass
 
     if os.geteuid() != 0:
-        print("va lanciato da root", file=sys.stderr)
+        print(msg("va lanciato da root", "this needs root"), file=sys.stderr)
         return 2
     cmd = sys.argv[1] if len(sys.argv) > 1 else "stato"
-    if cmd == "stato":       return stato()
-    if cmd == "verifica":    return verifica()
-    if cmd == "taratura":    return taratura("--rapida" in sys.argv)
-    if cmd == "ripristina":  return ripristina()
-    if cmd == "recupero":    return recupero()
-    print("uso: %s [stato|verifica|taratura [--rapida]|ripristina|recupero]"
+    if cmd in ("stato", "status"):          return stato()
+    if cmd in ("verifica", "check"):        return verifica()
+    if cmd in ("taratura", "calibrate"):    return taratura("--rapida" in sys.argv or "--quick" in sys.argv)
+    if cmd in ("ripristina", "restore"):    return ripristina()
+    if cmd in ("recupero", "recover"):      return recupero()
+    print(msg("uso", "usage") + ": %s [status|check|calibrate [--quick]|restore|recover]"
           % os.path.basename(sys.argv[0]), file=sys.stderr)
     return 2
 

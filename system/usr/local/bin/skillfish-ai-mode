@@ -67,7 +67,7 @@ segno_vivo() {
 scarta_segno_vecchio() {
     if [ -f "$SEGNA" ] && ! segno_vivo; then
         rm -f "$SEGNA" "$SEGNA_BOOT"
-        log "segno della modalita' AI di un avvio precedente: scartato"
+        log "mark of the AI mode from an earlier start: thrown away"
     fi
 }
 
@@ -170,7 +170,7 @@ chiudi_sessioni_grafiche() {
                 $(systemctl --user show -P ConsistsOf graphical-session.target |
                   sed "s/\"//g; s/\\\\\\\\/\\\\/g")' \
             >/dev/null 2>&1 ||
-            log "sessione grafica di $nome: chiusura ordinata non riuscita, proseguo"
+            log "desktop session of $nome: it did not close cleanly, going on"
     done
 }
 
@@ -180,7 +180,7 @@ stato)
     ;;
 
 on)
-    [ "$(id -u)" = 0 ] || { echo "serve root" >&2; exit 1; }
+    [ "$(id -u)" = 0 ] || { echo "this needs root" >&2; exit 1; }
     scarta_segno_vecchio
     if [ -f "$SEGNA" ]; then stato_json; exit 0; fi
 
@@ -189,7 +189,7 @@ on)
     # parte. Senza argomento vale quello che e' scritto.
     if [ -n "${2:-}" ] && [ -x /usr/local/bin/skillfish-llama ]; then
         /usr/local/bin/skillfish-llama imposta "livello=$2" >/dev/null || {
-            echo "livello sconosciuto: $2" >&2; exit 2; }
+            echo "unknown level: $2" >&2; exit 2; }
     fi
     LIVELLO=$(livello_scelto)
 
@@ -218,7 +218,7 @@ on)
             stato_json
             exit 0
         fi
-        log "systemd-run non riuscito: proseguo dentro la sessione"
+        log "systemd-run failed: going on inside the session"
     fi
 
     uno_alla_volta
@@ -271,9 +271,9 @@ on)
         # after one that did not fit gets a refusal that nobody reads.
         systemctl reset-failed skillfish-llama.service 2>/dev/null
         if systemctl start skillfish-llama.service 2>/dev/null; then
-            log "modalita' AI livello $LIVELLO: Studio spento, motore nudo acceso"
+            log "AI mode level $LIVELLO: Studio off, engine alone on"
         else
-            log "modalita' AI livello $LIVELLO: il motore nudo NON parte (journalctl -u skillfish-llama)"
+            log "AI mode level $LIVELLO: the engine alone does NOT start (journalctl -u skillfish-llama)"
         fi
     fi
 
@@ -294,12 +294,12 @@ on)
         echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
     fi
 
-    log "modalita' AI accesa: $(tr '\n' ' ' < "$SEGNA")"
+    log "AI mode on: $(tr '\n' ' ' < "$SEGNA")"
     stato_json
     ;;
 
 off)
-    [ "$(id -u)" = 0 ] || { echo "serve root" >&2; exit 1; }
+    [ "$(id -u)" = 0 ] || { echo "this needs root" >&2; exit 1; }
     uno_alla_volta
     # A marker from an earlier boot lists services that are already back on.
     scarta_segno_vecchio
@@ -329,12 +329,12 @@ off)
     done < "$SEGNA"
 
     rm -f "$SEGNA" "$SEGNA_BOOT"
-    log "modalita' AI spenta, desktop rimesso"
+    log "AI mode off, desktop back"
     stato_json
     ;;
 
 *)
-    echo "uso: $0 [on [studio|motore|motore-api]|off|stato]" >&2
+    echo "usage: $0 [on [studio|motore|motore-api]|off|stato]" >&2
     exit 2
     ;;
 esac

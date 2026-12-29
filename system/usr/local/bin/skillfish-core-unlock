@@ -40,8 +40,8 @@ try:
     with open("/proc/cmdline") as f:
         cmdline = f.read().split()
     if "boot=live" in cmdline:
-        sys.stderr.write("skillfish-core-unlock: sessione live, non tocco i core "
-                         "(il riavvio ucciderebbe l'installazione)\n")
+        sys.stderr.write("skillfish-core-unlock: live session, cores left alone "
+                         "(the restart would kill the installation)\n")
         sys.exit(0)
 except OSError:
     pass
@@ -59,8 +59,8 @@ SEGNAPOSTO = "/etc/skillfish/core-unlock.abilitato"
 #    il naso. Prima non era escluso, quindi la migrazione non scattava mai.
 if ("--adesso" not in sys.argv and "--maschera" not in sys.argv
         and not os.path.exists(SEGNAPOSTO)):
-    sys.stderr.write("skillfish-core-unlock: sblocco non attivato "
-                     "(manca %s) - si accende da SkillFishOS Tuner\n" % SEGNAPOSTO)
+    sys.stderr.write("skillfish-core-unlock: unlock not turned on "
+                     "(no %s) - it is turned on in SkillFishOS Tuner\n" % SEGNAPOSTO)
     sys.exit(0)
 
 fd = os.open(CFG, os.O_RDWR)

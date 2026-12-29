@@ -804,6 +804,8 @@ put $P 0755 system/usr/local/bin/skillfish-wipe-stale-luks usr/local/bin/skillfi
 # app. Serve le lingue NUOVE (ru, es, pt...); italiano, polacco e ucraino
 # restano dentro le app, dove hanno le sfumature per contesto.
 put $P 0644 system/usr/share/skillfish/i18n.py                       usr/share/skillfish/i18n.py
+# the same dictionary for the shell scripts: every one of them works without it, in English
+put $P 0644 system/usr/local/lib/skillfish/lang.sh                   usr/local/lib/skillfish/lang.sh
 # I dati del HUD, condivisi fra la finestra e il Remote Manager: sta qui per
 # lo stesso motivo di i18n.py, ed e' per questo che i due pacchetti che lo
 # usano dipendono da skillfish-base.
@@ -2195,6 +2197,8 @@ check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-gpu-calib
 # spegne lo schermo appena resta ferma. Il controllo pretende il valore lungo.
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-live-no-lock 'idleTime=86400'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n.py 'def traduttore'
+check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n.py '__main__'
+check skillfish-base_${VER}_all.deb          ./usr/local/lib/skillfish/lang.sh 'SF_LANG'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/aiuto.py 'class Aiuto'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/palette.py 'def restyle'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/ui/check-dark.svg '<svg'

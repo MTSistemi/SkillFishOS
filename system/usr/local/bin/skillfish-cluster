@@ -325,16 +325,16 @@ def compila_nodo(log=None):
     di = _come_proprietario(src)
     pronto = os.path.join(src, "build-rpc", "bin", "ggml-rpc-server")
     if os.access(pronto, os.X_OK):
-        nota("nodo gia' compilato qui")
+        nota("the node is already built here")
         return _metti_nodo(os.path.dirname(pronto), di)
-    nota("compilo il nodo su questa macchina")
+    nota("building the node on this machine")
 
     mancanti = [x for x in ("cmake", "glslc") if not _ha(x)]
     if not os.path.exists("/usr/share/cmake/SPIRV-Headers") and \
        not os.path.exists("/usr/lib/cmake/SPIRV-Headers"):
         mancanti.append("spirv-headers")
     if mancanti:
-        nota("installo: " + " ".join(mancanti))
+        nota("installing: " + " ".join(mancanti))
         pacchetti = ["cmake" if m == "cmake" else m for m in mancanti]
         r = subprocess.run(["apt-get", "install", "-y"] + pacchetti,
                            capture_output=True, text=True, timeout=900,

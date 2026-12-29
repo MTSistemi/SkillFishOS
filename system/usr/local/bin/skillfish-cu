@@ -25,6 +25,8 @@
 #
 # See issue #77. Reported by tom lima.
 set -u
+L() { printf '%s' "$2"; }
+[ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
 UMR=/usr/local/bin/umr
 
 # SENZA umr QUESTO STRUMENTO NON PUO' FARE NIENTE, E DEVE DIRLO.
@@ -43,9 +45,9 @@ UMR=/usr/local/bin/umr
 # con eggs, che clonano quella macchina. Chi invece installa i nostri .deb da
 # apt su un altro sistema, o costruisce la ISO con live-build, non ce l'ha.
 if [ ! -x "$UMR" ]; then
-    echo "skillfish-cu: manca $UMR, senza il quale non si possono instradare le CU." >&2
-    echo "              umr non e' nei repository Debian: va installato a parte." >&2
-    echo "              Le CU restano quelle imposte dal driver (24 su 40)." >&2
+    echo "skillfish-cu: $(L "manca $UMR, senza il quale non si possono instradare le CU." "$UMR is missing: without it the CUs cannot be routed.")" >&2
+    echo "              $(L "umr non e' nei repository Debian: va installato a parte." "umr is not in the Debian repositories: it is installed apart.")" >&2
+    echo "              $(L "Le CU restano quelle imposte dal driver (24 su 40)." "The CUs stay the ones the driver set (24 of 40).")" >&2
     exit 3
 fi
 INST=0
@@ -152,7 +154,7 @@ cmd_boot_save(){ # m00 m01 m10 m11
   printf '# scritto da skillfish-cu: la mappatura da rimettere all%s avvio\nrows=%d %d %d %d\n' \
     "'" $(( $1 & 0x1f )) $(( $2 & 0x1f )) $(( $3 & 0x1f )) $(( $4 & 0x1f )) > "$BOOTCONF"
   chmod 644 "$BOOTCONF" 2>/dev/null
-  echo "tenuta per il prossimo avvio: $1 $2 $3 $4"
+  echo "$(L "tenuta per il prossimo avvio" "kept for the next start"): $1 $2 $3 $4"
 }
 
 cmd_boot(){ # what the unit runs
@@ -176,11 +178,11 @@ riporta(){ # riporta <cu_attese>
     local ottenute; ottenute=$(read_total)
     echo "$ottenute/40"
     if [ "$ottenute" -lt 1 ]; then
-        echo "skillfish-cu: nessuna CU leggibile: umr non sta parlando con la GPU." >&2
+        echo "skillfish-cu: $(L "nessuna CU leggibile: umr non sta parlando con la GPU." "no CU can be read: umr is not talking to the GPU.")" >&2
         exit 4
     fi
     if [ -n "${1:-}" ] && [ "$ottenute" -lt "$1" ]; then
-        echo "skillfish-cu: chieste $1 CU, ottenute $ottenute." >&2
+        echo "skillfish-cu: $(L "chieste $1 CU, ottenute $ottenute." "$1 CUs asked for, $ottenute obtained.")" >&2
         exit 5
     fi
     return 0
@@ -192,7 +194,7 @@ case "${1:-}" in
   stock|disable-extra) need_root; apply_uniform $STOCK && riporta 24 ;;
   boot)             need_root; cmd_boot ;;
   boot-save)        need_root; cmd_boot_save "${2:?}" "${3:?}" "${4:?}" "${5:?}" ;;
-  boot-clear)       need_root; rm -f "$BOOTCONF"; echo "all'avvio tornano tutte accese" ;;
+  boot-clear)       need_root; rm -f "$BOOTCONF"; echo "$(L "all'avvio tornano tutte accese" "at the next start they are all on again")" ;;
   boot-get)         cmd_boot_get ;;
   set)              need_root; apply_uniform "${2:?mask}" && riporta ;;   # 0x01..0x1f, all rows
   set-rows)         need_root; apply_rows "${2:?}" "${3:?}" "${4:?}" "${5:?}" && riporta ;;

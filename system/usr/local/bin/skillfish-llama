@@ -541,7 +541,7 @@ def main():
         os.execvp(cmd[0], cmd)
         return 0  # ⚠️ non ci si arriva: execvp sostituisce il processo.
 
-    print("uso: %s [avvia|riga|modelli|conf|pulisci|imposta chiave=valore]" % sys.argv[0],
+    print("usage: %s [avvia|riga|modelli|conf|pulisci|imposta chiave=valore]" % sys.argv[0],
           file=sys.stderr)
     return 2
 
