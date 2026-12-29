@@ -218,6 +218,7 @@ def _togli_originale():
         try:
             os.unlink(p)
         except OSError:
+            # nothing saved in this format: already forgotten
             pass
 
 
@@ -867,6 +868,7 @@ def notifica_watchdog():
         _WD.sendto(b"WATCHDOG=1", ind if not ind.startswith("@")
                    else "\0" + ind[1:])
     except OSError:
+        # systemd counts the missing beats by itself: the fan loop must go on
         pass
 
 
@@ -879,6 +881,7 @@ def pronto():
         s.sendto(b"READY=1", ind if not ind.startswith("@") else "\0" + ind[1:])
         s.close()
     except OSError:
+        # the unit times out and says so; the fan is already being driven
         pass
 
 

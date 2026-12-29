@@ -121,8 +121,8 @@ def folder(glyph):
 
 # Extra system icons on the same tile.
 SYSTEM = {
-    "user-trash": ("ice", TRASH.format(d="{d}", s="{s}", f="{f}", lid="M38 46H90")),
-    "user-trash-full": ("coral", TRASH.format(d="{d}", s="{s}", f="{f}", lid="M38 46H90M52 34L58 30H70L76 34")),
+    "user-trash": ("ice", TRASH.replace("{lid}", "M38 46H90")),
+    "user-trash-full": ("coral", TRASH.replace("{lid}", "M38 46H90M52 34L58 30H70L76 34")),
     "computer": ("ice", '<rect x="32" y="36" width="64" height="42" rx="8" {s}/><path d="M50 94H78M64 80V92" {s}/>'),
     "drive-harddisk": ("ice", '<rect x="32" y="42" width="64" height="44" rx="10" {s}/><path d="M46 70H64" {s}/><circle cx="82" cy="70" r="4.500" {f}/>'),
     "drive-removable-media": ("sky", '<rect x="42" y="30" width="44" height="68" rx="10" {s}/><path d="M56 46H72" {s}/><circle cx="64" cy="80" r="4.500" {f}/>'),

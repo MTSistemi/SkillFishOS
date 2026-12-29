@@ -1285,7 +1285,8 @@ def unsloth_password_reset(scelta=""):
         if chiave:
             unsloth_key_set(chiave)
         _log("unsloth: password ruotata, ma il cambio a quella scelta non è riuscito")
-        return {**_no(*err, campo="errore"), "ok": True, "password": nuova, "scelta": False,
+        it, en, valori = err
+        return {**_no(it, en, *valori, campo="errore"), "ok": True, "password": nuova, "scelta": False,
                 "chiave": chiave}
     # ⚠️ IL RESET HA REVOCATO ANCHE LE CHIAVI API: lo dice l'uscita del comando.
     # Senza rifarla, dopo questo smettono di funzionare insieme il Control
@@ -1383,12 +1384,12 @@ def _studio_cambia_password(vecchia, nuova):
             if tok:
                 break
             ultimo = ("la password appena generata non è stata accettata",
-                      "the password just generated was not accepted")
+                      "the password just generated was not accepted", ())
         except Exception as e:
-            ultimo = ("Studio non risponde: %s", "Studio does not answer: %s", str(e))
+            ultimo = ("Studio non risponde: %s", "Studio does not answer: %s", (str(e),))
         time.sleep(5)
     if not tok:
-        return ultimo or ("non sono riuscito a entrare in Studio", "could not sign in to Studio")
+        return ultimo or ("non sono riuscito a entrare in Studio", "could not sign in to Studio", ())
     try:
         chiama("/api/auth/change-password",
                {"current_password": vecchia, "new_password": nuova}, tok)
@@ -1400,9 +1401,9 @@ def _studio_cambia_password(vecchia, nuova):
             # il corpo della risposta e' un di piu': se non si legge resta il
             # codice HTTP, che e' gia' la meta' del messaggio d'errore.
             pass
-        return ("Studio ha rifiutato la password scelta: %s %s", "Studio refused the chosen password: %s %s", e.code, corpo)
+        return ("Studio ha rifiutato la password scelta: %s %s", "Studio refused the chosen password: %s %s", (e.code, corpo))
     except Exception as e:
-        return ("%s", "%s", str(e))
+        return ("%s", "%s", (str(e),))
     return None
 
 

@@ -86,7 +86,7 @@ def write_atomic(path, data, mode=0o600):
         data = data.encode("utf-8")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = "%s.%d.%d.new" % (path, os.getpid(), threading.get_ident())
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, mode)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
     try:
         os.fchmod(fd, mode)
         with os.fdopen(fd, "wb") as f:
@@ -146,8 +146,8 @@ def get_secret():
     try:
         write_atomic(SECRET_F, s)
     except OSError as e:
-        sys.stderr.write("dashboard: %s not written (%s): the sessions end at the next restart\n"
-                         % (SECRET_F, e))
+        sys.stderr.write("dashboard: the session key was not written (%s): the sessions end at the next restart\n"
+                         % e)
     return s
 
 
@@ -3701,7 +3701,7 @@ def answered(route):
     def wrapped(self):
         self._sent = False
         try:
-            return route(self)
+            route(self)
         except (BrokenPipeError, ConnectionError, ssl.SSLError, TimeoutError):
             self.close_connection = True        # the browser went away
         except RequestError as e:
@@ -3786,8 +3786,11 @@ class Handler(BaseHTTPRequestHandler):
         return m.group(1).lower() if m else "en"
 
     def _token(self):
-        m = re.search(r"(?:^|;\s*)sfdash=([^;]+)", self.headers.get("Cookie", ""))
-        return m.group(1) if m else ""
+        for c in (self.headers.get("Cookie") or "").split(";"):
+            name, _, value = c.strip().partition("=")
+            if name == "sfdash":
+                return value
+        return ""
 
     def _user(self):
         t = self._token()
@@ -4548,7 +4551,7 @@ class Handler(BaseHTTPRequestHandler):
         # canonicalise and ensure the resolved path stays inside WEB (no traversal)
         root = os.path.realpath(WEB)
         full = os.path.realpath(os.path.join(root, rel))
-        if full != root and not full.startswith(root + os.sep):
+        if not full.startswith(root + os.sep):
             return self._json(403, {"error": "no"})
         if not os.path.isfile(full):
             return self._json(404, {"error": "not found"})

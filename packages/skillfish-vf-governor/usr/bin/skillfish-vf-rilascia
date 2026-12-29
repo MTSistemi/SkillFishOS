@@ -55,18 +55,23 @@ def smu(msg, param=0):
 
 
 def prendi_lucchetto(attesa=2.0):
-    """Hold the shared lock until exit. Waited for, not required."""
+    """Hold the shared lock until exit. Waited for, not required.
+
+    Returns the open file, which IS the lock: the caller keeps it, and the kernel
+    drops it when the process ends. None if the lock could not be had."""
     try:
         fd = os.open(LUCCHETTO, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
     except OSError:
-        return
+        return None
     fine = time.monotonic() + attesa
     while time.monotonic() < fine:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return
+            return fd
         except OSError:
             time.sleep(0.005)
+    os.close(fd)
+    return None
 
 
 def main():
@@ -87,7 +92,9 @@ def main():
               "(systemctl stop skillfish-vf-governor)")
         sys.exit(1)
 
-    prendi_lucchetto()
+    lucchetto = prendi_lucchetto()
+    if lucchetto is None:
+        print("lucchetto SMU occupato: si va avanti lo stesso", file=sys.stderr)
     # ⚠️ tensione prima, frequenza dopo: e' lo specchio dell'ordine di salita
     for nome, msg in (("tensione", MSG_UNFORCE_VID), ("frequenza", MSG_UNFORCE_FREQ)):
         errore = smu(msg)
