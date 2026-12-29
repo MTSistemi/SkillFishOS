@@ -54,12 +54,12 @@ BC-250 здатна **жорстко зависнути** (повне блоку
 Кожна операція з пакунками робить знімок до і після. Знімки з меню **GRUB → «SkillFishOS snapshots»** завантажуються **лише для читання**: щоб подивитися й забрати файли, а не працювати далі. Щоб справді повернутися, у терміналі або текстовій консолі (Ctrl+Alt+F3):
 
 ```
-sudo skillfish-rollback --elenco
+sudo skillfish-rollback --list
 sudo skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` — знімок «pre» просто перед невдалим оновленням; `sudo skillfish-rollback --annulla` скасовує повернення. Домашня тека не зачіпається. Див. [Диски та знімки](/uk/docs/storage-snapshot).
+`<number>` — знімок «pre» просто перед невдалим оновленням; `sudo skillfish-rollback --undo` скасовує повернення. Домашня тека не зачіпається. Див. [Диски та знімки](/uk/docs/storage-snapshot).
 
 ## Оновлення видалило робочий стіл
 

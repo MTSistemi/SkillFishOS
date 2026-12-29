@@ -22,11 +22,11 @@ LOG=/var/log/skillfish-scx.log
 MAX=2
 
 case "${1:-esegui}" in
-  azzera) echo 0 > "$CONTA"; echo "$(L "contatore azzerato" "counter back to zero")"; exit 0 ;;
-  accendi) mkdir -p "$(dirname "$BANDIERINA")"; touch "$BANDIERINA"
+  azzera|reset) echo 0 > "$CONTA"; echo "$(L "contatore azzerato" "counter back to zero")"; exit 0 ;;
+  accendi|on) mkdir -p "$(dirname "$BANDIERINA")"; touch "$BANDIERINA"
            echo "$(L "bandierina alzata (l'unita' .path fa il resto)" "flag raised (the .path unit does the rest)")"; exit 0 ;;
-  spegni)  rm -f "$BANDIERINA"; echo "$(L "bandierina tolta" "flag taken away")"; exit 0 ;;
-  stato)
+  spegni|off)  rm -f "$BANDIERINA"; echo "$(L "bandierina tolta" "flag taken away")"; exit 0 ;;
+  stato|status)
     echo "scheduler: $(cat /sys/kernel/sched_ext/state 2>/dev/null || echo -)"
     echo "$(L "in uso:   " "in use:   ") $(cat /sys/kernel/sched_ext/root/ops 2>/dev/null || L nessuno none)"
     echo "$(L bandierina: flag:) $([ -e "$BANDIERINA" ] && L presente present || L assente missing)"

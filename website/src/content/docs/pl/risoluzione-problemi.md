@@ -54,12 +54,12 @@ Jeśli zawieszenia się powtarzają, **obniż sufit krzywej** (np. z Performance
 Każda operacja na pakietach robi migawkę przed i po. Migawki z menu **GRUB → „SkillFishOS snapshots”** startują **tylko do odczytu**: służą do obejrzenia i skopiowania plików, nie do dalszej pracy. Żeby naprawdę wrócić, w terminalu albo konsoli tekstowej (Ctrl+Alt+F3):
 
 ```
-sudo skillfish-rollback --elenco
+sudo skillfish-rollback --list
 sudo skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` to migawka „pre” sprzed złej aktualizacji; `sudo skillfish-rollback --annulla` cofa powrót. Folder domowy nie jest ruszany. Zobacz [Dyski i migawki](/pl/docs/storage-snapshot).
+`<number>` to migawka „pre” sprzed złej aktualizacji; `sudo skillfish-rollback --undo` cofa powrót. Folder domowy nie jest ruszany. Zobacz [Dyski i migawki](/pl/docs/storage-snapshot).
 
 ## Aktualizacja usunęła pulpit
 
