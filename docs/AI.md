@@ -72,6 +72,8 @@ A 2B at Q4 already read at 1,700 tok/s and stays there: for it the gain is only 
 
 The engine is also told to keep at most 1 GB of past conversations in RAM (its own default is 8 GB, and here RAM and video memory are the same chip). In Studio the values come from `/usr/local/bin/skillfish-unsloth`: to change one, write it in `/etc/default/skillfish-unsloth`, for example `LLAMA_ARG_CACHE_TYPE_K=f16` and `LLAMA_ARG_CACHE_TYPE_V=f16`, and restart the service. The type chosen in Studio for a single model wins over both.
 
+The 8-bit memory works on blocks of 32 numbers, so a few models cannot use it (Phi-2, for one). The engine alone sees it by itself and goes back to 16 bits. To choose by hand: `sudo skillfish-llama imposta kv=f16` (`kv=` goes back to automatic). In the same way `contesto=40960` sets a context that is not in the list of the Control Center.
+
 Without an API key the engine answers only from the board itself. Create the key once in the AI section and it is open to the local network.
 
 ### Superseded: the Ollama + OpenWebUI stack

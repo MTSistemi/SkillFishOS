@@ -1300,7 +1300,6 @@
  "/usr/local/bin/umr is missing: without it the CUs cannot be routed": "нет /usr/local/bin/umr: без него нельзя перенаправить CU",
  "A calibration is already running.": "Калибровка уже идёт.",
  "A test is already running.": "Проверка уже идёт.",
- "A trial had been left half way: cancelled. Press Apply again.": "Осталась незавершённая проба: она отменена. Нажмите «Применить» ещё раз.",
  "APT sources": "Источники APT",
  "Administrator rights are needed.": "Нужны права администратора.",
  "Another operation is already running.": "Уже выполняется другая операция.",

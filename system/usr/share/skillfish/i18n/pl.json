@@ -1298,7 +1298,6 @@
  "/usr/local/bin/umr is missing: without it the CUs cannot be routed": "brakuje /usr/local/bin/umr: bez niego nie da się przydzielić CU",
  "A calibration is already running.": "Kalibracja już trwa.",
  "A test is already running.": "Test już trwa.",
- "A trial had been left half way: cancelled. Press Apply again.": "Została niedokończona próba: anulowano ją. Naciśnij ponownie Zastosuj.",
  "APT sources": "Źródła APT",
  "Administrator rights are needed.": "Potrzebne są uprawnienia administratora.",
  "Another operation is already running.": "Trwa już inna operacja.",

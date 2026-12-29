@@ -30,6 +30,7 @@ import os
 import pwd
 import re
 import socket
+import struct
 import subprocess
 import sys
 
@@ -44,7 +45,9 @@ NOTHING_TO_RUN = 78
 # The context sizes that can be chosen. 0 = as much as fits: the engine takes the
 # largest context the model was made for and shortens it until MEMORY_LEFT MiB of
 # the memory stay free for the rest of the system.
+# Any other size in between can be written in ai-mode.json by hand.
 CONTEXTS = (0, 8192, 16384, 32768, 65536, 131072)
+CONTEXT_RANGE = (1024, 1 << 20)
 MEMORY_LEFT = 3072
 # llama-server also keeps the conversations it has left in RAM, up to 8 GB unless
 # told otherwise. Here RAM and video memory are the same chip: on a full board
@@ -57,7 +60,14 @@ PREDEFINITI = {
     "contesto": 8192,
     "parallelo": 1,
     "code": False,           # guess ahead with the model's own MTP head
+    "kv": "",                # memory of the conversation: q8_0, f16, "" = by model
 }
+KV_TYPES = ("", "q8_0", "f16")
+
+
+def valid_context(v):
+    return (isinstance(v, int) and not isinstance(v, bool)
+            and (v == 0 or CONTEXT_RANGE[0] <= v <= CONTEXT_RANGE[1]))
 
 
 def utente():
@@ -140,6 +150,71 @@ def has_mtp(path):
             return b".nextn_predict_layers" in f.read(HEADER)
     except OSError:
         return False
+
+
+# The fixed-size types of a GGUF setting: struct code by type number.
+GGUF_NUMBERS = {0: "B", 1: "b", 2: "H", 3: "h", 4: "I", 5: "i", 6: "f", 7: "?", 10: "Q", 11: "q", 12: "d"}
+
+
+def model_settings(path):
+    """The single-value settings at the start of a .gguf; lists are stepped over.
+    {} when the file is not one."""
+    out = {}
+    try:
+        with open(path, "rb") as f:
+            data = f.read(HEADER)
+        magic, _, _, count = struct.unpack_from("<4sIQQ", data)
+        if magic != b"GGUF":
+            return {}
+        at = struct.calcsize("<4sIQQ")
+
+        def text(at):
+            n, = struct.unpack_from("<Q", data, at)
+            return data[at + 8:at + 8 + n].decode("utf-8", "replace"), at + 8 + n
+
+        for _ in range(count):
+            key, at = text(at)
+            kind, = struct.unpack_from("<I", data, at)
+            at += 4
+            if kind == 8:
+                out[key], at = text(at)
+            elif kind in GGUF_NUMBERS:
+                code = "<" + GGUF_NUMBERS[kind]
+                out[key], = struct.unpack_from(code, data, at)
+                at += struct.calcsize(code)
+            elif kind == 9:
+                kind, n = struct.unpack_from("<IQ", data, at)
+                at += 12
+                if kind in GGUF_NUMBERS:
+                    at += n * struct.calcsize("<" + GGUF_NUMBERS[kind])
+                elif kind == 8:
+                    for _ in range(n):
+                        at += 8 + struct.unpack_from("<Q", data, at)[0]
+                else:
+                    break
+            else:
+                break
+    except (OSError, struct.error):
+        # not readable, or cut where our 256 KB end: what was read so far is good
+        return out
+    return out
+
+
+def kv_type(c, path):
+    """How the memory of the conversation is kept: at 8 bits, unless the model
+    cannot. The 8-bit format works on blocks of 32 numbers, and with an attention
+    head that is not a multiple of 32 (Phi-2: 80) the engine refuses to start."""
+    if c.get("kv") in ("q8_0", "f16"):
+        return c["kv"]
+    s = model_settings(path)
+    arch = s.get("general.architecture", "")
+    heads = s.get(arch + ".attention.head_count") or 0
+    whole = s.get(arch + ".embedding_length") or 0
+    size = whole // heads if heads else 0
+    for part in ("key_length", "value_length"):
+        if (s.get("%s.attention.%s" % (arch, part)) or size) % 32:
+            return "f16"
+    return "q8_0"
 
 
 def engine_knows(u, binary, option):
@@ -262,6 +337,7 @@ def riga_comando():
     # machine: the Remote Manager's chat goes through it anyway. With the key
     # it is open to the network, as Studio is.
     host = "0.0.0.0" if has_key() else "127.0.0.1"
+    kv = kv_type(c, m)
     cmd = [b, "--host", host, "--port", str(PORTA), "-m", m,
            # ⚠️ Tutti gli strati sulla GPU: su BC-250 VRAM e RAM sono lo stesso
            # chip, quindi lasciarne qualcuno alla CPU non risparmia niente e
@@ -272,14 +348,15 @@ def riga_comando():
            # The memory of the conversation at 8 bits instead of 16. Half the
            # space, and on the BC-250 the way the GPU likes it: Qwen3-4B Q8 reads
            # a prompt at 760 tokens a second instead of 210 (29/12/2026).
-           "-ctk", "q8_0", "-ctv", "q8_0",
+           # A model that cannot gets 16: see kv_type().
+           "-ctk", kv, "-ctv", kv,
            "--cache-ram", str(PROMPTS_KEPT),
            "--alias", os.path.basename(m)[:-5]]
     context = c.get("contesto", 8192)
     if context == 0:
         cmd += ["--fit", "on", "--fit-target", str(MEMORY_LEFT)]
     else:
-        cmd += ["-c", str(context if context in CONTEXTS else 8192)]
+        cmd += ["-c", str(context if valid_context(context) else 8192)]
     # The next word is chosen on the GPU instead of being sent back to the CPU:
     # from 170 to 190 tokens a second on the BC-250 with Qwen3.8-2B.
     if engine_knows(u, b, "--backend-sampling"):
@@ -345,11 +422,14 @@ def main():
                     v = int(v)
                 except ValueError:
                     v = -1
-                if k == "contesto" and v not in CONTEXTS or k == "parallelo" and not 1 <= v <= 16:
+                if k == "contesto" and not valid_context(v) or k == "parallelo" and not 1 <= v <= 16:
                     print(json.dumps({"ok": False, "errore": "Invalid values."}))
                     return 2
             if k == "livello" and v not in ("studio", "motore", "motore-api"):
                 print(json.dumps({"ok": False, "errore": "unknown level"}))
+                return 2
+            if k == "kv" and v not in KV_TYPES:
+                print(json.dumps({"ok": False, "errore": "Invalid values."}))
                 return 2
             if k == "code":
                 v = v in ("1", "true", "True")

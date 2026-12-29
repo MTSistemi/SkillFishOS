@@ -6,6 +6,7 @@ import json
 import os
 import pathlib
 import pwd
+import re
 import sys
 import threading
 import time
@@ -314,11 +315,21 @@ def test_the_heat_rule_reads_the_chips_itself(dash, tmp_path):
     assert dash.hottest(str(tmp_path / "none")) == 0
 
 
+def test_the_pages_say_why_something_was_refused():
+    for page in WEB.glob("*.html"):
+        assert not re.search(r"\btoast\w*\.err", page.read_text(encoding="utf-8")), page.name
+
+
 def test_the_lines_written_by_hand_survive_the_network_setting(dash, tmp_path, monkeypatch):
     conf = tmp_path / "unsloth"
     conf.write_text("UNSLOTH_BIND=0.0.0.0\nUNSLOTH_PORT=9000\n")
     monkeypatch.setattr(dash, "UNSLOTH_DEFAULT_F", str(conf))
-    monkeypatch.setattr(dash, "_port_open", lambda port: False)
+    monkeypatch.setattr(dash, "unit_active", lambda unit: False)
+    real = dash.subprocess.Popen
+    monkeypatch.setattr(dash.subprocess, "Popen", lambda cmd, *a, **k: (
+        pytest.fail("nothing to restart") if "restart" in cmd else real(cmd, *a, **k)))
+    # the engine alone answers on Studio's port: that is not Studio running
+    monkeypatch.setattr(dash, "_port_open", lambda port: True)
     dash.ai_conf_set({"lan": False, "parallel": 2})
     lines = [x for x in conf.read_text().splitlines() if not x.startswith("#")]
     assert lines == ["UNSLOTH_BIND=127.0.0.1", "UNSLOTH_PARALLEL=2", "UNSLOTH_PORT=9000"]

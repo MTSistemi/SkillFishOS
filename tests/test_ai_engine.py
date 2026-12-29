@@ -2,6 +2,7 @@
 import importlib.machinery
 import importlib.util
 import os
+import struct
 import subprocess
 import sys
 
@@ -110,11 +111,61 @@ def test_an_older_engine_is_not_given_options_it_does_not_know(llama, monkeypatc
     assert "--backend-sampling" not in llama.riga_comando()[1]
 
 
-@pytest.mark.parametrize("pair", ["contesto=5000", "contesto=x", "parallelo=0", "livello=wrong", "boh=1"])
+@pytest.mark.parametrize("pair", ["contesto=100", "contesto=-1", "contesto=x", "kv=q3", "parallelo=0", "livello=wrong", "boh=1"])
 def test_wrong_settings_are_refused_and_nothing_is_written(llama, monkeypatch, capsys, pair):
     monkeypatch.setattr(sys, "argv", ["skillfish-llama", "imposta", pair])
     assert llama.main() == 2
     assert not (llama.tmp / "ai-mode.json").exists()
+
+
+def gguf(**settings):
+    """The start of a model file. The first setting is a list, as in the real ones."""
+    def text(s):
+        return struct.pack("<Q", len(s)) + s.encode()
+    out = struct.pack("<4sIQQ", b"GGUF", 3, 0, len(settings) + 3)
+    out += text("general.tags") + struct.pack("<IIQ", 9, 8, 2) + text("chat") + text("small")
+    out += text("general.sizes") + struct.pack("<IIQ", 9, 4, 3) + struct.pack("<3I", 1, 2, 3)
+    out += text("general.architecture") + struct.pack("<I", 8) + text("arch")
+    for key, value in settings.items():
+        out += text("arch." + key.replace("__", ".")) + struct.pack("<II", 4, value)
+    return out
+
+
+@pytest.mark.parametrize("settings, kv", [
+    ({"embedding_length": 2560, "attention__head_count": 32}, "f16"),         # Phi-2: heads of 80
+    ({"embedding_length": 2560, "attention__head_count": 40}, "q8_0"),
+    ({"embedding_length": 2560, "attention__head_count": 32, "attention__key_length": 128,
+      "attention__value_length": 128}, "q8_0"),                               # Qwen3-4B
+    ({}, "q8_0"),
+])
+def test_a_model_that_cannot_keep_8_bits_gets_16(llama, settings, kv):
+    (llama.tmp / "Small-Q4.gguf").write_bytes(gguf(**settings))
+    _, cmd = llama.riga_comando()
+    assert cmd[cmd.index("-ctk") + 1] == cmd[cmd.index("-ctv") + 1] == kv
+
+
+def test_the_type_written_by_hand_wins(llama):
+    llama.salva(dict(llama.conf(), kv="f16"))
+    assert llama.riga_comando()[1].count("f16") == 2
+
+
+def test_a_broken_model_file_is_read_without_errors(llama):
+    model = llama.tmp / "Small-Q4.gguf"
+    whole = gguf(embedding_length=2560, attention__head_count=32)
+    for cut in range(0, len(whole), 7):
+        model.write_bytes(whole[:cut])
+        llama.model_settings(str(model))
+
+
+def test_a_context_written_by_hand_is_used(llama):
+    llama.salva(dict(llama.conf(), contesto=40960))
+    _, cmd = llama.riga_comando()
+    assert cmd[cmd.index("-c") + 1] == "40960"
+
+
+def test_ai_mode_starts_the_engine_after_too_many_failures():
+    script = text("system/usr/local/bin/skillfish-ai-mode")
+    assert script.index("reset-failed skillfish-llama") < script.index("start skillfish-llama")
 
 
 def test_the_memory_of_the_conversation_is_kept_at_8_bits_by_both_engines(llama):

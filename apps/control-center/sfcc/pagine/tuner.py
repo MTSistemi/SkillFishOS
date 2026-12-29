@@ -583,12 +583,8 @@ class Pagina(PaginaBase):
         self._occupato = False
         self.b_applica.setEnabled(True)
         if not r.get("ok"):
+            # a trial that is running belongs to another window: it is left alone
             self.et_salva.setText(r.get("err", L("non applicata", "not applied")))
-            if r.get("codice") == "prova":
-                # a trial nobody is following any more, left by a window that died
-                self.demone.cmd(insisti=False, cmd="gov-annulla")
-                self.et_salva.setText(L("C'era una prova rimasta a metà: annullata. Premi di nuovo Applica.",
-                                        "A trial had been left half way: cancelled. Press Apply again."))
             return
         d = ProvaCurva(SECONDI_PROVA, self)
         d.exec()

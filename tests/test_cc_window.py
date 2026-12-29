@@ -211,11 +211,12 @@ def test_the_curve_is_read_again_when_somebody_else_changed_it(window, monkeypat
     assert t.tetto.value() == 1900
 
 
-def test_a_leftover_trial_is_cancelled(window):
+def test_the_trial_of_another_window_is_left_alone(window):
     w = window("tuner", answers={"gov-prova": {"ok": False, "codice": "prova", "err": "a trial is already running"}})
     t = w.pagine["tuner"]
     t._applica()
-    spin(lambda: "gov-annulla" in w.demone.names())
+    spin(lambda: "already running" in t.et_salva.text())
+    assert "gov-annulla" not in w.demone.names()
 
 
 # ----------------------------------------------------------------------- fan --

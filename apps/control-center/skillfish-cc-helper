@@ -275,11 +275,38 @@ def gov_get():
             "limiti": {"mv": [MV_MIN, MV_MAX], "mhz": [MHZ_MIN, MHZ_MAX]}}
 
 
+# A trial lasts 25 seconds in the window. One this old was left by a window that died.
+PROVA_ABBANDONATA = 120
+
+
+def _prova_in_corso():
+    """Whether somebody is trying a curve right now. A trial nobody follows any more
+    is dropped here: the good curve is already the one on disk."""
+    try:
+        da = float(json.loads(_rd(GOV_PROVA))["da"])
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError, KeyError, TypeError):
+        # being written, or written by an older version without the time
+        da = None
+    try:
+        if da is None:
+            da = os.path.getmtime(GOV_PROVA)
+        if 0 <= time.time() - da < PROVA_ABBANDONATA:
+            return True
+        os.unlink(GOV_PROVA)
+    except FileNotFoundError:
+        # it ended while we were looking
+        return False
+    _log("prova curva GPU abbandonata: scartata")
+    return False
+
+
 def gov_set(c):
     pulita, err = gov_valida(c)
     if err:
         return _no(*err)
-    if os.path.exists(GOV_PROVA):
+    if _prova_in_corso():
         return _no("c'è una prova in corso: confermala o annullala prima", "a trial is running: keep it or cancel it first", codice="prova")
     _log("curva GPU riscritta: tetto %d, %d punti, ultimo %s" % (
         pulita["freq_max"], len(pulita["curva"]), pulita["curva"][-1]))
@@ -292,7 +319,7 @@ def gov_prova(c):
     pulita, err = gov_valida(c)
     if err:
         return _no(*err)
-    if os.path.exists(GOV_PROVA):
+    if _prova_in_corso():
         return _no("c'è già una prova in corso", "a trial is already running", codice="prova")
     buona = gov_leggi()
     gov_scrivi(buona, GOV_BUONO)
@@ -1650,8 +1677,8 @@ def handle(req):
     if c == "sorveglia-prove":
         _IN_PROVA["sorveglia"] = True
         return {"ok": True}
-    if c in ("gov-prova", "cpu-volatile"):
-        _IN_PROVA["gov" if c == "gov-prova" else "cpu"] = True
+    if c == "cpu-volatile":
+        _IN_PROVA["cpu"] = True
     elif c in ("gov-conferma", "gov-annulla"):
         _IN_PROVA["gov"] = False
     elif c in ("apply-cpu", "persist-cpu"):
@@ -1666,7 +1693,11 @@ def handle(req):
     if c == "gov-set":
         return gov_set(req.get("conf") or {})
     if c == "gov-prova":
-        return gov_prova(req.get("conf") or {})
+        r = gov_prova(req.get("conf") or {})
+        # ours only if it was accepted: a refused one belongs to somebody else
+        if "conf" in r:
+            _IN_PROVA["gov"] = True
+        return r
     if c == "gov-conferma":
         return gov_conferma()
     if c == "gov-annulla":

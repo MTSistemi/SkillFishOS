@@ -67,6 +67,27 @@ def test_a_leftover_trial_is_told_apart_by_a_code(helper, monkeypatch, tmp_path)
     monkeypatch.setattr(helper, "GOV_PROVA", str(trial))
     curve = {"curva": [[350, 700], [2000, 1000]], "freq_max": 2000}
     assert helper.gov_prova(curve)["codice"] == "prova"
+    assert trial.exists()
+
+
+def test_a_trial_nobody_follows_does_not_stop_the_next_one(helper, monkeypatch, tmp_path):
+    trial = tmp_path / "gov-prova.json"
+    monkeypatch.setattr(helper, "GOV_PROVA", str(trial))
+    now = helper.time.time()
+    for started, running in ((now - 20, True), (now - 600, False), (now + 600, False)):
+        trial.write_text(json.dumps({"candidata": {}, "da": started}))
+        assert helper._prova_in_corso() is running
+        assert trial.exists() is running
+    assert helper._prova_in_corso() is False
+
+
+def test_a_refused_trial_is_not_undone_when_the_window_closes(helper, monkeypatch, tmp_path):
+    trial = tmp_path / "gov-prova.json"
+    trial.write_text("{}")
+    monkeypatch.setattr(helper, "GOV_PROVA", str(trial))
+    monkeypatch.setattr(helper, "gov_annulla", lambda: pytest.fail("it belongs to another window"))
+    talk(helper, monkeypatch, WATCH, {"cmd": "gov-prova", "conf": {"curva": [[350, 700], [2000, 1000]], "freq_max": 2000}})
+    assert trial.exists()
 
 
 def test_the_core_unlock_is_refused_on_a_pc(helper):
@@ -199,7 +220,7 @@ def test_a_curve_on_trial_goes_away_with_the_window(helper, monkeypatch, tmp_pat
     trial = tmp_path / "gov-prova.json"
     undone = []
     monkeypatch.setattr(helper, "GOV_PROVA", str(trial))
-    monkeypatch.setattr(helper, "gov_prova", lambda c: trial.write_text("{}") and {"ok": True})
+    monkeypatch.setattr(helper, "gov_prova", lambda c: trial.write_text("{}") and {"ok": True, "conf": c})
     monkeypatch.setattr(helper, "gov_annulla", lambda: undone.append(1))
     talk(helper, monkeypatch, WATCH, {"cmd": "gov-prova", "conf": {}})
     assert undone == [1]

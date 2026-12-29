@@ -1300,7 +1300,6 @@
  "/usr/local/bin/umr is missing: without it the CUs cannot be routed": "falta /usr/local/bin/umr: sin él no se pueden encaminar las CU",
  "A calibration is already running.": "Ya hay una calibración en curso.",
  "A test is already running.": "Ya hay una prueba en curso.",
- "A trial had been left half way: cancelled. Press Apply again.": "Había quedado una prueba a medias: cancelada. Pulsa Aplicar otra vez.",
  "APT sources": "Fuentes APT",
  "Administrator rights are needed.": "Hacen falta derechos de administrador.",
  "Another operation is already running.": "Ya hay otra operación en curso.",

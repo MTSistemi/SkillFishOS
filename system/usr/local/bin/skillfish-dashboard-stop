@@ -21,7 +21,7 @@
 # Uscita sempre 0: se un processo ausiliario non c'era, non e' un errore.
 
 for pattern in \
-    "ttyd -i lo" \
+    "^ttyd -i " \
     "websockify --web" \
     "x11vnc -display :0 -rfbport 5901"
 do

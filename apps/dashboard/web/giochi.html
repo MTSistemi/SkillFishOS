@@ -109,7 +109,7 @@ async function carica(){
 $("#m_steam").onchange=$("#m_heroic").onchange=async e=>{ const x=await api("/api/giochi/mesa",{app:e.target.id==="m_steam"?"steam":"heroic",on:e.target.checked}); toast(x.ok?C("Takes effect the next time the launcher starts."):x.error); carica(); };
 $("#m_sys").onchange=async e=>{ if(e.target.checked&&!confirm(C("From now on EVERYTHING that draws goes through our Mesa, desktop included: Vulkan and OpenGL. 32-bit stays on the stock driver. Proceed?"))){ e.target.checked=false; return; }
   const x=await api("/api/giochi/mesa-sistema",{on:e.target.checked}); toast(x.ok?C("Applies to programs started from now on."):x.error); carica(); };
-$("#scxcb").onchange=async e=>{ const x=await api("/api/tuner/scx",{on:e.target.checked}); if(!x.ok) toastx.error; carica(); };
+$("#scxcb").onchange=async e=>{ const x=await api("/api/tuner/scx",{on:e.target.checked}); if(!x.ok) toast(x.error||"?"); carica(); };
 $("#scxazzera").onclick=async()=>{ const x=await api("/api/giochi/scx-azzera",{}); toast(x.ok?C("counter reset"):x.error); carica(); };
 $("#f_steam").onchange=$("#f_heroic").onchange=async e=>{ const x=await api("/api/giochi/fsr4",{app:e.target.id==="f_steam"?"steam":"heroic",on:e.target.checked}); toast(x.ok?C("Takes effect the next time the launcher starts. In the game pick DLSS."):x.error); carica(); };
 document.querySelectorAll("[data-def]").forEach(b=> b.onclick=async()=>{ const d=b.dataset.def, n=$("#def_"+d).value; if(!n) return; const x=await api("/api/giochi/proton-default",{dove:d,nome:n}); toast(x.ok?C(d==="steam"?"%s is Steam's default.":"%s is Heroic's default.").replace("%s",n):x.error); carica(); });
@@ -134,10 +134,10 @@ async function caricaFfg(){
     if(az==="installa"&&!confirm(C("FreeFG goes into %s: XeSS frame generation and FSR 4. The first time it downloads Intel's runtime and the BC-250 FSR 4 (about 60 MB). In this game GE-Proton's FSR 4 is turned off. Steam and Heroic must be closed. Go ahead?").replace("%s",g.nome))) return;
     document.querySelectorAll("[data-ffg]").forEach(x=>x.disabled=true);
     $("#ffgnota").textContent=(az==="installa"?C("Installing FreeFG in %s…"):C("Removing FreeFG from %s…")).replace("%s",g.nome);
-    const x=await api("/api/giochi/freefg",{azione:az,exe:g.exe}); if(!x.ok) toastx.error; caricaFfg(); });
+    const x=await api("/api/giochi/freefg",{azione:az,exe:g.exe}); if(!x.ok) toast(x.error||"?"); caricaFfg(); });
 }
 $("#ffgscarica").onclick=async()=>{ $("#ffgscarica").disabled=true; $("#ffgnota").textContent=C("Downloading FreeFG and checking its sha256…");
-  const x=await api("/api/giochi/freefg",{azione:"scarica"}); if(!x.ok) toastx.error; caricaFfg(); };
+  const x=await api("/api/giochi/freefg",{azione:"scarica"}); if(!x.ok) toast(x.error||"?"); caricaFfg(); };
 $("#ffgelenco").onclick=caricaFfg;
 $("#reload").onclick=carica;
 (typeof sfCarica==="function"?sfCarica():Promise.resolve()).then(()=>{ applicaC(); carica(); caricaFfg(); });

@@ -1038,7 +1038,12 @@ class Pagina(PaginaBase):
         self.modello_motore.blockSignals(False)
         self.w_modello_motore.setVisible((c.get("livello") or "studio") != "studio")
         self.contesto.blockSignals(True)
-        self.contesto.setCurrentIndex(max(0, self.contesto.findData(c.get("contesto", 8192))))
+        context = c.get("contesto", 8192)
+        if isinstance(context, int) and context > 0 and self.contesto.findData(context) < 0:
+            # written by hand in ai-mode.json: shown as it is, or the next change
+            # on this page would save another one in its place
+            self.contesto.addItem("%dk" % (context // 1024) if context % 1024 == 0 else str(context), context)
+        self.contesto.setCurrentIndex(max(0, self.contesto.findData(context)))
         self.contesto.blockSignals(False)
         self.w_contesto.setVisible((c.get("livello") or "studio") != "studio")
         self.con_mtp = {m["file"] for m in elenco if m.get("mtp")}
