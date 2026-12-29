@@ -234,7 +234,7 @@ for n in skillfish-control-center skillfish-giochi skillfish-profili; do
   done
 done
 shot $P apps/control-center/os.skillfish.control-center.metainfo.xml
-ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-base, skillfish-vf-governor, skillfish-smu-oc" "SkillFishOS Control Center - every tool in one window" \
+ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-base (>= $VER), skillfish-vf-governor, skillfish-smu-oc" "SkillFishOS Control Center - every tool in one window" \
   "Status, Tuner, Fan, Monitor, Games, Profiles, Kernel, Snapshots, AI, Emulators,
 Console and ISO in one window. The Tuner is built around the V/F governor
 curve, with a trial countdown; Games switches our Mesa and installs GE-Proton."
@@ -788,6 +788,12 @@ put $P 0644 system/usr/share/skillfish/hud_dati.py                   usr/share/s
 # Sta accanto a i18n.py perche' e' la stessa cosa — un modulo che tutte le
 # applicazioni importano da /usr/share/skillfish.
 put $P 0644 system/usr/share/skillfish/aiuto.py                      usr/share/skillfish/aiuto.py
+# The colours of every window, read from the desktop theme in use, and the
+# small pictures (tick, arrows) the style sheets draw with.
+put $P 0644 system/usr/share/skillfish/palette.py                    usr/share/skillfish/palette.py
+for _u in system/usr/share/skillfish/ui/*.svg; do
+  put $P 0644 "$_u" "usr/share/skillfish/ui/$(basename "$_u")"
+done
 # Il riconoscimento dei sensori veri, condiviso come i due qui sopra: lo usa
 # il controllo ventola e sono gli stessi canali che leggono HUD e Monitor.
 put $P 0644 system/usr/share/skillfish/hwmon.py                      usr/share/skillfish/hwmon.py
@@ -2169,6 +2175,8 @@ check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-gpu-calib
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-live-no-lock 'idleTime=86400'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n.py 'def traduttore'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/aiuto.py 'class Aiuto'
+check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/palette.py 'def restyle'
+check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/ui/check-dark.svg '<svg'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/hwmon.py 'def scopri'
 # La ventola. Il demone deve contenere i suoi freni: l'emergenza che non
 # passa dalla curva, e il ripristino chiamato da ExecStopPost. Sono le due

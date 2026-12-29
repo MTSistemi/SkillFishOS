@@ -18,10 +18,11 @@ from . import stile
 from .comune import L
 
 FONDO = QColor(stile.FONDO)
-FONDO_INSERTO = QColor("#120e0a")
+FONDO_INSERTO = QColor(stile.INCAVO)
 OTTONE = QColor(stile.OTTONE)
 OTTONE_SCURO = QColor(stile.OTTONE_SCURO)
 GRIGLIA = QColor(stile.GRIGLIA)
+SCRITTE = QColor(stile.TESTO_3)      # the numbers on the axes
 VIVO = QColor(stile.AZZURRO)
 
 DECIMALI = {"C": 1, "%": 0, "rpm": 0, "W": 1, "V": 3, "MHz": 0, "mV": 0}
@@ -120,7 +121,7 @@ class Grafico(QWidget):
             return QColor(c)
         return QColor({"%": stile.COL_DUTY, "rpm": stile.COL_RPM, "W": stile.COL_WATT,
                        "V": stile.COL_VOLT, "MHz": stile.COL_MHZ, "mV": stile.COL_VOLT}
-                      .get(unita, "#999999"))
+                      .get(unita, stile.TESTO_2))
 
     def _nuova(self, chiave, etichetta, unita, colore=None, visibile=None):
         s = {"etichetta": etichetta, "unita": unita, "punti": [],
@@ -217,19 +218,19 @@ class Grafico(QWidget):
             y = self._y(q / 100.0)
             p.setPen(QPen(GRIGLIA, 1))
             p.drawLine(a.left(), int(y), a.right(), int(y))
-            p.setPen(QPen(OTTONE_SCURO, 1))
+            p.setPen(QPen(SCRITTE, 1))
             p.drawText(8, int(y) + 4, "%d%%" % q)
         for i in range(0, 6):
             x = a.left() + a.width() * i / 5.0
             p.setPen(QPen(GRIGLIA, 1))
             p.drawLine(int(x), a.top(), int(x), a.bottom())
-            p.setPen(QPen(OTTONE_SCURO, 1))
+            p.setPen(QPen(SCRITTE, 1))
             sec = int(self.FINESTRA * (5 - i) / 5.0)
             p.drawText(int(x) - (16 if sec else 22), a.bottom() + 16,
                        L("adesso", "now") if sec == 0 else "-%d s" % sec)
         serie = self._visibili()
         if not serie:
-            p.setPen(QPen(OTTONE_SCURO, 1))
+            p.setPen(QPen(SCRITTE, 1))
             p.drawText(a.left() + 12, a.center().y(), L("niente da mostrare", "nothing to show"))
             return
         self._fine = max(s["punti"][-1][0] for _, s in serie)
@@ -271,7 +272,7 @@ class Grafico(QWidget):
             return
         basso, alto = self._scala(s["unita"], [y for _, y in s["punti"]])
         y = self._y((v - basso) / ((alto - basso) or 1.0))
-        p.setPen(QPen(QColor(216, 168, 73, 130), 1, Qt.PenStyle.DashLine))
+        p.setPen(QPen(stile.velo(stile.OTTONE, 130), 1, Qt.PenStyle.DashLine))
         p.drawLine(int(x), a.top(), int(x), a.bottom())
         p.setBrush(QBrush(s["colore"]))
         p.setPen(QPen(FONDO, 2))
@@ -291,10 +292,10 @@ class Grafico(QWidget):
         alt = fmg.height() + fmp.height() + 18
         bx = x + 16 if x + 16 + larg < a.right() else x - 16 - larg
         by = max(a.top() + 2, min(a.bottom() - alt - 2, y - alt / 2.0))
-        p.setBrush(QBrush(QColor(21, 17, 13, 240)))
+        p.setBrush(QBrush(stile.velo(stile.SCHEDA_ALTA, 240)))
         p.setPen(QPen(s["colore"], 1))
         p.drawRoundedRect(QRect(int(bx), int(by), int(larg), int(alt)), 5, 5)
-        p.setPen(QPen(QColor("#9a8a70"), 1))
+        p.setPen(QPen(QColor(stile.TESTO_2), 1))
         p.setFont(fp)
         p.drawText(int(bx) + 11, int(by) + 6 + fmp.ascent(), piccolo)
         p.setPen(QPen(s["colore"], 1))
@@ -360,7 +361,7 @@ class GraficoSingolo(QWidget):
         s = self.grafico.serie.get(self.chiave)
         p.setFont(QFont(self.font().family(), 8))
         if not s or not s["punti"]:
-            p.setPen(QPen(OTTONE_SCURO, 1))
+            p.setPen(QPen(SCRITTE, 1))
             p.drawText(a.left() + 10, a.center().y(), L("ancora nessuna lettura", "no readings yet"))
             return
         valori = [v for _, v in s["punti"]]
@@ -375,7 +376,7 @@ class GraficoSingolo(QWidget):
             y = a.bottom() - a.height() * i / 4.0
             p.setPen(QPen(GRIGLIA, 1))
             p.drawLine(a.left(), int(y), a.right(), int(y))
-            p.setPen(QPen(OTTONE_SCURO, 1))
+            p.setPen(QPen(SCRITTE, 1))
             p.drawText(4, int(y) + 4, ("%." + str(dec) + "f") % (basso + campo * i / 4.0))
         fine = s["punti"][-1][0]
         inizio = fine - self.grafico.FINESTRA
@@ -383,7 +384,7 @@ class GraficoSingolo(QWidget):
             x = a.left() + a.width() * i / 5.0
             p.setPen(QPen(GRIGLIA, 1))
             p.drawLine(int(x), a.top(), int(x), a.bottom())
-            p.setPen(QPen(OTTONE_SCURO, 1))
+            p.setPen(QPen(SCRITTE, 1))
             sec = int(self.grafico.FINESTRA * (5 - i) / 5.0)
             p.drawText(int(x) - (16 if sec else 22), a.bottom() + 18,
                        L("adesso", "now") if sec == 0 else "-%d s" % sec)
@@ -411,7 +412,7 @@ class GraficoSingolo(QWidget):
             v = self.grafico.valore_a(s, quando)
             if v is not None:
                 y = a.bottom() - (v - basso) / campo * a.height()
-                p.setPen(QPen(QColor(216, 168, 73, 140), 1, Qt.PenStyle.DashLine))
+                p.setPen(QPen(stile.velo(stile.OTTONE, 140), 1, Qt.PenStyle.DashLine))
                 p.drawLine(int(self.cursore), a.top(), int(self.cursore), a.bottom())
                 p.setBrush(QBrush(s["colore"]))
                 p.setPen(QPen(FONDO, 1.5))
@@ -499,7 +500,7 @@ class Inserto(QWidget):
         p.setPen(QPen(OTTONE_SCURO, 1))
         p.drawRect(0, 0, self.width() - 1, self.height() - 1)
         if not self.autonomo:
-            p.fillRect(QRect(1, 1, self.width() - 2, self.MANIGLIA), QColor("#241f19"))
+            p.fillRect(QRect(1, 1, self.width() - 2, self.MANIGLIA), QColor(stile.SCHEDA_ALTA))
             p.setPen(QPen(OTTONE, 1))
             p.setFont(QFont(self.font().family(), 8, QFont.Weight.Bold))
             p.drawText(7, self.MANIGLIA - 4, self.TITOLO)
@@ -524,8 +525,8 @@ class Inserto(QWidget):
         sotto.lineTo(a.left(), a.bottom())
         sotto.closeSubpath()
         sf = QLinearGradient(0, a.top(), 0, a.bottom())
-        sf.setColorAt(0.0, QColor(216, 168, 73, 80))
-        sf.setColorAt(1.0, QColor(216, 168, 73, 12))
+        sf.setColorAt(0.0, stile.velo(stile.OTTONE, 80))
+        sf.setColorAt(1.0, stile.velo(stile.OTTONE, 12))
         p.fillPath(sotto, QBrush(sf))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(OTTONE, 2))
@@ -533,17 +534,17 @@ class Inserto(QWidget):
         p.setFont(QFont(self.font().family(), 7))
         for x, y in self.punti:
             c = self._px(max(self.X_MIN, min(self.X_MAX, x)), y)
-            p.setPen(QPen(QColor("#2b241c"), 2))
+            p.setPen(QPen(QColor(stile.INCAVO), 2))
             p.setBrush(QBrush(OTTONE))
             p.drawEllipse(c, self.RAGGIO, self.RAGGIO)
-            p.setPen(QPen(QColor("#c9b184"), 1))
+            p.setPen(QPen(QColor(stile.TESTO_2), 1))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawText(int(c.x()) + 7, int(c.y()) - 6, self._etichetta_punto(x, y))
         if self.vivo:
             c = self._px(max(self.X_MIN, min(self.X_MAX, self.vivo[0])),
                          max(self.Y_MIN, min(self.Y_MAX, self.vivo[1])))
             p.setBrush(QBrush(VIVO))
-            p.setPen(QPen(QColor("#0d1a20"), 2))
+            p.setPen(QPen(QColor(stile.INCAVO), 2))
             p.drawEllipse(c, 4.5, 4.5)
         self._extra(p, a)
 
@@ -553,17 +554,17 @@ class Inserto(QWidget):
             xx = self._px(x, self.Y_MIN).x()
             p.setPen(QPen(GRIGLIA, 1))
             p.drawLine(int(xx), a.top(), int(xx), a.bottom())
-            p.setPen(QPen(OTTONE_SCURO, 1))
+            p.setPen(QPen(SCRITTE, 1))
             p.drawText(int(xx) - 10, a.bottom() + 13, self.X_FMT % x)
             x += self.X_PASSO_ETICHETTA
         y = self.Y_MIN
         i = 0
         while y <= self.Y_MAX + 1e-9:
             yy = self._px(self.X_MIN, y).y()
-            p.setPen(QPen(GRIGLIA if i % 2 else QColor("#4a4036"), 1))
+            p.setPen(QPen(GRIGLIA if i % 2 else QColor(stile.GRIGLIA_ALTA), 1))
             p.drawLine(a.left(), int(yy), a.right(), int(yy))
             if i % 2 == 0:
-                p.setPen(QPen(OTTONE_SCURO, 1))
+                p.setPen(QPen(SCRITTE, 1))
                 p.drawText(3, int(yy) + 4, self.Y_FMT % y)
             y += self.Y_PASSO
             i += 1
@@ -733,16 +734,16 @@ class CurvaVF(Inserto):
             p.setPen(QPen(GRIGLIA, 1))
             p.drawLine(int(xx), a.top(), int(xx), a.bottom())
             if int(x) % 500 == 0:
-                p.setPen(QPen(OTTONE_SCURO, 1))
+                p.setPen(QPen(SCRITTE, 1))
                 p.drawText(int(xx) - 10, a.bottom() + 13, "%d" % x)
             x += 250
         y = self.Y_MIN + 50
         while y <= self.Y_MAX - 1e-9:
             yy = self._px(self.X_MIN, y).y()
-            p.setPen(QPen(GRIGLIA if int(y) % 100 else QColor("#4a4036"), 1))
+            p.setPen(QPen(GRIGLIA if int(y) % 100 else QColor(stile.GRIGLIA_ALTA), 1))
             p.drawLine(a.left(), int(yy), a.right(), int(yy))
             if int(y) % 100 == 0:
-                p.setPen(QPen(OTTONE_SCURO, 1))
+                p.setPen(QPen(SCRITTE, 1))
                 p.drawText(3, int(yy) + 4, "%d" % y)
             y += 50
 
@@ -750,7 +751,7 @@ class CurvaVF(Inserto):
         # the two rails of the chip, and the ceiling
         for mv in (self.MV_MIN, self.MV_MAX):
             yy = self._px(self.X_MIN, mv).y()
-            p.setPen(QPen(QColor(216, 90, 90, 120), 1, Qt.PenStyle.DashLine))
+            p.setPen(QPen(stile.velo(stile.ROSSO, 120), 1, Qt.PenStyle.DashLine))
             p.drawLine(a.left(), int(yy), a.right(), int(yy))
         xx = self._px(self.tetto, self.Y_MIN).x()
         p.setPen(QPen(OTTONE, 1.5, Qt.PenStyle.DashLine))
@@ -758,7 +759,7 @@ class CurvaVF(Inserto):
         p.setFont(QFont(self.font().family(), 7, QFont.Weight.Bold))
         p.setPen(QPen(OTTONE, 1))
         p.drawText(int(xx) + 4, a.top() + 10, L("tetto %d", "ceiling %d") % self.tetto)
-        p.setPen(QPen(OTTONE_SCURO, 1))
+        p.setPen(QPen(SCRITTE, 1))
         p.setFont(QFont(self.font().family(), 7))
         p.drawText(a.right() - 26, a.bottom() + 13, "MHz")
         p.drawText(3, a.top() + 8, "mV")

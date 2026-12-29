@@ -134,6 +134,7 @@ class Pagina(PaginaBase):
         lato.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         lato.setFixedWidth(168)
         gabbia = QWidget()
+        gabbia.setObjectName("pagina")
         self.colonna = QVBoxLayout(gabbia)
         self.colonna.setContentsMargins(0, 0, 4, 0)
         self.colonna.setSpacing(5)

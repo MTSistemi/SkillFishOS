@@ -62,8 +62,20 @@ OTTONE = "#d8a849"
 VERDE = "#8fbf6a"
 ROSSO = "#d85a5a"
 
-QSS = """
+# The same roles in the colours of the desktop theme, when skillfish-base has them.
+try:
+    from palette import PALETTE as _P, qt_palette, restyle
+    FONDO, SCHEDA, BORDO, TESTO, TESTO_2, TESTO_3, OTTONE, VERDE, ROSSO = (
+        _P[k] for k in ("bg", "card", "border", "text", "text2", "text3", "accent", "good", "bad"))
+except Exception:
+    qt_palette = None
+
+    def restyle(sheet):
+        return sheet
+
+QSS = restyle("""
 QWidget { background: %(fondo)s; color: %(testo)s; font-size: 13px; }
+QLabel, QCheckBox { background: transparent; }
 QScrollArea, QScrollArea > QWidget > QWidget { background: %(fondo)s; }
 QLabel#titolo { font-size: 21px; font-weight: bold; color: %(ottone)s; }
 QLabel#sotto  { color: %(testo2)s; }
@@ -103,7 +115,7 @@ QScrollBar:vertical { background: %(fondo)s; width: 10px; }
 QScrollBar::handle:vertical { background: %(bordo)s; border-radius: 5px; min-height: 30px; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
 """ % {"fondo": FONDO, "scheda": SCHEDA, "bordo": BORDO, "testo": TESTO,
-       "testo2": TESTO_2, "testo3": TESTO_3, "ottone": OTTONE}
+       "testo2": TESTO_2, "testo3": TESTO_3, "ottone": OTTONE})
 
 
 def catalogo():
@@ -491,6 +503,8 @@ def main():
 
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFishOS First Boot")
+    if qt_palette:
+        app.setPalette(qt_palette())
     if os.path.exists(ICONA):
         app.setWindowIcon(QIcon(ICONA))
     f = Finestra()

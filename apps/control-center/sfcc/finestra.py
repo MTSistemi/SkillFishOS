@@ -35,6 +35,14 @@ SEZIONI = [
 ]
 
 
+def icona_sezione(nome):
+    """The icon of a section: the one of the icon theme in use, when it has its
+    own (Abyss does), otherwise the brass one shipped with the application."""
+    png = os.path.join(ICONE, nome + ".png")
+    nostra = QIcon(png) if os.path.exists(png) else QIcon()
+    return nostra if stile.PALETTE["name"] == "steampunk" else QIcon.fromTheme(nome, nostra)
+
+
 class PaginaBase(QWidget):
     """What every page inherits: the window, the helper, a scrolling body."""
 
@@ -56,6 +64,7 @@ class PaginaBase(QWidget):
         area.setFrameShape(QFrame.Shape.NoFrame)
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         dentro = QWidget()
+        dentro.setObjectName("pagina")
         v = QVBoxLayout(dentro)
         v.setContentsMargins(22, 18, 22, 18)
         v.setSpacing(14)
@@ -112,11 +121,11 @@ class Finestra(QMainWindow):
 
         # --- the column of sections
         lato = QFrame()
-        lato.setFixedWidth(168)
-        lato.setStyleSheet("QFrame{background:#110d09;border-right:1px solid %s;}" % stile.SCHEDA_BORDO)
+        lato.setObjectName("colonna")
+        lato.setFixedWidth(184)
         lv = QVBoxLayout(lato)
         lv.setContentsMargins(10, 14, 10, 12)
-        lv.setSpacing(2)
+        lv.setSpacing(3)
         testa = QHBoxLayout()
         logo = QLabel()
         pm = QPixmap(ICONA)
@@ -137,10 +146,8 @@ class Finestra(QMainWindow):
             b.setObjectName("lato")
             b.setCheckable(True)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            png = os.path.join(ICONE, icona + ".png")
-            if os.path.exists(png):
-                b.setIcon(QIcon(png))
-                b.setIconSize(QSize(20, 20))
+            b.setIcon(icona_sezione(icona))
+            b.setIconSize(QSize(22, 22))
             b.clicked.connect(lambda _c=False, k=chiave: self.mostra(k))
             self.gruppo.addButton(b)
             self.bottoni[chiave] = b
@@ -158,8 +165,7 @@ class Finestra(QMainWindow):
         self.pila = QStackedWidget()
         destra.addWidget(self.pila, 1)
         self.et_toast = QLabel("")
-        self.et_toast.setStyleSheet("QLabel{background:#2c2318;color:%s;padding:6px 14px;"
-                                    "border-top:1px solid %s;}" % (stile.OTTONE, stile.SCHEDA_BORDO))
+        self.et_toast.setObjectName("avviso")
         self.et_toast.setWordWrap(True)
         self.et_toast.hide()
         destra.addWidget(self.et_toast)

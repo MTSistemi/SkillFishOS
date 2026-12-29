@@ -77,6 +77,22 @@ except Exception:
         return en
 
 
+# --- the colours of the desktop theme -----------------------------------------
+# Every style sheet in this file is written in brass. restyle() turns each brass
+# tone into the same role of the theme in use, so one hook covers them all, and
+# with the brass theme the sheets come back untouched. Without the module (an
+# older skillfish-base) the window stays brass.
+try:
+    from palette import PALETTE, qt_palette, restyle
+    _set_sheet = QWidget.setStyleSheet
+    QWidget.setStyleSheet = lambda self, sheet: _set_sheet(self, restyle(sheet))
+except Exception:
+    PALETTE = qt_palette = None
+
+    def restyle(sheet):
+        return sheet
+
+
 # Traduzione polacca di Cyryl Sochacki (github.com/cyryllo).
 # Le chiavi sono le stringhe INGLESI passate a L(): cosi' L(it, en) mantiene
 # la stessa firma e tutte le chiamate esistenti restano valide. Una stringa
@@ -479,6 +495,23 @@ SRC_LABEL = {"apt": "APT", "flatpak": "Flatpak", "snap": "Snap"}
 # ⚠️ Vestire QComboBox non basta: l'elenco che si apre e' un widget suo
 # (QAbstractItemView) e senza una regola propria resta con l'aspetto di sistema,
 # fondo chiaro e testo nero in mezzo all'ottone.
+# What the whole window shares: flat text (Kvantum draws a frame around bare
+# labels), thin scroll bars, one kind of button and of menu.
+STILE_APP = """
+QLabel{background:transparent;border:none;}
+QScrollBar:vertical{width:10px;margin:2px;background:transparent;}
+QScrollBar::handle:vertical{background:rgba(216,168,73,0.30);border-radius:3px;min-height:28px;}
+QScrollBar::handle:vertical:hover{background:rgba(216,168,73,0.55);}
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}
+QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent;}
+QToolTip{background:#1d1609;color:#f1e3c6;border:1px solid #7a6034;padding:4px;}
+QProgressBar{background:#120f0a;border:1px solid #33291f;border-radius:6px;color:#f1e3c6;text-align:center;}
+QProgressBar::chunk{background:#d8a849;border-radius:5px;}
+QMessageBox QPushButton,QDialogButtonBox QPushButton{background:rgba(216,168,73,0.18);color:#f1e3c6;
+    border-radius:9px;padding:7px 16px;min-width:64px;}
+QStatusBar{background:#0f0c07;color:#b9a07a;}
+"""
+
 STILE_TENDINA = """
 QComboBox{background:#171206;color:#f1e3c6;border:1px solid rgba(216,168,73,0.30);
           border-radius:9px;padding:5px 30px 5px 11px;min-height:20px;}
@@ -1095,10 +1128,10 @@ class ToggleSwitch(QAbstractButton):
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             on = self.isChecked()
-            track = QColor("#d8a849") if on else QColor(74, 64, 46)   # brass when on
+            track = QColor(restyle("#d8a849" if on else "#4a4036"))
             p.setPen(Qt.PenStyle.NoPen); p.setBrush(track)
             p.drawRoundedRect(0, self.TY, self.W, self.TH, self.TH / 2, self.TH / 2)
-            p.setBrush(QColor("#241b0f") if on else QColor("#c9b89a"))  # dark knob on brass
+            p.setBrush(QColor(restyle("#241b0f" if on else "#c9b89a")))  # dark knob on brass
             ky = self.TY + (self.TH - self.KD) / 2.0                    # vertically centred in the track
             kx = (self.W - self.KD - self.KM) if on else self.KM
             p.drawEllipse(QRectF(kx, ky, self.KD, self.KD))
@@ -1237,7 +1270,7 @@ class GridCard(QFrame):
     """Compact tile for the home grid (icon + name + summary + rating)."""
     def __init__(self, app, on_open, on_install=None):
         super().__init__(); self.app = app; self.on_open = on_open
-        self.setFixedSize(348, 98); self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedHeight(98); self.setMinimumWidth(300); self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet("QFrame{background:#171206;border:1px solid rgba(216,168,73,0.16);border-radius:14px;}"
                            "QFrame:hover{border-color:rgba(216,168,73,0.55);background:#1d1609;}"
                            "QLabel{background:transparent;border:none;}")
@@ -1253,6 +1286,36 @@ class GridCard(QFrame):
         h.addLayout(col, 1); _lazy_icon(self, app)
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton: self.on_open(self.app)
+
+
+class TileGrid(QWidget):
+    """Tiles in as many equal columns as fit, laid out again on resize."""
+    LEAST, GAP = 330, 14
+
+    def __init__(self, tiles):
+        super().__init__()
+        self.tiles, self.cols = tiles, 0
+        self.grid = QGridLayout(self)
+        self.grid.setSpacing(self.GAP); self.grid.setContentsMargins(0, 0, 0, 0)
+        self._arrange(1)
+
+    def minimumSizeHint(self):
+        # One column is always enough: without this the current number of
+        # columns would keep the window from being made narrower.
+        return QSize(self.LEAST, super().minimumSizeHint().height())
+
+    def _arrange(self, cols):
+        if cols == self.cols:
+            return
+        for c in range(max(cols, self.cols)):
+            self.grid.setColumnStretch(c, 1 if c < cols else 0)
+        self.cols = cols
+        for i, tile in enumerate(self.tiles):
+            self.grid.addWidget(tile, i // cols, i % cols)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._arrange(max(1, (self.width() + self.GAP) // (self.LEAST + self.GAP)))
 
 
 def install_btn(app, on_install):
@@ -1526,7 +1589,7 @@ class Hub(QMainWindow):
         root = QWidget(); self.setCentralWidget(root)
         outer = QHBoxLayout(root); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
         # sidebar
-        side = QFrame(); side.setFixedWidth(240); side.setStyleSheet("QFrame{background:#0f0c07;border-right:1px solid rgba(216,168,73,0.18);}")
+        side = QFrame(); side.setObjectName("side"); side.setFixedWidth(240); side.setStyleSheet("QFrame#side{background:#0f0c07;border-right:1px solid rgba(216,168,73,0.18);}")
         sv = QVBoxLayout(side); sv.setContentsMargins(0, 0, 0, 0); sv.setSpacing(0)
         logow = QWidget(); logo = QHBoxLayout(logow); logo.setContentsMargins(16, 16, 16, 8); lpm = QLabel(); pm = QPixmap(ICON)
         if not pm.isNull(): lpm.setPixmap(pm.scaled(30, 30, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
@@ -1534,7 +1597,7 @@ class Hub(QMainWindow):
         sv.addWidget(logow)
         navsc = QScrollArea(); navsc.setWidgetResizable(True); navsc.setFrameShape(QFrame.Shape.NoFrame)
         navsc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        navsc.setStyleSheet("QScrollArea{background:transparent;} QScrollBar:vertical{width:8px;background:transparent;}")
+        navsc.setStyleSheet("QScrollArea{background:transparent;} ")
         navhost = QWidget(); navhost.setStyleSheet("background:transparent;")
         nv = QVBoxLayout(navhost); nv.setContentsMargins(10, 4, 8, 14); nv.setSpacing(2)
         self.navgrp = QButtonGroup(self); self.nav = {}
@@ -1593,7 +1656,7 @@ class Hub(QMainWindow):
         # larghezza non cambia piu' e l'oscillazione non puo' innescarsi.
         self.p_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.p_scroll.setStyleSheet("QScrollArea{background:transparent;}"
-                                    "QScrollBar:vertical{width:10px;background:transparent;}")
+                                    "")
         self.p_host = QWidget(); self.p_lay = QVBoxLayout(self.p_host); self.p_lay.setContentsMargins(20, 10, 20, 18); self.p_lay.setSpacing(10); self.p_scroll.setWidget(self.p_host)
         self.p_detail = QScrollArea(); self.p_detail.setWidgetResizable(True); self.p_detail.setFrameShape(QFrame.Shape.NoFrame)
         for w in (self.p_loading, self.p_scroll, self.p_detail): self.stack.addWidget(w)
@@ -1602,7 +1665,8 @@ class Hub(QMainWindow):
         self.loader.done.connect(self.on_loaded); self.loader.start()
 
     def _mk_btn(self, text, cb, sub=False):
-        b = QPushButton(text); b.setCheckable(True)
+        # A lone "&" is a keyboard shortcut to Qt and would be eaten.
+        b = QPushButton(text.replace("&", "&&")); b.setCheckable(True)
         b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         b.setStyleSheet(self.SUBSTYLE if sub else self.NAVSTYLE)
         b.clicked.connect(cb); self.navgrp.addButton(b); return b
@@ -1911,12 +1975,7 @@ class Hub(QMainWindow):
         l = QLabel(text); l.setStyleSheet("color:#e8c878;font-size:17px;font-weight:800;margin-top:8px;margin-bottom:2px;"); return l
 
     def _tile_grid(self, apps):
-        host = QWidget(); g = QGridLayout(host); g.setSpacing(14); g.setContentsMargins(0, 0, 0, 0)
-        cols = max(1, (self.width() - 250) // 362)
-        for i, a in enumerate(apps):
-            g.addWidget(GridCard(a, self.open_app, self.card_install), i // cols, i % cols)
-        g.setColumnStretch(cols, 1)
-        return host
+        return TileGrid([GridCard(a, self.open_app, self.card_install) for a in apps])
 
     def show_home(self):
         self.title.setText(""); self._clear()
@@ -2065,7 +2124,7 @@ class Hub(QMainWindow):
         self.fr_scroll.setWidgetResizable(True)
         self.fr_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.fr_scroll.setStyleSheet("QScrollArea{background:transparent;}"
-                                     "QScrollBar:vertical{width:10px;background:transparent;}")
+                                     "")
         lay.addWidget(self.fr_scroll, 1)
         self._fr_app = fr
         fr.hide()
@@ -2147,7 +2206,7 @@ class Hub(QMainWindow):
         if app.confinement: cell("Sandbox", app.confinement)
         ml.addStretch(1)
         if app.homepage:
-            hb = QLabel('<a style="color:#9ccf6a;text-decoration:none;" href="%s">%s ↗</a>' % (html.escape(app.homepage), L("Sito web", "Website")))
+            hb = QLabel(restyle('<a style="color:#9ccf6a;text-decoration:none;" href="%s">%s ↗</a>') % (html.escape(app.homepage), L("Sito web", "Website")))
             hb.setOpenExternalLinks(True); ml.addWidget(hb)
         v.addWidget(mf)
         # ---------- screenshot carousel ----------
@@ -2827,7 +2886,9 @@ def main():
     sys.excepthook = _non_morire
     app = QApplication(sys.argv); app.setApplicationName("SkillFishOS Hub"); app.setDesktopFileName("os.skillfish.hub"); app.setWindowIcon(QIcon(ICON_APP))
     # Kvantum draws a frame around bare QLabels; keep our text boxes flat.
-    app.setStyleSheet("QLabel{background:transparent;border:none;}")
+    if qt_palette:
+        app.setPalette(qt_palette())
+    app.setStyleSheet(restyle(STILE_APP))
     w = Hub(); w.show(); w.raise_(); w.activateWindow(); sys.exit(app.exec())
 
 if __name__ == "__main__":

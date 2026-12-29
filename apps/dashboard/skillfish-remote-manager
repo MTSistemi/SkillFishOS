@@ -144,6 +144,7 @@ MODULES = [
 
 CSS = """
 QWidget{background:#0d0b06;color:#cbb98f;font-size:13px}
+QLabel,QCheckBox{background:transparent}
 QLabel#brand{font-size:20px;font-weight:800}
 QLabel#sub{color:#a9967a}
 QLabel.gl{color:#a9967a;font-size:11px;letter-spacing:1px}
@@ -152,12 +153,19 @@ QPushButton{background:#241b10;border:1px solid rgba(216,168,73,.25);border-radi
             padding:7px 14px;font-weight:600}
 QPushButton:hover{border-color:#d8a849;background:rgba(216,168,73,.16)}
 QPushButton#master{font-size:15px;padding:11px 22px}
-QPushButton#master[on="1"]{background:#2f5d2f;border-color:#5fd24f;color:#dfffd6}
-QPushButton#master[on="0"]{background:#5a2018;border-color:#e0553c;color:#f6d0c4}
+QPushButton#master[on="1"]{background:rgba(156,207,106,.28);border-color:#5fd24f;color:#efe6d3}
+QPushButton#master[on="0"]{background:rgba(207,138,106,.30);border-color:#e0553c;color:#efe6d3}
 QCheckBox{padding:5px}
-QCheckBox::indicator{width:18px;height:18px}
+QCheckBox::indicator{width:16px;height:16px;border:1px solid #7a6034;border-radius:5px;background:#100c06}
+QCheckBox::indicator:checked{background:#d8a849;border-color:#d8a849;image:url(/usr/share/skillfish/ui/check-dark.svg)}
 QLabel#url{color:#e8c878;font-family:'DejaVu Sans Mono';font-weight:700}
 """
+# In the colours of the desktop theme, when skillfish-base has them.
+try:
+    from palette import qt_palette, restyle
+    CSS = restyle(CSS)
+except Exception:
+    qt_palette = None
 
 
 def ctl(args, privileged=False):
@@ -208,7 +216,7 @@ class Manager(QMainWindow):
         gl2 = QLabel(L("MODULI ESPOSTI", "EXPOSED MODULES")); gl2.setProperty("class", "gl"); mvl.addWidget(gl2)
         grid = QGridLayout(); grid.setHorizontalSpacing(18); self.checks = {}
         for i, (mid, icon, name, ready) in enumerate(MODULES):
-            cb = QCheckBox("%s %s%s" % (icon, name, "" if ready else L("  (in arrivo)", "  (coming)")))
+            cb = QCheckBox("%s %s%s" % (icon, name.replace("&", "&&"), "" if ready else L("  (in arrivo)", "  (coming)")))
             cb.setEnabled(ready)
             cb.toggled.connect(lambda on, m=mid: self._set_module(m, on))
             self.checks[mid] = cb
@@ -269,6 +277,8 @@ class Manager(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFishOS Remote Manager")
+    if qt_palette:
+        app.setPalette(qt_palette())
     app.setDesktopFileName("os.skillfish.remote-manager")
     app.setWindowIcon(QIcon(ICON))
     win = Manager(); win.show()

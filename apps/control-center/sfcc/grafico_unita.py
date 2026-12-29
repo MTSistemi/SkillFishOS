@@ -153,11 +153,9 @@ class GraficoUnita(QWidget):
     def paintEvent(self, ev):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.fillRect(self.rect(), QColor(stile.SCHEDA))
-        p.setPen(QPen(QColor(stile.SCHEDA_BORDO), 1))
-        p.drawRect(0, 0, self.width() - 1, self.height() - 1)
+        stile.sfondo_scheda(p, self)
         a = self._area()
-        ottone, scuro, griglia = QColor(stile.OTTONE), QColor(stile.OTTONE_SCURO), QColor(stile.GRIGLIA)
+        ottone, scuro, griglia = QColor(stile.OTTONE), QColor(stile.TESTO_3), QColor(stile.GRIGLIA)
         dec = DECIMALI.get(self.unita, 1)
         # ⚠️ LA SCALA SI CALCOLA PRIMA DELL'INTESTAZIONE, non dopo: le barrette
         # sotto i valori della legenda dicono dove sta quel numero su QUESTO
@@ -239,7 +237,9 @@ class GraficoUnita(QWidget):
                 testo = "-%d s" % sec
             else:
                 testo = "-%d min" % (sec // 60)
-            p.drawText(int(xx) - p.fontMetrics().horizontalAdvance(testo) // 2, a.bottom() + 16, testo)
+            largo = p.fontMetrics().horizontalAdvance(testo)
+            # the last label stays inside the frame
+            p.drawText(min(int(xx) - largo // 2, self.width() - largo - 8), a.bottom() + 16, testo)
         if fine is None:
             p.setPen(QPen(scuro, 1))
             p.drawText(a.left() + 10, a.center().y(), L("ancora nessuna lettura", "no readings yet"))
@@ -266,7 +266,7 @@ class GraficoUnita(QWidget):
         # the shared cursor
         if self.cursore_t is not None and inizio <= self.cursore_t <= fine + 1:
             xv = a.left() + (self.cursore_t - inizio) / float(self.finestra) * a.width()
-            p.setPen(QPen(QColor(216, 168, 73, 140), 1, Qt.PenStyle.DashLine))
+            p.setPen(QPen(stile.velo(stile.OTTONE, 140), 1, Qt.PenStyle.DashLine))
             p.drawLine(int(xv), a.top(), int(xv), a.bottom())
             for k, _e, c in self.serie:
                 if not self.visibile[k]:

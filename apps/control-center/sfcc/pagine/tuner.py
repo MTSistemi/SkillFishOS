@@ -25,6 +25,8 @@ from PyQt6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboB
                              QRadioButton, QSlider, QSpinBox, QTableWidget, QTableWidgetItem,
                              QVBoxLayout, QWidget)
 
+from palette import mix
+
 from .. import stile
 from ..comune import GOV_CONF, L, Aiuto, battito, hwmon_valore, leggi_json, leggi_testo, sh
 from ..demone import in_sfondo
@@ -252,13 +254,13 @@ class ProvaCurva(QDialog):
 # the readouts beside the curve: key, label, unit, colour
 LETTURE = [
     ("gpu_mhz", "GPU MHz", "MHz", stile.OTTONE),
-    ("tetto", ("Tetto", "Ceiling"), "MHz", "#9a7a3a"),
+    ("tetto", ("Tetto", "Ceiling"), "MHz", stile.PALETTE["copper"]),
     ("gpu_mv", "GPU mV", "mV", stile.COL_VOLT),
     ("gpu_c", "GPU °C", "C", stile.ARANCIO),
     ("gpu_w", "GPU W", "W", stile.VIOLA),
     ("carico", ("Carico GPU", "GPU load"), "%", stile.VERDE),
-    ("cpu_mhz", "CPU MHz", "MHz", "#9bd24f"),
-    ("cpu_c", "CPU °C", "C", "#e8c878"),
+    ("cpu_mhz", "CPU MHz", "MHz", stile.PALETTE["lime"]),
+    ("cpu_c", "CPU °C", "C", stile.PALETTE["sand"]),
 ]
 
 
@@ -343,8 +345,7 @@ class Pagina(PaginaBase):
         for testo, slot, suggerimento in (("+", self._aggiungi_punto, L("Aggiungi un punto dopo quello scelto", "Add a knot after the selected one")),
                                           ("−", self._togli_punto, L("Togli il punto scelto", "Remove the selected knot"))):
             b = QPushButton(testo)
-            b.setFixedSize(34, 30)
-            b.setStyleSheet("QPushButton{padding:0;min-width:0;font-size:16px;font-weight:700;}")
+            b.setStyleSheet("QPushButton{padding:0;min-width:32px;max-width:32px;min-height:26px;max-height:26px;font-size:16px;font-weight:700;}")
             b.setToolTip(suggerimento)
             b.clicked.connect(slot)
             r.addWidget(b)
@@ -995,8 +996,10 @@ class Pagina(PaginaBase):
         self.toast(L("Core applicati: %d thread", "Cores applied: %d threads") % r.get("nproc", 0) if r.get("ok") else r.get("err", "?"))
 
     # ---- compute units
-    CU_VERDE = "QPushButton{background:#2e5a2a;border:1px solid #8fbf6a;color:#d4f0a0;font-weight:700;}"
-    CU_ROSSO = "QPushButton{background:#5a2a2a;border:1px solid #d85a5a;color:#f0b0b0;}"
+    CU_VERDE = ("QPushButton{background:%s;border:1px solid %s;color:%s;font-weight:700;}"
+                % (mix(stile.SCHEDA, stile.VERDE, 0.30), stile.VERDE, stile.TESTO))
+    CU_ROSSO = ("QPushButton{background:%s;border:1px solid %s;color:%s;}"
+                % (mix(stile.SCHEDA, stile.ROSSO, 0.25), stile.ROSSO, stile.TESTO))
 
     def _pan_cu(self):
         cu = (self.demone.cmd(cmd="cu-get") or {})

@@ -30,7 +30,7 @@ TESTO = "#ece0c8"
 TESTO_2 = "#b9a27a"
 TESTO_3 = "#7f6f55"
 OTTONE = "#d8a849"
-OTTONE_SC = "#8a6a2a"
+OTTONE_SCURO = "#8a6a2a"
 VERDE = "#8fbf6a"
 ROSSO = "#d85a5a"
 AZZURRO = "#7fd4ff"
@@ -160,14 +160,14 @@ class Cluster(QWidget):
         by = y + 21
         bw = W - bx - 2
         p.setPen(QPen(QColor(BORDO), 1))
-        p.setBrush(QColor("#0e0b08"))
+        p.setBrush(QColor(INCAVO))
         p.drawRoundedRect(QRectF(bx, by, bw, bh), 3, 3)
 
         if frazione > 0:
             g = QLinearGradient(bx, 0, bx + bw * frazione, 0)
             # Above 85% the colour turns: that is the point past which the next
             # model no longer fits, and it must be seen without reading figures.
-            g.setColorAt(0.0, QColor(OTTONE_SC))
+            g.setColorAt(0.0, QColor(OTTONE_SCURO))
             g.setColorAt(1.0, QColor(ROSSO if frazione > 0.85 else OTTONE))
             p.setBrush(g)
             p.setPen(Qt.PenStyle.NoPen)

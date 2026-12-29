@@ -11,14 +11,15 @@ import os
 import re
 import subprocess
 
-from PyQt6.QtWidgets import QLabel, QMessageBox
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMessageBox
 
 from .. import stile
 from ..comune import (CU_STATO, FREEZE_FLAG, FREEZE_LOG, GOV_CONF, L, VENTOLA_STATO, battito,
                       hwmon_valore, leggi_json, leggi_testo, sh, versione_pacchetto)
 from ..demone import in_sfondo
 from ..finestra import PaginaBase
-from ..stile import Numerone, Scheda, Stato, griglia_schede, intestazione
+from ..stile import Anello, Numerone, Scheda, Stato, griglia_schede, intestazione
 
 
 def cpu_media_mhz():
@@ -41,6 +42,7 @@ class Pagina(PaginaBase):
         self.intervallo_ms = 1500
         self._mesa_sistema = None
         self._mesa_giochi = None
+        self._stat = None
 
     def costruisci(self):
         v = self.corpo_scorrevole()
@@ -52,7 +54,7 @@ class Pagina(PaginaBase):
         self.c_gpu = Scheda("GPU", L("Frequenza forzata dal governor e tetto: sotto carico sale al tetto, che scende se la scheda scalda o tira troppo.",
             "Clock forced by the governor and its ceiling: under load it jumps to the ceiling, which drops when the board gets hot or draws too much."))
         self.n_gpu = Numerone(L("Frequenza", "Clock"), "MHz")
-        self.c_gpu.aggiungi(self.n_gpu)
+        self.a_gpu = self._con_anello(self.c_gpu, self.n_gpu, stile.COL_MHZ, L("Carico della GPU", "GPU load"))
         self.r_tetto = self.c_gpu.riga(L("Tetto", "Ceiling"))
         self.r_gpu_mv = self.c_gpu.riga(L("Tensione", "Voltage"))
         self.r_gpu_c = self.c_gpu.riga(L("Temperatura", "Temperature"))
@@ -63,7 +65,7 @@ class Pagina(PaginaBase):
 
         self.c_cpu = Scheda("CPU")
         self.n_cpu = Numerone(L("Frequenza media", "Average clock"), "MHz")
-        self.c_cpu.aggiungi(self.n_cpu)
+        self.a_cpu = self._con_anello(self.c_cpu, self.n_cpu, stile.PALETTE["blue"], L("Carico della CPU", "CPU load"))
         self.r_cpu_thread = self.c_cpu.riga("Thread")
         self.r_cpu_c = self.c_cpu.riga(L("Temperatura", "Temperature"))
         self.r_cpu_oc = self.c_cpu.riga(L("Impostata", "Set to"))
@@ -71,13 +73,13 @@ class Pagina(PaginaBase):
         self.c_cu = Scheda(L("Unita' di calcolo", "Compute units"), L("24 unita' attive di serie: le altre 16 le accendiamo noi all'avvio.",
             "24 units on by default: we turn the other 16 on at boot."))
         self.n_cu = Numerone("CU", "/ 40")
-        self.c_cu.aggiungi(self.n_cu)
+        self.a_cu = self._con_anello(self.c_cu, self.n_cu, stile.VERDE, L("Unita' accese", "Units switched on"))
         self.r_cu_boot = self.c_cu.riga(L("All'avvio", "At boot"))
         self.r_cu_righe = self.c_cu.riga(L("Maschere", "Masks"))
 
         self.c_ventola = Scheda(L("Ventola", "Fan"))
         self.n_ventola = Numerone(L("Giri", "Speed"), "rpm")
-        self.c_ventola.aggiungi(self.n_ventola)
+        self.a_ventola = self._con_anello(self.c_ventola, self.n_ventola, stile.COL_RPM, L("Spinta della ventola", "Fan duty"))
         self.r_duty = self.c_ventola.riga("PWM")
         self.r_ventola_chi = self.c_ventola.riga(L("Comanda", "In charge"))
         self.r_ventola_t = self.c_ventola.riga(L("Sorgente", "Source"))
@@ -118,6 +120,30 @@ class Pagina(PaginaBase):
         in_sfondo(self._leggi_mesa, self._mesa_letta, self)
 
     # ---- readings ------------------------------------------------------------
+    def _con_anello(self, scheda, numerone, colore, cosa):
+        """The big number with a ring beside it: the number says how much, the
+        ring how close to full."""
+        r = QHBoxLayout()
+        r.addWidget(numerone, 1)
+        a = Anello(colore)
+        a.setToolTip(cosa)
+        r.addWidget(a, 0, Qt.AlignmentFlag.AlignTop)
+        scheda.aggiungi(r)
+        return a
+
+    def _carico_cpu(self):
+        """How busy the CPU was since the last call, 0-100, or None the first time."""
+        try:
+            t = [int(x) for x in leggi_testo("/proc/stat").split("\n", 1)[0].split()[1:9]]
+        except ValueError:
+            return None
+        if len(t) < 5:
+            return None
+        prima, self._stat = self._stat, (sum(t), t[3] + t[4])
+        if not prima or self._stat[0] <= prima[0]:
+            return None
+        return 100.0 * (1 - (self._stat[1] - prima[1]) / float(self._stat[0] - prima[0]))
+
     def _statico(self):
         osr = os_release()
         self.r_versione.setText(("%s %s" % (osr.get("VERSION", ""), osr.get("VERSION_CODENAME", ""))).strip() or osr.get("PRETTY_NAME", "?"))
@@ -184,11 +210,13 @@ class Pagina(PaginaBase):
             self.r_gpu_c.setText("%d °C" % b["gradi"])
             self.r_gpu_w.setText("%d W" % b["watt"])
             self.r_gpu_carico.setText("%d %%" % b["carico"])
+            self.a_gpu.imposta(b["carico"])
             import time
             vivo = time.time() - b["quando"] < 5
             self.b_gov.setText(L("governor attivo", "governor running") if vivo else L("governor fermo", "governor stopped"))
             self.b_gov.tono("bene" if vivo else "male")
         else:
+            self.a_gpu.imposta(None)
             mhz = hwmon_valore("amdgpu", "freq1_input")
             self.n_gpu.imposta(mhz // 1000000 if mhz else None)
             t = hwmon_valore("amdgpu", "temp1_input")
@@ -204,6 +232,7 @@ class Pagina(PaginaBase):
 
         media, n = cpu_media_mhz()
         self.n_cpu.imposta(int(media) if media else None)
+        self.a_cpu.imposta(self._carico_cpu())
         self.r_cpu_thread.setText("%d %s" % (n, L("attivi", "online")))
         t = hwmon_valore("k10temp", "temp1_input")
         self.r_cpu_c.setText("%.0f °C" % (t / 1000.0) if t else "—")
@@ -212,6 +241,8 @@ class Pagina(PaginaBase):
 
         cu = leggi_json(CU_STATO, {})
         self.n_cu.imposta(cu.get("active_cu") if cu else None)
+        accese, tutte = cu.get("active_cu"), cu.get("max_cu") or 40
+        self.a_cu.imposta(100.0 * accese / tutte if accese else None)
         righe = cu.get("rows") or {}
         self.r_cu_righe.setText(" ".join("%x" % righe[k] for k in sorted(righe)) if righe else "—")
 
@@ -220,10 +251,12 @@ class Pagina(PaginaBase):
             giri = next((x.get("value") for x in s.get("sensori", []) if x.get("type") == "fan" and x.get("value")), None)
             self.n_ventola.imposta(int(giri) if giri else None)
             self.r_duty.setText("%.0f %%" % float(s.get("duty") or 0))
+            self.a_ventola.imposta(float(s.get("duty") or 0))
             self.r_ventola_chi.setText(L("la curva", "the curve") if s.get("in_controllo") else L("il firmware", "the firmware"))
             t = s.get("temperatura")
             self.r_ventola_t.setText("%.1f °C" % t if t is not None else "—")
         else:
+            self.a_ventola.imposta(None)
             rpm = hwmon_valore("nct6686", "fan2_input")
             self.n_ventola.imposta(rpm)
             self.r_ventola_chi.setText(L("controllo non attivo", "controller not running"))

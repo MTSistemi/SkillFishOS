@@ -42,15 +42,15 @@ SFMON_EXT = ".sfmon"
 # gia' lo zero sotto.
 GRAFICI = [
     ("temp", ("Temperature", "Temperatures"), "°C", [
-        ("cpu_temp", "CPU", "#e8c878"), ("gpu_temp", "GPU", stile.ARANCIO),
-        ("vrm_temp", "VRM", "#c78be0"), ("sys_temp", ("Sistema", "System"), "#8fbf6a"),
-        ("nvme_temp", "NVMe", "#7fd4ff")], None, None, 20.0),
+        ("cpu_temp", "CPU", stile.PALETTE["sand"]), ("gpu_temp", "GPU", stile.ARANCIO),
+        ("vrm_temp", "VRM", stile.PALETTE["pink"]), ("sys_temp", ("Sistema", "System"), stile.VERDE),
+        ("nvme_temp", "NVMe", stile.AZZURRO)], None, None, 20.0),
     ("clock", ("Frequenze", "Clocks"), "MHz", [
-        ("cpu_mhz", ("CPU media", "CPU avg"), "#9bd24f"), ("cpu_min", "CPU min", "#5a8f3a"),
-        ("cpu_max", "CPU max", "#d4f0a0"), ("gpu_mhz", "GPU", stile.OTTONE),
-        ("tetto", ("Tetto GPU", "GPU ceiling"), "#9a7a3a")], 0, None, 0),
+        ("cpu_mhz", ("CPU media", "CPU avg"), stile.PALETTE["lime"]), ("cpu_min", "CPU min", stile.VERDE),
+        ("cpu_max", "CPU max", stile.PALETTE["teal"]), ("gpu_mhz", "GPU", stile.OTTONE),
+        ("tetto", ("Tetto GPU", "GPU ceiling"), stile.PALETTE["copper"])], 0, None, 0),
     ("load", ("Carico", "Load"), "%", [
-        ("cpu_load", "CPU", "#5fd24f"), ("gpu_load", "GPU", "#49b6e0")], 0, 100, 0),
+        ("cpu_load", "CPU", stile.VERDE), ("gpu_load", "GPU", stile.AZZURRO)], 0, 100, 0),
     # ⚠️ TRE LINEE, E QUELLA DI MEZZO PRIMA ERA L'UNICA - CON IL NOME SBAGLIATO.
     # Quella che questo grafico chiamava "GPU" era power1_average, che su questo
     # APU e' il consumo di TUTTO il pacchetto: 29,6 W a riposo contro i 4,1 W che
@@ -58,14 +58,14 @@ GRAFICI = [
     # quale campo sia quale lo abbiamo misurato caricando un core alla volta
     # invece di fidarci di un'intestazione.
     ("power", ("Potenza", "Power"), "W", [
-        ("apu_w", "APU", stile.OTTONE), ("cpu_w", "CPU", "#9bd24f"),
+        ("apu_w", "APU", stile.OTTONE), ("cpu_w", "CPU", stile.PALETTE["lime"]),
         ("gpu_w", "GPU", stile.COL_VOLT)], 0, None, 0),
     ("volt", ("Tensioni", "Voltages"), "mV", [
-        ("gpu_mv", "GPU", stile.COL_VOLT), ("soc_mv", "SoC", "#e8a878")], None, None, 300.0),
+        ("gpu_mv", "GPU", stile.COL_VOLT), ("soc_mv", "SoC", stile.PALETTE["copper"])], None, None, 300.0),
     ("fan", ("Ventola", "Fan"), "rpm", [("fan", ("Giri", "Speed"), stile.COL_RPM)], 0, None, 0),
     ("mem", ("Memoria", "Memory"), "MB", [
-        ("ram_used", "RAM", "#e0d05a"), ("vram_used", "VRAM", stile.OTTONE),
-        ("gtt_used", "GTT", "#b06a3a")], 0, None, 0),
+        ("ram_used", "RAM", stile.PALETTE["yellow"]), ("vram_used", "VRAM", stile.OTTONE),
+        ("gtt_used", "GTT", stile.PALETTE["copper"])], 0, None, 0),
 ]
 REC_KEYS = [k for _g, _t, _u, serie, _lo, _hi, _m in GRAFICI for k, _e, _c in serie]
 # ⚠️ Le registrazioni vecchie chiamavano "gpu_w" il consumo del pacchetto. Da
@@ -261,9 +261,7 @@ class BarreCore(QWidget):
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
-            p.fillRect(self.rect(), QColor(stile.SCHEDA))
-            p.setPen(QPen(QColor(stile.SCHEDA_BORDO), 1))
-            p.drawRect(0, 0, w - 1, h - 1)
+            stile.sfondo_scheda(p, self)
             live = [m for (_c, _k, m) in self.threads if m is not None]
             p.setFont(QFont(self.font().family(), 10, QFont.Weight.Bold))
             p.setPen(QColor(stile.OTTONE))
@@ -285,7 +283,7 @@ class BarreCore(QWidget):
                 p.setPen(QPen(QColor(stile.GRIGLIA), 1))
                 p.drawLine(gx0, yy, gx1, yy)
                 txt = "%d" % round(hi - hi * i / 4.0)
-                p.setPen(QColor(stile.OTTONE_SCURO))
+                p.setPen(QColor(stile.TESTO_3))
                 p.drawText(gx0 - 6 - p.fontMetrics().horizontalAdvance(txt), yy + 4, txt)
             n = len(self.threads)
             slot = gw / float(n)
@@ -295,7 +293,7 @@ class BarreCore(QWidget):
                 x = gx0 + slot * i + (slot - bw) / 2.0
                 if mhz is None:
                     p.setBrush(Qt.BrushStyle.NoBrush)
-                    p.setPen(QPen(QColor(216, 168, 73, 55), 1, Qt.PenStyle.DashLine))
+                    p.setPen(QPen(stile.velo(stile.OTTONE, 55), 1, Qt.PenStyle.DashLine))
                     p.drawRoundedRect(int(x), gy1 - 14, int(bw), 14, 3, 3)
                 else:
                     t = max(0.0, min(1.0, mhz / hi))
@@ -311,7 +309,7 @@ class BarreCore(QWidget):
                     p.setBrush(QBrush(grad))
                     p.drawRoundedRect(int(x), int(gy1 - bh), int(bw), int(bh), 3, 3)
                     if bw >= 26:
-                        p.setPen(QColor("#e8c878"))
+                        p.setPen(QColor(stile.PALETTE["sand"]))
                         v = "%d" % round(mhz)
                         p.drawText(int(x + (bw - p.fontMetrics().horizontalAdvance(v)) / 2), int(max(gy0 + 9, gy1 - bh - 3)), v)
                 lab = "%d" % cpu if bw < 26 else "%d·%d" % (core, cpu)
@@ -381,9 +379,9 @@ GDDR6_CHIP = 8
 # in a card the size of a postcard. So the chart shows the SPREAD: hottest,
 # average, coldest. Which chip is which is what the drawing and the tiles are
 # for; where they are all heading is what this is for.
-GDDR6_SPREAD = [("max", ("Max", "Max"), "#e8703a"),
-                ("avg", ("Media", "Average"), "#d8a849"),
-                ("min", ("Min", "Min"), "#8a6a2a")]
+GDDR6_SPREAD = [("max", ("Max", "Max"), stile.ARANCIO),
+                ("avg", ("Media", "Average"), stile.OTTONE),
+                ("min", ("Min", "Min"), stile.OTTONE_SCURO)]
 
 
 def gddr6_disponibile():
@@ -457,7 +455,7 @@ def colore_temp(c):
     """
     if c is None:
         return QColor(stile.GRIGLIA)
-    fermate = [(35, "#5a8fd8"), (48, "#8fbf6a"),
+    fermate = [(35, stile.PALETTE["blue"]), (48, stile.VERDE),
                (72, stile.OTTONE), (90, stile.ROSSO)]
     if c <= fermate[0][0]:
         return QColor(fermate[0][1])
@@ -1051,7 +1049,8 @@ class Pagina(PaginaBase):
         testa.addWidget(self.b_csv)
         self.b_rec = QPushButton("● REC")
         self.b_rec.setCheckable(True)
-        self.b_rec.setStyleSheet("QPushButton:checked{background:#7a2a1f;border-color:#e05540;color:#fff;}")
+        self.b_rec.setStyleSheet("QPushButton:checked{background:%s;border-color:%s;color:#ffffff;}"
+                                 % (stile.PALETTE["rec"], stile.ROSSO))
         self.b_rec.toggled.connect(self._rec_toggle)
         testa.addWidget(self.b_rec)
         testa.addWidget(QLabel(L("Aggiornamento", "Refresh")))
@@ -1083,6 +1082,7 @@ class Pagina(PaginaBase):
         scorri.setWidgetResizable(True)
         scorri.setFrameShape(QFrame.Shape.NoFrame)
         gabbia = QWidget()
+        gabbia.setObjectName("pagina")
         self.g = QGridLayout(gabbia)
         self.g.setContentsMargins(0, 0, 6, 0)
         self.g.setSpacing(8)
@@ -1120,7 +1120,9 @@ class Pagina(PaginaBase):
             self.g.addWidget(self.scheda_mem, 0, 0, 1, n)
             riga0 = 1
         for i, gr in enumerate(grafici):
-            self.g.addWidget(gr, riga0 + i // n, i % n)
+            # an odd one at the end takes the whole row instead of leaving a hole
+            largo = n - i % n if i == len(grafici) - 1 else 1
+            self.g.addWidget(gr, riga0 + i // n, i % n, 1, largo)
         self.g.addWidget(self.barre, riga0 + (len(grafici) + n - 1) // n, 0, 1, n)
         for c in range(n):
             self.g.setColumnStretch(c, 1)

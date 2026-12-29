@@ -43,7 +43,7 @@ def main():
     app.setDesktopFileName("os.skillfish.control-center")
     if os.path.exists(ICONA):
         app.setWindowIcon(QIcon(ICONA))
-    app.setStyleSheet(stile.QSS)
+    stile.applica(app)
     w = Finestra(pagina)
     if file_sfmon:
         w.file_da_aprire = file_sfmon
