@@ -1,0 +1,30 @@
+/* The colours of every page of the Remote Manager.
+   Here they are the brass ones. theme.js puts the others on top: the ones of the
+   desktop theme in use on the machine, or the theme chosen in the panel. No page
+   writes a colour of its own, except in drawings of real things (a board). */
+:root{
+  --bg:#0d0b06; --side:#0f0c07; --panel:#1a140b; --panel2:#211a0f; --inset:#0d0b06; --field:#241b10;
+  --cream:#efe6d3; --muted:#a9967a; --dim:#8a7c68;
+  --gold:#d8a849; --gold-lt:#e8c878; --copper:#b9722f; --gold-rgb:216,168,73; --on-gold:#1a130a;
+  --line:rgba(216,168,73,.2); --grid:#3a322a; --grid-hi:#4a4036; --axis:#8a6a2a;
+  --bg2:var(--bg); --fondo:var(--inset); --green:var(--good); --red:var(--bad);
+  --good:#8fbf6a; --good-rgb:143,191,106; --warn:#e8703a; --bad:#d85a5a; --bad-rgb:224,90,60; --bad-text:#f0b8a0;
+  --info:#7fd4ff; --on-good:#1a130a;
+  --shade:rgba(6,5,3,.72); --glass:rgba(12,10,6,.8);
+  --btn:linear-gradient(135deg,#e8c878,#d8a849 55%,#b9722f);
+  --btn2:linear-gradient(160deg,#241b10,#1a140b);
+  --btn-good:linear-gradient(135deg,#bfe08a,#9ccf6a 60%,#6e9e44);
+  --btn-bad:linear-gradient(160deg,#2a160e,#1a140b);
+  --brand:linear-gradient(100deg,#f3dca0,#d8a849 50%,#b9722f);
+  color-scheme:dark;
+}
+/* the theme menu in the top bar */
+.theme-pick{background:rgba(var(--gold-rgb),.08);color:var(--gold-lt);border:1px solid var(--line);
+  border-radius:9px;padding:7px 8px;font-weight:600;font-size:.85rem;cursor:pointer;max-width:150px}
+.theme-pick option{background:var(--panel);color:var(--cream)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+::selection{background:rgba(var(--gold-rgb),.35)}
+html{scrollbar-color:rgba(var(--gold-rgb),.4) transparent}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* the icons of icons.js: as tall as the text, in its colour */
+.ico{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}

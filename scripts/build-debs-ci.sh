@@ -1026,6 +1026,15 @@ if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
   # senza chiavi host ssh.service fallisce all'infinito su installazione fresca
   systemctl enable skillfish-sshd-keygen.service || true
+  # Up to 26.12.7 that unit also started ssh.service at every boot, enabled or
+  # not, and some older images had it disabled: without this line, whoever reaches
+  # such a machine only over the network would be locked out by the next reboot.
+  # Once, and only where SSH is answering now. From here on "disable" holds.
+  if [ -n "${2:-}" ] && dpkg --compare-versions "$2" lt 26.12.8 \
+     && systemctl is-active --quiet ssh.service \
+     && [ "$(systemctl is-enabled ssh.service 2>/dev/null)" = disabled ]; then
+    systemctl enable ssh.service >/dev/null 2>&1 || true
+  fi
   # Nella live il blocco schermo chiude fuori l'utente (password vuota):
   # il servizio si accende sempre e non fa niente sul sistema installato,
   # dove /run/live/medium non esiste.
@@ -1446,6 +1455,9 @@ put $P 0755 system/usr/local/bin/skillfish-dashboard-stop usr/local/bin/skillfis
 put $P 0755 apps/dashboard/skillfish-hub-catalog     usr/local/bin/skillfish-hub-catalog
 put $P 0644 apps/dashboard/web/index.html  usr/share/skillfish/dashboard/index.html
 put $P 0644 apps/dashboard/web/app.js      usr/share/skillfish/dashboard/app.js
+put $P 0644 apps/dashboard/web/theme.css   usr/share/skillfish/dashboard/theme.css
+put $P 0644 apps/dashboard/web/theme.js    usr/share/skillfish/dashboard/theme.js
+put $P 0644 apps/dashboard/web/icons.js    usr/share/skillfish/dashboard/icons.js
 # ⚠️ telem.js PRIMA di tutto: contiene i grafici e la tabella TELEM che
 # app.js usa. Se manca, la dashboard resta a schermo bianco.
 put $P 0644 apps/dashboard/web/telem.js    usr/share/skillfish/dashboard/telem.js

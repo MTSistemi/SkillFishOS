@@ -91,6 +91,12 @@ const STR = {
                ru: "Уже настроено ✓", es: "Ya optimizado ✓", pt: "Já otimizado ✓", de: "Bereits abgestimmt ✓",
                fr: "Déjà optimisé ✓" },
   x_applying: { it: "Applico…", en: "Applying…", pl: "Stosowanie…", uk: "Застосування…", ru: "Применяю…", es: "Aplicando…", pt: "Aplicando…", de: "Wird angewendet…", fr: "Application…" },
+  // the theme menu in the top bar
+  th_t: { it: "Tema", en: "Theme", pl: "Motyw", uk: "Тема", ru: "Тема", es: "Tema", pt: "Tema", de: "Design", fr: "Thème" },
+  th_desktop: { it: "Come il desktop", en: "As the desktop", pl: "Jak pulpit", uk: "Як на робочому столі", ru: "Как на рабочем столе", es: "Como el escritorio", pt: "Como a área de trabalho", de: "Wie der Desktop", fr: "Comme le bureau" },
+  th_steampunk: { it: "Ottone", en: "Brass", pl: "Mosiądz", uk: "Латунь", ru: "Латунь", es: "Latón", pt: "Latão", de: "Messing", fr: "Laiton" },
+  th_abyss: { it: "Abyss (scuro)", en: "Abyss (dark)", pl: "Abyss (ciemny)", uk: "Abyss (темна)", ru: "Abyss (тёмная)", es: "Abyss (oscuro)", pt: "Abyss (escuro)", de: "Abyss (dunkel)", fr: "Abyss (sombre)" },
+  th_light: { it: "Chiaro", en: "Light", pl: "Jasny", uk: "Світла", ru: "Светлая", es: "Claro", pt: "Claro", de: "Hell", fr: "Clair" },
   x_mods: { it: "Moduli esposti", en: "Exposed modules", pl: "Udostępnione moduły", uk: "Відкриті модулі",
             ru: "Открытые модули", es: "Módulos expuestos", pt: "Módulos expostos", de: "Offene Module",
             fr: "Modules exposés" },
@@ -420,7 +426,7 @@ const STR = {
                                                                                                               fr: "Erreur : " },
 };
 function T(k, vars) {
-  let s = (STR[k] && STR[k][LANG]) || (STR[k] && STR[k].en) || k;
+  let s = STR[k] ? STR[k][LANG] || STR[k].en : sfT(k);     // the other pages have words of their own
   if (vars) for (const v in vars) s = s.replace("{" + v + "}", vars[v]);
   return s;
 }
@@ -441,20 +447,23 @@ function toast(msg, ok = true) {
   if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); }
   t.textContent = msg; t.style.cssText =
     "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99;padding:10px 18px;border-radius:10px;" +
-    "font-weight:600;font-size:.9rem;color:#1a130a;background:" + (ok ? "#d8a849" : "#e07b5a") +
+    "max-width:min(92vw,46rem);font-weight:600;font-size:.9rem;color:var(--on-gold);background:" + (ok ? "var(--gold)" : "var(--warn)") +
     ";box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:1;transition:opacity .4s";
-  clearTimeout(toast._t); toast._t = setTimeout(() => { t.style.opacity = "0"; }, 2200);
+  clearTimeout(toast._t); toast._t = setTimeout(() => { t.style.opacity = "0"; }, ok ? 2200 : 6000);
 }
 async function action(p, body, okmsg) {
-  try { const j = await (await post(p, body)).json(); toast(j.ok === false ? (j.error || T("err").trim()) : (okmsg || T("done")), j.ok !== false); return j; }
-  catch (e) { toast(T("neterr"), false); }
+  const j = await SF.ask(p, body || {});
+  const ok = j.ok !== false && !j.error;
+  toast(ok ? (okmsg || T("done")) : (j.error || T("err").trim()), ok);
+  return j;
 }
+const esc = SF.esc;
 // centered modal with an embedded web app (same-origin via the dashboard proxy)
 function openFrame(title, url) {
   let m = $("#frame");
   if (!m) {
     m = document.createElement("div"); m.id = "frame";
-    m.innerHTML = '<div class="fr-box"><div class="fr-bar"><span class="fr-title"></span><span class="fr-sp"></span><button class="fr-btn" id="fr-pop" title="Nuova scheda">⤢</button><button class="fr-btn" id="fr-x">✕</button></div><iframe class="fr-if" allow="clipboard-read; clipboard-write"></iframe></div>';
+    m.innerHTML = '<div class="fr-box"><div class="fr-bar"><span class="fr-title"></span><span class="fr-sp"></span><button class="fr-btn" id="fr-pop" title="' + esc(sfC("New tab")) + '">⤢</button><button class="fr-btn" id="fr-x">✕</button></div><iframe class="fr-if" allow="clipboard-read; clipboard-write"></iframe></div>';
     document.body.appendChild(m);
     const close = () => { m.style.display = "none"; $(".fr-if", m).src = "about:blank"; };
     $("#fr-x", m).onclick = close;
@@ -469,7 +478,7 @@ function openFrame(title, url) {
 async function aiTune(card, it) {
   const box = card.querySelector("#aitune"); if (!box) return;
   box.innerHTML = '<div class="stub">…</div>';
-  let s; try { s = await (await api("/api/ai/tune")).json(); } catch (e) { box.innerHTML = '<div class="stub">errore</div>'; return; }
+  let s; try { s = await (await api("/api/ai/tune")).json(); } catch (e) { box.innerHTML = '<div class="stub">' + T("neterr") + '</div>'; return; }
   const row = (a, b) => `<div class="r"><span>${a}</span><span>${b}</span></div>`;
   // KV cache, contesto e flash-attention sono parametri del compose di Ollama:
   // con Unsloth stanno dentro Studio, quindi qui restano solo le leve di sistema.
@@ -502,7 +511,7 @@ async function openSettings() {
   let d; try { d = await (await api("/api/config")).json(); } catch (e) { return; }
   let m = $("#settings");
   if (!m) { m = document.createElement("div"); m.id = "settings"; m.className = "overlay"; document.body.appendChild(m); m.addEventListener("click", e => { if (e.target === m) m.style.display = "none"; }); }
-  const rows = (d.catalogue || []).map(c => `<label class="setrow"><input type="checkbox" data-m="${c.id}" ${d.modules[c.id] ? "checked" : ""}> ${c.icon} ${it ? c.name : (c.name_en || c.name)}</label>`).join("");
+  const rows = (d.catalogue || []).map(c => `<label class="setrow"><input type="checkbox" data-m="${c.id}" ${d.modules[c.id] ? "checked" : ""}> ${c.icon} ${sfC(c.name_en || c.name)}</label>`).join("");
   m.innerHTML = '<div class="setbox"><div class="fr-bar"><span class="fr-title">' + (T("x_mods")) + '</span><span class="fr-sp"></span><button class="fr-btn" id="set-x">✕</button></div><div class="setgrid">' + rows + "</div></div>";
   m.style.display = "flex";
   $("#set-x", m).onclick = () => m.style.display = "none";
@@ -522,8 +531,8 @@ async function openSettings() {
   });
 }
 function copyable(value) {
-  return '<span class="cpw"><b style="user-select:all">' + value + '</b> <button class="cpy" type="button" data-cp="' +
-    String(value).replace(/"/g, "&quot;") + '" title="' + T("copied") + '">📋</button></span>';
+  return '<span class="cpw"><b style="user-select:all">' + esc(value) + '</b> <button class="cpy" type="button" data-cp="' +
+    esc(value) + '" title="' + T("copied") + '">📋</button></span>';
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".cpy"); if (!b) return;
@@ -559,7 +568,7 @@ const RENDER = {
     const box = $(".charts", card); const charts = [];
     TELEM.forEach(spec => {
       const el = document.createElement("div"); el.className = "chart";
-      const labs = spec.s.map(s => `<span style="color:${s.c}">${s.l} <b class="val" data-k="${s.k}">–</b></span>`).join(" ");
+      const labs = spec.s.map(s => `<span ${SF.ink(s.c)}>${s.l} <b class="val" data-k="${s.k}">–</b></span>`).join(" ");
       el.innerHTML = `<div class="lab"><span>${T(spec.t)} (${spec.u})</span><span>${labs}</span></div><canvas></canvas>`;
       box.appendChild(el); charts.push({ spec, m: new Mini($("canvas", el), spec.s), el });
     });
@@ -576,15 +585,15 @@ const RENDER = {
   status(card) {
     card.innerHTML = "<h3>🧊 " + (T("m_sys")) + '</h3><div class="rows" id="srows">…</div>';
     const fill = async () => { try { const s = await (await api("/api/status")).json();
-      const row = (a, b) => `<div class="r"><span>${a}</span><span>${b || "–"}</span></div>`;
+      const row = (a, b) => `<div class="r"><span>${esc(a)}</span><span>${esc(b || "–")}</span></div>`;
       // Una riga per scheda di rete: cavo, Wi-Fi o ZeroTier, con l'indirizzo
       // oppure «non connessa». Un indirizzo solo, come c'era prima, non dice
       // da quale delle due sta passando ne' se l'altra e' attaccata.
       const reti = (s.reti || []).map(r => {
         const segno = r.tipo === "wifi" ? "📶" : (r.tipo === "zerotier" ? "🌐" : "🔌");
-        const che = r.tipo === "wifi" ? "Wi-Fi" : (r.tipo === "zerotier" ? "ZeroTier" : (LANG === "it" ? "cavo" : "wired"));
+        const che = r.tipo === "wifi" ? "Wi-Fi" : (r.tipo === "zerotier" ? "ZeroTier" : (sfC("wired")));
         const dove = (r.indirizzi && r.indirizzi.length) ? r.indirizzi.join(" ")
-                     : (LANG === "it" ? "non connessa" : "not connected");
+                     : (sfC("not connected"));
         return row(segno + " " + r.nome + " (" + che + ")", dove);
       }).join("");
       $("#srows", card).innerHTML = row(T("s_host"), s.host) + reti +
@@ -598,47 +607,47 @@ const RENDER = {
   async tuner(card) {
     card.innerHTML = "<h3>🎛️ " + (T("m_ctrl")) + '</h3><div id="tk">…</div>';
     let d; try { d = await (await api("/api/tuner")).json(); } catch (e) { return; }
-    const presets = (d.presets || []).map(p => `<button class="dbtn" data-preset="${p.name}" title="${(p.desc || "").replace(/"/g, "")}">${p.name}</button>`).join("");
+    const presets = (d.presets || []).map(p => `<button class="dbtn" data-preset="${esc(p.name)}" title="${esc(p.desc)}">${esc(p.label || p.name)}</button>`).join("");
+    // The presets are clocks of the BC-250: on another machine there is nothing to press.
+    // The fan is not driven from here: it has its own module, with the real curve.
     $("#tk", card).innerHTML =
       `<div class="brow" style="margin-bottom:10px"><button class="dbtn" id="opentuner" style="border-color:var(--gold)">🎛️ ${T("c_full")}</button></div>` +
-      `<div class="grp"><div class="gl">${T("c_preset")}</div><div class="brow">${presets}</div></div>` +
-      `<div class="grp"><div class="gl">${T("c_gov")}</div><div class="brow"><button class="dbtn" data-gov="balanced">${T("c_bal")}</button><button class="dbtn" data-gov="performance">${T("c_perf")}</button></div></div>` +
-      // La ventola non si comanda da qui: ha il suo modulo, con la curva
-      // vera e la pagina a schermo intero. Due posti sullo stesso PWM si
-      // sovrascrivono a vicenda.
-      "";
+      (d.bc250 === false ? "" : `<div class="grp"><div class="gl">${T("c_preset")}</div><div class="brow">${presets}</div></div>`);
     $("#opentuner", card).onclick = () => openFrame("SkillFishOS Tuner", "/static/tuner.html");
-    card.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => action("/api/tuner/preset", { name: b.dataset.preset }, T("c_applied", { x: b.dataset.preset })));
-    card.querySelectorAll("[data-gov]").forEach(b => b.onclick = () => action("/api/tuner/govmode", { mode: b.dataset.gov }, "Governor: " + b.dataset.gov));
+    card.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => {
+      const p = d.presets.find(x => x.name === b.dataset.preset);
+      if (p.cpu > 3800 && !confirm(sfC("This preset raises the CPU a lot and not every board holds it. If the board freezes, switch it off and on again: the saved settings come back. Go ahead?"))) return;
+      action("/api/tuner/preset", { name: p.name }, T("c_applied", { x: p.label || p.name }));
+    });
   },
   async giochi(card) {
     // Giochi: driver, schedulatore, Proton. La scheda mostra lo stato e apre
     // la pagina vera, come fanno Ventola e Snapshot.
     const it = LANG === "it";
-    card.innerHTML = "<h3>🎮 " + (it ? "Giochi" : "Games") + '</h3><div id="gk">…</div>';
+    card.innerHTML = "<h3>🎮 " + sfC("Games") + '</h3><div id="gk">…</div>';
     let d = {};
     try { d = await (await api("/api/giochi")).json(); } catch (e) {}
     const m = d.mesa || {}, ms = d.mesa_sistema || {}, x = d.scx || {};
-    const dove = [m.steam && "Steam", m.heroic && "Heroic", ms.attivo && (it ? "sistema" : "system")].filter(Boolean);
-    const row = (a, b) => `<div class="r"><span>${a}</span><span>${b || "–"}</span></div>`;
+    const dove = [m.steam && "Steam", m.heroic && "Heroic", ms.attivo && sfC("system")].filter(Boolean);
+    const row = (a, b) => `<div class="r"><span>${esc(a)}</span><span>${esc(b || "–")}</span></div>`;
     $("#gk", card).innerHTML = '<div class="rows">' +
-      row(it ? "Driver nostro" : "Our driver", dove.length ? dove.join(", ") : (it ? "di serie" : "stock")) +
-      row(it ? "Schedulatore" : "Scheduler", x.caricato ? (it ? "caricato" : "loaded") : (x.abilitato ? (it ? "armato" : "armed") : (it ? "spento" : "off"))) +
+      row(sfC("Our driver"), dove.length ? dove.join(", ") : sfC("stock")) +
+      row(sfC("Scheduler"), sfC(x.caricato ? "loaded" : x.abilitato ? "armed" : "stopped")) +
       row("Proton", ((d.proton || {}).default_heroic || "–")) + "</div>" +
-      '<div class="brow"><button class="dbtn" id="opengiochi" style="border-color:var(--gold)">🎮 ' + (it ? "Apri" : "Open") + "</button></div>";
-    $("#opengiochi", card).onclick = () => openFrame("SkillFishOS " + (it ? "Giochi" : "Games"), "/static/giochi.html");
+      '<div class="brow"><button class="dbtn" id="opengiochi" style="border-color:var(--gold)">🎮 ' + T("x_open") + "</button></div>";
+    $("#opengiochi", card).onclick = () => openFrame("SkillFishOS " + sfC("Games"), "/static/giochi.html");
   },
   async profili(card) {
     // Profili: un bottone per profilo, come nella finestra.
     const it = LANG === "it";
-    card.innerHTML = "<h3>🎚️ " + (it ? "Profili" : "Profiles") + '</h3><div id="pk">…</div>';
+    card.innerHTML = "<h3>🎚️ " + sfC("Profiles") + '</h3><div id="pk">…</div>';
     let d = {};
     try { d = await (await api("/api/profili")).json(); } catch (e) {}
-    const btns = Object.entries(d.profili || {}).map(([k, p]) => `<button class="dbtn" data-prof="${k}" ${d.attivo === k ? 'style="border-color:var(--gold)"' : ""}>${(it ? p.nome_it : p.nome_en) || k}</button>`).join("");
+    const btns = Object.entries(d.profili || {}).map(([k, p]) => `<button class="dbtn" data-prof="${esc(k)}" ${d.attivo === k ? 'style="border-color:var(--gold)"' : ""}>${esc((it ? p.nome_it : p.nome_en) || p.nome || k)}</button>`).join("");
     $("#pk", card).innerHTML = '<div class="brow">' + btns + '</div>' +
-      '<div class="brow" style="margin-top:8px"><button class="dbtn" id="openprofili">' + (it ? "Apri" : "Open") + "</button></div>";
-    card.querySelectorAll("[data-prof]").forEach(b => b.onclick = async () => { await action("/api/profili", { chiave: b.dataset.prof }, (it ? "Profilo applicato: " : "Profile applied: ") + b.textContent); });
-    $("#openprofili", card).onclick = () => openFrame("SkillFishOS " + (it ? "Profili" : "Profiles"), "/static/profili.html");
+      '<div class="brow" style="margin-top:8px"><button class="dbtn" id="openprofili">' + T("x_open") + "</button></div>";
+    card.querySelectorAll("[data-prof]").forEach(b => b.onclick = async () => { await action("/api/profili", { chiave: b.dataset.prof }, sfC("Profile «%s» applied").replace("%s", b.textContent)); RENDER.profili(card).then(() => addCardTools(card, "profili")); });
+    $("#openprofili", card).onclick = () => openFrame("SkillFishOS " + sfC("Profiles"), "/static/profili.html");
   },
   async ventola(card) {
     // ⚠️ La scheda mostra i due numeri che si guardano e apre il modulo vero.
@@ -658,7 +667,7 @@ const RENDER = {
       '<div class="brow"><button class="dbtn" id="openventola" style="border-color:var(--gold)">🌀 ' +
       nome + "</button></div>";
     $("#openventola", card).onclick =
-      () => openFrame("SkillFishOS Ventola", "/static/ventola.html");
+      () => openFrame("SkillFishOS " + nome, "/static/ventola.html");
   },
   async snapshots(card) {
     // ⚠️ La scheda NON gestisce gli snapshot: mostra quanti sono, quando e'
@@ -702,7 +711,7 @@ const RENDER = {
     const tutte = (d.voci || []).length;
     $("#hdk", card).innerHTML =
       '<div class="stub" style="margin-bottom:8px">' +
-      (d.acceso ? "● " : "○ ") + (d.utente || "—") +
+      (d.acceso ? "● " : "○ ") + esc(d.utente || d.error || "—") +
       "  ·  " + scelte + "/" + tutte + "</div>" +
       '<div class="brow"><button class="dbtn" id="openhud" style="border-color:var(--gold)">🪟 HUD</button></div>';
     $("#openhud", card).onclick =
@@ -724,7 +733,7 @@ const RENDER = {
   },
   launcher(card) {
     card.innerHTML = "<h3>🚀 " + (T("m_launch")) + '</h3><div class="brow">' +
-      [["console", "🎮 Console"], ["monitor", "📊 Telemetry"], ["tuner", "🎛️ Tuner"], ["hub", "📦 Hub"], ["ai", "🧠 AI"]].map(([k, l]) => `<button class="dbtn" data-app="${k}">${l}</button>`).join("") + "</div>" +
+      [["console", "🎮 Console"], ["monitor", "📊 " + T("m_telem")], ["tuner", "🎛️ Tuner"], ["hub", "📦 Hub"], ["ai", "🧠 AI"]].map(([k, l]) => `<button class="dbtn" data-app="${k}">${l}</button>`).join("") + "</div>" +
       '<div class="stub" style="margin-top:8px">' + T("la_hint") + "</div>";
     card.querySelectorAll("[data-app]").forEach(b => b.onclick = () => action("/api/launch", { what: b.dataset.app }, T("la_started", { x: b.dataset.app })));
   },
@@ -748,12 +757,16 @@ const RENDER = {
       if (!ds.length) { clearInterval(dlTimer); dlTimer = null; box.textContent = T("ai_dl_done"); setTimeout(refresh, 1500); return; }
       box.textContent = ds.map(x => x.repo_id + (x.variant ? " · " + x.variant : "") + (x.percent != null ? "  " + x.percent + "%" : "")).join("\n");
     };
-    const refresh = async () => { let s; try { s = await (await api("/api/ai")).json(); } catch (e) { return; }
+    const refresh = async (now) => { let s; try { s = await (await api("/api/ai")).json(); } catch (e) { return; }
+      // Drawing the card again would empty a field somebody is filling in, and close a
+      // list they opened: the reading of every 8 seconds waits.
+      if (now === "tick" && busy(card)) return;
       const fl = s.first_login || {};
       const conf = s.conf || {};
       const cat = s.catalog || [];
+      const studio = s.webui && (conf.lan || ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname));
       const models = cat.length
-        ? cat.map(m => `<span class="pill" style="display:inline-block;margin:2px">${m.id}${m.quant ? " · " + m.quant : ""}${m.loaded ? " · " + T("ai_loaded") : ""}</span>`).join(" ")
+        ? cat.map(m => `<span class="pill" style="display:inline-block;margin:2px">${esc(m.id)}${m.quant ? " · " + esc(m.quant) : ""}${m.loaded ? " · " + T("ai_loaded") : ""}</span>`).join(" ")
         : `<span class="stub">${T("ai_none")}</span>`;
       const ver = s.version ? (s.version + (s.update_available && s.latest ? " → " + s.latest + " " + T("ai_avail") : "")) : (s.has_key ? "—" : T("ai_needkey"));
       $("#ai", card).innerHTML =
@@ -782,7 +795,7 @@ const RENDER = {
         '<div class="brow" style="margin-top:10px">' +
         (s.running ? '<button class="dbtn danger" id="aistop">' + T("ai_stop") + '</button>' : '<button class="dbtn" id="aistart"' + (s.installed ? "" : " disabled") + '>' + T("ai_start") + '</button>') +
         '<button class="dbtn" id="aichat"' + (s.running && s.has_key ? "" : " disabled") + '>💬 ' + T("x_chat") + '</button>' +
-        '<button class="dbtn" id="aiweb"' + (s.webui ? "" : " disabled") + '>' + T("x_open") + 'Unsloth Studio ↗</button>' +
+        '<button class="dbtn" id="aiweb"' + (studio ? "" : ' disabled title="' + esc(sfC("Unsloth Studio is closed to the network: tick “Reachable from the local network” first.")) + '"') + '>' + T("x_open") + 'Unsloth Studio ↗</button>' +
         '<button class="dbtn" id="aiupd"' + (s.update_running ? " disabled" : "") + '>' + (s.installed ? T("ai_update") : T("ai_install")) + '</button></div>' +
         '<pre id="aiupdlog" class="stub" style="display:none;white-space:pre-wrap;max-height:160px;overflow:auto;margin-top:6px"></pre>' +
         '<div class="brow" style="margin-top:10px;flex-wrap:wrap;gap:10px">' +
@@ -797,7 +810,7 @@ const RENDER = {
         '<button class="dbtn" id="ailook"' + (s.running && s.has_key ? "" : " disabled") + '>' + T("ai_lookup") + '</button></div>' +
         '<div class="brow" style="margin-top:6px"><select id="aivar" class="dsel" style="flex:1" disabled></select>' +
         '<button class="dbtn" id="aidlgo" disabled>' + T("ai_download") + '</button>' +
-        '<button class="dbtn" id="aihub"' + (s.webui ? "" : " disabled") + '>' + T("ai_openhub") + ' ↗</button></div>' +
+        '<button class="dbtn" id="aihub"' + (studio ? "" : " disabled") + '>' + T("ai_openhub") + ' ↗</button></div>' +
         '<pre id="aidl" class="stub" style="white-space:pre-wrap;margin-top:4px"></pre>' +
         '<div class="brow" style="margin-top:10px"><button class="dbtn" id="aitunebtn" style="border-color:var(--gold)">⚡ ' + T("x_optai") + '</button>' +
         // Un solo pulsante che cambia scritta: acceso dice come spegnerlo,
@@ -815,12 +828,13 @@ const RENDER = {
           "</option>").join("") + "</select>" +
         ((s.livello && s.livello !== "studio" && (s.modelli || []).length)
           ? '<select id="ailmod" class="dsel" style="flex:1">' + s.modelli.map(m =>
-              '<option value="' + m.file + '"' + (m.file === s.modello ? " selected" : "") + '>' +
-              m.nome + "</option>").join("") + "</select>"
+              '<option value="' + esc(m.file) + '"' + (m.file === s.modello ? " selected" : "") + '>' +
+              esc(m.nome) + "</option>").join("") + "</select>"
           : "") +
-        '</div><div id="aitune"></div>' +
-        '<div class="stub" style="margin-top:8px">' + (it ? "Gira sulla GPU: spegnilo quando giochi. La chat completa, con file e ricerca, e' dentro Studio."
-                                                          : "It runs on the GPU: turn it off when gaming. The full chat, with files and search, is inside Studio.") + "</div>";
+        '</div>' + (s.livello && s.livello !== "studio" && !s.has_key ? '<div class="stub" style="margin-top:4px">' +
+          sfC("Without an API key the engine answers only from this machine. Create one to use it from other computers.") + '</div>' : "") +
+        '<div id="aitune"></div>' +
+        '<div class="stub" style="margin-top:8px">' + sfC("It runs on the GPU: turn it off when gaming. The full chat, with files and search, is inside Studio.") + "</div>";
       const studioUrl = "http://" + location.hostname + ":" + (s.port || 8888);
       if ($("#aistart", card)) $("#aistart", card).onclick = async () => { await action("/api/ai/start", {}, T("ai_starting")); setTimeout(refresh, 4000); };
       if ($("#aistop", card)) $("#aistop", card).onclick = async () => { await action("/api/ai/stop", {}, T("ai_stopping")); setTimeout(refresh, 2000); };
@@ -881,7 +895,7 @@ const RENDER = {
         const sel = $("#aivar", card); sel.innerHTML = "<option>…</option>"; sel.disabled = true; $("#aidlgo", card).disabled = true;
         const j = await (await api("/api/ai/variants?repo_id=" + encodeURIComponent(repo))).json().catch(() => ({}));
         sel.innerHTML = "";
-        if (!j.ok || !(j.variants || []).length) { sel.innerHTML = "<option>" + (j.error || T("ai_none")) + "</option>"; return; }
+        if (!j.ok || !(j.variants || []).length) { sel.innerHTML = "<option>" + esc(j.error || T("ai_none")) + "</option>"; return; }
         j.variants.forEach(v => { const o = document.createElement("option"); o.value = v.quant || ""; o.textContent = (v.quant || v.filename) + "  ·  " + (v.size_bytes ? (v.size_bytes / 1e9).toFixed(1) + " GB" : "?") + (v.downloaded ? "  ·  ✓" : ""); sel.appendChild(o); });
         const pref = j.variants.findIndex(v => /^(UD-Q4|Q4_K_M)/i.test(v.quant || "")); if (pref >= 0) sel.selectedIndex = pref;
         sel.disabled = false; $("#aidlgo", card).disabled = false;
@@ -896,10 +910,10 @@ const RENDER = {
       if ($("#aitunebtn", card)) $("#aitunebtn", card).onclick = () => aiTune(card, it);
       if (dlTimer) pollDl();
     };
-    refresh(); card._iv = setInterval(refresh, 8000);
+    refresh(); card._iv = setInterval(() => refresh("tick"), 8000);
   },
   wol(card) {
-    card.innerHTML = "<h3>🔋 Power schedule / WoL</h3><div id=\"wol\">…</div>";
+    card.innerHTML = "<h3>🔋 " + esc(sfC("Power schedule")) + " / WoL</h3><div id=\"wol\">…</div>";
     const refresh = async () => { let s; try { s = await (await api("/api/wol")).json(); } catch (e) { return; }
       $("#wol", card).innerHTML = '<div class="rows"><div class="r"><span>NIC</span><span>' + s.nic + '</span></div><div class="r"><span>MAC</span><span>' + copyable(s.mac) + '</span></div><div class="r"><span>' + T("w_wol") + "</span><span>" + (s.wol_enabled ? T("w_en") : T("w_dis")) + "</span></div></div>" +
         '<div class="brow" style="margin-top:10px"><button class="dbtn" id="wolt">' + (s.wol_enabled ? T("w_disbtn") : T("w_enbtn")) + "</button></div>" +
@@ -915,13 +929,14 @@ const RENDER = {
   },
   rules(card) {
     card.innerHTML = "<h3>⚙️ " + (T("m_rules")) + '</h3><div id="ru">…</div>';
-    const refresh = async () => { let s; try { s = await (await api("/api/rules")).json(); } catch (e) { return; }
-      $("#ru", card).innerHTML = '<div class="rows"><div class="r"><span>' + T("ru_throttle") + "</span><span>" + (s.enabled ? T("ru_on") : T("ru_off")) + '</span></div><div class="r"><span>' + T("ru_thresh") + "</span><span>" + s.temp_limit + " °C</span></div>" + (s.last_action ? '<div class="r"><span>' + T("ru_last") + "</span><span>" + s.last_action + "</span></div>" : "") + "</div>" +
+    const refresh = async (now) => { let s; try { s = await (await api("/api/rules")).json(); } catch (e) { return; }
+      if (now === "tick" && busy(card)) return;
+      $("#ru", card).innerHTML = '<div class="rows"><div class="r"><span>' + T("ru_throttle") + "</span><span>" + (s.enabled ? T("ru_on") : T("ru_off")) + '</span></div><div class="r"><span>' + T("ru_thresh") + "</span><span>" + s.temp_limit + " °C</span></div>" + (s.last_action ? '<div class="r"><span>' + T("ru_last") + "</span><span>" + esc(s.last_action) + "</span></div>" : "") + "</div>" +
         '<div class="brow" style="margin-top:10px"><button class="dbtn" id="rtog">' + (s.enabled ? T("ru_disable") : T("ru_enable")) + '</button><input id="rlim" class="dsel" type="number" min="70" max="100" value="' + s.temp_limit + '" style="width:64px"> °C <button class="dbtn" id="rset">' + T("ru_set") + "</button></div>";
       $("#rtog", card).onclick = async () => { await action("/api/rules", { enabled: !s.enabled }, T("ru_updated")); setTimeout(refresh, 500); };
       $("#rset", card).onclick = async () => { await action("/api/rules", { temp_limit: +$("#rlim", card).value }, T("ru_setdone")); setTimeout(refresh, 500); };
     };
-    refresh(); card._iv = setInterval(refresh, 15000);
+    refresh(); card._iv = setInterval(() => refresh("tick"), 15000);
   },
   aiops(card) {
     card.classList.add("span2");
@@ -931,12 +946,13 @@ const RENDER = {
   },
   zerotier(card) {
     card.innerHTML = "<h3>🌐 ZeroTier</h3><div id=\"zt\">…</div>";
-    const refresh = async () => {
+    const refresh = async (now) => {
       let s; try { s = await (await api("/api/zerotier")).json(); } catch (e) { return; }
+      if (now === "tick" && busy(card)) return;
       const nets = (s.networks || []).map(n => {
         const ip = (n.ip && n.ip !== "-") ? copyable(n.ip.split(",")[0]) : "—";
         const ok = n.status === "OK";
-        return `<div class="r"><span>${n.nwid} ${ok ? "●" : "○"} ${n.status}</span><span>${ip} <button class="dbtn" data-leave="${n.nwid}" style="padding:1px 8px">×</button></span></div>`;
+        return `<div class="r"><span>${esc(n.name && n.name !== "-" ? n.name : n.nwid)} ${ok ? "●" : "○"} ${esc(n.status)}</span><span>${ip} <button class="dbtn" data-leave="${esc(n.nwid)}" style="padding:1px 8px">×</button></span></div>`;
       }).join("") || `<div class="stub">${T("x_nonet")}</div>`;
       $("#zt", card).innerHTML =
         '<div class="rows"><div class="r"><span>' + (T("x_node")) + "</span><span>" + copyable(s.address) + '</span></div><div class="r"><span>' + (T("x_state")) + "</span><span>" + (s.online ? "● ONLINE" : "○ offline") + "</span></div></div>" +
@@ -946,10 +962,24 @@ const RENDER = {
       card.querySelectorAll("[data-leave]").forEach(b => b.onclick = async () => { await action("/api/zerotier/leave", { nwid: b.dataset.leave }, T("x_left")); setTimeout(refresh, 800); });
       $("#ztj", card).onclick = async () => { await action("/api/zerotier/join", { nwid: $("#ztnw", card).value.trim() }, T("x_ztsent")); setTimeout(refresh, 1500); };
     };
-    refresh(); card._iv = setInterval(refresh, 8000);
+    refresh(); card._iv = setInterval(() => refresh("tick"), 8000);
   },
-  _stub(card, mod) { card.innerHTML = `<h3>${mod.icon} ${LANG === "it" ? mod.name : (mod.name_en || mod.name)}</h3><div class="stub">${T("m_soon")}</div>`; },
+  _stub(card, mod) { card.innerHTML = `<h3>${mod.icon} ${sfC(mod.name_en || mod.name)}</h3><div class="stub">${T("m_soon")}</div>`; },
 };
+
+// Somebody is typing in this card, or has typed something that is not sent yet.
+function busy(card) {
+  if (card.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return true;
+  return [...card.querySelectorAll("input")].some(i => i.type === "checkbox" ? i.checked !== i.defaultChecked : i.value !== i.defaultValue)
+    || !!card.querySelector("#aiupdlog[style*=block], #aivar:not([disabled]), #aitune:not(:empty)");
+}
+
+// The cards sit one under the other without holes, each with its own height: a tall one
+// (the AI) used to stretch the whole row and leave the others half empty.
+const fitCard = new ResizeObserver(list => list.forEach(e => {
+  const h = e.target.offsetHeight;
+  if (h) e.target.style.gridRowEnd = "span " + Math.ceil((h + 16) / 4);
+}));
 
 let MODS = {};
 function addCardTools(card, id) {
@@ -982,7 +1012,7 @@ function renderHidden() {
     const it = LANG === "it";
     let m = $("#hidden-menu"); if (!m) { m = document.createElement("div"); m.id = "hidden-menu"; m.className = "overlay"; document.body.appendChild(m); m.addEventListener("click", e => { if (e.target === m) m.style.display = "none"; }); }
     m.innerHTML = '<div class="setbox"><div class="fr-bar"><span class="fr-title">' + (T("x_closed")) + '</span><span class="fr-sp"></span><button class="fr-btn" id="hm-x">✕</button></div><div class="setgrid">' +
-      hid.map(id => `<button class="dbtn" data-r="${id}" style="text-align:left">${MODS[id].icon} ${it ? MODS[id].name : (MODS[id].name_en || MODS[id].name)}</button>`).join("") + "</div></div>";
+      hid.map(id => `<button class="dbtn" data-r="${id}" style="text-align:left">${MODS[id].icon} ${sfC(MODS[id].name_en || MODS[id].name)}</button>`).join("") + "</div></div>";
     m.style.display = "flex"; $("#hm-x").onclick = () => m.style.display = "none";
     m.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { captureOrder(); _toggleArr(layout.hidden, b.dataset.r, false); m.style.display = "none"; buildDashboard(); });
   };
@@ -997,7 +1027,11 @@ async function buildDashboard() {
   let order = (layout.order.length ? layout.order : DEFAULT_ORDER).filter(id => MODS[id]);
   DEFAULT_ORDER.forEach(id => { if (MODS[id] && !order.includes(id)) order.push(id); });
   (data.modules || []).forEach(m => { if (!order.includes(m.id)) order.push(m.id); });
-  const grid = $("#grid"); grid.innerHTML = "";
+  const grid = $("#grid");
+  // The cards that go away take their timers and the telemetry stream with them: each
+  // time this ran, one more stream stayed open, and a browser allows six in all.
+  grid.querySelectorAll(".mod").forEach(c => { clearInterval(c._iv); if (c._es) c._es.close(); fitCard.unobserve(c); });
+  grid.innerHTML = "";
   order.forEach(id => {
     if (layout.hidden.includes(id)) return;
     const mod = MODS[id]; if (!mod) return;
@@ -1006,6 +1040,7 @@ async function buildDashboard() {
     (RENDER[id] || ((c) => RENDER._stub(c, mod)))(card, mod);
     addCardTools(card, id);
     grid.appendChild(card);
+    fitCard.observe(card);
   });
   setupDrag(grid); renderHidden();
   clearInterval(window._sw);
@@ -1023,6 +1058,8 @@ function applicaTitoli() {
     var t = T(el.getAttribute("data-i18n-title"));
     if (t) el.title = t;
   });
+  const m = $("#theme");
+  if (m) SF.menu(m, { desktop: T("th_desktop"), steampunk: T("th_steampunk"), abyss: T("th_abyss"), light: T("th_light") });
 }
 
 // Il riquadro chiuso della tendina mostra la lingua in uso. Senza questo
@@ -1054,5 +1091,6 @@ document.querySelectorAll(".lang-btn").forEach(b => b.addEventListener("click", 
 (async () => {
   document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.l === LANG));
   mostraLingua();
+  await sfCarica();
   try { const r = await api("/api/me"); if (r.ok) buildDashboard(); else showLogin(); } catch (e) { showLogin(); }
 })();

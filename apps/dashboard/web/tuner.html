@@ -3,9 +3,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="icon" href="/static/badge.png" type="image/png">
 <title>SkillFishOS Tuner</title>
+<link rel="stylesheet" href="/static/theme.css"/>
+<script src="/api/theme.js"></script>
+<script src="/static/theme.js"></script>
+<script src="/static/icons.js"></script>
 <style>
-  :root{--bg:#0d0b06;--panel:#1a140b;--panel2:#211a0f;--gold:#d8a849;--gold-lt:#e8c878;--copper:#b9722f;
-        --cream:#efe6d3;--muted:#a9967a;--line:rgba(216,168,73,.2)}
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--cream);min-height:100vh}
   .wrap{max-width:1100px;margin:0 auto;padding:16px}
@@ -19,20 +21,20 @@
   .row{display:flex;align-items:center;gap:10px;margin:9px 0;flex-wrap:wrap}
   .row label{min-width:120px;color:var(--muted);font-size:.9rem}
   input[type=range]{flex:1;min-width:140px;accent-color:var(--gold)}
-  input[type=number]{width:96px;background:#241b10;color:var(--gold-lt);border:1px solid var(--line);border-radius:8px;
+  input[type=number]{width:96px;background:var(--field);color:var(--gold-lt);border:1px solid var(--line);border-radius:8px;
         padding:6px 8px;font-family:'DejaVu Sans Mono',monospace;font-weight:700;font-size:.9rem}
   input[type=number].k{width:76px;padding:3px 6px;font-size:.85rem}
   .val{min-width:70px;text-align:right;color:var(--muted);font-family:'DejaVu Sans Mono',monospace;font-size:.85rem}
-  .btn{background:linear-gradient(135deg,#e8c878,#d8a849 55%,#b9722f);color:#1a130a;border:none;border-radius:10px;
+  .btn{background:var(--btn);color:var(--on-gold);border:none;border-radius:10px;
        padding:9px 16px;font-weight:700;cursor:pointer;font-size:.9rem}
   .btn:hover{filter:brightness(1.06)} .btn:disabled{opacity:.5;cursor:default}
-  .btn.sec{background:linear-gradient(160deg,#241b10,#1a140b);color:var(--gold-lt);border:1px solid var(--line)}
-  .btn.sec.on{background:rgba(216,168,73,.22);border-color:var(--gold)}
-  .btn.danger{background:linear-gradient(160deg,#2a160e,#1a140b);color:#f0b8a0;border:1px solid rgba(224,123,90,.5)}
+  .btn.sec{background:var(--btn2);color:var(--gold-lt);border:1px solid var(--line)}
+  .btn.sec.on{background:rgba(var(--gold-rgb),.22);border-color:var(--gold)}
+  .btn.danger{background:var(--btn-bad);color:var(--bad-text);border:1px solid rgba(var(--bad-rgb),.5)}
   .btn.mini{padding:4px 10px;font-size:.85rem}
   .brow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
   .stub{color:var(--muted);font-size:.84rem;margin-top:6px}
-  .pill{display:inline-block;background:rgba(216,168,73,.12);border:1px solid var(--line);border-radius:999px;
+  .pill{display:inline-block;background:rgba(var(--gold-rgb),.12);border:1px solid var(--line);border-radius:999px;
         padding:2px 10px;font-size:.78rem;color:var(--gold-lt)}
   .num{font-size:2.2rem;font-weight:800;color:var(--gold-lt);text-align:center;margin:8px 0}
   /* the compute units: green on, red off, grey kept on by the driver */
@@ -41,27 +43,27 @@
   .curow-l{color:var(--muted);font-size:.78rem;font-family:monospace;padding-right:6px}
   .wgp{height:34px;border-radius:8px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
        cursor:pointer;transition:.12s;font-size:.78rem;font-weight:700;font-family:monospace}
-  .wgp.on{background:#2e5a2a;border-color:#8fbf6a;color:#d4f0a0}
-  .wgp.off{background:#5a2a2a;border-color:#d85a5a;color:#f0b0b0}
-  .wgp.locked{cursor:not-allowed;background:#2a2622;border-color:#4a4036;color:#8a7c68}
+  .wgp.on{background:rgba(var(--good-rgb),.3);border-color:var(--good);color:var(--cream)}
+  .wgp.off{background:rgba(var(--bad-rgb),.28);border-color:var(--bad);color:var(--cream)}
+  .wgp.locked{cursor:not-allowed;background:var(--inset);border-color:var(--grid-hi);color:var(--dim)}
   .wgp:not(.locked):hover{filter:brightness(1.15)}
-  #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#241b10;border:1px solid var(--gold);
+  #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--field);border:1px solid var(--gold);
          color:var(--cream);padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;max-width:90vw}
   #toast.show{opacity:1}
-  pre.log{background:#08060350;border:1px solid var(--line);border-radius:10px;padding:10px;font-family:monospace;
-          font-size:.74rem;color:#bda874;max-height:200px;overflow:auto;white-space:pre-wrap;margin-top:8px;display:none}
+  pre.log{background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:monospace;
+          font-size:.74rem;color:var(--muted);max-height:200px;overflow:auto;white-space:pre-wrap;margin-top:8px;display:none}
   /* the V/F curve with the knots beside it; the table drops under the chart on a narrow screen */
   .gpuwrap{display:flex;gap:12px;flex-wrap:wrap;align-items:stretch}
-  #vf{flex:1 1 380px;min-width:300px;height:340px;background:#120e0a;border:1px solid #8a6a2a;border-radius:8px;display:block;cursor:crosshair;touch-action:none}
+  #vf{flex:1 1 380px;min-width:300px;height:auto;min-height:340px;contain:size;background:var(--inset);border:1px solid var(--line);border-radius:8px;display:block;cursor:crosshair;touch-action:none}
   .knots{flex:0 0 250px;display:flex;flex-direction:column;gap:6px}
   .knots table{border-collapse:collapse;width:100%;font-size:.85rem}
   .knots th{color:var(--muted);font-weight:600;padding:3px 4px;text-align:center}
   .knots td{padding:2px 3px;text-align:center}
-  .knots tr.sel td{background:rgba(216,168,73,.12)}
+  .knots tr.sel td{background:rgba(var(--gold-rgb),.12)}
   .knots .tb{max-height:250px;overflow:auto;border:1px solid var(--line);border-radius:8px}
   .badge{display:inline-block;border-radius:9px;padding:1px 8px;font-size:.75rem;font-weight:600;border:1px solid}
-  .b-ok{color:#8fbf6a;border-color:#8fbf6a} .b-no{color:#e8703a;border-color:#e8703a} .b-q{color:var(--muted);border-color:var(--muted)}
-  #prova{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:9}
+  .b-ok{color:var(--good);border-color:var(--good)} .b-no{color:var(--warn);border-color:var(--warn)} .b-q{color:var(--muted);border-color:var(--muted)}
+  #prova{position:fixed;inset:0;background:var(--shade);display:none;align-items:center;justify-content:center;z-index:9}
   #prova .box{background:var(--panel);border:1px solid var(--gold);border-radius:14px;padding:22px;max-width:420px;text-align:center}
   #prova .num{font-size:2.6rem}
 </style></head>
@@ -143,7 +145,7 @@
   <div class="stub" data-i18n-c="Type how many CUs you want, in pairs: the cells light up by themselves, one column then the other. Or click the cells.">…</div>
   <div class="brow" style="margin-top:8px">
     <span style="color:var(--muted);font-size:.85rem" data-i18n="t_profiles">Profiles:</span>
-    <select id="cuprof" style="background:#241b10;color:var(--gold-lt);border:1px solid var(--line);border-radius:8px;padding:6px 9px"></select>
+    <select id="cuprof" style="background:var(--field);color:var(--gold-lt);border:1px solid var(--line);border-radius:8px;padding:6px 9px"></select>
     <button class="btn sec" id="cuprofapply" data-i18n="load">Load</button>
     <button class="btn sec" id="cuprofsave" data-i18n="t_saveas">Save as…</button>
     <button class="btn danger" id="cuprofdel" data-i18n="del">Delete</button>
@@ -206,11 +208,7 @@ let cuMask = {};
 let cuFloor = 7;
 
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2600); }
-async function api(path, body){
-  const o = { credentials:"same-origin" };
-  if(body){ o.method="POST"; o.headers={"Content-Type":"application/json"}; o.body=JSON.stringify(body); }
-  return (await fetch(path, o)).json();
-}
+const api=SF.ask, esc=SF.esc;
 // the shared dictionary (English keys), same words as the native window
 function C(en){ return (typeof sfC==="function") ? sfC(en) : en; }
 function T(k){ return (typeof sfT==="function") ? sfT(k) : k; }
@@ -232,6 +230,7 @@ let GOV = null;            // last gov-get
 let PUNTI = [];            // [[mhz, mv], ...]
 let TETTO = 2100;
 let trascina = -1, ksel = -1;
+let toccata = false;       // changed by hand and not applied: the reading every 4 s leaves it alone
 const X0=300, X1=2300, Y0=650, Y1=1150, MV_MIN=700, MV_MAX=1075;
 function areaVF(c){ return {l:44,t:10,r:c.width-14,b:c.height-24}; }
 function pxVF(a,x,y){ return [a.l+(x-X0)/(X1-X0)*(a.r-a.l), a.b-(y-Y0)/(Y1-Y0)*(a.b-a.t)]; }
@@ -240,23 +239,23 @@ function disegnaVF(){
   const c=$("#vf"); c.width=c.clientWidth; c.height=c.clientHeight;
   const x=c.getContext("2d"), a=areaVF(c);
   x.clearRect(0,0,c.width,c.height); x.font="10px system-ui";
-  for(let m=500;m<=2300;m+=250){ const p=pxVF(a,m,Y0)[0]; x.strokeStyle="#3a322a"; x.beginPath(); x.moveTo(p,a.t); x.lineTo(p,a.b); x.stroke();
-    if(m%500===0){ x.fillStyle="#8a6a2a"; x.fillText(m,p-10,a.b+13); } }
-  for(let v=700;v<1150;v+=50){ const p=pxVF(a,X0,v)[1]; x.strokeStyle=(v%100)?"#3a322a":"#4a4036"; x.beginPath(); x.moveTo(a.l,p); x.lineTo(a.r,p); x.stroke();
-    if(v%100===0){ x.fillStyle="#8a6a2a"; x.fillText(v,4,p+4); } }
-  x.fillStyle="#8a6a2a"; x.fillText("MHz",a.r-24,a.b+13); x.fillText("mV",4,a.t+8);
-  for(const mv of [MV_MIN,MV_MAX]){ const p=pxVF(a,X0,mv)[1]; x.strokeStyle="rgba(216,90,90,.5)"; x.setLineDash([4,4]); x.beginPath(); x.moveTo(a.l,p); x.lineTo(a.r,p); x.stroke(); x.setLineDash([]); }
-  const tx=pxVF(a,TETTO,Y0)[0]; x.strokeStyle="#d8a849"; x.setLineDash([5,4]); x.lineWidth=1.5; x.beginPath(); x.moveTo(tx,a.t); x.lineTo(tx,a.b); x.stroke(); x.setLineDash([]); x.lineWidth=1;
-  x.fillStyle="#d8a849"; x.font="bold 10px system-ui"; x.fillText(C("ceiling %d").replace("%d",TETTO),tx+4,a.t+10); x.font="10px system-ui";
+  for(let m=500;m<=2300;m+=250){ const p=pxVF(a,m,Y0)[0]; x.strokeStyle=SF.c("#3a322a"); x.beginPath(); x.moveTo(p,a.t); x.lineTo(p,a.b); x.stroke();
+    if(m%500===0){ x.fillStyle=SF.c("#8a6a2a"); x.fillText(m,p-10,a.b+13); } }
+  for(let v=700;v<1150;v+=50){ const p=pxVF(a,X0,v)[1]; x.strokeStyle=SF.c((v%100)?"#3a322a":"#4a4036"); x.beginPath(); x.moveTo(a.l,p); x.lineTo(a.r,p); x.stroke();
+    if(v%100===0){ x.fillStyle=SF.c("#8a6a2a"); x.fillText(v,4,p+4); } }
+  x.fillStyle=SF.c("#8a6a2a"); x.fillText("MHz",a.r-24,a.b+13); x.fillText("mV",4,a.t+8);
+  for(const mv of [MV_MIN,MV_MAX]){ const p=pxVF(a,X0,mv)[1]; x.strokeStyle=SF.c("rgba(216,90,90,.5)"); x.setLineDash([4,4]); x.beginPath(); x.moveTo(a.l,p); x.lineTo(a.r,p); x.stroke(); x.setLineDash([]); }
+  const tx=pxVF(a,TETTO,Y0)[0]; x.strokeStyle=SF.c("#d8a849"); x.setLineDash([5,4]); x.lineWidth=1.5; x.beginPath(); x.moveTo(tx,a.t); x.lineTo(tx,a.b); x.stroke(); x.setLineDash([]); x.lineWidth=1;
+  x.fillStyle=SF.c("#d8a849"); x.font="bold 10px system-ui"; x.fillText(C("ceiling %d").replace("%d",TETTO),tx+4,a.t+10); x.font="10px system-ui";
   if(!PUNTI.length) return;
   x.beginPath(); x.moveTo(a.l,pxVF(a,PUNTI[0][0],PUNTI[0][1])[1]);
   for(const [m,v] of PUNTI){ const q=pxVF(a,m,v); x.lineTo(q[0],q[1]); }
   x.lineTo(a.r,pxVF(a,X1,PUNTI[PUNTI.length-1][1])[1]);
-  x.strokeStyle="#d8a849"; x.lineWidth=2; x.stroke(); x.lineWidth=1;
-  x.lineTo(a.r,a.b); x.lineTo(a.l,a.b); x.closePath(); x.fillStyle="rgba(216,168,73,.16)"; x.fill();
-  PUNTI.forEach(([m,v],i)=>{ const q=pxVF(a,m,v); x.fillStyle=(i===ksel)?"#7fd4ff":"#d8a849"; x.beginPath(); x.arc(q[0],q[1],5,0,7); x.fill();
-    if(i===trascina||i===PUNTI.length-1||i===ksel){ x.fillStyle="#c9b184"; x.fillText((i===trascina||i===ksel)?(m+" MHz  "+v+" mV"):String(v),q[0]+7,q[1]-6); } });
-  const b=GOV&&GOV.battito; if(b&&b.mhz){ const q=pxVF(a,b.mhz,Math.max(Y0,Math.min(Y1,(GOV.mv||0)))); x.fillStyle="#7fd4ff"; x.beginPath(); x.arc(q[0],q[1],4.5,0,7); x.fill(); }
+  x.strokeStyle=SF.c("#d8a849"); x.lineWidth=2; x.stroke(); x.lineWidth=1;
+  x.lineTo(a.r,a.b); x.lineTo(a.l,a.b); x.closePath(); x.fillStyle=SF.c("rgba(216,168,73,.16)"); x.fill();
+  PUNTI.forEach(([m,v],i)=>{ const q=pxVF(a,m,v); x.fillStyle=SF.c((i===ksel)?"#7fd4ff":"#d8a849"); x.beginPath(); x.arc(q[0],q[1],5,0,7); x.fill();
+    if(i===trascina||i===PUNTI.length-1||i===ksel){ x.fillStyle=SF.c("#c9b184"); x.fillText((i===trascina||i===ksel)?(m+" MHz  "+v+" mV"):String(v),q[0]+7,q[1]-6); } });
+  const b=GOV&&GOV.battito; if(b&&b.mhz){ const q=pxVF(a,b.mhz,Math.max(Y0,Math.min(Y1,(GOV.mv||0)))); x.fillStyle=SF.c("#7fd4ff"); x.beginPath(); x.arc(q[0],q[1],4.5,0,7); x.fill(); }
 }
 function vicinoVF(mx,my){ const c=$("#vf"), a=areaVF(c); for(let i=0;i<PUNTI.length;i++){ const q=pxVF(a,PUNTI[i][0],PUNTI[i][1]); if((q[0]-mx)**2+(q[1]-my)**2<=144) return i; } return -1; }
 function clampaVF(m,v){ return [Math.max(350,Math.min(2300,Math.round(m/5)*5)), Math.max(MV_MIN,Math.min(MV_MAX,Math.round(v/5)*5))]; }
@@ -271,7 +270,7 @@ function tabellaVF(){ const tb=$("#ktab"); tb.innerHTML="";
     tb.appendChild(tr); }); }
 function sistemaVF(){ PUNTI.sort((p,q)=>p[0]-q[0]); for(let i=1;i<PUNTI.length;i++) if(PUNTI[i][1]<PUNTI[i-1][1]) PUNTI[i][1]=PUNTI[i-1][1];
   TETTO=Math.max(PUNTI[0][0],Math.min(PUNTI[PUNTI.length-1][0],TETTO)); $("#tetto").value=TETTO;
-  $("#gpunota").textContent=C("changed, not applied"); tabellaVF(); disegnaVF(); }
+  toccata=true; $("#gpunota").textContent=C("changed, not applied"); tabellaVF(); disegnaVF(); }
 $("#kadd").onclick=()=>{ if(!PUNTI.length){ PUNTI.push([1000,800]); } else { const i=(ksel>=0&&ksel<PUNTI.length-1)?ksel:PUNTI.length-1;
   const n=(i<PUNTI.length-1)?[Math.round((PUNTI[i][0]+PUNTI[i+1][0])/2),Math.round((PUNTI[i][1]+PUNTI[i+1][1])/2)]:[Math.min(2300,PUNTI[i][0]+50),PUNTI[i][1]]; PUNTI.push(n); } sistemaVF(); };
 $("#kdel").onclick=()=>{ if(ksel>=0&&ksel<PUNTI.length&&PUNTI.length>2){ PUNTI.splice(ksel,1); ksel=-1; sistemaVF(); } };
@@ -284,42 +283,44 @@ window.addEventListener("mousemove",e=>{ if(trascina<0) return; const c=$("#vf")
   if(trascina>0) m=Math.max(m,PUNTI[trascina-1][0]+5); if(trascina<PUNTI.length-1) m=Math.min(m,PUNTI[trascina+1][0]-5);
   PUNTI[trascina]=clampaVF(m,v); disegnaVF(); });
 window.addEventListener("mouseup",()=>{ if(trascina>=0){ trascina=-1; sistemaVF(); } });
-$("#tetto").onchange=()=>{ TETTO=+$("#tetto").value||TETTO; if(PUNTI.length) TETTO=Math.max(PUNTI[0][0],Math.min(PUNTI[PUNTI.length-1][0],TETTO)); $("#tetto").value=TETTO; $("#gpunota").textContent=C("changed, not applied"); disegnaVF(); };
+$("#tetto").onchange=()=>{ TETTO=+$("#tetto").value||TETTO; if(PUNTI.length) TETTO=Math.max(PUNTI[0][0],Math.min(PUNTI[PUNTI.length-1][0],TETTO)); $("#tetto").value=TETTO; toccata=true; $("#gpunota").textContent=C("changed, not applied"); disegnaVF(); };
 document.querySelectorAll("[data-tetto]").forEach(b=> b.onclick=()=>{ $("#tetto").value=+b.dataset.tetto; $("#tetto").onchange(); });
 $("#misurato").onclick=async()=>{ const r=await api("/api/tuner/gov"); const p=(r.predefinita||{}).curva; if(p){ PUNTI=p.map(q=>[q[0],q[1]]); TETTO=2100; sistemaVF(); } };
-$("#gpuannulla").onclick=()=>caricaGov();
+$("#gpuannulla").onclick=()=>{ toccata=false; $("#gpunota").textContent=""; caricaGov(); };
 async function caricaGov(){
   const r=await api("/api/tuner/gov"); if(!r||!r.ok) return; GOV=r;
-  if(trascina<0){ const c=r.conf||{}; PUNTI=(c.curva||[[350,700],[2100,1050]]).map(q=>[q[0],q[1]]); TETTO=c.freq_max||PUNTI[PUNTI.length-1][0]; $("#tetto").value=TETTO; tabellaVF(); }
+  if(trascina<0&&!toccata&&!$("#ktab").contains(document.activeElement)&&document.activeElement!==$("#tetto")){ const c=r.conf||{}; PUNTI=(c.curva||[[350,700],[2100,1050]]).map(q=>[q[0],q[1]]); TETTO=c.freq_max||PUNTI[PUNTI.length-1][0]; $("#tetto").value=TETTO; tabellaVF(); }
   const vivo=r.battito && (Date.now()/1000-r.battito.quando<5);
   const b=$("#govstato"); b.className="badge "+(r.prova?"b-q":(vivo?"b-ok":"b-no")); b.textContent=r.prova?C("trial running"):(vivo?C("governor running"):C("governor stopped"));
   $("#govcb").checked=!!r.abilitato; if(!$("#gpunota").textContent) $("#gpunota").textContent=C("curve in use"); disegnaVF();
 }
-$("#govcb").onchange=async e=>{ const x=await api("/api/tuner/gov",{azione:"attiva",on:e.target.checked}); if(!x.ok) toast(x.err||"?"); setTimeout(caricaGov,1500); };
+$("#govcb").onchange=async e=>{ const x=await api("/api/tuner/gov",{azione:"attiva",on:e.target.checked}); if(!x.ok) toast(x.error); setTimeout(caricaGov,1500); };
 // Apply = trial with countdown. The board may hang: the old curve stays on disk.
 let provaTimer=null, provaResto=0;
 async function provaFine(tieni){ clearInterval(provaTimer); provaTimer=null; $("#prova").style.display="none";
   const x=await api("/api/tuner/gov",{azione:tieni?"conferma":"annulla"});
-  toast(tieni?(x.ok?C("applied"):(x.err||"?")):C("cancelled: the previous curve is back")); $("#gpunota").textContent=""; setTimeout(caricaGov,2000); }
+  toast(tieni?(x.ok?C("applied"):x.error):C("cancelled: the previous curve is back")); toccata=false; $("#gpunota").textContent=""; setTimeout(caricaGov,2000); }
 $("#provasi").onclick=()=>provaFine(true); $("#provano").onclick=()=>provaFine(false);
 $("#gpuapply").onclick=async()=>{ const conf=Object.assign({},GOV&&GOV.conf||{},{curva:PUNTI.map(q=>[q[0],q[1]]),freq_max:TETTO});
   toast(C("starting the trial…")); const x=await api("/api/tuner/gov",{azione:"prova",conf});
-  if(!x.ok){ toast(x.err||"?"); if(String(x.err||"").indexOf("prova")>=0) await api("/api/tuner/gov",{azione:"annulla"}); return; }
+  if(x.ok) toccata=false;
+  if(!x.ok){ toast(x.error); if(x.codice==="prova") await api("/api/tuner/gov",{azione:"annulla"}); return; }
   provaResto=25; $("#provasec").textContent=provaResto+" s"; $("#prova").style.display="flex";
   provaTimer=setInterval(async()=>{ provaResto--; $("#provasec").textContent=Math.max(0,provaResto)+" s";
     try{ const r=await api("/api/tuner/gov"); const b=r.battito; if(b) $("#provavivo").textContent=b.mhz+" MHz · "+b.gradi+" °C · "+b.watt+" W · "+C("load")+" "+b.carico+"%"; }catch(e){}
     if(provaResto<=0) provaFine(false); },1000); };
 window.addEventListener("resize",disegnaVF);
+window.addEventListener("sftheme",disegnaVF);
 
 // ================= CPU: values by hand, tests with countdown and Stop =================
 const setMhz=bindPair("cmhz"), setScale=bindPair("cscale",v=>{ $("#cscalev").textContent=v?("−"+(-v*6.25).toFixed(0)+" mV"):"0 mV"; }), setTemp=bindPair("ctemp");
 function cpuVals(){ return {mhz:+$("#cmhzn").value, scale:+$("#cscalen").value, temp:+$("#ctempn").value}; }
-$("#cpuapply").onclick=async()=>{ const x=await api("/api/tuner/cpu",cpuVals()); toast(x.ok?T("p_cpuapp"):"Errore CPU"); };
-$("#cpupersist").onclick=async()=>{ const x=await api("/api/tuner/cpu",Object.assign(cpuVals(),{persist:true})); toast(x.ok?T("p_savedboot"):"Errore"); };
+$("#cpuapply").onclick=async()=>{ const x=await api("/api/tuner/cpu",cpuVals()); toast(x.ok?T("p_cpuapp"):x.error); };
+$("#cpupersist").onclick=async()=>{ const x=await api("/api/tuner/cpu",Object.assign(cpuVals(),{persist:true})); toast(x.ok?T("p_savedboot"):x.error); };
 function lg(id,msg,clear){ const e=$("#"+id); e.style.display="block"; if(clear)e.textContent=""; e.textContent+=(e.textContent?"\n":"")+msg; e.scrollTop=e.scrollHeight; }
 let provaCpuTimer=null, provaCpuFine=null, esitiVisti=0;
 function bottoniCpu(inCorso){ ["cpuuv","cpuwiz","cputest","cpuapply","cpupersist"].forEach(i=>$("#"+i).disabled=inCorso); $("#cpustop").disabled=!inCorso; }
-async function avviaProvaCpu(corpo, testo, fine){ const x=await api("/api/tuner/cpu-prova",corpo); if(!x.ok){ toast(x.err||"?"); return; }
+async function avviaProvaCpu(corpo, testo, fine){ const x=await api("/api/tuner/cpu-prova",corpo); if(!x.ok){ toast(x.error); return; }
   bottoniCpu(true); esitiVisti=0; lg("cpulog",testo,true); $("#cpuconto").style.display="block"; provaCpuFine=fine;
   provaCpuTimer=setInterval(async()=>{ const s=await api("/api/tuner/cpu-prova"); if(!s.ok) return;
     $("#cpuconto").textContent=s.attiva?(s.etichetta+"   "+s.resto+" s"):"";
@@ -344,8 +345,8 @@ function renderCPUCores(){ const g=$("#cpugrid"); if(!g) return; g.innerHTML="";
 async function loadCPUCores(){ const r=await api("/api/tuner/cpu-cores"); if(!r||!r.cores) return; CPU_CORES=r.cores; cpuWant={}; CPU_CORES.forEach(c=>cpuWant[c.core]=c.online); $("#smtcb").checked=(r.smt||"on")==="on"; renderCPUCores(); }
 async function loadCore8(){ const r=await api("/api/tuner/coreunlock"); if(!r||!r.ok) return; $("#core8cb").checked=!!r.abilitato; $("#core8cb").disabled=!r.supportato;
   const e=r.efi||{}; $("#efi8cb").checked=!!(e.installato&&e.primo); $("#efi8cb").disabled=!(e.supportato&&r.supportato); }
-$("#core8cb").onchange=async e=>{ const x=await api("/api/tuner/coreunlock",{on:e.target.checked}); toast(x.ok?C("8-core unlock %s: from the next boot.").replace("%s",e.target.checked?C("on"):C("off")):(x.err||"?")); loadCore8(); };
-$("#efi8cb").onchange=async e=>{ const x=await api("/api/tuner/coreunlock",{efi:e.target.checked}); toast(x.ok?C("EFI unlock %s.").replace("%s",e.target.checked?C("installed, first at boot"):C("removed")):(x.out||x.err||"?")); loadCore8(); };
+$("#core8cb").onchange=async e=>{ const x=await api("/api/tuner/coreunlock",{on:e.target.checked}); toast(x.ok?C("8-core unlock %s: from the next boot.").replace("%s",e.target.checked?C("on"):C("off")):x.error); loadCore8(); };
+$("#efi8cb").onchange=async e=>{ const x=await api("/api/tuner/coreunlock",{efi:e.target.checked}); toast(x.ok?C("EFI unlock %s.").replace("%s",e.target.checked?C("installed, first at boot"):C("removed")):(x.error||x.out)); loadCore8(); };
 
 // ================= compute units =================
 function renderCU(){ const g=$("#cugrid"); g.innerHTML='<div class="cuh"></div>'+[0,1,2,3,4].map(i=>'<div class="cuh">WGP '+i+'</div>').join('');
@@ -363,27 +364,26 @@ function fill(){ const s=STATE; const c=s.cpu||{}, cu=s.cu||{}, vr=s.vram||{};
   $("#live").textContent="CU: "+(cu.active!=null?cu.active:"–")+" / "+(cu.max!=null?cu.max:"–");
   $("#vram").value=vr.uma_mb||8192; }
 async function load(){ const r=await api("/api/tuner"); STATE=(r.state&&r.state.data)||{};
-  const pc=$("#presets"); pc.innerHTML=""; (r.presets||[]).forEach(p=>{ const b=document.createElement("button"); b.className="btn sec"; b.textContent=p.name;
-    b.onclick=async()=>{ $("#presetdesc").textContent=p.desc||""; const x=await api("/api/tuner/preset",{name:p.name}); toast(x.ok?(T("p_presetapp").replace("{x}",p.name)):("Errore: "+(x.error||""))); setTimeout(load,600); setTimeout(caricaGov,3000); }; pc.appendChild(b); });
+  const pc=$("#presets"); pc.innerHTML=""; (r.presets||[]).forEach(p=>{ const b=document.createElement("button"); b.className="btn sec"; b.textContent=p.label||p.name; b.title=p.desc||"";
+    b.onclick=async()=>{ if(p.cpu>3800&&!confirm(C("This preset raises the CPU a lot and not every board holds it. If the board freezes, switch it off and on again: the saved settings come back. Go ahead?"))) return; $("#presetdesc").textContent=p.desc||""; const x=await api("/api/tuner/preset",{name:p.name}); toast(x.ok?(T("p_presetapp").replace("{x}",p.label||p.name)):x.error); setTimeout(load,600); setTimeout(caricaGov,3000); }; pc.appendChild(b); });
   fill(); }
 $("#reload").onclick=()=>{ load(); caricaGov(); loadCore8(); };
 document.querySelectorAll("[data-cores]").forEach(b=> b.onclick=()=>{ const k=+b.dataset.cores; CPU_CORES.forEach(c=> cpuWant[c.core]=(k>=CPU_CORES.length)?true:(c.core<k||!c.removable)); renderCPUCores(); });
 $("#cpucoresapply").onclick=async()=>{ const cores=CPU_CORES.map(c=>({core:c.core,online:!!cpuWant[c.core]})); const x=await api("/api/tuner/cpu-cores",{cores});
-  if(x&&x.ok){ CPU_CORES=x.cores||CPU_CORES; cpuWant={}; CPU_CORES.forEach(c=>cpuWant[c.core]=c.online); renderCPUCores(); toast(T("p_coresapp")+(x.nproc||"?")+" thread"); } else toast("Errore core: "+((x&&x.err)||"")); };
-$("#smtcb").onchange=async()=>{ const on=$("#smtcb").checked; const x=await api("/api/tuner/cpu-cores",{smt:on}); if(x&&x.ok){ await loadCPUCores(); } else toast("SMT: "+((x&&x.err)||"errore")); };
-$("#cuapply").onclick=async()=>{ const rows=CU_ROWS.map(([k])=>cuMask[k]|cuFloor); const x=await api("/api/tuner/cu",{rows}); toast(x.ok?(T("p_cuapp")+(x.active||cuActive())):("Errore CU: "+(x.err||x.error||""))); setTimeout(load,500); };
+  if(x&&x.ok){ CPU_CORES=x.cores||CPU_CORES; cpuWant={}; CPU_CORES.forEach(c=>cpuWant[c.core]=c.online); renderCPUCores(); toast(T("p_coresapp")+(x.nproc||"?")+" thread"); } else toast(x.error); };
+$("#smtcb").onchange=async()=>{ const on=$("#smtcb").checked; const x=await api("/api/tuner/cpu-cores",{smt:on}); if(x&&x.ok){ await loadCPUCores(); } else { toast(x.error); await loadCPUCores(); }; };
+$("#cuapply").onclick=async()=>{ const rows=CU_ROWS.map(([k])=>cuMask[k]|cuFloor); const x=await api("/api/tuner/cu",{rows}); toast(x.ok?(T("p_cuapp")+(x.active||cuActive())):x.error); setTimeout(load,500); };
 $("#cutest").onclick=async()=>{ if(!confirm(C("Turns on one extra CU pair at a time under vkpeak and watches for GPU errors. Two or three minutes. Proceed?"))) return; const l=$("#cutestlog"); l.style.display="block"; l.textContent=T("p_cutest"); $("#cutest").disabled=true; const x=await api("/api/tuner/cu-test",{}); $("#cutest").disabled=false; l.textContent=JSON.stringify(x,null,2); };
 document.querySelectorAll("[data-vram]").forEach(b=> b.onclick=()=>{ $("#vram").value=+b.dataset.vram; });
-$("#vramapply").onclick=async()=>{ const mb=Math.max(512,Math.min(12288,+$("#vram").value||8192)); if(!confirm(C("VRAM to %d MB? A reboot is needed.").replace("%d",mb))) return; const x=await api("/api/tuner/vram",{mb}); toast(x.ok?T("p_vramset"):"Errore VRAM"); };
+$("#vramapply").onclick=async()=>{ const mb=Math.max(512,Math.min(12288,+$("#vram").value||8192)); if(!confirm(C("VRAM to %d MB? A reboot is needed.").replace("%d",mb))) return; const x=await api("/api/tuner/vram",{mb}); toast(x.ok?T("p_vramset"):x.error); };
 async function loadProfiles(){ const r=await api("/api/tuner/cu-profiles"); const sel=$("#cuprof"); const cur=sel.value; const names=Object.keys(r.profiles||{}); sel.innerHTML=names.length?names.map(n=>'<option>'+esc(n)+'</option>').join(""):'<option value="">–</option>'; if(cur&&names.includes(cur)) sel.value=cur; }
-$("#cuprofsave").onclick=async()=>{ const n=prompt(T("p_cuprofname")); if(!n)return; const rows=CU_ROWS.map(([k])=>cuMask[k]|cuFloor); const x=await api("/api/tuner/cu-profile",{action:"save",name:n,rows}); if(x.ok){ await loadProfiles(); $("#cuprof").value=n; } else toast("Errore: "+(x.error||"")); };
-$("#cuprofapply").onclick=async()=>{ const n=$("#cuprof").value; if(!n)return; const x=await api("/api/tuner/cu-profile",{action:"apply",name:n}); toast(x.ok?(T("p_profapp")+(x.active||"")+" CU"):("Errore: "+(x.err||x.error||""))); setTimeout(load,500); };
+$("#cuprofsave").onclick=async()=>{ const n=prompt(T("p_cuprofname")); if(!n)return; const rows=CU_ROWS.map(([k])=>cuMask[k]|cuFloor); const x=await api("/api/tuner/cu-profile",{action:"save",name:n,rows}); if(x.ok){ await loadProfiles(); $("#cuprof").value=n; } else toastx.error; };
+$("#cuprofapply").onclick=async()=>{ const n=$("#cuprof").value; if(!n)return; const x=await api("/api/tuner/cu-profile",{action:"apply",name:n}); toast(x.ok?(T("p_profapp")+(x.active||"")+" CU"):x.error); setTimeout(load,500); };
 $("#cuprofdel").onclick=async()=>{ const n=$("#cuprof").value; if(!n||!confirm(T("p_profdelq2").replace("{x}",n)))return; const x=await api("/api/tuner/cu-profile",{action:"delete",name:n}); if(x.ok){ await loadProfiles(); } };
 async function loadCoremap(){ const r=await api("/api/tuner/coremap"); const el=$("#coremap"); if(!r.ok||!r.cpus){ el.innerHTML='<span class="stub">'+T("p_navail")+'</span>'; return; }
   const byCore={}; r.cpus.forEach(c=>{ (byCore[c.core]=byCore[c.core]||[]).push(c); });
-  let h='<table style="width:100%;border-collapse:collapse;font-size:.85rem">'; Object.keys(byCore).sort((a,b)=>a-b).forEach(core=>{ const cs=byCore[core]; h+='<tr style="border-top:1px solid rgba(216,168,73,.1)"><td style="padding:5px 4px">core '+core+'</td><td class="val" style="text-align:left">CPU '+esc(cs.map(c=>c.cpu).join(", "))+'</td><td style="text-align:right;color:var(--gold-lt);font-family:monospace">'+esc(cs.map(c=>c.mhz).filter(Boolean).join("/"))+'</td></tr>'; });
+  let h='<table style="width:100%;border-collapse:collapse;font-size:.85rem">'; Object.keys(byCore).sort((a,b)=>a-b).forEach(core=>{ const cs=byCore[core]; h+='<tr style="border-top:1px solid rgba(var(--gold-rgb),.1)"><td style="padding:5px 4px">core '+core+'</td><td class="val" style="text-align:left">CPU '+esc(cs.map(c=>c.cpu).join(", "))+'</td><td style="text-align:right;color:var(--gold-lt);font-family:monospace">'+esc(cs.map(c=>c.mhz).filter(Boolean).join("/"))+'</td></tr>'; });
   el.innerHTML=h+'</table>'; }
-function esc(s){ return String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
 $("#openventola").onclick=()=>{ location.href="/static/ventola.html"; };
 async function loadSCX(){ const cb=$("#scxcb"); const r=await api("/api/tuner/scx"); if(!r) return; cb.checked=!!r.abilitato; cb.disabled=!r.supportato; }
 // the CPU frequency governor (issue #95)
@@ -393,9 +393,9 @@ async function loadCpuGov(){ const r=await api("/api/tuner/cpu-gov"); if(!r) ret
   if(av.length){ sel.innerHTML=av.map(g=>'<option>'+esc(g)+'</option>').join(""); sel.value=r.saved||(r.current||[""])[0]; sel.style.display=ap.style.display=""; }
   else if(r.bc250 && r.pstates!=="on"){ note.textContent=C("The CPU P-states need turning on first, then a restart."); ps.style.display=""; }
   else note.textContent=C("This machine exposes no CPU governor."); }
-$("#cpugovapply").onclick=async()=>{ const g=$("#cpugov").value; const x=await api("/api/tuner/cpu-gov",{gov:g}); toast(x&&x.ok?C("Governor %s, at the next boot too.").replace("%s",g):("Errore: "+((x&&x.err)||""))); loadCpuGov(); };
-$("#pstateson").onclick=async()=>{ if(!confirm(C("Install the CPU P-state tables? They take effect after a restart."))) return; const x=await api("/api/tuner/cpu-gov",{pstates:true}); toast(x&&x.ok?C("P-states turned on: restart to use them."):("Errore: "+((x&&(x.err||x.out))||""))); };
-$("#scxcb").onchange=async e=>{ const x=await api("/api/tuner/scx",{on:e.target.checked}); if(!(x&&x.ok)) toast("Errore: "+((x&&x.err)||"")); setTimeout(loadSCX,800); };
+$("#cpugovapply").onclick=async()=>{ const g=$("#cpugov").value; const x=await api("/api/tuner/cpu-gov",{gov:g}); toast(x&&x.ok?C("Governor %s, at the next boot too.").replace("%s",g):x.error); loadCpuGov(); };
+$("#pstateson").onclick=async()=>{ if(!confirm(C("Install the CPU P-state tables? They take effect after a restart."))) return; const x=await api("/api/tuner/cpu-gov",{pstates:true}); toast(x&&x.ok?C("P-states turned on: restart to use them."):(x.error||x.out)); };
+$("#scxcb").onchange=async e=>{ const x=await api("/api/tuner/scx",{on:e.target.checked}); if(!(x&&x.ok)) toast(x.error); setTimeout(loadSCX,800); };
 
 (typeof sfCarica==="function"?sfCarica():Promise.resolve()).then(()=>{ applicaC(); load(); caricaGov(); loadProfiles(); loadCoremap(); loadCPUCores(); loadCore8(); loadSCX(); loadCpuGov(); setInterval(caricaGov,4000); });
 </script>

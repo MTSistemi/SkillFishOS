@@ -2,7 +2,7 @@
 <html lang="it"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="icon" href="/static/badge.png" type="image/png">
-<title>SkillFishOS Ventola</title>
+<title>SkillFishOS Fan</title>
 <!--
   SkillFishOS Ventola, dal web.
 
@@ -19,23 +19,25 @@
     dentro       la curva, spostabile e ridimensionabile;
     in basso     preset e comandi, il resto dietro ai pulsanti.
 -->
+<link rel="stylesheet" href="/static/theme.css"/>
+<script src="/api/theme.js"></script>
+<script src="/static/theme.js"></script>
+<script src="/static/icons.js"></script>
 <style>
-  :root{--bg:#0d0b06;--panel:#1a140b;--panel2:#211a0f;--gold:#d8a849;--gold-lt:#e8c878;--copper:#b9722f;
-        --cream:#efe6d3;--muted:#a9967a;--line:rgba(216,168,73,.2);--fondo:#15110d}
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--cream);height:100vh;
        display:flex;flex-direction:column;overflow:hidden}
   header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
   header b{color:var(--gold-lt);font-size:1.05rem}
   .sp{flex:1}
-  .pill{display:inline-block;background:rgba(216,168,73,.12);border:1px solid var(--line);border-radius:999px;
+  .pill{display:inline-block;background:rgba(var(--gold-rgb),.12);border:1px solid var(--line);border-radius:999px;
         padding:2px 10px;font-size:.78rem;color:var(--gold-lt)}
-  select,input[type=number]{background:#120e08;color:var(--cream);border:1px solid var(--line);
+  select,input[type=number]{background:var(--inset);color:var(--cream);border:1px solid var(--line);
         border-radius:8px;padding:5px 8px;font-size:.85rem}
-  .btn{background:linear-gradient(135deg,#e8c878,#d8a849 55%,#b9722f);color:#1a130a;border:none;border-radius:10px;
+  .btn{background:var(--btn);color:var(--on-gold);border:none;border-radius:10px;
        padding:8px 15px;font-weight:700;cursor:pointer;font-size:.88rem}
   .btn:hover{filter:brightness(1.06)} .btn:disabled{opacity:.5;cursor:default}
-  .btn.sec{background:linear-gradient(160deg,#241b10,#1a140b);color:var(--gold-lt);border:1px solid var(--line)}
+  .btn.sec{background:var(--btn2);color:var(--gold-lt);border:1px solid var(--line)}
 
   main{flex:1;display:flex;gap:10px;padding:10px;min-height:0}
   /* ⚠️ Scorre ma la barra non si vede: la colonna dei valori e i riquadri sono
@@ -47,18 +49,18 @@
   #tessere{width:168px;flex:none;overflow-y:auto;display:flex;flex-direction:column;gap:5px;
            scrollbar-width:none;-ms-overflow-style:none}
   #tessere::-webkit-scrollbar{display:none;width:0}
-  .tes{border:1px solid #3a322a;border-radius:6px;background:var(--fondo);padding:4px 8px;cursor:pointer;
+  .tes{border:1px solid var(--grid);border-radius:6px;background:var(--fondo);padding:4px 8px;cursor:pointer;
        user-select:none}
-  .tes .n{font-size:.66rem;color:#7a6c58;line-height:1.2}
-  .tes .v{font-size:.95rem;font-weight:700;color:#8a7c68;font-family:'DejaVu Sans Mono',monospace}
+  .tes .n{font-size:.66rem;color:var(--dim);line-height:1.2}
+  .tes .v{font-size:.95rem;font-weight:700;color:var(--dim);font-family:'DejaVu Sans Mono',monospace}
   #area{flex:1;position:relative;min-width:0;display:flex;flex-direction:column}
   #graf{flex:1;width:100%;background:var(--fondo);border:1px solid var(--line);border-radius:10px;display:block}
   /* la curva: sta DENTRO al grafico, si sposta per la barretta e si tira dall'angolo */
   #curvabox{position:absolute;width:340px;height:224px;background:var(--fondo);border:1px solid var(--copper);
             border-radius:6px;overflow:hidden}
-  #curvabar{height:17px;background:#241f19;color:var(--gold);font-size:.68rem;font-weight:700;
+  #curvabar{height:17px;background:var(--panel2);color:var(--gold);font-size:.68rem;font-weight:700;
             padding:2px 7px;cursor:move;display:flex;align-items:center;gap:6px;user-select:none}
-  #curvabar .gr{flex:1;text-align:center;color:#7a6c58;letter-spacing:2px}
+  #curvabar .gr{flex:1;text-align:center;color:var(--dim);letter-spacing:2px}
   #curvabar .cl{cursor:pointer;color:var(--gold-lt)}
   #curva{display:block;width:100%}
   #tira{position:absolute;right:0;bottom:0;width:15px;height:15px;cursor:nwse-resize}
@@ -67,9 +69,9 @@
   .pset label{cursor:pointer;color:var(--cream)}
   .col{display:flex;flex-direction:column;gap:5px}
   #motivo{color:var(--muted);font-size:.84rem}
-  #allarme{color:#e0703a;font-weight:700;font-size:.84rem}
+  #allarme{color:var(--warn);font-weight:700;font-size:.84rem}
   /* i riquadri che si aprono quando servono */
-  .ov{position:fixed;inset:0;background:rgba(6,5,3,.72);display:none;align-items:center;justify-content:center;z-index:20}
+  .ov{position:fixed;inset:0;background:var(--shade);display:none;align-items:center;justify-content:center;z-index:20}
   .ov.on{display:flex}
   .bx{background:linear-gradient(160deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:14px;
       padding:16px;min-width:340px;max-width:92vw;max-height:88vh;overflow:auto;
@@ -78,15 +80,16 @@
   .bx h3{color:var(--gold-lt);font-size:1rem;margin-bottom:10px}
   .row{display:flex;align-items:center;gap:10px;margin:8px 0}
   .row label{min-width:150px;color:var(--muted);font-size:.88rem}
-  #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#241b10;border:1px solid var(--gold);
+  #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--field);border:1px solid var(--gold);
          color:var(--cream);padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:30}
   #toast.show{opacity:1}
 </style></head>
 <body>
 <header>
-  <b>🌀 SkillFishOS Ventola</b>
+  <b>🌀 SkillFishOS <span data-i18n="v_fanmod">Fan</span></b>
   <span class="pill" id="live">—</span>
   <span id="motivo"></span>
+  <button class="btn" id="accendi" style="display:none"></button>
   <span class="sp"></span>
   <span id="allarme"></span>
   <span style="color:var(--muted);font-size:.85rem" data-i18n="v_refresh">Aggiornamento</span>
@@ -131,12 +134,7 @@
 <script>
 const $=(s,r)=>(r||document).querySelector(s);
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600);}
-async function api(path, body){
-  const o = body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {};
-  const r = await fetch(path, o);
-  if (r.status === 401){ location.href = "/"; return {}; }
-  return r.json();
-}
+const api=SF.ask, esc=SF.esc;
 // ⚠️ Gli stessi colori della finestra: chi guarda il grafico sul monitor della
 // scheda e poi da remoto deve riconoscere le linee, non ricominciare da capo.
 const CT=["#e8703a","#d85a5a","#c78be0","#7fd4ff","#8fbf6a","#e0d05a","#b06a3a","#5a8fd8"];
@@ -198,13 +196,13 @@ function aggiornaTessere(){
   for(const k of ORD){
     const s=SERIE[k], d=$("#tes-"+btoa(k).replace(/=/g,""));
     if(!d) continue;
-    const c=s.on?s.col:"#7a6c58";
+    const c=s.on?SF.c(s.col):"var(--dim)";
     d.querySelector(".n").textContent=s.et;
     d.querySelector(".n").style.color=c;
     d.querySelector(".v").textContent=fmt(s.p.length?s.p[s.p.length-1][1]:null,s.unita);
-    d.querySelector(".v").style.color=s.on?s.col:"#8a7c68";
-    d.style.borderColor=s.on?s.col:"#3a322a";
-    d.style.background=s.on?"#241f19":"var(--fondo)";
+    d.querySelector(".v").style.color=s.on?SF.c(s.col):"var(--dim)";
+    d.style.borderColor=s.on?SF.c(s.col):"var(--grid)";
+    d.style.background=s.on?"var(--panel2)":"var(--fondo)";
   }
 }
 
@@ -220,22 +218,22 @@ function disegna(){
   x.font="11px system-ui";
   for(let q=0;q<=100;q+=20){
     const y=a.b-(q/100)*(a.b-a.t);
-    x.strokeStyle="#3a322a"; x.beginPath(); x.moveTo(a.l,y); x.lineTo(a.r,y); x.stroke();
-    x.fillStyle="#8a6a2a"; x.fillText(q+"%",6,y+4);
+    x.strokeStyle=SF.c("#3a322a"); x.beginPath(); x.moveTo(a.l,y); x.lineTo(a.r,y); x.stroke();
+    x.fillStyle=SF.c("#8a6a2a"); x.fillText(q+"%",6,y+4);
   }
   for(let i=0;i<6;i++){
     const px=a.l+(a.r-a.l)*i/5;
-    x.strokeStyle="#3a322a"; x.beginPath(); x.moveTo(px,a.t); x.lineTo(px,a.b); x.stroke();
+    x.strokeStyle=SF.c("#3a322a"); x.beginPath(); x.moveTo(px,a.t); x.lineTo(px,a.b); x.stroke();
     const sec=Math.round(FINESTRA*(5-i)/5);
-    x.fillStyle="#8a6a2a";
+    x.fillStyle=SF.c("#8a6a2a");
     x.fillText(sec===0?(sfT("v_now")||"adesso"):("-"+sec+" s"),px-(sec?16:22),a.b+16);
   }
   const vis=ORD.filter(k=>SERIE[k].on&&SERIE[k].p.length);
-  if(!vis.length){x.fillStyle="#8a6a2a";x.fillText(sfT("v_nothing")||"niente da mostrare",a.l+12,(a.t+a.b)/2);return;}
+  if(!vis.length){x.fillStyle=SF.c("#8a6a2a");x.fillText(sfT("v_nothing")||"niente da mostrare",a.l+12,(a.t+a.b)/2);return;}
   const fine=Math.max(...vis.map(k=>SERIE[k].p[SERIE[k].p.length-1][0])), ini=fine-FINESTRA;
   for(const k of vis){
     const s=SERIE[k], vv=s.p.map(p=>p[1]), [lo,hi]=scala(s.unita,vv), campo=(hi-lo)||1;
-    x.strokeStyle=s.col; x.lineWidth=s.unita==="%"?2.4:1.5; x.beginPath();
+    x.strokeStyle=SF.c(s.col); x.lineWidth=s.unita==="%"?2.4:1.5; x.beginPath();
     let primo=true;
     for(const [t,v] of s.p){
       if(t<ini) continue;
@@ -260,9 +258,9 @@ function cursore(x,a,ini,fine){
   if(best===null) return;
   const vv=s.p.map(p=>p[1]),[lo,hi]=scala(s.unita,vv),campo=(hi-lo)||1;
   const py=a.b-Math.max(0,Math.min(1,(best-lo)/campo))*(a.b-a.t);
-  x.strokeStyle="rgba(216,168,73,.5)"; x.lineWidth=1; x.setLineDash([4,4]);
+  x.strokeStyle=SF.c("rgba(216,168,73,.5)"); x.lineWidth=1; x.setLineDash([4,4]);
   x.beginPath(); x.moveTo(px,a.t); x.lineTo(px,a.b); x.stroke(); x.setLineDash([]);
-  x.fillStyle=s.col; x.beginPath(); x.arc(px,py,5.5,0,7); x.fill();
+  x.fillStyle=SF.c(s.col); x.beginPath(); x.arc(px,py,5.5,0,7); x.fill();
   const sec=Math.round(fine-quando);
   const grosso=fmt(best,s.unita);
   const piccolo=s.et+"  ·  "+(sec<=0?(sfT("v_now")||"adesso"):("-"+sec+" s"));
@@ -271,10 +269,10 @@ function cursore(x,a,ini,fine){
   const larg=Math.max(lg,lp)+22, alt=54;
   const bx=(px+16+larg<a.r)?px+16:px-16-larg;
   const by=Math.max(a.t+2,Math.min(a.b-alt-2,py-alt/2));
-  x.fillStyle="rgba(21,17,13,.94)"; x.strokeStyle=s.col; x.lineWidth=1;
+  x.fillStyle=SF.c("rgba(21,17,13,.94)"); x.strokeStyle=SF.c(s.col); x.lineWidth=1;
   x.beginPath(); x.roundRect(bx,by,larg,alt,5); x.fill(); x.stroke();
-  x.fillStyle="#9a8a70"; x.font="11px system-ui"; x.fillText(piccolo,bx+11,by+17);
-  x.fillStyle=s.col; x.font="bold 22px system-ui"; x.fillText(grosso,bx+11,by+43);
+  x.fillStyle=SF.c("#9a8a70"); x.font="11px system-ui"; x.fillText(piccolo,bx+11,by+17);
+  x.fillStyle=SF.c(s.col); x.font="bold 22px system-ui"; x.fillText(grosso,bx+11,by+43);
 }
 function vicina(mx,my){
   const c=$("#graf"),w=c.clientWidth,h=c.clientHeight,a={l:42,t:10,r:w-12,b:h-24};
@@ -312,7 +310,7 @@ $("#graf").addEventListener("click",e=>{
 /* --------- una serie sola, con i numeri veri sugli assi --------- */
 function apriSerie(k){
   const s=SERIE[k];
-  apri(s.et, '<canvas id="uno" width="720" height="360" style="background:#15110d;border-radius:8px"></canvas>');
+  apri(s.et, '<canvas id="uno" width="720" height="360" style="background:var(--inset);border-radius:8px"></canvas>');
   const x=$("#uno").getContext("2d"), w=720,h=360,a={l:66,t:12,r:w-14,b:h-30};
   const vv=s.p.map(p=>p[1]);
   if(!vv.length) return;
@@ -323,20 +321,20 @@ function apriSerie(k){
   x.font="11px system-ui";
   for(let i=0;i<=4;i++){
     const y=a.b-(a.b-a.t)*i/4;
-    x.strokeStyle="#3a322a"; x.beginPath(); x.moveTo(a.l,y); x.lineTo(a.r,y); x.stroke();
-    x.fillStyle="#8a6a2a"; x.fillText((lo+campo*i/4).toFixed(dec),4,y+4);
+    x.strokeStyle=SF.c("#3a322a"); x.beginPath(); x.moveTo(a.l,y); x.lineTo(a.r,y); x.stroke();
+    x.fillStyle=SF.c("#8a6a2a"); x.fillText((lo+campo*i/4).toFixed(dec),4,y+4);
   }
   const fine=s.p[s.p.length-1][0], ini=fine-FINESTRA;
   for(let i=0;i<=5;i++){
     const px=a.l+(a.r-a.l)*i/5;
-    x.strokeStyle="#3a322a"; x.beginPath(); x.moveTo(px,a.t); x.lineTo(px,a.b); x.stroke();
+    x.strokeStyle=SF.c("#3a322a"); x.beginPath(); x.moveTo(px,a.t); x.lineTo(px,a.b); x.stroke();
     const sec=Math.round(FINESTRA*(5-i)/5);
-    x.fillStyle="#8a6a2a"; x.fillText(sec===0?(sfT("v_now")||"adesso"):("-"+sec+" s"),px-(sec?16:22),a.b+18);
+    x.fillStyle=SF.c("#8a6a2a"); x.fillText(sec===0?(sfT("v_now")||"adesso"):("-"+sec+" s"),px-(sec?16:22),a.b+18);
   }
   // ⚠️ L'unita' in basso a sinistra e grande: e' cio' che dice cosa sono tutti
   // gli altri numeri del riquadro, e in piccolo in un angolo non la legge nessuno.
-  x.fillStyle="#d8a849"; x.font="bold 15px system-ui"; x.fillText(s.unita,6,h-8);
-  x.strokeStyle=s.col; x.lineWidth=2; x.beginPath();
+  x.fillStyle=SF.c("#d8a849"); x.font="bold 15px system-ui"; x.fillText(s.unita,6,h-8);
+  x.strokeStyle=SF.c(s.col); x.lineWidth=2; x.beginPath();
   let primo=true;
   for(const [t,v] of s.p){
     if(t<ini) continue;
@@ -364,33 +362,33 @@ function disegnaCurva(){
   x.font="10px system-ui";
   for(let t=20;t<=100;t+=10){
     const px=a.l+(t-20)/80*(a.r-a.l);
-    x.strokeStyle="#3a322a"; x.beginPath(); x.moveTo(px,a.t); x.lineTo(px,a.b); x.stroke();
-    if(t%20===0){x.fillStyle="#8a6a2a"; x.fillText(t+"°",px-8,a.b+13);}
+    x.strokeStyle=SF.c("#3a322a"); x.beginPath(); x.moveTo(px,a.t); x.lineTo(px,a.b); x.stroke();
+    if(t%20===0){x.fillStyle=SF.c("#8a6a2a"); x.fillText(t+"°",px-8,a.b+13);}
   }
   // ⚠️ Le percentuali ogni dieci: e' l'asse su cui si decide quanto gira la
   // ventola, e con tre tacche si trascina un punto senza sapere se lo si mette
   // al 55 o al 70.
   for(let y=0;y<=100;y+=10){
     const py=a.b-y/100*(a.b-a.t);
-    x.strokeStyle=(y%20)?"#3a322a":"#4a4036"; x.beginPath(); x.moveTo(a.l,py); x.lineTo(a.r,py); x.stroke();
-    if(y%20===0){x.fillStyle="#8a6a2a"; x.fillText(y+"%",4,py+4);}
+    x.strokeStyle=SF.c((y%20)?"#3a322a":"#4a4036"); x.beginPath(); x.moveTo(a.l,py); x.lineTo(a.r,py); x.stroke();
+    if(y%20===0){x.fillStyle=SF.c("#8a6a2a"); x.fillText(y+"%",4,py+4);}
   }
   if(!PUNTI.length) return;
   const px=(t,y)=>[a.l+(Math.max(20,Math.min(100,t))-20)/80*(a.r-a.l), a.b-y/100*(a.b-a.t)];
   x.beginPath(); x.moveTo(a.l,px(PUNTI[0][0],PUNTI[0][1])[1]);
   for(const [t,y] of PUNTI){const q=px(t,y); x.lineTo(q[0],q[1]);}
   x.lineTo(a.r,px(100,PUNTI[PUNTI.length-1][1])[1]);
-  x.strokeStyle="#d8a849"; x.lineWidth=2; x.stroke();
+  x.strokeStyle=SF.c("#d8a849"); x.lineWidth=2; x.stroke();
   x.lineTo(a.r,a.b); x.lineTo(a.l,a.b); x.closePath();
-  x.fillStyle="rgba(216,168,73,.16)"; x.fill();
+  x.fillStyle=SF.c("rgba(216,168,73,.16)"); x.fill();
   x.font="10px system-ui";
   for(const [t,y] of PUNTI){
     const q=px(t,y);
-    x.fillStyle="#d8a849"; x.beginPath(); x.arc(q[0],q[1],5,0,7); x.fill();
-    x.fillStyle="#c9b184"; x.fillText(Math.round(y)+"%",q[0]+7,q[1]-6);
+    x.fillStyle=SF.c("#d8a849"); x.beginPath(); x.arc(q[0],q[1],5,0,7); x.fill();
+    x.fillStyle=SF.c("#c9b184"); x.fillText(Math.round(y)+"%",q[0]+7,q[1]-6);
   }
   const t=S.stato&&S.stato.temperatura, d=S.stato&&S.stato.duty;
-  if(t!=null&&d!=null){const q=px(t,d); x.fillStyle="#7fd4ff"; x.beginPath(); x.arc(q[0],q[1],4.5,0,7); x.fill();}
+  if(t!=null&&d!=null){const q=px(t,d); x.fillStyle=SF.c("#7fd4ff"); x.beginPath(); x.arc(q[0],q[1],4.5,0,7); x.fill();}
 }
 function puntoVicino(mx,my){
   const c=$("#curva"), a=areaC(c); a.b=c.height-22;
@@ -480,7 +478,7 @@ function posizionaCurva(){
 
 /* ---------------- i riquadri che si aprono quando servono ---------------- */
 function apri(titolo, html){
-  $("#ovbx").innerHTML="<h3>"+titolo+"</h3>"+html+
+  $("#ovbx").innerHTML="<h3>"+esc(titolo)+"</h3>"+html+
     '<div style="text-align:right;margin-top:12px"><button class="btn sec" onclick="chiudi()" data-i18n="close">Chiudi</button></div>';
   sfApply($("#ovbx")); $("#ov").classList.add("on");
 }
@@ -494,8 +492,8 @@ $("#bsorg").onclick=()=>{
     '<p style="color:var(--muted);font-size:.85rem;margin-bottom:8px">'+
     (sfT("v_source_h")||"La curva si legge su una temperatura sola. Sceglendone piu' d'una, comanda la piu' alta.")+'</p>'+
     t.map(x=>'<div class="row"><label style="min-width:0;flex:1;color:var(--cream)">'+
-      '<input type="checkbox" class="srg" value="'+x.key+'"'+(sel.has(x.key)?" checked":"")+'/> '+
-      x.label+'</label><b style="color:var(--gold-lt)">'+fmt(x.value,"C")+'</b></div>').join(""));
+      '<input type="checkbox" class="srg" value="'+esc(x.key)+'"'+(sel.has(x.key)?" checked":"")+'/> '+
+      esc(x.label)+'</label><b style="color:var(--gold-lt)">'+fmt(x.value,"C")+'</b></div>').join(""));
 };
 $("#bant").onclick=()=>{
   const p=CONF.predittivo||{};
@@ -512,7 +510,7 @@ $("#bsic").onclick=()=>{
     '<div class="row"><label>'+(sfT("v_hyst")||"Isteresi")+'</label><input type="number" id="sist" step="0.5" min="0" max="20" value="'+(CONF.isteresi!=null?CONF.isteresi:3)+'"/> °C</div>'+
     '<div class="row"><label>'+(sfT("v_emerg")||"Emergenza")+'</label><input type="number" id="seme" step="0.5" min="60" max="105" value="'+(CONF.emergenza||88)+'"/> °C</div>'+
     '<div class="row"><button class="btn sec" onclick="provaPwm()">Test PWM</button>'+
-    '<span id="pwmres" style="font-size:.84rem;color:'+(pr.risponde?"#8fbf6a":"#e0703a")+'">'+
+    '<span id="pwmres" style="font-size:.84rem;color:'+(pr.risponde?"var(--good)":"var(--warn)")+'">'+
     (pr.quando?(pr.risponde?(sfT("v_pwm_ok")||"la ventola risponde ai comandi"):(sfT("v_pwm_no")||"la ventola NON risponde: il valore viene accettato e i giri non cambiano")):"")+
     '</span></div>');
 };
@@ -522,7 +520,7 @@ async function provaPwm(){
   $("#pwmres").textContent=sfT("v_pwm_run")||"prova in corso, una trentina di secondi…";
   const r=await api("/api/ventola/prova",{pwm:CONF.pwm,fan:f.key});
   const ok=r.ok&&r.esito&&r.esito.risponde;
-  $("#pwmres").style.color=ok?"#8fbf6a":"#e0703a";
+  $("#pwmres").style.color=ok?"var(--good)":"var(--warn)";
   $("#pwmres").textContent=ok?(sfT("v_pwm_ok")||"la ventola risponde ai comandi")
                              :(sfT("v_pwm_no")||"la ventola NON risponde");
 }
@@ -556,7 +554,7 @@ function mostraStato(){
   if(attivoToccato||toccata){ e.textContent=sfT("v_pending")||"not applied yet"; e.style.color="var(--gold-lt)"; return; }
   const inc=(S.stato||{}).in_controllo;
   e.textContent=inc?(sfT("v_on_now")||"control on"):(sfT("v_off_now")||"fan left to the firmware");
-  e.style.color=inc?"#8fbf6a":"var(--muted)";
+  e.style.color=inc?"var(--good)":"var(--muted)";
 }
 $("#attivo").onchange=()=>{ attivoToccato=true; mostraStato(); };
 
@@ -583,7 +581,7 @@ $("#applica").onclick=async()=>{
     // ⚠️ La spunta resta come l'ha messa l'utente. Non l'ha cambiata lui: ha
     // fallito il salvataggio, e toglierla in silenzio e' esattamente il motivo
     // per cui non si capiva se il controllo fosse acceso o no.
-    toast("Errore: "+((r&&r.error)||"?"));
+    toast(r.error);
   }
   mostraStato();
 };
@@ -596,7 +594,8 @@ async function giro(){
   // risposta vecchia arriva dopo il salvataggio e rimette tutto com'era prima.
   const seqMio=seqSalvato;
   const r=await api("/api/ventola");
-  if(!r.ok){ $("#motivo").textContent=sfT("v_nodaemon")||"the fan control is not running"; return; }
+  $("#accendi").style.display=(r.offline||r.demone!==false)?"none":"";
+  if(!r.ok){ $("#motivo").textContent=r.error||sfT("v_nodaemon"); return; }
   S=r;
   // Lo stato (temperature, storia) si prende sempre; la configurazione no, se
   // nel frattempo ne abbiamo scritta una piu' nuova.
@@ -629,7 +628,9 @@ async function giro(){
 }
 function riavvia(){ if(timer) clearInterval(timer); timer=setInterval(giro,+$("#ogni").value); }
 $("#ogni").onchange=riavvia;
+$("#accendi").onclick=async()=>{ const r=await api("/api/ventola/accendi",{}); toast(r.ok?sfC("Fan control started."):r.error); giro(); };
 window.addEventListener("resize",()=>{posizionaCurva();disegna();disegnaCurva();});
-giro(); riavvia();
+window.addEventListener("sftheme",()=>{aggiornaTessere();disegna();disegnaCurva();});
+sfCarica().then(()=>{ $("#accendi").textContent=sfC("Start the fan control"); giro(); riavvia(); });
 </script>
 </body></html>
