@@ -137,14 +137,24 @@ else
   # kernel with this package saying 7.2.9. Nobody was told.
   # apt-get with DPkg::Lock::Timeout waits for the lock instead, and the files
   # are removed only once the kernel is in.
-  if command -v systemd-run >/dev/null 2>&1; then
-    systemd-run --quiet --on-active=20 --unit=skillfishos-kernel-install \
-      --setenv=DEBIAN_FRONTEND=noninteractive \
-      /bin/sh -c "apt-get -y -o DPkg::Lock::Timeout=3600 install '$CACHE/$IMG' '$CACHE/$HDR' && { apt-mark hold linux-image-${KVER} linux-headers-${KVER} >/dev/null; command -v update-grub >/dev/null 2>&1 && update-grub; rm -f '$CACHE/$IMG' '$CACHE/$HDR'; }" >/dev/null 2>&1 && INSTALL_JOB=1
+  #
+  # ⚠️ AND NOT LOST AT A REBOOT. The job was a transient unit, gone with the
+  # machine: it is now skillfishos-kernel-install.service, which starts again at
+  # every boot while the file `pending` is there. See kernel-build/pending.
+  printf 'KVER=%s\nDEBVER=%s\n' "$KVER" "$DEBVER" > "$CACHE/pending.new"
+  sync "$CACHE/$IMG" "$CACHE/$HDR" "$CACHE/pending.new" 2>/dev/null || true
+  mv "$CACHE/pending.new" "$CACHE/pending"
+  systemctl daemon-reload >/dev/null 2>&1 || true
+  INSTALL_JOB=1
+  if systemd-run --quiet --on-active=20 --unit=skillfishos-kernel-start \
+       systemctl start --no-block skillfishos-kernel-install.service >/dev/null 2>&1; then
     echo "skillfishos-kernel: ${KVER} will be installed in the background once apt has finished."
     echo "  follow it with:  systemctl status skillfishos-kernel-install"
+  else
+    echo "skillfishos-kernel: ${KVER} will be installed at the next boot."
   fi
 fi
+deb-systemd-helper enable skillfishos-kernel-install.service >/dev/null 2>&1 || true
 # ⚠️ IL BLOCCO, e perche' prima non c'era mai.
 # Sta fuori dal ramo perche' non dipende dall'aver scaricato: se il kernel era
 # gia' li' — messo a mano dal rilascio GitHub, o perche' e' la macchina su cui
@@ -202,6 +212,23 @@ DEBVER=${DEBVER}
 KVER=${KVER}
 KVER_X64=${KVER_X64}
 CONF
+# What installs the downloaded kernel, and what starts it again after a reboot.
+PEND="$(cd "$(dirname "${BASH_SOURCE[0]}")/../pending" && pwd)"
+install -Dm755 "$PEND/install-pending" "$OUT/usr/lib/skillfishos-kernel/install-pending"
+install -Dm644 "$PEND/skillfishos-kernel-install.service" "$OUT/usr/lib/systemd/system/skillfishos-kernel-install.service"
+sh -n "$PEND/install-pending" || { echo "ERROR: install-pending is not valid sh" >&2; exit 1; }
+cat > "$OUT/DEBIAN/postrm" <<'POSTRM'
+#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  # a download nobody will install any more
+  rm -rf /var/cache/skillfishos-kernel
+  deb-systemd-helper purge skillfishos-kernel-install.service >/dev/null 2>&1 || true
+fi
+exit 0
+POSTRM
+chmod 0755 "$OUT/DEBIAN/postrm"
+sh -n "$OUT/DEBIAN/postrm" || { echo "ERROR: the postrm is not valid sh" >&2; exit 1; }
 # ⚠️ NVIDIA ON 7.4. Debian's 550.163.01 does not build there: DKMS fails, and
 # with it the kernel's postinst, so linux-image stays half configured and every
 # apt command stops (seen on the x64 test machine, 22/12/2026). The fix rides

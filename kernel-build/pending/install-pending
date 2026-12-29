@@ -1,0 +1,34 @@
+#!/bin/sh
+# Install the kernel that the postinst of skillfishos-kernel downloaded.
+#
+# dpkg holds its lock while that postinst runs, so the kernel goes in later, from
+# skillfishos-kernel-install.service. Until 7.4.0-3 "later" was a transient unit
+# of systemd-run, which a reboot takes away: whoever restarted right after the
+# update, as the update itself suggests, stayed on the old kernel and nobody said
+# so. The unit starts at every boot while the file `pending` is there, and this
+# script removes it only once the kernel is in.
+CACHE="${SKILLFISH_KERNEL_CACHE:-/var/cache/skillfishos-kernel}"
+export DEBIAN_FRONTEND=noninteractive
+# a shutdown waits for dpkg to finish (KillMode=mixed in the unit)
+trap '' TERM
+
+[ -r "$CACHE/pending" ] || exit 0
+KVER=$(sed -n 's/^KVER=\([A-Za-z0-9._+-]*\)$/\1/p' "$CACHE/pending")
+DEBVER=$(sed -n 's/^DEBVER=\([A-Za-z0-9._+~-]*\)$/\1/p' "$CACHE/pending")
+IMG="$CACHE/linux-image-${KVER}_${DEBVER}_amd64.deb"
+HDR="$CACHE/linux-headers-${KVER}_${DEBVER}_amd64.deb"
+if [ -z "$KVER" ] || [ -z "$DEBVER" ] || ! dpkg-deb -I "$IMG" >/dev/null 2>&1 || ! dpkg-deb -I "$HDR" >/dev/null 2>&1; then
+    echo "skillfishos-kernel: the downloaded kernel is not whole, thrown away." >&2
+    echo "  download it again with:  sudo dpkg-reconfigure skillfishos-kernel" >&2
+    rm -f "$CACHE/pending" "$IMG" "$HDR"
+    exit 1
+fi
+
+# The machine may have gone down in the middle of the first attempt.
+dpkg --configure -a || true
+# apt-get waits for the lock: a long upgrade may still be running.
+apt-get -y -o DPkg::Lock::Timeout=3600 install "$IMG" "$HDR" || exit 1
+apt-mark hold "linux-image-${KVER}" "linux-headers-${KVER}" >/dev/null || true
+if command -v update-grub >/dev/null 2>&1; then update-grub; fi
+rm -f "$CACHE/pending" "$IMG" "$HDR"
+echo "skillfishos-kernel: ${KVER} installed, it starts at the next boot."

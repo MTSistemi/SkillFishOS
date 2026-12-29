@@ -96,7 +96,8 @@ def t_units(ctx):
 
 
 GUARD = re.compile(r"^if \[ -d /run/systemd/system \]")
-ENABLE = re.compile(r"\b(systemctl( --global)?|deb-systemd-helper) (--\S+ )*enable\b")
+# sf_enable is the function of scripts/deb-snippets/enable-units.sh
+ENABLE = re.compile(r"\b(systemctl( --global)?|deb-systemd-helper) (--\S+ )*enable\b|^sf_enable\b(?!\()")
 
 
 def _enables_outside_guard(script):

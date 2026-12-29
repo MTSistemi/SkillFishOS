@@ -201,7 +201,7 @@ a wizard that finds what this chip holds. Also brings the HUD configurator."
 # ⚠️ Dopo ctrl, non prima: ctrl() scrive un postinst predefinito e lo
 # sovrascriverebbe. Qui si aggiunge l'accensione del servizio dei sensori,
 # come si fa gia' per skillfish-unsloth.
-printf '#!/bin/sh\nset -e\nupdate-desktop-database -q 2>/dev/null || true\ngtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true\nappstreamcli refresh-cache --force >/dev/null 2>&1 || true\nsystemctl enable skillfish-cu.service skillfish-sensori.service skillfish-gpu-calibrate-recovery.service 2>/dev/null || true\nif [ -d /run/systemd/system ]; then\n  systemctl daemon-reload || true\n  systemctl start skillfish-sensori.service 2>/dev/null || true\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
+printf '#!/bin/sh\nset -e\nupdate-desktop-database -q 2>/dev/null || true\ngtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true\nappstreamcli refresh-cache --force >/dev/null 2>&1 || true\nsf_enable skillfish-cu.service skillfish-sensori.service skillfish-gpu-calibrate-recovery.service\nif [ -d /run/systemd/system ]; then\n  systemctl daemon-reload || true\n  sf_start skillfish-sensori.service\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
 
 P=skillfish-control-center
@@ -318,11 +318,11 @@ gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
 # Enabling only writes symlinks, so it works in the ISO chroot as well: outside
 # the guard, or an image ships these off (see the note on skillfish-cu, #98).
 # --global: the notice is for EVERY user, including the ones created later.
-systemctl enable skillfish-hub-refresh.timer 2>/dev/null || true
-systemctl --global enable skillfish-hub-notify.timer 2>/dev/null || true
+sf_enable skillfish-hub-refresh.timer
+sf_enable --user skillfish-hub-notify.timer
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
-  systemctl start skillfish-hub-refresh.timer 2>/dev/null || true
+  sf_start skillfish-hub-refresh.timer
   # Il primo conteggio subito e in sottofondo, per non far aspettare fino a
   # domani chi ha appena installato.
   systemctl start --no-block skillfish-hub-refresh.service 2>/dev/null || true
@@ -370,13 +370,36 @@ BC-250, to start early. The emergency threshold cannot be switched off."
 # Il servizio si accende all'installazione anche se non e' ancora configurato:
 # con `attivo` a falso non tocca la ventola, ma pubblica le letture, e senza di
 # lui la finestra si aprirebbe vuota con scritto che non gira niente.
-printf '#!/bin/sh\nset -e\nupdate-desktop-database -q 2>/dev/null || true\ngtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true\nappstreamcli refresh-cache --force >/dev/null 2>&1 || true\nsystemctl enable skillfish-fand.service 2>/dev/null || true\nif [ -d /run/systemd/system ]; then\n  systemctl daemon-reload || true\n  systemctl start skillfish-fand.service 2>/dev/null || true\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
+cat > "$OUT/$P/DEBIAN/postinst" <<'POSTFAN'
+#!/bin/sh
+set -e
+update-desktop-database -q 2>/dev/null || true
+gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
+appstreamcli refresh-cache --force >/dev/null 2>&1 || true
+if [ -n "${2:-}" ] && dpkg --compare-versions "$2" lt 26.12.8~; then
+  # The prerm of those versions disabled the service at every update too, so
+  # finding it disabled says nothing about what the person wants.
+  systemctl enable skillfish-fand.service 2>/dev/null || true
+fi
+sf_enable skillfish-fand.service
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload || true
+  # try-restart: the old program kept the fan while the new one was unpacked
+  systemctl try-restart skillfish-fand.service 2>/dev/null || true
+  sf_start skillfish-fand.service
+fi
+exit 0
+POSTFAN
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
 # ⚠️ prerm: disinstallando, la ventola deve tornare al firmware. Senza questo
 # resterebbe inchiodata sull'ultimo valore scritto da noi, su una macchina da
 # cui il programma e' appena stato tolto — cioe' senza piu' nessuno che la
 # guardi. E' il caso peggiore che ci sia.
-printf '#!/bin/sh\nset -e\nif [ -d /run/systemd/system ]; then\n  systemctl disable --now skillfish-fand.service 2>/dev/null || true\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/prerm"
+# Only when it goes away: an update used to disable it too, and to leave the fan to
+# the firmware until the new package was configured.
+printf '#!/bin/sh\nset -e\nif [ "$1" = remove ] && [ -d /run/systemd/system ]; then\n  systemctl disable --now skillfish-fand.service 2>/dev/null || true\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/prerm"
+printf '#!/bin/sh\nset -e\nif [ "$1" = purge ]; then deb-systemd-helper purge skillfish-fand.service >/dev/null 2>&1 || true; fi\nexit 0\n' > "$OUT/$P/DEBIAN/postrm"
+chmod 0755 "$OUT/$P/DEBIAN/postrm"
 chmod 0755 "$OUT/$P/DEBIAN/prerm"
 
 P=skillfish-monitor
@@ -964,17 +987,14 @@ fi
 # /run/systemd/system test below, which is false in the ISO chroot. Written
 # inside it, none of these reached an image: the live session had its lock
 # screen and no snapshot permissions, and only hook 0140 saved the rest.
-# One line per unit: a single `systemctl enable a b c` gives up on all of them
-# if one is missing.
-for u in skillfish-sshd-keygen.service skillfish-live-no-lock.service \
+# sf_enable comes from scripts/deb-snippets: what a person disabled stays so.
+sf_enable skillfish-sshd-keygen.service skillfish-live-no-lock.service \
          skillfish-live-polkit.service skillfish-freeze-check.service \
          skillfish-core-unlock.service skillfish-gpu-freq.service \
          skillfish-wol.service skillfish-cpu-governor.service \
          skillfish-firstboot-snapshots.service skillfish-no-sleep.service \
          skillfish-apt-lists.service skillfish-heartbeat.service \
-         skillfish-panic.service skillfish-dp-hotswap.service; do
-  systemctl enable "$u" >/dev/null 2>&1 || true
-done
+         skillfish-panic.service skillfish-dp-hotswap.service
 # amdgpu reads its options from the initramfs too, so the gpu_recovery=-1 of
 # zz-skillfish-gpu-recovery.conf only counts at boot once the initramfs has it.
 # Rebuilt only where another file asks for gpu_recovery=0, so that an ordinary
@@ -1025,8 +1045,6 @@ if [ -d /run/systemd/system ] && [ -f /var/backups/skillfish/00recommends.live-b
 fi
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
-  # senza chiavi host ssh.service fallisce all'infinito su installazione fresca
-  systemctl enable skillfish-sshd-keygen.service || true
   # Up to 26.12.7 that unit also started ssh.service at every boot, enabled or
   # not, and some older images had it disabled: without this line, whoever reaches
   # such a machine only over the network would be locked out by the next reboot.
@@ -1036,23 +1054,11 @@ if [ -d /run/systemd/system ]; then
      && [ "$(systemctl is-enabled ssh.service 2>/dev/null)" = disabled ]; then
     systemctl enable ssh.service >/dev/null 2>&1 || true
   fi
-  # Nella live il blocco schermo chiude fuori l'utente (password vuota):
-  # il servizio si accende sempre e non fa niente sul sistema installato,
-  # dove /run/live/medium non esiste.
-  systemctl enable skillfish-live-no-lock.service || true
-  # Stessa logica, altro problema della live: la password vuota fa
-  # rifiutare da polkit ogni autorizzazione, quindi il ripristino di uno
-  # snapshot su un disco installato non partiva mai. Il servizio mette la
-  # regola solo in live e la TOGLIE sul sistema installato, dove non deve
-  # esserci: l immagine clona la scheda, e un file dimenticato regalerebbe
-  # il permesso anche dopo l installazione.
-  systemctl enable skillfish-live-polkit.service || true
   [ -f /etc/ssh/ssh_host_ed25519_key ] || ssh-keygen -A || true
-  systemctl enable --now skillfish-freeze-check.service || true
+  sf_start skillfish-freeze-check.service
   # Now, not at the next reboot: the hang they catch does not wait. Both units
   # carry the BC-250 condition, so elsewhere starting them does nothing.
-  systemctl start skillfish-panic.service || true
-  systemctl start skillfish-heartbeat.service || true
+  sf_start skillfish-panic.service skillfish-heartbeat.service
   # Now, not at the next boot: the board that is updating may be the one that
   # goes to sleep in fifteen minutes and never comes back.
   /usr/local/bin/skillfish-no-sleep || true
@@ -1099,7 +1105,11 @@ if [ -d /run/systemd/system ]; then
   # perche' il vecchio servizio glieli sbloccava da solo: se al momento
   # dell'aggiornamento la maschera e' gia' 0xFF vuol dire che li stava usando, e
   # non glieli spegniamo sotto il naso. Chi non li aveva resta com'era.
-  if [ ! -e /etc/skillfish/core-unlock.abilitato ] \
+  # ⚠️ Only coming from those versions. Without the check, whoever turned the
+  # switch off and updated before the next power off (the 8 cores stay on until
+  # then) got it back on.
+  if [ -n "${2:-}" ] && dpkg --compare-versions "$2" lt 26.08.27 \
+     && [ ! -e /etc/skillfish/core-unlock.abilitato ] \
      && [ "$(/usr/local/bin/skillfish-core-unlock --maschera 2>/dev/null)" = "0xff" ]; then
     mkdir -p /etc/skillfish
     printf '%s\n' \
@@ -1108,7 +1118,6 @@ if [ -d /run/systemd/system ]; then
       "# Si spegne dall'interruttore 8 core in SkillFishOS Tuner." \
       > /etc/skillfish/core-unlock.abilitato
   fi
-  systemctl enable skillfish-core-unlock.service || true
   # ntsync serve a Proton: caricalo subito, non al prossimo riavvio
   modprobe ntsync 2>/dev/null || true
   # guardia hardware sui servizi specifici della BC-250: senza, su un PC
@@ -1129,19 +1138,16 @@ if [ -d /run/systemd/system ]; then
     sed -i '0,/^ExecStart=/s|^ExecStart=|ExecCondition=/usr/local/bin/skillfish-is-bc250\nExecStart=|' "$f" || true
   done
   systemctl daemon-reload || true
-  systemctl enable --now skillfish-gpu-freq.service || true
+  sf_start skillfish-gpu-freq.service
   # lo stato failed di prima resta appiccicato anche dopo la correzione
   systemctl reset-failed skillfish-wol.service bc250-smu-oc.service 2>/dev/null || true
-  systemctl enable --now skillfish-wol.service || true
-  # the CPU governor: enabled always, it does nothing until one is chosen
-  systemctl enable skillfish-cpu-governor.service || true
+  sf_start skillfish-wol.service
   udevadm control --reload 2>/dev/null || true
   # Snapshot Btrfs: abilita il servizio e falli adesso, non al prossimo riavvio.
   # Chi ha installato da una ISO precedente non ha /.snapshots come sottovolume e
   # quindi non ha nemmeno un punto di ripristino: con questo aggiornamento lo
   # ottiene subito. Sulla macchina di build lo script vede che c'e' gia' tutto ed
   # esce in un istante.
-  systemctl enable skillfish-firstboot-snapshots.service || true
   if [ -x /usr/local/bin/skillfish-firstboot-snapshots.sh ]; then
     /usr/local/bin/skillfish-firstboot-snapshots.sh || true
   fi
@@ -1282,7 +1288,7 @@ fi
 # The Steam overlay fix is a user unit: --global covers every user, later ones
 # included. Who is logged in now gets it straight away, without logging out.
 if [ "$1" = configure ]; then
-  systemctl --global enable skillfish-steam-overlay-fix.service skillfish-steam-overlay-fix.path >/dev/null 2>&1 || true
+  sf_enable --user skillfish-steam-overlay-fix.service skillfish-steam-overlay-fix.path
   if [ -d /run/systemd/system ]; then
     for _run in /run/user/[0-9]*; do
       _uid=${_run##*/}
@@ -1556,7 +1562,7 @@ cat > "$OUT/$P/DEBIAN/postinst" <<'POSTPA'
 #!/bin/sh
 set -e
 # outside the guard: the ISO chroot has no /run/systemd/system (issue #98)
-systemctl enable skillfish-firstboot-flatpaks.service 2>/dev/null || true
+sf_enable skillfish-firstboot-flatpaks.service
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
 fi
@@ -2025,6 +2031,8 @@ for P in skillfish-primo-avvio skillfish-boot skillfish-control-center skillfish
   # .sources e' l'elenco di lavoro usato per generare il changelog: sta nella
   # radice del pacchetto, quindi finirebbe dentro il .deb come file spurio.
   rm -f "$OUT/$P/.sources"
+  # settings changed by hand and units turned off by hand survive an update
+  bash scripts/deb-snippets/apply.sh "$P" "$OUT/$P"
   dpkg-deb --root-owner-group --build "$OUT/$P" "$OUT/out/${P}_${VER}_all.deb" >/dev/null
 done
 ls -l "$OUT/out"
@@ -2401,7 +2409,7 @@ check skillfish-base_${VER}_all.deb          ./etc/skel/.config/autostart/bluema
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-kde-firstrun.sh 'blueman'
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-steam-overlay-fix 'steamrt'
 check skillfish-base_${VER}_all.deb          ./usr/lib/systemd/user/skillfish-steam-overlay-fix.path 'steamoverlayvulkanlayer.so'
-grep -q -- '--global enable skillfish-steam-overlay-fix' "$OUT/skillfish-base/DEBIAN/postinst" \
+grep -q -- 'sf_enable --user skillfish-steam-overlay-fix' "$OUT/skillfish-base/DEBIAN/postinst" \
   || { echo "FAIL skillfish-base: the postinst does not enable the Steam overlay fix" >&2; exit 1; }
 # L'icona dell'Hub: che sia davvero un'immagine e non un file vuoto.
 check skillfish-hub_${VER}_all.deb           ./usr/share/icons/hicolor/scalable/apps/skillfish-hub.svg "svg"
