@@ -1209,6 +1209,7 @@
  "Voltage tied to the max GPU frequency (mV).\n\nHigher = more stable at high frequency but hotter. Range 700-1129 mV.": "Voltaje ligado a la frecuencia máxima de la GPU (mV).\n\nMás alto = más estable a frecuencia alta, pero más caliente. Rango 700-1129 mV.",
  "Voltages": "Tensiones",
  "Vulkan driver": "Controlador Vulkan",
+ "Waiting for the network. Connect to the Wi-Fi from the network icon at the bottom right: as soon as it is there, this starts by itself.": "Esperando la red. Conéctate al wifi desde el icono de red, abajo a la derecha: en cuanto haya conexión, esto empieza solo.",
  "Watts max": "Vatios máx",
  "Watts ok": "Vatios ok",
  "We do not store it anywhere.": "No la guardamos en ningún sitio.",

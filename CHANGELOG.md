@@ -24,6 +24,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - An update no longer turns Unsloth back on, nor replaces settings changed by hand.
 - Adding a repository or a key never replaces one that is already there.
 - A graphics card asleep or a disk taken out no longer keeps the fan at full speed.
+- The programs chosen at the first start wait for the network, and try again when a download drops.
 - The CPU tests bring sysbench along: without it every setting was called unstable.
 - A GPU calibration cut short never leaves the voltage it was trying behind.
 

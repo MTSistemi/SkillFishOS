@@ -566,7 +566,7 @@ def test_the_unlock_does_not_reboot_for_ever(tmp_path):
 
 
 # ---------------------------------------------------------- the first boot --
-def first_boot(box, free_mb):
+def first_boot(box, free_mb, network="exit 0"):
     state = box.tmp / "lib"
     state.mkdir()
     (state / "primo-avvio-scelte.txt").write_text("org.example.App\n")
@@ -574,6 +574,7 @@ def first_boot(box, free_mb):
     box.fake("flatpak", '[ "$1" = install ] && exit 1; [ "$1" = info ] && exit 1; exit 0')
     for c in ("runuser", "pgrep", "sleep", "du"):
         box.fake(c, "exit 1")
+    box.fake("getent", network)
     s = box.script(BIN / "skillfish-install-flatpaks", **{
         "/var/lib/skillfish": state, "/var/log/skillfish-flatpaks.log": box.tmp / "log",
         "/usr/local/bin/skillfish-giochi-cartella": box.tmp / "none"})
@@ -589,6 +590,15 @@ def test_no_space_is_said_to_the_window(box):
 
 def test_with_space_it_does_try(box):
     d = first_boot(box, 90000)
+    assert d["fase"] == "incompleto" and len(box.called("flatpak install")) == 3
+
+
+def test_it_waits_for_the_wifi_to_be_connected(box):
+    # two looks without a network, then it is there: the download starts by itself
+    count = box.tmp / "looks"
+    d = first_boot(box, 90000, 'echo x >> %s; [ "$(wc -l < %s)" -gt 2 ]' % (count, count))
+    assert len(count.read_text().split()) >= 3
+    assert "waiting for it" in (box.tmp / "log").read_text()
     assert d["fase"] == "incompleto" and box.called("flatpak install")
 
 

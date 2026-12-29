@@ -1209,6 +1209,7 @@
  "Voltage tied to the max GPU frequency (mV).\n\nHigher = more stable at high frequency but hotter. Range 700-1129 mV.": "Tension liée à la fréquence maximale du GPU (mV).\n\nPlus haute = plus stable à haute fréquence, mais plus chaude. Plage 700-1129 mV.",
  "Voltages": "Tensions",
  "Vulkan driver": "Pilote Vulkan",
+ "Waiting for the network. Connect to the Wi-Fi from the network icon at the bottom right: as soon as it is there, this starts by itself.": "En attente du réseau. Connectez-vous au Wi-Fi avec l'icône réseau en bas à droite : dès qu'il est là, cela démarre tout seul.",
  "Watts max": "Watts max",
  "Watts ok": "Watts ok",
  "We do not store it anywhere.": "Nous ne l'enregistrons nulle part.",

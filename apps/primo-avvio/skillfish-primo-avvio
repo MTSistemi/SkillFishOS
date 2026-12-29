@@ -449,6 +449,12 @@ class PaginaAvanzamento(QWidget):
                 "There is not enough space: at least 3 GB must be free. Make "
                 "room and restart, the system will try again by itself."))
             self.t.stop()
+        elif fase == "rete":
+            self.nota.setText(L(
+                "Aspetto la rete. Collegati al Wi-Fi dall'icona della rete in basso a destra: "
+                "appena c'è, comincio da solo.",
+                "Waiting for the network. Connect to the Wi-Fi from the network icon at the "
+                "bottom right: as soon as it is there, this starts by itself."))
         elif fase == "incompleto":
             self.nota.setText(L(
                 "Qualcosa non si è scaricato. Non serve fare niente: il "

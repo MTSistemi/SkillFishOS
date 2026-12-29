@@ -6,7 +6,9 @@ ConditionPathExists=!/var/lib/skillfish/.flatpaks-installed
 ConditionKernelCommandLine=!boot=live
 
 [Service]
-Type=oneshot
+# Not oneshot: the system would count as still starting for as long as the
+# downloads, or the wait for the network, last.
+Type=exec
 # No RemainAfterExit: at the first boot this runs before anybody has chosen, and
 # exits. Left "active", the start asked by the first-run window did nothing, and
 # the chosen applications arrived only after a reboot.
