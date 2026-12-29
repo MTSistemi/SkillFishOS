@@ -486,6 +486,30 @@ class Pagina(PaginaBase):
         rl.addWidget(self.modello_motore, 1)
         self.w_modello_motore = w
         self.c_mem.aggiungi(w)
+        w = QWidget()
+        rl = QHBoxLayout(w)
+        rl.setContentsMargins(0, 0, 0, 0)
+        rl.setSpacing(6)
+        rl.addWidget(QLabel(L("Contesto", "Context")))
+        self.contesto = QComboBox()
+        self.contesto.addItem(L("Quanto ce ne sta", "As much as fits"), 0)
+        for n in (8192, 16384, 32768, 65536, 131072):
+            self.contesto.addItem("%dk" % (n // 1024), n)
+        self.contesto.setToolTip(L(
+            "Quanto testo il modello tiene a mente. Gli strumenti per programmare ne vogliono almeno 32k; un contesto più lungo occupa memoria.",
+            "How much text the model can keep in mind. Coding tools want 32k or more; a longer context takes memory."))
+        self.contesto.currentIndexChanged.connect(self._livello_scelto)
+        rl.addWidget(self.contesto, 1)
+        self.w_contesto = w
+        self.c_mem.aggiungi(w)
+        self.per_codice = QCheckBox(L("Più veloce con il codice", "Faster with code"))
+        self.per_codice.setToolTip(L(
+            "Indovina le parole che seguono e tiene quelle giuste: più veloce quando scrive codice, più lento su un racconto. Solo per i modelli che hanno questa funzione.",
+            "It guesses the next words and keeps the right ones: faster when it writes code, slower on a story. Only for models that carry this function."))
+        self.per_codice.setVisible(False)
+        self.per_codice.toggled.connect(self._livello_scelto)
+        self.c_mem.aggiungi(self.per_codice)
+
         # Shown only when it matters: the engine alone, and no key.
         self.senza_chiave = QLabel(L(
             "Senza una chiave API il motore risponde solo da questa macchina. "
@@ -1013,6 +1037,16 @@ class Pagina(PaginaBase):
             self.modello_motore.setCurrentIndex(i)
         self.modello_motore.blockSignals(False)
         self.w_modello_motore.setVisible((c.get("livello") or "studio") != "studio")
+        self.contesto.blockSignals(True)
+        self.contesto.setCurrentIndex(max(0, self.contesto.findData(c.get("contesto", 8192))))
+        self.contesto.blockSignals(False)
+        self.w_contesto.setVisible((c.get("livello") or "studio") != "studio")
+        self.con_mtp = {m["file"] for m in elenco if m.get("mtp")}
+        self.per_codice.blockSignals(True)
+        self.per_codice.setChecked(bool(c.get("code")))
+        self.per_codice.blockSignals(False)
+        self.per_codice.setVisible((c.get("livello") or "studio") != "studio"
+                                   and self.modello_motore.currentData() in self.con_mtp)
         self.con_chiave = bool(c.get("key", True))
         self.senza_chiave.setVisible(self.livello.currentData() != "studio" and not self.con_chiave)
 
@@ -1020,8 +1054,12 @@ class Pagina(PaginaBase):
         liv = self.livello.currentData() or "studio"
         mod = self.modello_motore.currentData() or ""
         self.w_modello_motore.setVisible(liv != "studio")
+        self.w_contesto.setVisible(liv != "studio")
+        self.per_codice.setVisible(liv != "studio" and mod in getattr(self, "con_mtp", ()))
         self.senza_chiave.setVisible(liv != "studio" and not getattr(self, "con_chiave", True))
-        r = self.demone.cmd(cmd="ai-livello", livello=liv, modello=mod, insisti=True)
+        r = self.demone.cmd(cmd="ai-livello", livello=liv, modello=mod,
+                            contesto=self.contesto.currentData(), code=self.per_codice.isChecked(),
+                            insisti=True)
         if not r.get("ok"):
             self.toast(r.get("errore") or r.get("err") or L("non riuscito", "failed"))
 

@@ -2663,6 +2663,8 @@ def ai_llama():
         return {}
     return {"livello": c.get("livello") or "studio",
             "modello": c.get("modello") or "",
+            "contesto": c.get("contesto", 8192),
+            "code": bool(c.get("code")),
             "modelli": m.get("modelli") or []}
 
 
@@ -2671,7 +2673,7 @@ def ai_llama():
 LIVELLI_AI = ("studio", "motore", "motore-api")
 
 
-def ai_livello(livello="", modello=""):
+def ai_livello(livello="", modello="", contesto=None, code=None):
     """Cambia la scelta. ⚠️ Non accende e non spegne niente: accendere e'
     un'altra rotta, con la sua domanda."""
     # ⚠️ I DUE VALORI ARRIVANO DAL BROWSER E NON ENTRANO NELLA RIGA DI COMANDO.
@@ -2700,6 +2702,13 @@ def ai_livello(livello="", modello=""):
         if not scelto:
             return {"ok": False, "errore": "That model is not on the disk any more."}
         cmd.append("modello=" + scelto)
+    if code is not None:
+        cmd.append("code=%d" % bool(code))
+    if contesto is not None:
+        try:
+            cmd.append("contesto=%d" % int(contesto))
+        except (TypeError, ValueError):
+            return {"ok": False, "errore": "Invalid request."}
     if len(cmd) == 2:
         return {"ok": False, "errore": "Nothing to change."}
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
@@ -4453,7 +4462,8 @@ class Handler(BaseHTTPRequestHandler):
             if not self._guard("ai"):
                 return
             return self._json(200, ai_livello(data.get("livello", ""),
-                                              data.get("modello", "")))
+                                              data.get("modello", ""),
+                                              data.get("contesto"), data.get("code")))
         if path == "/api/ai/mode":
             if not self._guard("ai"):
                 return

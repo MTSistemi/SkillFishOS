@@ -30,6 +30,7 @@ import os
 import pwd
 import re
 import socket
+import subprocess
 import sys
 
 CONF = "/etc/skillfish/ai-mode.json"
@@ -40,11 +41,18 @@ PORTA_RPC = 50052
 # EX_CONFIG: the unit does not start again after this one (RestartPreventExitStatus).
 NOTHING_TO_RUN = 78
 
+# The context sizes that can be chosen. 0 = as much as fits: the engine takes the
+# largest context the model was made for and shortens it until MEMORY_LEFT MiB of
+# the memory stay free for the rest of the system.
+CONTEXTS = (0, 8192, 16384, 32768, 65536, 131072)
+MEMORY_LEFT = 2048
+
 PREDEFINITI = {
     "livello": "studio",     # studio | motore | motore-api
     "modello": "",           # percorso del .gguf, vuoto = il piu' grande che c'e'
     "contesto": 8192,
     "parallelo": 1,
+    "code": False,           # guess ahead with the model's own MTP head
 }
 
 
@@ -116,6 +124,30 @@ def _gguf_hf(casa):
     return list(trovati.values())
 
 
+# The settings of a model come first in the file, before its vocabulary.
+HEADER = 256 << 10
+
+
+def has_mtp(path):
+    """Whether the model carries a head that predicts the next tokens, as Qwen3.8
+    does: its settings then say how many layers that head has."""
+    try:
+        with open(path, "rb") as f:
+            return b".nextn_predict_layers" in f.read(HEADER)
+    except OSError:
+        return False
+
+
+def engine_knows(u, binary, option):
+    """Whether this build of llama-server has an option: an unknown one stops it
+    from starting. Asked as the user, whose file it is, never as root."""
+    try:
+        r = subprocess.run(as_user(u, [binary, "--help"]), capture_output=True, text=True, timeout=20)
+        return option in r.stdout + r.stderr
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def modelli(u=""):
     """The .gguf files on the disk, largest first.
 
@@ -156,7 +188,7 @@ def modelli(u=""):
                                            % (glob.escape(m.group("testa")), m.group("tot"))))
             n = sum(os.path.getsize(q) for q in parti if os.path.exists(q))
         visti[p] = n
-    return [{"file": p, "nome": os.path.basename(p)[:-5], "byte": n}
+    return [{"file": p, "nome": os.path.basename(p)[:-5], "byte": n, "mtp": has_mtp(p)}
             for p, n in sorted(visti.items(), key=lambda kv: -kv[1])]
 
 
@@ -231,10 +263,23 @@ def riga_comando():
            # chip, quindi lasciarne qualcuno alla CPU non risparmia niente e
            # costa un viaggio in piu' per ogni token.
            "-ngl", "99",
-           "-c", str(int(c.get("contesto") or 8192)),
            "--parallel", str(int(c.get("parallelo") or 1)),
            "-fa", "auto",
            "--alias", os.path.basename(m)[:-5]]
+    context = c.get("contesto", 8192)
+    if context == 0:
+        cmd += ["--fit", "on", "--fit-target", str(MEMORY_LEFT)]
+    else:
+        cmd += ["-c", str(context if context in CONTEXTS else 8192)]
+    # The next word is chosen on the GPU instead of being sent back to the CPU:
+    # from 170 to 190 tokens a second on the BC-250 with Qwen3.8-2B.
+    if engine_knows(u, b, "--backend-sampling"):
+        cmd.append("--backend-sampling")
+    # ⚠️ A choice, not a default. Measured on the BC-250 with Qwen3.8-2B: rewriting
+    # code goes from 170 to 235 tokens a second, a story from 170 to 127, because
+    # wrong guesses are thrown away.
+    if c.get("code") and has_mtp(m):
+        cmd += ["--spec-type", "draft-mtp"]
     if c.get("livello") == "motore-api":
         cmd.append("--no-webui")
     r = nodi_rpc()
@@ -284,17 +329,21 @@ def main():
         for coppia in sys.argv[2:]:
             k, _, v = coppia.partition("=")
             if k not in PREDEFINITI:
-                print(json.dumps({"ok": False, "errore": "chiave sconosciuta: %s" % k}))
+                print(json.dumps({"ok": False, "errore": "Invalid request."}))
                 return 2
             if k in ("contesto", "parallelo"):
                 try:
                     v = int(v)
                 except ValueError:
-                    print(json.dumps({"ok": False, "errore": "%s vuole un numero" % k}))
+                    v = -1
+                if k == "contesto" and v not in CONTEXTS or k == "parallelo" and not 1 <= v <= 16:
+                    print(json.dumps({"ok": False, "errore": "Invalid values."}))
                     return 2
             if k == "livello" and v not in ("studio", "motore", "motore-api"):
-                print(json.dumps({"ok": False, "errore": "livello sconosciuto"}))
+                print(json.dumps({"ok": False, "errore": "unknown level"}))
                 return 2
+            if k == "code":
+                v = v in ("1", "true", "True")
             c[k] = v
         salva(c)
         c["ok"] = True

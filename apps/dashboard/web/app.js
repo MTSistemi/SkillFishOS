@@ -831,7 +831,14 @@ const RENDER = {
               '<option value="' + esc(m.file) + '"' + (m.file === s.modello ? " selected" : "") + '>' +
               esc(m.nome) + "</option>").join("") + "</select>"
           : "") +
-        '</div>' + (s.livello && s.livello !== "studio" && !s.has_key ? '<div class="stub" style="margin-top:4px">' +
+        '</div>' + (s.livello && s.livello !== "studio"
+          ? '<div class="brow" style="margin-top:6px;align-items:center;gap:8px"><span class="stub">' + sfC("Context") + '</span>' +
+            '<select id="ailctx" class="dsel" style="flex:1" title="' + esc(sfC("How much text the model can keep in mind. Coding tools want 32k or more; a longer context takes memory.")) + '">' +
+            [0, 8192, 16384, 32768, 65536, 131072].map(n => '<option value="' + n + '"' + (s.contesto === n ? " selected" : "") + '>' +
+              (n ? (n / 1024) + "k" : sfC("As much as fits")) + "</option>").join("") + "</select></div>" +
+            ((s.modelli || []).some(m => m.file === s.modello && m.mtp)
+              ? '<label class="chk" style="margin-top:6px" title="' + esc(sfC("It guesses the next words and keeps the right ones: faster when it writes code, slower on a story. Only for models that carry this function.")) + '"><input type="checkbox" id="ailcode"' + (s.code ? " checked" : "") + '/> ' + sfC("Faster with code") + "</label>" : "")
+          : "") + (s.livello && s.livello !== "studio" && !s.has_key ? '<div class="stub" style="margin-top:4px">' +
           sfC("Without an API key the engine answers only from this machine. Create one to use it from other computers.") + '</div>' : "") +
         '<div id="aitune"></div>' +
         '<div class="stub" style="margin-top:8px">' + sfC("It runs on the GPU: turn it off when gaming. The full chat, with files and search, is inside Studio.") + "</div>";
@@ -857,12 +864,16 @@ const RENDER = {
       const livelloCambia = async () => {
         await action("/api/ai/livello", {
           livello: $("#ailiv", card).value,
-          modello: $("#ailmod", card) ? $("#ailmod", card).value : ""
+          modello: $("#ailmod", card) ? $("#ailmod", card).value : "",
+          ...($("#ailctx", card) ? { contesto: +$("#ailctx", card).value } : {}),
+          ...($("#ailcode", card) ? { code: $("#ailcode", card).checked } : {})
         }, T("x_ailevel"));
         setTimeout(refresh, 600);
       };
       if ($("#ailiv", card)) $("#ailiv", card).onchange = livelloCambia;
       if ($("#ailmod", card)) $("#ailmod", card).onchange = livelloCambia;
+      if ($("#ailctx", card)) $("#ailctx", card).onchange = livelloCambia;
+      if ($("#ailcode", card)) $("#ailcode", card).onchange = livelloCambia;
       if ($("#aimode", card)) $("#aimode", card).onclick = async () => {
         // ⚠️ Accendendola si spegne il desktop di chi e' davanti alla scheda e
         // si chiude quello che ha aperto, senza salvare. Da remoto non si vede

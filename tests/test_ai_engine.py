@@ -31,6 +31,7 @@ def llama(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "utente", lambda: "someone")
     monkeypatch.setattr(m, "binario", lambda u: "/bin/llama-server")
     monkeypatch.setattr(m, "modelli", lambda u="": [{"file": str(model), "nome": "Small-Q4", "byte": 1}])
+    monkeypatch.setattr(m, "engine_knows", lambda u, b, option: True)
     m.tmp = tmp_path
     return m
 
@@ -78,3 +79,34 @@ def test_a_user_or_address_cannot_be_an_option_of_ssh(ip, user, monkeypatch):
     m = load("skillfish-cluster")
     monkeypatch.setattr(m.subprocess, "run", lambda *a, **k: pytest.fail("nothing should run"))
     assert m.aggiungi(ip, user, "x")["ok"] is False
+
+
+def test_the_context_is_chosen_or_as_much_as_fits(llama):
+    llama.salva(dict(llama.conf(), contesto=32768))
+    cmd = llama.riga_comando()[1]
+    assert cmd[cmd.index("-c") + 1] == "32768" and "--fit" not in cmd
+    llama.salva(dict(llama.conf(), contesto=0))
+    cmd = llama.riga_comando()[1]
+    assert "-c" not in cmd and cmd[cmd.index("--fit-target") + 1] == str(llama.MEMORY_LEFT)
+
+
+def test_guessing_ahead_needs_the_choice_and_a_model_that_can(llama):
+    model = llama.tmp / "Small-Q4.gguf"
+    llama.salva(dict(llama.conf(), code=True))
+    assert "draft-mtp" not in llama.riga_comando()[1]
+    model.write_bytes(b"GGUF....qwen38.nextn_predict_layers\x04\x00")
+    assert "draft-mtp" in llama.riga_comando()[1]
+    llama.salva(dict(llama.conf(), code=False))
+    assert "draft-mtp" not in llama.riga_comando()[1]
+
+
+def test_an_older_engine_is_not_given_options_it_does_not_know(llama, monkeypatch):
+    monkeypatch.setattr(llama, "engine_knows", lambda u, b, option: False)
+    assert "--backend-sampling" not in llama.riga_comando()[1]
+
+
+@pytest.mark.parametrize("pair", ["contesto=5000", "contesto=x", "parallelo=0", "livello=wrong", "boh=1"])
+def test_wrong_settings_are_refused_and_nothing_is_written(llama, monkeypatch, capsys, pair):
+    monkeypatch.setattr(sys, "argv", ["skillfish-llama", "imposta", pair])
+    assert llama.main() == 2
+    assert not (llama.tmp / "ai-mode.json").exists()

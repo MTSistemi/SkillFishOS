@@ -1459,5 +1459,10 @@
  "two knots at %d MHz": "два вузли на %d МГц",
  "unknown command": "невідома команда",
  "unreadable answer": "нечитабельна відповідь",
- "wired": "кабель"
+ "wired": "кабель",
+ "As much as fits": "Скільки поміститься",
+ "Context": "Контекст",
+ "Faster with code": "Швидше з кодом",
+ "How much text the model can keep in mind. Coding tools want 32k or more; a longer context takes memory.": "Скільки тексту модель тримає в пам'яті. Інструментам для програмування потрібно від 32k; довший контекст займає пам'ять.",
+ "It guesses the next words and keeps the right ones: faster when it writes code, slower on a story. Only for models that carry this function.": "Вгадує наступні слова й залишає правильні: швидше під час написання коду, повільніше на оповіданні. Лише для моделей із цією функцією."
 }

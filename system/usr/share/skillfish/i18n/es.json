@@ -1461,5 +1461,10 @@
  "two knots at %d MHz": "dos puntos a %d MHz",
  "unknown command": "orden desconocida",
  "unreadable answer": "respuesta ilegible",
- "wired": "cable"
+ "wired": "cable",
+ "As much as fits": "Todo lo que quepa",
+ "Context": "Contexto",
+ "Faster with code": "Más rápido con código",
+ "How much text the model can keep in mind. Coding tools want 32k or more; a longer context takes memory.": "Cuánto texto recuerda el modelo. Las herramientas de programación piden 32k o más; un contexto más largo ocupa memoria.",
+ "It guesses the next words and keeps the right ones: faster when it writes code, slower on a story. Only for models that carry this function.": "Adivina las palabras siguientes y conserva las correctas: más rápido al escribir código, más lento con un relato. Solo para los modelos que tienen esta función."
 }

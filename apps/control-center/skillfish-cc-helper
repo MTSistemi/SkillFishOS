@@ -1146,7 +1146,7 @@ def cluster(azione, ip="", utente="", password=""):
     return d
 
 
-def ai_livello(livello="", modello=""):
+def ai_livello(livello="", modello="", contesto=None, code=None):
     """Scrive il livello scelto e il modello del motore nudo.
 
     ⚠️ Passa da root perche' il file sta in /etc/skillfish, ma NON accende
@@ -1172,6 +1172,13 @@ def ai_livello(livello="", modello=""):
         cmd.append("livello=" + scelto)
     if modello:
         cmd.append("modello=%s" % modello)
+    if code is not None:
+        cmd.append("code=%d" % bool(code))
+    if contesto is not None:
+        try:
+            cmd.append("contesto=%d" % int(contesto))
+        except (TypeError, ValueError):
+            return _no("richiesta non valida", "not a valid request", campo="errore")
     if len(cmd) == 2:
         return _no("niente da cambiare", "nothing to change", campo="errore")
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
@@ -1740,7 +1747,7 @@ def handle(req):
         return cluster(req.get("azione", "stato"), req.get("ip", ""),
                        req.get("utente", ""), req.get("password", ""))
     if c == "ai-livello":
-        return ai_livello(req.get("livello", ""), req.get("modello", ""))
+        return ai_livello(req.get("livello", ""), req.get("modello", ""), req.get("contesto"), req.get("code"))
     if c == "ai-mode":
         return ai_mode(req.get("azione", "stato"))
     if c == "unsloth-password-reset":
