@@ -203,6 +203,14 @@ elenco() {
 
 DAPARTE_GLOB="$CIMA/${SOTTOVOL}-rotto-*"
 
+# The subvolume this system is running from. After a restore and until the
+# reboot it is the one that was just set aside.
+# ⚠️ btrfs does NOT refuse to delete a subvolume that is mounted as root (tried
+# on 29/12/2026): the delete succeeds and every file of the running system is
+# gone. So whoever deletes has to look here first.
+IN_USO=""
+[ -n "$BERSAGLIO" ] || IN_USO=$(sottovol_da_mount)
+
 case "${1:-}" in
     --elenco|--list)
         echo "sottovolume di sistema: $SOTTOVOL   su $DISPOSITIVO"
@@ -215,7 +223,7 @@ case "${1:-}" in
 
     --annulla|--undo)
         ULTIMO=$(ls -1d $DAPARTE_GLOB 2>/dev/null | sort | tail -1)
-        [ -n "$ULTIMO" ] || errore "non c'e' nessun sistema messo da parte da recuperare"
+        [ -n "$ULTIMO" ] || { echo "ERR:niente-da-parte there is no system set aside to go back to" >&2; exit 1; }
         echo "torno a $(basename "$ULTIMO")"
         RIMESSO="$CIMA/${SOTTOVOL}-annullato-$(date +%Y%m%d-%H%M%S)"
         mv "$RADICE" "$RIMESSO" || errore "non riesco a spostare il sottovolume di sistema attuale"
@@ -223,15 +231,24 @@ case "${1:-}" in
         if [ -d "$RIMESSO/.snapshots" ] && [ ! -d "$ULTIMO/.snapshots" ]; then
             mv "$RIMESSO/.snapshots" "$ULTIMO/.snapshots"
         fi
-        mv "$ULTIMO" "$RADICE" || errore "non riesco a rimettere al suo posto $ULTIMO"
+        if ! mv "$ULTIMO" "$RADICE"; then
+            # without this the disk would be left with no system to boot
+            [ -d "$RIMESSO/.snapshots" ] || mv "$ULTIMO/.snapshots" "$RIMESSO/.snapshots" 2>/dev/null
+            mv "$RIMESSO" "$RADICE"
+            errore "non riesco a rimettere al suo posto $ULTIMO: il sistema resta com'era"
+        fi
         echo "fatto. Riavvia per tornare al sistema di prima."
         echo "Il sistema ripristinato resta da parte come $(basename "$RIMESSO")."
         exit 0 ;;
 
     --pulisci|--clean)
-        n=0; falliti=0
+        n=0; falliti=0; usati=0
         for v in $DAPARTE_GLOB "$CIMA/${SOTTOVOL}-annullato-"*; do
             [ -d "$v" ] || continue
+            if [ -n "$IN_USO" ] && [ "$(basename "$v")" = "$IN_USO" ]; then
+                usati=$((usati+1))
+                continue
+            fi
             if btrfs subvolume delete "$v" >/dev/null 2>&1; then
                 echo "cancellato $(basename "$v")"
                 n=$((n+1))
@@ -242,7 +259,12 @@ case "${1:-}" in
                 falliti=$((falliti+1))
             fi
         done
-        [ "$n" = 0 ] && [ "$falliti" = 0 ] && echo "non c'era niente da cancellare"
+        if [ "$usati" -gt 0 ]; then
+            echo "ERR:sistema-in-uso $IN_USO is the system running now: restart first, then delete it" >&2
+            exit 1
+        fi
+        [ "$falliti" = 0 ] || { echo "ERR:da-parte $falliti systems set aside could not be deleted" >&2; exit 1; }
+        [ "$n" = 0 ] && echo "non c'era niente da cancellare"
         exit 0 ;;
 esac
 

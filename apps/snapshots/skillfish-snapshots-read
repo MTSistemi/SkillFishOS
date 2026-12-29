@@ -41,10 +41,14 @@ fi
 # indietro: e' la rete di sicurezza di chi ha ripristinato per sbaglio.
 CIMA=$(mktemp -d /tmp/skillfish-snapshots.XXXXXX)
 DISPOSITIVO=$(findmnt -no SOURCE / 2>/dev/null | sed 's/\[.*//')
+# Until the reboot the system set aside is still the one that is running: the
+# window has to know, because deleting it would take the ground from under us.
+IN_USO=$(findmnt -no SOURCE / 2>/dev/null | sed -n 's/.*\[\/\([^]]*\)\].*/\1/p' | cut -d/ -f1)
 if [ -n "${DISPOSITIVO:-}" ] && mount -o subvolid=5 "$DISPOSITIVO" "$CIMA" 2>/dev/null; then
     for v in "$CIMA"/*-rotto-* "$CIMA"/*-annullato-*; do
         [ -d "$v" ] || continue
-        printf 'DAPARTE\t%s\n' "$(basename "$v")"
+        b=$(basename "$v")
+        printf 'DAPARTE\t%s\t%s\n' "$b" "$([ "$b" = "$IN_USO" ] && echo in-uso)"
     done
     umount "$CIMA" 2>/dev/null
 fi

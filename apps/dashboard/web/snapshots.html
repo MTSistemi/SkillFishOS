@@ -146,7 +146,10 @@ function disegna(d){
     (sp ? "  ·  " + sfT("s_space") + ": " + leggibile(sp.libero) + " / " + leggibile(sp.totale) : "");
   const da = d.daparte || [];
   $("#avviso").style.display = da.length ? "flex" : "none";
-  $("#asidenome").textContent = da.length ? da[0] : "";
+  const back = da.filter(x => x.includes("-rotto-")).sort().pop();
+  $("#asidenome").textContent = (back || da[0] || "") + (d.in_uso ? " — " + sfT("s_inuse") : "");
+  $("#bundo").style.display = back ? "" : "none";
+  $("#bclean").disabled = !!d.in_uso;
 }
 
 async function giro(){

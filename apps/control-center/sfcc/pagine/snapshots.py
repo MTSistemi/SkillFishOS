@@ -81,17 +81,23 @@ class Snapshot:
         return d
 
 
+class DaParte(list):
+    """The names of the systems set aside. in_uso: one of them is the system that
+    is running, which is how it stays between a restore and the reboot."""
+    in_uso = False
+
+
 def leggi_tutto():
     try:
         p = subprocess.run(["pkexec", LEGGI], capture_output=True, text=True, timeout=60)
         rc, out = p.returncode, (p.stdout or "").strip()
     except Exception:
         rc, out = 1, ""
-    vuoto = ([], None, [], {}, None, None, [])
+    vuoto = ([], None, DaParte(), {}, None, None, [])
     if rc != 0:
         err = L("operazione annullata", "operation cancelled") if rc in (126, 127) else L("Non riesco a leggere gli snapshot.", "cannot read the snapshots")
         return vuoto + (err,)
-    snap, spazio, daparte, manut, disco, verifica, bersagli = [], None, [], {}, None, None, []
+    snap, spazio, daparte, manut, disco, verifica, bersagli = [], None, DaParte(), {}, None, None, []
     for riga in out.splitlines():
         p = riga.split("\t")
         p += [""] * (8 - len(p))
@@ -101,8 +107,10 @@ def leggi_tutto():
             spazio = (p[1], p[2])
         elif p[0] == "DAPARTE" and p[1]:
             daparte.append(p[1])
+            if p[2] == "in-uso":
+                daparte.in_uso = True
         elif p[0] == "BERSAGLIO" and p[1]:
-            bersagli.append({"dev": p[1], "nome": p[4] or "SkillFishOS", "snap": [], "daparte": [], "spazio": None})
+            bersagli.append({"dev": p[1], "nome": p[4] or "SkillFishOS", "snap": [], "daparte": DaParte(), "spazio": None})
         elif p[0] == "SNAPB" and p[1]:
             for b in bersagli:
                 if b["dev"] == p[1]:
@@ -129,6 +137,8 @@ def leggi_tutto():
 
 def spiega(testo):
     t = (testo or "").strip()
+    # the tool may have said something before it stopped
+    t = next((r for r in t.splitlines() if r.startswith("ERR:")), t)
     if not t.startswith("ERR:"):
         return t
     etichetta, _, resto = t[4:].partition(" ")
@@ -138,6 +148,9 @@ def spiega(testo):
         "inesistente": L("Quello snapshot non esiste più.", "That snapshot no longer exists."),
         "in-uso": L("Non si può: il sistema in funzione è partito da questo snapshot.", "Not possible: the running system booted from this snapshot."),
         "vuoto": L("Non hai scelto niente da cancellare.", "You have not chosen anything to delete."),
+        "niente-da-parte": L("Non c'è un sistema a cui tornare.", "There is no system to go back to."),
+        "sistema-in-uso": L("Il sistema di prima è ancora quello in funzione: si può buttare dopo il riavvio.", "The previous system is still the one running: you can discard it after the restart."),
+        "da-parte": L("Non sono riuscito a cancellare tutto quello che era messo da parte.", "Some of what was set aside could not be deleted."),
         "cancellazione": L("Non sono riuscito a cancellare uno degli snapshot.", "One of the snapshots could not be deleted."),
     }.get(etichetta, resto or t)
 
@@ -155,7 +168,7 @@ class Pagina(PaginaBase):
     def __init__(self, finestra):
         super().__init__(finestra)
         self.intervallo_ms = 0
-        self.snap, self.daparte, self.spazio, self.manut, self.disco, self.verifica = [], [], None, {}, None, None
+        self.snap, self.daparte, self.spazio, self.manut, self.disco, self.verifica = [], DaParte(), None, {}, None, None
         self.bersagli, self.bersaglio = [], None
 
     def costruisci(self):
@@ -283,7 +296,7 @@ class Pagina(PaginaBase):
 
         def letto(r):
             if isinstance(r, dict):          # the reader itself failed
-                r = ([], None, [], {}, None, None, [], r.get("err") or "?")
+                r = ([], None, DaParte(), {}, None, None, [], r.get("err") or "?")
             self._letto = r
             self._mostra()
             self._occupa(False)
@@ -323,8 +336,17 @@ class Pagina(PaginaBase):
             return
         self.spazio = spazio
         if self.daparte:
-            self.avviso_testo.setText(L("C'è un sistema messo da parte da un ripristino: %s. Finché resta, puoi tornare com'eri prima.",
-                                        "There is a system set aside by a restore: %s. While it is there, you can go back to how you were.") % self.daparte[0])
+            indietro = self._indietro()
+            if indietro:
+                testo = L("C'è un sistema messo da parte da un ripristino: %s. Finché resta, puoi tornare com'eri prima.",
+                          "There is a system set aside by a restore: %s. While it is there, you can go back to how you were.") % indietro
+            else:
+                testo = L("C'è un vecchio sistema messo da parte: %s. Occupa spazio e non serve più.",
+                          "There is an old system set aside: %s. It takes up space and is no longer needed.") % self.daparte[0]
+            if self.daparte.in_uso:
+                testo += " " + L("Il sistema di prima è ancora quello in funzione: si può buttare dopo il riavvio.",
+                                 "The previous system is still the one running: you can discard it after the restart.")
+            self.avviso_testo.setText(testo)
             self.avviso.show()
         else:
             self.avviso.hide()
@@ -439,7 +461,14 @@ class Pagina(PaginaBase):
                 return next((s for s in self.snap if s.num == b.property("num")), None)
         return None
 
+    def _indietro(self):
+        """The system "Go back" would return to: only a restore leaves one."""
+        return next((x for x in reversed(sorted(self.daparte)) if "-rotto-" in x), None)
+
     def _aggiorna_bottoni(self):
+        torna, butta = self.b_avviso
+        torna.setVisible(self._indietro() is not None)
+        butta.setEnabled(bool(self.daparte) and not self.daparte.in_uso)
         c = self._scelto() is not None
         altrove = self.bersaglio is not None
         self.bcancella.setEnabled(c and not altrove)

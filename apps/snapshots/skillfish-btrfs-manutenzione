@@ -104,9 +104,19 @@ stato)
         if [ -n "$K" ]; then
             P=$(leggi_conf "$K")
         else
-            # fstrim: acceso o spento e basta, il periodo sta nel suo timer
+            # fstrim has no key in that file: on or off comes from its timer,
+            # how often from the drop-in `imposta` writes (weekly without one)
             P=$(systemctl is-enabled "$U.timer" 2>/dev/null)
-            [ "$P" = "enabled" ] && P="weekly" || P="none"
+            if [ "$P" = "enabled" ]; then
+                case "$(sed -n 's/^OnCalendar=\(..*\)$/\1/p' \
+                        "/etc/systemd/system/$U.timer.d/zz-skillfish.conf" 2>/dev/null | tail -1)" in
+                    "*-*-01 "*) P="monthly" ;;
+                    "*-*-* "*)  P="daily" ;;
+                    *)          P="weekly" ;;
+                esac
+            else
+                P="none"
+            fi
         fi
         case "$P" in
             none|"") PERIODO=mai ;;

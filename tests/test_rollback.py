@@ -1,0 +1,115 @@
+# -*- coding: utf-8 -*-
+"""The system set aside by a restore: skillfish-rollback and its reader, with plain
+folders in the place of the btrfs subvolumes and stand-ins for the disk commands."""
+import os
+import subprocess
+
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOOL = os.path.join(HERE, "..", "system", "usr", "local", "bin", "skillfish-rollback")
+READER = os.path.join(HERE, "..", "apps", "snapshots", "skillfish-snapshots-read")
+
+STUBS = {
+    "id": "echo 0",
+    # --fstab says what boots next, the plain question says what is mounted now
+    "findmnt": 'case "$*" in *--fstab*) echo subvol=@ ;; *FSTYPE*) echo btrfs ;; '
+               '*) echo "/dev/fake[/$RUNNING]" ;; esac',
+    "mount": 'for last; do :; done; rmdir "$last"; ln -s "$DISK" "$last"',
+    "umount": 'rm "$1"',
+    "df": "echo avail size; echo 10 20",
+    "btrfs": 'case "$*" in "subvolume delete"*) case " $STUCK " in *" $(basename "$3") "*) exit 1 ;; esac; '
+             'echo "$(basename "$3")" >> "$DISK/deleted" ;; esac',
+}
+
+
+@pytest.fixture
+def disk(tmp_path, monkeypatch):
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    for name, body in STUBS.items():
+        p = fake / name
+        p.write_text("#!/bin/bash\n" + body + "\n")
+        p.chmod(0o755)
+    root = tmp_path / "disk"
+    root.mkdir()
+    (root / "@").mkdir()
+    monkeypatch.setenv("PATH", str(fake) + ":" + os.environ["PATH"])
+    monkeypatch.setenv("DISK", str(root))
+    monkeypatch.setenv("RUNNING", "@")
+    monkeypatch.setenv("STUCK", "")
+    return root
+
+
+def run(*cmd):
+    return subprocess.run(["bash", *cmd], capture_output=True, text=True, timeout=30)
+
+
+def deleted(disk):
+    f = disk / "deleted"
+    return f.read_text().split() if f.exists() else []
+
+
+def test_the_running_system_is_never_deleted(disk, monkeypatch):
+    # just restored, not restarted yet: the system set aside is the one in use
+    (disk / "@-rotto-20261229-200000").mkdir()
+    (disk / "@-rotto-20261201-100000").mkdir()
+    monkeypatch.setenv("RUNNING", "@-rotto-20261229-200000")
+    r = run(TOOL, "--pulisci")
+    assert r.returncode == 1 and "ERR:sistema-in-uso" in r.stderr
+    assert deleted(disk) == ["@-rotto-20261201-100000"]
+
+
+def test_after_the_restart_it_can_go(disk):
+    (disk / "@-rotto-20261229-200000").mkdir()
+    (disk / "@-annullato-20261229-210000").mkdir()
+    r = run(TOOL, "--pulisci")
+    assert r.returncode == 0, r.stderr
+    assert sorted(deleted(disk)) == ["@-annullato-20261229-210000", "@-rotto-20261229-200000"]
+
+
+def test_a_delete_that_fails_is_told(disk, monkeypatch):
+    (disk / "@-rotto-20261229-200000").mkdir()
+    monkeypatch.setenv("STUCK", "@-rotto-20261229-200000")
+    r = run(TOOL, "--pulisci")
+    assert r.returncode == 1 and "ERR:da-parte" in r.stderr
+
+
+def test_going_back_needs_a_restore(disk):
+    # what an earlier "go back" left is not a system to go back to
+    (disk / "@-annullato-20261229-210000").mkdir()
+    r = run(TOOL, "--annulla")
+    assert r.returncode == 1 and "ERR:niente-da-parte" in r.stderr
+    assert (disk / "@").is_dir()
+
+
+def test_going_back_swaps_the_two(disk):
+    (disk / "@" / "new").write_text("")
+    (disk / "@-rotto-20261229-200000").mkdir()
+    (disk / "@-rotto-20261229-200000" / "old").write_text("")
+    r = run(TOOL, "--annulla")
+    assert r.returncode == 0, r.stderr
+    assert (disk / "@" / "old").exists()
+    assert len(list(disk.glob("@-annullato-*/new"))) == 1
+
+
+def test_going_back_that_fails_leaves_a_system_to_boot(disk, tmp_path):
+    (disk / "@" / "new").write_text("")
+    (disk / "@" / ".snapshots").mkdir()
+    (disk / "@-rotto-20261229-200000").mkdir()
+    # the second of the two renames fails
+    mv = tmp_path / "bin" / "mv"
+    mv.write_text('#!/bin/bash\ncase "$(basename "$1")" in *-rotto-*) exit 1 ;; esac\nexec /bin/mv "$@"\n')
+    mv.chmod(0o755)
+    r = run(TOOL, "--annulla")
+    assert r.returncode == 1
+    assert (disk / "@" / "new").exists() and (disk / "@" / ".snapshots").is_dir()
+
+
+def test_the_reader_marks_the_one_in_use(disk, monkeypatch):
+    (disk / "@-rotto-20261229-200000").mkdir()
+    (disk / "@-annullato-20261201-100000").mkdir()
+    monkeypatch.setenv("RUNNING", "@-rotto-20261229-200000")
+    rows = [x.split("\t") for x in run(READER).stdout.splitlines() if x.startswith("DAPARTE\t")]
+    assert ["DAPARTE", "@-rotto-20261229-200000", "in-uso"] in rows
+    assert ["DAPARTE", "@-annullato-20261201-100000", ""] in rows
