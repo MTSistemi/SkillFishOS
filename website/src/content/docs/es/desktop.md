@@ -52,7 +52,7 @@ Arriba a la derecha hay un **HUD** de latón hecho con **[Conky](https://github.
 
 ## Acceso a distancia
 
-Al escritorio se llega desde el navegador de otro ordenador, a través del [Remote Manager](/es/docs/controllo-remoto): enciéndelo, activa el módulo **Escritorio (KVM)** y abre `https://<board-ip>:8443`. Muestra la pantalla real, sin nada que instalar al otro lado. No hay nada más escuchando en la red: el servidor VNC que hay detrás (**[x11vnc](https://github.com/LibVNC/x11vnc)**) solo responde a la propia máquina, y con contraseña.
+Al escritorio se llega desde el navegador de otro ordenador, a través del [Remote Manager](/es/docs/controllo-remoto): enciéndelo, activa el módulo **Escritorio (KVM)** y abre `https://<ip-de-la-placa>:8443`. Muestra la pantalla real, sin nada que instalar al otro lado. No hay nada más escuchando en la red: el servidor VNC que hay detrás (**[x11vnc](https://github.com/LibVNC/x11vnc)**) solo responde a la propia máquina, y con contraseña.
 
 ## Red, audio y aplicaciones
 
