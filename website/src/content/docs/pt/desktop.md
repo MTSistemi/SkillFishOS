@@ -52,7 +52,7 @@ No canto superior direito há um **HUD** em latão feito com o **[Conky](https:/
 
 ## Acesso à distância
 
-A área de trabalho é acessada pelo navegador de outro computador, através do [Remote Manager](/pt/docs/controllo-remoto): ligue-o, ative o módulo **Área de trabalho (KVM)** e abra `https://<board-ip>:8443`. Ele mostra a tela real, sem nada para instalar do outro lado. Mais nada fica escutando na rede: o servidor VNC por trás dele (**[x11vnc](https://github.com/LibVNC/x11vnc)**) responde só à própria máquina, com senha.
+A área de trabalho é acessada pelo navegador de outro computador, através do [Remote Manager](/pt/docs/controllo-remoto): ligue-o, ative o módulo **Área de trabalho (KVM)** e abra `https://<ip-da-placa>:8443`. Ele mostra a tela real, sem nada para instalar do outro lado. Mais nada fica escutando na rede: o servidor VNC por trás dele (**[x11vnc](https://github.com/LibVNC/x11vnc)**) responde só à própria máquina, com senha.
 
 ## Rede, áudio e aplicativos
 

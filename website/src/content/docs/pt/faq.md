@@ -61,7 +61,7 @@ Normalmente é um adaptador DP→HDMI **ativo**: use um passivo, um monitor DP, 
 Não. **A suspensão está quebrada** no nível do hardware e a placa não acorda: o SkillFishOS a desativa de propósito. **Não reative.** Veja [Área de trabalho](/pt/docs/desktop).
 
 **Posso usá-lo de outro computador?**
-Pode, pelo navegador: ligue o **Remote Manager**, ative o módulo **Área de trabalho (KVM)** e abra `https://<board-ip>:8443`. Veja [Controle remoto](/pt/docs/controllo-remoto).
+Pode, pelo navegador: ligue o **Remote Manager**, ative o módulo **Área de trabalho (KVM)** e abra `https://<ip-da-placa>:8443`. Veja [Controle remoto](/pt/docs/controllo-remoto).
 
 ## IA local
 
