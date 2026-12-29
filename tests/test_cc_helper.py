@@ -183,6 +183,40 @@ def test_the_lines_written_by_hand_survive_the_network_setting(helper, monkeypat
     assert lines == ["UNSLOTH_BIND=127.0.0.1", "UNSLOTH_PARALLEL=2", "UNSLOTH_PORT=9000", "LLAMA_ARG_CACHE_TYPE_K=f16"]
 
 
+# ---------------------------------------------------------------- CPU overclock --
+@pytest.fixture()
+def overclock(helper, monkeypatch, tmp_path):
+    """The backend is a stand-in that writes down what the next boot would apply
+    at the moment the value goes in, which is when a board hangs."""
+    conf = tmp_path / "oc.conf"
+    conf.write_text("[overclock]\nfrequency = 3700\nscale = -10\nmax_temperature = 90\n")
+    (tmp_path / "bc250_apply.py").write_text("")
+    for k, v in {"OC_CONF": conf, "OC_PROVA": tmp_path / "trial.conf", "OC_DIR": tmp_path}.items():
+        monkeypatch.setattr(helper, k, str(v))
+    helper.at_risk, helper.rc = [], 0
+
+    def sh(cmd, *a, **k):
+        if "--apply" in cmd:
+            assert cmd.endswith(helper.OC_PROVA)
+            helper.at_risk.append(conf.read_text())
+        return types.SimpleNamespace(returncode=helper.rc, stdout="", stderr="refused")
+    monkeypatch.setattr(helper, "sh", sh)
+    helper.conf = conf
+    return helper
+
+
+def test_a_value_that_hangs_the_board_is_not_there_at_the_next_boot(overclock):
+    assert overclock.apply_cpu(4000, -20, 90)
+    assert "frequency = 3700" in overclock.at_risk[0] and "frequency = 4000" in overclock.conf.read_text()
+
+
+def test_a_refused_value_and_a_trial_leave_the_file_alone(overclock):
+    assert overclock.cpu_volatile(4000, -20, 90)["ok"]
+    overclock.rc = 1
+    assert not overclock.apply_cpu(4100, -20, 90)
+    assert "frequency = 3700" in overclock.conf.read_text()
+
+
 def talk(helper, monkeypatch, *commands):
     """Send the commands and then close the pipe, as a window that dies does."""
     applied = []

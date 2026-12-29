@@ -244,6 +244,23 @@ def salva_backup(grezzo, etichetta):
     return nome
 
 
+def blocca():
+    """One at a time, readers included: a read is "write the index, read the data",
+    and another program in between gets the byte of somebody else's index. On the
+    way to a `set` that is a wrong configuration read back as if it were ours."""
+    try:
+        f = open(LUCCHETTO, "w")
+    except OSError:
+        return None           # not root: opening the ports fails too, and says so
+    for _ in range(50):
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except OSError:
+            time.sleep(0.1)
+    sys.exit("skillfish-memcfg: un'altra istanza sta gia' lavorando")
+
+
 def cmd_get(args):
     cmos = Cmos(sola_lettura=True)
     cfg, _, _ = leggi_config(cmos)
@@ -291,13 +308,6 @@ def cmd_set(args):
     if problema:
         print("skillfish-memcfg: ATTENZIONE, %s (proseguo per --forza)" % problema,
               file=sys.stderr)
-
-    os.makedirs(os.path.dirname(LUCCHETTO), exist_ok=True)
-    lucchetto = open(LUCCHETTO, "w")
-    try:
-        fcntl.flock(lucchetto, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        sys.exit("skillfish-memcfg: un'altra istanza sta gia' scrivendo")
 
     cmos = Cmos(sola_lettura=False)
     cfg, grezzo, blocco = leggi_config(cmos)
@@ -411,12 +421,33 @@ def cmd_restore(args):
     if len(dati) != AREA[1] - AREA[0]:
         sys.exit("skillfish-memcfg: il file dovrebbe essere di %d byte, ne ha %d"
                  % (AREA[1] - AREA[0], len(dati)))
-    if trova_blocco(dati, AREA[0]) is None:
+    if not args.forza and not e_bc250():
+        sys.exit("skillfish-memcfg: questa non sembra una BC-250. Con --forza si insiste, "
+                 "ma su un'altra scheda quelle porte vogliono dire altro.")
+    # the same reading as for the real thing, on the bytes of the file
+    cfg = leggi_config(type("File", (), {"blocco": staticmethod(lambda da, a: dati)}))[0]
+    if cfg is None:
         sys.exit("skillfish-memcfg: nel file non c'e' la firma, non lo scrivo")
+    if not cfg["checksum_ok"]:
+        sys.exit("skillfish-memcfg: il checksum del file non torna (dichiarato 0x%04X, calcolato "
+                 "0x%04X): e' rovinato, non lo scrivo" % (cfg["checksum_dichiarato"], cfg["checksum_calcolato"]))
     cmos = Cmos(sola_lettura=False)
+    attuale = cmos.blocco(*AREA)
+    print("copia di sicurezza: %s" % salva_backup(attuale, "prima-del-ripristino"))
+    # The checksum last, wrong until then: cut half way, the firmware refuses the
+    # block and starts with its own values.
+    somma = [cfg["base"] - AREA[0] + OFF_CHECKSUM + i for i in (0, 1)]
+    for i in somma:
+        cmos.scrivi(AREA[0] + i, 0xFF)
     for i, b in enumerate(dati):
-        cmos.scrivi(AREA[0] + i, b)
+        if i not in somma:
+            cmos.scrivi(AREA[0] + i, b)
+    for i in somma:
+        cmos.scrivi(AREA[0] + i, dati[i])
+    riletto = cmos.blocco(*AREA)
     cmos.chiudi()
+    if riletto != dati:
+        sys.exit("skillfish-memcfg: la rilettura non torna, la configurazione NON e' quella del file")
     print("ripristinato da %s; effetto al prossimo avvio" % args.file)
     return 0
 
@@ -449,12 +480,18 @@ def main():
 
     r = sub.add_parser("restore", help="riscrive il blocco da un file di backup")
     r.add_argument("file")
+    r.add_argument("--forza", action="store_true", help="salta la guardia hardware")
     r.set_defaults(func=cmd_restore)
 
     args = p.parse_args()
     if args.comando in ("set", "restore") and os.geteuid() != 0:
         sys.exit("skillfish-memcfg: servono i privilegi di root per scrivere")
-    return args.func(args)
+    lucchetto = blocca()      # held until the program ends
+    try:
+        return args.func(args)
+    finally:
+        if lucchetto is not None:
+            lucchetto.close()
 
 
 if __name__ == "__main__":

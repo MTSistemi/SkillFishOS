@@ -42,6 +42,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -105,6 +106,32 @@ def altro_governor():
     return ""
 
 
+def scrivi_file(percorso, testo):
+    u"""Whole, and on the disk before going on: what follows may hang the board,
+    and what was only in the cache is gone with it."""
+    nuovo = percorso + ".nuovo"
+    with io.open(nuovo, "w", encoding="utf-8", newline="\n") as f:
+        f.write(testo)
+        f.flush()
+        os.fsync(f.fileno())
+    if os.path.exists(percorso):
+        shutil.copymode(percorso, nuovo)
+    os.rename(nuovo, percorso)
+    cartella = os.open(os.path.dirname(percorso) or ".", os.O_RDONLY)
+    try:
+        os.fsync(cartella)
+    finally:
+        os.close(cartella)
+
+
+def con_curva(testo, punti):
+    u"""The configuration with these points in the place of its own."""
+    testo = re.sub(r'(\[\[safe-points\]\]\s*\nfrequency[^\n]*\nvoltage[^\n]*\n?)+', '', testo).rstrip() + "\n"
+    for f, v in punti:
+        testo += "[[safe-points]]\nfrequency = %d\nvoltage = %d\n" % (f, v)
+    return testo
+
+
 def curva(mv_top):
     u"""Punti della curva per una data tensione di punta.
 
@@ -130,11 +157,7 @@ def curva(mv_top):
 
 
 def scrivi_curva(punti):
-    t = io.open(GOV, encoding="utf-8").read()
-    t = re.sub(r'(\[\[safe-points\]\]\s*\nfrequency[^\n]*\nvoltage[^\n]*\n?)+', '', t).rstrip() + "\n"
-    for f, v in punti:
-        t += "[[safe-points]]\nfrequency = %d\nvoltage = %d\n" % (f, v)
-    io.open(GOV, "w", encoding="utf-8", newline="\n").write(t)
+    scrivi_file(GOV, con_curva(io.open(GOV, encoding="utf-8").read(), punti))
     # fermo, respiro, riparto: il SMU della BC-250 si pianta sui salti bruschi
     sh("systemctl stop cyan-skillfish-governor")
     time.sleep(2)
@@ -197,11 +220,13 @@ def prova_a_ondate(ondate, carico, pausa=15):
 def segna(curva_sicura):
     if not os.path.isdir(STATO):
         os.makedirs(STATO)
-    io.open(SEGNAPOSTO, "w", encoding="utf-8").write(
-        json.dumps({"curva": curva_sicura, "quando": int(time.time())}))
-    if not os.path.exists(PARTENZA):
-        io.open(PARTENZA, "w", encoding="utf-8").write(
-            io.open(GOV, encoding="utf-8").read())
+    # The copy first, then the mark that says it is needed. A new one each time:
+    # kept from the first calibration ever, "ripristina" brought back a curve of
+    # months before. With a mark still there the last one was cut short, and what
+    # is in the configuration now is the value it was trying: the copy stays.
+    if not (os.path.exists(SEGNAPOSTO) and os.path.exists(PARTENZA)):
+        scrivi_file(PARTENZA, io.open(GOV, encoding="utf-8").read())
+    scrivi_file(SEGNAPOSTO, json.dumps({"curva": curva_sicura, "quando": int(time.time())}))
 
 
 def togli_segno():
@@ -277,7 +302,7 @@ def taratura(rapida=False):
         return 1
 
     scrivi_curva(curva(vincente))
-    io.open(ESITO, "w", encoding="utf-8").write(json.dumps({
+    scrivi_file(ESITO, json.dumps({
         "mv_punta": vincente,
         "mv_partenza": mv_partenza,
         "curva": curva(vincente),
@@ -330,7 +355,7 @@ def ripristina():
     if not os.path.exists(PARTENZA):
         print("non c'e' nessuna curva messa da parte da rimettere", file=sys.stderr)
         return 1
-    io.open(GOV, "w", encoding="utf-8").write(io.open(PARTENZA, encoding="utf-8").read())
+    scrivi_file(GOV, io.open(PARTENZA, encoding="utf-8").read())
     sh("systemctl stop cyan-skillfish-governor")
     time.sleep(2)
     sh("systemctl start cyan-skillfish-governor")
@@ -349,12 +374,13 @@ def recupero():
     except Exception:
         punti = None
     if punti:
-        t = io.open(GOV, encoding="utf-8").read()
-        t = re.sub(r'(\[\[safe-points\]\]\s*\nfrequency[^\n]*\nvoltage[^\n]*\n?)+', '', t).rstrip() + "\n"
-        for f, v in punti:
-            t += "[[safe-points]]\nfrequency = %d\nvoltage = %d\n" % (f, v)
-        io.open(GOV, "w", encoding="utf-8", newline="\n").write(t)
+        scrivi_file(GOV, con_curva(io.open(GOV, encoding="utf-8").read(), punti))
         print("taratura interrotta: rimessa la curva di partenza")
+    elif os.path.exists(PARTENZA):
+        # a mark that cannot be read still says that the calibration was cut
+        # short: the whole file put aside before it does the same job
+        scrivi_file(GOV, io.open(PARTENZA, encoding="utf-8").read())
+        print("taratura interrotta: rimessa la configurazione di partenza")
     togli_segno()
     return 0
 

@@ -31,6 +31,8 @@ def _first_file(*paths):
 
 OC_DIR  = _first_dir("/opt/bc250_smu_oc", "/root/bc250_smu_oc")
 OC_CONF = "/etc/bc250-smu-oc.conf"
+# tried from memory first, see the same name in skillfish-cc-helper
+OC_PROVA = "/run/skillfish-cpu-trial.conf"
 GOV_CONF= "/etc/cyan-skillfish-governor/config.toml"
 # skillfish-memcfg e' NOSTRO (GPL-3.0) e sta in un pacchetto, mentre lo
 # strumento che stava in /opt era di terzi, senza licenza dichiarata e
@@ -162,11 +164,13 @@ def get():
     return out
 
 # ---------- apply ----------
-def apply_cpu(mhz,scale,tmp):
-    _wr(OC_CONF,"[overclock]\nfrequency = %d\nscale = %d\nmax_temperature = %d\n"%(mhz,scale,tmp))
+def apply_cpu(mhz,scale,tmp,salva=True):
+    _wr(OC_PROVA,"[overclock]\nfrequency = %d\nscale = %d\nmax_temperature = %d\n"%(mhz,scale,tmp))
     sh("systemctl stop cyan-skillfish-governor")
-    r=sh("python3 %s/bc250_apply.py --apply %s"%(OC_DIR,OC_CONF))
+    r=sh("python3 %s/bc250_apply.py --apply %s"%(OC_DIR,OC_PROVA))
     sh("systemctl start cyan-skillfish-governor")
+    if r.returncode==0 and salva:
+        _write_cpu_conf(mhz,scale,tmp)
     return r.returncode==0
 
 def persist_cpu():
@@ -579,13 +583,11 @@ def _write_cpu_conf(mhz,scale,tmp):
 
 def test_cpu(mhz,scale,tmp):
     prev=get()["cpu"]
-    if not apply_cpu(mhz,scale,tmp):
-        _write_cpu_conf(prev["frequency"],prev["scale"],prev["max_temperature"])
+    if not apply_cpu(mhz,scale,tmp,salva=False):
         return {"ok":False,"phase":"apply","err":"applicazione fallita"}
     # CRASH SAFETY: while the candidate is being benched, keep the LAST-KNOWN-GOOD
     # values on disk. A hard freeze mid-bench must not leave the unstable candidate
     # in the conf that bc250-smu-oc.service re-applies at boot (freeze loop).
-    _write_cpu_conf(prev["frequency"],prev["scale"],prev["max_temperature"])
     b=bench_cpu()
     # stability: under load the min core freq should stay within 150MHz of target
     stable = b["ok"] and b["min_mhz"] >= (mhz-200)
@@ -604,9 +606,8 @@ def suggest_uv(mhz):
     best=0
     s=0
     while s>-20:  # limite di sicurezza
-        if not apply_cpu(mhz, s, prev["max_temperature"]): break
         # crash safety: keep last-known-good on disk during the stress (see test_cpu)
-        _write_cpu_conf(prev["frequency"],prev["scale"],prev["max_temperature"])
+        if not apply_cpu(mhz, s, prev["max_temperature"], salva=False): break
         b=bench_cpu(12)  # breve verifica
         if b["ok"] and b["min_mhz"] >= (mhz-200):
             best=s; s-=2

@@ -113,6 +113,16 @@ prepara() {
     apri_ai_flatpak
 }
 
+# Replace fstab with what comes in, whole or not at all: a disk that fills up half
+# way through a `cat > /etc/fstab` leaves a machine that does not start.
+scrivi_fstab() {
+    local n=/etc/fstab.skillfish-tmp
+    if cp -p /etc/fstab "$n" && cat > "$n" && sync "$n" && mv -f "$n" /etc/fstab; then return 0; fi
+    rm -f "$n"
+    msg "non riesco a scrivere /etc/fstab: resta com'era"
+    return 1
+}
+
 crea() {
     local dev sotto_root
     dev=$(findmnt -no SOURCE / | sed 's/\[.*//')
@@ -149,19 +159,18 @@ crea() {
         # nofail: a library of games that is not there must not stop the boot.
         opts=$(findmnt -no OPTIONS / | tr ',' '\n' | grep -vE '^(subvol|subvolid)=|^(ro|nofail)$' | paste -sd, -)
         riga=$(printf 'UUID=%s /games btrfs %snofail,subvol=/%s 0 0' "$uuid" "${opts:+$opts,}" "$SOTTO")
-        # a last line without its newline would swallow ours
-        [ -s /etc/fstab ] && [ -n "$(tail -c1 /etc/fstab)" ] && echo >> /etc/fstab
-        printf '%s\n' "$riga" >> /etc/fstab
+        # awk ends every line, the last one too: without its newline that one would
+        # swallow ours
+        [ -e /etc/fstab ] || : > /etc/fstab
+        awk -v r="$riga" '{ print } END { print r }' /etc/fstab | scrivi_fstab || return 1
         msg "aggiunta la riga in /etc/fstab"
         [ -d /run/systemd/system ] && systemctl daemon-reload 2>/dev/null
     fi
     if ! mount /games; then
         # A line that does not mount is not left in fstab for the next boot.
         if [ -n "$riga" ]; then
-            grep -vxF "$riga" /etc/fstab > /etc/fstab.skillfish-tmp
-            cat /etc/fstab.skillfish-tmp > /etc/fstab
-            rm -f /etc/fstab.skillfish-tmp
-            msg "la riga in /etc/fstab non funziona: l'ho tolta"
+            grep -vxF "$riga" /etc/fstab | scrivi_fstab \
+                && msg "la riga in /etc/fstab non funziona: l'ho tolta"
         fi
         msg "/games non si e' montato"
         return 1

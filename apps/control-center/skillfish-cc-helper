@@ -35,6 +35,10 @@ NL = chr(10)
 OC_DIR = next((p for p in ("/opt/bc250_smu_oc", "/root/bc250_smu_oc") if os.path.isdir(p)),
               "/opt/bc250_smu_oc")
 OC_CONF = "/etc/bc250-smu-oc.conf"
+# A CPU setting is tried from here. /run is memory: if the board hangs on it, the
+# next boot finds nothing. Written to OC_CONF first, as it used to be, the boot
+# service applied it again and the board hung at every start.
+OC_PROVA = "/run/skillfish-cpu-trial.conf"
 GOV_CONF = "/etc/skillfish-vf-governor.json"
 GOV_BUONO = "/etc/skillfish-vf-governor.json.buono"
 GOV_PROVA = "/run/skillfish/gov-prova.json"
@@ -403,8 +407,8 @@ def _cpu_conf():
     return cpu
 
 
-def _write_cpu_conf(mhz, scale, tmp):
-    _wr(OC_CONF, "[overclock]\nfrequency = %d\nscale = %d\nmax_temperature = %d\n" % (mhz, scale, tmp))
+def _write_cpu_conf(mhz, scale, tmp, dove=None):
+    _wr(dove or OC_CONF, "[overclock]\nfrequency = %d\nscale = %d\nmax_temperature = %d\n" % (mhz, scale, tmp))
 
 
 # The backend is the only authority on what can be applied. bc250_limits.py is
@@ -463,7 +467,7 @@ def _ultima_riga(testo):
     return righe[-1] if righe else ""
 
 
-def apply_cpu_esito(mhz, scale, tmp):
+def apply_cpu_esito(mhz, scale, tmp, salva=True):
     """Apply a CPU setting and say why if it did not go in.
 
     Returns (ok, reason). The reason is either a dict naming the knob that is
@@ -471,9 +475,9 @@ def apply_cpu_esito(mhz, scale, tmp):
     last line. Plain False told the user nothing and read like a control that
     was not wired up.
 
-    On refusal the previous configuration goes back on disk. This file is what
-    bc250-smu-oc.service reads at boot, so a value the backend rejected would
-    otherwise arm the next boot to fail as well, silently."""
+    The file bc250-smu-oc.service reads at boot is written only after the value
+    went in, and not at all with `salva` false: a value that hangs the board, or
+    that the backend rejects, never reaches the next boot."""
     mhz, scale, tmp = int(mhz), int(scale), int(tmp)
     fuori = _cpu_fuori(mhz, scale, tmp)
     if fuori:
@@ -482,20 +486,20 @@ def apply_cpu_esito(mhz, scale, tmp):
         # issue #96: the backend was never installed on normal systems
         return False, "bc250_smu_oc is not installed: sudo apt install skillfish-smu-oc"
     _log("CPU: %d MHz, scale %d, limite %d C" % (mhz, scale, tmp))
-    prima = _cpu_conf()
-    _write_cpu_conf(mhz, scale, tmp)
-    r = sh("python3 %s/bc250_apply.py --apply %s" % (OC_DIR, OC_CONF))
+    _write_cpu_conf(mhz, scale, tmp, OC_PROVA)
+    r = sh("python3 %s/bc250_apply.py --apply %s" % (OC_DIR, OC_PROVA))
     if r.returncode == 0:
+        if salva:
+            _write_cpu_conf(mhz, scale, tmp)
         return True, ""
-    _write_cpu_conf(prima["frequency"], prima["scale"], prima["max_temperature"])
     return False, (_ultima_riga(r.stderr) or _ultima_riga(r.stdout)
                    or "bc250_apply.py failed")
 
 
-def apply_cpu(mhz, scale, tmp):
+def apply_cpu(mhz, scale, tmp, salva=True):
     """Bool-only wrapper. Four callers branch on `if not apply_cpu(...)` and a
     tuple is always truthy, so the reason never travels through this name."""
-    return apply_cpu_esito(mhz, scale, tmp)[0]
+    return apply_cpu_esito(mhz, scale, tmp, salva)[0]
 
 
 def _esito_cpu(ok, perche):
@@ -1536,12 +1540,10 @@ def bench_gpu():
 
 def test_cpu(mhz, scale, tmp):
     prev = _cpu_conf()
-    if not apply_cpu(mhz, scale, tmp):
-        _write_cpu_conf(prev["frequency"], prev["scale"], prev["max_temperature"])
-        return _no("applicazione fallita", "could not be applied", phase="apply")
     # while the candidate is benched the LAST GOOD values stay on disk: a hard
     # freeze mid-bench must not boot into the unstable candidate
-    _write_cpu_conf(prev["frequency"], prev["scale"], prev["max_temperature"])
+    if not apply_cpu(mhz, scale, tmp, salva=False):
+        return _no("applicazione fallita", "could not be applied", phase="apply")
     b = bench_cpu()
     stable = b["ok"] and b["min_mhz"] >= (int(mhz) - 200)
     if not stable:
@@ -1557,10 +1559,7 @@ def cpu_volatile(mhz, scale, tmp):
     """Apply a CPU setting WITHOUT leaving it on disk: the Control Center runs
     its own load loop (with a countdown and a Stop button) and calls this per
     step; the last good values keep booting if the board dies mid-test."""
-    prev = _cpu_conf()
-    ok, perche = apply_cpu_esito(mhz, scale, tmp)
-    _write_cpu_conf(prev["frequency"], prev["scale"], prev["max_temperature"])
-    return _esito_cpu(ok, perche)
+    return _esito_cpu(*apply_cpu_esito(mhz, scale, tmp, salva=False))
 
 
 COREUNLOCK_EFI = "/usr/local/bin/skillfish-coreunlock-efi"
@@ -1593,9 +1592,8 @@ def suggest_uv(mhz):
     prev = _cpu_conf()
     best, s = 0, 0
     while s > -20:
-        if not apply_cpu(mhz, s, prev["max_temperature"]):
+        if not apply_cpu(mhz, s, prev["max_temperature"], salva=False):
             break
-        _write_cpu_conf(prev["frequency"], prev["scale"], prev["max_temperature"])
         b = bench_cpu(12)
         if b["ok"] and b["min_mhz"] >= (int(mhz) - 200):
             best = s

@@ -72,8 +72,14 @@ echo ">>> scarico ed eseguo l'installatore ufficiale come $U"
 # installer lives at unsloth.ai/install.sh; and uv reads a uv.toml from the
 # working directory upwards, so started from /root it dies on a file it may
 # not read. The command runs from the user's home.
-sudo -u "$U" HOME="$CASA" UNSLOTH_FORCE_VULKAN=1 \
-    sh -c 'cd "$HOME" && curl -fsSL https://unsloth.ai/install.sh | sh' || {
+# Downloaded first and run afterwards: with `curl | sh` a download that fails gives
+# sh an empty script, which succeeds, and one cut half way runs as far as it got.
+sudo -u "$U" HOME="$CASA" UNSLOTH_FORCE_VULKAN=1 sh -c '
+    cd "$HOME" && T=$(mktemp) || exit 1
+    trap "rm -f \"$T\"" EXIT
+    curl -fsSL -o "$T" https://unsloth.ai/install.sh || exit 1
+    head -c 2 "$T" | grep -q "#!" && sh -n "$T" || { echo "what came down is not the installer" >&2; exit 1; }
+    sh "$T"' || {
         echo "l'installatore e' fallito: la versione di prima resta al suo posto" >&2
         exit 1
     }

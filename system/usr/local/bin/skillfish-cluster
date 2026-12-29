@@ -266,6 +266,41 @@ def _dove_llama():
     return ""
 
 
+def _come_proprietario(cartella):
+    """The command that runs the rest as the owner of a folder; nothing to add
+    when that is us already."""
+    uid = os.stat(cartella).st_uid
+    if os.geteuid() != 0 or uid == 0:
+        return []
+    import pwd
+    p = pwd.getpwuid(uid)
+    return ["runuser", "-u", p.pw_name, "--", "env", "HOME=" + p.pw_dir]
+
+
+def _metti_nodo(da, di):
+    """Copy the built node into /opt/skillfish-rpc, owned by root. The files are
+    read by their owner (`di`) and unpacked with the "data" filter: a link that
+    points at a file only root can read brings nothing along."""
+    import tarfile
+    arrivo = os.path.dirname(NODO)
+    if os.path.realpath(da) == arrivo:
+        return NODO, ""
+    nomi = sorted(n for n in os.listdir(da) if n == "ggml-rpc-server" or n.startswith("libggml"))
+    r = subprocess.run(di + ["tar", "cf", "-", "-C", da, "--"] + nomi, capture_output=True, timeout=300)
+    if r.returncode != 0:
+        return "", r.stderr.decode("utf-8", "replace").strip()[:200] or "the copy failed"
+    try:
+        os.makedirs(arrivo, exist_ok=True)
+        with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tar:
+            tar.extractall(arrivo, filter="data")
+        for n in nomi:
+            if not os.path.islink(os.path.join(arrivo, n)):
+                os.chown(os.path.join(arrivo, n), os.geteuid(), os.getegid())
+    except (OSError, tarfile.TarError) as e:
+        return "", str(e)[:200]
+    return NODO, ""
+
+
 def compila_nodo(log=None):
     """Compila ggml-rpc-server su QUESTA macchina. Restituisce (percorso, motivo).
 
@@ -284,10 +319,14 @@ def compila_nodo(log=None):
     src = _dove_llama()
     if not src:
         return "", "non trovo il sorgente di llama.cpp"
+    # ⚠️ The source is in the home of a user, who can change it at any moment: root
+    # does not run cmake in there, nor what comes out of it. The owner builds, and
+    # root keeps a copy of its own in /opt/skillfish-rpc.
+    di = _come_proprietario(src)
     pronto = os.path.join(src, "build-rpc", "bin", "ggml-rpc-server")
     if os.access(pronto, os.X_OK):
         nota("nodo gia' compilato qui")
-        return pronto, ""
+        return _metti_nodo(os.path.dirname(pronto), di)
     nota("compilo il nodo su questa macchina")
 
     mancanti = [x for x in ("cmake", "glslc") if not _ha(x)]
@@ -305,7 +344,7 @@ def compila_nodo(log=None):
 
     nota("preparing the build")
     r = subprocess.run(
-        ["cmake", "-B", "build-rpc", "-DGGML_VULKAN=ON", "-DGGML_RPC=ON",
+        di + ["cmake", "-B", "build-rpc", "-DGGML_VULKAN=ON", "-DGGML_RPC=ON",
          "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF",
          "-DLLAMA_CURL=OFF", "-DCMAKE_BUILD_TYPE=Release"],
         cwd=src, capture_output=True, text=True, timeout=600)
@@ -313,12 +352,12 @@ def compila_nodo(log=None):
         return "", (r.stderr or r.stdout).strip()[-300:]
 
     nota("building (a few minutes)")
-    r = subprocess.run(["cmake", "--build", "build-rpc",
+    r = subprocess.run(di + ["cmake", "--build", "build-rpc",
                         "--target", "ggml-rpc-server", "-j", str(os.cpu_count() or 4)],
                        cwd=src, capture_output=True, text=True, timeout=3600)
     if not os.access(pronto, os.X_OK):
         return "", (r.stderr or r.stdout).strip()[-300:] or "the build failed"
-    return pronto, ""
+    return _metti_nodo(os.path.dirname(pronto), di)
 
 
 def installa_nodo(ip, utente, log=None):
@@ -404,9 +443,13 @@ def aggiungi(ip, utente, password):
     with io.open(CHIAVE + ".pub", encoding="utf-8") as f:
         pub = f.read().strip()
     rc, _, err = ssh(ip, utente,
-                     "mkdir -p ~/.ssh && chmod 700 ~/.ssh && "
-                     "grep -qxF %s ~/.ssh/authorized_keys 2>/dev/null || "
-                     "echo %s >> ~/.ssh/authorized_keys" % (shlex.quote(pub), shlex.quote(pub)),
+                     # a last line without its newline would swallow ours, and with
+                     # it the key that was there
+                     "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cd ~/.ssh && "
+                     "{ grep -qxF %s authorized_keys 2>/dev/null || "
+                     "{ [ ! -s authorized_keys ] || [ -z \"$(tail -c1 authorized_keys)\" ] || echo >> authorized_keys; "
+                     "echo %s >> authorized_keys; }; } && chmod 600 authorized_keys"
+                     % (shlex.quote(pub), shlex.quote(pub)),
                      password=password)
     if not passo("key", rc == 0, err.strip()[:160]):
         return {"ok": False, "passi": passi}

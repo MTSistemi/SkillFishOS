@@ -126,6 +126,7 @@ def _cpu_fixture(helper, tmp_path, monkeypatch):
     conf = tmp_path / "bc250-smu-oc.conf"
     conf.write_text("[overclock]\nfrequency = 3700\nscale = -16\nmax_temperature = 85\n")
     monkeypatch.setattr(helper, "OC_CONF", str(conf))
+    monkeypatch.setattr(helper, "OC_PROVA", str(tmp_path / "trial.conf"))
     monkeypatch.setattr(helper, "get", lambda: {"cpu": {"frequency": 3700, "scale": -16, "max_temperature": 85}})
     return conf
 

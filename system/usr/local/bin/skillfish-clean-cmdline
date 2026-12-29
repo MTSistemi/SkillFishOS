@@ -102,7 +102,15 @@ fi
 # The copy is taken once and never overwritten: the interesting one is the file
 # as it was before we ever touched it, not as it was last time.
 [ -f "$SALVA" ] || cp -a "$G" "$SALVA" 2>/dev/null || true
-cat "$TMP" > "$G" 2>/dev/null || { rm -f "$TMP" "$RIGHE"; exit 0; }
+# Whole or not at all: next to the real file, then a rename. A full disk half way
+# through a `cat > file` leaves an empty /etc/default/grub.
+VERO=$(readlink -f "$G")
+if ! { cp -p "$VERO" "$VERO.skillfish-tmp" && cat "$TMP" > "$VERO.skillfish-tmp" \
+       && sync "$VERO.skillfish-tmp" && mv -f "$VERO.skillfish-tmp" "$VERO"; } 2>/dev/null; then
+    rm -f "$VERO.skillfish-tmp" "$TMP" "$RIGHE"
+    echo "$G non si scrive: resta com'era" >&2
+    exit 0
+fi
 rm -f "$TMP" "$RIGHE"
 echo "questa macchina non e' una BC-250: parametri della scheda tolti da $G"
 echo "copia di prima in $SALVA"

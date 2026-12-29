@@ -29,6 +29,15 @@ SEGNA=/var/lib/skillfish/ai-mode
 # The boot the marker belongs to. See segno_vivo.
 SEGNA_BOOT=/var/lib/skillfish/ai-mode.boot
 LOG=/var/log/skillfish-ai-mode.log
+LUCCHETTO=/run/skillfish-ai-mode.lock
+
+# "on" stops the desktop and the services one by one and writes down each of them,
+# "off" reads that list: pressed one right after the other, "off" started half the
+# list and threw it away, and the other half stayed off. The second one waits.
+uno_alla_volta() {
+    exec 9> "$LUCCHETTO" || return 0
+    flock -w 90 9 || { log "another switch is still in progress"; stato_json; exit 1; }
+}
 log() { echo "$(date -Is) $*" >> "$LOG" 2>/dev/null; }
 
 # ⚠️ THE MARKER LIVES ON DISK, SO IT OUTLIVES A REBOOT, and after a reboot it is
@@ -212,6 +221,8 @@ on)
         log "systemd-run non riuscito: proseguo dentro la sessione"
     fi
 
+    uno_alla_volta
+    if [ -f "$SEGNA" ]; then stato_json; exit 0; fi
     install -d /var/lib/skillfish
     boot_attuale > "$SEGNA_BOOT"
     : > "$SEGNA"
@@ -289,6 +300,7 @@ on)
 
 off)
     [ "$(id -u)" = 0 ] || { echo "serve root" >&2; exit 1; }
+    uno_alla_volta
     # A marker from an earlier boot lists services that are already back on.
     scarta_segno_vecchio
     if [ ! -f "$SEGNA" ]; then stato_json; exit 0; fi
