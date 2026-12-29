@@ -34,7 +34,9 @@ Choose it in **System Settings → Global Theme**, or from a terminal:
 skillfish-theme abyss        # and back: skillfish-theme steampunk
 ```
 
-Wallpaper, lock screen, HUD and GTK programs follow. The login screen, GRUB, the boot splash and the inside of our own apps are still brass.
+Wallpaper, lock screen, HUD and GTK programs follow. The login screen, GRUB and the boot splash are still brass.
+
+Since 26.12.8 our own programs follow too, and not only between our two themes: the Hub, the Control Center and the Remote Manager take their colours from whatever color scheme the desktop is using, light or dark. If you change it while they are open, the Hub repaints itself and the Control Center offers to open again on the section you were in.
 
 ## Live system HUD
 
@@ -59,8 +61,8 @@ service menu, double‑click handler and a polkit rule, with the install notes a
 ## SkillFishOS Control Center
 
 Since September 2026 (26.09.x) every tool that used to be its own app lives
-in one native PyQt6 window, themed automatically by Kvantum with native KWin
-window controls, no terminal needed. Open it from the SkillFishOS menu or
+in one native PyQt6 window, in the colours of the desktop theme and with native
+KWin window controls, no terminal needed. Open it from the SkillFishOS menu or
 with `skillfish-control-center`.
 
 Its sections: Status (one number per card: GPU clock and ceiling, CPU,
