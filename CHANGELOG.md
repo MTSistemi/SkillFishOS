@@ -42,7 +42,15 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Turning the 8-core unlock off turns off the one before GRUB too.
 - The spare copy of GRUB, the one many BC-250 boards start from, is renewed together with GRUB.
 - An encrypted disk always shows the question for the passphrase.
-- An ISO image that is still in use is not reported as unmounted.
+- An ISO image that is still in use is not reported as unmounted, and one whose label has accents or Cyrillic opens.
+- **Games**: the CPU scheduler set to *While gaming* starts with the game. It never did: GameMode could not write the flag that starts it.
+- Our Mesa cannot be turned on for Steam or Heroic alone on a PC or on another kernel, where games would lose the driver or the GPU would hang.
+- FreeFG writes the settings of Steam and Heroic whole or not at all, and an installation that stops half way puts them back.
+- `skillfish-games-subvolume crea` does not cover a games folder that already holds games, and on a machine with two accounts the games stay with their owner.
+- An application chosen at the first start and then removed does not come back because another one could not be downloaded. Lutris can use /games.
+- The lock screen picture of the user is no longer replaced at every login, a change of theme leaves the photo on another monitor alone, and an update keeps the boot theme chosen by the user.
+- `skillfish-repair-desktop` works on systems that are not in English, and with any version of Qt.
+- The HUD does not run what is written in the name of a Bluetooth device.
 - The HUD window follows the theme, and opens even when its file is damaged.
 - Dolby Digital 5.1 can be installed again: it follows WirePlumber 0.5.21, the version now in Debian.
 - The clock is set from the network on systems installed from our images: the program that does it was missing.

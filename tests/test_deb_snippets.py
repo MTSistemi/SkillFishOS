@@ -195,6 +195,18 @@ def test_our_mesa_turned_off_stays_off_at_the_next_boot(mesa):
     assert mesa.host_attivo() and not mesa.dati()["spenta_a_mano"]
 
 
+def test_a_single_launcher_passes_the_gate_too(mesa):
+    # the two boxes of the Control Center call accendi(app) and nothing else
+    mesa.reason = "not a BC-250"
+    with pytest.raises(RuntimeError, match="not a BC-250"):
+        mesa.accendi(mesa.APP[0])
+    assert not mesa.app_attiva(mesa.APP[0])
+    mesa.spegni(mesa.APP[0])                 # off always works
+    mesa.reason = None
+    mesa.accendi(mesa.APP[0])
+    assert mesa.app_attiva(mesa.APP[0])
+
+
 def test_a_stock_kernel_takes_the_launchers_back_too(mesa):
     # only a launcher is on ours: its RADV opens the compute queues just the same
     mesa.spento_a_mano()

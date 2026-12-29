@@ -170,14 +170,17 @@ def librerie_mancanti():
 def perche_no():
     """The reason our driver must not be switched on here, or None."""
     if not installata():
-        return "la nostra Mesa non e' installata (%s)" % PACCHETTO
+        return L("la nostra Mesa non è installata (%s)", "our Mesa is not installed (%s)") % PACCHETTO
     if not e_una_bc250():
-        return "questa macchina non e' una BC-250: la nostra Mesa e' compilata per quel chip"
+        return L("questa macchina non è una BC-250: la nostra Mesa è compilata per quel chip",
+                 "this machine is not a BC-250: our Mesa is built for that chip")
     if not kernel_nostro():
-        return "serve il kernel SkillFishOS: su un altro kernel le code compute piantano la GPU"
+        return L("serve il kernel SkillFishOS: su un altro kernel le code compute piantano la GPU",
+                 "the SkillFishOS kernel is needed: on another one the compute queues hang the GPU")
     mancano = librerie_mancanti()
     if mancano:
-        return ("missing system libraries: %s (sudo apt install --reinstall %s)"
+        return (L("mancano librerie di sistema: %s (sudo apt install --reinstall %s)",
+                  "missing system libraries: %s (sudo apt install --reinstall %s)")
                 % (", ".join(mancano), PACCHETTO))
     return None
 
@@ -271,7 +274,14 @@ def accendi(app, dove=None):
     """⚠️ SIGNATURE KEPT FROM 26.09.3: the Control Center loads this file as a
     module and calls accendi(app)/spegni(app) per launcher. Changing the shape of
     these two would break the window on every machine that has not updated it
-    yet, so the whole-machine commands are accendi_tutto/spegni_tutto below."""
+    yet, so the whole-machine commands are accendi_tutto/spegni_tutto below.
+
+    Without `dove` it is one of those two boxes calling, and nobody has asked
+    perche_no() yet: on a PC the games would lose their driver, on a BC-250 with
+    a stock kernel the compute queues would hang the GPU."""
+    motivo = None if dove else perche_no()
+    if motivo:
+        raise RuntimeError(motivo)
     f = os.path.join(dove or cartelle_override()[0], app)
     c = leggi(f)
     aggiungi_fs(c)

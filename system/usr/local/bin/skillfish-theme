@@ -15,6 +15,7 @@ import configparser
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 
@@ -123,12 +124,40 @@ def ours(path):
     return re.search(rf"^Image=.*/wallpapers/({names})(/|$)", text, re.M) is not None
 
 
+def others(path):
+    """Is there a desktop in this file with a picture that is not ours?"""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    names = "|".join(t["wallpaper"] for t in THEMES.values())
+    return re.search(rf"^Image=(?!.*/wallpapers/({names})(/|$)).", text, re.M) is not None
+
+
+def repaint(package):
+    """Our new picture on the desktops that have our old one. The Plasma command
+    speaks to every desktop at once: with a photo of the user on another monitor
+    the change goes through Plasma's own scripting, one desktop at a time."""
+    if not others(config() / "plasma-org.kde.plasma.desktop-appletsrc"):
+        return run("plasma-apply-wallpaperimage", package)
+    qdbus = next((q for q in ("qdbus6", "qdbus-qt6", "qdbus") if shutil.which(q)), None)
+    if not qdbus:
+        return 1                         # better our old picture than the user's photo gone
+    names = "|".join(t["wallpaper"] for t in THEMES.values())
+    return run(qdbus, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript",
+               'var ours = new RegExp("/wallpapers/(%s)(/|$)"); var ds = desktops();'
+               'for (var i = 0; i < ds.length; i++) {'
+               ' ds[i].currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];'
+               ' if (ours.test(String(ds[i].readConfig("Image"))))'
+               ' ds[i].writeConfig("Image", "file://%s/"); }' % (names, package))
+
+
 def take_along(theme):
     """What Plasma leaves behind."""
     data, home = THEMES[theme], config()
     package = f"{WALLPAPERS}/{data['wallpaper']}"
     if ours(home / "plasma-org.kde.plasma.desktop-appletsrc"):
-        run("plasma-apply-wallpaperimage", package)
+        repaint(package)
     if ours(home / "kscreenlockerrc"):
         run("kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--group", "Wallpaper",
             "--group", "org.kde.image", "--group", "General", "--key", "Image",

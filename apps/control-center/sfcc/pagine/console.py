@@ -77,7 +77,7 @@ class Pagina(PaginaBase):
         self.r_steam.setText("flatpak" if self.steam else L("manca", "missing"))
 
     def aggiorna(self):
-        rc, out, _ = sh("pgrep -x gamescope >/dev/null && echo si", 5)
+        rc, out, _ = sh("pgrep -x 'gamescope(-wl)?' >/dev/null && echo si", 5)   # recent ones rename themselves
         on = out.strip() == "si"
         self.b_stato.setText(L("in corso", "running") if on else L("ferma", "stopped"))
         self.b_stato.tono("bene" if on else "quieto")

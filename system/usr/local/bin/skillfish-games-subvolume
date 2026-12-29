@@ -73,6 +73,15 @@ primo_utente() {
     [ -n "$scelto" ] && echo "$scelto"
 }
 
+# Does the folder already belong to somebody who exists on this system? root and the
+# deleted user of the live session do not count.
+ha_padrone() {
+    local uid
+    uid=$(stat -c %u "$PUNTO" 2>/dev/null) || return 1
+    [ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ] || return 1
+    awk -F: -v u="$uid" '$3 == u { ok = 1 } END { exit !ok }' "$RADICE/etc/passwd" 2>/dev/null
+}
+
 # The game flatpaks must be able to write there. We use `flatpak override`, which
 # ADDS the folder and leaves the rest of the configuration alone: rewriting those
 # files by hand would wipe the shares the user has already set up.
@@ -103,6 +112,8 @@ prepara() {
     else
         msg "/games is not empty: the flag does not reach files already written, left alone"
     fi
+    # a second account on the machine must not take the games from the first
+    ha_padrone && { apri_ai_flatpak; return 0; }
     local u
     u=$(primo_utente)
     if [ -n "$u" ]; then
@@ -133,6 +144,12 @@ crea() {
         msg "/games is already there, nothing changed"
         prepara
         return 0
+    fi
+    # The subvolume goes on top of the folder: a library already in there would be
+    # hidden, still taking its space, and look lost.
+    if [ -n "$(find /games -xdev ! -type d -print -quit 2>/dev/null)" ]; then
+        msg "/games already holds files: move them away first (for example to /games-old), then run this again"
+        return 1
     fi
     sotto_root=$(mktemp -d)
     mount -o subvolid=5 "$dev" "$sotto_root" || { rmdir "$sotto_root"; return 1; }

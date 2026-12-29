@@ -616,6 +616,7 @@ put $P 0755 system/usr/bin/skillfish-gamemode-inizio      usr/bin/skillfish-game
 put $P 0755 system/usr/bin/skillfish-gamemode-fine        usr/bin/skillfish-gamemode-fine
 put $P 0644 system/lib/systemd/system/skillfish-scx.path    lib/systemd/system/skillfish-scx.path
 put $P 0644 system/lib/systemd/system/skillfish-scx.service lib/systemd/system/skillfish-scx.service
+put $P 0644 system/usr/lib/tmpfiles.d/skillfish-scx.conf    usr/lib/tmpfiles.d/skillfish-scx.conf
 ctrl $P "systemd, gamemode" "SkillFishOS scheduler - scx_bpfland while a game runs" \
   "A CPU scheduler loaded into the kernel through sched_ext, the one CachyOS
 uses. It runs ONLY while a game runs: GameMode raises a flag when the game
@@ -645,6 +646,10 @@ if [ "$1" = configure ]; then
     fi
     mkdir -p /var/lib/skillfish
     [ -f /var/lib/skillfish/scx-espulsioni ] || echo 0 > /var/lib/skillfish/scx-espulsioni
+    # the folder of the flag, now and not at the next boot
+    if [ -d /run/systemd/system ]; then
+        systemd-tmpfiles --create /usr/lib/tmpfiles.d/skillfish-scx.conf 2>/dev/null || true
+    fi
     # ⚠️ It does not turn on by itself: the .path is enabled from the Control
     # Center. The service does not start anyway if the kernel lacks sched_ext.
     systemctl daemon-reload 2>/dev/null || true
@@ -1828,8 +1833,17 @@ done
 # initramfs after us already takes care of it: doing it here would mean
 # generating it twice, the second time against the wrong kernel.
 if [ -x /usr/sbin/plymouth-set-default-theme ] || command -v plymouth-set-default-theme >/dev/null 2>&1; then
-  plymouth-set-default-theme skillfish-brass >/dev/null 2>&1 || true
-  if [ -d /run/systemd/system ]; then
+  # On an update a boot theme that is not ours was chosen by the user: it stays,
+  # and there is nothing to rebuild.
+  now=$(plymouth-set-default-theme 2>/dev/null || true)
+  ours=1
+  if [ -n "${2:-}" ]; then
+    case "$now" in ""|skillfish*) ;; *) ours=0 ;; esac
+  fi
+  if [ "$ours" = 1 ]; then
+    plymouth-set-default-theme skillfish-brass >/dev/null 2>&1 || true
+  fi
+  if [ "$ours" = 1 ] && [ -d /run/systemd/system ]; then
     if command -v update-initramfs >/dev/null 2>&1; then
       update-initramfs -u >/dev/null 2>&1 || true
     elif command -v dracut >/dev/null 2>&1; then
