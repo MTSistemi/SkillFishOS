@@ -4,7 +4,7 @@
 # itself from the modules enabled in /etc/skillfish/dashboard.json. Runs as a
 # systemd service (root) so it can authenticate via PAM and drive system actions.
 # LAN-only by design; never expose to the internet without a real reverse proxy.
-import os, sys, json, ssl, hmac, hashlib, base64, time, subprocess, threading, urllib.parse, re, socket, select, ipaddress
+import glob, os, sys, json, ssl, hmac, hashlib, base64, time, subprocess, threading, urllib.parse, re, socket, select, ipaddress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CONF = "/etc/skillfish/dashboard.json"
@@ -2577,6 +2577,16 @@ def _unsloth_version():
     return v
 
 
+def _unsloth_by_hand():
+    """The settings somebody added to the file: another port, an option of the engine."""
+    try:
+        with open(UNSLOTH_DEFAULT_F) as f:
+            return "".join(x.strip() + "\n" for x in f
+                           if "=" in x and not x.lstrip().startswith(("#", "UNSLOTH_BIND=", "UNSLOTH_PARALLEL=")))
+    except OSError:
+        return ""
+
+
 def _unsloth_conf_read():
     out = {"bind": "127.0.0.1", "parallel": 4}
     try:
@@ -2753,11 +2763,13 @@ def ai_conf_set(d):
         parallel = max(1, min(64, int(d.get("parallel", cur["parallel"]))))
     except (TypeError, ValueError):
         parallel = cur["parallel"]
+    by_hand = _unsloth_by_hand()
     try:
         with open(UNSLOTH_DEFAULT_F, "w") as f:
             f.write("# SkillFishOS: read by skillfish-unsloth.service. Written by the Control Center\n"
                     "# and the Remote Manager; edit by hand if you like, then restart the unit.\n"
-                    "UNSLOTH_BIND=%s\nUNSLOTH_PARALLEL=%d\n" % ("0.0.0.0" if lan else "127.0.0.1", parallel))
+                    "UNSLOTH_BIND=%s\nUNSLOTH_PARALLEL=%d\n" % ("0.0.0.0" if lan else "127.0.0.1", parallel)
+                    + by_hand)
     except OSError as e:
         return {"ok": False, "error": str(e)}
     if "autostart" in d:
@@ -3287,6 +3299,26 @@ def vf_governor_attivo():
                           capture_output=True).returncode == 0
 
 
+def hottest(base="/sys/class/hwmon"):
+    """The higher of the CPU and GPU temperatures, 0 when there is none.
+
+    Read straight from the kernel. The rule used to go through read_all(), a
+    shell script that starts some forty processes: every two seconds, all day,
+    it took 4% of a core from a game or a model with nobody looking at the page
+    (measured on the BC-250 on 29/12/2026)."""
+    top = 0.0
+    for name in glob.glob(os.path.join(base, "hwmon*", "name")):
+        try:
+            with open(name) as f:
+                if f.read().strip() not in ("k10temp", "coretemp", "zenpower", "amdgpu"):
+                    continue
+            with open(os.path.join(os.path.dirname(name), "temp1_input")) as f:
+                top = max(top, int(f.read()) / 1000.0)
+        except (OSError, ValueError):
+            continue
+    return top
+
+
 def rules_loop():
     """Apply the Stock preset when the board stays hot.
 
@@ -3307,9 +3339,7 @@ def rules_loop():
         try:
             c = rules_cfg()
             if CONFIG.get("modules", {}).get("rules") and c["enabled"]:
-                v = read_all()
-                temps = [x for x in (v.get("gpu_temp"), v.get("cpu_temp")) if isinstance(x, (int, float))]
-                t = max(temps) if temps else 0
+                t = hottest()
                 if t >= c["temp_limit"]:
                     _RULES["hot"] += 1
                     if _RULES["hot"] >= c["samples"] and _RULES["armed"]:

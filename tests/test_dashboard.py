@@ -302,3 +302,23 @@ def test_logging_out_closes_the_session(server, dash):
 def test_no_page_escapes_the_web_folder(server, dash):
     for p in ("/static/../skillfish-dashboardd", "/static/%2e%2e/skillfish-dashboardd", "/static//etc/passwd"):
         assert ask(server, "GET", p, Cookie="sfdash=" + dash.make_token(ME))[0] in (403, 404), p
+
+
+def test_the_heat_rule_reads_the_chips_itself(dash, tmp_path):
+    for i, (chip, value) in enumerate((("nvme", "99000"), ("k10temp", "61500"), ("amdgpu", "72000"), ("k10temp", "bad"))):
+        d = tmp_path / ("hwmon%d" % i)
+        d.mkdir()
+        (d / "name").write_text(chip + "\n")
+        (d / "temp1_input").write_text(value)
+    assert dash.hottest(str(tmp_path)) == 72.0
+    assert dash.hottest(str(tmp_path / "none")) == 0
+
+
+def test_the_lines_written_by_hand_survive_the_network_setting(dash, tmp_path, monkeypatch):
+    conf = tmp_path / "unsloth"
+    conf.write_text("UNSLOTH_BIND=0.0.0.0\nUNSLOTH_PORT=9000\n")
+    monkeypatch.setattr(dash, "UNSLOTH_DEFAULT_F", str(conf))
+    monkeypatch.setattr(dash, "_port_open", lambda port: False)
+    dash.ai_conf_set({"lan": False, "parallel": 2})
+    lines = [x for x in conf.read_text().splitlines() if not x.startswith("#")]
+    assert lines == ["UNSLOTH_BIND=127.0.0.1", "UNSLOTH_PARALLEL=2", "UNSLOTH_PORT=9000"]

@@ -152,6 +152,16 @@ def test_an_engine_that_is_off_is_not_started(helper, monkeypatch, tmp_path):
     assert "systemctl restart " + UNIT not in helper.calls
 
 
+def test_the_lines_written_by_hand_survive_the_network_setting(helper, monkeypatch, tmp_path):
+    conf = tmp_path / "unsloth"
+    conf.write_text("# mine\nUNSLOTH_BIND=0.0.0.0\nUNSLOTH_PORT=9000\nLLAMA_ARG_CACHE_TYPE_K=f16\n")
+    monkeypatch.setattr(helper, "UNSLOTH_DEFAULT", str(conf))
+    for _ in range(2):
+        helper.unsloth_conf_set(False, 2)
+    lines = [x for x in conf.read_text().splitlines() if not x.startswith("#")]
+    assert lines == ["UNSLOTH_BIND=127.0.0.1", "UNSLOTH_PARALLEL=2", "UNSLOTH_PORT=9000", "LLAMA_ARG_CACHE_TYPE_K=f16"]
+
+
 def talk(helper, monkeypatch, *commands):
     """Send the commands and then close the pipe, as a window that dies does."""
     applied = []

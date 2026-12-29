@@ -1084,6 +1084,16 @@ def unsloth_conf():
     return out
 
 
+def _unsloth_by_hand():
+    """The settings somebody added to the file: another port, an option of the engine."""
+    try:
+        lines = _rd(UNSLOTH_DEFAULT).splitlines()
+    except OSError:
+        return ""
+    return "".join(x.strip() + "\n" for x in lines
+                   if "=" in x and not x.lstrip().startswith(("#", "UNSLOTH_BIND=", "UNSLOTH_PARALLEL=")))
+
+
 def unsloth_conf_set(lan, parallel):
     """Write the environment file the unit reads, restart the engine if it runs."""
     try:
@@ -1094,6 +1104,7 @@ def unsloth_conf_set(lan, parallel):
     testo = ("# SkillFishOS: read by skillfish-unsloth.service. Written by the Control Center\n"
              "# and the Remote Manager; edit by hand if you like, then restart the unit.\n"
              "UNSLOTH_BIND=%s\nUNSLOTH_PARALLEL=%d\n" % (bind, parallel))
+    testo += _unsloth_by_hand()
     try:
         _wr(UNSLOTH_DEFAULT, testo)
     except OSError as e:
