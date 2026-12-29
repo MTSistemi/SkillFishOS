@@ -7,11 +7,20 @@
     <description>Manage the SkillFish Remote dashboard</description>
     <description xml:lang="it">Gestisci la dashboard SkillFish Remote</description>
     <message>Authentication is required to manage the remote dashboard</message>
-    <message xml:lang="it">È richiesta l'autenticazione per gestire la dashboard remota</message>
+    <message xml:lang="it">Serve la password di un amministratore per cambiare il pannello remoto</message>
+    <message xml:lang="de">Zum Ändern des Fernzugriffs ist das Passwort eines Administrators erforderlich</message>
+    <message xml:lang="es">Se necesita la contraseña de un administrador para cambiar el panel remoto</message>
+    <message xml:lang="fr">Le mot de passe d'un administrateur est requis pour modifier le panneau à distance</message>
+    <message xml:lang="pl">Zmiana panelu zdalnego wymaga hasła administratora</message>
+    <message xml:lang="pt">É necessária a palavra-passe de um administrador para alterar o painel remoto</message>
+    <message xml:lang="ru">Чтобы изменить удалённую панель, нужен пароль администратора</message>
+    <message xml:lang="uk">Щоб змінити віддалену панель, потрібен пароль адміністратора</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>yes</allow_active>
+      <!-- it was "yes": any program of any account at the desktop could open the panel to
+           every network and switch the terminal on, without a question -->
+      <allow_active>auth_admin_keep</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/skillfish-remote-ctl</annotate>
     <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>

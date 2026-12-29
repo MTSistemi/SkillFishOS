@@ -772,8 +772,8 @@ const RENDER = {
       $("#ai", card).innerHTML =
         '<div class="rows">' +
         '<div class="r"><span>' + T("x_engine") + ' (Unsloth Studio)</span><span>' + (s.running ? T("ai_on") : (s.installed ? T("ai_off") : T("ai_notinst"))) + '</span></div>' +
-        '<div class="r"><span>' + T("ai_version") + '</span><span>' + ver + '</span></div>' +
-        '<div class="r"><span>' + T("ai_backend") + '</span><span>' + (s.backend || "llama.cpp · Vulkan") + '</span></div>' +
+        '<div class="r"><span>' + T("ai_version") + '</span><span>' + esc(ver) + '</span></div>' +
+        '<div class="r"><span>' + T("ai_backend") + '</span><span>' + esc(s.backend || "llama.cpp · Vulkan") + '</span></div>' +
         '<div class="r"><span>' + T("x_accel") + '</span><span>Vulkan · GPU</span></div></div>' +
         // Unsloth generates a random password at install, announces it once in
         // a log and shuts itself down after an hour if it is not changed. The

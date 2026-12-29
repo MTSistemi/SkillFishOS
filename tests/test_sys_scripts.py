@@ -10,6 +10,7 @@ import json
 import os
 import pathlib
 import subprocess
+import time
 
 import pytest
 
@@ -674,3 +675,38 @@ def test_the_console_uses_the_size_chosen_in_the_control_center(box, settings, v
     box.run("env", "-u", "GAMESCOPE_W", "-u", "GAMESCOPE_H", "-u", "GAMESCOPE_R",
             "HOME=%s" % home, *variables, "bash", s)
     assert expected in box.called("gamescope")[0]
+
+
+# ----------------------------------------------------------- the ISO images --
+@pytest.mark.parametrize("still_open", [True, False])
+def test_an_image_in_use_is_not_called_unmounted(box, still_open):
+    box.fake("losetup", "echo /dev/loop7")
+    box.fake("udisksctl", '[ "$1" = unmount ] && exit 1; exit 0' if still_open
+             else '[ "$1" = unmount ] && touch %s; exit 0' % (box.tmp / "out"))
+    box.fake("findmnt", '[ -e %s ] || { [ "${@: -1}" = /dev/loop7 ] && echo /run/media/x; }' % (box.tmp / "out"))
+    box.fake("kdialog")
+    s = box.script(BIN / "skillfish-iso-mount", **{"/usr/local/lib/skillfish/lang.sh": box.tmp / "none"})
+    r = box.run("sh", s, "-u", "/tmp/some.iso")
+    assert r.returncode == (1 if still_open else 0)
+    for _ in range(50):                 # the notice is sent aside
+        if box.called("kdialog"):
+            break
+        time.sleep(0.05)
+    said = " ".join(box.called("kdialog"))
+    assert ("still in use" in said) is still_open
+    assert bool(box.called("udisksctl loop-delete")) is not still_open
+
+
+@pytest.mark.parametrize("on", [0, 1])
+def test_every_repository_of_a_file_is_switched(box, on):
+    src = box.tmp / "src"
+    src.mkdir()
+    f = src / "debian.sources"
+    f.write_text("# Debian\nTypes: deb\nURIs: http://a\nenabled: %s\n\nTypes: deb\nURIs: http://security\n"
+                 % ("no" if on else "yes"))
+    r, *_ = engine(box, "repo_accendi debian %d" % on)
+    assert r.returncode == 0, r.stderr
+    word = "yes" if on else "no"
+    assert f.read_text() == ("# Debian\nTypes: deb\nURIs: http://a\nEnabled: %s\n\n"
+                             "Types: deb\nURIs: http://security\nEnabled: %s\n" % (word, word))
+    assert [x.name for x in src.iterdir()] == ["debian.sources"]

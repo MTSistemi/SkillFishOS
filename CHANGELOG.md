@@ -28,6 +28,12 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The Console starts at the resolution chosen in the Control Center from the login screen too.
 - The CPU tests bring sysbench along: without it every setting was called unstable.
 - A GPU calibration cut short never leaves the voltage it was trying behind.
+- **Remote Manager, security**: the description of a program in the web Hub cannot run code in the page; only the pages of the panel give it orders; the password of the remote desktop is no longer on a command line; a program that takes the place of Unsloth Studio is not sent its key; a guest login does not clear the count of failed attempts; changing the panel from its window asks for the password.
+- Remote Manager: a GPU curve on trial ends by itself when the page is closed, and stopping the service puts the values being tried back.
+- Remote Manager: the test of the compute units was cut before its end and left the GPU on 8 of them.
+- Remote Manager: a refused change says why, and a saving, a Wake-on-LAN or a desktop that did not work is not reported as done.
+- Switching off a repository whose file holds more than one, such as Debian with its security updates, switches all of them.
+- An ISO image that is still in use is not reported as unmounted.
 
 ## [26.12.7] — 2026-12-26
 

@@ -332,3 +332,200 @@ def test_the_lines_written_by_hand_survive_the_network_setting(dash, tmp_path, m
     dash.ai_conf_set({"lan": False, "parallel": 2})
     lines = [x for x in conf.read_text().splitlines() if not x.startswith("#")]
     assert lines == ["UNSLOTH_BIND=127.0.0.1", "UNSLOTH_PARALLEL=2", "UNSLOTH_PORT=9000"]
+
+
+# ---- what a review of the panel found (December 2026) ----
+
+def _in(dash):
+    return {"Cookie": "sfdash=" + dash.make_token(ME)}
+
+
+@pytest.fixture()
+def admin(dash, monkeypatch):
+    monkeypatch.setattr(dash, "may_administer", lambda user: True)
+    return _in(dash)
+
+
+@pytest.mark.parametrize("headers,code", [
+    ({"Sec-Fetch-Site": "same-origin"}, 404), ({}, 404),
+    ({"Sec-Fetch-Site": "same-site"}, 403), ({"Sec-Fetch-Site": "cross-site"}, 403),
+    ({"Origin": "https://board:47990", "Host": "board:8443"}, 403),
+    ({"Origin": "https://board:8443", "Host": "board:8443"}, 404)])
+def test_only_the_pages_of_the_panel_give_orders(server, admin, headers, code):
+    assert ask(server, "POST", "/api/none", "{}", **admin, **headers)[0] == code
+
+
+def test_a_page_of_another_port_does_not_open_the_terminal(server, dash, admin, monkeypatch):
+    monkeypatch.setitem(dash.CONFIG["modules"], "terminal", True)
+    monkeypatch.setattr(dash, "terminal_start", lambda: pytest.fail("opened"))
+    code, _, _ = ask(server, "GET", "/terminal/ws", Upgrade="websocket", **admin, **{"Sec-Fetch-Site": "same-site"})
+    assert code == 403
+
+
+@pytest.mark.parametrize("path", ["/api/logout", "/api/none", "/api/login"])
+def test_what_follows_on_the_connection_is_a_request_of_its_own(server, dash, monkeypatch, path):
+    monkeypatch.setattr(dash, "login_allowed", lambda ip: False)
+    c = http.client.HTTPConnection("127.0.0.1", server, timeout=10)
+    c.request("POST", path, '{"name": "x"}')
+    c.getresponse().read()
+    c.request("GET", "/api/theme.js")
+    assert c.getresponse().status == 200
+
+
+def test_a_guest_does_not_clear_the_failed_attempts(server, dash, monkeypatch):
+    monkeypatch.setattr(dash, "pam_check", lambda u, p: u == "guest")
+    monkeypatch.setattr(dash, "may_administer", lambda user: False)
+    codes = [ask(server, "POST", "/api/login", json.dumps({"user": u, "pass": "x"}))[0]
+             for u in ["admin", "admin", "guest"] * 6]
+    assert 403 in codes and codes[-1] == 429
+
+
+def test_our_session_stays_with_us(server, dash, admin, monkeypatch, tmp_path):
+    """The program behind the proxy gets the request without the session."""
+    import socket
+    sock, got = str(tmp_path / "k"), []
+    s = socket.socket(socket.AF_UNIX)
+    s.bind(sock)
+    s.listen(1)
+
+    def serve():
+        c, _ = s.accept()
+        got.append(c.recv(65536).decode())
+        c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+        c.close()
+    threading.Thread(target=serve, daemon=True).start()
+    monkeypatch.setitem(dash.CONFIG["modules"], "kvm", True)
+    monkeypatch.setattr(dash, "_alive", lambda name: True)
+    monkeypatch.setattr(dash, "KVM_SOCK", sock)
+    code, body, _ = ask(server, "GET", "/kvm/vnc.html", Cookie=admin["Cookie"] + "; lang=it")
+    assert (code, body) == (200, b"ok")
+    assert "sfdash" not in got[0] and "lang=it" in got[0] and got[0].startswith("GET /vnc.html ")
+
+
+def test_the_password_of_the_desktop_is_not_on_a_command_line(dash, monkeypatch, tmp_path):
+    ran, files = [], []
+    monkeypatch.setattr(dash, "desktop_user", lambda: ME)
+    monkeypatch.setattr(dash, "TTYD_DIR", str(tmp_path))
+    monkeypatch.setattr(dash, "KVM_SOCK", str(tmp_path / "k"))
+    monkeypatch.setattr(dash, "user_write", lambda u, p, t: files.append((p, t)))
+    monkeypatch.setattr("shutil.which", lambda p: "/usr/bin/" + p)
+    monkeypatch.setattr(dash.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(dash.time, "sleep", lambda s: None)
+    up = set()
+    monkeypatch.setattr(dash, "_alive", lambda n: n in up)
+    monkeypatch.setattr(dash, "_spawn", lambda n, argv, **k: (ran.append(argv), up.add(n)))
+    r = dash.kvm_start()
+    assert r == {"ok": True, "password": dash.VNC_PASS}
+    assert files[0][1].strip() == dash.VNC_PASS and files[0][0].startswith("/run/user/")
+    assert not [a for argv in ran for a in argv if dash.VNC_PASS in a]
+    assert any(a.startswith("--unix-listen=") for a in ran[1])
+    up.clear()
+    monkeypatch.setattr(dash, "_spawn", lambda n, argv, **k: None)
+    assert dash.kvm_start()["ok"] is False
+
+
+def test_studio_is_believed_only_when_it_is_ours(dash, monkeypatch):
+    import socket
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    s.listen(1)
+    monkeypatch.setattr(dash, "UNSLOTH_PORT", s.getsockname()[1])
+    monkeypatch.setattr(dash, "_unsloth_home", lambda: "")
+    assert dash._listener_uid(dash.UNSLOTH_PORT) == os.getuid()
+    assert dash._studio_up()
+    monkeypatch.setattr(dash, "_listener_uid", lambda port: 65534)
+    assert not dash._studio_up()
+    assert dash._studio("/api/auth/login", {"password": "x"}) is None
+
+
+def test_a_forgotten_trial_ends_by_itself(dash, monkeypatch, tmp_path):
+    f, ran = tmp_path / "trial", []
+    monkeypatch.setattr(dash, "GOV_TRIAL_F", str(f))
+    monkeypatch.setattr(dash, "GOV_TRIAL_SECS", 0.1)
+
+    def cmd(reqs, timeout=60):
+        ran.append(reqs[0]["cmd"])
+        if reqs[0]["cmd"] == "gov-prova":
+            f.write_text("one")
+        return {"ok": True, "conf": {}}
+    monkeypatch.setattr(dash, "tuner_cmd", cmd)
+    dash.cc_gov_post({"azione": "prova", "conf": {}})
+    time.sleep(0.4)
+    assert ran == ["gov-prova", "gov-annulla"]
+    # confirmed, or replaced by a trial of somebody else: not ours to cancel
+    dash.cc_gov_post({"azione": "prova", "conf": {}})
+    f.write_text("two")
+    time.sleep(0.4)
+    assert ran == ["gov-prova", "gov-annulla", "gov-prova"]
+
+
+def test_stopping_the_service_puts_the_values_back(dash, monkeypatch, tmp_path):
+    f, ran = tmp_path / "trial", []
+    f.write_text("one")
+    monkeypatch.setattr(dash, "GOV_TRIAL_F", str(f))
+    dash.GOV_TRIAL["mine"] = "one"
+    monkeypatch.setattr(dash, "tuner_cmd", lambda reqs, timeout=60: ran.append(reqs[0]["cmd"]) or {"ok": True})
+    dash.leave_nothing_on_trial()
+    assert ran == ["gov-annulla"]
+
+
+def test_stop_during_the_change_starts_no_load(dash, monkeypatch):
+    p = dash.ProvaCpuWeb()
+    ran = []
+
+    def cmd(reqs, timeout=60):
+        ran.append(reqs[0]["cmd"])
+        if reqs[0]["cmd"] == "cpu-volatile":
+            p.ferma()
+        return {"ok": True}
+    monkeypatch.setattr(dash, "tuner_cmd", cmd)
+    monkeypatch.setattr(dash.subprocess, "Popen", lambda *a, **k: pytest.fail("load started"))
+    p._giro([(3500, 0, 60)])
+    assert ran == ["cpu-volatile", "get", "apply-cpu"] and p.fermata
+
+
+@pytest.mark.parametrize("answer,words", [
+    ({"ok": False, "fuori": {"campo": "frequency", "min": 3500, "max": 4500}}, "va da 3500 a 4500 MHz"),
+    ({"ok": False, "motivo": "riga-vuota"}, "almeno una coppia"),
+    ({"ok": False}, "rifiutata")])
+def test_a_refusal_always_has_words(dash, answer, words):
+    assert words in dash.localized(answer, "it")["error"]
+    assert dash.localized(answer, "en")["error"].endswith(".")
+
+
+def test_every_source_of_a_file_is_switched(dash):
+    two = ("# Debian\nTypes: deb\nURIs: http://a\nEnabled: yes\nSigned-By:\n -----BEGIN\n .\n AAA\n\n"
+           "Types: deb\nURIs: http://security\n")
+    off = dash.deb822_enabled(two, False)
+    assert off.count("Enabled: no") == 2 and "yes" not in off
+    assert " -----BEGIN\n .\n AAA\nEnabled: no\n\nTypes" in off
+    assert dash.deb822_enabled(off, True).count("Enabled: yes") == 2
+    assert dash.deb822_enabled("# only a comment\n", False) == "# only a comment\n"
+
+
+def test_a_command_that_fails_is_a_failure(dash, monkeypatch):
+    class R:
+        returncode, stdout, stderr = 1, "", "Operation not supported\n"
+    monkeypatch.setattr(dash.subprocess, "run", lambda *a, **k: R)
+    assert dash.wol_enable(True) == {"ok": False, "error": "Operation not supported"}
+    assert dash.power_schedule("reboot", 5)["ok"] is False
+    monkeypatch.setattr(dash, "_zt", lambda a: "")
+    assert dash.zt_join("a" * 16)["ok"] is False
+    monkeypatch.setattr(dash, "_zt", lambda a: "200 join OK")
+    assert dash.zt_join("a" * 16)["ok"] is True
+
+
+def test_the_greeter_is_not_the_user_of_the_desktop(dash, monkeypatch):
+    class R:
+        stdout = "  1 109 sddm seat0 tty1\n  4 1001 anna seat0 tty2\n"
+    monkeypatch.setattr(dash.subprocess, "run", lambda *a, **k: R)
+    assert dash.hud_utente() == "anna"
+
+
+def test_the_descriptions_of_the_programs_lose_everything_but_text():
+    page = (WEB / "hub.html").read_text(encoding="utf-8")
+    kept = re.search(r"KEPT=new Set\(\[(.*?)\]\)", page).group(1)
+    assert not re.search(r'"(A|IFRAME|IMG|SVG|OBJECT|FORM|MATH|LINK|BASE)"', kept)
+    assert "setAttribute" not in page.split("function sanitize", 1)[1].split("async function", 1)[0]
+    card = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "esc(ver)" in card and "esc(s.backend" in card
