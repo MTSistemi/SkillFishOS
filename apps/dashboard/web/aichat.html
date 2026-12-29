@@ -112,7 +112,8 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: modoAttivo ? "off" : "on" })
       })).json();
-      modoMostra(r);
+      if (r.ok === false) { if (r.errore) alert(r.errore); }
+      else modoMostra(r);
     } finally { $("#modo").disabled = false; }
   });
 

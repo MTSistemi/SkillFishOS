@@ -6,6 +6,7 @@
     skillfish-llama modelli     list the .gguf files on the disk, as JSON
     skillfish-llama conf        show the current settings, as JSON
     skillfish-llama imposta <chiave=valore> ...   change them
+    skillfish-llama controlla   say whether there is an engine and a model to start
     skillfish-llama pulisci     delete the conversations on the disk, unless they are to be kept
 
 WHY THIS EXISTS
@@ -24,6 +25,7 @@ per questo che e' una scelta e non il comportamento normale.
 opencode o un editor non deve cambiare niente quando passa da un livello
 all'altro.
 """
+import functools
 import glob
 import grp
 import json
@@ -35,6 +37,9 @@ import socket
 import struct
 import subprocess
 import sys
+
+sys.path.insert(0, "/usr/share/skillfish")
+import studio_user  # noqa: E402
 
 CONF = "/etc/skillfish/ai-mode.json"
 CHIAVE_DASH = "/etc/skillfish/unsloth.key"
@@ -80,11 +85,8 @@ def valid_context(v):
 
 
 def utente():
-    """Chi ha Unsloth in casa: è lì che stanno llama-server e i modelli."""
-    for u in pwd.getpwall():
-        if 1000 <= u.pw_uid < 65534 and os.path.isdir(os.path.join(u.pw_dir, ".unsloth")):
-            return u.pw_name
-    return ""
+    """Whose home holds llama-server and the models: see studio_user.py."""
+    return studio_user.find()
 
 
 def conf():
@@ -226,12 +228,24 @@ def kv_type(c, path):
     return "q8_0"
 
 
+@functools.lru_cache(maxsize=1)
+def _engine_help(u, binary):
+    try:
+        r = subprocess.run(as_user(u, [binary, "--help"]), capture_output=True, text=True, timeout=20)
+        return r.stdout + r.stderr
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 def engine_knows(u, binary, option):
     """Whether this build of llama-server has an option: an unknown one stops it
     from starting. Asked as the user, whose file it is, never as root."""
+    return option in _engine_help(u, binary)
+
+
+def is_bc250():
     try:
-        r = subprocess.run(as_user(u, [binary, "--help"]), capture_output=True, text=True, timeout=20)
-        return option in r.stdout + r.stderr
+        return subprocess.run(["/usr/local/bin/skillfish-is-bc250"], timeout=5).returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
 
@@ -414,14 +428,15 @@ def nodi_rpc():
     return fuori
 
 
-def riga_comando():
-    c = conf()
+def engine_and_model(c):
+    """The user, the engine and the model that "avvia" is about to run. Without one
+    of them there is nothing to run, and it says which."""
     u = utente()
     if not u:
-        give_up("Unsloth is not installed for any user")
+        give_up("Unsloth Studio is not installed")
     b = binario(u)
     if not b:
-        give_up("llama-server was not found in the home of %s" % u)
+        give_up("llama-server was not found: update Unsloth Studio")
 
     m = c.get("modello") or ""
     if not m or not os.path.exists(m):
@@ -429,6 +444,12 @@ def riga_comando():
         if not elenco:
             give_up("there is no .gguf model on the disk")
         m = elenco[0]["file"]
+    return u, b, m
+
+
+def riga_comando():
+    c = conf()
+    u, b, m = engine_and_model(c)
 
     # ⚠️ Without a key the engine answers whoever asks, so it listens only on this
     # machine: the Remote Manager's chat goes through it anyway. With the key
@@ -436,10 +457,6 @@ def riga_comando():
     host = "0.0.0.0" if has_key() else "127.0.0.1"
     kv = kv_type(c, m)
     cmd = [b, "--host", host, "--port", str(PORTA), "-m", m,
-           # ⚠️ Tutti gli strati sulla GPU: su BC-250 VRAM e RAM sono lo stesso
-           # chip, quindi lasciarne qualcuno alla CPU non risparmia niente e
-           # costa un viaggio in piu' per ogni token.
-           "-ngl", "99",
            "--parallel", str(int(c.get("parallelo") or 1)),
            "-fa", "auto",
            # The memory of the conversation at 8 bits instead of 16. Half the
@@ -449,6 +466,12 @@ def riga_comando():
            "-ctk", kv, "-ctv", kv,
            "--cache-ram", str(PROMPTS_KEPT),
            "--alias", os.path.basename(m)[:-5]]
+    # ⚠️ Every layer on the GPU: on the BC-250 video memory and RAM are the same
+    # chip, so leaving some to the CPU saves nothing and costs a trip for every
+    # token. On a card with memory of its own a model that is larger than that
+    # would not start at all: there the engine is left to work out how many fit.
+    if is_bc250() or not engine_knows(u, b, "--fit"):
+        cmd += ["-ngl", "99"]
     context = c.get("contesto", 8192)
     if context == 0:
         cmd += ["--fit", "on", "--fit-target", str(MEMORY_LEFT)]
@@ -547,6 +570,10 @@ def main():
         print(json.dumps(c, indent=1, sort_keys=True))
         return 0
 
+    if azione == "controlla":
+        engine_and_model(conf())
+        return 0
+
     if azione == "pulisci":
         if not conf()["remember"] and utente():
             forget_prompts(utente())
@@ -573,7 +600,7 @@ def main():
         os.execvp(cmd[0], cmd)
         return 0  # ⚠️ non ci si arriva: execvp sostituisce il processo.
 
-    print("usage: %s [avvia|riga|modelli|conf|pulisci|imposta chiave=valore]" % sys.argv[0],
+    print("usage: %s [avvia|riga|controlla|modelli|conf|pulisci|imposta chiave=valore]" % sys.argv[0],
           file=sys.stderr)
     return 2
 

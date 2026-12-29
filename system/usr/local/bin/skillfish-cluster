@@ -23,15 +23,18 @@ file should know that before turning it on.
 
 ⚠️ THE RPC NODE HAS NO AUTHENTICATION. llama.cpp says so itself at startup:
 "This is an experimental feature and is not secure". Whoever can reach that
-port can run whatever they like on that GPU. It binds to the LAN only when
-somebody asks for it, and it is not started at boot.
+port can run whatever they like on that GPU. So it is started only when somebody
+asks for it, never at boot, by a user of its own with no rights, and systemd lets
+only the address of this board reach it (see ACCENDI).
 """
 import base64
+import hashlib
 import io
 import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -40,6 +43,8 @@ CONF = "/etc/skillfish/cluster.json"
 CHIAVE = "/etc/skillfish/cluster_ed25519"
 PORTA_RPC = 50052
 NODO = "/opt/skillfish-rpc/ggml-rpc-server"
+VERSIONE = "version"            # next to the node: the llama.cpp it was built from
+SERVIZIO = "skillfish-cluster.service"
 
 D = "/sys/class/drm/card0/device"
 
@@ -146,12 +151,21 @@ try:
     u = int(float(open("/run/skillfish-gpu-util").read().strip()))
 except Exception:
     u = -1
+# ⚠️ The node is looked for among the processes. Knocking at its port would take
+# the only place it has: it serves one client at a time, and while a model works
+# that is the engine.
+n = False
+for p in glob.glob("/proc/[0-9]*/comm"):
+    try:
+        n = n or open(p).read().strip() == "ggml-rpc-server"
+    except Exception:
+        pass
 print(json.dumps({
     "vram_usata": i(D + "/mem_info_vram_used"),
     "vram_totale": i(D + "/mem_info_vram_total"),
     "gtt_usata": i(D + "/mem_info_gtt_used"),
     "gtt_totale": i(D + "/mem_info_gtt_total"),
-    "watt": w, "clock": c, "temp": t, "carico": u}))
+    "watt": w, "clock": c, "temp": t, "carico": u, "nodo": n}))
 '''
 
 
@@ -214,28 +228,13 @@ def remota(s):
         return {"errore": "unreadable answer"}
 
 
-def nodo_vivo(ip):
-    """Il nodo RPC risponde su quella porta?"""
-    import socket
-    s = socket.socket()
-    s.settimeout(3)
-    try:
-        s.connect((ip, PORTA_RPC))
-        return True
-    except OSError:
-        return False
-    finally:
-        s.close()
-
-
 def stato():
     d = leggi()
     schede = [{"ip": "locale", "nome": os.uname().nodename, "locale": True,
                "nodo": True, **locale()}]
     for s in d["schede"]:
         schede.append({"ip": s["ip"], "nome": s.get("nome") or s["ip"],
-                       "locale": False, "nodo": nodo_vivo(s["ip"]),
-                       **remota(s)})
+                       "locale": False, "nodo": False, **remota(s)})
     # Il totale: e' il numero per cui si accende un cluster, e va detto grosso.
     tot = sum((x.get("vram_totale", 0) + x.get("gtt_totale", 0)) for x in schede)
     uso = sum((x.get("vram_usata", 0) + x.get("gtt_usata", 0)) for x in schede)
@@ -252,8 +251,21 @@ SORGENTI = [
 
 
 def _dove_llama():
-    """L'albero di llama.cpp su questa macchina, se c'e'."""
+    """The llama.cpp tree on this machine, if there is one. First the one of the
+    user whose engine will run: the two ends have to be of the same version."""
     import glob
+    import pwd
+    import sys
+    sys.path.insert(0, "/usr/share/skillfish")
+    try:
+        import studio_user
+        u = studio_user.find()
+    except ImportError:
+        u = ""
+    if u:
+        d = os.path.join(pwd.getpwnam(u).pw_dir, ".unsloth/llama.cpp")
+        if os.path.isdir(os.path.join(d, "tools", "rpc")):
+            return d
     for base in SORGENTI:
         for d in glob.glob(os.path.expanduser(base)):
             if os.path.isdir(os.path.join(d, "tools", "rpc")):
@@ -264,6 +276,28 @@ def _dove_llama():
         if os.path.isdir(os.path.join(d, "tools", "rpc")):
             return d
     return ""
+
+
+def _versione(src):
+    """What of llama.cpp the two ends of the RPC must have in common: the protocol
+    and the list of operations. Two different ones answer "RPC handshake failed",
+    or worse. "" when there is no source to look at."""
+    h = hashlib.sha256()
+    try:
+        for f in ("ggml/include/ggml-rpc.h", "ggml/src/ggml-rpc/ggml-rpc.cpp", "ggml/include/ggml.h"):
+            with open(os.path.join(src, f), "rb") as g:
+                h.update(g.read())
+    except OSError:
+        return ""
+    return h.hexdigest()[:16]
+
+
+def _versione_del_nodo():
+    try:
+        with open(os.path.join(os.path.dirname(NODO), VERSIONE), encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
 
 
 def _come_proprietario(cartella):
@@ -277,7 +311,7 @@ def _come_proprietario(cartella):
     return ["runuser", "-u", p.pw_name, "--", "env", "HOME=" + p.pw_dir]
 
 
-def _metti_nodo(da, di):
+def _metti_nodo(da, di, versione=""):
     """Copy the built node into /opt/skillfish-rpc, owned by root. The files are
     read by their owner (`di`) and unpacked with the "data" filter: a link that
     points at a file only root can read brings nothing along."""
@@ -285,17 +319,24 @@ def _metti_nodo(da, di):
     arrivo = os.path.dirname(NODO)
     if os.path.realpath(da) == arrivo:
         return NODO, ""
+    # beside, and swapped at the end: libraries of two versions must not mix
+    nuovo = arrivo + ".new"
     nomi = sorted(n for n in os.listdir(da) if n == "ggml-rpc-server" or n.startswith("libggml"))
     r = subprocess.run(di + ["tar", "cf", "-", "-C", da, "--"] + nomi, capture_output=True, timeout=300)
     if r.returncode != 0:
         return "", r.stderr.decode("utf-8", "replace").strip()[:200] or "the copy failed"
     try:
-        os.makedirs(arrivo, exist_ok=True)
+        shutil.rmtree(nuovo, ignore_errors=True)
+        os.makedirs(nuovo)
         with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tar:
-            tar.extractall(arrivo, filter="data")
+            tar.extractall(nuovo, filter="data")
         for n in nomi:
-            if not os.path.islink(os.path.join(arrivo, n)):
-                os.chown(os.path.join(arrivo, n), os.geteuid(), os.getegid())
+            if not os.path.islink(os.path.join(nuovo, n)):
+                os.chown(os.path.join(nuovo, n), os.geteuid(), os.getegid())
+        with open(os.path.join(nuovo, VERSIONE), "w", encoding="utf-8") as f:
+            f.write(versione + "\n")
+        shutil.rmtree(arrivo, ignore_errors=True)
+        os.rename(nuovo, arrivo)
     except (OSError, tarfile.TarError) as e:
         return "", str(e)[:200]
     return NODO, ""
@@ -323,10 +364,18 @@ def compila_nodo(log=None):
     # does not run cmake in there, nor what comes out of it. The owner builds, and
     # root keeps a copy of its own in /opt/skillfish-rpc.
     di = _come_proprietario(src)
+    versione = _versione(src)
     pronto = os.path.join(src, "build-rpc", "bin", "ggml-rpc-server")
-    if os.access(pronto, os.X_OK):
+    segno = os.path.join(src, "build-rpc", "skillfish-version")
+    try:
+        with open(segno, encoding="utf-8") as f:
+            costruito = f.read().strip()
+    except OSError:
+        costruito = ""
+    # an update of llama.cpp leaves the old build where it was
+    if os.access(pronto, os.X_OK) and costruito == versione:
         nota("the node is already built here")
-        return _metti_nodo(os.path.dirname(pronto), di)
+        return _metti_nodo(os.path.dirname(pronto), di, versione)
     nota("building the node on this machine")
 
     mancanti = [x for x in ("cmake", "glslc") if not _ha(x)]
@@ -362,9 +411,12 @@ def compila_nodo(log=None):
     r = subprocess.run(di + ["cmake", "--build", "build-rpc",
                         "--target", "ggml-rpc-server", "-j", str(os.cpu_count() or 4)],
                        cwd=src, capture_output=True, text=True, timeout=3600)
-    if not os.access(pronto, os.X_OK):
+    # the code too: after an update the old node is still there to be found
+    if r.returncode != 0 or not os.access(pronto, os.X_OK):
         return "", (r.stderr or r.stdout).strip()[-300:] or "the build failed"
-    return _metti_nodo(os.path.dirname(pronto), di)
+    subprocess.run(di + ["sh", "-c", 'printf "%s\\n" "$1" > "$0"', segno, versione],
+                   capture_output=True, timeout=30)
+    return _metti_nodo(os.path.dirname(pronto), di, versione)
 
 
 def installa_nodo(ip, utente, log=None):
@@ -376,7 +428,9 @@ def installa_nodo(ip, utente, log=None):
         if log is not None:
             log.append(x)
 
-    locale_bin = NODO if os.access(NODO, os.X_OK) else ""
+    src = _dove_llama()
+    voluta = _versione(src) if src else ""
+    locale_bin = NODO if os.access(NODO, os.X_OK) and voluta in ("", _versione_del_nodo()) else ""
     if not locale_bin:
         # ⚠️ Puo' esserci gia' compilato dentro l'albero di llama.cpp senza
         # essere stato copiato in /opt: in quel caso non si compila niente, e
@@ -392,7 +446,7 @@ def installa_nodo(ip, utente, log=None):
         pacco = t.name
     with tarfile.open(pacco, "w:gz") as tar:
         for n in sorted(os.listdir(cartella)):
-            if n == "ggml-rpc-server" or n.startswith("libggml"):
+            if n in ("ggml-rpc-server", VERSIONE) or n.startswith("libggml"):
                 tar.add(os.path.join(cartella, n), arcname=n)
 
     nota("copying the node to the board")
@@ -405,16 +459,80 @@ def installa_nodo(ip, utente, log=None):
     if r.returncode != 0:
         return False, (r.stderr or "the copy failed").strip()[:200]
 
-    rc, out, err = ssh(ip, utente,
-                       "mkdir -p /opt/skillfish-rpc && "
-                       "tar xzf /tmp/skillfish-rpc.tgz -C /opt/skillfish-rpc && "
-                       "rm -f /tmp/skillfish-rpc.tgz && "
-                       "test -x /opt/skillfish-rpc/ggml-rpc-server && echo installato",
-                       t=120)
+    rc, out, err = ssh(ip, utente, _da_root(METTI), t=120)
     if rc != 0 or "installato" not in out:
         return False, (err or "the archive does not unpack").strip()[:200]
     nota("node installed")
     return True, ""
+
+
+# ------------------------------------------------- what runs on the other board --
+def _da_root(script, *valori):
+    """A script for the other board, as root: directly, or with a sudo that asks
+    nothing. The values travel as arguments, not inside the text."""
+    return ('R=; [ "$(id -u)" = 0 ] || R="sudo -n"; $R sh -c %s skillfish-cluster %s'
+            % (shlex.quote(script), " ".join(shlex.quote(str(v)) for v in valori))).rstrip()
+
+
+METTI = r"""set -e
+D=/opt/skillfish-rpc
+rm -rf "$D.new"; mkdir -p "$D.new"
+tar xzf /tmp/skillfish-rpc.tgz --no-same-owner -C "$D.new"
+rm -f /tmp/skillfish-rpc.tgz
+test -x "$D.new/ggml-rpc-server"
+chmod -R a+rX "$D.new"
+rm -rf "$D"; mv "$D.new" "$D"
+echo installato
+"""
+
+# ⚠️ Not root, and not for everybody. Until 26.12.7 the node ran as the ssh user,
+# that is root, open to the whole network. Now it is a unit with a user made for
+# the occasion (DynamicUser), that can touch the GPU and its own cache, and systemd
+# drops what does not come from the board that gives the orders: its address is the
+# one this ssh connection comes from ($2).
+ACCENDI = r"""P=$1; DA=${2%%\%*}
+systemctl stop skillfish-rpc.service 2>/dev/null; pkill -x ggml-rpc-server; sleep 1
+systemctl reset-failed skillfish-rpc.service 2>/dev/null
+[ -n "$DA" ] || { echo "the address of the main board is not known"; exit 1; }
+systemd-run --quiet --unit=skillfish-rpc --description="SkillFishOS - AI cluster node" \
+  -p DynamicUser=yes -p SupplementaryGroups="render video" -p CacheDirectory=skillfish-rpc \
+  -p IPAddressDeny=any -p IPAddressAllow="$DA" -p IPAddressAllow=localhost \
+  -p NoNewPrivileges=yes -p ProtectHome=yes \
+  -E LD_LIBRARY_PATH=/opt/skillfish-rpc -E LLAMA_CACHE=/var/cache/skillfish-rpc \
+  -E XDG_CACHE_HOME=/var/cache/skillfish-rpc -E HOME=/var/cache/skillfish-rpc \
+  /opt/skillfish-rpc/ggml-rpc-server -H 0.0.0.0 -p "$P" --cache || exit 1
+n=0
+while [ "$n" -lt 20 ]; do
+  systemctl is-active --quiet skillfish-rpc.service || break
+  ss -lnt 2>/dev/null | grep -q ":$P " && { echo avviato; exit 0; }
+  sleep 0.5; n=$((n + 1))
+done
+journalctl -u skillfish-rpc.service -n 4 -o cat --no-pager 2>/dev/null
+systemctl stop skillfish-rpc.service 2>/dev/null
+systemctl reset-failed skillfish-rpc.service 2>/dev/null
+exit 1
+"""
+
+# ⚠️ pkill -x on the NAME, not -f on the pattern: with -f it would also kill the
+# shell that carries the command. It is there for the nodes of 26.12.7 and before.
+SPEGNI = r"""systemctl stop skillfish-rpc.service 2>/dev/null
+systemctl reset-failed skillfish-rpc.service 2>/dev/null
+pkill -x ggml-rpc-server; sleep 1
+if pgrep -x ggml-rpc-server >/dev/null; then echo "the node is still running"; exit 1; fi
+echo fermato
+"""
+
+
+def telemetria(accesa):
+    """The service that writes /run/skillfish/cluster.json: the windows and the
+    engine know the other boards from there, and nobody was starting it."""
+    subprocess.run(["systemctl", "enable" if accesa else "disable", "--now", SERVIZIO],
+                   capture_output=True, timeout=60)
+    if not accesa:
+        try:
+            os.unlink(STATO_PUB)
+        except OSError:
+            pass
 
 
 def aggiungi(ip, utente, password):
@@ -465,8 +583,7 @@ def aggiungi(ip, utente, password):
     modello = out.strip()
     passo("board", True, modello or "unknown")
 
-    rc, out, _ = ssh(ip, utente, "test -x %s && echo si || echo no" % NODO)
-    ha_nodo = "si" in out
+    ha_nodo = _nodo_a_posto(ip, utente)
     if ha_nodo:
         passo("RPC node", True, "already there")
     else:
@@ -485,36 +602,70 @@ def aggiungi(ip, utente, password):
     d["schede"].append({"ip": ip, "utente": utente, "nome": modello or ip,
                         "aggiunta": time.strftime("%Y-%m-%dT%H:%M:%S")})
     scrivi(d)
+    telemetria(True)
     passo("saved", True, "")
     return {"ok": True, "passi": passi, "ha_nodo": ha_nodo}
 
 
+def _nodo_a_posto(ip, utente):
+    """Is the node there, and built from the llama.cpp this board has now?"""
+    rc, out, _ = ssh(ip, utente, "test -x %s && echo si; cat %s 2>/dev/null"
+                     % (NODO, os.path.join(os.path.dirname(NODO), VERSIONE)))
+    righe = out.split()
+    if rc not in (0, 1) or not righe or righe[0] != "si":
+        return False
+    src = _dove_llama()
+    voluta = _versione(src) if src else ""
+    return not voluta or righe[1:2] == [voluta]
+
+
 def togli(ip):
+    """Take a board out. The node on it is stopped and our key leaves it: the list
+    here was the only thing that forgot it, with the port still open there."""
     d = leggi()
-    prima = len(d["schede"])
+    via = [s for s in d["schede"] if s["ip"] == ip]
+    pulita = False
+    if via and os.path.exists(CHIAVE + ".pub"):
+        with io.open(CHIAVE + ".pub", encoding="utf-8") as f:
+            pub = f.read().strip()
+        utente = via[0].get("utente", "root")
+        rc, _, _ = ssh(ip, utente, _da_root(SPEGNI), t=40)
+        # the key last: after this there is no way back in
+        rc2, _, _ = ssh(ip, utente,
+                        "cd ~/.ssh && cp -p authorized_keys authorized_keys.skillfish-new && "
+                        "{ grep -vxF %s authorized_keys > authorized_keys.skillfish-new || "
+                        "[ ! -s authorized_keys.skillfish-new ]; } && "
+                        "mv -f authorized_keys.skillfish-new authorized_keys" % shlex.quote(pub))
+        pulita = rc == 0 and rc2 == 0
     d["schede"] = [s for s in d["schede"] if s["ip"] != ip]
     scrivi(d)
-    return {"ok": len(d["schede"]) < prima}
+    if via and not d["schede"]:
+        telemetria(False)
+    return {"ok": bool(via), "pulita": pulita}
 
 
 def avvia(accendi=True):
     """Accende (o spegne) il nodo RPC su tutte le schede del cluster."""
     fuori = []
     for s in leggi()["schede"]:
+        ip, utente = s["ip"], s.get("utente", "root")
         if accendi:
-            c = ("cd /opt/skillfish-rpc && LD_LIBRARY_PATH=/opt/skillfish-rpc "
-                 "setsid nohup ./ggml-rpc-server -H 0.0.0.0 -p %d --cache "
-                 "</dev/null >/tmp/skillfish-rpc.log 2>&1 & sleep 3; echo avviato"
-                 % PORTA_RPC)
+            # llama.cpp may have been updated since the node was sent there
+            if not _nodo_a_posto(ip, utente):
+                ok, err = installa_nodo(ip, utente)
+                if not ok:
+                    fuori.append({"ip": ip, "ok": False, "nota": err[:200]})
+                    continue
+            # the address this command comes from, as the other board sees it
+            c = "DA=${SSH_CONNECTION%% *}; " + _da_root(ACCENDI, PORTA_RPC) + ' "$DA"'
         else:
-            # ⚠️ pkill -x sul NOME, non -f sul motivo: con -f il modello
-            # ucciderebbe anche la shell che porta il comando, perche' il
-            # motivo compare nella sua riga.
-            c = "pkill -x ggml-rpc-server; echo fermato"
-        rc, out, err = ssh(s["ip"], s.get("utente", "root"), c, t=40)
-        fuori.append({"ip": s["ip"], "ok": rc == 0,
-                      "nota": (out or err).strip()[:100]})
+            c = _da_root(SPEGNI)
+        rc, out, err = ssh(ip, utente, c, t=60)
+        fuori.append({"ip": ip, "ok": rc == 0, "nota": (out or err).strip()[-300:]})
+    if accendi and fuori:
+        telemetria(True)
     return {"ok": all(x["ok"] for x in fuori), "schede": fuori}
+
 
 
 STATO_PUB = "/run/skillfish/cluster.json"

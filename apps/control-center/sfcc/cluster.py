@@ -43,6 +43,8 @@ def in_words(text):
         "Invalid address or user.": L("Indirizzo o utente non valido.", "Invalid address or user."),
         "sshpass is not installed": L("sshpass non è installato", "sshpass is not installed"),
         "the build failed": L("la compilazione non è riuscita", "the build failed"),
+        "the address of the main board is not known": L("non si sa l'indirizzo della scheda principale", "the address of the main board is not known"),
+        "the node is still running": L("il nodo è ancora acceso", "the node is still running"),
         "the copy failed": L("la copia non è riuscita", "the copy failed"),
     }.get(text, text)
 

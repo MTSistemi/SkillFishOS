@@ -19,6 +19,9 @@ def text(path):
 
 def load(name):
     path = os.path.join(ROOT, "system/usr/local/bin", name)
+    shared = os.path.join(ROOT, "system/usr/share/skillfish")
+    if shared not in sys.path:
+        sys.path.append(shared)
     loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), path)
     module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
     sys.dont_write_bytecode = True
@@ -266,3 +269,172 @@ def test_the_setting_is_offered_only_by_an_engine_that_has_it(llama, monkeypatch
     monkeypatch.setattr(llama, "_option_in", look)
     (llama.tmp / "libllama-common.so").write_bytes(b"an older one")
     assert not llama.can_remember(str(engine))
+
+
+def test_every_layer_goes_to_the_gpu_on_the_board_and_elsewhere_the_engine_decides(llama, monkeypatch):
+    for board, knows, all_layers in ((True, True, True), (False, True, False), (False, False, True)):
+        monkeypatch.setattr(llama, "is_bc250", lambda board=board: board)
+        monkeypatch.setattr(llama, "engine_knows", lambda u, b, option, knows=knows: knows)
+        assert ("-ngl" in llama.riga_comando()[1]) is all_layers
+
+
+def test_ai_mode_asks_for_a_model_before_it_closes_the_desktop(llama, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["skillfish-llama", "controlla"])
+    assert llama.main() == 0
+    monkeypatch.setattr(llama, "modelli", lambda u="": [])
+    with pytest.raises(SystemExit):
+        llama.main()
+    said = capsys.readouterr().err.strip()
+    # the window looks the sentence up to translate it
+    assert '"%s"' % said in text("apps/control-center/skillfish-cc-helper")
+    script = text("system/usr/local/bin/skillfish-ai-mode")
+    assert script.index("skillfish-llama controlla ||") < script.index("--unit=skillfish-ai-mode-on")
+
+
+@pytest.fixture()
+def people(tmp_path, monkeypatch):
+    """Two users with Studio and one without."""
+    import pwd
+    m = load("skillfish-llama").studio_user
+    users = {}
+    for i, name in enumerate(("anna", "bruno", "carla")):
+        home = tmp_path / name
+        (home / ("x" if name == "carla" else ".unsloth")).mkdir(parents=True)
+        users[name] = pwd.struct_passwd((name, "x", 1000 + i, 1000, "", str(home), "/bin/sh"))
+    monkeypatch.setattr(m.pwd, "getpwnam", lambda n: users[n])
+    monkeypatch.setattr(m.pwd, "getpwall", lambda: list(users.values()))
+    monkeypatch.setattr(m, "DASHBOARD", str(tmp_path / "dashboard.json"))
+    monkeypatch.setattr(m, "LAST", str(tmp_path / "last"))
+    seated = []
+    monkeypatch.setattr(m.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(
+        a, 0, "".join("1 1000 %s seat0\n" % s for s in seated), ""))
+    m.seated, m.tmp = seated, tmp_path
+    return m
+
+
+def test_the_user_of_studio_is_the_same_with_and_without_the_desktop(people):
+    assert people.find() == "anna"
+    people.seated.append("bruno")
+    assert people.find() == "bruno"
+    # skillfish-unsloth writes down who it started for, and AI mode closes the session
+    (people.tmp / "last").write_text("bruno\n")
+    people.seated.clear()
+    assert people.find() == "bruno"
+    (people.tmp / "dashboard.json").write_text('{"user": "anna"}')
+    assert people.find() == "anna"
+    (people.tmp / "dashboard.json").write_text('{"user": "carla"}')
+    assert people.find() == "bruno", "a user without Studio cannot be the answer"
+
+
+def test_nobody_chooses_the_user_of_studio_in_their_own_way():
+    for path in ("system/usr/local/bin/skillfish-unsloth", "system/usr/local/bin/skillfish-llama",
+                 "apps/control-center/skillfish-cc-helper", "apps/dashboard/skillfish-dashboardd"):
+        assert "studio_user" in text(path), path
+
+
+@pytest.fixture()
+def cluster(tmp_path, monkeypatch):
+    m = load("skillfish-cluster")
+    monkeypatch.setattr(m, "CONF", str(tmp_path / "cluster.json"))
+    monkeypatch.setattr(m, "STATO_PUB", str(tmp_path / "public.json"))
+    monkeypatch.setattr(m, "CHIAVE", str(tmp_path / "key"))
+    monkeypatch.setattr(m, "NODO", str(tmp_path / "node" / "ggml-rpc-server"))
+    (tmp_path / "key.pub").write_text("ssh-ed25519 AAAA skillfish-cluster\n")
+    m.sent, m.answers, m.units = [], {}, []
+
+    def ssh(ip, user, command, password="", t=25):
+        m.sent.append(command)
+        for part, answer in m.answers.items():
+            if part in command:
+                return answer
+        return 0, "", ""
+
+    monkeypatch.setattr(m, "ssh", ssh)
+    monkeypatch.setattr(m, "telemetria", m.units.append)
+    m.tmp = tmp_path
+    return m
+
+
+def two_boards(m):
+    m.scrivi({"schede": [{"ip": "10.0.0.2", "utente": "root"}, {"ip": "10.0.0.3", "utente": "anna"}]})
+
+
+def test_a_node_that_does_not_start_is_not_a_success(cluster, monkeypatch):
+    two_boards(cluster)
+    monkeypatch.setattr(cluster, "_nodo_a_posto", lambda ip, u: True)
+    cluster.answers["systemd-run"] = (1, "no GPU here", "")
+    r = cluster.avvia()
+    assert r["ok"] is False
+    assert [s["nota"] for s in r["schede"]] == ["no GPU here"] * 2
+
+
+def test_the_node_has_no_rights_and_answers_this_board_only(cluster):
+    for wanted in ("DynamicUser=yes", "IPAddressDeny=any", 'IPAddressAllow="$DA"'):
+        assert wanted in cluster.ACCENDI
+    two_boards(cluster)
+    cluster._nodo_a_posto = lambda ip, u: True
+    cluster.avvia()
+    # the address is worked out there, from the connection the command came on
+    assert cluster.sent[0].startswith("DA=${SSH_CONNECTION%% *}; ")
+    assert cluster.sent[0].endswith(' skillfish-cluster 50052 "$DA"')
+
+
+def test_what_goes_to_the_other_board_is_good_shell(cluster):
+    two_boards(cluster)
+    cluster._nodo_a_posto = lambda ip, u: True
+    cluster.avvia()
+    cluster.avvia(False)
+    cluster.togli("10.0.0.3")
+    cluster.sent.append(cluster._da_root(cluster.METTI))
+    for command in cluster.sent + [cluster.ACCENDI, cluster.SPEGNI, cluster.METTI]:
+        assert subprocess.run(["sh", "-n", "-c", command]).returncode == 0, command
+
+
+def test_a_node_of_another_version_is_sent_again(cluster, monkeypatch):
+    src = cluster.tmp / "llama.cpp"
+    for f in ("ggml/include/ggml-rpc.h", "ggml/src/ggml-rpc/ggml-rpc.cpp", "ggml/include/ggml.h"):
+        (src / f).parent.mkdir(parents=True, exist_ok=True)
+        (src / f).write_text("one")
+    monkeypatch.setattr(cluster, "_dove_llama", lambda: str(src))
+    now = cluster._versione(str(src))
+    cluster.answers["test -x"] = (0, "si\n%s\n" % now, "")
+    assert cluster._nodo_a_posto("10.0.0.2", "root")
+    (src / "ggml/include/ggml-rpc.h").write_text("two")
+    assert not cluster._nodo_a_posto("10.0.0.2", "root")
+    cluster.answers["test -x"] = (0, "si\n", "")
+    assert not cluster._nodo_a_posto("10.0.0.2", "root"), "a node of 26.12.7 has no version"
+    cluster.answers["test -x"] = (255, "", "no route")
+    assert not cluster._nodo_a_posto("10.0.0.2", "root")
+
+
+def test_the_last_board_out_stops_the_telemetry(cluster):
+    two_boards(cluster)
+    assert cluster.togli("10.0.0.2") == {"ok": True, "pulita": True}
+    assert cluster.units == []
+    cluster.answers["ggml-rpc-server"] = (255, "", "no route")
+    assert cluster.togli("10.0.0.3") == {"ok": True, "pulita": False}
+    assert cluster.units == [False]
+    assert cluster.togli("10.0.0.9")["ok"] is False
+
+
+def test_our_key_leaves_the_other_board_and_the_others_stay(cluster, tmp_path):
+    two_boards(cluster)
+    cluster.togli("10.0.0.2")
+    ssh = tmp_path / "home" / ".ssh"
+    ssh.mkdir(parents=True)
+    keys = ssh / "authorized_keys"
+    for before, after in (("ssh-rsa BBBB me\nssh-ed25519 AAAA skillfish-cluster\n", "ssh-rsa BBBB me\n"),
+                          ("ssh-ed25519 AAAA skillfish-cluster\n", ""),
+                          ("ssh-rsa BBBB me\n", "ssh-rsa BBBB me\n")):
+        keys.write_text(before)
+        keys.chmod(0o600)
+        r = subprocess.run(["sh", "-c", cluster.sent[-1]], env={**os.environ, "HOME": str(tmp_path / "home")})
+        assert r.returncode == 0
+        assert keys.read_text() == after
+        assert keys.stat().st_mode & 0o777 == 0o600
+
+
+def test_the_telemetry_does_not_knock_at_the_node():
+    """The node serves one client at a time: while a model works, that is the engine."""
+    assert "create_connection" not in text("system/usr/local/bin/skillfish-cluster")
+    assert ".connect(" not in text("system/usr/local/bin/skillfish-cluster")

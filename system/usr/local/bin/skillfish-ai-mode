@@ -192,6 +192,11 @@ on)
             echo "unknown level: $2" >&2; exit 2; }
     fi
     LIVELLO=$(livello_scelto)
+    # Before closing anything: without a model, or without an engine, the desktop
+    # went away for a black screen with nothing running behind it.
+    if [ "$LIVELLO" != studio ] && [ -x /usr/local/bin/skillfish-llama ]; then
+        /usr/local/bin/skillfish-llama controlla || exit 1
+    fi
 
     # ⚠️ DA QUI IN POI QUESTO PROCESSO PUO' MORIRE.
     # Fermare il display manager chiude la sessione grafica, e logind termina

@@ -31,17 +31,18 @@ ppsspp|org.ppsspp.PPSSPP|PPSSPP|PlayStation Portable|PlayStation Portable|si
 melonds|net.kuribo64.melonDS|melonDS|Nintendo DS|Nintendo DS|si
 mgba|io.mgba.mGBA|mGBA|Game Boy, Game Boy Color e Advance|Game Boy, Game Boy Color and Advance|si
 flycast|org.flycast.Flycast|Flycast|Dreamcast e Naomi|Dreamcast and Naomi|si
-lime3ds|io.github.lime3ds.Lime3DS|Lime3DS|Nintendo 3DS|Nintendo 3DS|si
+azahar|org.azahar_emu.Azahar|Azahar|Nintendo 3DS|Nintendo 3DS|si
 xemu|app.xemu.xemu|xemu|Xbox originale|Original Xbox|no
 rpcs3|net.rpcs3.RPCS3|RPCS3|PlayStation 3 - pesante, su questo hardware aspettati poco|PlayStation 3 - heavy, expect little on this hardware|no
-vita3k|org.vita3k.Vita3K|Vita3K|PlayStation Vita - ancora sperimentale|PlayStation Vita - still experimental|no
 "
 
 L() { printf '%s' "$2"; }
 Lf() { shift; _f="$1"; shift; printf "$_f" "$@"; }
 [ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
-ok()   { printf '  \033[32m%s\033[0m %s\n' "OK" "$1"; }
-ko()   { printf '  \033[31m%s\033[0m %s\n' "!!" "$1"; }
+# colours on a terminal only: the Control Center shows these lines as they are
+if [ -t 1 ]; then GREEN='\033[32m'; RED='\033[31m'; PLAIN='\033[0m'; else GREEN=''; RED=''; PLAIN=''; fi
+ok()   { printf "  $GREEN%s$PLAIN %s\n" "OK" "$1"; }
+ko()   { printf "  $RED%s$PLAIN %s\n" "!!" "$1"; }
 info() { printf '%s\n' "$1"; }
 
 need_flatpak() {

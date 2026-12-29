@@ -291,6 +291,17 @@ def test_saving_and_applying_a_profile_keeps_curve_and_undervolt(profiles, tmp_p
     assert (sent["apply-cpu"]["mhz"], sent["apply-cpu"]["scale"], sent["apply-cpu"]["temp"]) == (3700, -10, 90)
 
 
+def test_a_profile_of_the_same_name_is_not_replaced_without_asking(profiles, monkeypatch, tmp_path):
+    (tmp_path / "mine.json").write_text('{"mine": {"nome_it": "Mine", "nome_en": "Mine", "tetto": 1500}}')
+    p = profiles("profili").pagine["profili"]
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)
+    p._salva_attuale()
+    assert json.loads((tmp_path / "mine.json").read_text())["mine"]["tetto"] == 1500
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    p._salva_attuale()
+    assert json.loads((tmp_path / "mine.json").read_text())["mine"]["tetto"] == 2000
+
+
 def test_a_refused_password_is_asked_once_per_profile(profiles):
     w = profiles("profili", answers={k: {"ok": False, "annullato": True} for k in ("gov-set", "apply-cpu", "ventola", "scx-set")})
     w.pagine["profili"]._applica("equilibrato")
@@ -542,7 +553,7 @@ def test_flathub_is_added_for_the_user_before_installing(window, monkeypatch, tm
     calls = tmp_path / "calls"
     (tmp_path / "bin").mkdir()
     fake = tmp_path / "bin" / "flatpak"
-    fake.write_text('#!/bin/sh\necho "$@" >> "%s"\n' % calls)
+    fake.write_text('#!/bin/sh\n[ "$1" = info ] && exit 1\necho "$@" >> "%s"\n' % calls)
     fake.chmod(0o755)
     monkeypatch.setenv("PATH", "%s:%s" % (fake.parent, os.environ["PATH"]))
     e = window("emulatori").pagine["emulatori"]
@@ -551,9 +562,53 @@ def test_flathub_is_added_for_the_user_before_installing(window, monkeypatch, tm
         c.setChecked(i == one)
     e._installa()
     spin(lambda: e._lavoro is None)
-    lines = [x for x in calls.read_text().splitlines() if "--user" in x]
+    lines = [x for x in calls.read_text().splitlines() if x.split()[0] in ("remote-add", "install")]
     assert lines[0].startswith("remote-add --user --if-not-exists flathub https://")
-    assert lines[1] == "install --user -y flathub " + one
+    row = next(x for x in emulatori.elenco_emulatori() if x["chiave"] == one)
+    assert lines[1] == "install --user -y flathub " + row["id"]
+
+
+def test_one_emulator_gone_from_flathub_does_not_stop_the_others(window, monkeypatch, tmp_path):
+    emulatori = module("emulatori")
+    monkeypatch.setattr(emulatori, "EMU_SH", str(ROOT / "system/usr/local/share/skillfish/install-emulators.sh"))
+    monkeypatch.setattr(emulatori, "sh", lambda *a, **k: (0, "", ""))
+    calls = tmp_path / "calls"
+    (tmp_path / "bin").mkdir()
+    fake = tmp_path / "bin" / "flatpak"
+    fake.write_text('#!/bin/sh\ncase "$1 $5" in info*|"install org.libretro"*) exit 1 ;; esac\n'
+                    'echo "$@" >> "%s"\n' % calls)
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", "%s:%s" % (fake.parent, os.environ["PATH"]))
+    e = window("emulatori").pagine["emulatori"]
+    for i, c in e.caselle.items():
+        c.setChecked(i in ("retroarch", "dolphin"))
+    e._installa()
+    spin(lambda: e._lavoro is None)
+    assert "install --user -y flathub org.DolphinEmu.dolphin-emu" in calls.read_text()
+    said = e.log.toPlainText()
+    assert "\x1b" not in said and "RetroArch" in said
+
+
+def test_emudeck_is_never_left_waiting_for_an_answer(window, monkeypatch, tmp_path):
+    emulatori = module("emulatori")
+    monkeypatch.setattr(emulatori, "sh", lambda *a, **k: (0, "", ""))
+    monkeypatch.setattr(emulatori, "EMUDECK_APP", str(tmp_path / "none"))
+    script = tmp_path / "emudeck.sh"
+    script.write_text('echo "asked $1"; read -r x; echo "answer <$x>"\n')
+    monkeypatch.setattr(emulatori, "EMUDECK_SH", str(script))
+    asked = []
+    no = emulatori.QMessageBox.StandardButton.No
+    monkeypatch.setattr(emulatori.QMessageBox, "question", lambda *a, **k: asked.append(a[2]) or no)
+    free = [3 * 1024 ** 3]
+    monkeypatch.setattr(emulatori.shutil, "disk_usage", lambda p: type("U", (), {"free": free[0]}))
+    e = window("emulatori").pagine["emulatori"]
+    e._emudeck()
+    assert len(asked) == 1 and e._lavoro is None, "with little space it asks, and stops at a no"
+    free[0] = 100 * 1024 ** 3
+    e._emudeck()
+    spin(lambda: e._lavoro is None)
+    assert len(asked) == 1
+    assert "asked --yes" in e.log.toPlainText() and "answer <>" in e.log.toPlainText()
 
 
 def test_the_outcome_of_a_kernel_change_stays_on_screen(window, monkeypatch):
@@ -652,6 +707,56 @@ def test_a_cluster_that_did_not_start_is_not_reported_as_started(window):
     a = window("ai").pagine["ai"]
     a._cluster_esito({"ok": False, "schede": [{"ip": "10.0.0.2", "ok": False}, {"ip": "10.0.0.3", "ok": True}]}, True)
     assert "10.0.0.2" in a.cl_esito.text() and "10.0.0.3" not in a.cl_esito.text()
+
+
+def test_a_board_can_be_taken_out_of_the_cluster(window, monkeypatch, tmp_path):
+    ai = module("ai")
+    state = tmp_path / "cluster.json"
+    state.write_text('{"schede": [{"ip": "locale", "locale": true}, {"ip": "10.0.0.2", "nome": "AMD BC-250"}]}')
+    monkeypatch.setattr(ai, "CLUSTER_STATO", str(state))
+    a = window("ai", answers={"cluster": {"ok": True, "pulita": True}}).pagine["ai"]
+    a._cluster_leggi()
+    assert [a.cl_quale.itemData(i) for i in range(a.cl_quale.count())] == ["10.0.0.2"]
+    a._cluster_togli()
+    spin(lambda: "10.0.0.2" in a.cl_esito.text())
+    state.unlink()
+    a._cluster_leggi()
+    assert a.cl_quale.count() == 0 and a.w_togli.isHidden() and a.cluster.dati["schede"] == []
+
+
+def test_the_nodes_start_only_after_a_yes(window, monkeypatch):
+    w = window("ai", answers={"cluster": {"ok": True, "schede": []}})
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)
+    w.pagine["ai"]._cluster_avvia()
+    spin(lambda: not demone.lavori_in_corso())
+    assert not [c for c in w.demone.asked if c.get("azione") == "avvia"]
+
+
+@pytest.mark.parametrize("ram_kb, most", [(15904 * 1024, 14), (15360 * 1024, 14), (15300 * 1024, 13), (32000 * 1024, 30)])
+def test_the_gtt_slider_offers_only_what_the_script_accepts(window, monkeypatch, ram_kb, most):
+    ai = module("ai")
+    monkeypatch.setattr(ai, "meminfo", lambda: {"MemTotal": ram_kb * 1024, "MemAvailable": 1})
+    monkeypatch.setattr(ai, "gtt_richiesto", lambda: (8192, "ttm"))
+    a = window("ai").pagine["ai"]
+    assert a.gtt.maximum() == most
+    assert most * 1024 <= ram_kb // 1024 - 1024
+
+
+def test_a_network_of_one_user_only_is_pointed_out(monkeypatch):
+    ai = module("ai")
+
+    def nmcli(private):
+        def sh(cmd, t=30, **k):
+            if "--active" in cmd:
+                return 0, "u1:Home\\: 5G\nu2:lo", ""
+            return (0, "802-11-wireless\n" + private, "") if "u1" in cmd else (0, "loopback\n", "")
+        return sh
+    monkeypatch.setattr(ai, "sh", nmcli("user:anna"))
+    assert ai.rete_della_sessione() == "Home: 5G"
+    monkeypatch.setattr(ai, "sh", nmcli(""))
+    assert ai.rete_della_sessione() == ""
+    monkeypatch.setattr(ai, "sh", lambda *a, **k: (127, "", "no nmcli"))
+    assert ai.rete_della_sessione() == ""
 
 
 def test_the_cluster_draws_its_boards():

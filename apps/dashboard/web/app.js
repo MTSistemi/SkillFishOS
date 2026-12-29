@@ -454,7 +454,7 @@ function toast(msg, ok = true) {
 async function action(p, body, okmsg) {
   const j = await SF.ask(p, body || {});
   const ok = j.ok !== false && !j.error;
-  toast(ok ? (okmsg || T("done")) : (j.error || T("err").trim()), ok);
+  toast(ok ? (okmsg || T("done")) : (j.error || j.errore || T("err").trim()), ok);
   return j;
 }
 const esc = SF.esc;

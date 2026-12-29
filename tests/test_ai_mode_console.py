@@ -365,6 +365,7 @@ def test_the_engines_reach_the_gpu_without_a_desktop_session():
     import importlib.machinery
     import importlib.util
     import pwd
+    sys.path.append(str(ROOT / "system/usr/share/skillfish"))
     loader = importlib.machinery.SourceFileLoader("skillfish_llama", str(ROOT / "system/usr/local/bin/skillfish-llama"))
     llama = importlib.util.module_from_spec(importlib.util.spec_from_loader("skillfish_llama", loader))
     sys.dont_write_bytecode = True

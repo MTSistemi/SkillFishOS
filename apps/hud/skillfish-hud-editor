@@ -413,6 +413,13 @@ def hud_acceso():
         return False
 
 
+def _scrivi_auto(testo):
+    u"""Beside and then in place: with a full disk the file stays as it was."""
+    with io.open(AUTO + ".new", "w", encoding="utf-8") as f:
+        f.write(testo)
+    os.replace(AUTO + ".new", AUTO)
+
+
 def hud_accendi(acceso):
     u"""Scrive l'avvio automatico e fa partire o fermare conky adesso.
 
@@ -435,8 +442,7 @@ def hud_accendi(acceso):
         try:
             with io.open(AUTO_SKEL, encoding="utf-8") as s:
                 testo = s.read()
-            with io.open(AUTO, "w", encoding="utf-8") as d:
-                d.write(testo)
+            _scrivi_auto(testo)
         except (IOError, OSError):
             pass
     try:
@@ -445,8 +451,7 @@ def hud_accendi(acceso):
                      if not r.lower().startswith("hidden=")]
         if not acceso:
             righe.append("Hidden=true")
-        with io.open(AUTO, "w", encoding="utf-8") as f:
-            f.write("\n".join(righe).rstrip() + "\n")
+        _scrivi_auto("\n".join(righe).rstrip() + "\n")
     except (IOError, OSError):
         pass
     subprocess.call(["pkill", "-x", "conky"])

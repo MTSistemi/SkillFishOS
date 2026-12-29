@@ -47,9 +47,18 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Our Mesa cannot be turned on for Steam or Heroic alone on a PC or on another kernel, where games would lose the driver or the GPU would hang.
 - FreeFG writes the settings of Steam and Heroic whole or not at all, and an installation that stops half way puts them back.
 - `skillfish-games-subvolume crea` does not cover a games folder that already holds games, and on a machine with two accounts the games stay with their owner.
+- **AI mode** checks that there is a model and an engine before it closes the desktop, and warns when the network belongs to the desktop user only and would go down with it.
+- With two users who have Unsloth Studio, the service, AI mode and both panels work on the same one.
+- On a PC the engine alone works out how much of the model fits on the graphics card, instead of not starting when it is too large.
+- **AI cluster**: a node ran as root and answered the whole network. It now runs with no rights and answers only the board that started it. It is built again when llama.cpp changes, a node that does not start is reported, and a board can be taken out. The window shows the boards again: the service that reads them was never switched on.
+- The memory limit of the GPU offers only values that are accepted.
+- Emulators are installed one at a time, so that one missing from Flathub does not stop the others. Azahar takes the place of Lime3DS, Vita3K is no longer on Flathub. EmuDeck installs from the window without waiting for an answer nobody could give.
+- `skillfish-secureboot --togli` refuses while Secure Boot is on, when the system would not start any more, and explains the right steps.
+- Saving a profile with the name of another one asks first.
 - An application chosen at the first start and then removed does not come back because another one could not be downloaded. Lutris can use /games.
 - The lock screen picture of the user is no longer replaced at every login, a change of theme leaves the photo on another monitor alone, and an update keeps the boot theme chosen by the user.
 - `skillfish-repair-desktop` works on systems that are not in English, and with any version of Qt.
+- A full disk no longer leaves half a HUD configuration, that is no HUD.
 - The HUD does not run what is written in the name of a Bluetooth device.
 - The HUD window follows the theme, and opens even when its file is damaged.
 - Dolby Digital 5.1 can be installed again: it follows WirePlumber 0.5.21, the version now in Debian.
