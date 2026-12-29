@@ -1,21 +1,15 @@
+# Everything here ends up on a Linux machine, also when it is copied from a Windows
+# checkout: Unix line endings everywhere. A script with Windows ones dies at its first
+# line (#!/bin/bash followed by CR). It had been said folder by folder, and the
+# maintainer scripts of the governor, the kernel installer and the publishing scripts
+# were left out.
+* text=auto eol=lf
+
 *.mypatch text eol=lf
 *.sh text eol=lf
 customization.cfg text eol=lf
 *.hook.chroot text eol=lf
-apps/iso-mount/** text eol=lf
-# extension-less Linux executables under apps/ (skillfish-*, *-helper) must stay LF
-apps/**/skillfish-* text eol=lf
 
-system/** text=auto eol=lf
-
-# L'albero live-build finisce su una macchina Linux anche per copia diretta,
-# non solo con git clone. Con i fine riga di Windows auto/config muore alla
-# prima riga (#!/bin/bash seguito da CR) e gli script della ISO escono con lo
-# shebang rotto.
-iso/** text=auto eol=lf
 proton/patches/*.patch text eol=lf
 *.tar.xz binary
 
-# The website is published as is to a Linux host: .htaccess, PHP and SVG must
-# go out with LF even when the build runs on Windows.
-website/** text=auto eol=lf
