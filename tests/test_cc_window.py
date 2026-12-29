@@ -509,6 +509,7 @@ def test_a_failed_fsr4_switch_is_not_covered_by_a_success(window, monkeypatch):
 # ------------------------------------------------------------- kernel, emulators --
 def test_flathub_is_added_for_the_user_before_installing(window, monkeypatch, tmp_path):
     emulatori = module("emulatori")
+    monkeypatch.setattr(emulatori, "EMU_SH", str(ROOT / "system/usr/local/share/skillfish/install-emulators.sh"))
     monkeypatch.setattr(emulatori, "sh", lambda *a, **k: (0, "", ""))
     calls = tmp_path / "calls"
     (tmp_path / "bin").mkdir()
