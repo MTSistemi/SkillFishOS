@@ -296,8 +296,8 @@ def blocca(writing=False):
             return f
         except OSError:
             time.sleep(0.1)
-    sys.exit(L("skillfish-memcfg: un'altra istanza sta gia' lavorando",
-                   "skillfish-memcfg: another one is already at work"))
+    raise SystemExit(L("skillfish-memcfg: un'altra istanza sta gia' lavorando",
+                       "skillfish-memcfg: another one is already at work"))
 
 
 def cmd_get(args):
