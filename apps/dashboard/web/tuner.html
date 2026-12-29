@@ -291,7 +291,7 @@ async function caricaGov(){
   const r=await api("/api/tuner/gov"); if(!r||!r.ok) return; GOV=r;
   if(trascina<0&&!toccata&&!$("#ktab").contains(document.activeElement)&&document.activeElement!==$("#tetto")){ const c=r.conf||{}; PUNTI=(c.curva||[[350,700],[2100,1050]]).map(q=>[q[0],q[1]]); TETTO=c.freq_max||PUNTI[PUNTI.length-1][0]; $("#tetto").value=TETTO; tabellaVF(); }
   const vivo=r.battito && (Date.now()/1000-r.battito.quando<5);
-  const b=$("#govstato"); b.className="badge "+(r.prova?"b-q":(vivo?"b-ok":"b-no")); b.textContent=r.prova?C("trial running"):(vivo?C("governor running"):C("governor stopped"));
+  const b=$("#govstato"); b.className="badge "+(r.prova||(!vivo&&!r.abilitato)?"b-q":(vivo?"b-ok":"b-no")); b.textContent=r.prova?C("trial running"):(vivo?C("governor running"):r.abilitato?C("governor stopped"):C("governor off"));
   $("#govcb").checked=!!r.abilitato; if(!$("#gpunota").textContent) $("#gpunota").textContent=C("curve in use"); disegnaVF();
 }
 $("#govcb").onchange=async e=>{ const x=await api("/api/tuner/gov",{azione:"attiva",on:e.target.checked}); if(!x.ok) toast(x.error); setTimeout(caricaGov,1500); };

@@ -11,6 +11,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - **GE-Proton 11-20**: *Fix Direct3D 12* makes a corrected copy of this release too.
 - The colours of every window, of the Remote Manager pages and of the Hub follow the theme of the desktop.
 - The Hub shows what else a removal takes along, and the reviews of Flatpak applications.
+- The first-start window and the Status page say that the GPU governor is off on a new BC-250, and open the Tuner.
 
 ### Changed
 - The memory of the conversation of AI models is kept at 8 bits: half the space, and long texts read up to 3.5 times faster.

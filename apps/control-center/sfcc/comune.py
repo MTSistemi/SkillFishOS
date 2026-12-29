@@ -6,6 +6,7 @@ first argument of L(), English is the second and is also the key of the shared
 dictionary in /usr/share/skillfish/i18n/<lang>.json. Anything not translated
 falls back to English, never to Italian.
 """
+import glob
 import io
 import json
 import os
@@ -78,6 +79,7 @@ ICONA = ICONE + "/skillfish-control-center.png"
 HELPER = "/usr/local/bin/skillfish-cc-helper"
 GOV_CONF = "/etc/skillfish-vf-governor.json"
 GOV_BATTITO = "/run/skillfish-vf-governor.battito"
+GOV_UNIT_FILE = "skillfish-vf-governor.service"
 VENTOLA_STATO = "/run/skillfish/ventola.json"
 VENTOLA_VECCHIA = 10        # seconds without a new reading: the service is not running
 VENTOLA_CONF = "/etc/skillfish/ventola.json"
@@ -138,6 +140,27 @@ def leggi_testo(percorso):
             return f.read().strip()
     except (IOError, OSError):
         return ""
+
+
+def governor_state():
+    """"" when our governor is not installed, "off" when nobody turned it on (that is
+    how a new installation starts), "on" when it is meant to run. Read from the files
+    systemd keeps, because the Status page asks every second and a half."""
+    if not any(os.path.exists(d + "/systemd/system/" + GOV_UNIT_FILE) for d in ("/usr/lib", "/lib", "/etc")):
+        return ""
+    return "on" if glob.glob("/etc/systemd/system/*.wants/" + GOV_UNIT_FILE) else "off"
+
+
+def governor_badge(alive):
+    """(text, tone) of the governor badge, the same on every page."""
+    if alive:
+        return L("governor attivo", "governor running"), "bene"
+    state = governor_state()
+    if state == "off":
+        return L("governor spento", "governor off"), "quieto"
+    if not state:
+        return L("governor assente", "no governor"), "quieto"
+    return L("governor fermo", "governor stopped"), "male"
 
 
 def battito():

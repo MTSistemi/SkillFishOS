@@ -770,3 +770,38 @@ def test_cards_that_do_not_fit_go_to_the_next_row():
         if columns == 2:                      # the third card has the whole row
             assert cards[2].width() > cards[0].width() + cards[1].width()
     area.deleteLater()
+
+
+def test_a_new_board_is_told_that_the_governor_waits(window, monkeypatch, tmp_path):
+    from sfcc.pagine import stato
+    settings = tmp_path / "control-center.json"
+    state = ["off"]
+    monkeypatch.setattr(stato, "IMPOSTAZIONI", str(settings))
+    monkeypatch.setattr(stato, "governor_state", lambda: state[0])
+    monkeypatch.setattr(comune, "governor_state", lambda: state[0])
+    monkeypatch.setattr(stato, "battito", lambda: None)
+    page = window().pagine["stato"]
+    page.aggiorna()
+    assert not page.c_consiglio.isHidden()
+    assert page.r_tetto.text() == page.r_gpu_carico.text() == "—"
+    assert page.b_gov.text() == comune.L("governor spento", "governor off")
+    # turned on: nothing left to say
+    state[0] = "on"
+    page.aggiorna()
+    assert page.c_consiglio.isHidden()
+    assert page.b_gov.text() == comune.L("governor fermo", "governor stopped")
+    # "leave it off" is remembered, and the other settings stay
+    state[0] = "off"
+    settings.write_text(json.dumps({"other": 1}))
+    page._niente_consiglio()
+    page.aggiorna()
+    assert page.c_consiglio.isHidden()
+    assert json.loads(settings.read_text()) == {"other": 1, "governor_hint_off": True}
+
+
+def test_a_pc_is_not_told_about_the_governor(window, monkeypatch):
+    from sfcc.pagine import stato
+    monkeypatch.setattr(stato, "governor_state", lambda: "off")
+    page = window(bc250=False).pagine["stato"]
+    page.aggiorna()
+    assert page.c_consiglio.isHidden()
