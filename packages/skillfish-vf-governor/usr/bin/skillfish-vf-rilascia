@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hand the GPU back to the firmware, so something else can drive it.
 
-    skillfish-vf-rilascia [--stato]
+    skillfish-vf-rilascia [--status]
     skillfish-vf-rilascia --per-serie    (used by stock-governor)
 
 --per-serie: the stock governor is about to start. Does not mind a heartbeat left
@@ -29,6 +29,13 @@ import os
 import sys
 import time
 
+try:
+    sys.path.insert(0, "/usr/share/skillfish")
+    from i18n import L
+except ImportError:          # without skillfish-base: English
+    def L(it, en):
+        return en
+
 NODO = "/sys/kernel/debug/dri/0000:01:00.0/amdgpu_smu_send_raw"
 MSG_UNFORCE_FREQ = 0x3A
 MSG_UNFORCE_VID = 0x3C
@@ -41,16 +48,16 @@ def smu(msg, param=0):
     try:
         fd = os.open(NODO, os.O_RDWR)
     except OSError as e:
-        return "il canale SMU non c'e' (%s)" % e
+        return L("il canale SMU non c'è (%s)", "the SMU channel is not there (%s)") % e
     try:
         os.write(fd, ("%#x %#x 0x0\n" % (msg, param)).encode())
         os.lseek(fd, 0, os.SEEK_SET)
         r = os.read(fd, 64).decode("ascii", "replace")
     except OSError as e:          # EIO, ETIME: the driver gave up on the message
-        return "nessuna risposta (%s)" % e
+        return L("nessuna risposta (%s)", "no answer (%s)") % e
     finally:
         os.close(fd)
-    return None if "resp=0x00000001" in r else "risposta inattesa: %s" % r.strip()
+    return None if "resp=0x00000001" in r else L("risposta inattesa: %s", "unexpected answer: %s") % r.strip()
 
 
 def prendi_lucchetto(attesa=2.0):
@@ -76,14 +83,15 @@ def prendi_lucchetto(attesa=2.0):
 def rilascia(per_serie):
     """Hand the voltage and the clock back to the firmware."""
     # ⚠️ voltage first, frequency after: the mirror of the order for going up
-    for nome, msg in (("tensione", MSG_UNFORCE_VID), ("frequenza", MSG_UNFORCE_FREQ)):
+    for nome, msg in ((L("tensione", "voltage"), MSG_UNFORCE_VID),
+                      (L("frequenza", "clock"), MSG_UNFORCE_FREQ)):
         errore = smu(msg)
         for _ in range(2 if per_serie else 0):
             if errore is None:
                 break
             time.sleep(0.05)
             errore = smu(msg)
-        print("  %s: %s" % (nome, "rilasciata" if errore is None else errore))
+        print("  %s: %s" % (nome, L("rilasciata", "released") if errore is None else errore))
         if errore is not None:
             sys.exit(1)
     if per_serie:
@@ -91,33 +99,38 @@ def rilascia(per_serie):
     try:
         with open(LIVELLO, "w") as f:
             f.write("auto\n")
-        print("  livello di prestazione: auto")
+        print("  " + L("livello di prestazione: auto", "performance level: auto"))
     except OSError as e:
-        print("  livello di prestazione: non impostato (%s)" % e)
-    print("GPU rilasciata: ora pp_od_clk_voltage accetta il commit")
+        print("  " + L("livello di prestazione: non impostato (%s)",
+                       "performance level: not set (%s)") % e)
+    print(L("GPU rilasciata: ora pp_od_clk_voltage accetta il commit",
+            "GPU released: pp_od_clk_voltage accepts the commit now"))
 
 
 def main():
     per_serie = "--per-serie" in sys.argv
-    if "--stato" in sys.argv:
+    if "--status" in sys.argv or "--stato" in sys.argv:
         try:
             with open(LIVELLO) as f:
-                print("livello:", f.read().strip())
+                print(L("livello:", "level:"), f.read().strip())
         except OSError as e:
-            print("livello: non leggibile (%s)" % e)
-        print("canale SMU:", "c'e'" if os.path.exists(NODO) else "assente")
+            print(L("livello: non leggibile (%s)", "level: not readable (%s)") % e)
+        print(L("canale SMU:", "SMU channel:"),
+              L("presente", "present") if os.path.exists(NODO) else L("assente", "missing"))
         return
 
     if os.geteuid() != 0:
-        print("serve root"); sys.exit(1)
+        print(L("serve root", "root is needed"))
+        sys.exit(1)
     if not per_serie and os.path.exists("/run/skillfish-vf-governor.battito"):
-        print("⚠️ il governor sembra ancora acceso: fermalo prima "
-              "(systemctl stop skillfish-vf-governor)")
+        print(L("⚠️ il governor sembra ancora acceso: fermalo prima (systemctl stop skillfish-vf-governor)",
+                "⚠️ the governor still seems to be on: stop it first (systemctl stop skillfish-vf-governor)"))
         sys.exit(1)
 
     lucchetto = prendi_lucchetto()
     if lucchetto is None:
-        print("lucchetto SMU occupato: si va avanti lo stesso", file=sys.stderr)
+        print(L("lucchetto SMU occupato: si va avanti lo stesso", "SMU lock busy: going on anyway"),
+              file=sys.stderr)
     try:
         rilascia(per_serie)
     finally:

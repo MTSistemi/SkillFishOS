@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read back the trails the governor and its watchdog leave on disk.
 
-    skillfish-vf-traccia [-n RIGHE] [--prima] [--tutto]
+    skillfish-vf-traccia [-n N] [--previous] [--all]
 
 WHY THIS EXISTS. On 04/09/2026 bc250-dev stopped at the end of a bench run with
 the GPU clock sitting at the parking point, and we could not say who had put it
@@ -13,32 +13,42 @@ flushes what is still in the page cache.
 So both processes now write a line a second to /var/lib, fsynced, and keep the
 previous run as .1. This program puts the two files back on one timeline.
 
-WHAT TO LOOK FOR after a freeze, with --prima:
+WHAT TO LOOK FOR after a freeze, with --previous:
   - the last line of each file. The governor's says how long the governor lived,
     the watchdog's how long the MACHINE lived. If the governor's stops well
     before the watchdog's, the governor died first and the watchdog will have
     said so on the next line.
-  - a PARCHEGGIO line names who parked the clock and when.
-  - a "segnale N ricevuto" line means somebody asked the governor to stop, which
+  - a PARK line names who parked the clock and when.
+  - a "signal N received" line means somebody asked the governor to stop, which
     is a very different story from the governor dying on its own.
-  - the last CAMBIO line. It is written BEFORE the SMU is touched, so if it is
+  - the last CHANGE line. It is written BEFORE the SMU is touched, so if it is
     the last thing in the file the board died in the middle of that transition,
     and the line names the pair, the direction and where it came from. If a line
-    follows it carrying "[prec: V+attesa+F in N ms]" the transition finished;
-    "[prec. INTERROTTO dopo ...]" means an SMU write failed half way.
+    follows it carrying "[prev: V+wait+F in N ms]" the transition finished;
+    "[prev. BROKEN OFF after ...]" means an SMU write failed half way.
 """
 import argparse
 import sys
 
+try:
+    sys.path.insert(0, "/usr/share/skillfish")
+    from i18n import L
+except ImportError:          # without skillfish-base: English
+    def L(it, en):
+        return en
+
 CARTELLA = "/var/lib/skillfish-vf-governor"
 FONTI = (("governor", f"{CARTELLA}/traccia"),
-         ("guardiano", f"{CARTELLA}/traccia-guardiano"))
+         ("watchdog", f"{CARTELLA}/traccia-guardiano"))
 
 # Lines worth colouring even on a dumb terminal: they are the ones that answer
 # the question. Matched as plain substrings, deliberately.
-# ⚠️ CAMBIO is deliberately NOT in here. There are up to five a second while the
+# The second row is for the trails written until 26.12.7, in Italian.
+# ⚠️ CHANGE is deliberately NOT in here. There are up to five a second while the
 # clock is moving, and marking all of them marks nothing.
-NOTEVOLI = ("PARCHEGGIO", "ECCEZIONE", "INTERVENGO", "segnale ", "avvio:",
+NOTEVOLI = ("PARK ", "EXCEPTION", "STEPPING IN", "signal ", "start:", "exit:",
+            "ceiling ->", "parked at", "handed back", "BROKEN OFF",
+            "PARCHEGGIO", "ECCEZIONE", "INTERVENGO", "segnale ", "avvio:",
             "uscita:", "tetto ->", "parcheggiato", "rilasciato", "INTERROTTO")
 
 
@@ -65,12 +75,16 @@ def spezza(riga):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="rilegge la traccia su disco del governor V/F")
-    ap.add_argument("-n", "--righe", type=int, default=40,
-                    help="quante righe in coda mostrare (predefinito 40)")
-    ap.add_argument("--prima", action="store_true",
-                    help="il giro PRECEDENTE (i file .1): quello finito male")
-    ap.add_argument("--tutto", action="store_true", help="tutte le righe")
+        description=L("rilegge la traccia su disco del governor V/F",
+                      "reads back the trail the V/F governor leaves on disk"))
+    ap.add_argument("-n", "--lines", "--righe", dest="righe", type=int, default=40, metavar="N",
+                    help=L("quante righe in coda mostrare (predefinito 40)",
+                           "how many of the last lines to show (default 40)"))
+    ap.add_argument("--previous", "--prima", dest="prima", action="store_true",
+                    help=L("il giro PRECEDENTE (i file .1): quello finito male",
+                           "the PREVIOUS run (the .1 files): the one that ended badly"))
+    ap.add_argument("--all", "--tutto", dest="tutto", action="store_true",
+                    help=L("tutte le righe", "all the lines"))
     a = ap.parse_args()
 
     suffisso = ".1" if a.prima else ""
@@ -85,9 +99,11 @@ def main():
             unite.append((quando, nome, testo))
 
     if not unite:
-        quali = "precedente" if a.prima else "corrente"
-        print(f"nessuna traccia {quali} in {CARTELLA}", file=sys.stderr)
-        print("(il governor la scrive solo quando gira davvero, non in prova)",
+        print((L("nessuna traccia precedente in %s", "no previous trail in %s") if a.prima
+               else L("nessuna traccia corrente in %s", "no current trail in %s")) % CARTELLA,
+              file=sys.stderr)
+        print(L("(il governor la scrive solo quando gira davvero, non in prova)",
+                "(the governor writes it only when it really runs, not in a dry run)"),
               file=sys.stderr)
         return 1
 
@@ -100,10 +116,8 @@ def main():
 
     print()
     for nome, _ in FONTI:
-        if nome in ultime:
-            print(f"   ultima riga {nome:9}: {ultime[nome]}")
-        else:
-            print(f"   ultima riga {nome:9}: (niente)")
+        print("   %s %-9s: %s" % (L("ultima riga", "last line"), nome,
+                                  ultime.get(nome) or L("(niente)", "(nothing)")))
 
     # The gap between the two is the diagnosis. Say it out loud instead of
     # leaving it to be eyeballed off two timestamps.
@@ -121,18 +135,18 @@ def main():
         # third of a second apart and that reads as "they stopped together".
         eta = (datetime.datetime.now() - max(t)).total_seconds() if scarto is not None else 0
         if scarto is not None and eta < 10:
-            print(f"\n   traccia viva: l'ultima riga e' di {eta:.0f}s fa, "
-                  f"girano entrambi")
+            print("\n   " + L("traccia viva: l'ultima riga è di %.0fs fa, girano entrambi",
+                              "live trail: the last line is %.0fs old, both are running") % eta)
         elif scarto is not None:
             if scarto > 3:
-                print(f"\n   il guardiano e' vissuto {scarto:.1f}s piu' del governor: "
-                      f"il governor si e' fermato per primo")
+                print("\n   " + L("il guardiano è vissuto %.1fs più del governor: il governor si è fermato per primo",
+                                  "the watchdog outlived the governor by %.1fs: the governor stopped first") % scarto)
             elif scarto < -3:
-                print(f"\n   il governor e' vissuto {-scarto:.1f}s piu' del guardiano: "
-                      f"si e' fermato prima il guardiano")
+                print("\n   " + L("il governor è vissuto %.1fs più del guardiano: si è fermato prima il guardiano",
+                                  "the governor outlived the watchdog by %.1fs: the watchdog stopped first") % -scarto)
             else:
-                print(f"\n   si sono fermati insieme ({abs(scarto):.1f}s di scarto): "
-                      f"si e' fermata la macchina, non uno dei due")
+                print("\n   " + L("si sono fermati insieme (%.1fs di scarto): si è fermata la macchina, non uno dei due",
+                                  "they stopped together (%.1fs apart): the machine stopped, not one of the two") % abs(scarto))
     return 0
 
 
