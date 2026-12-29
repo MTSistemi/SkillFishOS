@@ -9,7 +9,9 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import subprocess
+import time
 
 import pytest
 
@@ -92,11 +94,41 @@ def test_a_calibration_after_one_cut_short_starts_from_the_good_curve(calibrate,
     good = calibrate.leggi_curva()
     calibrate.segna(good)
     calibrate.scrivi_curva([(350, 700), (2000, 940)])      # the trial, and then a hang
-    monkeypatch.setattr(calibrate, "VERIFICA", str(calibrate.gov))
+    monkeypatch.setattr(calibrate, "why_no_check", lambda: "")
     monkeypatch.setattr(calibrate, "altro_governor", lambda: "")
     monkeypatch.setattr(calibrate, "prova_a_ondate", lambda *a: (1, False, 0))   # nothing passes
     assert calibrate.taratura() == 1
     assert calibrate.leggi_curva() == good
+
+
+def checker(calibrate, monkeypatch, tmp_path, script):
+    p = tmp_path / "checker"
+    p.write_text("#!/bin/sh\n" + script)
+    p.chmod(0o755)
+    monkeypatch.setattr(calibrate, "VERIFICA", str(p))
+
+
+def test_a_checker_that_cannot_start_is_not_a_hung_gpu(calibrate, monkeypatch, tmp_path, capsys):
+    checker(calibrate, monkeypatch, tmp_path, "echo no OpenCL GPU; exit 2\n")
+    monkeypatch.setattr(calibrate, "altro_governor", lambda: "")
+    before = calibrate.gov.read_text()
+    assert calibrate.taratura() == 2 and calibrate.verifica() == 2
+    assert "no OpenCL GPU" in capsys.readouterr().err
+    assert calibrate.gov.read_text() == before, "no voltage is tried without a way to check it"
+    monkeypatch.setattr(calibrate, "VERIFICA", str(tmp_path / "missing"))
+    assert calibrate.verifica() == 2
+
+
+def test_the_calibration_reads_what_the_checker_prints(calibrate, monkeypatch, tmp_path):
+    source = (ROOT / "vendor/gpu-verify/skillfish-gpu-verify.c").read_text(encoding="utf-8")
+    lines = [l for l in re.findall(r'printf\("([^"]*)\\n"', source) if l.startswith("  wrong ")]
+    assert len(lines) == 2
+    said = "round 9  integer errors 1  float errors 1\n" + "\n".join(l % n for l, n in zip(lines, (3, 4)))
+    checker(calibrate, monkeypatch, tmp_path, "cat <<'E'\n%s\nE\nexit 1\n" % said.replace("%ld", "%d"))
+    assert calibrate.why_no_check() == ""
+    assert calibrate.una_prova(1) == (7, False)
+    checker(calibrate, monkeypatch, tmp_path, "echo cut short; exit 2\n")
+    assert calibrate.una_prova(1) == (0, True)
 
 
 @pytest.mark.parametrize("damage", [None, "", "{half"])
@@ -566,7 +598,7 @@ def test_the_unlock_does_not_reboot_for_ever(tmp_path):
 
 
 # ---------------------------------------------------------- the first boot --
-def first_boot(box, free_mb):
+def first_boot(box, free_mb, network="exit 0"):
     state = box.tmp / "lib"
     state.mkdir()
     (state / "primo-avvio-scelte.txt").write_text("org.example.App\n")
@@ -574,6 +606,7 @@ def first_boot(box, free_mb):
     box.fake("flatpak", '[ "$1" = install ] && exit 1; [ "$1" = info ] && exit 1; exit 0')
     for c in ("runuser", "pgrep", "sleep", "du"):
         box.fake(c, "exit 1")
+    box.fake("getent", network)
     s = box.script(BIN / "skillfish-install-flatpaks", **{
         "/var/lib/skillfish": state, "/var/log/skillfish-flatpaks.log": box.tmp / "log",
         "/usr/local/bin/skillfish-giochi-cartella": box.tmp / "none"})
@@ -589,6 +622,15 @@ def test_no_space_is_said_to_the_window(box):
 
 def test_with_space_it_does_try(box):
     d = first_boot(box, 90000)
+    assert d["fase"] == "incompleto" and len(box.called("flatpak install")) == 3
+
+
+def test_it_waits_for_the_wifi_to_be_connected(box):
+    # two looks without a network, then it is there: the download starts by itself
+    count = box.tmp / "looks"
+    d = first_boot(box, 90000, 'echo x >> %s; [ "$(wc -l < %s)" -gt 2 ]' % (count, count))
+    assert len(count.read_text().split()) >= 3
+    assert "waiting for it" in (box.tmp / "log").read_text()
     assert d["fase"] == "incompleto" and box.called("flatpak install")
 
 
@@ -642,3 +684,60 @@ def test_every_script_still_parses():
     for name in ("skillfish-core-unlock", "skillfish-gpu-calibrate", "skillfish-menu-icon-fix",
                  "skillfish-aggiorna-mirror", "skillfish-hub"):
         compile((BIN / name).read_text(encoding="utf-8"), name, "exec")
+
+
+# ------------------------------------------------------ the Console session --
+@pytest.mark.parametrize("settings, variables, expected", [
+    (None, [], "-W 1920 -H 1080 -r 60"),
+    ({"console": {"w": 3840, "h": 2160, "r": 120}}, [], "-W 3840 -H 2160 -r 120"),
+    ({"console": {"w": 3840, "h": 2160, "r": 120}}, ["GAMESCOPE_W=1280", "GAMESCOPE_H=720"], "-W 1280 -H 720 -r 120"),
+    ({"console": {"w": "3840; reboot", "h": 2160, "r": 120}}, [], "-W 1920 -H 1080 -r 60"),
+    ({"console": {"w": 3840}}, [], "-W 1920 -H 1080 -r 60"),
+])
+def test_the_console_uses_the_size_chosen_in_the_control_center(box, settings, variables, expected):
+    home = box.tmp / "home"
+    (home / ".config" / "skillfish").mkdir(parents=True)
+    if settings is not None:
+        (home / ".config" / "skillfish" / "control-center.json").write_text(json.dumps(settings))
+    box.fake("gamescope")
+    s = box.script(BIN / "skillfish-gaming-mode", **{
+        "GS=/usr/games/gamescope": "GS=%s" % (box.bin / "gamescope"),
+        "/sys/class/drm": box.tmp / "none", "/usr/local/bin/skillfish-console-native": "true"})
+    box.run("env", "-u", "GAMESCOPE_W", "-u", "GAMESCOPE_H", "-u", "GAMESCOPE_R",
+            "HOME=%s" % home, *variables, "bash", s)
+    assert expected in box.called("gamescope")[0]
+
+
+# ----------------------------------------------------------- the ISO images --
+@pytest.mark.parametrize("still_open", [True, False])
+def test_an_image_in_use_is_not_called_unmounted(box, still_open):
+    box.fake("losetup", "echo /dev/loop7")
+    box.fake("udisksctl", '[ "$1" = unmount ] && exit 1; exit 0' if still_open
+             else '[ "$1" = unmount ] && touch %s; exit 0' % (box.tmp / "out"))
+    box.fake("findmnt", '[ -e %s ] || { [ "${@: -1}" = /dev/loop7 ] && echo /run/media/x; }' % (box.tmp / "out"))
+    box.fake("kdialog")
+    s = box.script(BIN / "skillfish-iso-mount", **{"/usr/local/lib/skillfish/lang.sh": box.tmp / "none"})
+    r = box.run("sh", s, "-u", "/tmp/some.iso")
+    assert r.returncode == (1 if still_open else 0)
+    for _ in range(50):                 # the notice is sent aside
+        if box.called("kdialog"):
+            break
+        time.sleep(0.05)
+    said = " ".join(box.called("kdialog"))
+    assert ("still in use" in said) is still_open
+    assert bool(box.called("udisksctl loop-delete")) is not still_open
+
+
+@pytest.mark.parametrize("on", [0, 1])
+def test_every_repository_of_a_file_is_switched(box, on):
+    src = box.tmp / "src"
+    src.mkdir()
+    f = src / "debian.sources"
+    f.write_text("# Debian\nTypes: deb\nURIs: http://a\nenabled: %s\n\nTypes: deb\nURIs: http://security\n"
+                 % ("no" if on else "yes"))
+    r, *_ = engine(box, "repo_accendi debian %d" % on)
+    assert r.returncode == 0, r.stderr
+    word = "yes" if on else "no"
+    assert f.read_text() == ("# Debian\nTypes: deb\nURIs: http://a\nEnabled: %s\n\n"
+                             "Types: deb\nURIs: http://security\nEnabled: %s\n" % (word, word))
+    assert [x.name for x in src.iterdir()] == ["debian.sources"]

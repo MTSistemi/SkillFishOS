@@ -93,9 +93,11 @@ grep -q 'skillfishos-kernel/kernel.conf' config/hooks/normal/0005-install-tkg-ke
     && grep -qx 'skillfishos-kernel' config/package-lists/70-skillfish.list.chroot \
     && echo "   kernel: the one skillfishos-kernel names" \
     || { echo "   ERROR: hook 0005 or the package list does not take the kernel from skillfishos-kernel"; exit 1; }
-[ -x config/includes.chroot/usr/local/bin/skillfish-fix-boot-extents ] \
-    && echo "   script di correzione: eseguibili" \
-    || { echo "   ERRORE: skillfish-fix-boot-extents non e' eseguibile"; exit 1; }
+# skillfish-base brings the scripts of ours: a copy in includes.chroot is laid over the
+# packaged one, and it had stayed behind.
+if ls config/includes.chroot/usr/local/bin/skillfish-* >/dev/null 2>&1; then
+    echo "   ERROR: config/includes.chroot/usr/local/bin holds copies of our scripts"; exit 1
+fi
 
 echo
 echo "=== le correzioni ci sono tutte? ==="
@@ -113,7 +115,7 @@ controlla() {   # $1 = description, $2 = file, $3 = text that must be there
 controlla "Flatpak non si scarica dentro la RAM della live" \
     config/hooks/normal/0070-flatpak-setup.hook.chroot 'ConditionKernelCommandLine=!boot=live'
 controlla "vmlinuz riscritto senza buchi (issue #12)" \
-    config/includes.chroot/usr/local/bin/skillfish-fix-boot-extents 'sparse=never'
+    'config/includes.chroot/etc/calamares/modules/shellprocess@boot_reconfigure.conf' 'skillfish-fix-boot-extents'
 controlla "Kbuild per il modulo nct6687 (issue #30)" \
     config/hooks/normal/0050-nct6687.hook.chroot 'Kbuild'
 controlla "un modulo rotto non ferma l'installazione" \

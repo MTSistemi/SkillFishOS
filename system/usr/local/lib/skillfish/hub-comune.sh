@@ -310,11 +310,17 @@ repo_accendi() {   # repo_accendi <name> <0|1>
   safe_name "$NAME"
   F="${SRCDIR}/${NAME}.sources"
   [ -f "$F" ] || { echo "no such repository: ${NAME}"; exit 2; }
-  if grep -qi '^Enabled:' "$F"; then
-    sed -i "s/^[Ee]nabled:.*/Enabled: $([ "$EN" = 1 ] && echo yes || echo no)/" "$F"
-  else
-    printf 'Enabled: %s\n' "$([ "$EN" = 1 ] && echo yes || echo no)" >> "$F"
-  fi
+  # every source in the file: Debian keeps the security updates in the same one, and
+  # with only the last switched off those were the ones that stopped
+  awk -v v="$([ "$EN" = 1 ] && echo yes || echo no)" '
+    function close_source() { if (source) print "Enabled: " v; source = 0 }
+    /^[ \t]*$/ { close_source() }
+    tolower($0) ~ /^enabled[ \t]*:/ { next }
+    tolower($0) ~ /^types[ \t]*:/ { source = 1 }
+    { print }
+    END { close_source() }' "$F" > "$F.nuovo" && [ -s "$F.nuovo" ] \
+    || { rm -f "$F.nuovo"; echo "repo-enable ${NAME}: the file could not be written" >&2; exit 1; }
+  chmod --reference="$F" "$F.nuovo"; mv -f "$F.nuovo" "$F"
   apt-get "${ATTESA[@]}" update || true
   echo "OK repo-enable ${NAME}=${EN}"
 }

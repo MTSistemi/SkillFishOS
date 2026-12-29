@@ -21,6 +21,13 @@ if [ "$1" = "-u" ]; then
   for d in "$DEV" "${DEV}p1" "${DEV}p2"; do
     [ -n "$(mp_of "$d")" ] && udisksctl unmount -b "$d" >/dev/null 2>&1
   done
+  # a file or a folder still open keeps it mounted: do not say the opposite
+  for d in "$DEV" "${DEV}p1" "${DEV}p2"; do
+    if [ -n "$(mp_of "$d")" ]; then
+      notify "$(L "L'immagine è ancora in uso: chiudi i file e le cartelle aperti e riprova." "The image is still in use: close its files and folders and try again.")"
+      exit 1
+    fi
+  done
   udisksctl loop-delete -b "$DEV" >/dev/null 2>&1
   notify "$(L "Immagine smontata." "Image unmounted.")"
   exit 0
@@ -48,5 +55,6 @@ if [ -n "$MNT" ]; then
   if command -v dolphin >/dev/null 2>&1; then setsid dolphin "$MNT" >/dev/null 2>&1 &
   else xdg-open "$MNT" >/dev/null 2>&1 & fi
 else
+  udisksctl loop-delete -b "$DEV" >/dev/null 2>&1   # nothing left behind
   notify "$(L "Mount non riuscito." "Could not mount the image.")"
 fi

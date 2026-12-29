@@ -190,17 +190,43 @@ def una_prova(secondi):
     u"""One verified pass. Returns (errors, dead)."""
     amb = dict(os.environ, RUSTICL_ENABLE="radeonsi")
     try:
-        p = subprocess.run([VERIFICA, "calcolo", str(secondi), "1048576", "5000"],
+        p = subprocess.run([VERIFICA, "compute", str(secondi), "1048576", "5000"],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            env=amb, timeout=secondi + 180)
     except subprocess.TimeoutExpired:
         return (0, True)
     testo = p.stdout.decode("utf-8", "replace")
-    m = re.search(r'errori a numeri interi (\d+)', testo)
-    n = re.search(r'errori in virgola +(\d+)', testo)
+    m = re.search(r'wrong integer results +(\d+)', testo)
+    n = re.search(r'wrong float results +(\d+)', testo)
     if not m:
         return (0, True)          # it did not get to the end: hung
     return (int(m.group(1)) + int(n.group(1) if n else 0), False)
+
+
+def why_no_check():
+    u"""What stops the checking program from working at all, or "" if it works.
+
+    ⚠️ Without OpenCL every trial ended with no result, which is also what a hung
+    GPU looks like: the calibration went up to the highest voltage step by step
+    and then said that no voltage makes this GPU reliable.
+    """
+    if not os.path.exists(VERIFICA):
+        return msg("manca %s: senza il programma di verifica non si tara niente",
+                   "%s is missing: nothing can be calibrated without the checking program") % VERIFICA
+    try:
+        p = subprocess.run([VERIFICA, "compute", "1", "4096", "100"],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           env=dict(os.environ, RUSTICL_ENABLE="radeonsi"), timeout=120)
+        testo, rc = p.stdout.decode("utf-8", "replace").strip(), p.returncode
+    except subprocess.TimeoutExpired:
+        testo, rc = msg("nessuna risposta in due minuti", "no answer in two minutes"), 2
+    except OSError as e:
+        testo, rc = str(e), 2
+    if rc in (0, 1):
+        return ""
+    return msg("Il programma di verifica non parte, quindi non si puo' dire niente della GPU:\n%s",
+               "The checking program does not start, so nothing can be said about the GPU:\n%s") % (
+                   testo or rc)
 
 
 def prova_a_ondate(ondate, carico, pausa=15):
@@ -235,12 +261,7 @@ def togli_segno():
 
 
 def taratura(rapida=False):
-    if not os.path.exists(VERIFICA):
-        print(msg("manca %s: senza il programma di verifica non si tara niente", "%s is missing: nothing can be calibrated without the checking program") % VERIFICA,
-              file=sys.stderr)
-        return 2
-
-    perche = altro_governor()
+    perche = altro_governor() or why_no_check()
     if perche:
         print(perche, file=sys.stderr)
         return 2
@@ -323,6 +344,10 @@ def taratura(rapida=False):
 
 
 def verifica(secondi=180):
+    perche = why_no_check()
+    if perche:
+        print(perche, file=sys.stderr)
+        return 2
     print(msg("verifica della curva in uso (%d secondi, a ondate)", "checking the curve in use (%d seconds, in waves)") % secondi)
     err, morto, reset = prova_a_ondate(3, secondi // 3)
     print()
@@ -402,6 +427,7 @@ def main():
     try:
         sys.stdout.reconfigure(line_buffering=True)
     except AttributeError:
+        # not a real terminal or file (the tests): nothing to set
         pass
 
     if os.geteuid() != 0:

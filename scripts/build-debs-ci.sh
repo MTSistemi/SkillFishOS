@@ -586,11 +586,12 @@ chmod 0755 "$OUT/$P/DEBIAN/postinst"
 P=skillfish-audio-dolby
 # Real-time Dolby Digital 5.1 over HDMI/DisplayPort (MastaG/bc250-dual-audio):
 # a second sink that encodes AC-3 live for receivers that only take Dolby.
-# The ALSA monitor override is rebased on WirePlumber 0.5.18 EXACTLY, hence
+# The ALSA monitor override is rebased on WirePlumber 0.5.21 EXACTLY, hence
 # the pinned dependency: it replaces the stock monitors/alsa.lua, so a WirePlumber
 # that changes that file needs the override rebased first. Moved from 0.5.17 on
 # 2026-10-06, when sid dropped 0.5.17 and the package could no longer be
-# installed anywhere it was not already. License asked to the author (issue #1,
+# installed anywhere it was not already; from 0.5.18 to 0.5.21 on 2026-12-29 for the
+# same reason. License asked to the author (issue #1,
 # 2026-09-11).
 put $P 0644 system/etc/alsa/conf.d/61-bc250-a52.conf                          etc/alsa/conf.d/61-bc250-a52.conf
 put $P 0644 system/etc/pipewire/pipewire.conf.d/60-bc250-ac3-output.conf      etc/pipewire/pipewire.conf.d/60-bc250-ac3-output.conf
@@ -600,7 +601,7 @@ put $P 0644 system/usr/local/share/wireplumber/scripts/monitors/alsa.lua      us
 put $P 0644 system/usr/share/doc/skillfish-audio-dolby/README.upstream.md     usr/share/doc/skillfish-audio-dolby/README.upstream.md
 put $P 0644 system/usr/share/doc/skillfish-audio-dolby/UPSTREAM-COMMIT        usr/share/doc/skillfish-audio-dolby/UPSTREAM-COMMIT
 put $P 0644 system/usr/share/doc/skillfish-audio-dolby/CHANGES.SkillFishOS   usr/share/doc/skillfish-audio-dolby/CHANGES.SkillFishOS
-ctrl $P "wireplumber (>= 0.5.18), wireplumber (<< 0.5.19), pipewire-audio, libasound2-plugins" "SkillFishOS Dolby Digital 5.1 - live AC-3 encoding over HDMI/DisplayPort" \
+ctrl $P "wireplumber (>= 0.5.21), wireplumber (<< 0.5.22), pipewire-audio, libasound2-plugins" "SkillFishOS Dolby Digital 5.1 - live AC-3 encoding over HDMI/DisplayPort" \
   "Adds a second audio output, Dolby Digital 5.1 (AC3), that encodes the six
 channels live at 640 kbps for AV receivers, soundbars and TVs that do not take
 multichannel PCM. The normal HDMI/DisplayPort output stays as it is. Pick the
@@ -953,7 +954,7 @@ echo "    os-release timbrato: $MEDIA"
 # and the like) start in CD-ROM installer mode, and only usb-modeswitch with its
 # data package flips them to the real device. docs/OPTIMIZATIONS.md promised it,
 # but nothing installed it (issue #136).
-ctrl $P "systemd, libnotify-bin, python3, cpio, locales, mokutil, systemd-zram-generator, sshpass, openssh-client, skillfish-boot, skillfish-desktop-guard, fastfetch, alsa-ucm-conf, alsa-topology-conf, sane-airscan, skanlite, print-manager, usb-modeswitch, usb-modeswitch-data" "SkillFishOS base - hardware watchdog + freeze detector + 8-core unlock" \
+ctrl $P "systemd, libnotify-bin, python3, cpio, locales, mokutil, systemd-zram-generator, systemd-timesyncd | time-daemon, sshpass, openssh-client, skillfish-boot, skillfish-desktop-guard, fastfetch, alsa-ucm-conf, alsa-topology-conf, sane-airscan, skanlite, print-manager, usb-modeswitch, usb-modeswitch-data" "SkillFishOS base - hardware watchdog + freeze detector + 8-core unlock" \
   "The watchdog that reboots the board if it stops answering, the freeze detector,
 the 8-core unlock, the shared translation dictionary and the sensor tables the
 applications read. It is also the one place that asks the SMU how much power the
@@ -1529,7 +1530,7 @@ EOF
 # Disabling it is not enough: it has Restart=, and a ttyd update would bring it
 # up again. With `-O login` on top, the terminal asked for user and password
 # again, throwing away the dashboard single sign-on.
-printf '#!/bin/sh\nset -e\nmkdir -p /etc/skillfish\n[ -f /etc/skillfish/dashboard.json ] || cp /usr/share/skillfish/dashboard-default.json /etc/skillfish/dashboard.json\nif [ -d /run/systemd/system ]; then\n  systemctl daemon-reload || true\n  systemctl disable --now ttyd.service 2>/dev/null || true\n  systemctl mask ttyd.service 2>/dev/null || true\n  systemctl try-restart skillfish-dashboard.service 2>/dev/null || true\nfi\nupdate-desktop-database -q 2>/dev/null || true\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
+printf '#!/bin/sh\nset -e\nmkdir -p /etc/skillfish\n[ -f /etc/skillfish/dashboard.json ] || cp /usr/share/skillfish/dashboard-default.json /etc/skillfish/dashboard.json\nsystemctl disable ttyd.service >/dev/null 2>&1 || true\nsystemctl mask ttyd.service >/dev/null 2>&1 || true\nif [ -d /run/systemd/system ]; then\n  systemctl daemon-reload || true\n  systemctl stop ttyd.service 2>/dev/null || true\n  systemctl try-restart skillfish-dashboard.service 2>/dev/null || true\nfi\nupdate-desktop-database -q 2>/dev/null || true\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
 printf '#!/bin/sh\nset -e\nif [ "$1" = remove ] || [ "$1" = purge ]; then systemctl disable --now skillfish-dashboard.service 2>/dev/null || true; fi\nexit 0\n' > "$OUT/$P/DEBIAN/prerm"
 chmod 0755 "$OUT/$P/DEBIAN/postinst" "$OUT/$P/DEBIAN/prerm"
 

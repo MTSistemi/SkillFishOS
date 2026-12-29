@@ -58,6 +58,7 @@ SEGNA = "/var/lib/skillfish/.flatpaks-installed"
 SCELTE = "/var/lib/skillfish/primo-avvio-scelte.txt"
 HELPER = "/usr/local/bin/skillfish-primo-avvio-helper"
 ICONA = "/usr/share/icons/hicolor/256x256/apps/skillfishos.png"
+CONTROL_CENTER = "/usr/local/bin/skillfish-control-center"
 ZITTO = os.path.expanduser("~/.config/skillfish-primo-avvio-zitto")
 
 FONDO = "#15110d"
@@ -265,6 +266,19 @@ class PaginaScelta(QWidget):
         return [s for s in (v.scelta() for v in self.voci) if s]
 
 
+def governor_is_off():
+    """On a BC-250 our GPU governor waits for somebody to turn it on."""
+    try:
+        if subprocess.run(["/usr/local/bin/skillfish-is-bc250"], timeout=5).returncode != 0:
+            return False
+        # is-enabled exits with an error for "disabled" too: the word decides
+        r = subprocess.run(["systemctl", "is-enabled", "skillfish-vf-governor.service"],
+                           capture_output=True, text=True, timeout=10)
+        return r.stdout.strip() == "disabled" and os.path.exists(CONTROL_CENTER)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 # ----------------------------------------------------------- the progress --
 class Riga(QWidget):
     """One application in progress: name, bar, status."""
@@ -361,6 +375,26 @@ class PaginaAvanzamento(QWidget):
         self.nota.setWordWrap(True)
         v.addWidget(self.nota)
 
+        # the one thing a new BC-250 still waits for, said where everybody passes
+        self.consiglio = QFrame()
+        self.consiglio.setObjectName("riga")
+        c = QVBoxLayout(self.consiglio)
+        c.setContentsMargins(12, 9, 12, 9)
+        t = QLabel(L("La GPU può andare più veloce", "The GPU can go faster"))
+        t.setObjectName("nome")
+        c.addWidget(t)
+        e = QLabel(L("Il governor della GPU è spento, quindi la GPU resta alla frequenza del driver. Accendilo nel Tuner con l'interruttore Governor: usa la nostra curva, fino a 2100 MHz, e abbassa la frequenza quando la scheda scalda.",
+            "The GPU governor is off, so the GPU stays at the clock of the driver. Turn it on in the Tuner with the Governor switch: it uses our curve, up to 2100 MHz, and lowers the clock when the board gets hot."))
+        e.setObjectName("stato")
+        e.setWordWrap(True)
+        c.addWidget(e)
+        apri = QPushButton(L("Vai al Tuner", "Open the Tuner"))
+        apri.clicked.connect(lambda: subprocess.Popen([CONTROL_CENTER, "--pagina", "tuner"],
+                                                      start_new_session=True))
+        c.addWidget(apri, 0, Qt.AlignmentFlag.AlignRight)
+        self.consiglio.setVisible(governor_is_off())
+        v.addWidget(self.consiglio)
+
         basso = QHBoxLayout()
         self.zitto = QCheckBox(L("Non mostrare più questa finestra",
                                  "Do not show this window again"))
@@ -415,6 +449,12 @@ class PaginaAvanzamento(QWidget):
                 "There is not enough space: at least 3 GB must be free. Make "
                 "room and restart, the system will try again by itself."))
             self.t.stop()
+        elif fase == "rete":
+            self.nota.setText(L(
+                "Aspetto la rete. Collegati al Wi-Fi dall'icona della rete in basso a destra: "
+                "appena c'è, comincio da solo.",
+                "Waiting for the network. Connect to the Wi-Fi from the network icon at the "
+                "bottom right: as soon as it is there, this starts by itself."))
         elif fase == "incompleto":
             self.nota.setText(L(
                 "Qualcosa non si è scaricato. Non serve fare niente: il "

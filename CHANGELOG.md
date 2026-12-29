@@ -11,6 +11,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - **GE-Proton 11-20**: *Fix Direct3D 12* makes a corrected copy of this release too.
 - The colours of every window, of the Remote Manager pages and of the Hub follow the theme of the desktop.
 - The Hub shows what else a removal takes along, and the reviews of Flatpak applications.
+- The first-start window and the Status page say that the GPU governor is off on a new BC-250, and open the Tuner.
 
 ### Changed
 - The memory of the conversation of AI models is kept at 8 bits: half the space, and long texts read up to 3.5 times faster.
@@ -23,8 +24,21 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - An update no longer turns Unsloth back on, nor replaces settings changed by hand.
 - Adding a repository or a key never replaces one that is already there.
 - A graphics card asleep or a disk taken out no longer keeps the fan at full speed.
+- The programs chosen at the first start wait for the network, and try again when a download drops.
+- The Console starts at the resolution chosen in the Control Center from the login screen too.
 - The CPU tests bring sysbench along: without it every setting was called unstable.
 - A GPU calibration cut short never leaves the voltage it was trying behind.
+- Without OpenCL the GPU calibration says so, instead of reporting a hung GPU and raising the voltage to the limit. The program that checks the GPU speaks English.
+- **Remote Manager, security**: the description of a program in the web Hub cannot run code in the page; only the pages of the panel give it orders; the password of the remote desktop is no longer on a command line; a program that takes the place of Unsloth Studio is not sent its key; a guest login does not clear the count of failed attempts; changing the panel from its window asks for the password.
+- Remote Manager: a GPU curve on trial ends by itself when the page is closed, and stopping the service puts the values being tried back.
+- Remote Manager: the test of the compute units was cut before its end and left the GPU on 8 of them.
+- Remote Manager: a refused change says why, and a saving, a Wake-on-LAN or a desktop that did not work is not reported as done.
+- Switching off a repository whose file holds more than one, such as Debian with its security updates, switches all of them.
+- An ISO image that is still in use is not reported as unmounted.
+- The HUD window follows the theme, and opens even when its file is damaged.
+- Dolby Digital 5.1 can be installed again: it follows WirePlumber 0.5.21, the version now in Debian.
+- The clock is set from the network on systems installed from our images: the program that does it was missing.
+- Next images: 64-bit Vulkan drivers in the edition for PCs, the CPU P-states of the BC-250 from the first start, tools for NTFS and exFAT disks, power profiles on PCs, no installer left in the menu.
 
 ## [26.12.7] — 2026-12-26
 

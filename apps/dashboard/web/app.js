@@ -507,7 +507,6 @@ async function aiTune(card, it) {
 }
 // settings modal: pick which modules the web dashboard exposes
 async function openSettings() {
-  const it = LANG === "it";
   let d; try { d = await (await api("/api/config")).json(); } catch (e) { return; }
   let m = $("#settings");
   if (!m) { m = document.createElement("div"); m.id = "settings"; m.className = "overlay"; document.body.appendChild(m); m.addEventListener("click", e => { if (e.target === m) m.style.display = "none"; }); }
@@ -622,7 +621,6 @@ const RENDER = {
   async giochi(card) {
     // Games: driver, scheduler, Proton. The card shows the state and opens the
     // real page, as Fan and Snapshot do.
-    const it = LANG === "it";
     card.innerHTML = "<h3>🎮 " + sfC("Games") + '</h3><div id="gk">…</div>';
     let d = {};
     try { d = await (await api("/api/giochi")).json(); } catch (e) {}
@@ -773,8 +771,8 @@ const RENDER = {
       $("#ai", card).innerHTML =
         '<div class="rows">' +
         '<div class="r"><span>' + T("x_engine") + ' (Unsloth Studio)</span><span>' + (s.running ? T("ai_on") : (s.installed ? T("ai_off") : T("ai_notinst"))) + '</span></div>' +
-        '<div class="r"><span>' + T("ai_version") + '</span><span>' + ver + '</span></div>' +
-        '<div class="r"><span>' + T("ai_backend") + '</span><span>' + (s.backend || "llama.cpp · Vulkan") + '</span></div>' +
+        '<div class="r"><span>' + T("ai_version") + '</span><span>' + esc(ver) + '</span></div>' +
+        '<div class="r"><span>' + T("ai_backend") + '</span><span>' + esc(s.backend || "llama.cpp · Vulkan") + '</span></div>' +
         '<div class="r"><span>' + T("x_accel") + '</span><span>Vulkan · GPU</span></div></div>' +
         // Unsloth generates a random password at install, announces it once in
         // a log and shuts itself down after an hour if it is not changed. The
@@ -1026,7 +1024,6 @@ function renderHidden() {
   if (!hid.length) { wrap.innerHTML = ""; return; }
   wrap.innerHTML = '<button class="ghost" id="hbtn">➕ ' + hid.length + "</button>";
   $("#hbtn").onclick = () => {
-    const it = LANG === "it";
     let m = $("#hidden-menu"); if (!m) { m = document.createElement("div"); m.id = "hidden-menu"; m.className = "overlay"; document.body.appendChild(m); m.addEventListener("click", e => { if (e.target === m) m.style.display = "none"; }); }
     m.innerHTML = '<div class="setbox"><div class="fr-bar"><span class="fr-title">' + (T("x_closed")) + '</span><span class="fr-sp"></span><button class="fr-btn" id="hm-x">✕</button></div><div class="setgrid">' +
       hid.map(id => `<button class="dbtn" data-r="${id}" style="text-align:left">${MODS[id].icon} ${sfC(MODS[id].name_en || MODS[id].name)}</button>`).join("") + "</div></div>";

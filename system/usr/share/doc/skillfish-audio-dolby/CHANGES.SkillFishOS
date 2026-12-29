@@ -26,3 +26,11 @@ BC-250 native HDMI node, while the encoded backend holds hw:Generic,3, an error
 is the expected EBUSY and the recovery is skipped, so it does not switch the
 card under the audio-mode policy that is arbitrating that PCM.
 
+
+2026-12-29: monitors/alsa.lua moved to WirePlumber 0.5.21, the one in Debian sid, for
+the same reason as in October. Same three way merge (stock 0.5.18 as base, ours, stock
+0.5.21): one conflict, in the activation of a node. 0.5.21 keeps a table of the nodes
+being created and drops the ones replaced meanwhile; ours delays the activation of the
+HDMI nodes and does the same in its own way. Both stay, and our delayed paths clear
+the new table too. The recovery after an error, new in 0.5.18, now runs only on the
+devices that ask for it (device.recover-on-error).

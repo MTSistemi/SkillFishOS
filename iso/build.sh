@@ -7,8 +7,11 @@ cd "$(dirname "$0")"
 # TOGETHER, and getting just one wrong gives an image that looks right and does
 # not boot:
 #
-#   EDIZIONE=generic  kernel 7.2.9-skillfishos-x64  BC-250 list excluded
-#   EDIZIONE=bc250    kernel 7.2.9-skillfishos      BC-250 list included
+#   EDIZIONE=generic  kernel X.Y.Z-skillfishos-x64  list 31, not list 30
+#   EDIZIONE=bc250    kernel X.Y.Z-skillfishos      list 30, not list 31
+#
+# X.Y.Z is the one skillfishos-kernel brings (#103), read from our archive further
+# down. It was written here by hand, and every new kernel left it behind.
 #
 # ⚠️ live-build lives in /usr/sbin (debootstrap, mksquashfs, xorriso). A non
 # interactive shell, for example that of an ssh connection with a single
@@ -19,11 +22,10 @@ export PATH
 
 EDIZIONE="${EDIZIONE:-generic}"
 case "$EDIZIONE" in
-    bc250)   SAPORE="7.2.9-skillfishos";     VARIANTE="bc250"; DESCR="BC-250 (znver2)" ;;
-    generic) SAPORE="7.2.9-skillfishos-x64"; VARIANTE="x64";   DESCR="generic x86-64" ;;
+    bc250)   CODA="-skillfishos";     VARIANTE="bc250"; DESCR="BC-250 (znver2)" ;;
+    generic) CODA="-skillfishos-x64"; VARIANTE="x64";   DESCR="generic x86-64" ;;
     *) echo "EDIZIONE sconosciuta: $EDIZIONE (bc250 o generic)" >&2; exit 2 ;;
 esac
-export SKILLFISH_LINUX_FLAVOUR="$SAPORE"
 # ⚠️ The environment does NOT cross the chroot: live-build runs the hooks
 # inside it, and SKILLFISH_KERNEL_VARIANT does not get there. The first "BC-250"
 # image came out with the x64 kernel exactly like that. The edition is written
@@ -66,22 +68,23 @@ NOME_EDIZIONE=$([ "${EDIZIONE:-generic}" = bc250 ] && echo BC250 || echo Generic
 ISO_FINALE="SkillFishOS-${VERSIONE}-Aetherium-${NOME_EDIZIONE}-amd64.iso"
 
 echo "=== SkillFish OS Build ==="
-echo "Edizione: $EDIZIONE | Kernel: linux-tkg $SAPORE ($DESCR)"
+echo "Edizione: $EDIZIONE | Kernel: linux-tkg $DESCR"
 echo "Distribution: Debian sid | Desktop: KDE Plasma 6"
 echo ""
 
 # The BC-250 hardware list goes only into the board's edition: our Mesa is the
 # gfx1013 driver, on an ordinary PC it makes no sense.
 LISTA_BC=config/package-lists/30-hardware-bc250.list.chroot
-if [ "$EDIZIONE" = "bc250" ]; then
-    [ -f "$LISTA_BC.esclusa" ] && mv "$LISTA_BC.esclusa" "$LISTA_BC"
-else
-    [ -f "$LISTA_BC" ] && mv "$LISTA_BC" "$LISTA_BC.esclusa"
-fi
+LISTA_PC=config/package-lists/31-hardware-pc.list.chroot
+if [ "$EDIZIONE" = "bc250" ]; then DENTRO=$LISTA_BC FUORI=$LISTA_PC; else DENTRO=$LISTA_PC FUORI=$LISTA_BC; fi
+if [ -f "$DENTRO.esclusa" ]; then mv "$DENTRO.esclusa" "$DENTRO"; fi
+if [ -f "$FUORI" ]; then mv "$FUORI" "$FUORI.esclusa"; fi
+[ -f "$DENTRO" ] || { echo "missing: $DENTRO" >&2; exit 2; }
 
 
-# The version number inside the image: the Calamares screen and
-# /etc/os-release, so the installed system can tell what it is.
+# The version inside the image: the window of Calamares. os-release and the others are
+# written by skillfish-base, checked further down against the same number. They used to
+# be written here too, and the two could disagree.
 BRAND=config/includes.chroot/etc/calamares/branding/skillfish/branding.desc
 if [ -f "$BRAND" ]; then
     # ⚠️ shortVersion is there because it was missing: it had stayed at 26.06.3
@@ -91,20 +94,9 @@ if [ -f "$BRAND" ]; then
                s/^( *versionedName:).*/\\1 SkillFishOS ${VERSIONE} Aetherium/;
                s/^( *version:).*/\\1 '${VERSIONE}'/" "$BRAND"
 fi
-OSREL=config/includes.chroot/etc/os-release
-if [ -f "$OSREL" ]; then
-    sed -i "/^VERSION/d; /^PRETTY_NAME/d" "$OSREL"
-    {
-        echo "VERSION=\"${VERSIONE} (Aetherium)\""
-        echo "VERSION_ID=\"${VERSIONE}\""
-        echo "VERSION_CODENAME=aetherium"
-        echo "PRETTY_NAME=\"SkillFishOS ${VERSIONE} Aetherium\""
-    } >> "$OSREL"
-fi
-echo "    versione dentro l'immagine: $VERSIONE"
 
 # Prerequisites check
-for cmd in lb debootstrap git curl gpg; do
+for cmd in lb debootstrap git curl gpg dpkg-deb; do
     if ! command -v "$cmd" &>/dev/null; then
         echo "ERROR: '$cmd' is required. Run: apt-get install live-build debootstrap git curl gnupg"
         exit 1
@@ -133,43 +125,52 @@ if [ -d .build ] && [ ! -w .build ]; then sudo rm -rf .build; fi
 # be redone from scratch. A HEAD now costs one second.
 ARCHIVIO=https://mtsistemi.github.io/SkillFishOS
 INDICE="$ARCHIVIO/dists/aetherium/main/binary-amd64/Packages"
-if command -v curl >/dev/null 2>&1; then
-    echo ">>> controllo dell'archivio ..."
-    PKGS=$(curl -fsS --max-time 30 "$INDICE" 2>/dev/null) || {
-        echo "L'archivio non risponde: $INDICE" >&2
-        echo "Senza quello esce un Debian sid con KDE, non SkillFishOS." >&2
-        exit 3
-    }
-    # The last package in the list is the one published last: if that one is
-    # there, the others are there too.
-    for ATTESO in skillfish-boot skillfish-theme skillfish-base skillfishos-kernel; do
-        FILE=$(printf '%s' "$PKGS" | awk -v p="Package: $ATTESO" \
-               '$0 == p { f = 1 } f && /^Filename:/ { print $2; exit }')
-        if [ -z "$FILE" ]; then
-            echo "L'indice dell'archivio non elenca $ATTESO." >&2
-            echo "Hai pubblicato? scripts/pubblica-apt.sh e poi sincronizza-ghpages.py" >&2
-            exit 3
-        fi
-        if ! curl -fsI --max-time 30 "$ARCHIVIO/$FILE" >/dev/null 2>&1; then
-            echo "$ATTESO e' nell'indice ma il file non si scarica ancora:" >&2
-            echo "   $ARCHIVIO/$FILE" >&2
-            echo "GitHub Pages sta ancora pubblicando: aspetta un paio di minuti." >&2
-            exit 3
-        fi
-    done
-    echo "    archivio a posto"
-    # Issue #103: hook 0005 installs the kernel skillfishos-kernel names, while
-    # live-build boots $SAPORE. If the two differ the image has no bootable
-    # kernel, so they are compared here, before hours of chroot.
-    KPKG=$(printf '%s' "$PKGS" | awk '$0 == "Package: skillfishos-kernel" { f = 1 }
-                                      f && /^Version:/ { print $2; exit }')
-    if [ "${KPKG%%-*}" != "${SAPORE%%-*}" ]; then
-        echo "FERMO: skillfishos-kernel $KPKG brings kernel ${KPKG%%-*}, but this" >&2
-        echo "       build boots $SAPORE. Align SAPORE above with the published kernel." >&2
+echo ">>> controllo dell'archivio ..."
+PKGS=$(curl -fsS --max-time 30 "$INDICE" 2>/dev/null) || {
+    echo "L'archivio non risponde: $INDICE" >&2
+    echo "Senza quello esce un Debian sid con KDE, non SkillFishOS." >&2
+    exit 3
+}
+field() {   # field <package> <field>: what the index of our archive says
+    printf '%s\n' "$PKGS" | awk -v p="Package: $1" -v c="$2:" \
+        '$0 == p { f = 1 } f && $1 == c { print $2; exit }'
+}
+# Every package of ours the lists ask for, not only the last published.
+for ATTESO in $(cat config/package-lists/*.list.chroot | grep '^skillfish'); do
+    FILE=$(field "$ATTESO" Filename)
+    if [ -z "$FILE" ]; then
+        echo "L'indice dell'archivio non elenca $ATTESO." >&2
+        echo "Hai pubblicato? scripts/pubblica-apt.sh e poi sincronizza-ghpages.py" >&2
         exit 3
     fi
-    echo "    kernel: $SAPORE, the one skillfishos-kernel $KPKG brings"
+    if ! curl -fsI --max-time 30 "$ARCHIVIO/$FILE" >/dev/null 2>&1; then
+        echo "$ATTESO e' nell'indice ma il file non si scarica ancora:" >&2
+        echo "   $ARCHIVIO/$FILE" >&2
+        echo "GitHub Pages sta ancora pubblicando: aspetta un paio di minuti." >&2
+        exit 3
+    fi
+done
+echo "    archivio a posto"
+
+# Issue #103: hook 0005 installs the kernel skillfishos-kernel names, and live-build
+# must boot that one: the name comes from the same package.
+KPKG=$(field skillfishos-kernel Version)
+SAPORE="${KPKG%%-*}$CODA"
+export SKILLFISH_LINUX_FLAVOUR="$SAPORE"
+echo "    kernel: $SAPORE, the one skillfishos-kernel $KPKG brings"
+
+# The number the installed system will show is in skillfish-base: iso/VERSIONE when the
+# package was built. A different one here means that the package was not published again.
+BASE_DEB=$(mktemp)
+curl -fsS --max-time 120 -o "$BASE_DEB" "$ARCHIVIO/$(field skillfish-base Filename)"
+DENTRO_BASE=$(dpkg-deb --fsys-tarfile "$BASE_DEB" | tar xO ./usr/lib/os-release | sed -n 's/^VERSION_ID="\(.*\)"/\1/p')
+rm -f "$BASE_DEB"
+if [ "$DENTRO_BASE" != "$VERSIONE" ]; then
+    echo "STOP: iso/VERSIONE says $VERSIONE, the published skillfish-base says $DENTRO_BASE." >&2
+    echo "      The installed system would show the second. Publish skillfish-base again." >&2
+    exit 3
 fi
+echo "    versione dentro l'immagine: $VERSIONE"
 
 echo ">>> Running auto/config ..."
 bash auto/config

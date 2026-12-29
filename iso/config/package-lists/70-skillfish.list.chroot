@@ -71,6 +71,10 @@ websockify
 x11vnc
 ethtool
 wakeonlan
+# And two Recommends of skillfish-control-center: bsdtar, which installs FreeFG, and
+# the module that lets a gamepad drive the window.
+libarchive-tools
+python3-evdev
 # Snap backend of the Hub. If the ISO ever has to slim down, this is the first
 # candidate: it is the only line here that is not needed to make something work,
 # only to widen the catalog.
