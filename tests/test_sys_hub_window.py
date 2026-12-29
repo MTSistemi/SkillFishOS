@@ -115,8 +115,15 @@ def qapp():
     yield app
 
 
+def offline(*a, **k):
+    raise OSError("no network in the tests")
+
+
 @pytest.fixture
-def window(hub, qapp, monkeypatch):
+def window(hub, qapp, monkeypatch, tmp_path):
+    monkeypatch.setattr(hub, "CFG_DIR", str(tmp_path / "conf"))
+    monkeypatch.setattr(hub, "CFG_FILE", str(tmp_path / "conf/hub.json"))
+    monkeypatch.setattr(hub.urllib.request, "urlopen", offline)
     monkeypatch.setattr(hub.Loader, "start", lambda self: None)       # no catalogue of this machine
     monkeypatch.setattr(hub, "run", lambda cmd, t=0: (1, "", ""))
     monkeypatch.setattr(hub, "tx_in_corso", lambda: False)
@@ -199,3 +206,88 @@ def test_a_switch_refused_goes_back(hub, window, monkeypatch):
     window.repo_enable("debian", False)
     spin(lambda: reloads)
     assert window.said[-1][0] == "warning"
+
+
+def test_back_leaves_the_installed_page(hub, window):
+    window.go("installed")
+    window.go("installed")
+    assert window._hist == [("home",), ("installed",)]
+    window.go_back()
+    assert window._hist == [("home",)]
+
+
+def test_a_search_is_not_hidden_by_the_open_app(hub, window, monkeypatch):
+    monkeypatch.setattr(window, "_load_reviews", lambda app: None)
+    window.show()
+    window.open_app(window.cat.apps["apt:org.vlc.desktop"])
+    assert window._fr_app.isVisible()
+    window.search.setText("gimp")
+    window.do_search()
+    assert not window._fr_app.isVisible()
+    spin(lambda: window._hist[-1][0] == "search")
+    assert [a.pkgid for a in window._hist[-1][1]] == ["gimp"]
+    window.hide()
+
+
+class Answer:
+    status = 200
+
+    def __init__(self, data):
+        self.data = data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return json.dumps(self.data).encode()
+
+
+def test_the_reviews_of_an_app_without_a_version_are_asked_for_and_shown(hub, window, monkeypatch):
+    asked = []
+
+    def service(req, timeout=0):
+        body = json.loads(req.data)
+        asked.append(body)
+        if not body["version"]:         # what the real one does
+            return Answer({"success": False, "msg": "missing data, expected version"})
+        return Answer([{"summary": "Good", "description": "", "rating": 80, "user_skey": "k1"}])
+
+    monkeypatch.setattr(hub.urllib.request, "urlopen", service)
+    app = hub.App("flatpak", "app/org.x.Y/x86_64/stable", "app/org.x.Y/x86_64/stable", "Y", odrs_id="org.x.Y")
+    window.open_app(app)
+    spin(lambda: window._rev_box.count())
+    assert asked[0]["version"] == "unknown" and len(asked[0]["user_hash"]) == 40
+    assert window._odrs_keys == {app.key: "k1"}
+    app.releases = [("2.5", "")]
+    window.open_app(app)
+    spin(lambda: len(asked) == 2)
+    assert asked[1]["version"] == "2.5" and asked[1]["user_hash"] == asked[0]["user_hash"]
+    window._show_reviews({"success": False, "msg": "no"}, window._scheda)      # said no: nothing shown, no error
+
+
+def test_a_closed_password_window_is_not_an_error(hub, window, monkeypatch):
+    monkeypatch.setattr(hub, "run", lambda cmd, t=0: (126, "", "Error executing command as another user: Request dismissed"))
+    window.do_op(window.cat.apps["apt:org.vlc.desktop"], "install")
+    spin(lambda: not window._avviando)
+    assert not window.said
+
+
+def test_show_more_adds_the_rest_once(hub, window, qapp):
+    from PyQt6.QtWidgets import QPushButton
+    apps = [hub.App("apt", "a%d" % i, "a%d" % i, "A%03d" % i) for i in range(130)]
+    window._search_done(apps, "a", window._vtok)
+    more = [b for b in window.p_host.findChildren(QPushButton) if "30" in b.text()][0]
+    more.click()
+    more.click()
+    qapp.processEvents()
+    assert window._page_shown == 130
+    assert sum(isinstance(window.p_lay.itemAt(i).widget(), hub.ListCard) for i in range(window.p_lay.count())) == 130
+
+
+def test_the_badge_counts_what_the_page_shows(hub, window):
+    window.cfg["flatpak"] = False
+    window._badge([("apt", "a", "", "", ""), ("flatpak", "b", "", "", ""), ("firmware", "c", "", "", "")])
+    assert window.nav["updates"].text().endswith("(2)")

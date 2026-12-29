@@ -445,8 +445,10 @@ def load_cfg():
 def save_cfg(d):
     try:
         os.makedirs(CFG_DIR, exist_ok=True)
-        with open(CFG_FILE, "w") as f:
+        tmp = CFG_FILE + ".tmp"
+        with open(tmp, "w") as f:
             json.dump(d, f, indent=2)
+        os.replace(tmp, CFG_FILE)
     except Exception:
         pass  # best-effort: settings persistence is non-critical
 
@@ -838,7 +840,7 @@ class Catalog:
 
     def search(self, q):
         ql = q.lower().strip(); res = []
-        for a in self.apps.values():
+        for a in list(self.apps.values()):
             if a.backend in ("apt", "flatpak") and (ql in a.name.lower() or ql in (a.summary or "").lower() or ql in a.pkgid.lower()):
                 res.append(a)
         if have("snap"):
@@ -915,6 +917,18 @@ class Catalog:
             fuori.append(("firmware", d.get("Name") or "?", d.get("Version", ""),
                           nuova, d.get("DeviceId", "")))
         return fuori
+
+def odrs_id(app):
+    return app.odrs_id if "." in app.odrs_id else app.odrs_id + ".desktop"
+
+
+def odrs_version(app):
+    """The version to declare to the reviews service. ⚠️ Never empty: it refuses
+    the whole request ("missing data, expected version"), reading included, and a
+    Flatpak that is not installed has none here: no review of those was ever shown."""
+    newest = app.releases[0][0] if app.releases else ""
+    return app.ver_inst or app.ver or newest or "unknown"
+
 
 # ============================ THREADS ============================
 class Thread(QThread):
@@ -1062,6 +1076,8 @@ def tx_in_corso():
 
 # What tx_avvia answers when the work was not started because another is running.
 ALTRA_IN_CORSO = "busy"
+# ... and when the person changed their mind.
+ANNULLATA = "cancelled"
 
 
 def tx_avvia(azione, *argomenti):
@@ -1075,6 +1091,8 @@ def tx_avvia(azione, *argomenti):
     rc, out, err = run(["pkexec", porta, "tx-start", azione] + list(argomenti), 600)
     if rc == 3:   # another one is running, and this one was NOT queued
         return False, ALTRA_IN_CORSO
+    if rc == 126:   # the password window was closed: they know, nothing to say
+        return False, ANNULLATA
     return rc == 0, (err or out).strip()
 
 
@@ -1781,16 +1799,6 @@ class Hub(QMainWindow):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self._posiziona_riquadro_app()
-        if not getattr(self, "cat", None): return
-        if not hasattr(self, "_rstimer"):
-            self._rstimer = QTimer(self); self._rstimer.setSingleShot(True)
-            self._rstimer.timeout.connect(self._on_resize_settled)
-        self._rstimer.start(220)
-
-    def _on_resize_settled(self):
-        cur = self._hist[-1] if self._hist else ("home",)
-        if cur and cur[0] == "home":
-            self.show_home()  # re-flow the tile grid for the new width
 
     def _loading_pane(self):
         w = QWidget(); v = QVBoxLayout(w); v.addStretch(1)
@@ -1809,7 +1817,7 @@ class Hub(QMainWindow):
         chiesta = getattr(self, "_app_da_aprire", None)
         if chiesta:
             self._app_da_aprire = None
-            a = next((x for x in self.cat.apps.values()
+            a = next((x for x in list(self.cat.apps.values())
                       if x.pkgid == chiesta or x.appid == chiesta), None)
             if a:
                 self.open_app(a)
@@ -1823,7 +1831,7 @@ class Hub(QMainWindow):
         if view:
             if view.startswith("cat:"): self.show_category(view[4:])
             elif view.startswith("app:"):
-                a = next((x for x in self.cat.apps.values() if x.pkgid == view[4:] or x.appid == view[4:]), None)
+                a = next((x for x in list(self.cat.apps.values()) if x.pkgid == view[4:] or x.appid == view[4:]), None)
                 if a: self.open_app(a)
             else: self.go(view)
 
@@ -1932,7 +1940,7 @@ class Hub(QMainWindow):
             QTimer.singleShot(0, self._build_categories)  # collapse sub-categories (deferred)
         if key == "home": self.show_home()
         elif key == "cats": self.show_categories()
-        elif key == "installed": self.show_list([a for a in self.cat.apps.values() if a.installed], L("Installati", "Installed"))
+        elif key == "installed": self.show_list([a for a in list(self.cat.apps.values()) if a.installed], L("Installati", "Installed"), push=False)
         elif key == "updates": self.show_updates()
         elif key == "sources": self.show_sources()
     def go_back(self):
@@ -2002,7 +2010,7 @@ class Hub(QMainWindow):
                 b = QPushButton(L("Mostra tutte le fonti", "Show all sources"))
                 b.setStyleSheet("QPushButton{background:rgba(216,168,73,0.18);color:#f1e3c6;border-radius:9px;padding:6px 14px;}")
                 b.clicked.connect(lambda: (self.cfg.__setitem__("filter", "all"),
-                                           save_cfg(self.cfg), self._refresh_current()))
+                                           save_cfg(self.cfg), QTimer.singleShot(0, self._refresh_current)))
                 self.p_lay.addWidget(b, alignment=Qt.AlignmentFlag.AlignLeft)
             else:
                 e = QLabel(L("Nessun risultato.", "No results.")); e.setStyleSheet("color:#b9a07a;")
@@ -2013,6 +2021,8 @@ class Hub(QMainWindow):
 
     def _render_more(self, first=False):
         CHUNK = 100
+        if not first and self._page_shown >= len(self._page_apps):
+            return      # a second click before the button was gone
         if not first:
             # drop the trailing stretch + "show more" button before adding the next page
             for _ in range(2):
@@ -2026,7 +2036,8 @@ class Hub(QMainWindow):
         rem = len(self._page_apps) - self._page_shown
         if rem > 0:
             b = QPushButton(L("Mostra altri (%d rimanenti)", "Show more (%d left)") % rem)
-            b.clicked.connect(lambda: self._render_more(False))
+            # later, not now: it takes this very button away (see _toolbar)
+            b.clicked.connect(lambda: QTimer.singleShot(0, self._render_more))
             b.setStyleSheet("QPushButton{background:rgba(216,168,73,0.16);color:#f1e3c6;border-radius:10px;padding:9px 16px;}QPushButton:hover{background:rgba(216,168,73,0.26);}")
             self.p_lay.addWidget(b)
         self.p_lay.addStretch(1)
@@ -2067,7 +2078,7 @@ class Hub(QMainWindow):
                     or (a.appid or "").startswith("os.skillfish."))
         # prima le applicazioni, poi i pacchetti di servizio: in vetrina si
         # mette cio' che si apre, non la base del sistema.
-        nostri = [a for a in self.cat.apps.values() if e_nostro(a)]
+        nostri = [a for a in list(self.cat.apps.values()) if e_nostro(a)]
         ours = (sorted([a for a in nostri if a.appid.startswith("os.skillfish.")],
                        key=lambda a: a.name.lower())
                 + sorted([a for a in nostri if not a.appid.startswith("os.skillfish.")],
@@ -2075,12 +2086,12 @@ class Hub(QMainWindow):
         if ours:
             self.p_lay.addWidget(self._section_title(L("In evidenza · SkillFishOS", "Featured · SkillFishOS")))
             self.p_lay.addWidget(self._tile_grid(ours))
-        pop = sorted([a for a in self.cat.apps.values() if a.rating_n and self.backend_on(a.backend)],
+        pop = sorted([a for a in list(self.cat.apps.values()) if a.rating_n and self.backend_on(a.backend)],
                      key=lambda a: (-a.rating_n, -a.rating))[:24]
         if pop:
             self.p_lay.addWidget(self._section_title(L("Più popolari", "Most popular")))
             self.p_lay.addWidget(self._tile_grid(pop))
-        best = sorted([a for a in self.cat.apps.values() if a.rating >= 4.6 and a.rating_n >= 20 and self.backend_on(a.backend)],
+        best = sorted([a for a in list(self.cat.apps.values()) if a.rating >= 4.6 and a.rating_n >= 20 and self.backend_on(a.backend)],
                       key=lambda a: (-a.rating, -a.rating_n))[:18]
         if best:
             self.p_lay.addWidget(self._section_title(L("Scelta della redazione", "Editor's choice")))
@@ -2154,6 +2165,8 @@ class Hub(QMainWindow):
     def do_search(self):
         q = self.search.text().strip()
         if len(q) < 2 or self.cat is None: return
+        fr = getattr(self, "_fr_app", None)
+        if fr is not None and fr.isVisible(): fr.hide()     # it would cover the results
         # search spans all categories: drop any category/nav highlight (Discover-style)
         self._active_cat = None; self._subcat = None
         for b in self.nav.values(): b.setChecked(False)
@@ -2483,17 +2496,19 @@ class Hub(QMainWindow):
             manda.setEnabled(False)
             esito.setText(L("Invio…", "Sending…"))
             dati = {
-                "app_id": (app.odrs_id if "." in app.odrs_id else app.odrs_id + ".desktop"),
+                "app_id": odrs_id(app),
                 "locale": LANG,
                 "distro": "SkillFishOS",
-                "version": app.ver or "",
+                "version": odrs_version(app),
+                "user_skey": getattr(self, "_odrs_keys", {}).get(app.key, ""),
                 # ⚠️ ODRS vuole il voto da 0 a 100 a passi di 20, non da 1 a 5:
                 # mandando 5 si pubblica una recensione da una stella.
                 "rating": stelle["n"] * 20,
-                "user_hash": hashlib.sha1(("skillfishos" + os.uname().nodename).encode()).hexdigest(),
+                "user_hash": self._odrs_user(),
                 "user_display": nome.text().strip() or "anon",
                 "summary": titolo.text().strip()[:70],
-                "description": corpo.toPlainText().strip()[:3000],
+                # the service refuses an empty one
+                "description": corpo.toPlainText().strip()[:3000] or titolo.text().strip(),
             }
             def spedisci():
                 try:
@@ -2523,26 +2538,41 @@ class Hub(QMainWindow):
         manda.clicked.connect(invia)
         dlg.exec()
 
+    def _odrs_user(self):
+        """Who is writing, for the reviews service: a number drawn once and kept here.
+
+        It used to come from the name of the computer, so everybody who had left the
+        same name was one person, and the second of them could not review an app."""
+        user = self.cfg.get("odrs_user")
+        if not isinstance(user, str) or len(user) != 40:
+            user = self.cfg["odrs_user"] = hashlib.sha1(os.urandom(32)).hexdigest()
+            save_cfg(self.cfg)
+        return user
+
     def _load_reviews(self, app):
+        uh = self._odrs_user()
         def fetch():
             try:
-                uh = hashlib.sha1(("skillfishos" + os.uname().nodename).encode()).hexdigest()
-                aid = app.odrs_id if app.odrs_id.endswith(".desktop") or "." in app.odrs_id else app.odrs_id + ".desktop"
-                body = json.dumps({"user_hash": uh, "app_id": aid, "locale": LANG, "distro": "SkillFishOS",
-                                   "version": app.ver or "", "limit": 8}).encode()
+                body = json.dumps({"user_hash": uh, "app_id": odrs_id(app), "locale": LANG, "distro": "SkillFishOS",
+                                   "version": odrs_version(app), "limit": 8}).encode()
                 req = urllib.request.Request(ODRS + "/fetch", data=body, headers={"Content-Type": "application/json"})
                 with urllib.request.urlopen(req, timeout=15) as r:
                     return json.loads(r.read().decode())
             except Exception:
                 return []
-        self._rw = Worker(fetch); self._rw.done.connect(lambda r, q=self._scheda: self._show_reviews(r, q)); self._rw.start()
-    def _show_reviews(self, reviews, quale):
+        self._rw = Worker(fetch); self._rw.done.connect(lambda r, q=self._scheda, k=app.key: self._show_reviews(r, q, k)); self._rw.start()
+    def _show_reviews(self, reviews, quale, key=""):
+        # an answer that is not a list is the service saying no
+        reviews = [r for r in reviews if isinstance(r, dict)] if isinstance(reviews, list) else []
+        skey = next((r["user_skey"] for r in reviews if r.get("user_skey")), "")
+        if skey:    # what proves, when a review is sent, who had asked for them
+            self._odrs_keys = dict(getattr(self, "_odrs_keys", {}), **{key: skey})
         if quale != self._scheda: return
         # ⚠️ ODRS restituisce anche voci senza testo: un voto e basta, o un
         # record vuoto. Disegnate cosi' com'erano davano un riquadro vuoto
         # firmato «anon» sotto al titolo «Recensioni» — sembrava un guasto
         # nostro. Una recensione senza parole non e' una recensione.
-        reviews = [r for r in (reviews or [])
+        reviews = [r for r in reviews
                    if (r.get("summary") or "").strip()
                    or (r.get("description") or "").strip()]
         if not reviews: return
@@ -2755,6 +2785,8 @@ class Hub(QMainWindow):
                   "Another operation is already running, so this one was not started. Wait for it to finish and ask again."))
             self._segui(L("C'è un aggiornamento in corso", "An update is running"))
             return
+        if messaggio == ANNULLATA:
+            return
         if not ok:
             QMessageBox.warning(self, "SkillFishOS Hub",
                                 messaggio or L("Non sono riuscito ad avviare l'operazione.",
@@ -2782,7 +2814,11 @@ class Hub(QMainWindow):
 
     def refresh_updates_badge(self):
         self._ub = Worker(self.cat.updates)
-        self._ub.done.connect(lambda u: self.nav["updates"].setText("  ⟳   " + L("Aggiornamenti", "Updates") + ((" (%d)" % len(u)) if u else ""))); self._ub.start()
+        self._ub.done.connect(lambda u: self._badge(u or [])); self._ub.start()
+
+    def _badge(self, ups):
+        n = sum(1 for u in ups if u[0] == "firmware" or self.backend_on(u[0]))      # as the page counts them
+        self.nav["updates"].setText("  ⟳   " + L("Aggiornamenti", "Updates") + (" (%d)" % n if n else ""))
 
     def manual_refresh(self):
         # un aggiornamento chiesto a mano deve saltare anche la cache di 24 ore
