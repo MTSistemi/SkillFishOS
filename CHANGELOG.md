@@ -2,7 +2,110 @@
 
 All notable changes to SkillFishOS. Dates are ISO-8601.
 
-## [Unreleased]
+## [Unreleased] — 26.12.8
+
+Waiting for Mesa 26.3.4 and kernel 7.4.1.
+
+### Added
+- **AI mode**: how much text the model keeps in mind, a faster mode for editing code, and, if asked, what the engine has already read kept on the SSD across restarts.
+- **GE-Proton 11-20**: *Fix Direct3D 12* makes a corrected copy of this release too.
+- The colours of every window, of the Remote Manager pages and of the Hub follow the theme of the desktop.
+- The Hub shows what else a removal takes along, and the reviews of Flatpak applications.
+
+### Changed
+- The memory of the conversation of AI models is kept at 8 bits: half the space, and long texts read up to 3.5 times faster.
+- The fan speeds up when a load starts and slows down gradually; a load that wobbles no longer moves it.
+- Command line tools and notices follow the language of the system, and speak English where they used to speak Italian only.
+
+### Fixed
+- ROCm no longer takes the BC-250 down (kernel patch 0325, with 7.4.1).
+- A fan sensor that stops answering means full speed, and the fan is taken back after a sleep.
+- An update no longer turns Unsloth back on, nor replaces settings changed by hand.
+- Adding a repository or a key never replaces one that is already there.
+
+## [26.12.7] — 2026-12-26
+
+- **SkillFish Abyss**, a dark theme next to the brass one.
+- AI mode shows the model in use, its speed and the load of the GPU; AI engines use the GPU on every installation (2B model: 32 to 171 tokens per second).
+- *Fix Direct3D 12* for GE-Proton 11-19: a corrected copy next to the original, in the Control Center and in the Remote Manager.
+- The GPU governor stays within 1075 mV: at 1110 mV the board froze.
+
+## [26.12.6] — 2026-12-24
+
+- The V/F governor and its watchdog no longer give orders to the chip at the same moment, and the watchdog no longer takes a live governor for a dead one.
+
+## [26.12.5] — 2026-12-23
+
+- **Kernel 7.4.0** and **Mesa 26.3.3**. The driver refuses a forced GPU clock without the matching voltage. Debian's NVIDIA 550 driver builds on 7.4.
+- Steam games start again after the December client update (the overlay pointed at the old client).
+- The Console session recovers when the TV is off at login, and Shutdown powers the machine off.
+
+## [26.12.4] — 2026-12-09
+
+- The BC-250 restarts by itself after a freeze that took disk and network down: a service writes to the disk every ten seconds, and the board restarts when that stops for three minutes. A kernel panic restarts it too.
+
+## [26.12.3] — 2026-12-07
+
+- The snapshot taken at boot waits for the first-boot setup (#147).
+- The HUD shows Bluetooth devices also with an adapter plugged in later (#148).
+
+## [26.12.2] — 2026-12-07
+
+- **Kernel 7.3.8**.
+- The fan daemon survives a board out of memory (#144).
+
+## [26.12.1] — 2026-12-06
+
+- **Kernel 7.3.7** and **Mesa 26.3.1**, with AMD Anti-Lag in Vulkan games. A board started without a monitor shows a normal picture when one is plugged in.
+- Removing FreeFG also deletes the copies of earlier installs, except those that hold files it needs.
+
+## [26.11.4] — 2026-11-21
+
+- Systems installed from the 26.06.5 image receive new kernels again (#137).
+- USB network adapters that first show up as a disk are switched over (#136).
+
+## [26.11.3] — 2026-11-15
+
+- **FreeFG**: frame generation, one game at a time, from the Control Center and the Remote Manager.
+- The GPU clock sampler no longer writes into the message box the driver uses: the refused sensor tables are gone.
+
+## [26.11.1, 26.11.2] — 2026-11-14
+
+- **Kernel 7.3.4** and **Mesa 26.2.7**.
+- Systems installed from the 26.06.5 image: package lists fetched at the first start with a network, recommended packages on again, sound profiles for mini PCs, scanners and printers.
+- The Hub lists every APT source, the classic `sources.list` included.
+- A second, unsigned copy of our archive left by the 26.06 images is removed.
+
+## [26.10.1 – 26.10.3] — 2026-10-06 / 2026-10-07
+
+- **Kernel 7.2.9** and **Mesa 26.2.4**.
+- Dolby Digital 5.1 works with WirePlumber 0.5.18.
+- The remote desktop and the launcher work with any user name.
+
+## [26.09] — 2026-09-11 / 2026-09-28
+
+Fifty package releases in a month; what matters of them:
+
+- **SkillFishOS Control Center**: one window for the tuner, games, profiles, fan, monitor, kernels, snapshots, AI, emulators, console and ISO images.
+- **Video encoding in hardware** (H.264 and HEVC) on the 40 compute units, and H.265 decoding at 96 frames per second at 1080p.
+- **Our Mesa is the driver of the whole system** on the BC-250, with compute queues and FSR 4.
+- **AI mode**: the desktop goes off and the memory is left to the model.
+- **skillfish-desktop-guard**: an update that would remove KDE Plasma is refused. Discover leaves the system, the Hub takes its place.
+- **skillfish-repair-desktop** puts back a desktop an update removed.
+- The 8-core unlock happens before the boot loader: one boot instead of two.
+- The temperature of the eight GDDR6 chips, and the power of CPU and GPU apart.
+- The BC-250 no longer goes to sleep, because it never wakes up (#100).
+- PCs that are not a BC-250 no longer carry the board's boot parameters.
+- Kernels 7.2.5 and 7.2.6; new kernels reach the systems installed from an ISO (#103).
+
+## [26.06.5 "Aetherium"] — 2026-09-13
+
+Installation images for **BC-250** and **Generic**, with kernel 7.2.5. The applications are chosen at the first start instead of being in the image, and every Flatpak application starts (a folder of the home belonged to root). Notes in [RELEASE-NOTES-26.06.5.md](RELEASE-NOTES-26.06.5.md).
+
+## [26.08 packages] — 2026-08-17 / 2026-08-27
+
+- The thermal guard gives the megahertz back when the board cools down (26.08.65).
+- The wallpaper waits for Plasma to answer (26.08.60).
 
 ### Packages 26.08.26 — 2026-08-17
 
