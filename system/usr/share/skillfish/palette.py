@@ -16,8 +16,9 @@ the two are in different packages:
     except Exception:
         ...
 
-A window reads the theme when it opens. Changing theme with a window open does
-not repaint it: it takes the new colours the next time it starts.
+A window reads the theme when it opens. watch() tells it when the desktop takes
+another one, and what to do then is its choice: the Hub repaints itself, the
+Control Center offers to open again.
 """
 import configparser
 import os
@@ -325,6 +326,62 @@ def qt_palette(palette=None):
     for role in (R.WindowText, R.Text, R.ButtonText):
         q.setColor(G.Disabled, role, QColor(p["text3"]))
     return q
+
+
+def adopt(new):
+    """Make these the colours in use, for everybody who already holds PALETTE."""
+    PALETTE.clear()
+    PALETTE.update(new)
+
+
+def watch(parent, callback, wait_ms=800):
+    """Call callback(palette) when the theme of the desktop changes.
+
+    KDE writes a theme in several steps, each time replacing the file: so the
+    folder is watched as well as the file, and nothing is read until it has been
+    quiet for a moment. The return value is the watcher; it lives with parent.
+    """
+    from PyQt6.QtCore import QFileSystemWatcher, QTimer
+    home = _config_home()
+    files = [os.path.join(home, "kdeglobals"), os.path.join(home, "kdedefaults", "kdeglobals")]
+    watcher, timer = QFileSystemWatcher(parent), QTimer(parent)
+    timer.setSingleShot(True)
+    timer.setInterval(wait_ms)
+
+    def stamp():
+        out = []
+        for f in files:
+            try:
+                st = os.stat(f)
+                out.append((st.st_mtime_ns, st.st_size, st.st_ino))
+            except OSError:
+                out.append(None)
+        return out
+
+    def arm():
+        wanted = [p for p in [os.path.dirname(f) for f in files] + files if os.path.exists(p)]
+        missing = set(wanted) - set(watcher.files()) - set(watcher.directories())
+        if missing:
+            watcher.addPaths(sorted(missing))
+
+    seen = {"stamp": stamp(), "palette": dict(PALETTE)}
+
+    def look():
+        arm()
+        now = stamp()
+        if now == seen["stamp"]:
+            return
+        seen["stamp"] = now
+        new = detect()
+        if new != seen["palette"]:
+            seen["palette"] = new
+            callback(new)
+
+    timer.timeout.connect(look)
+    watcher.directoryChanged.connect(lambda _p: timer.start())
+    watcher.fileChanged.connect(lambda _p: timer.start())
+    arm()
+    return watcher
 
 
 PALETTE = detect()

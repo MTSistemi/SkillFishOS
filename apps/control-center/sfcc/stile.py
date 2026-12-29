@@ -102,6 +102,7 @@ QPushButton#lato {
 QPushButton#lato:hover { background: %(card)s; color: %(text)s; }
 QPushButton#lato:focus { color: %(text)s; border-left: 3px solid %(border_hi)s; }
 QPushButton#lato:checked { background: %(selected)s; color: %(accent)s; border-left: 3px solid %(accent)s; }
+QFrame#nuovo_tema { background: %(selected)s; border-top: 1px solid %(border)s; }
 QToolButton { background: transparent; border: none; color: %(text2)s; }
 QToolButton:hover { color: %(text)s; }
 
@@ -144,12 +145,12 @@ QGroupBox { border: 1px solid %(border)s; border-radius: 8px; margin-top: 10px; 
 QGroupBox::title { subcontrol-origin: margin; left: 10px; color: %(text2)s; }
 QScrollArea { border: none; background: transparent; }
 QScrollArea > QWidget, QScrollArea > QWidget > QWidget#pagina { background: transparent; }
-QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
+QScrollBar:vertical { background: %(bg)s; width: 10px; margin: 2px; }
 QScrollBar::handle:vertical { background: %(border_hi)s; border-radius: 3px; min-height: 28px; }
 QScrollBar::handle:vertical:hover, QScrollBar::handle:horizontal:hover { background: %(accent_dim)s; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
-QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
+QScrollBar::add-page, QScrollBar::sub-page { background: %(bg)s; }
+QScrollBar:horizontal { background: %(bg)s; height: 10px; margin: 2px; }
 QScrollBar::handle:horizontal { background: %(border_hi)s; border-radius: 3px; min-width: 28px; }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
 QSlider { background: transparent; }

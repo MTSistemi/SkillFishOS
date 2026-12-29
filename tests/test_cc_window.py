@@ -374,6 +374,22 @@ def test_rec_with_a_recording_open_records_the_machine(window, monkeypatch, tmp_
     assert m._rec is None and m.campionatore is None
 
 
+def test_a_full_disk_ends_the_recording_and_says_so(window, monkeypatch, tmp_path):
+    monitor = module("monitor")
+    monkeypatch.setattr(monitor, "REC_DIR", str(tmp_path / "out"))
+    m = window("monitor").pagine["monitor"]
+    said = []
+    monkeypatch.setattr(m, "toast", lambda text, seconds=4: said.append(text))
+    m.b_rec.setChecked(True)
+    m._chiudi_file()
+    m._rec_file = open("/dev/full", "w", buffering=1)
+    m._rec = (monitor.csv.writer(m._rec_file), m._rec_file, [], time.time())
+    m._campione({"_t": time.time(), "cpu_temp": 55.0})
+    assert m._rec is None and m._rec_file is None and not m.b_rec.isChecked()
+    assert "space" in said[-1].lower() or "spazio" in said[-1].lower()
+    m._campione({"_t": time.time(), "cpu_temp": 56.0})
+
+
 # ------------------------------------------------------------- kernel, emulators --
 def test_the_outcome_of_a_kernel_change_stays_on_screen(window, monkeypatch):
     kernel = module("kernel")
@@ -514,3 +530,18 @@ def test_the_legend_of_a_chart_always_fits_and_keeps_its_numbers():
         assert len(entries) == 5
         assert [e[3].split()[-1] for e in entries] == [str(3000 + i) for i in range(5)]
         assert sum(metrics.horizontalAdvance(e[3]) + 22 for e in entries) - 6 <= room
+
+
+def test_another_theme_offers_to_open_again_and_keeps_the_window(window, monkeypatch):
+    from sfcc import stile
+    started = []
+    w = window()
+    monkeypatch.setattr(finestra.subprocess, "Popen",
+                        lambda cmd, **_k: started.append(cmd) if "--pagina" in cmd else None)
+    w._tema_nuovo(dict(stile.PALETTE, name="other"))
+    assert not w.r_tema.isHidden() and started == []
+    w._tema_nuovo(dict(stile.PALETTE))                   # back to the one in use
+    assert w.r_tema.isHidden()
+    w.show()
+    assert w.riapri() and started[0][-2:] == ["--pagina", w.attuale]
+    assert not w.isVisible()

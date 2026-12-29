@@ -1023,6 +1023,7 @@ class Pagina(PaginaBase):
         self.campionatore = None
         self.grafici = {}
         self._rec = None
+        self._rec_file = None
         self._rec_path = None
         self._vista = None          # (times, rows) when a recording is open
         self.scheda_mem = None      # the GDDR6 card, only where there is one
@@ -1169,7 +1170,16 @@ class Pagina(PaginaBase):
         if self._rec:
             wtr, _fh, rows, t0 = self._rec
             row = [round(t - t0, 2)] + [(None if vals.get(k) is None else round(vals[k], 2)) for k in REC_KEYS]
-            wtr.writerow(row)
+            try:
+                wtr.writerow(row)
+            except OSError as e:
+                # the disk is full: what is written stays, the recording ends
+                self._rec_toggle(False, riepilogo=False)
+                self.b_rec.blockSignals(True)
+                self.b_rec.setChecked(False)
+                self.b_rec.blockSignals(False)
+                self.toast(str(e), 6)
+                return
             rows.append(row)
 
     def _cursore(self, t):
@@ -1180,24 +1190,26 @@ class Pagina(PaginaBase):
     def _rec_toggle(self, on, riepilogo=True):
         if on:
             path = os.path.join(REC_DIR, datetime.datetime.now().strftime("rec-%Y%m%d-%H%M%S") + SFMON_EXT)
+            # What is recorded is what the machine does now: a recording open on
+            # screen has stopped the readings, and REC used to write an empty file.
+            if self._vista is not None:
+                self._chiudi_registrazione()
             try:
                 os.makedirs(REC_DIR, exist_ok=True)
-                fh = open(path, "w", newline="")
+                self._rec_file = open(path, "w", newline="")
+                self._rec_file.write("# SkillFishOS Monitor recording v2\n")
+                self._rec_file.write("# started=%s interval_ms=%s\n" % (datetime.datetime.now().isoformat(timespec="seconds"), self.iv.currentData()))
+                self._rec_file.flush()          # a full disk is told now, not at the end
             except OSError as e:
+                self._chiudi_file()
                 self.toast(str(e), 6)
                 self.b_rec.blockSignals(True)
                 self.b_rec.setChecked(False)
                 self.b_rec.blockSignals(False)
                 return
-            # What is recorded is what the machine does now: a recording open on
-            # screen has stopped the readings, and REC used to write an empty file.
-            if self._vista is not None:
-                self._chiudi_registrazione()
-            fh.write("# SkillFishOS Monitor recording v2\n")
-            fh.write("# started=%s interval_ms=%s\n" % (datetime.datetime.now().isoformat(timespec="seconds"), self.iv.currentData()))
-            wtr = csv.writer(fh)
+            wtr = csv.writer(self._rec_file)
             wtr.writerow(["t_sec"] + REC_KEYS)
-            self._rec = (wtr, fh, [], time.time())
+            self._rec = (wtr, self._rec_file, [], time.time())
             self._rec_path = path
             self.b_rec.setText("■ STOP")
             self.toast(L("Registro in %s", "Recording to %s") % path, 5)
@@ -1206,8 +1218,10 @@ class Pagina(PaginaBase):
             self.b_rec.setText("● REC")
             if not rec:
                 return
-            _w, fh, rows, _t0 = rec
-            fh.close()
+            _w, _fh, rows, _t0 = rec
+            errore = self._chiudi_file()
+            if errore:
+                self.toast(errore, 6)
             if self._vista is not None:
                 self.disattiva()        # nobody needs the live readings any more
             if not rows or not riepilogo:
@@ -1220,6 +1234,16 @@ class Pagina(PaginaBase):
                     righe.append("%-14s min %.0f · %s %.0f · max %.0f" % (nomi.get(k, k), min(serie), L("media", "avg"), sum(serie) / len(serie), max(serie)))
             righe += ["", self._rec_path]
             QMessageBox.information(self, L("Riepilogo", "Summary"), "\n".join(righe))
+
+    def _chiudi_file(self):
+        """Close the recording. What went wrong, if the last lines did not fit."""
+        fh, self._rec_file = self._rec_file, None
+        try:
+            if fh is not None:
+                fh.close()
+        except OSError as e:
+            return str(e)
+        return ""
 
     def _nomi(self):
         out = {}

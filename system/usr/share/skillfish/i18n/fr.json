@@ -1467,5 +1467,8 @@
  "How much text the model can keep in mind. Coding tools want 32k or more; a longer context takes memory.": "La quantité de texte que le modèle garde en tête. Les outils de programmation veulent 32k ou plus ; un contexte plus long prend de la mémoire.",
  "%s free / %s": "%s libre / %s",
  "Faster when it edits code": "Plus rapide pour modifier du code",
- "It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function.": "Il devine les mots suivants et garde les bons. Beaucoup plus rapide quand il modifie du code que vous lui avez donné, plus lent pour tout ce qui est nouveau. Seulement pour les modèles qui ont cette fonction."
+ "It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function.": "Il devine les mots suivants et garde les bons. Beaucoup plus rapide quand il modifie du code que vous lui avez donné, plus lent pour tout ce qui est nouveau. Seulement pour les modèles qui ont cette fonction.",
+ "Later": "Plus tard",
+ "Open again": "Rouvrir",
+ "The desktop theme changed. Save the changes in progress, then open the window again.": "Le thème du bureau a changé. Enregistre les modifications en cours, puis rouvre la fenêtre."
 }

@@ -75,10 +75,12 @@ def msg(it, en):
     lingua = os.environ.get("LC_ALL") or os.environ.get("LANG") or ""
     if not lingua:
         try:
-            m = re.search(r'^LANG="?([^"\n]+)', io.open("/etc/default/locale").read(), re.M)
+            with io.open("/etc/default/locale") as f:
+                m = re.search(r'^LANG="?([^"\n]+)', f.read(), re.M)
             lingua = m.group(1) if m else ""
         except (IOError, OSError):
-            pass
+            # no locale file: English, the language to fall back on
+            lingua = ""
     return it if lingua.lower().startswith("it") else en
 
 

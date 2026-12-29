@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import sys
 import time
 
 import pytest
@@ -11,6 +12,8 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PyQt6")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "system/usr/share/skillfish"))
+import palette                                                  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -66,3 +69,29 @@ def test_the_window_ends_when_the_work_has_died(hub, state, tmp_path, monkeypatc
 def test_the_key_address_never_goes_through_a_shell():
     source = (ROOT / "apps/hub/skillfish-hub").read_text(encoding="utf-8")
     assert '["bash", "-c"' not in source
+
+
+def test_an_open_window_takes_the_colours_of_another_theme(hub):
+    from PyQt6.QtWidgets import QApplication, QLabel
+    app = QApplication.instance() or QApplication([])
+    before, sheet = dict(palette.PALETTE), app.styleSheet()
+
+    class Window:
+        rebuilt = 0
+
+        def _build_categories(self):
+            self.rebuilt += 1
+
+    window, label = Window(), QLabel("x")
+    try:
+        palette.adopt(palette.BRASS)
+        label.setStyleSheet("color:#d8a849;")
+        assert "#d8a849" in label.styleSheet()
+        hub._new_theme(app, window, dict(palette.ABYSS))
+        assert palette.ABYSS["accent"] in label.styleSheet() and window.rebuilt == 1
+        hub._new_theme(app, window, dict(palette.BRASS))
+        assert "#d8a849" in label.styleSheet()
+    finally:
+        palette.adopt(before)
+        app.setStyleSheet(sheet)
+        label.deleteLater()

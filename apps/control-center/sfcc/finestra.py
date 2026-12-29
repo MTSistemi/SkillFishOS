@@ -6,6 +6,8 @@ told when it is shown and hidden, so only the visible one polls the machine.
 """
 import importlib
 import os
+import subprocess
+import sys
 
 from PyQt6.QtCore import QRect, QSize, Qt, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
@@ -17,6 +19,11 @@ from . import VERSIONE, stile
 from .comune import ICONA, ICONE, L, e_bc250
 from .demone import Demone
 from .pad import Pad, invia_tasto
+
+try:
+    from palette import watch
+except ImportError:
+    watch = None                      # an older skillfish-base: no live themes
 
 # key, Italian, English, icon file, module under pagine/
 SEZIONI = [
@@ -171,6 +178,7 @@ class Finestra(QMainWindow):
         self.et_toast.setWordWrap(True)
         self.et_toast.hide()
         destra.addWidget(self.et_toast)
+        destra.addWidget(self._avviso_tema())
         fuori.addLayout(destra, 1)
         self._toast_timer = QTimer(self)
         self._toast_timer.setSingleShot(True)
@@ -183,6 +191,46 @@ class Finestra(QMainWindow):
         self.pad = Pad(self)
         self.pad.tasto.connect(self._dal_pad)
         self.pad.collegato.connect(self._pad_collegato)
+        if watch:
+            watch(self, self._tema_nuovo)
+
+    # ---- the theme of the desktop changed while the window is open -------------
+    def _avviso_tema(self):
+        """The strip that offers to open the window again. It is not done alone:
+        a curve being drawn or a test in progress would be lost."""
+        self.r_tema = QFrame()
+        self.r_tema.setObjectName("nuovo_tema")
+        r = QHBoxLayout(self.r_tema)
+        r.setContentsMargins(22, 7, 22, 7)
+        r.setSpacing(10)
+        testo = QLabel(L("Il tema del desktop è cambiato. Salva le modifiche in corso, poi riapri la finestra.",
+                         "The desktop theme changed. Save the changes in progress, then open the window again."))
+        testo.setWordWrap(True)
+        r.addWidget(testo, 1)
+        b = QPushButton(L("Riapri", "Open again"))
+        b.setObjectName("primario")
+        b.clicked.connect(lambda _c=False: self.riapri())
+        r.addWidget(b)
+        dopo = QPushButton(L("Più tardi", "Later"))
+        dopo.clicked.connect(self.r_tema.hide)
+        r.addWidget(dopo)
+        self.r_tema.hide()
+        return self.r_tema
+
+    def _tema_nuovo(self, colori):
+        self.r_tema.setVisible(colori != stile.PALETTE)
+
+    def riapri(self):
+        """Start again on the same section. False when it could not be done."""
+        try:
+            subprocess.Popen([sys.executable, os.path.abspath(sys.argv[0]), "--pagina", self.attuale or "stato"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            self.toast(L("Tema cambiato: chiudi e riapri questa finestra.",
+                         "Theme changed: close this window and open it again."), 8)
+            return False
+        self.close()
+        return True
 
     def _pad_collegato(self, si):
         if si:

@@ -2,6 +2,8 @@
 import importlib.util
 import pathlib
 import re
+import sys
+import time
 
 import pytest
 
@@ -83,3 +85,37 @@ def test_restyle_leaves_brass_alone_and_knows_every_colour(tmp_path, monkeypatch
             if c.lower() not in {v for v in m.ABYSS.values() if isinstance(v, str)} | {"#ffffff", "#101010"}:
                 unknown.add((path.name, c))
     assert unknown == set()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Linux only")
+def test_an_open_window_is_told_about_another_theme(tmp_path, monkeypatch):
+    core = pytest.importorskip("PyQt6.QtCore")
+    app = core.QCoreApplication.instance() or core.QCoreApplication([])
+    m = load(tmp_path, monkeypatch, "[General]\nColorScheme=SkillFishAbyss\n")
+    parent, told = core.QObject(), []
+    m.watch(parent, lambda colours: told.append(colours["name"]), wait_ms=50)
+    held = m.PALETTE
+    rc = tmp_path / "config" / "kdeglobals"
+
+    def write(text):
+        # as KDE does it: a new file put in the place of the old one
+        new = rc.with_name("kdeglobals.new")
+        new.write_text(text, encoding="utf-8")
+        new.replace(rc)
+
+    def wait(seconds, until=lambda: False):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not until():
+            app.processEvents()
+            time.sleep(0.01)
+
+    write("[General]\nColorScheme=SkillFishAbyss\nName=x\n")       # rewritten, same theme
+    wait(0.4)
+    assert told == []
+    for n, (scheme, name) in enumerate((("SkillFishSteampunk", "steampunk"), ("SkillFishAbyss", "abyss")), 1):
+        write("[General]\nColorScheme=%s\n" % scheme)
+        wait(5, lambda: len(told) == n)
+        assert told[-1] == name and len(told) == n
+    m.adopt(dict(m.BRASS))
+    assert held is m.PALETTE and held["name"] == "steampunk"
+    parent.deleteLater()

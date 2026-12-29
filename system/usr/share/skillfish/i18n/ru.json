@@ -1467,5 +1467,8 @@
  "How much text the model can keep in mind. Coding tools want 32k or more; a longer context takes memory.": "Сколько текста модель держит в памяти. Инструментам для программирования нужно от 32k; длинный контекст занимает память.",
  "%s free / %s": "%s свободно / %s",
  "Faster when it edits code": "Быстрее при правке кода",
- "It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function.": "Угадывает следующие слова и оставляет верные. Намного быстрее, когда меняет данный ему код, медленнее со всем новым. Только для моделей с этой функцией."
+ "It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function.": "Угадывает следующие слова и оставляет верные. Намного быстрее, когда меняет данный ему код, медленнее со всем новым. Только для моделей с этой функцией.",
+ "Later": "Позже",
+ "Open again": "Открыть снова",
+ "The desktop theme changed. Save the changes in progress, then open the window again.": "Тема рабочего стола изменилась. Сохраните текущие изменения и откройте окно снова."
 }

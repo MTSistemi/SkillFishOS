@@ -11,6 +11,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="needs Linux")
 
 
+def text(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+        return f.read()
+
+
 def load(name):
     path = os.path.join(ROOT, "system/usr/local/bin", name)
     loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), path)
@@ -52,7 +57,7 @@ def test_no_model_is_not_a_reason_to_try_again(llama, monkeypatch):
     monkeypatch.setattr(llama, "modelli", lambda u="": [])
     with pytest.raises(SystemExit) as e:
         llama.riga_comando()
-    unit = open(os.path.join(ROOT, "system/etc/systemd/system/skillfish-llama.service"), encoding="utf-8").read()
+    unit = text("system/etc/systemd/system/skillfish-llama.service")
     assert "RestartPreventExitStatus=%d" % e.value.code in unit
 
 
@@ -117,7 +122,7 @@ def test_the_memory_of_the_conversation_is_kept_at_8_bits_by_both_engines(llama)
     for option in ("-ctk", "-ctv"):
         assert cmd[cmd.index(option) + 1] == "q8_0"
     assert cmd[cmd.index("--cache-ram") + 1] == str(llama.PROMPTS_KEPT)
-    studio = open(os.path.join(ROOT, "system/usr/local/bin/skillfish-unsloth"), encoding="utf-8").read()
+    studio = text("system/usr/local/bin/skillfish-unsloth")
     head = "\n".join(x for x in studio.splitlines() if x.startswith("export LLAMA_ARG_"))
     show = '; echo "$LLAMA_ARG_CACHE_TYPE_K $LLAMA_ARG_CACHE_TYPE_V $LLAMA_ARG_BACKEND_SAMPLING $LLAMA_ARG_CACHE_RAM"'
 

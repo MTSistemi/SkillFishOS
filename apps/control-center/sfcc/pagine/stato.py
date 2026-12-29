@@ -319,15 +319,8 @@ class Pagina(PaginaBase):
             self._segna_tema()
             self.toast(err or L("Il tema non è cambiato.", "The theme did not change."), 8)
             return
-        try:
-            subprocess.Popen([sys.executable, os.path.abspath(sys.argv[0]), "--pagina", "stato"],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        except OSError:
+        if not self.finestra.riapri():
             self._segna_tema()
-            self.toast(L("Tema cambiato: chiudi e riapri questa finestra.",
-                         "Theme changed: close this window and open it again."), 8)
-            return
-        self.finestra.close()
 
     # ---- actions ---------------------------------------------------------------
     def _lancia(self, cmd):

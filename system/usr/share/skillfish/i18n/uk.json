@@ -1465,5 +1465,8 @@
  "How much text the model can keep in mind. Coding tools want 32k or more; a longer context takes memory.": "Скільки тексту модель тримає в пам'яті. Інструментам для програмування потрібно від 32k; довший контекст займає пам'ять.",
  "%s free / %s": "%s вільно / %s",
  "Faster when it edits code": "Швидше під час зміни коду",
- "It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function.": "Вгадує наступні слова й залишає правильні. Набагато швидше, коли змінює наданий йому код, повільніше з усім новим. Лише для моделей із цією функцією."
+ "It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function.": "Вгадує наступні слова й залишає правильні. Набагато швидше, коли змінює наданий йому код, повільніше з усім новим. Лише для моделей із цією функцією.",
+ "Later": "Пізніше",
+ "Open again": "Відкрити знову",
+ "The desktop theme changed. Save the changes in progress, then open the window again.": "Тему стільниці змінено. Збережіть поточні зміни й відкрийте вікно знову."
 }

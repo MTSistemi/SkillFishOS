@@ -83,11 +83,18 @@ except Exception:
 # with the brass theme the sheets come back untouched. Without the module (an
 # older skillfish-base) the window stays brass.
 try:
-    from palette import PALETTE, qt_palette, restyle
-    _set_sheet = QWidget.setStyleSheet
-    QWidget.setStyleSheet = lambda self, sheet: _set_sheet(self, restyle(sheet))
+    from palette import adopt, qt_palette, restyle, watch
+    # loaded twice (by the tests), the hook must not end up hooking itself
+    _set_sheet = getattr(QWidget.setStyleSheet, "plain", QWidget.setStyleSheet)
+
+    def _themed_sheet(self, sheet):
+        # the sheet as it was written is kept: another theme starts from it
+        self._brass_sheet = sheet
+        _set_sheet(self, restyle(sheet))
+    _themed_sheet.plain = _set_sheet
+    QWidget.setStyleSheet = _themed_sheet
 except Exception:
-    PALETTE = qt_palette = None
+    qt_palette = watch = None
 
     def restyle(sheet):
         return sheet
@@ -455,15 +462,15 @@ def snapd_get(path):
 
 # Discover-style top categories -> freedesktop members + snapd category names
 CATEGORIES = [
-    ("Game",        L("Giochi", "Games"),              "🎮", {"Game"}, ["games"]),
-    ("Development", L("Sviluppo", "Development"),       "🛠️", {"Development"}, ["development"]),
-    ("Graphics",    L("Grafica", "Graphics"),           "🎨", {"Graphics"}, ["art-and-design"]),
-    ("AudioVideo",  L("Multimedia", "Multimedia"),      "🎬", {"AudioVideo", "Audio", "Video"}, ["music-and-audio", "photo-and-video"]),
-    ("Network",     L("Internet", "Internet"),          "🌐", {"Network"}, ["social", "news-and-weather"]),
-    ("Office",      L("Produttività", "Productivity"),  "📝", {"Office"}, ["productivity", "finance"]),
-    ("Education",   L("Istruzione e scienza", "Education & science"), "📚", {"Education", "Science"}, ["education", "science"]),
-    ("System",      L("Sistema", "System"),             "⚙️", {"System", "Settings"}, ["devices-and-iot", "server-and-cloud"]),
-    ("Utility",     L("Utilità", "Utilities"),          "🧰", {"Utility", "Accessibility"}, ["utilities", "personalisation"]),
+    ("Game",        L("Giochi", "Games"),              "applications-games", {"Game"}, ["games"]),
+    ("Development", L("Sviluppo", "Development"),       "applications-development", {"Development"}, ["development"]),
+    ("Graphics",    L("Grafica", "Graphics"),           "applications-graphics", {"Graphics"}, ["art-and-design"]),
+    ("AudioVideo",  L("Multimedia", "Multimedia"),      "applications-multimedia", {"AudioVideo", "Audio", "Video"}, ["music-and-audio", "photo-and-video"]),
+    ("Network",     L("Internet", "Internet"),          "applications-internet", {"Network"}, ["social", "news-and-weather"]),
+    ("Office",      L("Produttività", "Productivity"),  "applications-office", {"Office"}, ["productivity", "finance"]),
+    ("Education",   L("Istruzione e scienza", "Education & science"), "applications-education", {"Education", "Science"}, ["education", "science"]),
+    ("System",      L("Sistema", "System"),             "applications-system", {"System", "Settings"}, ["devices-and-iot", "server-and-cloud"]),
+    ("Utility",     L("Utilità", "Utilities"),          "applications-utilities", {"Utility", "Accessibility"}, ["utilities", "personalisation"]),
 ]
 CAT_NAME = {c[0]: c[1] for c in CATEGORIES}
 CAT_SNAP = {c[0]: c[4] for c in CATEGORIES}
@@ -1714,9 +1721,10 @@ class Hub(QMainWindow):
             if w is not None: w.setParent(None)
         self.catbtns = {}; self.subbtns = {}
         active = getattr(self, "_active_cat", None)
-        for k, name, emoji, _m, _s in CATEGORIES:
+        for k, name, icon, _m, _s in CATEGORIES:
             caret = "▾" if k == active else "▸"
-            b = self._mk_btn("%s  %s   %s" % (caret, emoji, name), lambda _c, kk=k: self._click_category(kk))
+            b = self._mk_btn(" %s  %s" % (name, caret), lambda _c, kk=k: self._click_category(kk))
+            b.setIcon(QIcon.fromTheme(icon)); b.setIconSize(QSize(22, 22))
             self.catbtns[k] = b; self.catlay.addWidget(b)
             if k == active and self.cat:
                 present = set()
@@ -2764,7 +2772,7 @@ class Hub(QMainWindow):
             col = QVBoxLayout(); col.setSpacing(0); nl = QLabel(name); nl.setStyleSheet("color:#f1e3c6;font-weight:700;")
             il = QLabel(info); il.setStyleSheet("color:#b9a07a;font-size:12px;"); il.setWordWrap(True); col.addWidget(nl); col.addWidget(il); rl.addLayout(col, 1)
             if not path and name not in ("debian", "skillfishos"):
-                rb = QPushButton("🗑"); rb.setFixedWidth(36); rb.clicked.connect(lambda _c, n=name: self.repo_remove(n)); rb.setStyleSheet("QPushButton{background:transparent;color:#cf8a6a;border:none;font-size:16px;}"); rl.addWidget(rb)
+                rb = QPushButton(); rb.setIcon(QIcon.fromTheme("edit-delete")); rb.setToolTip(L("Rimuovi", "Remove")); rb.setFixedWidth(36); rb.clicked.connect(lambda _c, n=name: self.repo_remove(n)); rb.setStyleSheet("QPushButton{background:transparent;color:#cf8a6a;border:none;font-size:16px;}"); rl.addWidget(rb)
             self.p_lay.addWidget(row)
         # flatpak remotes
         if have("flatpak"):
@@ -2927,6 +2935,20 @@ def _non_morire(tipo, valore, traccia):
         pass
 
 
+def _new_theme(app, window, colours):
+    """The desktop took another theme: the open window follows it. Every sheet
+    is written again from its brass original, so nothing on the page is lost."""
+    adopt(colours)
+    app.setPalette(qt_palette())
+    app.setStyleSheet(restyle(STILE_APP))
+    for w in app.allWidgets():
+        sheet = getattr(w, "_brass_sheet", None)
+        if sheet is not None:
+            _set_sheet(w, restyle(sheet))
+        w.update()
+    window._build_categories()
+
+
 def main():
     sys.excepthook = _non_morire
     app = QApplication(sys.argv); app.setApplicationName("SkillFishOS Hub"); app.setDesktopFileName("os.skillfish.hub"); app.setWindowIcon(QIcon(ICON_APP))
@@ -2934,7 +2956,10 @@ def main():
     if qt_palette:
         app.setPalette(qt_palette())
     app.setStyleSheet(restyle(STILE_APP))
-    w = Hub(); w.show(); w.raise_(); w.activateWindow(); sys.exit(app.exec())
+    w = Hub()
+    if watch:
+        watch(w, lambda colours: _new_theme(app, w, colours))
+    w.show(); w.raise_(); w.activateWindow(); sys.exit(app.exec())
 
 if __name__ == "__main__":
     main()
