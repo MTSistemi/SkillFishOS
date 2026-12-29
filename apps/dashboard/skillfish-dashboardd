@@ -1263,6 +1263,7 @@ def user_env():
 # The window does these things on the machine; here they are done for the
 # desktop user from the web. Overrides are FILES in that user's home, so they
 # are written as root and handed back to the user.
+CC_MESA_CLI = "/usr/bin/skillfish-mesa"
 CC_MESA_ICD = "/opt/skillfish-gfx1013/share/vulkan/icd.d/radeon_icd.x86_64.json"
 # LD_LIBRARY_PATH for the flatpaks: only what our RADV needs from outside the
 # runtime, never our Mesa directory (see "LD_LIBRARY_PATH POINTS AT DIPENDENZE"
@@ -1414,11 +1415,23 @@ def cc_mesa_stato(app):
     return False
 
 
+def cc_mesa_refused():
+    """skillfish-mesa knows where our driver must not be used: on another machine
+    the games lose theirs, on another kernel the GPU hangs."""
+    try:
+        p = subprocess.run([CC_MESA_CLI, "json"], capture_output=True, text=True, timeout=20)
+        return bool(json.loads(p.stdout).get("motivo"))
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        return True
+
+
 def cc_mesa_set(app, on):
     if app not in CC_APP:
         return {"ok": False, "err": "Unknown app."}
     if on and not os.path.exists(CC_MESA_ICD):
         return {"ok": False, "err": "Our Mesa is not installed."}
+    if on and cc_mesa_refused():
+        return {"ok": False, "err": "Our Mesa needs a BC-250 and the SkillFishOS kernel."}
     c = _cc_override(app)
     _cc_pulisci_unset(c, CC_MESA_NOSTRE)
     if on:

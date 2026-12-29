@@ -641,7 +641,8 @@ class Pagina(PaginaBase):
             # ticked and locked, rather than pretending to be a choice.
             sistema_on = bool(st.get("attivo"))
             for cb in (self.m_steam, self.m_heroic):
-                cb.setEnabled(not sistema_on)
+                # what is refused cannot be ticked, what is on can always go off
+                cb.setEnabled(not sistema_on and (cb.isChecked() or not st.get("motivo")))
             if sistema_on and not self._mesa_in_corso:
                 self.e_mesa.setText(L("Con il driver di sistema acceso, i lanciatori lo prendono da lì.",
                                       "With the system driver on, the launchers take it from there."))
@@ -670,12 +671,13 @@ class Pagina(PaginaBase):
         m = _mesa_modulo()
         if m is None:
             return
+        said = L("Vale dal prossimo avvio del lanciatore.", "Takes effect the next time the launcher starts.")
         for cb, app in ((self.m_steam, STEAM_APP), (self.m_heroic, HEROIC_APP)):
             try:
                 (m.accendi if cb.isChecked() else m.spegni)(app)
             except Exception as e:
-                self.toast(str(e))
-        self.e_mesa.setText(L("Vale dal prossimo avvio del lanciatore.", "Takes effect the next time the launcher starts."))
+                said = str(e)
+        self.e_mesa.setText(said)
         self.aggiorna()
 
     def _mesa_sistema(self, on):

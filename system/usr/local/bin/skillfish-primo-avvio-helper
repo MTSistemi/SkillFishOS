@@ -54,6 +54,8 @@ echo "chosen: $(tr '\n' ' ' < "$SCELTE")"
 # The state of an earlier attempt goes: the window would read its "incompleto"
 # and stop looking before the new one has begun.
 rm -f /var/lib/skillfish/flatpaks-stato.json
+# A new choice starts from nothing: what is asked for now is wanted now.
+rm -f /var/lib/skillfish/primo-avvio-fatte.txt /var/lib/skillfish/primo-avvio-giri
 # --no-block: la finestra deve poter mostrare l'avanzamento mentre il servizio
 # lavora, non restare ferma ad aspettare che finisca.
 systemctl start --no-block "$SERVIZIO"

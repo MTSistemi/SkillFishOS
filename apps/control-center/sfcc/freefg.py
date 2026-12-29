@@ -232,6 +232,22 @@ def _key(t):
     return "%s|%s|%s" % (t["launcher"], t["path"], t["id"])
 
 
+def _replace(path, data):
+    """Write a launcher's file whole or not at all: it holds the settings of every
+    game, and a full disk half way through a plain write would lose them."""
+    path = Path(path).resolve()
+    tmp = path.with_name(path.name + ".skillfish-tmp")
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def neutralize(exe):
     """Set the GE variables to 0 in every Steam/Heroic entry of this game,
     remembering what was there. Returns the entries changed."""
@@ -255,10 +271,12 @@ def neutralize(exe):
             continue
         values = {k: v for k, v in cur.items()}
         values[field] = new
-        p.write_bytes(lc.patch(t, data, values))
+        patched = lc.patch(t, data, values)
+        # The original first: if the next entry fails, this one can still go back.
         originals.setdefault(_key(t), {"campo": field, "originale": old, "scritto": new})
+        _save_originals(originals)
+        _replace(p, patched)
         changed.append(_key(t))
-    _save_originals(originals)
     return changed
 
 
@@ -285,10 +303,10 @@ def restore_entries(exe):
             back = " ".join(x for x in (now or "").split() if x not in ("%s=0" % k for k in GE_VARS)) or None
         values = dict(cur)
         values[rec["campo"]] = back
-        p.write_bytes(lc.patch(t, data, values))
+        _replace(p, lc.patch(t, data, values))
         originals.pop(_key(t))
+        _save_originals(originals)
         done.append(_key(t))
-    _save_originals(originals)
     return done
 
 
@@ -299,15 +317,18 @@ def _install_py(*args, timeout=1800):
 
 
 def install(exe):
-    neutralize(exe)
-    rc, out = _install_py("install", exe, *INSTALL_ARGS)
-    if rc != 0 or not installed(exe):
+    try:
+        neutralize(exe)
+        rc, out = _install_py("install", exe, *INSTALL_ARGS)
+        if rc != 0 or not installed(exe):
+            raise RuntimeError(out or "install failed")
+    except Exception:
         # Nothing of FreeFG went in: the entries go back as they were.
         try:
             restore_entries(exe)
         except Exception:  # noqa: BLE001 - the install error is the one to report
             pass
-        raise RuntimeError(out or "install failed")
+        raise
     return out
 
 

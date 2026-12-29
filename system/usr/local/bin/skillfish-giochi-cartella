@@ -23,7 +23,13 @@ log() { echo "[skillfish-giochi] $*"; }
 # --- l'utente vero ----------------------------------------------------------
 # Il primo utente umano: e' quello creato dall'installatore. Si guarda l'uid
 # invece del nome perche' il nome lo sceglie chi installa.
-UTENTE=$(awk -F: '$3 >= 1000 && $3 < 65000 { print $1; exit }' /etc/passwd)
+# When /games already belongs to somebody, it is that person: on a machine with two
+# accounts this runs again, and must not hand the library to the other one.
+UTENTE=$(stat -c %U "$GIOCHI" 2>/dev/null)
+case "$(id -u "$UTENTE" 2>/dev/null)" in
+    ""|0|[0-9]|[0-9][0-9]|[0-9][0-9][0-9]|65534) UTENTE="" ;;
+esac
+[ -n "$UTENTE" ] || UTENTE=$(awk -F: '$3 >= 1000 && $3 < 65000 { print $1; exit }' /etc/passwd)
 if [ -z "$UTENTE" ]; then
     log "no user: nothing to set up"
     exit 0
@@ -86,7 +92,7 @@ if ha com.heroicgameslauncher.hgl; then
         --filesystem='~/.local/share/Steam' --device=all
 fi
 
-for e in io.github.ryubing.Ryujinx dev.eden_emu.eden org.libretro.RetroArch; do
+for e in net.lutris.Lutris io.github.ryubing.Ryujinx dev.eden_emu.eden org.libretro.RetroArch; do
     ha "$e" && override "$e" --filesystem="$GIOCHI" --device=all
 done
 
@@ -135,7 +141,8 @@ fi
 # che c'e'. Si prepara solo la cartella con il suo file di riconoscimento, cosi'
 # quando l'utente aggiunge la libreria dall'interfaccia la trova gia' pronta.
 # chown -h: the owner of a link, never of the file it points to.
-chown -hR "$UTENTE:$GRUPPO" "$GIOCHI/SteamLibrary"
+# Only what is root's or nobody's: what another person of this machine put there is theirs.
+find "$GIOCHI/SteamLibrary" -xdev \( -uid 0 -o -nouser \) -exec chown -h "$UTENTE:$GRUPPO" {} +
 runuser -u "$UTENTE" -- mkdir -p "$GIOCHI/SteamLibrary/steamapps"
 
 # --- la riparazione ---------------------------------------------------------

@@ -12,8 +12,8 @@ notify() {
   elif command -v notify-send >/dev/null 2>&1; then notify-send "$TITLE" "$1"; fi
 }
 loopdev_of() { losetup -nO NAME -j "$1" 2>/dev/null | head -1; }
-# where the device is mounted, spaces included (findmnt prints them as \x20)
-mp_of() { findmnt -nro TARGET "$1" 2>/dev/null | head -1 | sed 's/\\x20/ /g'; }
+# where the device is mounted. Never -r: it writes spaces, accents and Cyrillic as \xNN
+mp_of() { findmnt -nlo TARGET "$1" 2>/dev/null | head -1; }
 
 if [ "$1" = "-u" ]; then
   ISO="$2"; DEV="$(loopdev_of "$ISO")"

@@ -24,6 +24,15 @@ STATO=/var/lib/skillfish/flatpaks-stato.json
 SCELTE=/var/lib/skillfish/primo-avvio-scelte.txt
 CATALOGO=/usr/share/skillfish/primo-avvio-catalogo.json
 REPO=/var/lib/flatpak/repo
+# One id per line: what this job has already put in. The list is gone through again at
+# every start until all of it succeeded, and an application the user has removed in
+# the meantime must not come back because another one cannot be downloaded.
+FATTE=/var/lib/skillfish/primo-avvio-fatte.txt
+# Starts that ended with something missing: after five it is not the network any more
+# (an application taken off Flathub, for example), and the job stops coming back.
+GIRI=/var/lib/skillfish/primo-avvio-giri
+fatta() { grep -qxF "$1" "$FATTE" 2>/dev/null; }
+segna_fatta() { fatta "$1" || printf '%s\n' "$1" >> "$FATTE"; }
 
 log() { echo "[skillfish-flatpaks] $*" | tee -a /var/log/skillfish-flatpaks.log; }
 
@@ -150,8 +159,14 @@ scrivi_stato 0 0 "inizio"
 for i in "${!IDS[@]}"; do
     id="${IDS[$i]}"; nome="${NOMI[$i]}"
 
+    if fatta "$id"; then
+        log "$nome was installed at an earlier start: left as it is."
+        scrivi_stato $((i + 1)) 0 "scarico"
+        continue
+    fi
     if flatpak info --system "$id" >/dev/null 2>&1; then
         log "$nome is there already."
+        segna_fatta "$id"
         scrivi_stato $((i + 1)) 0 "scarico"
         continue
     fi
@@ -182,6 +197,7 @@ for i in "${!IDS[@]}"; do
 
         if wait "$PID"; then
             log "$nome installed."
+            segna_fatta "$id"
             done_ok=1
             break
         fi
@@ -243,6 +259,13 @@ if [ "$MANCATE" -eq 0 ]; then
     log "all installed."
 else
     scrivi_stato "${#IDS[@]}" 100 "incompleto"
-    log "$MANCATE not installed: the job is not marked as finished."
+    n=$(cat "$GIRI" 2>/dev/null); n=$(( ${n:-0} + 1 ))
+    echo "$n" > "$GIRI"
+    if [ "$n" -ge 5 ]; then
+        touch "$SEGNA"
+        log "$MANCATE not installed after $n starts: giving up, the Hub can still install them."
+    else
+        log "$MANCATE not installed: the job is not marked as finished."
+    fi
 fi
 exit 0

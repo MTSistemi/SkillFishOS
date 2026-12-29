@@ -44,7 +44,7 @@ case "$target" in
         # Chiudere gamescope fa tornare KDE, che non e' mai stato chiuso.
         # Prima lo script, poi gamescope: cosi' non viene rilanciato.
         run pkill -f skillfish-gaming-mode 2>/dev/null || true
-        run pkill -x gamescope 2>/dev/null || true
+        run pkill -x 'gamescope(-wl)?' 2>/dev/null || true    # recent ones rename themselves
         run pkill -x gamescopereaper 2>/dev/null || true
         ;;
     gamescope | gaming | steamos)
