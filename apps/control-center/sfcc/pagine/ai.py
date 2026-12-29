@@ -326,6 +326,7 @@ def dim(n):
 
 class Aggiornatore(QThread):
     """skillfish-unsloth-update through pkexec, one line at a time."""
+    lungo = L("l'aggiornamento di Unsloth Studio", "the update of Unsloth Studio")
     riga = pyqtSignal(str)
     fine = pyqtSignal(int)
 

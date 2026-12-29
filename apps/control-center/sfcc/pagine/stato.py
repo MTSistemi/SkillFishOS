@@ -16,9 +16,9 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton
 
 from .. import stile
-from ..comune import (CMD_TEMA, CU_STATO, FREEZE_FLAG, FREEZE_LOG, GOV_CONF, L, VENTOLA_STATO, battito,
+from ..comune import (CMD_TEMA, CU_STATO, FREEZE_FLAG, FREEZE_LOG, GOV_CONF, L, battito,
                       giri_ventola, gradi_cpu, hwmon_valore, leggi_json, leggi_testo, sh,
-                      temi_installati, versione_pacchetto)
+                      temi_installati, ventola_viva, versione_pacchetto)
 from ..demone import in_sfondo
 from ..finestra import PaginaBase
 from ..stile import Anello, Numerone, Scheda, Stato, griglia_schede, intestazione
@@ -259,7 +259,7 @@ class Pagina(PaginaBase):
         righe = cu.get("rows") or {}
         self.r_cu_righe.setText(" ".join("%x" % righe[k] for k in sorted(righe)) if righe else "—")
 
-        s = leggi_json(VENTOLA_STATO, {})
+        s = ventola_viva()
         if s:
             giri = next((x.get("value") for x in s.get("sensori", []) if x.get("type") == "fan" and x.get("value")), None)
             self.n_ventola.imposta(int(giri) if giri else None)

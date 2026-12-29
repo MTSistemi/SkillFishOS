@@ -36,11 +36,21 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QHBoxLayout,
                              QVBoxLayout, QWidget)
 
 sys.path.insert(0, "/usr/share/skillfish")
+# Italian is written here, every other language comes from the shared dictionary by the
+# English text; without the dictionary the window opens in English.
 try:
-    from i18n import L
+    from i18n import lingua, traduttore
+    IT, _TR = lingua() == "it", traduttore()
 except Exception:                                        # pragma: no cover
-    def L(it, en):
-        return it if (os.environ.get("LANG", "") or "").startswith("it") else en
+    IT = (os.environ.get("LANG", "") or "").startswith("it")
+
+    def _TR(en):
+        return en
+
+
+def L(it, en):
+    return it if IT else _TR(en)
+
 
 CATALOGO = "/usr/share/skillfish/primo-avvio-catalogo.json"
 STATO = "/var/lib/skillfish/flatpaks-stato.json"
@@ -49,8 +59,6 @@ SCELTE = "/var/lib/skillfish/primo-avvio-scelte.txt"
 HELPER = "/usr/local/bin/skillfish-primo-avvio-helper"
 ICONA = "/usr/share/icons/hicolor/256x256/apps/skillfishos.png"
 ZITTO = os.path.expanduser("~/.config/skillfish-primo-avvio-zitto")
-
-IT = (os.environ.get("LANG", "") or "").startswith("it")
 
 FONDO = "#15110d"
 SCHEDA = "#1f1913"
@@ -141,7 +149,7 @@ class VoceApp(QFrame):
         self.casella = QCheckBox(app.get("nome", self.id))
         self.casella.setChecked(bool(app.get("scelto")))
         g.addWidget(self.casella)
-        d = app.get("desc_it" if IT else "desc_en", "")
+        d = L(app.get("desc_it", ""), app.get("desc_en", ""))
         if d:
             e = QLabel(d)
             e.setObjectName("desc")
@@ -194,11 +202,11 @@ class PaginaScelta(QWidget):
         dv.setSpacing(6)
 
         for cat in catalogo():
-            c = QLabel(cat.get("nome_it" if IT else "nome_en", cat.get("id", "")))
+            c = QLabel(L(cat.get("nome_it"), cat.get("nome_en")) or cat.get("id", ""))
             c.setObjectName("cat")
             dv.addSpacing(8)
             dv.addWidget(c)
-            d = cat.get("descrizione_it" if IT else "descrizione_en", "")
+            d = L(cat.get("descrizione_it", ""), cat.get("descrizione_en", ""))
             if d:
                 e = QLabel(d)
                 e.setObjectName("catsub")
@@ -338,6 +346,7 @@ class PaginaAvanzamento(QWidget):
         s.setWordWrap(True)
         col.addWidget(t)
         col.addWidget(s)
+        self.in_corso = (t, s)
         testa.addLayout(col, 1)
         v.addLayout(testa)
         v.addSpacing(4)
@@ -364,6 +373,13 @@ class PaginaAvanzamento(QWidget):
 
         self.t = QTimer(self)
         self.t.timeout.connect(self.leggi)
+
+    def niente(self):
+        """Nothing was chosen: no service runs and no status file will ever come."""
+        for w in self.in_corso:
+            w.hide()
+        self.nota.setText(L("Tutto pronto. Non ho installato niente: quando vorrai, le applicazioni sono nell'Hub di SkillFishOS.",
+                            "All set. Nothing was installed: you find the applications in the SkillFishOS Hub whenever you want them."))
 
     def parti(self):
         self.leggi()
@@ -468,7 +484,10 @@ class Finestra(QWidget):
             return
 
         self.pile.setCurrentWidget(self.avanz)
-        self.avanz.parti()
+        if scelte:
+            self.avanz.parti()
+        else:
+            self.avanz.niente()
 
     def chiudi(self):
         if self.avanz.zitto.isChecked():

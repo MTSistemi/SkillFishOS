@@ -18,6 +18,7 @@ from ..stile import Scheda, Stato, griglia_schede, intestazione
 
 EMUDECK_SH = "/usr/local/share/skillfish/install-emudeck.sh"
 EMU_SH = "/usr/local/share/skillfish/install-emulators.sh"
+FLATHUB = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 EMUDECK_APP = os.path.expanduser("~/Applications/EmuDeck.AppImage")
 
 
@@ -52,6 +53,7 @@ def flatpak_installati():
 
 
 class Lavoro(QThread):
+    lungo = L("l'installazione degli emulatori", "the installation of the emulators")
     riga = pyqtSignal(str)
     fine = pyqtSignal(int)
 
@@ -140,14 +142,17 @@ class Pagina(PaginaBase):
         if not scelti:
             self.toast(L("Niente selezionato.", "Nothing selected."))
             return
-        self._avvia(["flatpak", "install", "--user", "-y", "flathub"] + scelti)
+        # on a fresh system Flathub is known to the machine and not to the user, and
+        # an install for the user finds nothing there: it is added first
+        self._avvia(["sh", "-c", 'flatpak remote-add --user --if-not-exists flathub "$0" && exec flatpak install --user -y flathub "$@"',
+                     FLATHUB] + scelti, "flatpak install --user flathub " + " ".join(scelti))
 
-    def _avvia(self, cmd):
+    def _avvia(self, cmd, mostra=""):
         if self._lavoro is not None:
             return
         self.log.clear()
         self.log.show()
-        self.log.appendPlainText("$ " + " ".join(cmd))
+        self.log.appendPlainText("$ " + (mostra or " ".join(cmd)))
         self._lavoro = Lavoro(cmd, self)
         self._lavoro.riga.connect(self.log.appendPlainText)
         self._lavoro.fine.connect(self._finito)

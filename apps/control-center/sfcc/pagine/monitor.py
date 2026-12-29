@@ -25,7 +25,8 @@ from PyQt6.QtWidgets import (QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxL
                              QWidget)
 
 from .. import stile
-from ..comune import L, battito, giri_ventola, gradi_cpu, hwmon_valore, leggi_json, VENTOLA_STATO
+from ..comune import L, battito, giri_ventola, gradi_cpu, hwmon_valore, ventola_viva
+from ..demone import in_sfondo
 from ..finestra import PaginaBase
 from ..grafico_unita import GraficoUnita
 from ..stile import intestazione
@@ -222,7 +223,7 @@ def leggi_tutto():
             v["fan"] = r
             break
     if v["fan"] is None:
-        v["fan"] = giri_ventola(leggi_json(VENTOLA_STATO, {}))
+        v["fan"] = giri_ventola(ventola_viva())
     try:
         with open("/proc/meminfo") as fh:
             m = dict((ln.split(":")[0], int(ln.split()[1])) for ln in fh if ":" in ln)
@@ -411,6 +412,20 @@ def gddr6_gradi():
         return righe[2], []
     gradi = [(int(w) & 0xFF) * 2 - 40 for w in righe[3].split() if w.isdigit()]
     return ("ok", gradi) if len(gradi) == GDDR6_CHIP else (righe[2], [])
+
+
+def gddr6_motivo(en):
+    """The helper's reason in the language of the window. What is not here comes from
+    the collector itself, and is shown as it is."""
+    return {
+        "The program that reads the memory is not installed.":
+            L("Il programma che legge la memoria non è installato.", "The program that reads the memory is not installed."),
+        "This is not a BC-250.": L("Questa non è una BC-250.", "This is not a BC-250."),
+        "The last reading was cut off badly: a restart is needed.":
+            L("L'ultima lettura è stata interrotta male: serve un riavvio.", "The last reading was cut off badly: a restart is needed."),
+        "The program that reads the memory refuses this machine.":
+            L("Il programma che legge la memoria rifiuta questa macchina.", "The program that reads the memory refuses this machine."),
+    }.get(en, en)
 
 
 def gddr6_stato():
@@ -906,6 +921,8 @@ class SchedaGddr6(stile.Scheda):
         self.demone = demone
         self._attiva = False
         self._in_corso = False
+        self._chiesto = False       # a reading of the state is on its way
+        self._errore = ""           # what the last press ended with
 
         testa = QHBoxLayout()
         testa.setSpacing(18)
@@ -969,14 +986,26 @@ class SchedaGddr6(stile.Scheda):
         try:
             r = self.demone.cmd(cmd="gddr6",
                                 azione="ferma" if self._attiva else "avvia") or {}
-            if not r.get("ok"):
-                self.nota.setText(str(r.get("errore") or r.get("err") or L("non riuscito", "failed")))
+            # kept until the next press: the readings below come back in a moment
+            # and used to write their own note over it
+            self._errore = "" if r.get("ok") else gddr6_motivo(str(r.get("errore") or r.get("err") or L("non riuscito", "failed")))
         finally:
             self._in_corso = False
         self.aggiorna()
 
     def aggiorna(self):
-        st = gddr6_stato()
+        """Ask for the state off the window's thread: the helper starts a second
+        program and several systemctl, and it runs every three seconds."""
+        if self._chiesto:
+            return
+        self._chiesto = True
+
+        def arrivato(st):
+            self._chiesto = False
+            self._mostra(st)
+        in_sfondo(gddr6_stato, arrivato, self)
+
+    def _mostra(self, st):
         self._attiva = bool(st.get("attiva"))
         da = st.get("da")
         motivo = st.get("perche_no")
@@ -987,8 +1016,10 @@ class SchedaGddr6(stile.Scheda):
         self.badge.setText(L("in lettura", "reading") if self._attiva else L("spenta", "off"))
         self.badge.tono("bene" if self._attiva else "quieto")
 
-        if motivo:
-            self.nota.setText(str(motivo))
+        if self._errore:
+            self.nota.setText(self._errore)
+        elif motivo:
+            self.nota.setText(gddr6_motivo(str(motivo)))
         elif self._attiva and da is not None:
             # The same two keys the Monitor window uses: one string, translated
             # once, whichever of the three faces the person is looking at.
@@ -1097,7 +1128,6 @@ class Pagina(PaginaBase):
             # of this timer costs a subprocess.
             self._giro_mem = QTimer(self)
             self._giro_mem.timeout.connect(self.scheda_mem.aggiorna)
-            self._giro_mem.start(3000)
         self.barre = BarreCore()
         self.colonne = 0
         self._disponi(2)
@@ -1136,6 +1166,9 @@ class Pagina(PaginaBase):
     # ---- live -------------------------------------------------------------------
     def attiva(self):
         super().attiva()            # builds the page the first time
+        if self.scheda_mem is not None:
+            self.scheda_mem.aggiorna()
+            self._giro_mem.start(3000)
         # a recording double-clicked in the file manager
         path, self.finestra.file_da_aprire = self.finestra.file_da_aprire, None
         if path:
@@ -1150,6 +1183,8 @@ class Pagina(PaginaBase):
 
     def disattiva(self):
         super().disattiva()
+        if self.scheda_mem is not None:
+            self._giro_mem.stop()   # nobody is looking
         if self.campionatore is not None and self._rec is None:
             self.campionatore.ferma()
             self.campionatore.wait(1500)
@@ -1261,6 +1296,10 @@ class Pagina(PaginaBase):
                                               os.path.splitext(sorg)[0] + ".csv", "CSV (*.csv)")
         if not dest:
             return
+        if os.path.realpath(dest) == os.path.realpath(sorg):
+            # opened for writing it would be empty before the first line is read
+            self.toast(L("È la registrazione stessa: scegli un altro nome.", "That is the recording itself: choose another name."), 6)
+            return
         nomi = self._nomi()
         try:
             with open(sorg, newline="") as f, open(dest, "w", newline="") as g:
@@ -1286,7 +1325,11 @@ class Pagina(PaginaBase):
             with open(path, newline="") as f:
                 rd = csv.reader(l for l in f if not l.startswith("#"))
                 header = next(rd)
-                chiavi = [VECCHI_NOMI.get(k, k) for k in header[1:]]
+                # an exported file has the names of the charts in the place of the keys
+                esportati = {nome: k for k, nome in self._nomi().items()}
+                chiavi = [VECCHI_NOMI.get(k) or esportati.get(k, k) for k in header[1:]]
+                if not set(chiavi) & set(REC_KEYS):
+                    raise ValueError(L("non riconosco le sue colonne", "its columns are not known here"))
                 for row in rd:
                     if not row:
                         continue

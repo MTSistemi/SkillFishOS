@@ -72,7 +72,11 @@ def pulisci(d):
         errore("Invalid request.")
 
     curva = []
-    for p in (d.get("curva") or [])[:PUNTI_MAX]:
+    # Refused, not shortened: cutting it dropped the hottest points, and above the
+    # last one left the fan stays at that one's speed.
+    if len(d.get("curva") or []) > PUNTI_MAX:
+        errore("The curve has too many points.")
+    for p in d.get("curva") or []:
         if not isinstance(p, (list, tuple)) or len(p) != 2:
             continue
         t = _num(p[0], -20, 120, None)

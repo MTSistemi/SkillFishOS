@@ -391,7 +391,142 @@ def test_a_full_disk_ends_the_recording_and_says_so(window, monkeypatch, tmp_pat
     m._campione({"_t": time.time(), "cpu_temp": 56.0})
 
 
+def test_an_exported_recording_opens_again(window, monkeypatch, tmp_path):
+    monitor = module("monitor")
+    f = tmp_path / "rec.sfmon"
+    f.write_text(RECORDING)
+    m = window("monitor", file_da_aprire=str(f)).pagine["monitor"]
+    said = []
+    monkeypatch.setattr(m, "toast", lambda text, seconds=4: said.append(text))
+    # onto itself: the recording must still be there afterwards
+    monkeypatch.setattr(monitor.QFileDialog, "getSaveFileName", lambda *a, **k: (str(f), ""))
+    m._esporta_csv()
+    assert f.read_text() == RECORDING and said
+    out = tmp_path / "rec.csv"
+    monkeypatch.setattr(monitor.QFileDialog, "getSaveFileName", lambda *a, **k: (str(out), ""))
+    m._esporta_csv()
+    assert "cpu_temp" not in out.read_text().splitlines()[0]
+    before = m._vista
+    m._chiudi_registrazione()
+    m._carica(str(out))
+    assert m._vista_path == str(out) and len(m._vista) == len(before)
+    m._chiudi_registrazione()
+    (tmp_path / "other.csv").write_text("t_sec,apples,pears\n0,1,2\n")
+    m._carica(str(tmp_path / "other.csv"))
+    assert m._vista is None
+
+
+def test_the_error_of_the_memory_reading_stays_on_screen(window, monkeypatch):
+    monitor = module("monitor")
+    monkeypatch.setattr(monitor, "gddr6_disponibile", lambda: True)
+    monkeypatch.setattr(monitor, "gddr6_stato", lambda: {"attiva": False})
+    w = window("monitor", answers={"gddr6": {"ok": False, "errore": "This is not a BC-250."}})
+    card = w.pagine["monitor"].scheda_mem
+    assert w.pagine["monitor"]._giro_mem.isActive()
+    card._premuto()
+    spin(lambda: not card._chiesto)
+    assert "BC-250" in card.nota.text()
+    w.mostra("console")
+    assert not w.pagine["monitor"]._giro_mem.isActive()
+
+
+# ---------------------------------------------------------- closing, downloads --
+def test_closing_during_a_download_asks_first(window, monkeypatch):
+    giochi = module("giochi")
+    w = window("console")
+    go = threading.Event()
+
+    class Slow(giochi.Scarica):
+        def run(self):
+            go.wait(10)
+    t = Slow("", "x", [], None, w)
+    t.start()
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda *a, **k: asked.append(a[2]) or QMessageBox.StandardButton.No)
+    w.show()
+    assert not w.close() and w.isVisible() and giochi.Scarica.lungo in asked[0]
+    assert demone.lavori_in_corso(w) and not w.riapri()
+    # the system closes it: nobody is there to answer
+    w.senza_domande = True
+    assert w.close() and len(asked) == 2
+    go.set()
+    t.wait(5000)
+    assert not demone.lavori_in_corso(w)
+
+
+def test_what_a_cut_download_left_is_removed_later(monkeypatch, tmp_path):
+    giochi = module("giochi")
+    temp, tools = tmp_path / "tmp", tmp_path / "tools"
+    for d in (temp, tools, tools / ".ge-proton-old" / "GE-Proton11-1", tools / ".ge-proton-new", tools / "GE-Proton11-6"):
+        d.mkdir(parents=True, exist_ok=True)
+    (temp / "ge-proton-a.tar.gz").write_text("half")
+    (temp / "ge-proton-b.tar.gz").write_text("in use")
+    (temp / "something.tar.gz").write_text("not ours")
+    for p in (temp / "ge-proton-a.tar.gz", temp / "something.tar.gz", tools / ".ge-proton-old", tools / "GE-Proton11-6"):
+        os.utime(p, (1, 1))
+    monkeypatch.setattr(giochi.tempfile, "gettempdir", lambda: str(temp))
+    giochi.togli_avanzi([str(tools), str(tmp_path / "missing")])
+    assert sorted(p.name for p in temp.iterdir()) == ["ge-proton-b.tar.gz", "something.tar.gz"]
+    assert sorted(p.name for p in tools.iterdir()) == [".ge-proton-new", "GE-Proton11-6"]
+
+
+def test_the_default_proton_is_not_removed(window, monkeypatch, tmp_path):
+    giochi = module("giochi")
+    steam, heroic = tmp_path / "steam", tmp_path / "heroic"
+    for d in (steam, heroic):
+        (d / "GE-Proton11-6").mkdir(parents=True)
+    monkeypatch.setattr(giochi, "STEAM_TOOLS", str(steam))
+    monkeypatch.setattr(giochi, "HEROIC_TOOLS", str(heroic))
+    monkeypatch.setattr(giochi, "proton_installati", lambda: {"steam": ["GE-Proton11-6"], "heroic": ["GE-Proton11-6"]})
+    monkeypatch.setattr(giochi.Pagina, "_scarica_elenco", lambda self: {"ok": True, "versioni": []})
+    monkeypatch.setattr(giochi, "steam_default", lambda: "GE-Proton11-6")
+    monkeypatch.setattr(giochi, "heroic_default", lambda: "")
+    g = window("giochi").pagine["giochi"]
+    said = []
+    monkeypatch.setattr(g, "toast", lambda text, seconds=4: said.append(text))
+    g._proton_elenca()
+    g.lista.setCurrentRow(0)
+    g._rimuovi()
+    assert "Steam" in said[-1] and (steam / "GE-Proton11-6").is_dir()
+    g.r_default = ("", "")
+    g._rimuovi()
+    assert not (steam / "GE-Proton11-6").exists() and not (heroic / "GE-Proton11-6").exists()
+
+
+def test_a_failed_fsr4_switch_is_not_covered_by_a_success(window, monkeypatch):
+    giochi = module("giochi")
+    monkeypatch.setattr(giochi.Pagina, "_scarica_elenco", lambda self: {"ok": True, "versioni": []})
+    monkeypatch.setattr(giochi, "_fsr4_stato", lambda a: False)
+    g = window("giochi").pagine["giochi"]
+    monkeypatch.setattr(giochi, "_fsr4_set", lambda a, on: (_ for _ in ()).throw(OSError("read only")))
+    said = []
+    monkeypatch.setattr(g, "toast", lambda text, seconds=4: said.append(text))
+    g.f_steam.click()
+    assert len(said) == 1 and "read only" in said[0] and not g.f_steam.isChecked()
+
+
 # ------------------------------------------------------------- kernel, emulators --
+def test_flathub_is_added_for_the_user_before_installing(window, monkeypatch, tmp_path):
+    emulatori = module("emulatori")
+    monkeypatch.setattr(emulatori, "sh", lambda *a, **k: (0, "", ""))
+    calls = tmp_path / "calls"
+    (tmp_path / "bin").mkdir()
+    fake = tmp_path / "bin" / "flatpak"
+    fake.write_text('#!/bin/sh\necho "$@" >> "%s"\n' % calls)
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", "%s:%s" % (fake.parent, os.environ["PATH"]))
+    e = window("emulatori").pagine["emulatori"]
+    one = next(iter(e.caselle))
+    for i, c in e.caselle.items():
+        c.setChecked(i == one)
+    e._installa()
+    spin(lambda: e._lavoro is None)
+    lines = [x for x in calls.read_text().splitlines() if "--user" in x]
+    assert lines[0].startswith("remote-add --user --if-not-exists flathub https://")
+    assert lines[1] == "install --user -y flathub " + one
+
+
 def test_the_outcome_of_a_kernel_change_stays_on_screen(window, monkeypatch):
     kernel = module("kernel")
     monkeypatch.setattr(kernel, "installati", lambda: ["7.4.0-skillfishos", os.uname().release])
@@ -417,7 +552,7 @@ def test_the_emulators_page_is_not_drawn_twice(window, monkeypatch):
 # ----------------------------------------------------------------- snapshots --
 def test_a_snapshot_is_made_off_the_gui_thread(window, monkeypatch):
     snapshots = module("snapshots")
-    empty = ([], None, [], {}, None, None, [], None)
+    empty = ([], None, snapshots.DaParte(), {}, None, None, [], None)
     threads = []
     monkeypatch.setattr(snapshots, "leggi_tutto", lambda: threads.append(threading.current_thread()) or empty)
     monkeypatch.setattr(snapshots.QInputDialog, "getText", lambda *a: ("before a test", True))
@@ -430,6 +565,24 @@ def test_a_snapshot_is_made_off_the_gui_thread(window, monkeypatch):
     assert s.stato.objectName() == "bene"
     assert w.demone.asked[-1]["args"] == ["crea", "before a test"]
     assert threads and threading.main_thread() not in threads
+
+
+def test_the_running_system_cannot_be_discarded(window, monkeypatch):
+    snapshots = module("snapshots")
+    aside = snapshots.DaParte(["@-rotto-20261229-200000"])
+    aside.in_uso = True
+    monkeypatch.setattr(snapshots, "leggi_tutto", lambda: ([], None, aside, {}, None, None, [], None))
+    s = window("snapshots").pagine["snapshots"]
+    spin(s.bcrea.isEnabled)
+    back, discard = s.b_avviso
+    assert not back.isHidden() and not discard.isEnabled()
+    aside.in_uso = False
+    s._mostra()
+    assert discard.isEnabled()
+    # what a "go back" left can be thrown away, not gone back to
+    aside[:] = ["@-annullato-20261229-210000"]
+    s._mostra()
+    assert back.isHidden() and discard.isEnabled()
 
 
 # ------------------------------------------------------------------------ AI --

@@ -462,7 +462,7 @@
       fetch("/api/gddr6", { method: "POST", headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({ azione: memAttiva ? "ferma" : "avvia" }) })
         .then(r => r.json())
-        .then(r => { if (!r.ok) $("#mem-nota").textContent = r.error || T("x_fail", "failed"); })
+        .then(r => { if (!r.ok) { $("#mem-nota").textContent = memErrore = r.error || T("x_fail", "failed"); memFino = Date.now() + 10000; } })
         .catch(() => {})
         .then(() => { memInCorso = false; memGiro(); });
     };
@@ -470,6 +470,7 @@
 
   function mmss(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 
+  let memErrore = "", memFino = 0;
   function memGiro() {
     fetch("/api/gddr6").then(r => r.ok ? r.json() : null).then(d => {
       if (!d) return;
@@ -479,7 +480,9 @@
       const btn = $("#mem-btn");
       btn.textContent = memAttiva ? T("mem_stop", "Stop reading") : T("mem_go", "Read the memory");
       btn.disabled = !!motivo;
-      if (motivo) $("#mem-nota").textContent = motivo;
+      // what went wrong stays long enough to be read: this runs again at once
+      if (Date.now() < memFino) $("#mem-nota").textContent = memErrore;
+      else if (motivo) $("#mem-nota").textContent = motivo;
       else if (memAttiva && d.da != null)
         $("#mem-nota").textContent = T("mem_since", "reading for %s").replace("%s", mmss(d.da));
       else

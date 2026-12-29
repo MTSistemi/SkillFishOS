@@ -9,11 +9,11 @@ import os
 import subprocess
 import sys
 
-from PyQt6.QtCore import QRect, QSize, Qt, QTimer
+from PyQt6.QtCore import QRect, QSize, Qt, QThread, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel,
-                             QMainWindow, QPushButton, QScrollArea, QStackedWidget,
-                             QVBoxLayout, QWidget)
+                             QMainWindow, QMessageBox, QPushButton, QScrollArea,
+                             QStackedWidget, QVBoxLayout, QWidget)
 
 from . import VERSIONE, stile
 from .comune import ICONA, ICONE, L, e_bc250
@@ -118,6 +118,7 @@ class Finestra(QMainWindow):
         self.bc250 = e_bc250()
         self.pagine = {}
         self.attuale = None
+        self.senza_domande = False      # closed by the system, or already asked
         # a recording given on the command line: the Monitor opens it
         self.file_da_aprire = file_da_aprire
 
@@ -222,10 +223,14 @@ class Finestra(QMainWindow):
 
     def riapri(self):
         """Start again on the same section. False when it could not be done."""
+        if not self._si_puo_chiudere():
+            return False
+        self.senza_domande = True         # asked just now
         try:
             subprocess.Popen([sys.executable, os.path.abspath(sys.argv[0]), "--pagina", self.attuale or "stato"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         except OSError:
+            self.senza_domande = False
             self.toast(L("Tema cambiato: chiudi e riapri questa finestra.",
                          "Theme changed: close this window and open it again."), 8)
             return False
@@ -292,7 +297,25 @@ class Finestra(QMainWindow):
         self.et_toast.show()
         self._toast_timer.start(int(secondi * 1000))
 
+    def _si_puo_chiudere(self):
+        """Ask first when closing would cut something the user is waiting for: a
+        thread says so with `lungo`, its name for the question."""
+        lunghi = sorted({t.lungo for t in self.findChildren(QThread)
+                         if getattr(t, "lungo", "") and t.isRunning()})
+        if not lunghi or self.senza_domande:
+            return True
+        r = QMessageBox.question(
+            self, L("Chiudere lo stesso?", "Close anyway?"),
+            L("È ancora in corso: %s. Se chiudi adesso si ferma a metà e andrà rifatto.",
+              "Still in progress: %s. If you close now it stops half way and has to be done again.")
+            % ", ".join(lunghi),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        return r == QMessageBox.StandardButton.Yes
+
     def closeEvent(self, ev):
+        if not self._si_puo_chiudere():
+            ev.ignore()
+            return
         self.pad.ferma()
         for p in self.pagine.values():
             try:

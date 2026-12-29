@@ -63,6 +63,59 @@ def box(tmp_path):
     return Box(tmp_path)
 
 
+# ------------------------------------------------- boot menu, SSD cleanup, fan --
+MENU = """menuentry 'SkillFish OS' --class debian $menuentry_id_option 'gnulinux-simple-aa-bb' {
+}
+submenu '%s' $menuentry_id_option 'gnulinux-advanced-aa-bb' {
+\tmenuentry '%s 7.4.0-skillfishos' --class debian $menuentry_id_option 'gnulinux-7.4.0-skillfishos-advanced-aa-bb' {
+\t}
+\tmenuentry '%s 7.4.0-skillfishos (recovery)' --class debian $menuentry_id_option 'gnulinux-7.4.0-skillfishos-recovery-aa-bb' {
+\t}
+}
+"""
+
+
+@pytest.mark.parametrize("sub,entry", [
+    ("Advanced options for SkillFish OS", "SkillFish OS, with Linux"),
+    ("Opzioni avanzate per SkillFish OS", "SkillFish OS, con Linux"),
+    ("Расширенные параметры", "SkillFish OS, с Linux"),
+])
+def test_a_kernel_is_found_in_the_boot_menu_in_any_language(box, sub, entry):
+    cfg = box.tmp / "grub.cfg"
+    cfg.write_text(MENU % (sub, entry, entry), encoding="utf-8")
+    text = (BIN / "skillfish-kernel-helper").read_text(encoding="utf-8")
+    body = text[text.index("grub_target() {"):]
+    f = box.tmp / "target.sh"
+    f.write_text('set -eu\nGCFG="%s"\n%s\ngrub_target "$1"\n' % (cfg, body[:body.index("\n}") + 2]), encoding="utf-8")
+    r = box.run("bash", f, "7.4.0-skillfishos")
+    assert r.stdout.strip() == "gnulinux-advanced-aa-bb>gnulinux-7.4.0-skillfishos-advanced-aa-bb"
+    assert box.run("bash", f, "7.4.0").returncode != 0
+
+
+@pytest.mark.parametrize("line,expected", [
+    ("OnCalendar=*-*-* 04:30:00", "giorno\t04:30"), ("OnCalendar=Mon *-*-* 04:30:00", "settimana\t04:30"),
+    ("OnCalendar=*-*-01 04:30:00", "mese\t04:30"), (None, "settimana\t"),
+])
+def test_the_period_of_the_ssd_cleanup_is_read_back(box, line, expected):
+    if line:
+        d = box.tmp / "units" / "fstrim.timer.d"
+        d.mkdir(parents=True)
+        (d / "zz-skillfish.conf").write_text("[Timer]\nOnCalendar=\n%s\n" % line)
+    box.fake("systemctl", '[ "$1" = is-enabled ] && echo enabled; exit 0')
+    box.fake("btrfs")
+    s = box.script(ROOT / "apps/snapshots/skillfish-btrfs-manutenzione", **{"/etc/systemd/system": box.tmp / "units"})
+    row = [x for x in box.run("bash", s, "stato").stdout.splitlines() if x.startswith("LAVORO\ttrim")]
+    assert row and row[0].startswith("LAVORO\ttrim\t" + expected)
+
+
+def test_a_fan_curve_too_long_is_refused_not_cut():
+    fan = module(ROOT / "apps/fan/skillfish-fan-helper", "sf_fan_helper")
+    points = [[30 + 4 * i, 20 + 5 * i] for i in range(fan.PUNTI_MAX + 1)]
+    assert len(fan.pulisci({"curva": points[:-1], "sorgenti": ["cpu"]})["curva"]) == fan.PUNTI_MAX
+    with pytest.raises(SystemExit):
+        fan.pulisci({"curva": points, "sorgenti": ["cpu"]})
+
+
 # ------------------------------------------------------------------ units --
 def test_host_keys_do_not_start_a_disabled_ssh():
     lines = (UNITS / "skillfish-sshd-keygen.service").read_text(encoding="utf-8").splitlines()

@@ -70,6 +70,7 @@ def main():
     def esci(*_a):
         # through the window, so that its closing code runs: it stops a stress
         # test still loading the board
+        w.senza_domande = True
         w.close()
         app.quit()
     signal.signal(signal.SIGTERM, esci)
@@ -79,7 +80,7 @@ def main():
     tenuta.start(250)
     tenuta.timeout.connect(lambda: None)
     rc = app.exec()
-    if lavori_in_corso():
+    if lavori_in_corso(w):
         # a thread still waiting for the network or the helper: taking Qt down
         # under it ends in a crash report instead of a closed window
         os._exit(rc)

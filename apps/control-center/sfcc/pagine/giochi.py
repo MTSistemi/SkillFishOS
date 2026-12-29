@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 
 from PyQt6.QtCore import QThread, pyqtSignal
@@ -267,10 +268,38 @@ def scrivi_intero(percorso, testo):
             os.unlink(tmp)
 
 
+def togli_avanzi(cartelle):
+    """Remove what an earlier download left when it was cut short: half a tarball
+    in the temporary folder, a hidden folder among the versions. Only what is
+    older than an hour: another window may be at work right now."""
+    limite = time.time() - 3600
+    for cartella, inizio, fine in [(tempfile.gettempdir(), "ge-proton-", ".tar.gz")] + \
+            [(c, ".ge-proton-", "") for c in cartelle]:
+        try:
+            voci = list(os.scandir(cartella))
+        except OSError:
+            continue
+        for v in voci:
+            try:
+                st = v.stat(follow_symlinks=False)
+                if not (v.name.startswith(inizio) and v.name.endswith(fine)) or st.st_mtime > limite \
+                        or st.st_uid != os.getuid():
+                    continue
+                if v.is_dir(follow_symlinks=False):
+                    shutil.rmtree(v.path, ignore_errors=True)
+                else:
+                    os.unlink(v.path)
+            except OSError:
+                # gone in the meantime, or not ours to touch
+                continue
+
+
 class Scarica(QThread):
     """Download a GE-Proton tarball and unpack it into the chosen folders."""
+    lungo = L("lo scaricamento di Proton", "the Proton download")
     avanzamento = pyqtSignal(int, str)
     finito = pyqtSignal(bool, str)
+    fermo = False                   # set from outside: stop at the next block
 
     def __init__(self, url, nome, cartelle, sha=None, parent=None):
         super().__init__(parent)
@@ -295,6 +324,7 @@ class Scarica(QThread):
 
     def run(self):
         tmp = None
+        togli_avanzi(self.cartelle)
         try:
             tmp = tempfile.NamedTemporaryFile(prefix="ge-proton-", suffix=".tar.gz", delete=False)
             req = urllib.request.Request(self.url, headers={"User-Agent": "SkillFishOS-Control-Center"})
@@ -303,6 +333,9 @@ class Scarica(QThread):
                 letti = 0
                 while True:
                     b = r.read(1 << 20)
+                    if self.fermo:
+                        tmp.close()
+                        return
                     if not b:
                         break
                     tmp.write(b)
@@ -335,6 +368,12 @@ class Pagina(PaginaBase):
         self.bc250 = None      # asked once, when the Proton list is drawn
         self._scarica = None
         self._mesa_in_corso = False
+
+    def chiudi(self):
+        # the window is going away: long enough to drop the half tarball
+        if self._scarica is not None:
+            self._scarica.fermo = True
+            self._scarica.wait(3000)
 
     def costruisci(self):
         v = self.corpo_scorrevole()
@@ -729,7 +768,10 @@ class Pagina(PaginaBase):
             try:
                 _fsr4_set(app, cb.isChecked())
             except Exception as e:
-                self.toast(str(e))
+                # said once and alone: the line below used to cover it at once
+                self.toast(L("Non riuscito per %s: %s", "Failed for %s: %s") % (cb.text(), e), 8)
+                cb.setChecked(_fsr4_stato(app))
+                return
         self.toast(L("Vale dal prossimo avvio del lanciatore. Nel gioco scegli DLSS.",
                      "Takes effect the next time the launcher starts. In the game pick DLSS."), 6)
 
@@ -884,6 +926,15 @@ class Pagina(PaginaBase):
         dove = [x for x in dove if x[2]]
         if not dove:
             self.toast(L("Non è installata.", "It is not installed."))
+            return
+        ds, dh = self.r_default
+        usata = [chi for cartella, chi, c in dove
+                 if (chi == "Steam" and ds in (c, nome_interno(cartella, c))) or (chi == "Heroic" and dh == c)]
+        if usata:
+            # with the default gone every game that uses it stops starting, and
+            # the launchers do not say why
+            self.toast(L("È la predefinita di %s: prima scegline un'altra.",
+                         "It is the default of %s: choose another one first.") % ", ".join(usata), 7)
             return
         if QMessageBox.question(self, L("Rimuovere?", "Remove?"), L("Tolgo %s da %s?", "Remove %s from %s?") % (n, ", ".join(d for _, d, _ in dove))) != QMessageBox.StandardButton.Yes:
             return

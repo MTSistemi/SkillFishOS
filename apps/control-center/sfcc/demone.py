@@ -147,22 +147,25 @@ class Lavoro(QThread):
 _lavori = []
 
 
+def _via(t):
+    if t in _lavori:
+        _lavori.remove(t)
+
+
 def in_sfondo(fn, poi, padre=None):
     """Start fn in a thread; call poi(result) on the GUI thread when done."""
     t = Lavoro(fn, padre)
     _lavori.append(t)
-
-    def _fine(r):
-        try:
-            poi(r)
-        finally:
-            if t in _lavori:
-                _lavori.remove(t)
-    t.finito.connect(_fine)
+    t.finito.connect(poi)
+    # ⚠️ only here, when the thread is over: at `finito` it is still inside run(),
+    # and letting go of a QThread that runs takes the whole program down
+    t.finished.connect(lambda: _via(t))
     t.start()
     return t
 
 
-def lavori_in_corso():
-    """True while something started by in_sfondo has not finished."""
-    return any(t.isRunning() for t in _lavori)
+def lavori_in_corso(finestra=None):
+    """True while a thread of ours runs: those of in_sfondo, and with `finestra`
+    the ones its pages made themselves (downloads, installations, tests)."""
+    altri = finestra.findChildren(QThread) if finestra is not None else []
+    return any(t.isRunning() for t in _lavori + altri)

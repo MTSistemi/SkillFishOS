@@ -453,7 +453,9 @@ class Inserto(QWidget):
     ANGOLO = 15
     MONOTONA = True             # y may not go down as x goes up
     X_FISSA = False             # points may only move vertically
+    PUNTI_MAX = 0               # how many fit, 0 = as many as wanted
     cambiata = pyqtSignal()
+    piena = pyqtSignal()        # one more was asked, and there is no room
 
     def __init__(self, parent=None, autonomo=False):
         super().__init__(parent)
@@ -610,6 +612,9 @@ class Inserto(QWidget):
         if (self.bloccata or self.X_FISSA or self._sulla_maniglia(ev.position())
                 or self._nell_angolo(ev.position()) or self._vicino(ev.position()) >= 0):
             return
+        if self.PUNTI_MAX and len(self.punti) >= self.PUNTI_MAX:
+            self.piena.emit()
+            return
         x, y = self._val(ev.position())
         x, y = self._clampa(x, y)
         self.punti.append([x, y])
@@ -682,6 +687,7 @@ class CurvaVentola(Inserto):
     Y_PASSO = 10
     X_FMT = "%d°"
     Y_FMT = "%d%%"
+    PUNTI_MAX = 12              # what skillfish-fan-helper accepts
 
     def __init__(self, parent=None):
         super().__init__(parent)

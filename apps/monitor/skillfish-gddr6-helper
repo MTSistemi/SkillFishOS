@@ -106,19 +106,20 @@ def secondi_da_quando():
 
 
 def perche_no():
-    """The reason the reading cannot be offered, or None when it can.
+    """The reason the reading cannot be offered, or None when it can. In English: the
+    windows look it up in their dictionary.
 
     Checked here and not only in the window: a helper that trusts its caller to
     have checked is a helper that gets called by something else one day.
     """
     if not os.path.exists(COLLETTORE):
-        return "collettore non installato"
+        return "The program that reads the memory is not installed."
     try:
         with open("/sys/class/dmi/id/product_name") as fh:
             if "BC-250" not in fh.read():
-                return "non e' una BC-250"
+                return "This is not a BC-250."
     except OSError:
-        return "non e' una BC-250"
+        return "This is not a BC-250."
     # The guard survives a crash and blocks every further attempt until reboot.
     # Saying so plainly beats letting the collector fail with a message about
     # rebooting that sounds like the silicon is broken.
@@ -126,7 +127,7 @@ def perche_no():
         with open(GUARDIA) as fh:
             stato = json.load(fh).get("state")
         if stato and stato != "ready":
-            return "lettura precedente interrotta male: serve un riavvio"
+            return "The last reading was cut off badly: a restart is needed."
     except (OSError, ValueError):
         # Niente file di guardia, o illeggibile: e' il caso normale prima della
         # prima lettura dopo un avvio. Non e' una ragione per rifiutare.
@@ -146,7 +147,7 @@ def perche_no():
                            cwd=os.path.dirname(COLLETTORE))
         if p.returncode != 0:
             motivo = (p.stderr or p.stdout or "").strip().splitlines()
-            return motivo[-1][:200] if motivo else "il collettore rifiuta questa macchina"
+            return motivo[-1][:200] if motivo else "The program that reads the memory refuses this machine."
     except Exception:
         # Il preflight del collettore e' un di piu': dice in anticipo cio' che
         # l'avvio direbbe comunque. Se non si lascia eseguire, si prova lo
@@ -178,7 +179,7 @@ def avvia():
         sys.executable, COLLETTORE, "--interval", INTERVALLO,
     ], capture_output=True, text=True, timeout=30)
     if p.returncode != 0:
-        esci(False, errore=(p.stderr or p.stdout or "systemd-run rifiutato").strip()[:300])
+        esci(False, errore=(p.stderr or p.stdout or "systemd-run refused").strip()[:300])
     esci(True, da=0)
 
 
@@ -187,7 +188,7 @@ def ferma():
         esci(True, gia_ferma=True)
     p = systemctl("stop", UNITA)
     if p.returncode != 0:
-        esci(False, errore=(p.stderr or "stop rifiutato").strip()[:300])
+        esci(False, errore=(p.stderr or "stop refused").strip()[:300])
     esci(True)
 
 

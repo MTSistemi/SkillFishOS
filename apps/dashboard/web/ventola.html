@@ -423,6 +423,7 @@ $("#curva").addEventListener("contextmenu",e=>e.preventDefault());
 $("#curva").addEventListener("dblclick",e=>{
   const r=e.target.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
   if(puntoVicino(mx,my)>=0) return;
+  if(PUNTI.length>=12){ $("#salvato").textContent=sfT("v_full"); return; }   // what the fan helper accepts
   PUNTI.push(valCurva(mx,my).map((v,i)=>i?Math.round(v):Math.round(v*10)/10));
   sistemaCurva();
 });

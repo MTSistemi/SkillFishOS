@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, "/usr/share/skillfish")
 
@@ -78,6 +79,7 @@ HELPER = "/usr/local/bin/skillfish-cc-helper"
 GOV_CONF = "/etc/skillfish-vf-governor.json"
 GOV_BATTITO = "/run/skillfish-vf-governor.battito"
 VENTOLA_STATO = "/run/skillfish/ventola.json"
+VENTOLA_VECCHIA = 10        # seconds without a new reading: the service is not running
 VENTOLA_CONF = "/etc/skillfish/ventola.json"
 FREEZE_LOG = "/var/log/skillfish-freeze.log"
 FREEZE_FLAG = "/run/skillfish-freeze-detected"
@@ -172,6 +174,20 @@ def gradi_cpu():
         if v is not None:
             return v
     return None
+
+
+def ventola_viva():
+    """What skillfish-fand publishes, or {} when it has stopped publishing.
+
+    The file outlives the service: stopped during the session, it leaves its last
+    readings behind, and drawing those shows a frozen temperature and a curve in
+    charge as if they were current. The service writes about once a second."""
+    try:
+        if time.time() - os.stat(VENTOLA_STATO).st_mtime > VENTOLA_VECCHIA:
+            return {}
+    except OSError:
+        return {}
+    return leggi_json(VENTOLA_STATO, {})
 
 
 def giri_ventola(stato=None):

@@ -645,6 +645,8 @@ def localized(obj, lang):
 
     The programs behind the panel call that field in three ways, `error`, `errore` and
     `err`: `error` is always there on the way out, so no page is left without a reason."""
+    if isinstance(obj, dict) and obj.get("perche_no") and lang != "en":
+        obj = dict(obj, perche_no=i18n_voci(lang).get(obj["perche_no"], obj["perche_no"]))
     if not isinstance(obj, dict) or obj.get("ok") is not False and not obj.get("error"):
         return obj
     words = i18n_voci(lang) if lang != "en" else {}
@@ -862,6 +864,17 @@ def calibra_ferma():
 
 SNAP_LEGGI = "/usr/local/bin/skillfish-snapshots-read"
 SNAP_HELPER = "/usr/local/bin/skillfish-snapshots-helper"
+# What the helper says when it refuses: ERR:<label> and a sentence for the log. The
+# sentences here are the ones of the Control Center, so they are already translated.
+SNAP_ERRORI = {
+    "zero": "Snapshot 0 is the running system, not a snapshot.",
+    "non-numero": "That is not a snapshot number.",
+    "inesistente": "That snapshot no longer exists.",
+    "in-uso": "Not possible: the running system booted from this snapshot.",
+    "niente-da-parte": "There is no system to go back to.",
+    "sistema-in-uso": "The previous system is still the one running: you can discard it after the restart.",
+    "da-parte": "Some of what was set aside could not be deleted.",
+}
 
 
 def snapshots_leggi():
@@ -884,7 +897,7 @@ def snapshots_leggi():
         return {"ok": False, "errore": (r.stderr or "").strip(),
                 "snapshot": [], "daparte": []}
 
-    snap, daparte, spazio = [], [], None
+    snap, daparte, spazio, in_uso = [], [], None, False
     for riga in (r.stdout or "").splitlines():
         p = riga.split("\t")
         p += [""] * (8 - len(p))
@@ -895,12 +908,14 @@ def snapshots_leggi():
             spazio = {"libero": p[1], "totale": p[2]}
         elif p[0] == "DAPARTE" and p[1]:
             daparte.append(p[1])
+            # between a restore and the reboot, the system set aside is the running one
+            in_uso = in_uso or p[2] == "in-uso"
     # i piu' recenti in cima, come nella finestra
     try:
         snap.sort(key=lambda s: int(s["num"]), reverse=True)
     except Exception:
         pass
-    return {"ok": True, "snapshot": snap, "daparte": daparte, "spazio": spazio}
+    return {"ok": True, "snapshot": snap, "daparte": daparte, "in_uso": in_uso, "spazio": spazio}
 
 
 def snapshots_azione(azione, numero=None, nota=None):
@@ -927,6 +942,10 @@ def snapshots_azione(azione, numero=None, nota=None):
     except Exception as e:
         return {"ok": False, "errore": str(e)}
     testo = ((r.stdout or "") + (r.stderr or "")).strip()
+    if r.returncode != 0:
+        m = re.search(r"^ERR:(\S+)", testo, re.M)
+        if m and m.group(1) in SNAP_ERRORI:
+            return {"ok": False, "errore": SNAP_ERRORI[m.group(1)]}
     return {"ok": r.returncode == 0, "uscita": testo}
 
 
