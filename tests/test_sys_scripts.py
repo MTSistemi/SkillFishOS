@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import subprocess
 import time
 
@@ -93,11 +94,41 @@ def test_a_calibration_after_one_cut_short_starts_from_the_good_curve(calibrate,
     good = calibrate.leggi_curva()
     calibrate.segna(good)
     calibrate.scrivi_curva([(350, 700), (2000, 940)])      # the trial, and then a hang
-    monkeypatch.setattr(calibrate, "VERIFICA", str(calibrate.gov))
+    monkeypatch.setattr(calibrate, "why_no_check", lambda: "")
     monkeypatch.setattr(calibrate, "altro_governor", lambda: "")
     monkeypatch.setattr(calibrate, "prova_a_ondate", lambda *a: (1, False, 0))   # nothing passes
     assert calibrate.taratura() == 1
     assert calibrate.leggi_curva() == good
+
+
+def checker(calibrate, monkeypatch, tmp_path, script):
+    p = tmp_path / "checker"
+    p.write_text("#!/bin/sh\n" + script)
+    p.chmod(0o755)
+    monkeypatch.setattr(calibrate, "VERIFICA", str(p))
+
+
+def test_a_checker_that_cannot_start_is_not_a_hung_gpu(calibrate, monkeypatch, tmp_path, capsys):
+    checker(calibrate, monkeypatch, tmp_path, "echo no OpenCL GPU; exit 2\n")
+    monkeypatch.setattr(calibrate, "altro_governor", lambda: "")
+    before = calibrate.gov.read_text()
+    assert calibrate.taratura() == 2 and calibrate.verifica() == 2
+    assert "no OpenCL GPU" in capsys.readouterr().err
+    assert calibrate.gov.read_text() == before, "no voltage is tried without a way to check it"
+    monkeypatch.setattr(calibrate, "VERIFICA", str(tmp_path / "missing"))
+    assert calibrate.verifica() == 2
+
+
+def test_the_calibration_reads_what_the_checker_prints(calibrate, monkeypatch, tmp_path):
+    source = (ROOT / "vendor/gpu-verify/skillfish-gpu-verify.c").read_text(encoding="utf-8")
+    lines = [l for l in re.findall(r'printf\("([^"]*)\\n"', source) if l.startswith("  wrong ")]
+    assert len(lines) == 2
+    said = "round 9  integer errors 1  float errors 1\n" + "\n".join(l % n for l, n in zip(lines, (3, 4)))
+    checker(calibrate, monkeypatch, tmp_path, "cat <<'E'\n%s\nE\nexit 1\n" % said.replace("%ld", "%d"))
+    assert calibrate.why_no_check() == ""
+    assert calibrate.una_prova(1) == (7, False)
+    checker(calibrate, monkeypatch, tmp_path, "echo cut short; exit 2\n")
+    assert calibrate.una_prova(1) == (0, True)
 
 
 @pytest.mark.parametrize("damage", [None, "", "{half"])

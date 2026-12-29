@@ -829,8 +829,14 @@ CALIBRA_SEGNO = "/var/lib/skillfish/gpu-calibrazione-in-corso"
 CALIBRA_ESITO = "/var/lib/skillfish/gpu-calibrazione.json"
 
 
+def calibra_in_corso():
+    # the mark is written after the checker has been tried: for those seconds only
+    # the unit says that something is running
+    return os.path.exists(CALIBRA_SEGNO) or unit_active("skillfish-gpu-calibrate-web.service")
+
+
 def calibra_stato(righe=80):
-    d = {"ok": True, "in_corso": os.path.exists(CALIBRA_SEGNO), "righe": [], "esito": None}
+    d = {"ok": True, "in_corso": calibra_in_corso(), "righe": [], "esito": None}
     try:
         with open(CALIBRA_LOG, encoding="utf-8", errors="replace") as f:
             d["righe"] = f.read().splitlines()[-righe:]
@@ -845,7 +851,7 @@ def calibra_stato(righe=80):
 
 
 def calibra_avvia():
-    if os.path.exists(CALIBRA_SEGNO):
+    if calibra_in_corso():
         return {"ok": False, "error": "A calibration is already running."}
     if not os.path.exists(CALIBRA):
         return _no("%s is not installed.", "skillfish-gpu-calibrate")
