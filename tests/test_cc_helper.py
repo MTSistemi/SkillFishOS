@@ -272,3 +272,22 @@ def test_the_scripts_stay_executable_text():
     assert EFI.read_bytes().startswith(b"#!/bin/sh\n") and b"\r" not in EFI.read_bytes()
     assert b"\r" not in HELPER.read_bytes()
     assert stat.S_ISREG(HELPER.stat().st_mode)
+
+
+def test_turning_the_core_unlock_off_reaches_the_firmware(helper, monkeypatch, tmp_path):
+    tool, asked = tmp_path / "efi", []
+    tool.write_text("")
+    for k in ("SEGNAPOSTO_CORE", "CORE_EFI_NO"):
+        monkeypatch.setattr(helper, k, str(tmp_path / k))
+    (tmp_path / "SEGNAPOSTO_CORE").write_text("")
+    monkeypatch.setattr(helper, "COREUNLOCK_EFI", str(tool))
+    monkeypatch.setattr(helper, "e_bc250", lambda: True)
+    rc = types.SimpleNamespace(returncode=0, stdout="", stderr="")
+    monkeypatch.setattr(helper, "sh", lambda c, t=0: asked.append(c) or rc)
+    assert helper.core_unlock_set(False)["ok"] and str(tool) + " togli" in asked
+    assert not (tmp_path / "SEGNAPOSTO_CORE").exists() and not (tmp_path / "CORE_EFI_NO").exists()
+    # off by hand, that one alone: the next update of skillfish-base looks at this file
+    assert helper.coreunlock_efi_set(False)["ok"] and (tmp_path / "CORE_EFI_NO").exists()
+    assert helper.coreunlock_efi_set(True)["ok"] and not (tmp_path / "CORE_EFI_NO").exists()
+    rc.returncode, rc.stderr = 1, "no efivars"
+    assert helper.core_unlock_set(False) == {"ok": False, "err": "no efivars"}

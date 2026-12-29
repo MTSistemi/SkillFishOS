@@ -68,8 +68,18 @@ BEGIN { n = split(togli, t, " "); for (i = 1; i <= n; i++) brutti[t[i]] = 1; tol
     chiave = substr($0, 1, eq)
     val = substr($0, eq + 1)
     virg = substr(val, 1, 1)
-    if (virg == "\"" || virg == "\047") val = substr(val, 2, length(val) - 2)
-    else virg = ""
+    coda = ""
+    if (virg == "\"" || virg == "\047") {
+        # up to its own closing quote: a comment may follow it
+        val = substr(val, 2)
+        fine = index(val, virg)
+        if (!fine) { print; next }
+        coda = substr(val, fine + 1)
+        val = substr(val, 1, fine - 1)
+    } else {
+        virg = ""
+        if (match(val, /[ \t]/)) { coda = substr(val, RSTART); val = substr(val, 1, RSTART - 1) }
+    }
     m = split(val, p, " ")
     fuori = ""
     for (i = 1; i <= m; i++) {
@@ -77,7 +87,7 @@ BEGIN { n = split(togli, t, " "); for (i = 1; i <= n; i++) brutti[t[i]] = 1; tol
         if (p[i] in brutti) { tolti++; print "  removing " p[i] > "/dev/stderr"; continue }
         fuori = (fuori == "" ? p[i] : fuori " " p[i])
     }
-    print chiave virg fuori virg
+    print chiave virg fuori virg coda
     next
 }
 { print }
@@ -88,6 +98,14 @@ CAMBIATO=$?
 if [ "$CAMBIATO" != 0 ]; then
     rm -f "$TMP" "$RIGHE"
     [ "$PROVA" = 1 ] && echo "nothing to remove"
+    exit 0
+fi
+
+# GRUB reads this file as a shell script: one that is not would stop every update-grub
+# from here on, and the new kernels would never reach the menu.
+if ! sh -n "$TMP" 2>/dev/null; then
+    echo "$G: a line I do not understand, left as it was" >&2
+    rm -f "$TMP" "$RIGHE"
     exit 0
 fi
 

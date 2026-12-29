@@ -225,6 +225,23 @@ elenco() {
 
 DAPARTE_GLOB="$CIMA/${SOTTOVOL}-rotto-*"
 
+# The next start will be of a system that never saw itself shut down: a snapshot is
+# taken while everything runs. Without this mark skillfish-freeze-check took every
+# restore for a hang, and told owners of a BC-250 to lower their overclock.
+segna_spento_bene() {
+    mkdir -p "$1/var/lib/skillfish" 2>/dev/null && date -Is > "$1/var/lib/skillfish/clean-shutdown" 2>/dev/null
+}
+
+# A kernel downloaded and not installed yet waits in /var/cache, which is a subvolume of
+# its own and does not go back: at the next start it would go into the system just
+# restored, and if it was the one that broke things, break them again.
+kernel_in_attesa() { # kernel_in_attesa <from> <to>
+    for p in "$CIMA/@cache/skillfishos-kernel" "$RADICE/var/cache/skillfishos-kernel" \
+             ${IN_USO:+/var/cache/skillfishos-kernel}; do
+        [ -f "$p/$1" ] && mv -f "$p/$1" "$p/$2"
+    done
+}
+
 # The subvolume this system is running from. After a restore and until the
 # reboot it is the one that was just set aside.
 # ⚠️ btrfs does NOT refuse to delete a subvolume that is mounted as root (tried
@@ -259,6 +276,15 @@ case "${1:-}" in
             mv "$RIMESSO" "$RADICE"
             errore "$(L "non riesco a rimettere al suo posto $ULTIMO: il sistema resta com'era" "cannot put $ULTIMO back in its place: the system stays as it was")"
         fi
+        # Between a restore and the restart the running system is this one, under the name
+        # it had aside: an update-grub in that time wrote that name in its menu, and with
+        # the name gone no entry would find its kernel.
+        VECCHIO=$(basename "$ULTIMO")
+        for m in "$RADICE/boot/grub/grub.cfg" "$RADICE/boot/grub/grub-btrfs.cfg"; do
+            [ -f "$m" ] && grep -qF "$VECCHIO" "$m" && sed -i "s/$VECCHIO/$SOTTOVOL/g" "$m"
+        done
+        segna_spento_bene "$RADICE"
+        kernel_in_attesa pending.aside pending
         echo "$(L "fatto. Riavvia per tornare al sistema di prima." "done. Restart to go back to the earlier system.")"
         echo "$(L 'Il sistema ripristinato resta da parte come' 'The restored system is set aside as') $(basename "$RIMESSO")."
         exit 0 ;;
@@ -337,6 +363,8 @@ if [ -d "$DAPARTE/.snapshots" ]; then
     mv "$DAPARTE/.snapshots" "$RADICE/.snapshots" \
         || echo "$PROG: $(L "attenzione, non ho potuto spostare la cronologia degli snapshot" "warning, the history of the snapshots could not be moved")" >&2
 fi
+segna_spento_bene "$RADICE"
+kernel_in_attesa pending pending.aside
 
 echo
 echo "$(L "Fatto. Al prossimo riavvio parte il sistema dello snapshot $NUM." "Done. The system of snapshot $NUM starts at the next restart.")"

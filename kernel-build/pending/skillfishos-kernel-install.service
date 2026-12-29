@@ -1,9 +1,11 @@
 [Unit]
 Description=SkillFishOS: install the downloaded kernel
-# Written by the postinst of skillfishos-kernel once both packages are on the
-# disk, removed when the kernel is in: with nothing to do this unit is skipped.
+# Written by the postinst of skillfishos-kernel, removed when the kernel is in: with
+# nothing to do this unit is skipped.
 ConditionPathExists=/var/cache/skillfishos-kernel/pending
-After=local-fs.target
+After=local-fs.target network-online.target
+# what did not arrive during the update is downloaded here
+Wants=network-online.target
 
 [Service]
 Type=oneshot

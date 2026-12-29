@@ -27,19 +27,20 @@ fi
 # esisteva un solo punto di ripristino - cioe' proprio la rete di sicurezza che
 # promettiamo a chi sta su sid.
 # Da qui in avanti la verita' e' il filesystem, non il marcatore.
-# Quanti snapshot tenere. Cinque in tutto, e non per avarizia: su sid gli
-# aggiornamenti sono grossi e frequenti, e ogni snapshot trattiene i blocchi
-# vecchi. Con i valori di prima (10 numerati + 6 importanti + 5 orari + 7
-# giornalieri) il disco si riempiva in fretta, e oltre cinque punti di ritorno
-# non serve a niente: se un guasto non lo scopri entro cinque aggiornamenti, il
-# problema non e' l'aggiornamento.
-#   3 ordinari       le coppie pre/post di apt
-#   2 importanti     quelle che toccano kernel o systemd, le piu' preziose
-#   + il punto zero  "SkillFishOS - clean install", che non scade mai
+# How many snapshots to keep. Five updates in all, and not out of meanness: on sid
+# the updates are large and frequent, and every snapshot holds on to the old blocks.
+# With the earlier values (10 numbered + 6 important + 5 hourly + 7 daily) the disk
+# filled up quickly.
+#   3 ordinary updates    a pre and a post each
+#   2 important ones      kernel, systemd, GRUB: marked by skillfish-snapshot-important
+#   + point zero          "SkillFishOS - clean install", which never expires
+# ⚠️ snapper counts SNAPSHOTS, not pairs. With 3 and 2 there was room for an update
+# and a half, and since snapper-boot added one more at every start (see below), three
+# starts after an update the way back from it was gone.
 # La linea temporale e' spenta: su una console di casa fare uno snapshot ogni
 # ora significa solo consumare disco senza che nessuno li guardi mai.
 LIMITI="TIMELINE_CREATE=no TIMELINE_CLEANUP=yes NUMBER_CLEANUP=yes
-        NUMBER_LIMIT=3 NUMBER_LIMIT_IMPORTANT=2
+        NUMBER_LIMIT=6 NUMBER_LIMIT_IMPORTANT=4
         EMPTY_PRE_POST_CLEANUP=yes
         TIMELINE_LIMIT_HOURLY=0 TIMELINE_LIMIT_DAILY=0 TIMELINE_LIMIT_WEEKLY=0
         TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_YEARLY=0"
@@ -61,10 +62,33 @@ applica_limiti() {
   systemctl try-restart snapperd.service >/dev/null 2>&1 || true
 }
 
+# The snapshot at every start took the place of the ones of the updates, and holds
+# nothing they do not. Once: whoever turns it back on finds it on.
+BOOT_OFF=/var/lib/skillfish/.snapper-boot-off
+if [ ! -e "$BOOT_OFF" ] && systemctl disable --now snapper-boot.timer >/dev/null 2>&1; then
+  : > "$BOOT_OFF"
+fi
+
+# "Start this kernel once" is a note that GRUB tears off as it reads it. On btrfs it
+# can from 2.14 on, in a corner of the disk of its own (env_block); on an encrypted
+# disk it still cannot, and "once" would mean every time. We got here, so the note has
+# been read, unless it was written after this start (this service restarted by hand).
+ENV=/boot/grub/grubenv
+if [ -f "$ENV" ] && [ "$ENV" -ot /proc/1 ] && command -v grub-editenv >/dev/null 2>&1; then
+  NOTE=$(grub-editenv - list 2>/dev/null)
+  case "$NOTE" in
+    *env_block=*) ;;
+    *next_entry=?*) grub-editenv - unset next_entry && log "the kernel to start once has been started" ;;
+  esac
+fi
+
 if snapper --no-dbus -c root get-config >/dev/null 2>&1; then
   applica_limiti || true
   snapper -c root cleanup number   >/dev/null 2>&1 || true
   snapper -c root cleanup timeline >/dev/null 2>&1 || true
+  # The menu of GRUB must not offer the ones just deleted. Later, with the desktop up:
+  # it takes ten seconds, and only when something changed.
+  systemctl start --no-block skillfish-snapshot-menu.service >/dev/null 2>&1 || true
 fi
 
 # grub-btrfsd resta SPENTO, apposta (issue #29).

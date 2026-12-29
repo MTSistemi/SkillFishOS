@@ -34,6 +34,14 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Remote Manager: the test of the compute units was cut before its end and left the GPU on 8 of them.
 - Remote Manager: a refused change says why, and a saving, a Wake-on-LAN or a desktop that did not work is not reported as done.
 - Switching off a repository whose file holds more than one, such as Debian with its security updates, switches all of them.
+- **Restore points**: the ones of an update are kept for five updates, those of a new kernel on a count of their own, and starting the machine no longer pushes them out. The boot menu does not offer the ones already deleted.
+- Going back after a restore leaves a system that starts, also when the boot menu was written in between; a restored system is not reported as hung, and a kernel still waiting to be installed does not enter it.
+- BC-250: the storage heartbeat restarts the board when the disk hangs, and only then. A broken Python would have restarted it for ever.
+- **Kernel**: the packages downloaded from GitHub are checked against the sums in our signed archive; a download that drops is taken up again by itself; a kernel that cannot be installed is tried three times, not at every start.
+- Turning the CPU P-states off with a full /boot no longer leaves a system that does not start.
+- Turning the 8-core unlock off turns off the one before GRUB too.
+- The spare copy of GRUB, the one many BC-250 boards start from, is renewed together with GRUB.
+- An encrypted disk always shows the question for the passphrase.
 - An ISO image that is still in use is not reported as unmounted.
 - The HUD window follows the theme, and opens even when its file is damaged.
 - Dolby Digital 5.1 can be installed again: it follows WirePlumber 0.5.21, the version now in Debian.

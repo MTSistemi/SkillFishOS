@@ -658,6 +658,7 @@ def thermal_guard(limit):
     return True
 
 SEGNAPOSTO_CORE = "/etc/skillfish/core-unlock.abilitato"
+COREUNLOCK_EFI = "/usr/local/bin/skillfish-coreunlock-efi"
 
 
 def core_unlock_get():
@@ -688,8 +689,16 @@ def core_unlock_set(on):
             _wr(SEGNAPOSTO_CORE,
                 "# While this file is here the 8 cores are unlocked.\n"
                 "# SkillFishOS Tuner takes care of it.\n")
-        elif os.path.exists(SEGNAPOSTO_CORE):
-            os.remove(SEGNAPOSTO_CORE)
+        else:
+            if os.path.exists(SEGNAPOSTO_CORE):
+                os.remove(SEGNAPOSTO_CORE)
+            # ⚠️ The unlock done before GRUB does not look at the marker, and it lives in
+            # the firmware: without this the cores were back at the next start, with the
+            # switch off, and restoring a snapshot did not help either.
+            if os.path.exists(COREUNLOCK_EFI):
+                r = sh("%s togli" % COREUNLOCK_EFI, 30)
+                if r.returncode != 0:
+                    return {"ok": False, "err": (r.stderr or r.stdout or "efibootmgr").strip()}
     except OSError as e:
         return {"ok": False, "err": str(e)}
     d = core_unlock_get()

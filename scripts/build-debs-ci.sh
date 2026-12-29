@@ -761,6 +761,9 @@ put $P 0644 system/usr/lib/systemd/system/snapper-boot.service.d/10-skillfish-af
 # Il menu di ripristino: grub-btrfsd non lo aggiorna (durante apt fallisce, a
 # riposo non reagisce), quindi lo rigeneriamo noi a fine transazione apt.
 put $P 0755 system/usr/local/bin/skillfish-snapshot-menu               usr/local/bin/skillfish-snapshot-menu
+put $P 0755 system/usr/local/bin/skillfish-snapshot-important          usr/local/bin/skillfish-snapshot-important
+put $P 0644 system/etc/systemd/system/skillfish-snapshot-menu.service etc/systemd/system/skillfish-snapshot-menu.service
+put $P 0644 system/usr/lib/systemd/system/snapper-cleanup.service.d/10-skillfish-menu.conf usr/lib/systemd/system/snapper-cleanup.service.d/10-skillfish-menu.conf
 put $P 0644 system/etc/apt/apt.conf.d/99-skillfish-snapshots           etc/apt/apt.conf.d/99-skillfish-snapshots
 # Tornare a uno snapshot per davvero: dal menu di avvio ci si entra in sola
 # lettura, e `snapper rollback` non funziona perche' grub.cfg fissa subvol=@.
@@ -1285,7 +1288,7 @@ fi
 # instead of two. The in-OS service stays as the fallback and does nothing
 # when it finds the mask already at 0xFF.
 if [ "$1" = configure ] && [ -x /usr/local/bin/skillfish-is-bc250 ] && /usr/local/bin/skillfish-is-bc250 >/dev/null 2>&1 \
-   && [ -e /etc/skillfish/core-unlock.abilitato ] && [ -d /boot/efi/EFI ]; then
+   && [ -e /etc/skillfish/core-unlock.abilitato ] && [ ! -e /etc/skillfish/core-unlock-efi.off ] && [ -d /boot/efi/EFI ]; then
   /usr/local/bin/skillfish-coreunlock-efi installa >/dev/null 2>&1 || true
 fi
 
@@ -1312,6 +1315,8 @@ cat > "$OUT/$P/DEBIAN/prerm" <<'PRERM'
 set -e
 if [ "$1" = remove ] || [ "$1" = purge ]; then
   [ -x /usr/local/bin/skillfish-acpi-pstates ] && /usr/local/bin/skillfish-acpi-pstates disable || true
+  # the entry of the 8-core unlock is in the firmware: nothing else would take it out
+  [ -x /usr/local/bin/skillfish-coreunlock-efi ] && /usr/local/bin/skillfish-coreunlock-efi togli >/dev/null 2>&1 || true
 fi
 exit 0
 PRERM
@@ -1394,7 +1399,9 @@ PREINST
 cat > "$OUT/$P/DEBIAN/postrm" <<'POSTRM'
 #!/bin/sh
 set -e
-if [ "$1" = remove ] || [ "$1" = purge ]; then
+# abort-install: the preinst put Debian's files aside and the unpacking then failed (a
+# full disk), so nobody would bring them back and the machine had no os-release.
+if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = abort-install ]; then
     dpkg-divert --package skillfish-base --divert /usr/lib/os-release.debian \
         --rename --remove /usr/lib/os-release || true
     for F in /etc/xdg/kcm-about-distrorc /etc/issue /etc/issue.net; do
@@ -1620,6 +1627,15 @@ if [ -d /run/systemd/system ]; then
   fi
   if command -v update-grub >/dev/null 2>&1; then
     update-grub >/dev/null 2>&1 || true
+  fi
+  # ⚠️ THE SPARE GRUB. Many BC-250 boards start from \EFI\BOOT\BOOTX64.EFI, because the
+  # firmware forgets the other entries. The installer writes it once, and an update of
+  # GRUB renews the modules in /boot/grub but not that copy, unless it is told to: an
+  # old core with new modules stops at "grub rescue>". Only where that file is a GRUB
+  # already: on a PC with Windows it may be the one of Windows.
+  if grep -qsa 'grub' /boot/efi/EFI/BOOT/BOOTX64.EFI && command -v debconf-set-selections >/dev/null 2>&1; then
+    echo "grub-efi-amd64 grub2/force_efi_extra_removable boolean true" |
+      timeout 20 debconf-set-selections >/dev/null 2>&1 || true
   fi
   # La sessione proposta al primo accesso: Plasma su X11, non Wayland.
   [ -x /usr/local/bin/skillfish-sessione-x11 ] && /usr/local/bin/skillfish-sessione-x11 || true

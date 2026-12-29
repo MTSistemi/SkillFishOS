@@ -1059,6 +1059,11 @@ class Pagina(PaginaBase):
     def _core8(self, on):
         r = self.demone.cmd(cmd="core-unlock-set", on=bool(on))
         self.toast(L("Sblocco 8 core %s: vale dal prossimo avvio.", "8-core unlock %s: from the next boot.") % (L("acceso", "on") if on else L("spento", "off")) if r.get("ok") else r.get("err", "?"), 6)
+        if r.get("ok") and not on:
+            # the one before GRUB goes away with it
+            self.efi8.blockSignals(True)
+            self.efi8.setChecked(False)
+            self.efi8.blockSignals(False)
 
     def _efi8(self, on):
         r = self.demone.cmd(cmd="coreunlock-efi-set", on=bool(on))
