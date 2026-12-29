@@ -89,7 +89,7 @@ if [ ${#FILE[@]} -gt 0 ]; then
   fi
 fi
 
-# --- inserimento -------------------------------------------------------------
+# --- adding ------------------------------------------------------------------
 # ⚠️ A package that does not go in must not leave a hole. The old one has to be
 # taken out first (reprepro refuses the same version twice), so it is kept aside
 # and put back when the new one is refused; and nothing is published after a
@@ -144,7 +144,7 @@ if [ "$FAILED" -gt 0 ]; then
   exit 1
 fi
 
-# --- fuori -------------------------------------------------------------------
+# --- out ---------------------------------------------------------------------
 if [ "$PUBBLICA" = si ]; then
   echo
   echo "== mando fuori"

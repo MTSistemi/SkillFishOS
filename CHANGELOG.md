@@ -22,6 +22,9 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - A fan sensor that stops answering means full speed, and the fan is taken back after a sleep.
 - An update no longer turns Unsloth back on, nor replaces settings changed by hand.
 - Adding a repository or a key never replaces one that is already there.
+- A graphics card asleep or a disk taken out no longer keeps the fan at full speed.
+- The CPU tests bring sysbench along: without it every setting was called unstable.
+- A GPU calibration cut short never leaves the voltage it was trying behind.
 
 ## [26.12.7] — 2026-12-26
 

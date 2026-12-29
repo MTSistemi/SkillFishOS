@@ -4,10 +4,12 @@
 # state is kept by deb-systemd-helper, and works in the ISO chroot too (#98).
 # 26.12.7 recorded nothing, so coming from it a unit found disabled was turned off
 # by hand. From older versions it may simply not have existed yet: it is enabled.
+# From 26.12.8 on everything is recorded, and one with no record is a new one.
 sf_enable() {
   sf_u=""; [ "$1" != --user ] || { sf_u=--user; shift; }
   for sf_n in "$@"; do
     if [ -n "$SF_OLD" ] && dpkg --compare-versions "$SF_OLD" ge 26.12.7 \
+       && dpkg --compare-versions "$SF_OLD" lt 26.12.8~ \
        && ! deb-systemd-helper $sf_u --quiet debian-installed "$sf_n" 2>/dev/null \
        && [ "$(systemctl ${sf_u:+--global} is-enabled "$sf_n" 2>/dev/null)" = disabled ]; then
       deb-systemd-helper $sf_u update-state "$sf_n" >/dev/null 2>&1 || true

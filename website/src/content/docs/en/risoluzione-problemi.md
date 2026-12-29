@@ -9,7 +9,7 @@ Many of the BC-250's "problems" are actually known hardware flaws that SkillFish
 
 ## The screen stays black / the monitor isn't detected
 
-The DisplayPort **Hot-Plug Detect (HPD) is broken**: the board doesn't detect when you connect a monitor. SkillFishOS handles this with the `skillfish-dp-hotswap` daemon (which forces detection at boot and on monitor changes) and the `video=DP-1:e` kernel parameter.
+The DisplayPort **Hot-Plug Detect (HPD) is broken**: the board doesn't detect when you connect a monitor. SkillFishOS handles this with the `skillfish-dp-hotswap` daemon, which watches the monitor and turns the output back on when it returns.
 
 What to check:
 
@@ -36,15 +36,17 @@ DisplayPort audio works, but:
 
 ## The GPU seems slow / temperatures are high
 
-- Check in the [Tuner](/en/docs/control-center) that the **40 CUs** and the V/F governor (skillfish-vf-governor) are active.
-- Remember the cooling is marginal: after prolonged load the **thermal-guard** (85 °C) kicks in. For valid benchmarks, let the board cool between runs (see [GPU](/en/docs/gpu-overclock)).
+- Check in the [Tuner](/en/docs/control-center) that **Governor** is on (on a new installation it is off) and that the **40 CUs** are active.
+- Remember the cooling is marginal: the governor lowers the GPU clock from 88 °C. For valid benchmarks, let the board cool between runs (see [GPU](/en/docs/gpu-overclock)).
 - For **CPU-bound** games, lowering the resolution won't raise the FPS.
 
 ## The board froze (hard freeze)
 
-The BC-250 can hit a **hard freeze** (total lock-up), often tied to **too-aggressive undervolt**: the instability mostly shows up at **low load**, so a freeze can even strike at idle. SkillFishOS tackles it on two fronts:
+The BC-250 can hit a **hard freeze** (total lock-up), often tied to **too-aggressive undervolt**: the instability mostly shows up at **low load**, so a freeze can even strike at idle. SkillFishOS tackles it in several ways:
 
 - **Hardware watchdog** — the chipset's **SP5100 TCO** timer is active (`RuntimeWatchdogSec=2min`): if the system locks up completely, the board **reboots itself** within two minutes, no need to pull the power.
+- **Disk heartbeat** — `skillfish-heartbeat.service` writes to the disk every ten seconds: if the disk stops answering while the rest still seems alive, the board restarts after about three minutes.
+- **Kernel panic** — `skillfish-panic.service` makes the board restart after a kernel error instead of staying there.
 - **Freeze detector** — at boot a service notices whether the previous shutdown was abnormal (no clean-shutdown marker) and **logs it** to `/var/log/skillfish-freeze.log`, with a desktop notification. This also shows up on the **Status** page of [Control Center](/en/docs/control-center).
 
 If freezes recur, **lower the curve's ceiling** (e.g. from Performance to Balanced or Cautious) in the Tuner: the less aggressive value is almost always the fix. Every curve is applied with an **automatic test and rollback** — a freeze mid-trial never leaves the board on an unstable curve at reboot. If they persist even at Cautious, suspect the **power supply**.
@@ -59,7 +61,9 @@ sudo skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` is the "pre" snapshot from right before the bad update; `sudo skillfish-rollback --undo` undoes the rollback. Your home folder is not touched. See [Storage and snapshots](/en/docs/storage-snapshot).
+`<number>` is the "pre" snapshot from right before the bad update; `sudo skillfish-rollback --undo` undoes the rollback. Your home folder is not touched. With the desktop still working, Control Center → **Snapshots** → **Go back to this one** does the same. See [Storage and snapshots](/en/docs/storage-snapshot).
+
+If the system does not start at all, use a **live USB stick**: see [Repairing a system that does not start](/en/docs/storage-snapshot).
 
 ## An update removed the desktop
 
@@ -77,7 +81,7 @@ The script finds what that update removed, shows the plan and asks before changi
 ## The AI won't start or gives strange output
 
 - The AI runs on Vulkan (not ROCm) and **shouldn't be used together with games** (same GPU/RAM).
-- If the output is corrupted, make sure you're using the KV cache in **f16** (`q4_0` corrupts the output on RADV). See [On-device AI](/en/docs/ai-locale).
+- If the output is corrupted, leave the KV cache at **q8_0**, the value our engine uses (`q4_0` corrupts the output on RADV). See [On-device AI](/en/docs/ai-locale).
 
 ## Sources
 

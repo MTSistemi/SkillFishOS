@@ -17,7 +17,7 @@ Das Problem: Sie unter Linux gut zum Laufen zu bringen, verlangt Kernel-Patches,
 
 ## Für wen es gedacht ist
 
-Das Projekt entstand aus einem ganz konkreten, persönlichen Bedürfnis: **Kinder Linux benutzen und lernen zu lassen, während sie spielen**. Die Spiele sind die Karotte, die sie anlockt, und die **automatischen Schnappschüsse** von Btrfs sind das Sicherheitsnetz, das Herumprobieren erlaubt, ohne Angst zu haben, das System zu zerlegen — geht etwas schief, bist du mit einem Klick aus dem Startmenü wieder zurück.
+Das Projekt entstand aus einem ganz konkreten, persönlichen Bedürfnis: **Kinder Linux benutzen und lernen zu lassen, während sie spielen**. Die Spiele sind die Karotte, die sie anlockt, und die **automatischen Schnappschüsse** von Btrfs sind das Sicherheitsnetz, das Herumprobieren erlaubt, ohne Angst zu haben, das System zu zerlegen — geht etwas schief, kehrst du über das Control Center zurück.
 
 SkillFishOS passt also gut zu:
 
@@ -29,9 +29,9 @@ SkillFishOS passt also gut zu:
 
 - Ein **maßgeschneiderter Kernel** ([linux-tkg](https://github.com/Frogging-Family/linux-tkg)) mit den BC-250-Patches: 40 freigeschaltete Recheneinheiten, entsperrte Taktraten, ein eigener V/F-Governor.
 - Ein **KDE-Plasma-6-Schreibtisch** in Steampunk-Gestaltung (Symbole, Zeiger, Hintergrundbild, System-HUD).
-- **Bereit zum Spielen**: Steam, [gamescope](https://github.com/ValveSoftware/gamescope), [EmuDeck](https://www.emudeck.com/), [ES-DE](https://es-de.org/), [Heroic](https://heroicgameslauncher.com/), Proton.
+- **Bereit zum Spielen**: Steam und [Heroic](https://heroicgameslauncher.com/) aus dem Fenster beim ersten Start, [gamescope](https://github.com/ValveSoftware/gamescope) und Proton, [EmuDeck](https://www.emudeck.com/) und [ES-DE](https://es-de.org/) aus dem Control Center.
 - **KI auf dem Gerät**: [Unsloth Studio](https://unsloth.ai/), mit Vulkan auf der eingebauten GPU beschleunigt — gemessen **5,1×** schneller als auf der CPU.
-- **Btrfs-Schnappschüsse** mit [Snapper](http://snapper.io/) und Rückkehr aus dem GRUB-Menü.
+- **Btrfs-Schnappschüsse** mit [Snapper](http://snapper.io/) und Rückkehr über das Control Center.
 - **Ein einziges Fenster**: das [Control Center](/de/docs/control-center) bündelt Tuner, Lüfter, Monitor, Spiele, Profile, Kernel, Schnappschüsse, KI, Emulatoren, Konsole und ISO; als eigene Anwendungen bleiben der Hub (Software-Center), das HUD und der Remote Manager (Steuerung im Browser).
 - **Eigene, geprüfte Aktualisierungen** aus unserer APT-Paketquelle, damit Debian-Aktualisierungen dich nicht überraschen.
 

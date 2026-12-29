@@ -251,10 +251,18 @@ def test_a_disk_that_is_nearly_full_is_left_alone(home, monkeypatch):
     assert home.disk_room("someone") == home.PROMPTS_ON_DISK
 
 
-def test_the_setting_is_offered_only_by_an_engine_that_has_it(llama):
+def test_the_setting_is_offered_only_by_an_engine_that_has_it(llama, monkeypatch):
+    monkeypatch.setenv("HOME", str(llama.tmp / "home"))
     engine = llama.tmp / "llama-server"
     engine.write_bytes(b"\x7fELF")
     (llama.tmp / "libempty.so").write_bytes(b"")
     assert not llama.can_remember(str(engine))
     (llama.tmp / "libllama-common.so").write_bytes(b"..--cache-disk-max-size..")
     assert llama.can_remember(str(engine))
+    # the files are the same: they are not read again
+    look = llama._option_in
+    monkeypatch.setattr(llama, "_option_in", lambda files: pytest.fail("read again"))
+    assert llama.can_remember(str(engine))
+    monkeypatch.setattr(llama, "_option_in", look)
+    (llama.tmp / "libllama-common.so").write_bytes(b"an older one")
+    assert not llama.can_remember(str(engine))

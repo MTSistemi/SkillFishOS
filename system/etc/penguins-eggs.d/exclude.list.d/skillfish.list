@@ -10,7 +10,7 @@
 #
 # Paths are relative to the root, without a leading slash.
 
-# --- Roba pesante e di servizio ---------------------------------------------
+# --- Heavy and housekeeping things ------------------------------------------
 opt/stacks/skillfish-ai/ollama_data/*
 opt/stacks/skillfish-ai/openwebui_data/*
 var/lib/docker/*

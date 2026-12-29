@@ -138,7 +138,7 @@ esac"""
     ("26.12.7", 1, 0, "enabled", "enable"),
     ("26.12.8", 0, 1, "disabled", "update-state"),
     ("26.12.8", 0, 0, "enabled", "enable"),
-    ("26.12.8", 1, 0, "disabled", "update-state"),
+    ("26.12.8", 1, 0, "disabled", "enable"),            # no record: a new unit
 ])
 def test_a_unit_turned_off_by_hand_stays_off(machine, old, known, was_enabled, now, expected):
     machine.ship({"usr/share/x": "1"}, "sf_enable a.service\nsf_enable --user b.timer\nsf_start a.service\n")

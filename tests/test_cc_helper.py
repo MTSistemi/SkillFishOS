@@ -46,6 +46,14 @@ def test_a_refusal_carries_both_languages(helper):
     assert json.loads(json.dumps(r)) == r
 
 
+def test_without_sysbench_nothing_is_applied(helper, monkeypatch):
+    monkeypatch.setattr(helper.shutil, "which", lambda name: None)
+    monkeypatch.setattr(helper, "apply_cpu", lambda *a, **k: pytest.fail("applied"))
+    for cmd in ("test-cpu", "suggest-uv", "bench-cpu"):
+        r = helper.handle({"cmd": cmd, "mhz": 3900, "scale": -24, "temp": 85})
+        assert r["ok"] is False and "sysbench" in r["err"], cmd
+
+
 def test_a_refusal_keeps_the_values_apart(helper):
     r = helper.gov_set({"curva": [[350, 700], [2000, 2000]]})
     assert r["err"] == "2000 mV is outside 700-1129"

@@ -920,6 +920,7 @@ class SchedaGddr6(stile.Scheda):
         self._attiva = False
         self._in_corso = False
         self._chiesto = False       # a reading of the state is on its way
+        self._ancora = False        # and what it brings will already be old
         self._errore = ""           # what the last press ended with
 
         testa = QHBoxLayout()
@@ -995,12 +996,18 @@ class SchedaGddr6(stile.Scheda):
         """Ask for the state off the window's thread: the helper starts a second
         program and several systemctl, and it runs every three seconds."""
         if self._chiesto:
+            # the answer on its way may be older than what was just pressed
+            self._ancora = True
             return
         self._chiesto = True
 
         def arrivato(st):
             self._chiesto = False
-            self._mostra(st)
+            if self._ancora:
+                self._ancora = False
+                self.aggiorna()
+            else:
+                self._mostra(st)
         in_sfondo(gddr6_stato, arrivato, self)
 
     def _mostra(self, st):
@@ -1183,6 +1190,9 @@ class Pagina(PaginaBase):
         super().disattiva()
         if self.scheda_mem is not None:
             self._giro_mem.stop()   # nobody is looking
+        self._ferma_campionatore()
+
+    def _ferma_campionatore(self):
         if self.campionatore is not None and self._rec is None:
             self.campionatore.ferma()
             self.campionatore.wait(1500)
@@ -1349,7 +1359,8 @@ class Pagina(PaginaBase):
         if not righe:
             self.toast(L("Registrazione vuota.", "Empty recording."))
             return
-        self.disattiva()
+        # the charts only: the memory card goes on, its button is still there
+        self._ferma_campionatore()
         self._vista = righe
         self._vista_path = path
         for gr in self.grafici.values():

@@ -13,7 +13,7 @@ Risposte rapide alle domande più comuni. Per gli approfondimenti, ogni risposta
 Una distribuzione Linux (Debian + KDE Plasma 6) pensata e ottimizzata per la scheda **AMD BC-250**: gaming, emulazione, AI locale e uso desktop, già configurati. Vedi [Introduzione](/docs/introduzione).
 
 **Su quale hardware gira?**
-La scheda a cui è dedicato è la **AMD BC-250** (APU Zen 2 + RDNA 2 "gfx1013", 16 GB GDDR6), ed è lì che dà il meglio: 40 Compute Unit sbloccate, governor V/F, otto core. Esiste però anche l'edizione **Generic x86-64**, che gira su qualsiasi PC o macchina virtuale — con un kernel normale e senza le parti che riguardano solo quella scheda, che spariscono da sole invece di dare errore. Vedi [Hardware BC-250](/docs/hardware-bc250).
+La scheda a cui è dedicato è la **AMD BC-250** (APU Zen 2 + RDNA 2 "gfx1013", 16 GB GDDR6), ed è lì che dà il meglio: 40 Compute Unit, governor V/F, otto core con un clic. Esiste però anche l'edizione **Generic x86-64**, che gira su qualsiasi PC o macchina virtuale — con un kernel normale e senza le parti che riguardano solo quella scheda, che spariscono da sole invece di dare errore. Vedi [Hardware BC-250](/docs/hardware-bc250).
 
 **Quanto costa? È open source?**
 È **gratuito**. Integra software open source di tante comunità; il codice del progetto è su [GitHub](https://github.com/MTSistemi/SkillFishOS). Vedi [Fonti](/docs/fonti).
@@ -38,10 +38,10 @@ Per installare no; serve poi per Steam, aggiornamenti e AI.
 ## Prestazioni e overclock
 
 **Perché parte "prudente"?**
-Per sicurezza: ogni BC-250 è diversa (*silicon lottery*). SkillFishOS parte con la curva GPU di serie (preset **Performance**, tetto 2100 MHz) e si alza dal **[Tuner](/docs/control-center)**, che valida ogni curva sulla tua scheda. Vedi [GPU e overclock](/docs/gpu-overclock).
+Per sicurezza: ogni BC-250 è diversa (*silicon lottery*). Un'installazione nuova parte con la frequenza del driver. Per andare più forte apri il Control Center → **Tuner** e accendi **Governor**: usa la nostra curva con il tetto a 2100 MHz, e ogni curva che cambi viene prima provata sulla tua scheda. Vedi [GPU e overclock](/docs/gpu-overclock).
 
 **L'overclock è pericoloso?**
-Il Tuner applica una curva, la **prova** per 25 secondi e torna indietro da sola se la scheda non regge; il cap termico 85 °C e il thermal-guard sono sempre attivi. È pensato per essere sicuro.
+Il Tuner applica una curva, la **prova** per 25 secondi e torna indietro da solo se la scheda non regge. Mentre lavora, il governor abbassa la frequenza della GPU da 88 °C e non supera 1075 mV. È pensato per essere sicuro, ma nessun overclock è senza rischi.
 
 **Quanti FPS fa nel gioco X?**
 Dipende: alcuni giochi sono **CPU-bound** (es. *Black Myth: Wukong*) e non scalano con la GPU. Vedi [Prestazioni e benchmark](/docs/prestazioni).
@@ -61,7 +61,7 @@ Spesso è colpa di un adattatore **attivo** DP→HDMI: usane uno passivo, un mon
 No. La **sospensione è guasta** a livello hardware e la scheda non si risveglia: SkillFishOS la disabilita di proposito. **Non riattivarla.** Vedi [Desktop](/docs/desktop).
 
 **Posso usarlo da un altro computer?**
-Sì: la sessione predefinita è X11 e gira **x11vnc**, quindi controlli il desktop via VNC sulla LAN. Vedi [Desktop](/docs/desktop).
+Sì, da un browser: accendi il **Remote Manager**, attiva il modulo **Desktop (KVM)** e apri `https://<ip-della-board>:8443`. Vedi [Controllo remoto](/docs/controllo-remoto).
 
 ## AI locale
 
@@ -74,10 +74,10 @@ No: AI e giochi pesanti condividono GPU e memoria. Spegni lo stack AI prima di g
 ## Aggiornamenti
 
 **Come aggiorno il sistema?**
-`sudo apt update && sudo apt full-upgrade` o l'app **Discover**. Prima/dopo ogni aggiornamento parte uno snapshot automatico. Vedi [Aggiornamenti](/docs/aggiornamenti).
+Dallo **SkillFishOS Hub**, con **Aggiorna tutto**, oppure con `sudo apt update && sudo apt full-upgrade`. Prima/dopo ogni aggiornamento parte uno snapshot automatico. Vedi [Aggiornamenti](/docs/aggiornamenti).
 
 **Un aggiornamento ha rotto qualcosa: che faccio?**
-Riavvia e scegli uno snapshot da **GRUB → "SkillFishOS snapshots"**. Vedi [Storage e snapshot](/docs/storage-snapshot).
+Apri il Control Center → **Snapshot**, scegli quello di prima dell'aggiornamento, premi **Torna a questo** e riavvia. Se il desktop non c'è più: `sudo skillfish-rollback --elenco`, poi `sudo skillfish-rollback <numero>`. Vedi [Storage e snapshot](/docs/storage-snapshot).
 
 **Il kernel viene aggiornato da Debian?**
 No: il kernel di SkillFishOS è **bloccato** (`apt-mark hold`) e aggiornato solo dal nostro repo testato. Vedi [Kernel](/docs/kernel).

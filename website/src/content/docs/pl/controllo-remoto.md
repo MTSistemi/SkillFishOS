@@ -9,12 +9,14 @@ order: 4
 
 ## Instalacja
 
+Jest już częścią SkillFishOS. Jeśli go usunąłeś:
+
 ```bash
 sudo apt update
 sudo apt install skillfish-dashboard
 ```
 
-Pakiet instaluje usługę, własną aplikację **Remote Manager** (do włączania i wyłączania panelu oraz wybierania modułów) i wszystkie strony webowe. Zależności opcjonalne (KVM, terminal, Wake-on-LAN) są w *Recommends* i dociągają się same, gdy są dostępne.
+Pakiet zawiera usługę, własną aplikację **Remote Manager** (do włączania i wyłączania panelu oraz wybierania modułów) i wszystkie strony webowe. Zależności opcjonalne (KVM, terminal, Wake-on-LAN) są w *Recommends* i dociągają się same, gdy są dostępne.
 
 ## Włączanie
 
@@ -30,13 +32,13 @@ Albo z terminala: `sudo systemctl enable --now skillfish-dashboard`.
 
 ## Dostęp
 
-Otwórz w przeglądarce **`https://<ip-płyty>:8443`** (albo `https://BC-250.local:8443`). Certyfikat jest podpisany samodzielnie, więc przeglądarka za pierwszym razem ostrzeże — tak ma być, przejdź dalej.
+Otwórz w przeglądarce **`https://<ip-płyty>:8443`** (albo `https://<nazwa-komputera>.local:8443`). Certyfikat jest podpisany samodzielnie, więc przeglądarka za pierwszym razem ostrzeże — tak ma być, przejdź dalej.
 
 Zaloguj się **nazwą użytkownika i hasłem z systemu** (tymi samymi co przy logowaniu do SkillFishOS): uwierzytelnianie idzie przez PAM.
 
 ## Moduły
 
-Panel składa się z modułów, które włączysz:
+Panel składa się z modułów, które włączysz. Te, które bardziej otwierają maszynę na świat, na początku są wyłączone: **Pulpit (KVM)**, **Terminal**, **AI na urządzeniu**, **AI-Ops**, **automatyczne reguły** i **Wake-on-LAN**. Włączasz je w aplikacji Remote Manager.
 
 - **Telemetria** — wykresy temperatur, częstotliwości, watów i obciążenia procesora oraz grafiki na żywo, z wartościami na osi pionowej i panelem słupków pokazującym **częstotliwość na rdzeń i wątek** (wszystkie 16 wątków, wyłączone wyraźnie oznaczone).
 - **Stan systemu** — host, adres IP, jądro, czas pracy, pamięć, dysk, aktywne CU, wykryte zawieszenia.
@@ -46,6 +48,7 @@ Panel składa się z modułów, które włączysz:
 - **Terminal** — powłoka webowa (ttyd) wewnątrz panelu.
 - **Lokalna AI** — stan silnika Unsloth, przyspieszenie Vulkanem i rozmowa z lokalnym modelem działającym na grafice BC-250.
 - **AI-Ops** — lokalny model czyta dzienniki i telemetrię i diagnozuje za ciebie problemy.
+- **Wentylator**, **Gry**, **Profile**, **Migawki** i **HUD** — te same strony co w Control Center, w przeglądarce.
 - **Dzienniki**, **automatyczne reguły** (samoczynne dławienie powyżej progu °C), **Wake-on-LAN** oraz włączanie i wyłączanie według harmonogramu.
 - **ZeroTier** — żeby dosięgnąć panelu **z dowolnego miejsca** (patrz niżej).
 

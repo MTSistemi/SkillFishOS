@@ -57,7 +57,7 @@ else:
         f.write(text)
     print("hub metainfo: +%s (%d lingue)" % (VER, len(NOTE)))
 
-# --- il post di ieri sera, riscritto -----------------------------------------
+# --- last night's post, rewritten --------------------------------------------
 with io.open(NEWS, encoding="utf-8") as f:
     news = f.read()
 

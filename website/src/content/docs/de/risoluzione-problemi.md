@@ -9,7 +9,7 @@ Viele „Probleme“ der BC-250 sind in Wahrheit bekannte Hardware-Macken, die S
 
 ## Der Bildschirm bleibt schwarz / der Monitor wird nicht erkannt
 
-Beim DisplayPort ist die **Hot-Plug-Erkennung (HPD) defekt**: die Platine merkt nicht, dass ein Bildschirm angeschlossen wurde. SkillFishOS löst das mit dem Dienst `skillfish-dp-hotswap` (er erzwingt die Erkennung beim Start und beim Wechsel des Bildschirms) und mit dem Kernel-Parameter `video=DP-1:e`.
+Beim DisplayPort ist die **Hot-Plug-Erkennung (HPD) defekt**: die Platine merkt nicht, dass ein Bildschirm angeschlossen wurde. SkillFishOS löst das mit dem Dienst `skillfish-dp-hotswap`, der den Bildschirm überwacht und den Ausgang wieder einschaltet, wenn er zurückkommt.
 
 Was zu prüfen ist:
 
@@ -36,15 +36,17 @@ Ton über DisplayPort funktioniert, aber:
 
 ## Die GPU wirkt langsam / die Temperaturen sind hoch
 
-- Prüfe im [Tuner](/de/docs/control-center), ob die **40 CU** und der V/F-Governor (skillfish-vf-governor) aktiv sind.
-- Denk daran, dass die Kühlung knapp ist: nach längerer Last greift der **Temperaturschutz** (85 °C). Für aussagekräftige Messungen lass die Platine zwischen den Durchläufen abkühlen (siehe [GPU](/de/docs/gpu-overclock)).
+- Prüfe im [Tuner](/de/docs/control-center), ob **Governor** eingeschaltet ist (bei einer neuen Installation ist er aus) und die **40 CU** aktiv sind.
+- Denk daran, dass die Kühlung knapp ist: ab 88 °C senkt der Governor den GPU-Takt. Für aussagekräftige Messungen lass die Platine zwischen den Durchläufen abkühlen (siehe [GPU](/de/docs/gpu-overclock)).
 - Bei Spielen, die an der **CPU** hängen, bringt eine niedrigere Auflösung keine zusätzlichen Bilder.
 
 ## Die Platine ist komplett eingefroren
 
-Die BC-250 kann **komplett einfrieren**, oft im Zusammenhang mit **zu beherztem Undervolting**: die Unruhe zeigt sich vor allem bei **geringer Last**, ein Einfrieren kann also sogar im Leerlauf zuschlagen. SkillFishOS geht das von zwei Seiten an:
+Die BC-250 kann **komplett einfrieren**, oft im Zusammenhang mit **zu beherztem Undervolting**: die Unruhe zeigt sich vor allem bei **geringer Last**, ein Einfrieren kann also sogar im Leerlauf zuschlagen. SkillFishOS geht das auf mehreren Wegen an:
 
 - **Hardware-Wachhund** — der **SP5100-TCO**-Zeitgeber des Chipsatzes ist aktiv (`RuntimeWatchdogSec=2min`): steht das System vollständig, **startet sich die Platine innerhalb von zwei Minuten selbst neu**, ohne den Stecker zu ziehen.
+- **Herzschlag der Platte** — `skillfish-heartbeat.service` schreibt alle zehn Sekunden auf die Platte: antwortet die Platte nicht mehr, während der Rest noch zu leben scheint, startet die Platine nach etwa drei Minuten neu.
+- **Kernel-Panik** — `skillfish-panic.service` sorgt dafür, dass die Platine nach einem Kernel-Fehler neu startet, statt stehen zu bleiben.
 - **Einfrier-Melder** — beim Start merkt ein Dienst, ob das vorherige Herunterfahren unsauber war (die Markierung für sauberes Beenden fehlt), und **schreibt** das nach `/var/log/skillfish-freeze.log`, mit einer Meldung auf dem Schreibtisch. Dieselbe Angabe steht auch auf der Seite **Status** im [Control Center](/de/docs/control-center).
 
 Häufen sich die Aussetzer, senk im Tuner **den Deckel der Kurve** (etwa von Performance auf Balanced oder Cautious): der weniger beherzte Wert ist fast immer die Lösung. Jede Kurve wird mit **selbsttätiger Prüfung und Rücknahme** angewendet — ein Einfrieren mitten in der Probe lässt die Platine beim Neustart nie auf einer unruhigen Kurve stehen. Bleiben die Aussetzer selbst bei Cautious, verdächtige das **Netzteil**.
@@ -59,7 +61,9 @@ sudo skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` ist der „pre“-Schnappschuss direkt vor der fehlerhaften Aktualisierung; `sudo skillfish-rollback --undo` macht die Rückkehr rückgängig. Der persönliche Ordner bleibt unberührt. Siehe [Speicher und Schnappschüsse](/de/docs/storage-snapshot).
+`<number>` ist der „pre“-Schnappschuss direkt vor der fehlerhaften Aktualisierung; `sudo skillfish-rollback --undo` macht die Rückkehr rückgängig. Der persönliche Ordner bleibt unberührt. Läuft der Schreibtisch noch, erledigt Control Center → **Schnappschüsse** → **Hierhin zurückkehren** dasselbe. Siehe [Speicher und Schnappschüsse](/de/docs/storage-snapshot).
+
+Startet das System gar nicht, nimm einen **Live-USB-Stick**: siehe [Ein System reparieren, das nicht startet](/de/docs/storage-snapshot).
 
 ## Eine Aktualisierung hat den Desktop entfernt
 
@@ -77,7 +81,7 @@ Das Skript findet, was diese Aktualisierung entfernt hat, zeigt den Plan und fra
 ## Die KI startet nicht oder liefert Unsinn
 
 - Die KI läuft über Vulkan (nicht ROCm) und **sollte nicht zusammen mit Spielen** benutzt werden (dieselbe GPU, derselbe Speicher).
-- Kommt verstümmelter Text heraus, achte darauf, den KV-Zwischenspeicher in **f16** zu benutzen (`q4_0` verstümmelt die Ausgabe auf RADV). Siehe [KI auf dem Gerät](/de/docs/ai-locale).
+- Kommt verstümmelter Text heraus, lass den KV-Zwischenspeicher auf **q8_0**, dem Wert, den unser Motor benutzt (`q4_0` verstümmelt die Ausgabe auf RADV). Siehe [KI auf dem Gerät](/de/docs/ai-locale).
 
 ## Quellen
 

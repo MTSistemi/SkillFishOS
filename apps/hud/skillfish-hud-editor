@@ -590,7 +590,7 @@ class Finestra(QMainWindow):
         self.intervallo.setValue(2)
         self.ridisegna()
 
-    # ------------------------------------------------------------------ dati
+    # ------------------------------------------------------------------ data
     def aggiorna_dati(self):
         d = hud_dati.dati()
         self.anteprima.dati = d
@@ -625,7 +625,7 @@ class Finestra(QMainWindow):
         self.anteprima.dim = self.dim.value()
         self.anteprima.update()
 
-    # -------------------------------------------------------------- applica
+    # -------------------------------------------------------------- apply
     def applica(self):
         u"""Write the preferences, regenerate the configuration, restart the HUD.
 

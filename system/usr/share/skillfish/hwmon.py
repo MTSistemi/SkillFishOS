@@ -134,6 +134,11 @@ class Canale(object):
     def valore(self):
         return self.campioni[-1] if self.campioni else None
 
+    def asleep(self):
+        """The device behind it is in runtime suspend, and answers with an error."""
+        return _leggi(os.path.join(os.path.dirname(self.percorso),
+                                   "device", "power", "runtime_status")) in ("suspended", "suspending")
+
     def etichetta(self, utente=None):
         u"""The one written by the user, if any; then the driver's; then the raw
         name. The fallback is never empty: a nameless row in a panel is worse

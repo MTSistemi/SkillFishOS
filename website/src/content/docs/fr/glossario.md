@@ -23,13 +23,13 @@ Les termes qui reviennent dans toute la documentation, chacun expliqué en une l
 
 **RDNA 2** — l'architecture graphique d'AMD de ce GPU (la même famille que les consoles actuelles).
 
-**Zen 2** — l'architecture CPU d'AMD de cet APU (**8 cœurs / 16 fils** : la carte en montre 6, SkillFishOS déverrouille les deux autres par la SMU).
+**Zen 2** — l'architecture CPU d'AMD de cet APU (**8 cœurs / 16 fils** : la carte en montre 6, SkillFishOS peut déverrouiller les deux autres par la SMU, à la demande).
 
 **GDDR6** — le type de mémoire de la carte : rapide, et ici **partagée** entre le CPU et le GPU.
 
 **UMA** — *Unified Memory Architecture* : le CPU et le GPU utilisent le **même** réservoir de mémoire (les 16 Go de GDDR6).
 
-**GTT** — *Graphics Translation Table* : le mécanisme qui permet au GPU d'utiliser de la mémoire système au-delà de sa mémoire graphique dédiée. SkillFishOS l'agrandit pour que Vulkan voie environ 13 Gio (utile pour l'IA).
+**GTT** — *Graphics Translation Table* : le mécanisme qui permet au GPU d'utiliser de la mémoire système au-delà de sa mémoire graphique dédiée. SkillFishOS l'agrandit à 13,5 Gio (utile pour l'IA).
 
 ## Fréquences, tensions, chaleur
 
@@ -45,7 +45,7 @@ Les termes qui reviennent dans toute la documentation, chacun expliqué en une l
 
 **Vid** — la tension que la puce demande à une fréquence donnée. Sur la BC-250 la limite dure est de **1,325 V**.
 
-**Garde thermique** — le veilleur du système qui baisse les fréquences dès que 85 °C sont dépassés.
+**Garde thermique** — ce qui baisse les fréquences quand il fait trop chaud : pour le GPU c'est le gouverneur qui le fait à partir de 88 °C, et fortement à 93 ; pour le CPU la limite est de 95 °C, sauf si vous en réglez une plus basse dans le Tuner.
 
 **Chaleur accumulée (heat-soak)** — la chaleur qui s'accumule et fausse des mesures enchaînées : laissez la carte refroidir entre les essais.
 
@@ -69,9 +69,9 @@ Les termes qui reviennent dans toute la documentation, chacun expliqué en une l
 
 **Snapper** — l'outil qui crée tout seul des instantanés Btrfs avant et après les mises à jour.
 
-**grub-btrfs** — fait apparaître les instantanés dans le menu GRUB, pour revenir en arrière dès le démarrage.
+**grub-btrfs** — fait apparaître les instantanés dans le menu GRUB, pour les démarrer en lecture seule et sauver des fichiers.
 
-**Épinglage APT** — retenir un paquet à une version vérifiée, pour les composants fragiles sur ce matériel.
+**Épinglage APT** — indiquer à APT quels paquets il ne doit pas prendre. SkillFishOS s'en sert pour tenir Discover à l'écart.
 
 **reprepro** — l'outil qui gère le dépôt APT signé de SkillFishOS.
 

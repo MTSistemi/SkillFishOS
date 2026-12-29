@@ -19,28 +19,28 @@ Die heikelsten Teile bauen und verteilen **wir selbst**, aus einer **eigenen, si
 
 Einen Bestandteil aus der eigenen Paketquelle auszuliefern heißt, dass wir ihn **vorher prüfen** können, auf der echten Hardware, und ihn **nur dann aktualisieren, wenn es etwas bringt** — nicht immer dann, wenn sich flussaufwärts etwas ändert.
 
-## 2. Die empfindlichen Pakete „festnageln“
+## 2. Die empfindlichen Teile bewegen sich nicht von selbst
 
-Für Pakete, die von Debian kommen, auf dieser Hardware aber heikel sind, benutzt SkillFishOS das **Festnageln von APT** (*pinning*): sie bleiben auf einer **geprüften** Fassung, bis wir eine neuere getestet haben. Die wichtigsten Kandidaten dafür sind:
+Einige Pakete, die von Debian kommen, sind auf dieser Hardware heikel. Jedes wird auf seine eigene Weise geschützt:
 
-- **Mesa und die Vulkan-Treiber (RADV)** — eine Aktualisierung kann `gfx1013` verschlechtern;
-- **AMD-Firmware / `linux-firmware`** — der Mikrocode der GPU;
-- **der Standardkernel von Debian** — um die bekannt heiklen Fassungen zu sperren (siehe [Kernel](/de/docs/kernel));
-- **KDE Plasma** — um keiner unruhigen Auslieferung aufzusitzen.
+- **der Kernel**: unserer wird festgehalten (`apt-mark hold`) und ändert sich nur, wenn wir einen neuen veröffentlichen (siehe [Kernel](/de/docs/kernel));
+- **Mesa / Vulkan-Treiber (RADV)**: unserer liegt in einem eigenen Ordner, `/opt/skillfish-gfx1013`, eine Aktualisierung der Debian-Mesa ersetzt ihn also nicht;
+- **KDE Plasma**: eine Aktualisierung, die den Schreibtisch entfernen würde, wird abgelehnt;
+- **Discover**: es bleibt draußen (**APT-Pinning**, Priorität -1), weil es genau diese Art von Aktualisierung angeboten hat. Der Hub hat seinen Platz übernommen.
 
-So kommen die „gewöhnlichen“ Aktualisierungen (der weitaus größte Teil des Systems) weiterhin regelmäßig an, während die Handvoll Pakete, die alles zerlegen könnten, auf Fassungen stehen bleibt, von denen wir wissen, dass sie laufen.
+Alles andere kommt weiterhin wie gewohnt von Debian.
 
 ## Wie man aktualisiert
 
-Wie bei jedem Debian-System, aus dem Terminal:
+Öffne den **SkillFishOS Hub** und drücke **Alles aktualisieren**: er kümmert sich an einer Stelle um **APT, Flatpak, Snap und die Firmware**. Aus dem Terminal, wie bei jedem Debian-System:
 
 ```bash
 sudo apt update && sudo apt full-upgrade
 ```
 
-… oder über die grafische Anwendung **Discover**, oder über den **SkillFishOS Hub** — unsere Anwendungsverwaltung im Stil von Discover, die an einer Stelle über **APT, Flatpak und Snap** installiert, entfernt und aktualisiert, mit Blättern nach Kategorien, Anwendungsseiten samt Bilderkarussell und einem „Alles aktualisieren“ mit einem Klick. Dank der Haken von [Snapper](/de/docs/storage-snapshot) entsteht **vor und nach** jeder Aktualisierung ein Btrfs-Schnappschuss: geht etwas schief, stellt die Rückkehr aus dem GRUB-Menü den vorherigen Stand wieder her.
+Dank der Haken von [Snapper](/de/docs/storage-snapshot) entsteht **vor und nach** jeder Aktualisierung ein Btrfs-Schnappschuss. Geht etwas schief, öffne Control Center → **Schnappschüsse**, wähle den von vor der Aktualisierung und drücke **Hierhin zurückkehren**.
 
-> Kurz gesagt: **wir** liefern einen geprüften Kernel, geprüfte Anwendungen und Gestaltung; **Debian** liefert die übrige aktuelle Software; das **Festnageln** verhindert Überraschungen; **Btrfs** ist das Sicherheitsnetz. Drei Schutzschichten, damit Aktualisieren keine Angst macht.
+> Kurz gesagt: **wir** liefern einen geprüften Kernel, Treiber, Anwendungen und Gestaltung; **Debian** liefert die übrige aktuelle Software; die empfindlichen Teile werden einzeln geschützt; **Btrfs** ist das Sicherheitsnetz.
 
 ## Die offizielle Paketquelle
 

@@ -262,7 +262,7 @@ b_uptime(){
   printf '${color2}UP    ${color1}${uptime_short}\n'
 }
 
-# ============================ la scrittura ==================================
+# ============================ the writing ===================================
 mkdir -p "$(dirname "$OUT")"
 {
 printf -- '-- skillfish-hud-config v%s

@@ -245,6 +245,9 @@ def taratura(rapida=False):
         print(perche, file=sys.stderr)
         return 2
 
+    # The last one was cut short: what is in the configuration is the value it was
+    # trying, and it must not become the one to go back to.
+    recupero()
     partenza = leggi_curva()
     mv_partenza = min(max(v for _, v in partenza), MV_MAX) if partenza else 1000
     segna(partenza)

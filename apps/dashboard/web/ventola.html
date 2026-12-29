@@ -167,7 +167,7 @@ function scala(u,v){
 }
 function fmt(v,u){return v==null?"—":v.toFixed(DEC[u]!==undefined?DEC[u]:1)+" "+u;}
 
-/* ---------------- le tessere: legenda e valori insieme ---------------- */
+/* ---------------- the tiles: legend and values together --------------- */
 function rifaiTessere(){
   const box=$("#tessere"); box.innerHTML="";
   const primi=["__temperatura__","__ventola__"];
@@ -525,7 +525,7 @@ async function provaPwm(){
                              :(sfT("v_pwm_no")||"la ventola NON risponde");
 }
 
-/* ---------------- i preset: la curva cambia subito ---------------- */
+/* ---------------- the presets: the curve changes at once ---------- */
 function rifaiPreset(){
   const box=$("#preset"); box.innerHTML="";
   for(const k of ["silenzioso","equilibrato","prestazioni","massimo"]){
@@ -559,7 +559,7 @@ function mostraStato(){
 }
 $("#attivo").onchange=()=>{ attivoToccato=true; mostraStato(); };
 
-/* ---------------- salvataggio ---------------- */
+/* ---------------- saving --------------------- */
 $("#applica").onclick=async()=>{
   const conf={attivo:$("#attivo").checked, curva:PUNTI,
               preset:(document.querySelector("#preset input:checked")||{}).value||"personalizzata"};
@@ -624,7 +624,10 @@ async function giro(){
     : m.startsWith("anticipating")?(sfT("v_anticip")||"sta anticipando la salita")
     : m.startsWith("pre-cooling")?(sfT("v_precooling")||"pre-raffredda")
     : !st.in_controllo?(sfT("v_firmware")||"la ventola e' ancora del firmware")
+    : m.startsWith("no temperature")?sfC("no temperature: full speed")
     : (sfT("v_curve_follow")||"segue la curva");
+  if((st.silent||[]).length)
+    $("#motivo").textContent+="  ·  "+sfC("not answering: %s").replace("%s",()=>st.silent.join(", "));
   posizionaCurva(); disegna(); disegnaCurva(); mostraStato();
 }
 function riavvia(){ if(timer) clearInterval(timer); timer=setInterval(giro,+$("#ogni").value); }

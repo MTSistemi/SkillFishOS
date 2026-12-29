@@ -49,13 +49,13 @@ Wenn die Installation fertig ist, starte neu und zieh den Stick ab.
 
 ## 4. Erster Start
 
-Beim ersten Start ist **alles schon eingerichtet**: optimierter Kernel, Governor, Übertaktung, Gestaltung, Spiele und Schnappschüsse sind aktiv. Von Hand ist nichts nachzustellen.
+Beim ersten Start sind Kernel, Grafiktreiber, Gestaltung und Schnappschüsse bereit, und ein Fenster fragt, welche Programme du willst. Der GPU-Governor und die CPU-Übertaktung sind **aus**, bis du sie im [Tuner](/de/docs/control-center) einschaltest: der [Schnellstart](/de/docs/guida-rapida) geht das Schritt für Schritt durch.
 
 Von hier aus kannst du:
 
 - deine [Controller](/de/docs/gaming) koppeln (DualShock 4 über Bluetooth oder einen Controller über USB);
 - deine Spiele zu [Steam oder EmuDeck](/de/docs/gaming) hinzufügen;
-- die [lokale KI](/de/docs/ai-locale) einschalten, wenn du sie brauchst;
+- den Motor der [lokalen KI](/de/docs/ai-locale) installieren, wenn du ihn brauchst;
 - die Hardware mit dem [Tuner](/de/docs/control-center) feinjustieren, wenn du magst.
 
 ## Aufteilung der Platte

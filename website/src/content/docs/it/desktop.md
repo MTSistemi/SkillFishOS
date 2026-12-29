@@ -9,21 +9,21 @@ SkillFishOS usa **[KDE Plasma 6](https://kde.org/plasma-desktop/)** come ambient
 
 ## Sessioni
 
-Al login (gestito da **SDDM**, con autologin dell'utente) sono disponibili più sessioni:
+La schermata di accesso (**SDDM**) chiede la password, a meno che durante l'installazione tu non abbia scelto l'accesso automatico. Sono disponibili più sessioni:
 
-- **KDE Plasma X11** — *predefinita*. La scelta dell'X11 rende banale l'accesso remoto (vedi sotto);
+- **KDE Plasma X11** — *predefinita*;
 - **KDE Plasma Wayland** — selezionabile;
-- **Gaming** — una sessione [gamescope](https://github.com/ValveSoftware/gamescope) in stile Big Picture (vedi [Gaming](/docs/gaming)).
+- **SkillFishOS Console (Big Picture)** — una sessione [gamescope](https://github.com/ValveSoftware/gamescope) pensata per il divano (vedi [Gaming](/docs/gaming)).
 
 ## **Attenzione:** Anti-suspend (critico)
 
-La BC-250 ha la **sospensione ACPI rotta**: se si sospende, **non si risveglia** e serve un reset (vedi [hardware](/docs/hardware-bc250)). Per questo SkillFishOS **disabilita in modo permanente** tutti gli stati di sospensione:
+La BC-250 ha la **sospensione ACPI rotta**: se si sospende, **non si risveglia** e serve un reset (vedi [hardware](/docs/hardware-bc250)). Per questo SkillFishOS spegne la sospensione a ogni avvio, solo sulla BC-250:
 
 ```bash
-systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+systemctl status skillfish-no-sleep.service
 ```
 
-A questo si aggiungono una regola di `logind` (`IdleAction=ignore`), il blocco schermo automatico disattivato e la gestione energetica con idle "infinito". È una misura **obbligatoria**: una macchina sospesa è anche irraggiungibile da remoto.
+Plasma così non propone più *Sospendi* e non sospende un desktop fermo. È una misura **obbligatoria**: una macchina sospesa è anche irraggiungibile da remoto. Su un PC normale la sospensione funziona come sempre.
 
 ## Tema "SkillFish Steampunk"
 
@@ -40,7 +40,7 @@ Il look è coordinato ottone/rame (accento **`#d8a849`**, superfici scure) e coe
 
 Dalla 26.12.7 c'è un secondo tema: **SkillFish Abyss**, scuro, con la luce dell'acqua profonda e icone semplici per il sistema e per i nostri programmi. Gli altri programmi tengono la loro icona.
 
-Per usarlo: apri **Impostazioni di sistema**, poi **Tema globale**, scegli **SkillFish Abyss** e premi **Applica**. Per tornare indietro scegli **SkillFish Steampunk**, che resta il tema predefinito. Sfondo, schermata di blocco e HUD seguono il tema scelto. Da terminale:
+Per usarlo: apri il Control Center, pagina **Stato**, e sotto *Azioni* scegli il **Tema**. Oppure apri **Impostazioni di sistema**, poi **Tema globale**, scegli **SkillFish Abyss** e premi **Applica**. **SkillFish Steampunk** resta il predefinito. Sfondo, schermata di blocco, HUD, i nostri programmi e le pagine del Remote Manager seguono il tema scelto. Da terminale:
 
 ```bash
 skillfish-theme abyss        # skillfish-theme steampunk
@@ -50,15 +50,15 @@ skillfish-theme abyss        # skillfish-theme steampunk
 
 In alto a destra c'è un **HUD** in stile ottone realizzato con **[Conky](https://github.com/brndnmtthws/conky)** che mostra in tempo reale: barre per ogni core CPU con MHz/°C/Watt, frequenza/temperatura/VRAM della GPU, RAM, disco, ventola e i **dispositivi Bluetooth collegati** con la relativa carica (gamepad, audio…). I valori arrivano da helper dedicati che leggono direttamente i sensori hardware.
 
-## Accesso remoto (x11vnc)
+## Accesso remoto
 
-Poiché la sessione predefinita è X11, l'accesso remoto è semplice: SkillFishOS avvia **[x11vnc](https://github.com/LibVNC/x11vnc)** sul display in uso, condividendo lo schermo reale. Sulla LAN si raggiunge con un qualsiasi client VNC. Questo permette assistenza e configurazione da un altro PC senza tastiera/mouse fisici sulla scheda.
+Il desktop si raggiunge dal browser di un altro computer, attraverso il [Remote Manager](/docs/controllo-remoto): accendilo, attiva il modulo **Desktop (KVM)** e apri `https://<ip-della-board>:8443`. Mostra lo schermo reale, senza installare niente dall'altra parte. Sulla rete non ascolta altro: il server VNC che c'è dietro (**[x11vnc](https://github.com/LibVNC/x11vnc)**) risponde solo alla macchina stessa, con una password.
 
 ## Rete, audio e applicazioni
 
 - **Rete**: l'ethernet è gestita da **NetworkManager**, quindi visibile e configurabile dalla GUI di Plasma.
 - **Audio**: stack **[PipeWire](https://pipewire.org/)** completo (con supporto Bluetooth). Nota: gli adattatori DP→HDMI *attivi* possono rompere l'audio — vedi [Risoluzione problemi](/docs/risoluzione-problemi).
-- **Applicazioni di base**: file manager Dolphin, terminale Konsole, PDF Okular, immagini Gwenview, archivi Ark, screenshot Spectacle, store Discover (con flatpak), browser **Google Chrome**, office **OnlyOffice**.
+- **Applicazioni di base**: file manager Dolphin, terminale Konsole, PDF Okular, immagini Gwenview, archivi Ark, screenshot Spectacle. Browser, suite per ufficio e lanciatori si scelgono nella finestra che si apre al primo avvio; tutto il resto arriva dallo **SkillFishOS Hub**.
 - **App native SkillFishOS** (raggruppate nel menu **"SkillFishOS"**, installabili/aggiornabili come `.deb` dal repo firmato): il **[Control Center](/docs/control-center)** riunisce in una finestra sola Tuner (overclock/undervolt/ventola/CU della BC-250), Ventola, Monitor (grafici live di temperatura/frequenza/tensione/ventola), Giochi, Profili, Kernel (scegli il kernel di avvio e disinstalla quelli vecchi), Snapshot, AI (LLM locale on-demand sulla GPU integrata), Emulatori, Console (la sessione "Big Picture" stile SteamOS, anche dalla schermata di accesso) e ISO; l'**Hub** resta a parte come centro software in stile Discover (APT + Flatpak + Snap) con pagine app, carosello di screenshot e gestione delle sorgenti; **Base** è il watchdog hardware e il rilevatore di blocchi con notifica, sempre attivo in background.
 - **Display**: un demone (`skillfish-dp-hotswap`) gestisce il rilevamento del monitor, necessario perché l'HPD del DisplayPort è guasto.
 

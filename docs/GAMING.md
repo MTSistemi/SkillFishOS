@@ -28,4 +28,4 @@ See [OPTIMIZATIONS.md §9](OPTIMIZATIONS.md#9-game-controllers). In short: DualS
 
 ## Performance notes
 
-The 40‑CU unlock and the governor give the GPU plenty of headroom; in practice many modern titles are **CPU/draw‑call bound** on this APU, so the CPU OC (3.7 GHz) and in‑game CPU‑side settings (draw distance, crowd/vegetation density, shadows) matter more than GPU clock or resolution. Full benchmark methodology in [OPTIMIZATIONS.md](OPTIMIZATIONS.md).
+The 40-CU unlock and the governor (turn it on in the Tuner) give the GPU plenty of headroom; in practice many modern titles are **CPU/draw‑call bound** on this APU, so the CPU overclock and in‑game CPU‑side settings (draw distance, crowd/vegetation density, shadows) matter more than GPU clock or resolution. Full benchmark methodology in [OPTIMIZATIONS.md](OPTIMIZATIONS.md).

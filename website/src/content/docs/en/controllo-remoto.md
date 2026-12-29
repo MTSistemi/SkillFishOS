@@ -9,12 +9,14 @@ order: 4
 
 ## Install
 
+It is already part of SkillFishOS. If you removed it:
+
 ```bash
 sudo apt update
 sudo apt install skillfish-dashboard
 ```
 
-The package installs the daemon, the native **Remote Manager** app (to turn the dashboard on/off and pick the modules) and all the web pages. The optional dependencies (KVM, terminal, Wake-on-LAN) are *Recommends* and are pulled in automatically when available.
+The package has the service, the native **Remote Manager** app (to turn the dashboard on/off and pick the modules) and all the web pages. The optional dependencies (KVM, terminal, Wake-on-LAN) are *Recommends* and are pulled in automatically when available.
 
 ## Enable
 
@@ -30,13 +32,13 @@ Or from a terminal: `sudo systemctl enable --now skillfish-dashboard`.
 
 ## Access
 
-Open **`https://<board-ip>:8443`** in your browser (or `https://BC-250.local:8443`). Since the certificate is self-signed the browser will warn you the first time — that's expected, proceed.
+Open **`https://<board-ip>:8443`** in your browser (or `https://<computer-name>.local:8443`). Since the certificate is self-signed the browser will warn you the first time — that's expected, proceed.
 
 Sign in with your **system username and password** (the same as the SkillFishOS login): authentication uses PAM.
 
 ## The modules
 
-The dashboard composes itself from the modules you enabled:
+The dashboard composes itself from the modules you enabled. The ones that open more of the machine to the outside start off: **Desktop (KVM)**, **Terminal**, **On-device AI**, **AI-Ops**, **automatic rules** and **Wake-on-LAN**. You turn them on in the Remote Manager app.
 
 - **Telemetry** — live charts of temperatures, frequencies, Watts and CPU/GPU load, with values on the vertical axis and a bar panel showing **per core/thread frequency** (all 16 threads, parked ones clearly marked).
 - **System status** — host, IP, kernel, uptime, RAM, disk, active CUs, detected freezes.
@@ -46,6 +48,7 @@ The dashboard composes itself from the modules you enabled:
 - **Terminal** — a web shell (ttyd) inside the dashboard.
 - **On-device AI** — Unsloth engine status, Vulkan acceleration and a chat with the local LLM, running on the BC-250 GPU.
 - **AI-Ops** — the local LLM reads logs and telemetry and diagnoses problems for you.
+- **Fan**, **Games**, **Profiles**, **Snapshots** and **HUD** — the same pages as the Control Center, in the browser.
 - **Logs**, **automatic rules** (auto-throttle above a °C threshold), **Wake-on-LAN** and scheduled power on/off.
 - **ZeroTier** — to reach the dashboard **from anywhere** (see below).
 

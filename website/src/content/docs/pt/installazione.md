@@ -49,13 +49,13 @@ Quando terminar, reinicie e tire o pendrive.
 
 ## 4. Primeiro boot
 
-No primeiro boot **está tudo configurado**: kernel otimizado, governador, overclock, visual, jogos e snapshots ativos. Não é preciso ajustar nada na mão.
+No primeiro boot o kernel, o driver gráfico, o tema e os snapshots estão prontos, e uma janela pergunta quais programas você quer. O governador da GPU e o overclock da CPU ficam **desligados** até você ligá-los no [Tuner](/pt/docs/control-center): o [Início rápido](/pt/docs/guida-rapida) explica passo a passo.
 
 Daqui você pode:
 
 - parear seus [controles](/pt/docs/gaming) (DualShock 4 por Bluetooth ou um controle por USB);
 - adicionar seus jogos à [Steam ou ao EmuDeck](/pt/docs/gaming);
-- ligar a [IA local](/pt/docs/ai-locale) quando precisar;
+- instalar o motor de [IA local](/pt/docs/ai-locale) quando precisar;
 - ajustar o hardware com o [Tuner](/pt/docs/control-center), se quiser.
 
 ## Divisão do disco

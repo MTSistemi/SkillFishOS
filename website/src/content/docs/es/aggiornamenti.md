@@ -19,28 +19,28 @@ Las partes más delicadas las compilamos y distribuimos **nosotros**, desde un *
 
 Publicar un componente desde nuestro propio repositorio significa que podemos **probarlo antes** en el hardware real y actualizarlo **solo cuando aporta algo**, no cada vez que cambia algo aguas arriba.
 
-## 2. «Fijar» los paquetes frágiles
+## 2. Las piezas frágiles no se mueven solas
 
-Para los paquetes que vienen de Debian pero son delicados en este hardware, SkillFishOS usa el **fijado de APT** (*pinning*): los mantiene en una versión **verificada** hasta que probamos una más nueva. Los principales candidatos a fijar son:
+Algunos paquetes que vienen de Debian son delicados en este hardware. Cada uno está protegido a su manera:
 
-- **Mesa y los controladores Vulkan (RADV)** — una actualización puede empeorar `gfx1013`;
-- **firmware de AMD / `linux-firmware`** — microcódigo de la GPU;
-- **el núcleo estándar de Debian** — para bloquear las versiones problemáticas conocidas (ver [núcleo](/es/docs/kernel));
-- **KDE Plasma** — para no toparse con una entrega inestable.
+- **el núcleo**: el nuestro está retenido (`apt-mark hold`) y solo cambia cuando publicamos uno nuevo (ver [núcleo](/es/docs/kernel));
+- **Mesa y los controladores Vulkan (RADV)**: la nuestra vive en una carpeta propia, `/opt/skillfish-gfx1013`, así que una actualización de la Mesa de Debian no la sustituye;
+- **KDE Plasma**: una actualización que quitaría el escritorio se rechaza;
+- **Discover**: se queda fuera (**fijado de APT**, prioridad -1), porque ofrecía justo ese tipo de actualización. El Hub ocupó su lugar.
 
-Así, las actualizaciones «normales» (la mayor parte del sistema) siguen llegando con regularidad, mientras el puñado de paquetes capaces de romperlo todo se queda en versiones que sabemos que funcionan.
+Todo lo demás sigue llegando de Debian como siempre.
 
 ## Cómo actualizar
 
-Como en cualquier sistema Debian, desde la terminal:
+Abre el **SkillFishOS Hub** y pulsa **Actualizar todo**: se encarga de **APT, Flatpak, Snap y el firmware** en un solo sitio. Desde la terminal, como en cualquier sistema Debian:
 
 ```bash
 sudo apt update && sudo apt full-upgrade
 ```
 
-…o desde la aplicación gráfica **Discover**, o desde el **SkillFishOS Hub** — nuestro centro de software al estilo Discover que instala, quita y actualiza en un solo sitio a través de **APT, Flatpak y Snap**, con navegación por categorías, páginas de aplicación con carrusel de capturas y un «Actualizar todo» de un clic. Gracias a los enganches de [Snapper](/es/docs/storage-snapshot), se crea una instantánea Btrfs **antes y después** de cada actualización: si algo sale mal, la vuelta atrás desde el menú de GRUB restaura el estado anterior.
+Gracias a los enganches de [Snapper](/es/docs/storage-snapshot), se crea una instantánea Btrfs **antes y después** de cada actualización. Si algo sale mal, abre Control Center → **Instantáneas**, elige la de antes de la actualización y pulsa **Volver a esta**.
 
-> En resumen: **nosotros** damos un núcleo, unas aplicaciones y una estética probados; **Debian** da el resto del software actualizado; el **fijado** evita sorpresas; **Btrfs** es la red de seguridad. Tres capas de protección, para que actualizar no dé miedo.
+> En resumen: **nosotros** damos un núcleo, un controlador, unas aplicaciones y unos temas probados; **Debian** da el resto del software actualizado; las piezas frágiles están protegidas una a una; **Btrfs** es la red de seguridad.
 
 ## El repositorio oficial
 

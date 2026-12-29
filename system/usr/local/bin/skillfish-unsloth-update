@@ -31,7 +31,7 @@ export LC_ALL=C
 
 AZIONE="${1:-aggiorna}"
 
-# --- chi e' l'utente vero -----------------------------------------------------
+# --- who the real user is -----------------------------------------------------
 utente_vero() {
     if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then echo "$SUDO_USER"; return; fi
     # launched through pkexec from the Control Center: the caller is the user

@@ -268,14 +268,26 @@ def salva_backup(grezzo, etichetta):
     return nome
 
 
-def blocca():
+def blocca(writing=False):
     """One at a time, readers included: a read is "write the index, read the data",
     and another program in between gets the byte of somebody else's index. On the
     way to a `set` that is a wrong configuration read back as if it were ours."""
-    try:
-        f = open(LUCCHETTO, "w")
-    except OSError:
-        return None           # not root: opening the ports fails too, and says so
+    if os.geteuid() != 0:
+        # Opening the ports fails too, and says so. A lock made by a user is one
+        # that root cannot create again in a folder open to everybody.
+        return None
+    f = None
+    for flags in (os.O_RDWR | os.O_CREAT, os.O_RDWR):
+        try:
+            f = os.fdopen(os.open(LUCCHETTO, flags | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600), "r+")
+            break
+        except OSError as e:
+            why = e
+    if f is None:
+        if writing:
+            sys.exit(L("skillfish-memcfg: non riesco a prendere il lucchetto, non scrivo niente (%s)",
+                       "skillfish-memcfg: the lock cannot be taken, nothing was written (%s)") % why)
+        return None
     for _ in range(50):
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -551,7 +563,7 @@ def main():
     if args.comando in ("set", "restore") and os.geteuid() != 0:
         sys.exit(L("skillfish-memcfg: servono i privilegi di root per scrivere",
                    "skillfish-memcfg: writing needs root"))
-    lucchetto = blocca()      # held until the program ends
+    lucchetto = blocca(args.comando in ("set", "restore"))      # held until the program ends
     try:
         return args.func(args)
     finally:

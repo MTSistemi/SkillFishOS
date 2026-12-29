@@ -6,7 +6,7 @@ SkillFishOS runs **KDE Plasma 6** with a complete **SkillFish Steampunk** theme.
 
 SDDM (auto‑login, themed) offers:
 
-- **KDE Plasma (X11)** — the default, because remote access (x11vnc) is trivial on X11.
+- **KDE Plasma (X11)** — the default. The Remote Manager shows this session in the browser, and the HUD needs it.
 - **KDE Plasma (Wayland)** — selectable.
 - **Gaming (gamescope)** — a Steam Big‑Picture console session, independent of the desktop. See [GAMING.md](GAMING.md).
 
@@ -88,4 +88,4 @@ Full detail: [docs/CONTROL-CENTER.md](CONTROL-CENTER.md) and
 
 - Driverless printing (CUPS + IPP Everywhere + cups‑browsed + Avahi); the user is in `lpadmin`.
 - Fully localized desktop (ships IT/EN).
-- A "Software" store (Discover with deb + flatpak backends).
+- The **SkillFishOS Hub** as software centre: APT, Flatpak and Snap in one place. Discover is kept out on purpose, because it offered an update that removed the desktop.

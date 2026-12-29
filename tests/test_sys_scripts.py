@@ -88,6 +88,17 @@ def test_each_calibration_puts_its_own_start_aside(calibrate):
     assert calibrate.ripristina() == 0 and calibrate.gov.read_text() == CURVE % 1020
 
 
+def test_a_calibration_after_one_cut_short_starts_from_the_good_curve(calibrate, monkeypatch):
+    good = calibrate.leggi_curva()
+    calibrate.segna(good)
+    calibrate.scrivi_curva([(350, 700), (2000, 940)])      # the trial, and then a hang
+    monkeypatch.setattr(calibrate, "VERIFICA", str(calibrate.gov))
+    monkeypatch.setattr(calibrate, "altro_governor", lambda: "")
+    monkeypatch.setattr(calibrate, "prova_a_ondate", lambda *a: (1, False, 0))   # nothing passes
+    assert calibrate.taratura() == 1
+    assert calibrate.leggi_curva() == good
+
+
 @pytest.mark.parametrize("damage", [None, "", "{half"])
 def test_a_calibration_cut_short_gives_the_start_back(calibrate, damage):
     calibrate.segna(calibrate.leggi_curva())
@@ -160,6 +171,19 @@ def cmos(monkeypatch, tmp_path):
     return m
 
 
+def test_the_memory_settings_are_not_written_without_the_lock(cmos, monkeypatch, tmp_path):
+    monkeypatch.setattr(cmos.os, "geteuid", lambda: 1000)
+    assert cmos.blocca() is None and not (tmp_path / "lock").exists()
+    monkeypatch.setattr(cmos.os, "geteuid", lambda: 0)
+    held = cmos.blocca(True)
+    assert held is not None
+    held.close()
+    monkeypatch.setattr(cmos, "LUCCHETTO", str(tmp_path / "missing" / "lock"))
+    assert cmos.blocca() is None
+    with pytest.raises(SystemExit):
+        cmos.blocca(True)
+
+
 def test_a_damaged_copy_of_the_memory_settings_is_not_written(cmos, monkeypatch, tmp_path):
     good = bytes(cmos.mem)
     f = tmp_path / "copy.bin"
@@ -185,6 +209,7 @@ def test_a_damaged_copy_of_the_memory_settings_is_not_written(cmos, monkeypatch,
 
 def test_memory_settings_are_read_one_program_at_a_time(cmos, monkeypatch):
     monkeypatch.setattr(cmos.time, "sleep", lambda s: None)
+    monkeypatch.setattr(cmos.os, "geteuid", lambda: 0)
     held = cmos.blocca()
     with pytest.raises(SystemExit):
         cmos.blocca()
@@ -466,11 +491,29 @@ def test_a_repository_that_does_not_work_is_not_ok(box):
 
 def test_a_page_that_is_not_a_key_does_not_replace_the_good_one(box):
     box.fake("gpg", "exit 2")
+    box.fake("dpkg", "exit 1")
     (box.tmp / "keys").mkdir()
     (box.tmp / "keys/prova.gpg").write_text("good")
     r, *_x, keys = engine(box, "chiave_aggiungi prova PGh0bWw+")
-    assert r.returncode == 1 and "OK" not in r.stdout
+    assert r.returncode == 1 and "not a valid key" in r.stderr
     assert (keys / "prova.gpg").read_text() == "good"
+
+
+def test_a_key_another_repository_uses_is_not_replaced(box):
+    box.fake("gpg", "cat")
+    box.fake("dpkg", "exit 1")
+    _r, _state, src, keys = engine(box, ":")
+    (keys / "prova.gpg").write_text("good")
+    listed = src / "prova.list"
+    listed.write_text("deb [signed-by=%s] https://x stable main\n" % (keys / "prova.gpg"))
+    r, *_ = engine(box, "chiave_aggiungi prova bmV3")
+    assert r.returncode == 1 and "another repository" in r.stderr
+    assert (keys / "prova.gpg").read_text() == "good" and not (keys / "prova.gpg.nuovo").exists()
+    r, *_ = engine(box, "chiave_aggiungi prova Z29vZA==")       # the same one
+    assert r.returncode == 0
+    listed.unlink()                                             # nobody uses it any more
+    r, *_ = engine(box, "chiave_aggiungi prova bmV3")
+    assert r.returncode == 0 and (keys / "prova.gpg").read_text() == "new"
 
 
 def test_the_notifier_starts_the_hub_in_its_own_unit(monkeypatch):

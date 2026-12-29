@@ -7,7 +7,7 @@ order: 4
 
 SkillFishOS ist so gebaut, dass das Terminal **nicht** nötig ist: für den gewöhnlichen Gebrauch reichen der [Tuner](/de/docs/control-center) und die grafischen Anwendungen. Diese Seite ist für alle, die **basteln** oder auf Fehlersuche gehen wollen. Befehle mit erhöhten Rechten laufen über `sudo`.
 
-> Denk vor riskanten Versuchen an das Sicherheitsnetz: Btrfs-Schnappschüsse und die Rückkehr aus dem GRUB-Menü (siehe [Speicher und Schnappschüsse](/de/docs/storage-snapshot)).
+> Denk vor riskanten Versuchen an das Sicherheitsnetz: Btrfs-Schnappschüsse und `skillfish-rollback` (siehe [Speicher und Schnappschüsse](/de/docs/storage-snapshot)).
 
 ## System und Kernel
 
@@ -15,7 +15,7 @@ SkillFishOS ist so gebaut, dass das Terminal **nicht** nötig ist: für den gew�
 uname -r                      # laufender Kernel (sollte auf -skillfishos enden)
 cat /proc/cmdline             # geltende Startparameter
 journalctl -b -p err          # Fehler des aktuellen Starts
-inxi -Fxxxz                   # vollständige Übersicht der Hardware
+inxi -Fxxxz                   # vollständige Übersicht der Hardware (sudo apt install inxi)
 ```
 
 ## GPU, Takte und Temperaturen
@@ -35,10 +35,10 @@ nvtop        # oder: radeontop
 ## CPU — Übertaktung und Undervolting
 
 ```bash
-systemctl status bc250-smu-oc.service   # dass er nach dem Anwenden „inactive“ ist, gehört so (er läuft einmalig)
-cat /etc/bc250-smu-oc.conf              # angewandter Takt und angewandte Spannung
+systemctl status bc250-smu-oc.service   # aus, bis du im Tuner "Beim Start sichern" drückst; danach ist "inactive" normal (läuft einmalig)
+cat /etc/bc250-smu-oc.conf              # gesicherter Takt/Spannung (die Datei entsteht mit "Beim Start sichern")
 lscpu | grep MHz                        # aktuelle Kerntakte
-sensors                                 # Temperaturen und Spannungen (nct6686, k10temp)
+sensors                                 # Temperaturen/Spannungen/Lüfter (Treiber nct6687, k10temp)
 ```
 
 ## Recheneinheiten im Betrieb (skillfish-cu)
@@ -47,16 +47,17 @@ sensors                                 # Temperaturen und Spannungen (nct6686, 
 skillfish-cu get          # Zustand als JSON: aktive CU und Maske je Reihe (SE/SH)
 sudo skillfish-cu max     # alle CU in Betrieb nehmen (40)
 sudo skillfish-cu stock   # zurück auf 24 (Grundwert des Treibers)
-sudo skillfish-cu set 0x1f   # WGP-Maske für alle Reihen (0x07=24 … 0x1f=40)
+sudo skillfish-cu set 0x1f   # WGP-Maske für alle Reihen (0x01=8 .. 0x07=24 .. 0x1f=40)
 cat /run/skillfish/cu_active # „40/40“ (das liest auch das HUD)
 vulkaninfo | grep -i "deviceName\|driverName"   # die GPU, wie Vulkan sie sieht (RADV)
 ```
 
-Die CU verwaltet man am besten über das **Raster** im [Tuner](/de/docs/control-center) (Klick und Vorgaben, mit der „CU-Prüfung“). Die ersten 24 sind vom Treiber festgelegt und immer an.
+Die CU verwaltet man am besten über das **Raster** im [Tuner](/de/docs/control-center) (Klick und Vorgaben, mit „CU prüfen“): von 8 bis 40, und jedes Paar lässt sich abschalten. **Beim Start beibehalten** behält deine Wahl nach einem Neustart.
 
-Schnelle Messungen (dieselben, die der Tuner benutzt):
+Schnelle Messungen:
 
 ```bash
+sudo apt install skillfish-vkpeak clpeak sysbench   # die, die dir fehlen
 vkpeak                # FP32-Leistung (GFLOPS)
 clpeak                # Speicherbandbreite (GB/s)
 sysbench cpu run      # Last und Messung für die CPU
@@ -66,7 +67,10 @@ sysbench cpu run      # Last und Messung für die CPU
 
 ```bash
 cat /proc/cmdline | tr ' ' '\n' | grep -E 'ttm\.'   # Parameter zu GTT/TTM
-glxinfo | grep -i "memory"                                 # Speicher, wie der Treiber ihn sieht
+glxinfo | grep -i "memory"                                 # Speicher, wie der Treiber ihn sieht (sudo apt install mesa-utils)
+skillfish-memcfg get                                       # für die GPU reservierter Speicher (UMA-Aufteilung)
+sudo skillfish-memcfg set 4096                             # ändern, in MB: 512, 1024, 2048, 4096, 6144, 8192…; ab dem nächsten Start
+skillfish-memcfg status                                    # ob die Firmware die letzte Anforderung angenommen hat
 free -h                                                     # gemeinsamer RAM/GDDR6
 ```
 
@@ -103,8 +107,13 @@ sudo skillfish-rollback 12           # Schnappschuss 12 zum laufenden System mac
 sudo skillfish-rollback --undo       # anders überlegt: den alten zurückholen
 sudo skillfish-rollback --clean      # die von früheren Rückkehren beiseitegelegten Systeme entfernen
 
-# über das GRUB-Menü → „SkillFishOS snapshots“ bekommst du denselben Schnappschuss
+# über das GRUB-Menü → "SkillFishOS snapshots" bekommst du denselben Schnappschuss
 # NUR LESBAR: gut zum Umsehen und Retten von Dateien, danach den Befehl oben ausführen
+
+# das System startet nicht: von einem Live-USB-Stick
+sudo skillfish-rollback --disks                    # die installierten Systeme, die er findet
+sudo skillfish-rollback --disk /dev/sdX2 --list    # deren Schnappschüsse
+sudo skillfish-rollback --disk /dev/sdX2 12        # Schnappschuss 12 zurückholen
 ```
 
 ## Aktualisierungen und Paketquelle
@@ -121,8 +130,8 @@ apt policy <Paket>                          # aus welcher Paketquelle und in wel
 ```bash
 nmcli device status                  # Zustand der Netzwerkgeräte
 ip a                                 # IP-Adressen
-systemctl status x11vnc              # VNC-Server für den entfernten Schreibtisch
-hostname -I                          # IP für den VNC-Client
+systemctl status skillfish-dashboard # Remote Manager: https://<ip>:8443 (auch die entfernte Arbeitsfläche)
+hostname -I                          # IP, die du in den Browser eingibst
 ```
 
 ## Bildschirm (HPD des DisplayPort)

@@ -23,13 +23,13 @@ Los términos que se repiten por toda la documentación, cada uno explicado en u
 
 **RDNA 2** — la arquitectura gráfica de AMD de esta GPU (la misma familia que las consolas actuales).
 
-**Zen 2** — la arquitectura de CPU de AMD de esta APU (**8 núcleos / 16 hilos**: la placa muestra 6, SkillFishOS desbloquea los otros dos por el SMU).
+**Zen 2** — la arquitectura de CPU de AMD de esta APU (**8 núcleos / 16 hilos**: la placa muestra 6, SkillFishOS puede desbloquear los otros dos por el SMU, si lo pides).
 
 **GDDR6** — el tipo de memoria de la placa: rápida y aquí **compartida** entre CPU y GPU.
 
 **UMA** — *Unified Memory Architecture*: la CPU y la GPU usan **el mismo** conjunto de memoria (los ~16 GB de GDDR6).
 
-**GTT** — *Graphics Translation Table*: el mecanismo que deja a la GPU usar memoria del sistema más allá de la VRAM dedicada. SkillFishOS lo amplía para que Vulkan vea unos 13 GiB (útil para la IA).
+**GTT** — *Graphics Translation Table*: el mecanismo que deja a la GPU usar memoria del sistema más allá de la VRAM dedicada. SkillFishOS lo amplía a 13,5 GiB (útil para la IA).
 
 ## Frecuencias, voltajes, temperatura
 
@@ -45,7 +45,7 @@ Los términos que se repiten por toda la documentación, cada uno explicado en u
 
 **Vid** — el voltaje que el chip pide a una frecuencia dada. En la BC-250 el máximo absoluto es **1,325 V**.
 
-**Protección térmica** — el vigilante del sistema que baja las frecuencias si se pasan los 85 °C.
+**Protección térmica** — lo que baja las frecuencias cuando hace demasiado calor: el gobernador lo hace con la GPU a partir de 88 °C, y con fuerza a 93; para la CPU el límite es de 95 °C, salvo que fijes uno más bajo en el Tuner.
 
 **Calentamiento acumulado (heat-soak)** — el calor que se acumula y falsea las pruebas hechas una detrás de otra: deja enfriar la placa entre pasadas.
 
@@ -69,9 +69,9 @@ Los términos que se repiten por toda la documentación, cada uno explicado en u
 
 **Snapper** — la herramienta que crea instantáneas Btrfs automáticas antes y después de las actualizaciones.
 
-**grub-btrfs** — hace que las instantáneas aparezcan en el menú de GRUB para volver atrás desde el arranque.
+**grub-btrfs** — hace que las instantáneas aparezcan en el menú de GRUB, para arrancarlas en solo lectura y rescatar archivos.
 
-**Fijado de APT (pinning)** — mantener un paquete en una versión verificada, para los componentes frágiles en este hardware.
+**Fijado de APT (pinning)** — decirle a APT qué paquetes no debe tomar. SkillFishOS lo usa para dejar fuera Discover.
 
 **reprepro** — la herramienta con la que se gestiona el repositorio APT firmado de SkillFishOS.
 

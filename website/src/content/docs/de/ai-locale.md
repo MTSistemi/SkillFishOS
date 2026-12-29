@@ -5,7 +5,7 @@ group: Benutzung
 order: 2
 ---
 
-SkillFishOS bringt eine **lokale KI** mit: Modelle zum Chatten und zum Programmieren laufen vollständig auf der GPU der BC-250, **ohne Cloud**, nichts verlässt das Gerät. Ein Klick schaltet sie ein und aus, damit GPU und Arbeitsspeicher wieder frei sind, wenn du spielen willst.
+SkillFishOS bringt eine **lokale KI** mit: Modelle zum Chatten und zum Programmieren laufen vollständig auf der GPU der BC-250, **ohne Cloud**, nichts verlässt das Gerät. Der Motor ist nicht im Abbild enthalten, weil er groß ist und nicht jeder ihn will: öffne Control Center → **AI** und drücke **Installieren**. Danach schaltet ein Klick sie ein und aus, damit GPU und Arbeitsspeicher wieder frei sind, wenn du spielen willst.
 
 ![Der KI-Bereich des Control Center: Motor, Modelle, Speicher und ein Chat-Test](/img/control-center-ai.png)
 
@@ -55,6 +55,12 @@ Der Schreibtisch belegt Speicher, den das Modell gebrauchen könnte. Im KI-Berei
 Von da an steuert man die Maschine über den Remote Manager von einem anderen Rechner aus oder über ssh. Das Modell für den nackten Motor wählt man vorher, in derselben Karte.
 
 Bei abgeschaltetem Schreibtisch zeigt der Bildschirm die Adressen des Rechners, groß den Namen des **verwendeten Modells**, die **Token pro Sekunde** (jetzt und im Mittel) und die Auslastung der GPU. Wechselt das Modell, wechselt der Name von selbst. Ein Modell, das Bilder erzeugt, hat keine Token, und dieser Teil bleibt leer.
+
+Bei einer der beiden Stufen *Nur der Motor* hat die Karte **Arbeitsspeicher** außerdem:
+
+- **Kontext**: wie viel Text das Modell im Kopf behält. *So viel wie passt* ist die normale Wahl; zum Programmieren nimm mindestens 32k.
+- **Schneller beim Ändern von Code**: hilft, wenn das Modell Text umschreibt, den es schon vor sich hat, und nur bei manchen Modellen. Zum Chatten lass es aus.
+- **Bereits Gelesenes auf der SSD merken**: nach einem Neustart wird ein langer Text nicht wieder von vorn gelesen. Es belegt bis zu 16 GB, und das Gespeicherte enthält deine Unterhaltungen: schaltest du es aus, werden sie gelöscht.
 
 ## Mehr als eine Karte
 

@@ -147,7 +147,7 @@ def disponibili(d=None):
     return dict((k, bool(c_e.get(k, True))) for k in CHIAVI)
 
 
-# ------------------------------------------------------------- le preferenze
+# ------------------------------------------------------------- the preferences
 def percorso_pref(home):
     return os.path.join(home, ".config", "skillfish", "hud.json")
 

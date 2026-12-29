@@ -9,7 +9,7 @@ the menu (SkillFishOS → Control Center) or with `skillfish-control-center`.
 | **Tuner** | The V/F governor curve, drawn inside the chart: drag a knot, double-click to add one, right-click to remove it. The ceiling, three presets, and Apply with a trial countdown (the old curve stays on disk until you press Keep). Panels for CPU, cores, compute units, VRAM, the advanced governor knobs and a quick vkpeak. |
 | **Fan** | The fan curve, the source sensors, the lead, the safety limits and the PWM test. The controller runs with or without the window. It speeds up as soon as a load starts and slows down gradually. |
 | **Monitor** | Every reading in one chart plus the per-thread bars. REC writes a `.sfmon` you can reopen and scrub. |
-| **Games** | Our Mesa per launcher (Steam, Heroic) or for the whole system; the scx_bpfland scheduler armed through GameMode; FSR 4 through OptiScaler; GE-Proton install and default for Steam and Heroic, with a warning on the versions that can glitch in Direct3D 12 games (11-13 to 11-19) and a button that makes a corrected copy of 11-19. |
+| **Games** | Our Mesa per launcher (Steam, Heroic) or for the whole system; the scx_bpfland scheduler armed through GameMode; FSR 4 through OptiScaler; GE-Proton install and default for Steam and Heroic, with a warning on the versions that can glitch in Direct3D 12 games (11-13 to 11-20) and a button that makes a corrected copy of 11-19 and 11-20. |
 | **Profiles** | Quiet / Balanced / Performance: ceiling, CPU, fan preset and scheduler in one click. Save the current state as your own. |
 | **Kernel** | The installed kernels, the default, boot once, uninstall. |
 | **Snapshots** | The system snapshots and the btrfs maintenance schedule. |
@@ -29,6 +29,10 @@ spreadsheet.
 
 ## Tuner
 
+The **Governor** switch at the top turns our GPU governor on, now and at every
+boot. On a new installation it is off, and the GPU stays at the clock of the
+driver.
+
 The voltage/frequency curve of the governor is the chart: MHz across,
 millivolts up, the knots drag, and the same knots sit in a table beside the
 chart where every value can be typed. The dashed vertical line is the ceiling;
@@ -47,9 +51,8 @@ The panels open on demand:
 - **Cores**: which cores are online, SMT, the 8-core unlock and, when the EFI
   program is available, "Before boot (EFI)": the unlock done before GRUB in a
   single boot instead of the extra reboot of the in-system service.
-- **CU**: the 40 compute units as 20 cells (pairs), green on, red off, grey
-  kept on by the driver. Type the number of CUs you want (24 to 40, in pairs)
-  or click the cells; "Test CU" turns the extra pairs on one at a time under
+- **CU**: the 40 compute units as 20 cells (pairs), green on, red off. Type the
+  number of CUs you want (8 to 40, in pairs) or click the cells; "Test CU" turns the extra pairs on one at a time under
   vkpeak and reports errors.
 - **VRAM**: the UMA split in the CMOS, any value from 512 MB to 12 GB, with
   presets at 512 MB, 1, 2, 4, 6 and 8 GB, applied at the next boot.
