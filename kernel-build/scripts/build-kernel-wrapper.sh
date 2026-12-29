@@ -28,8 +28,23 @@
 # postinst that silently does the wrong thing. Here the heredoc is quoted
 # (NOTHING expands inside) and the three values known at build time go in
 # afterwards, with a sed on @LIKE_THIS@ placeholders.
+#
+# ⚠️ DEB_DIR IS NEEDED: the folder with the .deb files of this kernel, the very ones
+# published in the release (searched below it too). Their SHA256 goes into this package,
+# which our signed archive vouches for. Until 7.4.0 nothing tied the 150 MB taken from
+# GitHub, and installed as root, to anything we had signed.
+#   DEB_DIR=~/DEBS-7.4.1 build_wrapper.sh ...
 set -euo pipefail
 KVER="$1"; DEBVER="$2"; RELTAG="$3"; WRAPVER="${4:-$2}"; KVER_X64="${5:-}"
+DEB_DIR="${DEB_DIR:?the folder with the .deb files of this kernel, see the top of this script}"
+sha_of() { # sha_of <image|headers> <kernel version>
+  local f
+  f=$(find "$DEB_DIR" -name "linux-$1-$2_${DEBVER}_amd64.deb" -print -quit)
+  [ -n "$f" ] || { echo "ERROR: linux-$1-$2_${DEBVER}_amd64.deb is not in $DEB_DIR" >&2; return 1; }
+  sha256sum "$f" | cut -d" " -f1
+}
+SHA_IMG=$(sha_of image "$KVER"); SHA_HDR=$(sha_of headers "$KVER"); SHA_IMG_X64=""; SHA_HDR_X64=""
+if [ -n "$KVER_X64" ]; then SHA_IMG_X64=$(sha_of image "$KVER_X64"); SHA_HDR_X64=$(sha_of headers "$KVER_X64"); fi
 OUT=/root/wrap; rm -rf "$OUT"; mkdir -p "$OUT/DEBIAN"
 
 if [ -n "$KVER_X64" ]; then
@@ -75,7 +90,7 @@ DEBVER="@DEBVER@"
 # If the check is not there (old install, or skillfish-base not yet updated) we
 # fall back to the BC-250 kernel, which is the previous behaviour: we make nobody
 # worse off.
-KVER="@KVER@"
+KVER="@KVER@"; SHA_IMG="@SHA_IMG@"; SHA_HDR="@SHA_HDR@"
 INSTALL_JOB=""
 if [ -n "@KVER_X64@" ]; then
   if [ -x /usr/local/bin/skillfish-is-bc250 ]; then
@@ -83,7 +98,7 @@ if [ -n "@KVER_X64@" ]; then
       KVER="@KVER@"
       echo "skillfishos-kernel: this is a BC-250, using $KVER"
     else
-      KVER="@KVER_X64@"
+      KVER="@KVER_X64@"; SHA_IMG="@SHA_IMG_X64@"; SHA_HDR="@SHA_HDR_X64@"
       echo "skillfishos-kernel: not a BC-250, using $KVER"
     fi
   else
@@ -96,7 +111,7 @@ HDR="linux-headers-${KVER}_${DEBVER}_amd64.deb"
 # The cache is not temporary on purpose: the two .debs must survive the end of the
 # postinst, because a job that starts later installs them.
 CACHE=/var/cache/skillfishos-kernel
-dl(){ if command -v curl >/dev/null 2>&1; then curl -fSL "$1" -o "$2"; else wget -O "$2" "$1"; fi; }
+dl(){ if command -v curl >/dev/null 2>&1; then curl -fSL "$1" -o "$2"; else wget -O "$2" "$1"; fi && echo "$3  $2" | sha256sum -c --status; }
 # " ok installed", not "install ok installed": this package holds the kernel,
 # and a held one reads "hold ok installed". Until 7.2.6-2 that made every
 # update of this package that kept the same kernel download it again and
@@ -117,12 +132,11 @@ elif [ ! -d /run/systemd/system ]; then
 else
   echo "skillfishos-kernel: fetching ${KVER} image + headers from GitHub release..."
   mkdir -p "$CACHE"
-  if ! dl "$BASE/$IMG" "$CACHE/$IMG" || ! dl "$BASE/$HDR" "$CACHE/$HDR"; then
-    # No network or release unreachable: not a reason to break apt.
-    echo "skillfishos-kernel: download failed, the kernel was NOT installed."
-    echo "  retry later with:  sudo dpkg-reconfigure skillfishos-kernel"
+  if ! dl "$BASE/$IMG" "$CACHE/$IMG" "$SHA_IMG" || ! dl "$BASE/$HDR" "$CACHE/$HDR" "$SHA_HDR"; then
+    # No network, or the release out of reach: no reason to break apt. The job below
+    # downloads what is missing, now and at every start until it is there.
+    echo "skillfishos-kernel: the download did not get through, it is tried again in the background."
     rm -f "$CACHE/$IMG" "$CACHE/$HDR"
-    exit 0
   fi
   # ⚠️ NOTHING IS INSTALLED HERE. A dpkg -i inside a postinst cannot take the
   # database lock, because the dpkg running this script holds it. It used to try
@@ -141,8 +155,9 @@ else
   # ⚠️ AND NOT LOST AT A REBOOT. The job was a transient unit, gone with the
   # machine: it is now skillfishos-kernel-install.service, which starts again at
   # every boot while the file `pending` is there. See kernel-build/pending.
-  printf 'KVER=%s\nDEBVER=%s\n' "$KVER" "$DEBVER" > "$CACHE/pending.new"
-  sync "$CACHE/$IMG" "$CACHE/$HDR" "$CACHE/pending.new" 2>/dev/null || true
+  printf 'KVER=%s\nDEBVER=%s\nBASE=%s\nSHA_IMG=%s\nSHA_HDR=%s\n' "$KVER" "$DEBVER" "$BASE" "$SHA_IMG" "$SHA_HDR" > "$CACHE/pending.new"
+  for F in "$CACHE/$IMG" "$CACHE/$HDR" "$CACHE/pending.new"; do [ ! -e "$F" ] || sync "$F" 2>/dev/null || true; done
+  rm -f "$CACHE/attempts"
   mv "$CACHE/pending.new" "$CACHE/pending"
   systemctl daemon-reload >/dev/null 2>&1 || true
   INSTALL_JOB=1
@@ -185,14 +200,16 @@ sed -i \
   -e "s|@DEBVER@|${DEBVER}|g" \
   -e "s|@KVER_X64@|${KVER_X64}|g" \
   -e "s|@KVER@|${KVER}|g" \
+  -e "s|@SHA_IMG@|${SHA_IMG}|g" -e "s|@SHA_HDR@|${SHA_HDR}|g" \
+  -e "s|@SHA_IMG_X64@|${SHA_IMG_X64}|g" -e "s|@SHA_HDR_X64@|${SHA_HDR_X64}|g" \
   "$OUT/DEBIAN/postinst"
 # The two placeholders do not clash: both end with an @, and «@KVER_X64@» does not
 # contain «@KVER@». The check below is the safety net: if one day a colliding one
 # is added, the package fails to build instead of coming out with a wrong line
 # inside.
-if grep -q '@[A-Z_]*@' "$OUT/DEBIAN/postinst"; then
+if grep -q '@[A-Z0-9_]*@' "$OUT/DEBIAN/postinst"; then
   echo "ERRORE: segnaposto non sostituiti nel postinst:" >&2
-  grep -o '@[A-Z_]*@' "$OUT/DEBIAN/postinst" | sort -u >&2
+  grep -o '@[A-Z0-9_]*@' "$OUT/DEBIAN/postinst" | sort -u >&2
   exit 1
 fi
 chmod 0755 "$OUT/DEBIAN/postinst"
@@ -211,6 +228,10 @@ RELTAG=${RELTAG}
 DEBVER=${DEBVER}
 KVER=${KVER}
 KVER_X64=${KVER_X64}
+SHA_IMG=${SHA_IMG}
+SHA_HDR=${SHA_HDR}
+SHA_IMG_X64=${SHA_IMG_X64}
+SHA_HDR_X64=${SHA_HDR_X64}
 CONF
 # What installs the downloaded kernel, and what starts it again after a reboot.
 PEND="$(cd "$(dirname "${BASH_SOURCE[0]}")/../pending" && pwd)"

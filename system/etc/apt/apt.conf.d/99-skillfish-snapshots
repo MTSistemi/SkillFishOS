@@ -8,4 +8,8 @@
 //
 // The script exits at once if nothing has changed, so the real cost is almost
 // always zero.
+//
+// And before that, the snapshots of an update of kernel, systemd or GRUB are marked as
+// important: snapper keeps those on a count of their own.
+DPkg::Post-Invoke { "if [ -x /usr/local/bin/skillfish-snapshot-important ]; then /usr/local/bin/skillfish-snapshot-important || true; fi"; };
 DPkg::Post-Invoke { "if [ -x /usr/local/bin/skillfish-snapshot-menu ]; then /usr/local/bin/skillfish-snapshot-menu || true; fi"; };

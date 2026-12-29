@@ -63,6 +63,8 @@ def find_vkpeak():
             return found[0]
     return None
 SEGNAPOSTO_CORE = "/etc/skillfish/core-unlock.abilitato"
+# the unlock before GRUB, taken away on purpose: an update must not put it back
+CORE_EFI_NO = "/etc/skillfish/core-unlock-efi.off"
 SCX_PATH_UNIT = "skillfish-scx.path"
 SCX_SERVICE = "skillfish-scx.service"
 SCX_BIN = "/usr/lib/skillfish-scx/scx_bpfland"
@@ -703,8 +705,16 @@ def core_unlock_set(on):
             os.makedirs("/etc/skillfish", exist_ok=True)
             _wr(SEGNAPOSTO_CORE, "# The presence of this file turns the 8-core unlock on.\n"
                 "# Managed by SkillFishOS Control Center.\n")
-        elif os.path.exists(SEGNAPOSTO_CORE):
-            os.remove(SEGNAPOSTO_CORE)
+        else:
+            if os.path.exists(SEGNAPOSTO_CORE):
+                os.remove(SEGNAPOSTO_CORE)
+            # ⚠️ The unlock done before GRUB does not look at the marker, and it lives in
+            # the firmware: without this the cores were back at the next start, with the
+            # switch off, and restoring a snapshot did not help either.
+            if os.path.exists(COREUNLOCK_EFI):
+                r = sh("%s togli" % COREUNLOCK_EFI, 30)
+                if r.returncode != 0:
+                    return {"ok": False, "err": (r.stderr or r.stdout or "efibootmgr").strip()}
     except OSError as e:
         return {"ok": False, "err": str(e)}
     d = core_unlock_get()
@@ -1597,6 +1607,14 @@ def coreunlock_efi_set(on):
     if on and not e_bc250():
         return _solo_bc250()
     r = sh("%s %s" % (COREUNLOCK_EFI, "installa" if on else "togli"), 30)
+    if r.returncode == 0:
+        try:
+            if on and os.path.exists(CORE_EFI_NO):
+                os.remove(CORE_EFI_NO)
+            elif not on:
+                _wr(CORE_EFI_NO, "# The 8-core unlock before GRUB was turned off by hand.\n")
+        except OSError as e:
+            return {"ok": False, "err": str(e)}
     _log("sblocco EFI: %s -> %s" % ("installa" if on else "togli", (r.stdout or "").strip()[:120]))
     return {"ok": r.returncode == 0, "out": (r.stdout or "").strip(), **coreunlock_efi_get()}
 

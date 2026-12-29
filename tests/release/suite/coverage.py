@@ -64,6 +64,7 @@ EXECUTABLES = {
     "/usr/local/bin/skillfish-rollback": ("run", "skillfish-rollback --elenco", {"out": r"\d"}),
     "/usr/local/bin/skillfish-secureboot": ("manual", "enrols keys in the firmware"),
     "/usr/local/bin/skillfish-snapshot-menu": ("manual", "rebuilds the GRUB snapshot menu; runs after every apt transaction"),
+    "/usr/local/bin/skillfish-snapshot-important": ("manual", "marks the snapshots of a kernel update; runs after every apt transaction"),
     "/usr/local/bin/skillfish-thermal-guard.sh": ("unit", "skillfish-thermal-guard.service"),
     "/usr/local/bin/skillfish-wipe-stale-luks": ("run", "skillfish-wipe-stale-luks --dry-run", {"out": r"nothing to do"}),
     "/usr/local/bin/skillfish-wol-arm": ("unit", "skillfish-wol.service"),

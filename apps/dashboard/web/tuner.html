@@ -345,8 +345,8 @@ function renderCPUCores(){ const g=$("#cpugrid"); if(!g) return; g.innerHTML="";
 async function loadCPUCores(){ const r=await api("/api/tuner/cpu-cores"); if(!r||!r.cores) return; CPU_CORES=r.cores; cpuWant={}; CPU_CORES.forEach(c=>cpuWant[c.core]=c.online); $("#smtcb").checked=(r.smt||"on")==="on"; renderCPUCores(); }
 async function loadCore8(){ const r=await api("/api/tuner/coreunlock"); if(!r||!r.ok) return; $("#core8cb").checked=!!r.abilitato; $("#core8cb").disabled=!r.supportato;
   const e=r.efi||{}; $("#efi8cb").checked=!!(e.installato&&e.primo); $("#efi8cb").disabled=!(e.supportato&&r.supportato); }
-$("#core8cb").onchange=async e=>{ const x=await api("/api/tuner/coreunlock",{on:e.target.checked}); toast(x.ok?C("8-core unlock %s: from the next boot.").replace("%s",e.target.checked?C("on"):C("off")):x.error); loadCore8(); };
-$("#efi8cb").onchange=async e=>{ const x=await api("/api/tuner/coreunlock",{efi:e.target.checked}); toast(x.ok?C("EFI unlock %s.").replace("%s",e.target.checked?C("installed, first at boot"):C("removed")):(x.error||x.out)); loadCore8(); };
+$("#core8cb").onchange=async e=>{ const x=await api("/api/tuner/coreunlock",{on:e.target.checked}); toast(x.ok?C("8-core unlock %s: from the next boot.").replace("%s",e.target.checked?C("on"):C("off")):(x.error||x.err||"?")); loadCore8(); };
+$("#efi8cb").onchange=async e=>{ const x=await api("/api/tuner/coreunlock",{efi:e.target.checked}); toast(x.ok?C("EFI unlock %s.").replace("%s",e.target.checked?C("installed, first at boot"):C("removed")):(x.error||x.err||x.out||"?")); loadCore8(); };
 
 // ================= compute units =================
 function renderCU(){ const g=$("#cugrid"); g.innerHTML='<div class="cuh"></div>'+[0,1,2,3,4].map(i=>'<div class="cuh">WGP '+i+'</div>').join('');
