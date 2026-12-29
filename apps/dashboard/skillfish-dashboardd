@@ -838,12 +838,14 @@ def calibra_stato(righe=80):
     try:
         with open(CALIBRA_LOG, encoding="utf-8", errors="replace") as f:
             d["righe"] = f.read().splitlines()[-righe:]
-    except Exception:
+    except OSError:
+        # never started from here: there is no log
         pass
     try:
         with open(CALIBRA_ESITO, encoding="utf-8") as f:
             d["esito"] = json.load(f)
-    except Exception:
+    except (OSError, ValueError):
+        # never calibrated
         pass
     return d
 
@@ -4414,19 +4416,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"ok": False, "error": "bad request"})
         if path == "/api/gddr6":
             if not self._guard("telemetry"):
-                return
+                return None
             azione = data.get("azione")
             if azione not in ("avvia", "ferma"):
                 return self._json(400, {"ok": False, "errore": "Unknown action."})
             return self._json(200, gddr6_helper(azione))
         if path == "/api/tuner/preset":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, apply_preset(data.get("name")))
         if path == "/api/tuner/cpu-cores":
             # live CPU hotplug — same idea as the CU grid, but for the CPU side
             if not self._guard("tuner"):
-                return
+                return None
             if "smt" in data:
                 return self._json(200, tuner_cmd([{"cmd": "cpu-smt", "on": bool(data["smt"])}]))
             if "cores" in data:
@@ -4434,28 +4436,28 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, tuner_cmd([{"cmd": "cpu-cores"}]))
         if path == "/api/tuner/gpu-calibrate":
             if not self._guard("tuner"):
-                return
+                return None
             if data.get("azione") == "ferma":
                 return self._json(200, calibra_ferma())
             return self._json(200, calibra_avvia())
         if path == "/api/tuner/scx":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "scx-set", "on": bool(data.get("on"))}]))
         if path == "/api/tuner/cpu-gov":
             if not self._guard("tuner"):
-                return
+                return None
             if data.get("pstates"):
                 # update-grub runs inside: give it time
                 return self._json(200, tuner_cmd([{"cmd": "cpu-pstates-set", "on": True}], timeout=240))
             return self._json(200, tuner_cmd([{"cmd": "cpu-gov-set", "gov": str(data.get("gov", ""))}], timeout=90))
         if path == "/api/hud/conf":
             if not self._guard("hud"):
-                return
+                return None
             return self._json(200, hud_scrivi(data.get("pref") or data))
         if path == "/api/hud/mostra":
             if not self._guard("hud"):
-                return
+                return None
             # ⚠️ The switch alone does not touch the choices: whoever turns the
             # HUD off wants to find their items when turning it back on, not an
             # empty or default HUD.
@@ -4469,12 +4471,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, hud_scrivi(pref))
         if path == "/api/snapshots":
             if not self._guard("snapshots"):
-                return
+                return None
             return self._json(200, snapshots_azione(
                 data.get("azione"), data.get("num"), data.get("nota")))
         if path == "/api/ventola/conf":
             if not self._guard("ventola"):
-                return
+                return None
             c = ventola_conf()
             # ⚠️ Update only what arrived: the web sends one piece at a time (the
             # curve, or the minimum) and must not be able to zero the fields it
@@ -4486,26 +4488,26 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, ventola_scrivi(c))
         if path == "/api/ventola/etichette":
             if not self._guard("ventola"):
-                return
+                return None
             return self._json(200, ventola_etichette(data))
         if path == "/api/ventola/accendi":
             if not self._guard("ventola"):
-                return
+                return None
             return self._json(200, ventola_accendi())
         if path == "/api/ventola/prova":
             if not self._guard("ventola"):
-                return
+                return None
             return self._json(200, ventola_prova(data.get("pwm"), data.get("fan")))
         if path == "/api/tuner/cpu":
             if not self._guard("tuner"):
-                return
+                return None
             cmd = "persist-cpu" if data.get("persist") else "apply-cpu"
             return self._json(200, tuner_cmd([{"cmd": cmd, "mhz": int(data.get("mhz", 3700)),
                                                "scale": int(data.get("scale", 0)),
                                                "temp": int(data.get("temp", 85))}]))
         if path == "/api/tuner/gpu":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "apply-gpu",
                                                "minmhz": int(data.get("minmhz", 350)),
                                                "minmv": int(data.get("minmv", 700)),
@@ -4513,7 +4515,7 @@ class Handler(BaseHTTPRequestHandler):
                                                "maxmv": int(data.get("maxmv", 1000))}]))
         if path == "/api/tuner/cu":
             if not self._guard("tuner"):
-                return
+                return None
             rows = data.get("rows", [])
             try:
                 rows = [int(x) & 0x1f for x in rows][:4]
@@ -4522,33 +4524,33 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, tuner_cmd([{"cmd": "cu-apply", "rows": rows}]))
         if path == "/api/tuner/cu-test":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "cu-test"}], timeout=900))
         if path == "/api/tuner/cu-profile":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, cu_profile_op(data.get("action"), data.get("name"), data.get("rows")))
         if path == "/api/tuner/vram":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "set-vram", "mb": int(data.get("mb", 8192))}]))
         if path == "/api/tuner/cpu-prova":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, cc_prova_cpu_post(data))
         if path == "/api/tuner/coreunlock":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, cc_coreunlock_post(data))
         if path == "/api/tuner/test-cpu":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "test-cpu", "mhz": int(data.get("mhz", 3700)),
                                                "scale": int(data.get("scale", 0)),
                                                "temp": int(data.get("temp", 85))}], timeout=150))
         if path == "/api/tuner/test-gpu":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "test-gpu",
                                                "minmhz": int(data.get("minmhz", 350)),
                                                "minmv": int(data.get("minmv", 700)),
@@ -4556,56 +4558,56 @@ class Handler(BaseHTTPRequestHandler):
                                                "maxmv": int(data.get("maxmv", 1000))}], timeout=150))
         if path == "/api/tuner/suggest-uv":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "suggest-uv", "mhz": int(data.get("mhz", 3700))}], timeout=150))
         if path == "/api/tuner/gov":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, cc_gov_post(data))
         if path == "/api/giochi/mesa":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, cc_mesa_set(data.get("app"), bool(data.get("on"))))
         if path == "/api/giochi/mesa-sistema":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "mesa-sistema-set", "on": bool(data.get("on"))}], timeout=60))
         if path == "/api/giochi/scx-azzera":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "scx-azzera"}]))
         if path == "/api/giochi/fsr4":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, cc_fsr4_set(data.get("app"), bool(data.get("on"))))
         if path == "/api/giochi/proton-default":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, cc_proton_default(data.get("dove"), data.get("nome")))
         if path == "/api/giochi/proton-fix":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, cc_proton_fix(data.get("nome")))
         if path == "/api/giochi/freefg":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, cc_freefg_post(data))
         if path == "/api/profili":
             if not self._guard("profili"):
-                return
+                return None
             return self._json(200, cc_profilo_applica(data.get("chiave")))
         if path == "/api/hub/op":
             if not self._guard("hub"):
-                return
+                return None
             return self._json(200, hub_op(data.get("op"), data.get("backend", "apt"), data.get("pkg")))
         if path == "/api/hub/refresh":
             if not self._guard("hub"):
-                return
+                return None
             cat_build_async()
             return self._json(200, {"ok": True, "building": True})
         if path == "/api/hub/source":
             if not self._guard("hub"):
-                return
+                return None
             return self._json(200, hub_source_toggle(data.get("name"), bool(data.get("enable"))))
         if path == "/api/power":
             if not self._user():
@@ -4618,7 +4620,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"error": "Unknown action."})
         if path == "/api/launch":
             if not self._guard("launcher"):
-                return
+                return None
             apps = {"console": ["/usr/local/bin/skillfish-gaming-mode"],
                     "monitor": ["/usr/local/bin/skillfish-monitor"],
                     "tuner": ["/usr/local/bin/skillfish-tuner"],
@@ -4628,47 +4630,47 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, launch_app(cmd) if cmd else {"ok": False, "error": "Unknown app."})
         if path == "/api/kvm/start":
             if not self._guard("kvm"):
-                return
+                return None
             return self._json(200, kvm_start())
         if path == "/api/kvm/stop":
             if not self._guard("kvm"):
-                return
+                return None
             return self._json(200, kvm_stop())
         if path == "/api/terminal/start":
             if not self._guard("terminal"):
-                return
+                return None
             return self._json(200, terminal_start())
         if path == "/api/terminal/stop":
             if not self._guard("terminal"):
-                return
+                return None
             return self._json(200, terminal_stop())
         if path == "/api/ai/start":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_start())
         if path == "/api/ai/stop":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_stop())
         if path == "/api/ai/tune":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_tune_apply(data.get("action")))
         if path == "/api/wol/enable":
             if not self._guard("wol"):
-                return
+                return None
             return self._json(200, wol_enable(bool(data.get("on", True))))
         if path == "/api/wol/send":
             if not self._guard("wol"):
-                return
+                return None
             return self._json(200, wol_send(data.get("mac")))
         if path == "/api/wol/schedule":
             if not self._guard("wol"):
-                return
+                return None
             return self._json(200, power_schedule(data.get("action"), data.get("minutes", 1)))
         if path == "/api/rules":
             if not self._guard("rules"):
-                return
+                return None
             cfg = rules_cfg()
             if "enabled" in data:
                 cfg["enabled"] = bool(data["enabled"])
@@ -4678,15 +4680,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {**(_saved(save_conf())), **cfg})
         if path == "/api/aiops/diagnose":
             if not self._guard("aiops"):
-                return
+                return None
             return self._json(200, aiops_diagnose(data.get("question")))
         if path == "/api/zerotier/join":
             if not self._guard("zerotier"):
-                return
+                return None
             return self._json(200, zt_join(data.get("nwid")))
         if path == "/api/zerotier/leave":
             if not self._guard("zerotier"):
-                return
+                return None
             return self._json(200, zt_leave(data.get("nwid")))
         if path == "/api/config":
             if not self._user():
@@ -4698,7 +4700,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"error": "Invalid request."})
         if path == "/api/ai/pull":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_pull(data.get("model")))
         if path == "/api/ai/key":
             # Save the Unsloth API key from the dashboard instead of by hand in
@@ -4707,29 +4709,29 @@ class Handler(BaseHTTPRequestHandler):
             # broken buttons: the error message already said what to do, but
             # nobody got as far as reading it.
             if not self._guard("ai"):
-                return
+                return None
             k = (data.get("key") or "").strip()
             if k and not re.match(r"^sk-[A-Za-z0-9._-]{8,200}$", k):
                 return self._json(400, {"ok": False, "error": "This does not look like an Unsloth key."})
             return self._json(200, {**_saved(salva_chiave_unsloth(k)), "has_key": bool(_unsloth_key())})
         if path == "/api/ai/chat":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_chat(data.get("model"), data.get("messages")))
         if path == "/api/ai/update":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_update_start())
         if path == "/api/ai/livello":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_livello(data.get("livello", ""),
                                               data.get("modello", ""),
                                               data.get("contesto"), data.get("code"),
                                               data.get("remember")))
         if path == "/api/ai/mode":
             if not self._guard("ai"):
-                return
+                return None
             # ⚠️ THIS IS THE WAY BACK TO THE DESKTOP. With the mode on the
             # Control Center no longer exists: this is the only way that does
             # not go through ssh, and the dashboard daemon never stops for
@@ -4737,19 +4739,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, ai_mode(data.get("azione", "stato")))
         if path == "/api/ai/conf":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_conf_set(data))
         if path == "/api/ai/setup":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_setup(data.get("password") or ""))
         if path == "/api/ai/keycreate":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_key_create(data.get("password") or ""))
         if path == "/api/ai/download":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_download((data.get("repo_id") or "").strip(), data.get("variant")))
         return self._json(404, {"error": "not found"})
 
