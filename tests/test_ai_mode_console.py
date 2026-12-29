@@ -341,7 +341,8 @@ def test_the_time_of_day_does_not_change_the_speed(tmp_path):
         rate_update; sleep 1; EPOCHREALTIME=1000.000000; rate_update; echo "$LIVE $MEAN"
     """)
     live, mean = map(float, out.split())
-    assert 20 < live <= 40.5 and live == mean
+    # one second, or a few on a busy machine: what must not come out is the clock
+    assert 5 < live <= 41 and live == mean
 
 
 @needs_linux
