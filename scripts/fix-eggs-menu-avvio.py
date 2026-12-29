@@ -323,7 +323,7 @@ for f in fatti:
     print("   " + f)
 
 
-# --- controprova ------------------------------------------------------------
+# --- counter-check ----------------------------------------------------------
 print("\n   controprova:")
 brutte = 0
 for p in glob.glob(BASE + "/*/theme/livecd/*.cfg"):

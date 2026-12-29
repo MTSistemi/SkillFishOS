@@ -101,7 +101,7 @@ done
 echo
 echo "   firmati adesso: $fatti   gia a posto: $gia   saltati: $saltati"
 
-# --- controprova, aprendo i pacchetti veri ----------------------------------
+# --- counter-check, opening the real packages -------------------------------
 echo
 echo "   controprova (riaperti dal disco):"
 for deb in "$@"; do

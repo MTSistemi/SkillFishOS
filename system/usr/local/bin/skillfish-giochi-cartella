@@ -31,7 +31,7 @@ fi
 CASA=$(getent passwd "$UTENTE" | cut -d: -f6)
 GRUPPO=$(id -gn "$UTENTE")
 
-# --- la cartella ------------------------------------------------------------
+# --- the folder -------------------------------------------------------------
 if [ ! -d "$GIOCHI" ]; then
     install -d -o "$UTENTE" -g "$GRUPPO" -m 755 "$GIOCHI"
     log "$GIOCHI made"

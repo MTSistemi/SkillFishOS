@@ -5,7 +5,7 @@ group: System
 order: 3
 ---
 
-Jedną z głównych myśli SkillFishOS jest to, żeby dało się **grzebać bez strachu**. Umożliwia to system plików **[Btrfs](https://btrfs.readthedocs.io/)** z samoczynnymi migawkami: każda ważna zmiana zostaje uchwycona, a gdy coś się popsuje, wracasz jednym kliknięciem.
+Jedną z głównych myśli SkillFishOS jest to, żeby dało się **grzebać bez strachu**. Umożliwia to system plików **[Btrfs](https://btrfs.readthedocs.io/)** z samoczynnymi migawkami: każda zmiana w zainstalowanym oprogramowaniu zostaje uchwycona, a gdy coś się popsuje, wracasz z Control Center.
 
 ## Osobne podwoluminy
 
@@ -21,19 +21,21 @@ Trzymanie ich osobno jest kluczowe: cofnięcie systemu **nie rusza plików osobi
 
 ## Samoczynne migawki ze Snapperem
 
-SkillFishOS używa **[Snappera](http://snapper.io/)** z konfiguracją `root` i **zaczepami przed i po APT**: za każdym razem, gdy instalujesz albo aktualizujesz pakiety, migawka powstaje samoczynnie *przed* i *po*. Jeśli więc aktualizacja narobi kłopotów, migawka „sprzed” już czeka.
+SkillFishOS używa **[Snappera](http://snapper.io/)** z konfiguracją `root` i **zaczepami przed i po APT**: za każdym razem, gdy instalujesz albo aktualizujesz pakiety, migawka powstaje samoczynnie *przed* i *po*, a jeszcze jedna przy każdym uruchomieniu. Jeśli więc aktualizacja narobi kłopotów, migawka „sprzed” już czeka.
 
-Najważniejsze z konfiguracji:
-
-- limit liczby przechowywanych migawek, żeby dysk się nie zapełnił;
-- migawki trzymane przy ważnych *kamieniach milowych* systemu;
-- zarządzanie z okna w sekcji **Migawki** [Control Center](/pl/docs/control-center), napisanej przez nas.
+Zarządzasz nimi w sekcji **Migawki** [Control Center](/pl/docs/control-center): lista mówi, kiedy i po co powstała każda z nich, **Zrób migawkę teraz** dodaje twoją własną, a **Wróć do tej** przywraca system.
 
 ## Ile ich zostaje
 
-**Pięć**, domyślnie: trzy zwykłe (para przed i po każdej operacji `apt`) oraz dwie „ważne” — z aktualizacji ruszających jądro albo systemd, czyli tych, do których najczęściej chce się wrócić. Ponad nimi stoi punkt *„SkillFishOS — czysta instalacja”*, który nigdy nie wygasa: droga powrotna do systemu prosto z pudełka.
+Samoczynnych jest celowo niewiele: zostają najnowsze, a najstarsze są
+usuwane same, żeby dysk się nie zapełnił. Ponad nimi stoi punkt
+*„SkillFishOS — czysta instalacja”*, który nigdy nie wygasa: droga powrotna do
+systemu prosto z pudełka.
 
-Godzinowa oś czasu jest **wyłączona**. Na domowej konsoli tylko zjada dysk, a i tak nikt do tych migawek nie zagląda. Migawki tworzone **ręcznie** nie liczą się do tych pięciu i nigdy nie są usuwane samoczynnie: jeśli zrobiłeś ją świadomie, zostaje, dopóki jej nie skasujesz.
+Godzinowa oś czasu jest **wyłączona**. Na domowej konsoli tylko zjada dysk, a i
+tak nikt do tych migawek nie zagląda. Migawki tworzone **ręcznie** nigdy nie są
+usuwane samoczynnie: jeśli zrobiłeś ją świadomie, zostaje, dopóki jej nie
+skasujesz. Przed zmianą, której nie jesteś pewien, zrób jedną.
 
 ## Cofanie zmian z menu startowego
 
@@ -46,7 +48,10 @@ Dwie rzeczy warto wiedzieć, zanim na tym polegniesz:
 
 ## Jak uczynić powrót trwałym
 
-Uruchomienie migawki samo w sobie niczego nie zmienia, a `snapper rollback` tu nie pomoże: podmienia domyślny podwolumin, podczas gdy nasz wpis w GRUB-ie przypina `subvol=@` i wygrywa. Robi to polecenie:
+Najprościej: Control Center → **Migawki** → **Wróć do tej**,
+a potem restart. Z terminala to `skillfish-rollback`. Uruchomienie migawki
+samo w sobie niczego nie zmienia, a `snapper rollback` tu nie pomoże: podmienia
+domyślny podwolumin, podczas gdy nasz wpis w GRUB-ie przypina `subvol=@` i wygrywa.
 
 ```bash
 sudo skillfish-rollback --list    # które migawki są dostępne
@@ -55,7 +60,25 @@ sudo skillfish-rollback 12        # migawka 12 staje się systemem, od następne
 
 Odsuwa ono bieżący system na bok — nie kasuje go, tylko zmienia w `@-rotto-<data>` — i buduje z wybranej migawki nowy, zapisywalny `@`, przenosząc razem z nim całą historię migawek. Jeśli starszy stan też okaże się nie tym, `sudo skillfish-rollback --undo` przywraca wszystko z powrotem, a `--clean` zwalnia miejsce, gdy już masz pewność.
 
-Działa i z normalnego systemu, i z wnętrza migawki uruchomionej tylko do odczytu — czyli w tym przypadku, który liczy się najbardziej: gdy maszyna już nie startuje.
+Działa i z normalnego systemu, i z wnętrza migawki uruchomionej tylko do odczytu.
+
+## Naprawa systemu, który nie startuje
+
+Jeśli nie startuje ani system, ani jego migawki, użyj pendrive'a, z którego
+instalowałeś:
+
+1. uruchom płytę z pendrive'a, aż do pulpitu w trybie live;
+2. otwórz Control Center → **Migawki**: obok *System do naprawy:* wybierz swój dysk;
+3. wybierz migawkę sprzed kłopotów i naciśnij **Wróć do tej**;
+4. wyłącz, wyjmij pendrive'a i włącz płytę.
+
+Z terminala to to samo narzędzie:
+
+```bash
+sudo skillfish-rollback --disks                    # zainstalowane systemy, które znajdzie
+sudo skillfish-rollback --disk /dev/sdX2 --list    # ich migawki
+sudo skillfish-rollback --disk /dev/sdX2 12        # przywraca migawkę 12
+```
 
 > **Katalog domowy nie jest nigdy ruszany.** `@home` to osobny podwolumin: system cofa się w czasie, twoje pliki zostają takie, jakie są. Dobrze o tym wiedzieć — i pamiętać, zanim policzysz na cofnięcie, że przywróci skasowany dokument. Nie przywróci.
 
@@ -67,7 +90,7 @@ SkillFishOS wybrał **Btrfs + Snapper + grub-btrfs** zamiast rozwiązań w rodza
 
 - integracja z APT jest samoczynna (migawka przy każdej operacji na pakietach);
 - migawki są rodzime dla systemu plików (natychmiastowe, *copy-on-write*, tanie);
-- cofnięcie jest dostępne **już przy starcie**, nawet jeśli system nie uruchamia się normalnie.
+- powrót działa nawet wtedy, gdy system przestał normalnie startować: z migawki albo z pendrive'a w trybie live.
 
 ## Źródła
 

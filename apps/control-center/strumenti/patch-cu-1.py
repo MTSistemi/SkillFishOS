@@ -164,7 +164,7 @@ cambia(UNITA, """ExecStart=/usr/local/bin/skillfish-cu max
 ExecStart=/usr/local/bin/skillfish-cu boot
 """, "l'unita' chiama boot")
 
-# ------------------------------------------------------------------- applica
+# ------------------------------------------------------------------- apply
 testi = {}
 for percorso, _, _, _ in CAMBI:
     testi.setdefault(percorso, io.open(percorso, encoding="utf-8").read())

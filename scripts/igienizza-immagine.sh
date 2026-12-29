@@ -262,7 +262,7 @@ applica)
     find /usr/local -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null
     echo "igiene: cancellate $py cartelle __pycache__ (si rigenerano)"
 
-    # --- flatpak: via le cartelle personali, restano i nostri rimedi -------
+    # --- flatpak: personal folders out, our fixes stay -------
     igiene_flatpak
 
     # --- root: the image must not carry the password ------------------------

@@ -9,7 +9,7 @@ Muitos dos “problemas” da BC-250 são, na verdade, defeitos conhecidos do ha
 
 ## A tela fica preta / o monitor não é detectado
 
-O **Hot-Plug Detect (HPD) do DisplayPort é defeituoso**: a placa não percebe quando você liga um monitor. O SkillFishOS resolve isso com o serviço `skillfish-dp-hotswap` (que força a detecção no boot e ao trocar de monitor) e com o parâmetro de kernel `video=DP-1:e`.
+O **Hot-Plug Detect (HPD) do DisplayPort é defeituoso**: a placa não percebe quando você liga um monitor. O SkillFishOS resolve isso com o serviço `skillfish-dp-hotswap`, que fica de olho no monitor e volta a ligar a saída quando ele retorna.
 
 O que conferir:
 
@@ -36,16 +36,18 @@ O áudio pelo DisplayPort funciona, mas:
 
 ## A GPU parece lenta / as temperaturas estão altas
 
-- Confira no [Tuner](/pt/docs/control-center) se as **40 CU** e o governador V/F (skillfish-vf-governor) estão ativos.
-- Lembre que a refrigeração é justa: depois de carga prolongada entra a **proteção térmica** (85 °C). Para testes válidos, deixe a placa esfriar entre as passadas (veja [GPU](/pt/docs/gpu-overclock)).
+- Confira no [Tuner](/pt/docs/control-center) se o **Governor** está ligado (numa instalação nova está desligado) e se as **40 CU** estão ativas.
+- Lembre que a refrigeração é justa: o governador baixa a frequência da GPU a partir de 88 °C. Para testes válidos, deixe a placa esfriar entre as passadas (veja [GPU](/pt/docs/gpu-overclock)).
 - Em jogos que dependem da **CPU**, baixar a resolução não aumenta os FPS.
 
 ## A placa travou de vez
 
-A BC-250 pode dar um **travamento total**, muitas vezes ligado a um **undervolt agressivo demais**: a instabilidade aparece principalmente com **pouca carga**, então um travamento pode acontecer até em repouso. O SkillFishOS ataca isso por dois lados:
+A BC-250 pode dar um **travamento total**, muitas vezes ligado a um **undervolt agressivo demais**: a instabilidade aparece principalmente com **pouca carga**, então um travamento pode acontecer até em repouso. O SkillFishOS ataca isso de várias maneiras:
 
 - **Vigia por hardware** — o temporizador **SP5100 TCO** do chipset está ativo (`RuntimeWatchdogSec=2min`): se o sistema travar por completo, a placa **se reinicia sozinha** em menos de dois minutos, sem precisar tirar da tomada.
-- **Detector de travamentos** — no boot, um serviço percebe se o desligamento anterior foi anormal (falta a marca de desligamento limpo) e **registra** isso em `/var/log/skillfish-freeze.log`, com um aviso na área de trabalho. A mesma informação aparece na página **Status** do [Control Center](/pt/docs/control-center).
+- **Batimento do disco** — o `skillfish-heartbeat.service` grava no disco a cada dez segundos: se o disco parar de responder enquanto o resto ainda parece vivo, a placa reinicia depois de cerca de três minutos.
+- **Kernel panic** — o `skillfish-panic.service` faz a placa reiniciar depois de um erro do kernel em vez de ficar parada ali.
+- **Detector de travamentos** — no boot, um serviço percebe se o desligamento anterior foi anormal (falta a marca de desligamento limpo) e **registra** isso em `/var/log/skillfish-freeze.log`, com um aviso na área de trabalho. A mesma informação aparece na página **Estado** do [Control Center](/pt/docs/control-center).
 
 Se os travamentos se repetirem, **abaixe o teto da curva** (por exemplo de Performance para Balanced ou Cautious) no Tuner: o valor menos agressivo quase sempre resolve. Cada curva é aplicada com **teste automático e volta atrás** — um travamento no meio do teste nunca deixa a placa com uma curva instável no próximo boot. Se persistirem até no Cautious, desconfie da **fonte de alimentação**.
 
@@ -59,7 +61,9 @@ sudo skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` é o snapshot “pre” mesmo antes da atualização má; `sudo skillfish-rollback --undo` desfaz a reposição. A pasta pessoal não é tocada. Veja [Armazenamento e snapshots](/pt/docs/storage-snapshot).
+`<number>` é o snapshot “pre” mesmo antes da atualização má; `sudo skillfish-rollback --undo` desfaz a reposição. A pasta pessoal não é tocada. Com a área de trabalho ainda funcionando, Control Center → **Snapshots** → **Voltar para este** faz o mesmo. Veja [Armazenamento e snapshots](/pt/docs/storage-snapshot).
+
+Se o sistema não subir de jeito nenhum, use um **pendrive live**: veja [Reparar um sistema que não sobe](/pt/docs/storage-snapshot).
 
 ## Uma atualização removeu o ambiente de trabalho
 
@@ -77,7 +81,7 @@ O script descobre o que essa atualização removeu, mostra o plano e pergunta an
 ## A IA não inicia ou devolve coisas estranhas
 
 - A IA roda sobre Vulkan (não ROCm) e **não deve ser usada junto com os jogos** (dividem GPU e memória).
-- Se a saída sair corrompida, garanta que o cache KV está em **f16** (`q4_0` corrompe a saída no RADV). Veja [IA no aparelho](/pt/docs/ai-locale).
+- Se a saída sair corrompida, deixe o cache KV em **q8_0**, o valor que o nosso motor usa (`q4_0` corrompe a saída no RADV). Veja [IA no aparelho](/pt/docs/ai-locale).
 
 ## Fontes
 

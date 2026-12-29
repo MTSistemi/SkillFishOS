@@ -49,13 +49,13 @@ Une fois l'installation terminée, redémarrez et retirez la clé.
 
 ## 4. Le premier démarrage
 
-Au premier démarrage **tout est déjà configuré** : noyau optimisé, gouverneur, overclock, thème, jeu et instantanés sont actifs. Aucun réglage à la main.
+Au premier démarrage, noyau, pilote graphique, thème et instantanés sont prêts, et une fenêtre demande quels programmes vous voulez. Le gouverneur GPU et l'overclock du CPU sont **éteints** tant que vous ne les allumez pas dans le [Tuner](/fr/docs/control-center) : le [Démarrage rapide](/fr/docs/guida-rapida) le détaille pas à pas.
 
 À partir de là vous pouvez :
 
 - appairer vos [manettes](/fr/docs/gaming) (DualShock 4 en Bluetooth ou une manette USB) ;
 - ajouter vos jeux dans [Steam et EmuDeck](/fr/docs/gaming) ;
-- allumer l'[IA locale](/fr/docs/ai-locale) quand vous en avez besoin ;
+- installer le moteur de l'[IA locale](/fr/docs/ai-locale) quand vous en avez besoin ;
 - régler le matériel avec le [Tuner](/fr/docs/control-center) si vous le souhaitez.
 
 ## Schéma du disque

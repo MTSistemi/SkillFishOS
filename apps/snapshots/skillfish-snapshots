@@ -150,7 +150,7 @@ def bytes_leggibili(n):
     return "?"
 
 
-# ---------- lettura ----------
+# ---------- reading ----------
 class Snapshot:
     def __init__(self, num, data_utc, tipo, pre, descrizione):
         self.num = num

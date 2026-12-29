@@ -11,7 +11,7 @@ Todas las herramientas de SkillFishOS están en una ventana. Se abre desde el me
 
 ## Las secciones
 
-- **Estado**: un número por tarjeta: frecuencia y techo de la GPU, CPU, unidades de cálculo, ventilador, kernel, governor, driver Vulkan, si el último arranque siguió a un apagado limpio. Aquí no se ajusta nada.
+- **Estado**: un número por tarjeta: frecuencia y techo de la GPU, CPU, unidades de cálculo, ventilador, kernel, governor, driver Vulkan, si el último arranque siguió a un apagado limpio. En *Acciones* eliges el **Tema** del escritorio.
 - **Tuner**: la curva tensión/frecuencia del governor de la GPU, la CPU, los núcleos, las unidades de cálculo, la VRAM.
 - **Ventilador**: la curva del ventilador con su adelanto, los sensores fuente, los límites de seguridad, la prueba PWM.
 - **Monitor**: todas las lecturas, un gráfico por unidad, más las barras de frecuencia por hilo. REC graba, CSV exporta.
@@ -28,7 +28,7 @@ Todas las herramientas de SkillFishOS están en una ventana. Se abre desde el me
 
 ![la sección Tuner del Control Center de SkillFishOS](/img/control-center-tuner.png)
 
-La curva es el gráfico: MHz en horizontal, milivoltios en vertical. Arrastra un punto, doble clic para añadir uno, clic derecho para quitarlo, o escribe los números en la tabla junto al gráfico (+ y − añaden y quitan puntos). La línea vertical discontinua es el techo, el punto azul es la GPU ahora mismo. Tres presets: **Cautious 1850** (el punto dulce con el disipador de serie, casi los mismos fotogramas y diez grados menos), **Balanced 2000**, **Performance 2100** (la curva de quince puntos medida en la placa de desarrollo, la que enviamos).
+El interruptor **Governor** de la parte superior de la página enciende nuestro governor de GPU, ahora y en cada arranque: en una instalación nueva está apagado, y hasta entonces la GPU se queda en la frecuencia del driver. La curva es el gráfico: MHz en horizontal, milivoltios en vertical. Arrastra un punto, doble clic para añadir uno, clic derecho para quitarlo, o escribe los números en la tabla junto al gráfico (+ y − añaden y quitan puntos). La línea vertical discontinua es el techo, el punto azul es la GPU ahora mismo. Tres presets: **Cautious 1850** (el punto dulce con el disipador de serie, casi los mismos fotogramas y diez grados menos), **Balanced 2000**, **Performance 2100** (la curva de quince puntos medida en la placa de desarrollo, la que enviamos).
 
 **Aplicar es una prueba.** Una curva que pide muy poca tensión cuelga la placa, y en la BC-250 un cuelgue se arregla desenchufando. Por eso Aplicar arranca la candidata con la curva anterior todavía en disco y cuenta 25 segundos: pulsa Mantener y la candidata se escribe de verdad; no hagas nada, o la placa muere y vuelve, y arranca la curva anterior.
 
@@ -36,7 +36,7 @@ Los paneles se abren cuando hacen falta:
 
 - **CPU**: frecuencia, escalón de undervolt (6,25 mV cada uno) y límite térmico, cada uno con un deslizador y una casilla numérica de paso 1. *Sugerir UV* baja el undervolt de dos en dos escalones con doce segundos de carga por escalón; *Buscar mi máximo* sube de 3600 a 4000 MHz; *Test 60 s* carga los valores actuales. Cada prueba muestra una cuenta atrás y un botón Stop; los valores en prueba nunca se escriben en disco, así que un cuelgue arranca con los anteriores. Por encima de 3500 MHz con ocho núcleos la ganancia es nula: manda el calor.
 - **Núcleos**: qué núcleos están activos, SMT, el desbloqueo de los 8 núcleos (6c/12t pasa a 8c/16t, +20 % medido) y *Antes del arranque (EFI)*: el desbloqueo hecho antes de GRUB en un solo arranque, en vez del reinicio extra del servicio dentro del sistema.
-- **CU**: las 40 unidades de cálculo como 20 celdas (pares): verde encendida, roja apagada, gris mantenida encendida por el driver. Escribe cuántas CU quieres (de 24 a 40, en pares) o pulsa las celdas; *Test CU* enciende los pares extra uno a uno bajo vkpeak e informa de errores, para la lotería del silicio.
+- **CU**: las 40 unidades de cálculo como 20 celdas (pares): verde encendida, roja apagada. Escribe cuántas CU quieres (de 8 a 40, en pares) o pulsa las celdas: se puede apagar cualquier par, y al menos uno queda encendido en cada fila. **Mantener al arranque** conserva la elección tras un reinicio. *Probar CU* enciende los pares extra uno a uno bajo vkpeak e informa de errores, para la lotería del silicio.
 - **VRAM**: el reparto UMA en la CMOS, aplicado en el próximo arranque. Con los 512 MB dinámicos algunos juegos eligen texturas bajas: si se ven borrosas, prueba 4 o 6 GB fijos. De 512 MB a 12 GB, con los preajustes 512 MB, 1, 2, 4, 6 y 8 GB.
 - **Avanzado**: los mandos propios del governor: margen en subida, escalón, confirmaciones en bajada, umbrales térmicos y de potencia, droop.
 - **Test**: vkpeak y el registro del asistente.
@@ -51,10 +51,11 @@ Un gráfico por magnitud, cada uno con su escala real: temperaturas (CPU, GPU, V
 
 ![la sección Juegos del Control Center de SkillFishOS](/img/control-center-giochi.png)
 
-- **Driver Vulkan**: nuestra Mesa abre las colas de cómputo que el driver de serie mantiene cerradas en esta GPU: +4 % en Cyberpunk 2077, +12 % con FSR 4. Por lanzador (Steam, Heroic) con un override flatpak, o para todo el sistema. Necesita el kernel de SkillFishOS: en otro kernel esas colas cuelgan la GPU, y el interruptor de sistema se niega a arrancar ahí. La tarjeta muestra el kernel en ejecución.
+- **Driver Vulkan**: nuestra Mesa abre las colas de cómputo que el driver de serie mantiene cerradas en esta GPU: +4 % en Cyberpunk 2077, +12 % con FSR 4 activado. En una BC-250 con el kernel de SkillFishOS ya es el driver de toda la máquina, lanzadores incluidos; desde aquí puedes apagarlo y encenderlo. En otro kernel esas colas cuelgan la GPU, y el interruptor se niega a arrancar ahí. Los programas de 32 bits usan el driver de Debian. La tarjeta muestra el kernel en ejecución.
 - **Planificador**: scx_bpfland, cargado solo mientras corre un juego (GameMode lo levanta y lo retira): +1,5-2 % en Cyberpunk y fotogramas más regulares. Si el kernel lo expulsa dos veces, el servicio se para hasta que pongas a cero el contador: es la fila «Expulsado por el kernel».
 - **FSR 4**: a través de OptiScaler en la ruta DLSS del juego. GE-Proton 11 descarga OptiScaler solo cuando encuentra `PROTON_USE_OPTISCALER=1`, el juego debe ponerse en DLSS, y la biblioteca FSR 4 de AMD (`amdxcffx64.dll`, del driver Windows de AMD) va junto al juego. XeSS, donde un juego lo trae de serie, cuesta lo mismo que FSR 3 a 1080p.
-- **Proton**: las versiones GE-Proton 11; Instalar descarga una (unos 500 MB) en las carpetas de Steam y Heroic, Predeterminada la elige. Steam debe estar cerrado para que se escriba su predeterminada. En esta placa, de la 11-13 a la 11-19 pueden mostrar defectos en los juegos Direct3D 12, y la página las señala: para la 11-19 el botón **Corregir Direct3D 12** crea una copia corregida, `GE-Proton11-19-SkillFish`, que se elige en Steam o Heroic para los juegos que la necesitan.
+- **Proton**: las versiones actuales de GE-Proton; Instalar descarga una (unos 500 MB) en las carpetas de Steam y Heroic, Predeterminada la elige. Steam debe estar cerrado para que se escriba su predeterminada. En esta placa, de la 11-13 a la 11-20 pueden mostrar defectos en los juegos Direct3D 12, y la página las señala: para la 11-19 y la 11-20 el botón **Corregir Direct3D 12** crea una copia corregida, como `GE-Proton11-20-SkillFish`, que se elige en Steam o Heroic para los juegos que la necesitan.
+- **Generación de fotogramas**: FreeFG, para los juegos que elijas. *Descargar FreeFG*, elige el juego en la lista, *Instalar en el juego*; *Quitar del juego* lo retira. Añade fotogramas en pantalla, no capacidad de respuesta: úsalo cuando el juego ya vaya a 40 o más.
 
 ## IA
 
@@ -66,7 +67,7 @@ El motor es **Unsloth Studio**: ejecuta modelos GGUF con llama.cpp sobre el back
 - **Acceso**: Unsloth genera una contraseña al azar al instalarse, y se apaga solo al cabo de una hora si no se cambia. El primer acceso se hace aquí: eliges la contraseña de Studio y la clave API se crea a la vez, y se comparte con el Remote Manager.
 - **Modelos**: los que hay en disco, con cuantización y tamaño. Para descargar uno hace falta el nombre del repositorio en Hugging Face (por ejemplo `unsloth/Qwen3-4B-GGUF`) y la variante elegida de la lista, con los tamaños.
 - **Chat**: una prueba rápida sobre la API compatible con OpenAI (`http://127.0.0.1:8888/v1`), con los tokens por segundo medidos. El chat completo, con archivos y búsqueda, está dentro de Studio.
-- **Memoria**: VRAM, GTT, RAM, swap y el presupuesto del modelo. El límite del GTT es un parámetro del kernel: vale desde el siguiente arranque.
+- **Memoria**: VRAM, GTT, RAM, swap y el presupuesto del modelo. El límite del GTT es un parámetro del kernel: vale desde el siguiente arranque. Desde aquí también apagas el escritorio para dar su memoria al modelo, y con solo el motor eliges el **Contexto**, *Más rápido al modificar código* y *Recordar en el SSD lo que ya ha leído* (ver [IA en el equipo](/es/docs/ai-locale)).
 - **Red**: abierto en la red local, Studio responde también a los demás dispositivos de casa, con su propio usuario y contraseña. Los chats en paralelo son los slots de llama-server.
 
 ## Ventilador, perfiles y el resto

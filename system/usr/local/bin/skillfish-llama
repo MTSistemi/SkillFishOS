@@ -239,9 +239,41 @@ def engine_knows(u, binary, option):
 def can_remember(binary):
     """Whether this engine can keep the conversations on the disk (llama.cpp of
     late December 2026). For the settings page: the name of the option is looked
-    for in its files, because starting it takes long and needs the right user."""
-    folder = os.path.dirname(binary)
-    for path in [binary] + sorted(glob.glob(os.path.join(folder, "*.so"))):
+    for in its files, because starting it takes long and needs the right user.
+    The answer is kept: the pages ask every few seconds, and these files are
+    hundreds of megabytes that would push the model out of the memory."""
+    files = [binary] + sorted(glob.glob(os.path.join(os.path.dirname(binary), "*.so")))
+    marks = []
+    for path in files:
+        try:
+            s = os.stat(path)
+            marks.append([path, s.st_mtime_ns, s.st_size])
+        except OSError:
+            # a link to nothing: the search below skips it too
+            continue
+    cache = os.path.join(os.path.expanduser("~"), ".cache", "skillfish", "engine-options.json")
+    try:
+        with open(cache, encoding="utf-8") as f:
+            kept = json.load(f)
+        if kept["files"] == marks:
+            return bool(kept["can_remember"])
+    except (OSError, ValueError, KeyError, TypeError):
+        # never asked, or not readable: look again
+        pass
+    found = _option_in(files)
+    try:
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        with open(cache + ".new", "w", encoding="utf-8") as f:
+            json.dump({"files": marks, "can_remember": found}, f)
+        os.replace(cache + ".new", cache)
+    except OSError:
+        # nowhere to keep it: it is looked for again the next time
+        pass
+    return found
+
+
+def _option_in(files):
+    for path in files:
         try:
             with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
                 if data.find(b"--cache-disk-max-size") >= 0:

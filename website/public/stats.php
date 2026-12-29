@@ -185,7 +185,7 @@ $recent    = $db->query("SELECT ts,path,ref,ref_full,browser,os,bot,country,cnam
 // aperto: la pagina rispondeva 500 a chiunque provasse a entrare. Non lo
 // avrebbe detto nessun controllo di sintassi — si e' visto solo eseguendola.
 
-// --- i totali, calcolati PRIMA dei riquadri ---------------------------------
+// --- the totals, computed BEFORE the boxes ----------------------------------
 // Questo blocco stava a meta' pagina, sotto le tabelle dei download. I numeri
 // che riassumono tutto - quanti download in tutto, quanti visitatori da quando
 // il sito esiste - servono in ALTO, dove si guarda per primo, non in fondo dopo
@@ -193,7 +193,7 @@ $recent    = $db->query("SELECT ts,path,ref,ref_full,browser,os,bot,country,cnam
 // in cui viene fatto, perche' i riquadri stanno sopra e in PHP una variabile
 // non esiste finche' non la si e' riempita.
 
-// --- i numeri veri, presi da SourceForge -------------------------------------
+// --- the real numbers, taken from SourceForge --------------------------------
 // Si interroga ogni mezz'ora e si tiene in cache: l'API e' pubblica ma non va
 // martellata, e questa pagina si ricarica spesso. Mezz'ora e' la stessa cadenza
 // del raccoglitore sul container, cosi' i due numeri non si contraddicono.
@@ -215,7 +215,7 @@ try {
     }
 } catch (Throwable $e) { $sf_err = 'errore nella lettura'; }
 
-// --- il totale da sempre -----------------------------------------------------
+// --- the total since the beginning -------------------------------------------
 // L'API accetta qualunque data d'inizio e taglia da sola al primo caricamento,
 // quindi partiamo da prima che il progetto esistesse e lasciamo fare a lei.
 // Anche questo ogni mezz'ora: prima erano sei ore, e nei giorni in cui i
@@ -247,7 +247,7 @@ try {
     }
 } catch (Throwable $e) { }
 
-// --- il dettaglio file per file ----------------------------------------------
+// --- the detail, file by file ------------------------------------------------
 // Lo raccoglie il container una volta al giorno (skillfish-stat-sourceforge):
 // sono quasi trenta file e ognuno vuole una richiesta all'API, farlo mentre la
 // pagina si carica vorrebbe dire mezzo minuto di attesa a ogni apertura.

@@ -9,12 +9,14 @@ order: 4
 
 ## Instalación
 
+Ya forma parte de SkillFishOS. Si lo has quitado:
+
 ```bash
 sudo apt update
 sudo apt install skillfish-dashboard
 ```
 
-El paquete instala el servicio, la aplicación propia **Remote Manager** (para encender y apagar el panel y elegir los módulos) y todas las páginas web. Las dependencias opcionales (KVM, terminal, Wake-on-LAN) son *Recommends* y se instalan solas cuando están disponibles.
+El paquete contiene el servicio, la aplicación propia **Remote Manager** (para encender y apagar el panel y elegir los módulos) y todas las páginas web. Las dependencias opcionales (KVM, terminal, Wake-on-LAN) son *Recommends* y se instalan solas cuando están disponibles.
 
 ## Activación
 
@@ -30,13 +32,13 @@ O desde una terminal: `sudo systemctl enable --now skillfish-dashboard`.
 
 ## Acceso
 
-Abre **`https://<ip-de-la-placa>:8443`** en el navegador (o `https://BC-250.local:8443`). Como el certificado es autofirmado, la primera vez el navegador avisará — es lo esperado, continúa.
+Abre **`https://<ip-de-la-placa>:8443`** en el navegador (o `https://<nombre-del-equipo>.local:8443`). Como el certificado es autofirmado, la primera vez el navegador avisará — es lo esperado, continúa.
 
 Entra con **tu usuario y contraseña del sistema** (los mismos del acceso a SkillFishOS): la comprobación se hace con PAM.
 
 ## Los módulos
 
-El panel se compone con los módulos que hayas activado:
+El panel se compone con los módulos que hayas activado. Los que abren más la máquina hacia fuera empiezan apagados: **Escritorio (KVM)**, **Terminal**, **IA en el dispositivo**, **AI-Ops**, **reglas automáticas** y **Wake-on-LAN**. Los enciendes en la aplicación Remote Manager.
 
 - **Telemetría** — gráficas en vivo de temperaturas, frecuencias, vatios y carga de CPU y GPU, con los valores en el eje vertical y un panel de barras que muestra la **frecuencia por núcleo e hilo** (los 16 hilos, con los apagados claramente marcados).
 - **Estado del sistema** — nombre de la máquina, IP, núcleo, tiempo encendida, memoria, disco, CU activas, cuelgues detectados.
@@ -46,6 +48,7 @@ El panel se compone con los módulos que hayas activado:
 - **Terminal** — una consola web (ttyd) dentro del panel.
 - **IA en el equipo** — estado del motor Unsloth, aceleración Vulkan y una conversación con el modelo local, funcionando en la GPU de la BC-250.
 - **AI-Ops** — el modelo local lee los registros y la telemetría y diagnostica los problemas por ti.
+- **Ventilador**, **Juegos**, **Perfiles**, **Instantáneas** y **HUD** — las mismas páginas que el Control Center, en el navegador.
 - **Registros**, **reglas automáticas** (bajar la frecuencia por encima de un umbral de °C), **Wake-on-LAN** y encendido y apagado programados.
 - **ZeroTier** — para llegar al panel **desde cualquier sitio** (ver más abajo).
 

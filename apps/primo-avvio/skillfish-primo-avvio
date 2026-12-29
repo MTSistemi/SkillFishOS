@@ -135,7 +135,7 @@ def catalogo():
         return []
 
 
-# ---------------------------------------------------------------- la scelta --
+# ---------------------------------------------------------------- the choice --
 class VoceApp(QFrame):
     """One application to tick, with the reason for it."""
 
@@ -265,7 +265,7 @@ class PaginaScelta(QWidget):
         return [s for s in (v.scelta() for v in self.voci) if s]
 
 
-# ----------------------------------------------------------- l'avanzamento --
+# ----------------------------------------------------------- the progress --
 class Riga(QWidget):
     """One application in progress: name, bar, status."""
 

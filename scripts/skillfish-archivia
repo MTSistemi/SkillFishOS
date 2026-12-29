@@ -93,7 +93,7 @@ if [ "$PROVA" = 1 ]; then
     exit 0
 fi
 
-# --- 4. le chiavi -----------------------------------------------------------
+# --- 4. the keys ------------------------------------------------------------
 . /root/.skillfishos/archive.env
 export IA_ACCESS_KEY IA_SECRET_KEY
 mkdir -p /root/.config/internetarchive

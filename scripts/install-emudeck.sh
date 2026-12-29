@@ -51,7 +51,7 @@ ok()   { printf '  \033[32mOK\033[0m %s\n' "$1"; }
 ko()   { printf '  \033[31m!!\033[0m %s\n' "$1"; }
 info() { printf '%s\n' "$1"; }
 
-# --- requisiti -------------------------------------------------------------
+# --- requirements ----------------------------------------------------------
 for c in curl flatpak; do
     command -v "$c" >/dev/null || { ko "$(Lf 'manca %s. Installalo con: %s' '%s is missing. Install it with: %s' "$c" "sudo apt install $c")"; exit 1; }
 done
@@ -76,7 +76,7 @@ if [ "${LIBERI:-0}" -lt 15 ]; then
     case "$r" in s|S|y|Y) ;; *) exit 1 ;; esac
 fi
 
-# --- scarico ---------------------------------------------------------------
+# --- download --------------------------------------------------------------
 mkdir -p "$APPDIR" "$(dirname "$DESKTOP")"
 
 if [ -f "$APPIMG" ]; then
@@ -126,7 +126,7 @@ mv "$TMP" "$APPIMG"; trap - EXIT
 chmod 755 "$APPIMG"
 ok "$(Lf 'scaricato in %s (%s)' 'downloaded to %s (%s)' "$APPIMG" "$(du -h "$APPIMG" | cut -f1)")"
 
-# --- voce di menu ----------------------------------------------------------
+# --- menu entry ------------------------------------------------------------
 cat > "$DESKTOP" <<EOF
 [Desktop Entry]
 Type=Application

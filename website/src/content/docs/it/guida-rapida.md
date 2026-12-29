@@ -5,17 +5,17 @@ group: Introduzione
 order: 3
 ---
 
-Hai installato SkillFishOS (vedi [Installazione](/docs/installazione)) e sei al primo avvio. Questa pagina è una **checklist veloce** per partire subito: tutto il resto è già configurato e funzionante.
+Hai installato SkillFishOS (vedi [Installazione](/docs/installazione)) e sei al primo avvio. Questa pagina è una **checklist veloce** per partire subito.
 
 ## In una riga
 
-> Accendi → sei già al desktop ottimizzato → colleghi un controller → aggiungi i tuoi giochi → giochi. Niente terminale, niente messa a punto.
+> Accendi → scegli i programmi → accendi il governor della GPU → colleghi un controller → aggiungi i tuoi giochi → giochi. Niente terminale.
 
-## 1. Primo avvio (è già tutto pronto)
+## 1. Primo avvio
 
-Al primo boot trovi un desktop **KDE Plasma 6** a tema steampunk, con kernel ottimizzato, governor V/F, curva GPU di serie, gaming stack e snapshot **già attivi**. In alto a destra l'**HUD** mostra in tempo reale CPU, GPU, temperature, RAM, ventola e i dispositivi Bluetooth collegati.
+Al primo boot trovi un desktop **KDE Plasma 6** a tema steampunk, con il nostro kernel, il nostro driver grafico, tutte le 40 Compute Unit e gli snapshot **già attivi**. In alto a destra l'**HUD** mostra in tempo reale CPU, GPU, temperature, RAM, ventola e i dispositivi Bluetooth collegati.
 
-Non devi installare driver, regolare frequenze o attivare nulla: il sistema parte "al massimo della compatibilità".
+Una finestra chiede **quali programmi vuoi**: Steam, Heroic, un browser e qualche altro. I soliti sono già spuntati: guarda l'elenco e conferma. Si scaricano da internet, quindi prima collegati alla rete (passo qui sotto).
 
 ## 2. Connettiti alla rete
 
@@ -32,27 +32,26 @@ Dettagli e risoluzione problemi → [Gaming](/docs/gaming) e [Risoluzione proble
 
 ## 4. Aggiungi i tuoi giochi
 
-- **Steam** è già installato e integrato con gamescope/MangoHud. Accedi col tuo account e installa i giochi: i titoli Windows girano con **Proton**.
-- **Epic / GOG** → [Heroic](/docs/gaming).
-- **Emulazione** → avvia **EmuDeck**, scegli gli emulatori, poi gioca dal frontend **ES-DE**. ROM, BIOS e chiavi li aggiungi tu (vedi la nota legale in [Gaming](/docs/gaming)).
+- **Steam** ed **Epic / GOG** (con [Heroic](/docs/gaming)) sono fra i programmi della finestra del primo avvio. Accedi col tuo account e installa i giochi: i titoli Windows girano con **Proton**.
+- **Emulazione** → apri il Control Center → **Emulatori**, avvia **EmuDeck**, scegli gli emulatori, poi gioca dal frontend **ES-DE**. ROM, BIOS e chiavi li aggiungi tu (vedi la nota legale in [Gaming](/docs/gaming)).
 
-## 5. (Opzionale) Spingi l'hardware
+## 5. Accendi il governor della GPU
 
-SkillFishOS parte con la curva GPU di serie (preset **Performance**, tetto 2100 MHz) per essere sicuro su qualunque scheda. Quando vuoi cambiarla apri il **[Tuner](/docs/control-center)** e scegli un preset:
+Su un'installazione nuova la GPU gira alla frequenza del driver, che va bene su qualunque scheda ma è più lenta di quello che può fare. Apri il **[Tuner](/docs/control-center)** nel Control Center e accendi **Governor**: usa la nostra curva, con il tetto a 2100 MHz. Se il tuo raffreddamento è modesto scegli un preset più basso:
 
 **Cautious → Balanced → Performance**
 
-Il Tuner **testa ogni curva sulla tua BC-250** per 25 secondi e fa il *rollback* automatico se la scheda non la regge. È il modo sicuro per scoprire fin dove arriva il tuo esemplare (vedi [GPU e overclock](/docs/gpu-overclock)).
+Quando cambi la curva, il Tuner la **prova sulla tua BC-250** per 25 secondi e **torna indietro da solo** se la scheda non la regge (vedi [GPU e overclock](/docs/gpu-overclock)). Nella stessa pagina, **Core** → **Sblocca gli 8 core** porta la CPU da 6 a 8 core.
 
 ## 6. (Opzionale) Accendi l'AI locale
 
-Quando ti serve un assistente AI offline, apri il **pannello AI** e accendi [Unsloth Studio](/docs/ai-locale). Ricorda: AI e giochi pesanti **non** vanno usati insieme (stessa GPU e memoria). A motore spento la GPU torna tutta al gaming.
+Quando ti serve un assistente AI offline, apri il Control Center → **AI** e premi **Installa**: scarica [Unsloth Studio](/docs/ai-locale). Ricorda: AI e giochi pesanti **non** vanno usati insieme (stessa GPU e memoria). A motore spento la GPU torna tutta al gaming.
 
 ## Cose da sapere subito
 
 - **Non riattivare la sospensione**: sulla BC-250 è guasta e la scheda non si risveglia (vedi [Desktop](/docs/desktop)).
 - Usa un **monitor DisplayPort** o un adattatore **passivo**; gli adattatori **attivi** DP→HDMI rompono l'audio.
-- Hai una **rete di sicurezza**: prima e dopo ogni aggiornamento viene creato uno snapshot Btrfs; in caso di guai torni indietro dal menu GRUB → *SkillFishOS snapshots* (vedi [Storage e snapshot](/docs/storage-snapshot)).
+- Hai una **rete di sicurezza**: prima e dopo ogni aggiornamento viene creato uno snapshot Btrfs; in caso di guai apri il Control Center → **Snapshot** e premi **Torna a questo** (vedi [Storage e snapshot](/docs/storage-snapshot)).
 
 ## E adesso?
 

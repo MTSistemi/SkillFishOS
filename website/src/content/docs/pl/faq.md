@@ -13,7 +13,7 @@ Szybkie odpowiedzi na najczęstsze pytania. Po szczegóły każda odpowiedź ods
 Dystrybucją Linuksa (Debian + KDE Plasma 6) zaprojektowaną i dostrojoną pod płytę **AMD BC-250**: granie, emulacja, lokalna AI i praca na pulpicie, wszystko skonfigurowane z góry. Zobacz [Wprowadzenie](/pl/docs/introduzione).
 
 **Na jakim sprzęcie działa?**
-Płytą, pod którą jest zbudowany, jest **AMD BC-250** (APU Zen 2 + RDNA 2 „gfx1013”, 16 GB GDDR6) — i tam robi wszystko, co potrafi: 40 odblokowanych jednostek obliczeniowych, regulator V/F, osiem rdzeni. Jest też edycja **Generic x86-64**, która działa na dowolnym pececie i w maszynie wirtualnej — ze zwykłym jądrem, przy czym elementy dotyczące tylko tej płyty same się chowają, zamiast zgłaszać błędy. Zobacz [Sprzęt BC-250](/pl/docs/hardware-bc250).
+Płytą, pod którą jest zbudowany, jest **AMD BC-250** (APU Zen 2 + RDNA 2 „gfx1013”, 16 GB GDDR6) — i tam robi wszystko, co potrafi: 40 jednostek obliczeniowych, regulator V/F, osiem rdzeni jednym kliknięciem. Jest też edycja **Generic x86-64**, która działa na dowolnym pececie i w maszynie wirtualnej — ze zwykłym jądrem, przy czym elementy dotyczące tylko tej płyty same się chowają, zamiast zgłaszać błędy. Zobacz [Sprzęt BC-250](/pl/docs/hardware-bc250).
 
 **Ile kosztuje? Czy jest otwartoźródłowy?**
 Jest **darmowy**. Łączy otwarte oprogramowanie z wielu społeczności; kod projektu jest na [GitHubie](https://github.com/MTSistemi/SkillFishOS). Zobacz [Źródła](/pl/docs/fonti).
@@ -38,10 +38,10 @@ Do instalacji nie; przyda się później do Steama, aktualizacji i AI.
 ## Wydajność i podkręcanie
 
 **Dlaczego startuje „ostrożnie”?**
-Dla bezpieczeństwa: każda BC-250 jest inna (*loteria krzemowa*). SkillFishOS startuje z fabryczną krzywą GPU (profil **Performance**, sufit 2100 MHz), a podnosisz ją z **[Tunera](/pl/docs/control-center)**, który sprawdza każdą krzywą na twojej własnej płycie. Zobacz [GPU i podkręcanie](/pl/docs/gpu-overclock).
+Dla bezpieczeństwa: każda BC-250 jest inna (*loteria krzemowa*). Nowa instalacja startuje z zegarem sterownika. Żeby przyspieszyć, otwórz Control Center → **Tuner** i włącz **Governor**: używa naszej krzywej z sufitem 2100 MHz, a każda krzywa, którą zmienisz, jest najpierw sprawdzana na twojej płycie. Zobacz [GPU i podkręcanie](/pl/docs/gpu-overclock).
 
 **Czy podkręcanie jest niebezpieczne?**
-Tuner nakłada krzywą, **testuje** ją przez 25 sekund i sam się cofa, jeśli płyta sobie nie radzi; limit 85 °C i zabezpieczenie termiczne są zawsze włączone. Zaprojektowano to tak, żeby było bezpieczne.
+Tuner nakłada krzywą, **testuje** ją przez 25 sekund i sam się cofa, jeśli płyta sobie nie radzi. W czasie pracy regulator obniża zegar GPU od 88 °C i trzyma się w granicach 1075 mV. Zaprojektowano to tak, żeby było bezpieczne, ale żadne podkręcanie nie jest pozbawione ryzyka.
 
 **Ile klatek w grze X?**
 To zależy: niektóre gry są **ograniczone procesorem** (np. *Black Myth: Wukong*) i nie skalują się z grafiką. Zobacz [Wydajność i testy](/pl/docs/prestazioni).
@@ -61,7 +61,7 @@ Zwykle winna jest **aktywna** przejściówka DP→HDMI: użyj pasywnej, monitora
 Nie. **Wstrzymywanie jest zepsute** na poziomie sprzętu i płyta się nie obudzi: SkillFishOS wyłącza je celowo. **Nie włączaj go z powrotem.** Zobacz [Pulpit](/pl/docs/desktop).
 
 **Czy mogę korzystać z niego z innego komputera?**
-Tak: domyślna sesja to X11 i działa **x11vnc**, więc pulpitem można sterować przez VNC w sieci lokalnej. Zobacz [Pulpit](/pl/docs/desktop).
+Tak, z przeglądarki: włącz **Remote Manager**, włącz moduł **Pulpit (KVM)** i otwórz `https://<ip-płyty>:8443`. Zobacz [Zdalne sterowanie](/pl/docs/controllo-remoto).
 
 ## Lokalna AI
 
@@ -74,10 +74,10 @@ Nie: AI i wymagające gry dzielą tę samą grafikę i pamięć. Wyłącz silnik
 ## Aktualizacje
 
 **Jak zaktualizować system?**
-`sudo apt update && sudo apt full-upgrade` albo aplikacją **Discover**. Migawka powstaje samoczynnie przed każdą aktualizacją i po niej. Zobacz [Aktualizacje](/pl/docs/aggiornamenti).
+Z **SkillFishOS Hub**, przyciskiem **Aktualizuj wszystko**, albo poleceniem `sudo apt update && sudo apt full-upgrade`. Migawka powstaje samoczynnie przed każdą aktualizacją i po niej. Zobacz [Aktualizacje](/pl/docs/aggiornamenti).
 
 **Aktualizacja coś zepsuła — co teraz?**
-Uruchom ponownie i wybierz migawkę z **GRUB → „SkillFishOS snapshots”**. Zobacz [Dyski i migawki](/pl/docs/storage-snapshot).
+Otwórz Control Center → **Migawki**, wybierz tę sprzed aktualizacji, naciśnij **Wróć do tej** i uruchom ponownie. Jeśli pulpitu nie ma: `sudo skillfish-rollback --list`, potem `sudo skillfish-rollback <number>`. Zobacz [Dyski i migawki](/pl/docs/storage-snapshot).
 
 **Czy Debian aktualizuje jądro?**
 Nie: jądro SkillFishOS jest **zablokowane** (`apt-mark hold`) i aktualizowane tylko z naszego sprawdzonego repozytorium. Zobacz [Jądro](/pl/docs/kernel).

@@ -9,7 +9,7 @@ Molti "problemi" della BC-250 sono in realtà difetti hardware noti che SkillFis
 
 ## Lo schermo resta nero / il monitor non viene rilevato
 
-L'**HPD (Hot-Plug Detect) del DisplayPort è guasto**: la scheda non rileva quando colleghi un monitor. SkillFishOS lo gestisce con il demone `skillfish-dp-hotswap` (che forza il rilevamento all'avvio e ai cambi di monitor) e con il parametro kernel `video=DP-1:e`.
+L'**HPD (Hot-Plug Detect) del DisplayPort è guasto**: la scheda non rileva quando colleghi un monitor. SkillFishOS lo gestisce con il demone `skillfish-dp-hotswap`, che sorveglia il monitor e riaccende l'uscita quando torna.
 
 Cosa controllare:
 
@@ -36,15 +36,17 @@ L'audio del DisplayPort funziona, ma:
 
 ## La GPU sembra lenta / temperature alte
 
-- Verifica con il [Tuner](/docs/control-center) che siano attive le **40 CU** e il governor V/F (skillfish-vf-governor).
-- Ricorda che il raffreddamento è marginale: dopo un carico prolungato interviene il **thermal-guard** (85 °C). Per benchmark validi, lascia raffreddare la scheda tra una prova e l'altra (vedi [GPU](/docs/gpu-overclock)).
+- Verifica con il [Tuner](/docs/control-center) che **Governor** sia acceso (su un'installazione nuova è spento) e che siano attive le **40 CU**.
+- Ricorda che il raffreddamento è marginale: il governor abbassa la frequenza della GPU da 88 °C. Per benchmark validi, lascia raffreddare la scheda tra una prova e l'altra (vedi [GPU](/docs/gpu-overclock)).
 - Per i giochi **CPU-bound** abbassare la risoluzione non aumenta gli FPS.
 
 ## La scheda si è bloccata (freeze)
 
-La BC-250 può andare in **hard freeze** (blocco totale), spesso legato a un **undervolt troppo spinto**: l'instabilità colpisce soprattutto negli stati a **basso carico**, quindi a volte il blocco arriva persino da fermi. SkillFishOS lo affronta su due fronti:
+La BC-250 può andare in **hard freeze** (blocco totale), spesso legato a un **undervolt troppo spinto**: l'instabilità colpisce soprattutto negli stati a **basso carico**, quindi a volte il blocco arriva persino da fermi. SkillFishOS lo affronta in più modi:
 
 - **Watchdog hardware** — il timer **SP5100 TCO** del chipset è attivo (`RuntimeWatchdogSec=2min`): se il sistema si pianta del tutto, la scheda si **riavvia da sola** entro due minuti, senza staccare la corrente.
+- **Battito del disco** — `skillfish-heartbeat.service` scrive sul disco ogni dieci secondi: se il disco smette di rispondere mentre il resto sembra ancora vivo, la scheda riparte dopo circa tre minuti.
+- **Kernel panic** — `skillfish-panic.service` fa ripartire la scheda dopo un errore del kernel invece di lasciarla lì ferma.
 - **Rilevatore di freeze** — al boot, un servizio riconosce se lo spegnimento precedente è stato anomalo (nessun marker di shutdown pulito) e lo **registra** in `/var/log/skillfish-freeze.log`, con una notifica sul desktop. L'informazione compare anche nella pagina **Stato** del [Control Center](/docs/control-center).
 
 Se i freeze si ripetono, **abbassa il tetto della curva** (es. da Performance a Balanced o Cautious) col Tuner: il valore meno spinto è quasi sempre la cura. Ogni curva si applica con **test e rollback automatico** — un blocco a metà prova non lascia la scheda su una curva instabile al riavvio. Se persistono anche con Cautious, sospetta l'**alimentatore**.
@@ -59,7 +61,9 @@ sudo skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` è lo snapshot "pre" subito prima dell'aggiornamento sbagliato; `sudo skillfish-rollback --annulla` annulla il ripristino. La cartella personale non viene toccata. Vedi [Storage e snapshot](/docs/storage-snapshot).
+`<number>` è lo snapshot "pre" subito prima dell'aggiornamento sbagliato; `sudo skillfish-rollback --annulla` annulla il ripristino. La cartella personale non viene toccata. Se il desktop funziona ancora, Control Center → **Snapshot** → **Torna a questo** fa la stessa cosa. Vedi [Storage e snapshot](/docs/storage-snapshot).
+
+Se il sistema non parte proprio, usa una **chiavetta live**: vedi [Riparare un sistema che non parte](/docs/storage-snapshot).
 
 ## Un aggiornamento ha tolto il desktop
 
@@ -77,7 +81,7 @@ Lo script trova cosa ha rimosso quell'aggiornamento, mostra cosa farà e chiede 
 ## L'AI non parte o dà output strano
 
 - L'AI gira in Vulkan (non ROCm) e **non va usata insieme ai giochi** (stessa GPU/RAM).
-- Se l'output è corrotto, assicurati di usare la cache KV in **f16** (la `q4_0` corrompe l'output su RADV). Vedi [AI in locale](/docs/ai-locale).
+- Se l'output è corrotto, lascia la cache KV a **q8_0**, il valore che usa il nostro motore (la `q4_0` corrompe l'output su RADV). Vedi [AI in locale](/docs/ai-locale).
 
 ## Fonti
 

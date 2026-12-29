@@ -131,7 +131,7 @@ def git(*args, cwd=CLONE):
     return r
 
 
-# --- 1. l'archivio dal container --------------------------------------------
+# --- 1. the archive from the container --------------------------------------
 def not_matching(root):
     """The files whose checksum is not the one in the index that lists them.
 

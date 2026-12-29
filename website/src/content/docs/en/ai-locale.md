@@ -5,7 +5,7 @@ group: Usage
 order: 2
 ---
 
-SkillFishOS ships a **local AI** stack: chat and coding models running entirely on the BC-250 GPU, **no cloud**, nothing sent outside. One click turns it on and off, so GPU and RAM are free again when you want to play.
+SkillFishOS runs a **local AI**: chat and coding models entirely on the BC-250 GPU, **no cloud**, nothing sent outside. The engine is not in the image, because it is large and not everybody wants it: open Control Center → **AI** and press **Install**. After that one click turns it on and off, so GPU and RAM are free again when you want to play.
 
 ![The AI section of the Control Center: engine, models, memory and a chat test](/img/control-center-ai.png)
 
@@ -55,6 +55,12 @@ The desktop holds memory the model could use. The AI section shuts it down, and 
 From then on you drive the machine from the Remote Manager on another computer, or over ssh. The model for the bare engine is chosen beforehand, in the same card.
 
 With the desktop off, the screen shows the addresses of the machine, the name of the **model in use** in large letters, the **tokens per second** (now and on average) and the load of the GPU. When the model changes, the name changes by itself. A model that makes images has no tokens, and that part stays empty.
+
+With one of the two *engine only* levels, the **Memory** card also has:
+
+- **Context**: how much text the model keeps in mind. *As much as fits* is the normal choice; for coding pick at least 32k.
+- **Faster when it edits code**: it helps when the model rewrites text it already has in front of it, and with some models only. For chat leave it off.
+- **Remember on the SSD what it has already read**: after a restart a long text is not read again from the beginning. It takes up to 16 GB, and what is saved contains your conversations: turning it off deletes them.
 
 ## More than one board
 

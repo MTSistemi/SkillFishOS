@@ -35,7 +35,7 @@ VISTO = os.path.join(CACHE, "avvisato.json")
 RICORDA = 7 * 24 * 3600     # after a week it is said again
 
 
-# ---------- le lingue ----------
+# ---------- the languages ----------
 def _lingua():
     val = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
            or os.environ.get("LANG") or os.environ.get("LANGUAGE") or "")

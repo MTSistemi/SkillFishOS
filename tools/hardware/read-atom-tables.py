@@ -126,7 +126,7 @@ def struttura_per(tabella, fr, cr):
     return vicine[-1] + "  (⚠️ versione diversa da quella del VBIOS)" if vicine else None
 
 
-# ------------------------------------------------------------- intestazione
+# ------------------------------------------------------------- header
 print("=" * 72)
 print("VBIOS: %d byte" % len(d))
 rh = struct.unpack_from("<H", d, 0x48)[0]
@@ -146,7 +146,7 @@ if bm and bm < len(d):
     print("   messaggio di avvio: %r"
           % d[bm:bm + 160].split(b"\x00")[0].decode("ascii", "replace").strip())
 
-# ------------------------------------------------------------ tabelle dati
+# ------------------------------------------------------------ data tables
 mdt = valore(ST, rh, "masterdatatable_offset") or 0
 nomi = re.findall(r'uint16_t\s+(\w+)\s*;', re.search(
     r'struct atom_master_list_of_data_tables_v2_1\s*\{(.*?)\n\};', h, re.S).group(1))
@@ -167,7 +167,7 @@ for i, n in enumerate(nomi):
 vuote = [n for n in nomi if n not in presenti and not n.startswith("sw_datatable")]
 print("\nNon dichiarate da questo VBIOS: %s" % (", ".join(vuote) if vuote else "nessuna"))
 
-# ------------------------------------------------------- contenuto tabelle
+# ------------------------------------------------------- table contents
 for n in ("firmwareinfo", "integratedsysteminfo", "gfx_info", "smu_info",
           "umc_info", "multimedia_info", "vram_info", "dce_info", "smc_dpm_info"):
     if n not in presenti:

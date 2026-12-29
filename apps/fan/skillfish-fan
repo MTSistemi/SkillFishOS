@@ -654,7 +654,7 @@ class Grafico(QWidget):
                 migliore, dist = v, d
         return migliore
 
-    # ------------------------------------------------------------- disegno
+    # ------------------------------------------------------------- drawing
     def paintEvent(self, ev):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -1185,7 +1185,7 @@ class Tessera(QFrame):
         self.rinominata.emit(self.chiave)
 
 
-# ---------- utilita' ----------
+# ---------- utilities ----------
 def leggi_json(percorso, ripiego):
     try:
         with io.open(percorso, encoding="utf-8") as f:
@@ -1499,7 +1499,7 @@ class Finestra(QMainWindow):
         self.legenda.aggiorna_valori()
         self.grafico.aggiorna_vivo(t, float(duty or 0))
 
-    # -- le sezioni ---------------------------------------------------------
+    # -- the sections -------------------------------------------------------
     @staticmethod
     def _box(titolo, chiave_aiuto=None):
         g = QGroupBox()
@@ -1908,7 +1908,7 @@ class Finestra(QMainWindow):
             if c is not None and x.get("value") is not None:
                 c.valore.setText("%.1f °C" % x["value"])
 
-    # -- salvataggio --------------------------------------------------------
+    # -- saving -------------------------------------------------------------
     def salva(self):
         sorgenti = [k for k, c in self.caselle_sorgente.items() if c.isChecked()]
         pwm = self.conf.get("pwm") or self._scegli_pwm()

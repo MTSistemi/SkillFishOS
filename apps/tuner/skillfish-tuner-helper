@@ -2,7 +2,7 @@
 """SkillFishOS Tuner - privileged DAEMON (root via pkexec, started once at app launch).
 Reads one JSON command per line on stdin, writes one JSON reply per line on stdout.
 This way the user authenticates ONCE at startup, not per-action."""
-import sys, os, json, subprocess, re, glob, time
+import sys, os, json, shutil, subprocess, re, glob, time
 
 # The overclock tools must be looked for in /opt, not in /root.
 #
@@ -579,7 +579,15 @@ def bench_gpu():
 def _write_cpu_conf(mhz,scale,tmp):
     _wr(OC_CONF,"[overclock]\nfrequency = %d\nscale = %d\nmax_temperature = %d\n"%(mhz,scale,tmp))
 
+def no_sysbench():
+    """Said before anything is applied: without the load a CPU test measured an
+    idle processor, and called every setting unstable."""
+    if shutil.which("sysbench"): return None
+    return {"ok":False,"applied":False,"err":"sysbench is not installed: sudo apt install sysbench"}
+
 def test_cpu(mhz,scale,tmp):
+    missing=no_sysbench()
+    if missing: return missing
     prev=get()["cpu"]
     if not apply_cpu(mhz,scale,tmp,salva=False):
         return {"ok":False,"phase":"apply","err":"could not be applied"}
@@ -600,6 +608,8 @@ def suggest_uv(mhz):
     """Suggests the optimal undervolt (scale) for the given frequency: applies it, lowers
     the scale while a short stress stays stable (min-freq does not collapse). NOT
     persistent: restores the current config at the end. Returns the best scale found."""
+    missing=no_sysbench()
+    if missing: return missing
     prev=get()["cpu"]
     best=0
     s=0

@@ -19,28 +19,28 @@ The most critical parts are built and distributed by **us**, from our **own, sig
 
 Publishing a component from our own repo means we can **test it first** on the real hardware and update it **only when it brings benefits** — not whenever upstream happens to change.
 
-## 2. "Pinning" the fragile packages
+## 2. The fragile parts do not move on their own
 
-For the packages that come from Debian but are delicate on this hardware, SkillFishOS uses **APT pinning**: it keeps them at a **verified** version until we test a newer one. The main pinning candidates are:
+Some packages that come from Debian are delicate on this hardware. Each one is protected in its own way:
 
-- **Mesa / Vulkan drivers (RADV)** — an update can regress `gfx1013`;
-- **AMD firmware / `linux-firmware`** — GPU microcode;
-- **the Debian stock kernel** — to block the known-problematic versions (see [kernel](/en/docs/kernel));
-- **KDE Plasma** — to avoid unstable releases.
+- **the kernel**: ours is held (`apt-mark hold`) and changes only when we publish a new one (see [kernel](/en/docs/kernel));
+- **Mesa / Vulkan drivers (RADV)**: ours lives in a folder of its own, `/opt/skillfish-gfx1013`, so an update of Debian's Mesa does not replace it;
+- **KDE Plasma**: an update that would remove the desktop is refused;
+- **Discover**: it stays out (**APT pinning**, priority -1), because it offered exactly that kind of update. The Hub took its place.
 
-This way "normal" updates (most of the system) keep arriving regularly, while the handful of packages that could break everything stay frozen at versions we know work.
+Everything else keeps arriving from Debian as usual.
 
 ## How to update
 
-Like any Debian system, from the terminal:
+Open the **SkillFishOS Hub** and press **Update all**: it takes care of **APT, Flatpak, Snap and firmware** in one place. From a terminal, like on any Debian system:
 
 ```bash
 sudo apt update && sudo apt full-upgrade
 ```
 
-…or from the **Discover** graphical app, or from the **SkillFishOS Hub** — our Discover-style software centre that installs, removes and updates in one place across **APT, Flatpak and Snap**, with category browsing, app pages with a screenshot carousel and a one-click "Update all". Thanks to the [Snapper](/en/docs/storage-snapshot) hooks, a Btrfs snapshot is created **before and after** every update: if something goes wrong, the rollback from the GRUB menu restores the previous state.
+Thanks to the [Snapper](/en/docs/storage-snapshot) hooks, a Btrfs snapshot is created **before and after** every update. If something goes wrong, open Control Center → **Snapshots**, pick the one from before the update and press **Go back to this one**.
 
-> In short: **we** give you a tested kernel, apps and themes; **Debian** gives you the rest of the updated software; **pinning** prevents surprises; **Btrfs** is the safety net. Three layers of protection, so updating isn't scary.
+> In short: **we** give you a tested kernel, driver, apps and themes; **Debian** gives you the rest of the updated software; the fragile parts are protected one by one; **Btrfs** is the safety net.
 
 ## The official repository
 

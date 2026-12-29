@@ -35,7 +35,7 @@ for base, altri in alias.items():
 
 TAVOLE = ["IP_DISCOVERY", "GC", "HARVEST_INFO", "VCN_INFO", "MALL_INFO", "NPS_INFO"]
 
-# --- intestazione ----------------------------------------------------------
+# --- header ----------------------------------------------------------------
 firma, vmaj, vmin, csum, size = struct.unpack_from("<IHHHH", dati, 0)
 print("Intestazione")
 print("   firma      0x%08X  %s" % (firma, "ok" if firma == 0x28211407 else "NON RICONOSCIUTA"))

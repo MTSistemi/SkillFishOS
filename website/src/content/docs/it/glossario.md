@@ -23,13 +23,13 @@ I termini che ricorrono nella documentazione, spiegati in una riga. In ordine al
 
 **RDNA 2** — l'architettura grafica AMD della GPU (stessa famiglia delle console attuali).
 
-**Zen 2** — l'architettura CPU AMD dell'APU (**8 core / 16 thread**: la scheda ne espone 6, SkillFishOS sblocca gli altri due via SMU).
+**Zen 2** — l'architettura CPU AMD dell'APU (**8 core / 16 thread**: la scheda ne espone 6, SkillFishOS può sbloccare gli altri due via SMU, a richiesta).
 
 **GDDR6** — il tipo di memoria della scheda: veloce, qui **condivisa** tra CPU e GPU.
 
 **UMA** — *Unified Memory Architecture*: CPU e GPU usano lo **stesso** pool di memoria (i ~16 GB di GDDR6).
 
-**GTT** — *Graphics Translation Table*: meccanismo che permette alla GPU di usare memoria di sistema oltre la VRAM dedicata. SkillFishOS lo estende per far vedere a Vulkan ~13 GiB (utile per l'AI).
+**GTT** — *Graphics Translation Table*: meccanismo che permette alla GPU di usare memoria di sistema oltre la VRAM dedicata. SkillFishOS lo estende a 13,5 GiB (utile per l'AI).
 
 ## Frequenze, tensioni, termica
 
@@ -45,7 +45,7 @@ I termini che ricorrono nella documentazione, spiegati in una riga. In ordine al
 
 **Vid** — la tensione richiesta dal chip a una certa frequenza. Sulla BC-250 il massimo invalicabile è **1.325 V**.
 
-**Thermal-guard** — il watchdog di sistema che riduce i clock se si superano gli 85 °C.
+**Thermal-guard** — quello che abbassa i clock quando scalda troppo: per la GPU lo fa il governor da 88 °C, e di colpo a 93; per la CPU il limite è 95 °C, a meno che tu non ne imposti uno più basso nel Tuner.
 
 **Heat-soak** — l'accumulo di calore che falsa i benchmark "back-to-back": serve far raffreddare la scheda tra le prove.
 
@@ -69,9 +69,9 @@ I termini che ricorrono nella documentazione, spiegati in una riga. In ordine al
 
 **Snapper** — lo strumento che crea snapshot Btrfs automatici prima/dopo gli aggiornamenti.
 
-**grub-btrfs** — fa comparire gli snapshot nel menu GRUB per il rollback all'avvio.
+**grub-btrfs** — fa comparire gli snapshot nel menu GRUB, per avviarli in sola lettura e recuperare file.
 
-**APT pinning** — bloccare un pacchetto a una versione verificata, per i componenti fragili su questo hardware.
+**APT pinning** — dire ad APT quali pacchetti non deve prendere. SkillFishOS lo usa per tenere fuori Discover.
 
 **reprepro** — lo strumento che gestisce il repository APT firmato di SkillFishOS.
 

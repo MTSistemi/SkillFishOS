@@ -38,7 +38,7 @@ Gelten für **alle** folgenden Messungen, sofern nichts anderes steht.
 | Auflösung | 1920×1080 |
 | Bildratenbegrenzung | keine |
 | Art der Last | **an CPU und Zeichenaufrufen hängend** |
-| Hochskalieren | FSR 4 nicht verfügbar (RDNA 4) → gamescope FSR1/NIS oder OptiScaler |
+| Hochskalieren | keines in diesem Lauf. FSR 4 funktioniert auf dieser Platine über unsere Mesa und OptiScaler |
 
 **Ergebnis:** im Mittel **112 Bilder/s** · Höchstwert **128** · Tiefstwert **92** · 1 % schlechteste **101**.
 
@@ -170,7 +170,7 @@ Bis September 2026 bot der Tuner vier Profile, die CPU und GPU gemeinsam einstel
 
 ## Das Freischalten der 8 Kerne — echte +20 %
 
-Die BC-250 kommt mit **zwei per Software abgeschalteten Kernen**: die Kern-Freigabemaske der SMU zeigt 3 von 4 je CCX. SkillFishOS schreibt sie neu und bringt die CPU auf **8 Kerne / 16 Threads**, ganz ohne verändertes BIOS. Dasselbe Freischalten geht auch **vor dem Start**, mit einem EFI-Programm, in einem einzigen Neustart statt des zusätzlichen Neustarts, den der Systemdienst braucht.
+Die BC-250 kommt mit **zwei per Software abgeschalteten Kernen**: die Kern-Freigabemaske der SMU zeigt 3 von 4 je CCX. SkillFishOS schreibt sie neu, wenn du es verlangst (Tuner → **Kerne** → **Die 8 Kerne freischalten**), und bringt die CPU auf **8 Kerne / 16 Threads**, ganz ohne verändertes BIOS. Dasselbe Freischalten geht auch **vor dem Start**, mit einem EFI-Programm, in einem einzigen Neustart statt des zusätzlichen Neustarts, den der Systemdienst braucht.
 
 Im selben Startvorgang gemessen, mit Aus- und Einschalten der beiden zusätzlichen Kerne im Betrieb:
 

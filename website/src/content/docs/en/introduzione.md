@@ -17,7 +17,7 @@ The problem is that getting it to run well on Linux requires kernel patches, a d
 
 ## Who it is for
 
-The project was born from a concrete, personal need: to **let kids use and learn Linux while they play**. Gaming is the "carrot" that draws them in, and Btrfs's **automatic snapshots** are the safety net that lets them tinker without fear of breaking the system — if something goes wrong, you roll back in one click from the boot menu.
+The project was born from a concrete, personal need: to **let kids use and learn Linux while they play**. Gaming is the "carrot" that draws them in, and Btrfs's **automatic snapshots** are the safety net that lets them tinker without fear of breaking the system — if something goes wrong, you go back from the Control Center.
 
 So SkillFishOS is a good fit for:
 
@@ -29,9 +29,9 @@ So SkillFishOS is a good fit for:
 
 - A **tailored kernel** ([linux-tkg](https://github.com/Frogging-Family/linux-tkg)) with the BC-250 patches: 40 Compute Units unlocked, unlocked frequencies, a dedicated V/F governor.
 - A **KDE Plasma 6 desktop** with a steampunk theme (icons, cursors, wallpaper, system HUD).
-- **Gaming ready**: Steam, [gamescope](https://github.com/ValveSoftware/gamescope), [EmuDeck](https://www.emudeck.com/), [ES-DE](https://es-de.org/), [Heroic](https://heroicgameslauncher.com/), Proton.
+- **Gaming ready**: Steam and [Heroic](https://heroicgameslauncher.com/) from the first-start window, [gamescope](https://github.com/ValveSoftware/gamescope) and Proton, [EmuDeck](https://www.emudeck.com/) and [ES-DE](https://es-de.org/) from the Control Center.
 - **On-device AI**: [Unsloth Studio](https://unsloth.ai/) accelerated in Vulkan on the integrated GPU — **5.1×** faster than CPU, measured.
-- **Btrfs snapshots** with [Snapper](http://snapper.io/) and rollback from the GRUB menu.
+- **Btrfs snapshots** with [Snapper](http://snapper.io/), and the way back from the Control Center.
 - **One window**: the [Control Center](/en/docs/control-center) brings together Tuner, Fan, Monitor, Games, Profiles, Kernel, Snapshots, AI, Emulators, Console and ISO; the Hub (software centre), the HUD and the Remote Manager (browser dashboard) remain separate apps.
 - **Dedicated, tested updates** from our own APT repository, so Debian updates can't surprise you.
 
