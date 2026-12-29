@@ -90,7 +90,7 @@ class Pagina(PaginaBase):
             "Installs and configures emulators, ROM folders, BIOS files and controls, all in your home."))
         self.b_emudeck = Stato("", "quieto")
         self.c_emudeck.testa.insertWidget(self.c_emudeck.testa.count() - 1, self.b_emudeck)
-        self.c_emudeck.aggiungi(QLabel(L("Scarica l'AppImage ufficiale e lo avvia: da li' scegli tu.", "Downloads the official AppImage and starts it: you choose from there.")))
+        self.c_emudeck.aggiungi(QLabel(L("Scarica l'AppImage ufficiale e lo avvia: da lì scegli tu.", "Downloads the official AppImage and starts it: you choose from there.")))
         self.c_emudeck.bottoni((L("Installa / Avvia", "Install / Start"), self._emudeck, True))
 
         self.c_lista = Scheda(L("Uno per uno", "One by one"), L("Flatpak da Flathub: i pacchetti Debian sono vecchi e su questa GPU rendono male. Spuntati i consigliati.",

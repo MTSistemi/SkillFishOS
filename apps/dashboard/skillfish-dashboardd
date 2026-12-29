@@ -198,7 +198,7 @@ _i18n_lock = threading.Lock()
 
 
 def i18n_voci(lang):
-    """Le voci della lingua chiesta, o {} se non c'e' o non si legge.
+    """Le voci della lingua chiesta, o {} se non c'è o non si legge.
 
     Non solleva mai: una traduzione assente e' un fastidio, una pagina che non
     si apre e' un guasto. Stessa regola di /usr/share/skillfish/i18n.py.
@@ -936,7 +936,7 @@ VENTOLA_HELPER = "/usr/local/bin/skillfish-fan-helper"
 
 
 def ventola_demone():
-    u"""C'e' skillfish-fand, e sta girando? Allora comanda lui."""
+    u"""C'è skillfish-fand, e sta girando? Allora comanda lui."""
     try:
         return subprocess.call(["systemctl", "is-active", "--quiet",
                                 "skillfish-fand.service"]) == 0
@@ -1036,7 +1036,7 @@ def ventola_prova(pwm, fan):
     ⚠️ Dura una trentina di secondi e ferma il controllo mentre misura. Da qui
     si lancia con un tempo massimo generoso: se scadesse a meta', l'helper
     rimette comunque tutto com'era nel suo `finally`, ma il web resterebbe senza
-    risposta e l'utente non saprebbe com'e' finita."""
+    risposta e l'utente non saprebbe com'è finita."""
     if not os.path.exists(VENTOLA_HELPER):
         return _no("%s is not installed.", "skillfish-fan")
     try:
@@ -1475,7 +1475,7 @@ def cc_proton():
     # Same releases as d3d12_dubbia() in the Control Center's Games page: their
     # vkd3d-proton can skip a barrier, seen on the BC-250 as blue static.
     out["d3d12"] = [d for d in sorted(set(out["steam"] + out["heroic"]))
-                    if _re.fullmatch(r"GE-Proton11-1[3-9](-x86_64)?", d)] if e_bc250() else []
+                    if _re.fullmatch(r"GE-Proton11-(1[3-9]|20)(-x86_64)?", d)] if e_bc250() else []
     try:
         with open(os.path.join(user_home(), ".var/app/com.valvesoftware.Steam/data/Steam/config/config.vdf"), encoding="utf-8", errors="replace") as f:
             m = _re.search(r'"CompatToolMapping"\s*\{(.*?)\n\t{4}\}', f.read(), _re.S)
@@ -2449,7 +2449,7 @@ def _unsloth_first_login():
     trova davanti a una richiesta di accesso e finisce a cercare su internet una
     risposta che non esiste.
 
-    E c'e' una scadenza: se la password non viene cambiata, Unsloth si spegne da
+    E c'è una scadenza: se la password non viene cambiata, Unsloth si spegne da
     solo dopo un'ora. Chi non sa nemmeno di doverla cambiare vede il motore AI
     morire senza motivo apparente.
 
@@ -2969,7 +2969,7 @@ def _ram_mb():
 def _gtt_cap_mb():
     """Il tetto del GTT che comanda davvero, in MB.
 
-    Stessa regola del driver: amdgpu.gttsize se c'e' e non e' -1 (deprecato dal
+    Stessa regola del driver: amdgpu.gttsize se c'è e non e' -1 (deprecato dal
     kernel 7.x), altrimenti ttm.pages_limit, che sono pagine da 4 KiB. Prima si
     leggeva solo il primo, quindi su un sistema aggiornato la dashboard diceva
     che il GTT non era configurato mentre invece lo era.
@@ -3191,7 +3191,7 @@ def reti_locali():
     u"""Le reti a cui questa macchina e' attaccata, come stringhe CIDR.
 
     Sono esattamente quelle che l'utente considera «casa»: la LAN, e la ZeroTier
-    se c'e' (e' un'interfaccia come le altre, quindi entra da sola). Il loopback
+    se c'è (e' un'interfaccia come le altre, quindi entra da sola). Il loopback
     lo aggiunge chi chiama.
     """
     fuori = []
@@ -3517,7 +3517,7 @@ def hud_ambiente(utente):
     ⚠️ Non si inventano: DISPLAY=:0 e' vero quasi sempre e «quasi» qui non basta
     (Wayland, un secondo schermo, un utente entrato due volte). Si legge
     l'ambiente di un processo della sessione, che quei valori li ha per forza
-    giusti — e se non c'e' nessun processo, non c'e' nessuna sessione da
+    giusti — e se non c'è nessun processo, non c'è nessuna sessione da
     aggiornare.
     """
     fuori = {}
@@ -3588,7 +3588,7 @@ def hud_come_utente(utente, argv, ambiente=None, aspetta=True):
 
 
 def hud_stato():
-    u"""Tutto quello che serve alla pagina: scelte, disponibilita', valori."""
+    u"""Tutto quello che serve alla pagina: scelte, disponibilità, valori."""
     if hud_dati is None:
         return _no("%s is not installed.", "skillfish-hud", field="errore")
     utente = hud_utente()
@@ -3726,7 +3726,7 @@ class Handler(BaseHTTPRequestHandler):
         # solo vorrebbe dire lasciare una porta aperta senza accorgersene.
         chi = self.client_address[0] if self.client_address else ""
         if not puo_entrare(chi):
-            sys.stderr.write("rifiutato: %s non e' in nessuna rete ammessa\n" % chi)
+            sys.stderr.write("rifiutato: %s non è in nessuna rete ammessa\n" % chi)
             try:
                 self.rfile.readline(65537)
                 # ⚠️ Niente send_response() qui: si appoggia a requestline,
@@ -4650,7 +4650,7 @@ def ensure_cert():
     try:
         modo = os.stat(KEY_F).st_mode & 0o077
         if modo:
-            sys.stderr.write("dashboard: ATTENZIONE, la chiave privata %s e' "
+            sys.stderr.write("dashboard: ATTENZIONE, la chiave privata %s è "
                              "leggibile da altri utenti (permessi %o)\n"
                              % (KEY_F, os.stat(KEY_F).st_mode & 0o777))
     except OSError:

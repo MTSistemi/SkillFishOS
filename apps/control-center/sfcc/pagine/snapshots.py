@@ -133,10 +133,10 @@ def spiega(testo):
         return t
     etichetta, _, resto = t[4:].partition(" ")
     return {
-        "zero": L("Lo snapshot 0 e' il sistema in funzione, non e' uno snapshot vero.", "Snapshot 0 is the running system, not a snapshot."),
-        "non-numero": L("Non e' un numero di snapshot.", "That is not a snapshot number."),
-        "inesistente": L("Quello snapshot non esiste piu'.", "That snapshot no longer exists."),
-        "in-uso": L("Non si puo': il sistema in funzione e' partito da questo snapshot.", "Not possible: the running system booted from this snapshot."),
+        "zero": L("Lo snapshot 0 è il sistema in funzione, non è uno snapshot vero.", "Snapshot 0 is the running system, not a snapshot."),
+        "non-numero": L("Non è un numero di snapshot.", "That is not a snapshot number."),
+        "inesistente": L("Quello snapshot non esiste più.", "That snapshot no longer exists."),
+        "in-uso": L("Non si può: il sistema in funzione è partito da questo snapshot.", "Not possible: the running system booted from this snapshot."),
         "vuoto": L("Non hai scelto niente da cancellare.", "You have not chosen anything to delete."),
         "cancellazione": L("Non sono riuscito a cancellare uno degli snapshot.", "One of the snapshots could not be deleted."),
     }.get(etichetta, resto or t)
@@ -144,10 +144,10 @@ def spiega(testo):
 
 class Pagina(PaginaBase):
     LAVORI = (
-        ("verifica", ("Verifica dei dati", "Data check"), ("Rilegge tutto il disco e controlla che niente si sia guastato in silenzio. Ripara da sola le copie doppie quando puo'.", "Reads the whole disk back and checks nothing has quietly gone bad. Repairs from the duplicate copies where it can.")),
-        ("spazio", ("Recupero dello spazio", "Space reclaim"), ("Ricompatta le zone del disco rimaste quasi vuote. Su btrfs lo spazio libero puo' risultare occupato finche' non si fa questo.", "Repacks the areas of the disk left nearly empty. On btrfs free space can look taken until this is done.")),
-        ("trim", ("Pulizia dell'SSD", "SSD cleanup"), ("Dice all'SSD quali blocchi non servono piu', cosi' resta veloce nel tempo.", "Tells the SSD which blocks are no longer needed, so it stays fast over time.")),
-        ("deframmenta", ("Deframmentazione", "Defragmentation"), ("Sconsigliata qui: riscrive i file e i dati condivisi con gli snapshot smettono di esserlo. Lo spazio occupato puo' crescere di parecchio.", "Not advised here: it rewrites files and data shared with the snapshots stops being shared. Used space can grow a lot.")),
+        ("verifica", ("Verifica dei dati", "Data check"), ("Rilegge tutto il disco e controlla che niente si sia guastato in silenzio. Ripara da sola le copie doppie quando può.", "Reads the whole disk back and checks nothing has quietly gone bad. Repairs from the duplicate copies where it can.")),
+        ("spazio", ("Recupero dello spazio", "Space reclaim"), ("Ricompatta le zone del disco rimaste quasi vuote. Su btrfs lo spazio libero può risultare occupato finché non si fa questo.", "Repacks the areas of the disk left nearly empty. On btrfs free space can look taken until this is done.")),
+        ("trim", ("Pulizia dell'SSD", "SSD cleanup"), ("Dice all'SSD quali blocchi non servono più, così resta veloce nel tempo.", "Tells the SSD which blocks are no longer needed, so it stays fast over time.")),
+        ("deframmenta", ("Deframmentazione", "Defragmentation"), ("Sconsigliata qui: riscrive i file e i dati condivisi con gli snapshot smettono di esserlo. Lo spazio occupato può crescere di parecchio.", "Not advised here: it rewrites files and data shared with the snapshots stops being shared. Used space can grow a lot.")),
     )
     PERIODI = (("mai", ("mai", "never")), ("giorno", ("ogni giorno", "every day")), ("settimana", ("ogni settimana", "every week")), ("mese", ("ogni mese", "every month")))
     TIENE = 3
@@ -323,7 +323,7 @@ class Pagina(PaginaBase):
             return
         self.spazio = spazio
         if self.daparte:
-            self.avviso_testo.setText(L("C'e' un sistema messo da parte da un ripristino: %s. Finche' resta, puoi tornare com'eri prima.",
+            self.avviso_testo.setText(L("C'è un sistema messo da parte da un ripristino: %s. Finché resta, puoi tornare com'eri prima.",
                                         "There is a system set aside by a restore: %s. While it is there, you can go back to how you were.") % self.daparte[0])
             self.avviso.show()
         else:
@@ -331,7 +331,7 @@ class Pagina(PaginaBase):
         if not self.snap:
             testo = (L("Hai appena ripristinato. Gli snapshot sono nel sistema che parte al prossimo riavvio.",
                        "You have just restored. The snapshots are in the system that boots on the next restart.") if self.daparte
-                     else L("Non c'e' ancora nessuno snapshot. Il sistema ne fa uno da solo prima di ogni installazione o aggiornamento.",
+                     else L("Non c'è ancora nessuno snapshot. Il sistema ne fa uno da solo prima di ogni installazione o aggiornamento.",
                             "There are no snapshots yet. The system takes one by itself before every install or update."))
             e = QLabel(testo)
             e.setWordWrap(True)
@@ -496,7 +496,7 @@ class Pagina(PaginaBase):
             protetta = i < self.TIENE or "clean install" in d or ("first" in d and "boot" in d) or ("/.snapshots/%s/snapshot" % s.num) in rc
             (tieni if protetta else butta).append(s)
         if not butta:
-            self.stato.setText(L("Non c'e' niente da buttare.", "Nothing to clean up."))
+            self.stato.setText(L("Non c'è niente da buttare.", "Nothing to clean up."))
             return
         elenco = "\n".join("   • %s   %s" % (s.data_scritta(), s.in_parole()) for s in butta)
         if QMessageBox.question(self, L("Fare pulizia?", "Clean up?"), L("Butto %d snapshot e ne tengo %d.\n\nVANNO VIA:\n%s", "I will remove %d snapshots and keep %d.\n\nGOING:\n%s") % (len(butta), len(tieni), elenco),

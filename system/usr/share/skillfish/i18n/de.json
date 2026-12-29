@@ -1464,7 +1464,8 @@
  "wired": "Kabel",
  "As much as fits": "So viel wie passt",
  "Context": "Kontext",
- "Faster with code": "Schneller bei Code",
  "How much text the model can keep in mind. Coding tools want 32k or more; a longer context takes memory.": "Wie viel Text das Modell im Kopf behält. Programmierwerkzeuge brauchen 32k oder mehr; ein längerer Kontext belegt Speicher.",
- "It guesses the next words and keeps the right ones: faster when it writes code, slower on a story. Only for models that carry this function.": "Es rät die nächsten Wörter und behält die richtigen: schneller bei Code, langsamer bei einer Erzählung. Nur für Modelle mit dieser Funktion."
+ "%s free / %s": "%s frei / %s",
+ "Faster when it edits code": "Schneller beim Ändern von Code",
+ "It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function.": "Es rät die nächsten Wörter und behält die richtigen. Viel schneller, wenn es Code ändert, den du ihm gegeben hast, langsamer bei allem Neuen. Nur für Modelle mit dieser Funktion."
 }

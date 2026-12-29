@@ -193,7 +193,7 @@ def richiesta_in_coda():
 
 def spiega_riavvio():
     print()
-    print("   " + L("Al prossimo avvio comparira' una schermata blu: Shim UEFI key management.",
+    print("   " + L("Al prossimo avvio comparirà una schermata blu: Shim UEFI key management.",
                     "At the next start you will see a blue screen: Shim UEFI key management."))
     print("   " + L("Premi un tasto entro dieci secondi, scegli Enroll MOK, poi Continue, poi Yes,",
                     "Press any key within ten seconds, choose Enroll MOK, then Continue, then Yes,"))
@@ -214,15 +214,15 @@ def mostra_stato():
         print("   " + L("Questa macchina non usa Secure Boot UEFI.",
                         "This machine does not use UEFI Secure Boot."))
         return 0
-    print("   " + (L("Secure Boot e' ACCESO.", "Secure Boot is ON.") if sb == "on"
-                   else L("Secure Boot e' SPENTO.", "Secure Boot is OFF.")))
+    print("   " + (L("Secure Boot è ACCESO.", "Secure Boot is ON.") if sb == "on"
+                   else L("Secure Boot è SPENTO.", "Secure Boot is OFF.")))
 
     if chiave_registrata():
-        print("   " + L("La chiave di SkillFishOS e' gia' registrata.",
+        print("   " + L("La chiave di SkillFishOS è già registrata.",
                         "The SkillFishOS key is already enrolled."))
         if sb == "on":
             print()
-            print("   " + L("Non c'e' niente da fare: SkillFishOS parte gia' con Secure Boot acceso.",
+            print("   " + L("Non c'è niente da fare: SkillFishOS parte già con Secure Boot acceso.",
                             "Nothing to do: SkillFishOS already starts with Secure Boot on."))
         else:
             print()
@@ -230,11 +230,11 @@ def mostra_stato():
                             "After that you can turn Secure Boot on in your BIOS/UEFI setup."))
         return 0
 
-    print("   " + L("La chiave di SkillFishOS non e' ancora registrata.",
+    print("   " + L("La chiave di SkillFishOS non è ancora registrata.",
                     "The SkillFishOS key is not enrolled yet."))
     if richiesta_in_coda():
         print()
-        print("   " + L("Una richiesta e' gia' in coda: riavvia per completarla.",
+        print("   " + L("Una richiesta è già in coda: riavvia per completarla.",
                         "A request is already queued: restart to complete it."))
         spiega_riavvio()
         return 0
@@ -254,13 +254,13 @@ def registra():
               + " " + CERT, file=sys.stderr)
         return 1
     if chiave_registrata():
-        print("   " + L("La chiave di SkillFishOS e' gia' registrata.",
+        print("   " + L("La chiave di SkillFishOS è già registrata.",
                         "The SkillFishOS key is already enrolled."))
         return 0
 
     print(L("SkillFishOS — Secure Boot", "SkillFishOS — Secure Boot"))
     print()
-    print("   " + L("Scegli una password. Te la chiedera' una volta sola, al prossimo avvio, e mai piu'.",
+    print("   " + L("Scegli una password. Te la chiederà una volta sola, al prossimo avvio, e mai più.",
                     "Choose a password. You will be asked for it once, at the next start, and never again."))
     print()
     # ⚠️ SI SVUOTA IL BUFFER PRIMA. mokutil scrive sul terminale per conto suo,
@@ -295,7 +295,7 @@ def togli():
     if rc != 0:
         return 1
     print()
-    print("   " + L("La chiave e' stata tolta. Smettera' di essere accettata dopo un riavvio.",
+    print("   " + L("La chiave è stata tolta. Smetterà di essere accettata dopo un riavvio.",
                     "The key was removed. It will stop being trusted after a restart."))
     spiega_riavvio()
     return 0
@@ -316,7 +316,7 @@ def aiuto():
 def main():
     if not any(os.access(os.path.join(p, "mokutil"), os.X_OK)
                for p in os.environ.get("PATH", "/usr/bin").split(os.pathsep)):
-        print("   " + L("mokutil non e' installato.", "mokutil is not installed."),
+        print("   " + L("mokutil non è installato.", "mokutil is not installed."),
               file=sys.stderr)
         return 1
     a = sys.argv[1] if len(sys.argv) > 1 else ""

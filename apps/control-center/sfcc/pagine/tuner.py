@@ -208,7 +208,7 @@ class ProvaCurva(QDialog):
         self.resto = secondi
         v = QVBoxLayout(self)
         v.setContentsMargins(20, 18, 20, 18)
-        t = QLabel(L("La curva nuova sta girando. Su disco c'e' ancora quella di prima: "
+        t = QLabel(L("La curva nuova sta girando. Su disco c'è ancora quella di prima: "
                      "se la scheda si pianta e riparte, torna quella.",
                      "The new curve is running. The old one is still on disk: if the board "
                      "hangs and comes back, that is the one that boots."))
@@ -344,7 +344,7 @@ class Pagina(PaginaBase):
         destra.setSpacing(6)
         r = QHBoxLayout()
         r.addWidget(QLabel("<b>%s</b>" % L("Punti della curva", "Curve knots")))
-        r.addWidget(Aiuto(L("Ogni riga e' un punto: MHz e mV si scrivono. + aggiunge un punto dopo quello scelto, − lo toglie.",
+        r.addWidget(Aiuto(L("Ogni riga è un punto: MHz e mV si scrivono. + aggiunge un punto dopo quello scelto, − lo toglie.",
                             "Every row is a knot: type MHz and mV. + adds a knot after the selected one, − removes it."), L("Punti", "Knots")))
         r.addStretch(1)
         # the global button padding ate the glyph at 30 px: no padding here
@@ -372,7 +372,7 @@ class Pagina(PaginaBase):
         self.tetto.setSuffix(" MHz")
         self.tetto.valueChanged.connect(self._tetto_cambiato)
         r.addWidget(self.tetto)
-        r.addWidget(Aiuto(L("Fin dove il governor puo' spingere il clock. 2100 tiene sulla scheda di sviluppo; sali di 50 alla volta e prova Cyberpunk.",
+        r.addWidget(Aiuto(L("Fin dove il governor può spingere il clock. 2100 tiene sulla scheda di sviluppo; sali di 50 alla volta e prova Cyberpunk.",
                             "How far the governor may push the clock. 2100 holds on the development board; go up 50 at a time and try Cyberpunk."), L("Tetto", "Ceiling")))
         destra.addLayout(r)
         pr = QVBoxLayout()
@@ -418,7 +418,7 @@ class Pagina(PaginaBase):
             # board's: on a PC they would be a page of dead controls.
             for x in (self.curva, gd, self.interruttore, aiuto_gov, self.b_stato):
                 x.hide()
-            nota = QLabel(L("La curva, le unita' di calcolo e la VRAM si regolano solo su una BC-250. "
+            nota = QLabel(L("La curva, le unità di calcolo e la VRAM si regolano solo su una BC-250. "
                             "Qui restano le letture, il governor della CPU, i core e le prove.",
                             "The curve, the compute units and the VRAM can be set on a BC-250 only. "
                             "Here you have the readings, the CPU governor, the cores and the tests."))
@@ -587,7 +587,7 @@ class Pagina(PaginaBase):
             if r.get("codice") == "prova":
                 # a trial nobody is following any more, left by a window that died
                 self.demone.cmd(insisti=False, cmd="gov-annulla")
-                self.et_salva.setText(L("C'era una prova rimasta a meta': annullata. Premi di nuovo Applica.",
+                self.et_salva.setText(L("C'era una prova rimasta a metà: annullata. Premi di nuovo Applica.",
                                         "A trial had been left half way: cancelled. Press Apply again."))
             return
         d = ProvaCurva(SECONDI_PROVA, self)
@@ -660,8 +660,8 @@ class Pagina(PaginaBase):
         self.interruttore.setChecked(vivo and al_boot)
         self.interruttore.blockSignals(False)
         self.interruttore.setToolTip("%s %s" % (
-            L("Ora e' acceso.", "It is on now.") if vivo
-            else L("Ora e' spento.", "It is off now."),
+            L("Ora è acceso.", "It is on now.") if vivo
+            else L("Ora è spento.", "It is off now."),
             L("Al prossimo avvio riparte.", "It comes back at the next boot.") if al_boot
             else L("Al prossimo avvio non riparte.", "It does not come back at the next boot.")))
         if os.path.exists("/run/skillfish/gov-prova.json") and not self._occupato:
@@ -689,7 +689,7 @@ class Pagina(PaginaBase):
         # The others are filled by the helper. The password comes first, off the
         # GUI thread; a panel built without it would be empty, and stay empty.
         if self.demone.lock.locked():
-            self.toast(L("un'altra operazione e' ancora in corso: riprova fra poco",
+            self.toast(L("un'altra operazione è ancora in corso: riprova fra poco",
                          "another operation is still running: try again in a moment"))
             return
         in_sfondo(lambda: self.demone.cmd(cmd="ping"),
@@ -941,7 +941,7 @@ class Pagina(PaginaBase):
     def _cpu_wizard(self):
         if QMessageBox.question(self, L("Trova il massimo", "Find my max"), L(
                 "Da 3600 a 4000 MHz con undervolt crescente, trenta secondi a scalino, si ferma al primo che non regge. "
-                "L'ultimo scalino puo' piantare alcune schede: il watchdog riavvia e tornano i valori buoni. Procedere?",
+                "L'ultimo scalino può piantare alcune schede: il watchdog riavvia e tornano i valori buoni. Procedere?",
                 "From 3600 to 4000 MHz with growing undervolt, thirty seconds a step, stops at the first that does not hold. "
                 "The last step can hang some boards: the watchdog reboots and the good values are back. Proceed?")) != QMessageBox.StandardButton.Yes:
             return
@@ -1014,7 +1014,7 @@ class Pagina(PaginaBase):
         r.addWidget(Aiuto(L(
             "I due core che la BC-250 tiene spenti: 6c/12t diventa 8c/16t, +20% misurato. "
             "Con lo sblocco EFI avviene prima di GRUB in un avvio solo; senza, il servizio "
-            "lo fa con un riavvio in piu' a ogni accensione da spenta.",
+            "lo fa con un riavvio in più a ogni accensione da spenta.",
             "The two cores the BC-250 keeps off: 6c/12t becomes 8c/16t, +20% measured. "
             "With the EFI unlock it happens before GRUB in a single boot; without it the "
             "service does it with one extra reboot on every cold start."), L("8 core", "8 cores")))
@@ -1090,7 +1090,7 @@ class Pagina(PaginaBase):
         self.cu_ordine = ["0.0", "0.1", "1.0", "1.1"]
         righe = cu.get("rows") or {k: 31 for k in self.cu_ordine}
         self.cu_righe = {k: int(righe.get(k, 31)) or self.cu_min for k in self.cu_ordine}
-        e = QLabel(L("Verde acceso, rosso spento. Ogni casella e' una coppia di CU. Almeno una per riga deve restare accesa.",
+        e = QLabel(L("Verde acceso, rosso spento. Ogni casella è una coppia di CU. Almeno una per riga deve restare accesa.",
                      "Green on, red off. Every cell is a pair of CUs. At least one per row has to stay on."))
         e.setWordWrap(True)
         e.setObjectName("quieto")
@@ -1156,8 +1156,8 @@ class Pagina(PaginaBase):
         self.cu_al_boot.clicked.connect(self._cu_boot_switch)
         r.addWidget(self.cu_al_boot)
         r.addWidget(Aiuto(L(
-            "Senza la spunta la scheda accende tutte le CU a ogni avvio, che e' quello che serve quasi sempre. "
-            "Con la spunta riparte con le coppie scelte qui: serve quando una coppia e' guasta e va lasciata spenta.",
+            "Senza la spunta la scheda accende tutte le CU a ogni avvio, che è quello che serve quasi sempre. "
+            "Con la spunta riparte con le coppie scelte qui: serve quando una coppia è guasta e va lasciata spenta.",
             "Unticked, the board turns every CU on at each boot, which is what almost everyone wants. Ticked, it "
             "comes back with the pairs chosen here: that is what you need when a pair is faulty and has to stay off."),
             L("Mantieni all'avvio", "Keep at boot")))
@@ -1186,7 +1186,7 @@ class Pagina(PaginaBase):
             self.cu_al_boot.setChecked(not on)
             self.cu_al_boot.blockSignals(False)
             return
-        self.toast(L("La scheda ripartira' con questa mappatura", "The board will come back with this mapping")
+        self.toast(L("La scheda ripartirà con questa mappatura", "The board will come back with this mapping")
                    if on else L("Al prossimo avvio tornano tutte accese", "Every CU comes back on at the next boot"), 5)
 
     def _cu_toggle(self, rk, wgp, on):
@@ -1327,11 +1327,11 @@ class Pagina(PaginaBase):
             ("margine_salita", L("Margine in salita", "Ascent margin"), "mV", 0, 80, L("Millivolt aggiunti solo mentre si sale. Spedito: 10.", "Millivolts added only while climbing. Shipped: 10.")),
             ("gradino", L("Gradino", "Step"), "MHz", 10, 300, L("Di quanto scende la frequenza a ogni passo quando il carico cala.", "How much the clock drops per step when the load falls.")),
             ("conferme_giu", L("Conferme in discesa", "Descent confirmations"), "", 1, 20, L("Giri di carico basso prima di scendere di un gradino.", "Low-load ticks before stepping down.")),
-            ("gradi_ok", L("Gradi ok", "Degrees ok"), "°C", 60, 95, L("Sotto, il tetto puo' risalire.", "Below, the ceiling may climb back.")),
+            ("gradi_ok", L("Gradi ok", "Degrees ok"), "°C", 60, 95, L("Sotto, il tetto può risalire.", "Below, the ceiling may climb back.")),
             ("gradi_max", L("Gradi max", "Degrees max"), "°C", 65, 97, L("Sopra, il tetto scende di 50 MHz per volta.", "Above, the ceiling walks down 50 MHz at a time.")),
             ("gradi_rottura", L("Gradi di rottura", "Degrees of breaking"), "°C", 70, 99, L("Sopra, il tetto crolla di 200 MHz in un colpo.", "Above, the ceiling drops 200 MHz in one go.")),
             ("watt_max", L("Watt max", "Watts max"), "W", 60, 220, L("Il nostro limite di potenza.", "Our own power limit.")),
-            ("watt_ok", L("Watt ok", "Watts ok"), "W", 40, 200, L("Sotto, il tetto puo' risalire.", "Below, the ceiling may climb back.")),
+            ("watt_ok", L("Watt ok", "Watts ok"), "W", 40, 200, L("Sotto, il tetto può risalire.", "Below, the ceiling may climb back.")),
         )
         for i, (k, testo, unita, lo, hi, aiuto) in enumerate(voci):
             g.addWidget(QLabel(testo), i, 0)
@@ -1367,7 +1367,7 @@ class Pagina(PaginaBase):
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(8)
-        e = QLabel(L("vkpeak misura i GFLOPS della GPU con la curva in uso. Non prova la stabilita' di un gioco.",
+        e = QLabel(L("vkpeak misura i GFLOPS della GPU con la curva in uso. Non prova la stabilità di un gioco.",
                      "vkpeak measures the GPU GFLOPS with the curve in use. It does not prove a game stable."))
         e.setWordWrap(True)
         v.addWidget(e)

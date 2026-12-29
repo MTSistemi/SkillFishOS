@@ -129,7 +129,7 @@ def catalogo():
 
 # ---------------------------------------------------------------- la scelta --
 class VoceApp(QFrame):
-    """Una applicazione da spuntare, col suo perche'."""
+    """Una applicazione da spuntare, col suo perché."""
 
     def __init__(self, app):
         super().__init__()
@@ -234,7 +234,7 @@ class PaginaScelta(QWidget):
         if not self.c_e_rete():
             self.nota.setText(L(
                 "Non vedo la rete. Puoi scegliere lo stesso: quello che hai "
-                "spuntato si scarica da solo appena il computer sara' "
+                "spuntato si scarica da solo appena il computer sarà "
                 "collegato.",
                 "No network here. Choose anyway: what you ticked downloads by "
                 "itself as soon as the machine is online."))
@@ -353,7 +353,7 @@ class PaginaAvanzamento(QWidget):
         v.addWidget(self.nota)
 
         basso = QHBoxLayout()
-        self.zitto = QCheckBox(L("Non mostrare piu' questa finestra",
+        self.zitto = QCheckBox(L("Non mostrare più questa finestra",
                                  "Do not show this window again"))
         basso.addWidget(self.zitto)
         basso.addStretch(1)
@@ -394,14 +394,14 @@ class PaginaAvanzamento(QWidget):
             self.t.stop()
         elif fase == "spazio":
             self.nota.setText(L(
-                "Non c'e' abbastanza spazio: servono almeno 3 GB liberi. Fai "
+                "Non c'è abbastanza spazio: servono almeno 3 GB liberi. Fai "
                 "posto e riavvia, il sistema ci riprova da solo.",
                 "There is not enough space: at least 3 GB must be free. Make "
                 "room and restart, the system will try again by itself."))
             self.t.stop()
         elif fase == "incompleto":
             self.nota.setText(L(
-                "Qualcosa non si e' scaricato. Non serve fare niente: il "
+                "Qualcosa non si è scaricato. Non serve fare niente: il "
                 "sistema ci riprova al prossimo avvio.",
                 "Something did not download. Nothing to do: the system will "
                 "try again on the next boot."))
@@ -434,7 +434,7 @@ class Finestra(QWidget):
         v.addWidget(self.pile)
 
     def installa(self, scelte):
-        """Passa le scelte al servizio di sistema, che e' l'unico che installa."""
+        """Passa le scelte al servizio di sistema, che è l'unico che installa."""
         if not scelte:
             r = QMessageBox.question(
                 self, L("Non installo niente?", "Install nothing?"),

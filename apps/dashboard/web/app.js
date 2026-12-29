@@ -837,7 +837,7 @@ const RENDER = {
             [0, 8192, 16384, 32768, 65536, 131072].map(n => '<option value="' + n + '"' + (s.contesto === n ? " selected" : "") + '>' +
               (n ? (n / 1024) + "k" : sfC("As much as fits")) + "</option>").join("") + "</select></div>" +
             ((s.modelli || []).some(m => m.file === s.modello && m.mtp)
-              ? '<label class="chk" style="margin-top:6px" title="' + esc(sfC("It guesses the next words and keeps the right ones: faster when it writes code, slower on a story. Only for models that carry this function.")) + '"><input type="checkbox" id="ailcode"' + (s.code ? " checked" : "") + '/> ' + sfC("Faster with code") + "</label>" : "")
+              ? '<label class="chk" style="margin-top:6px" title="' + esc(sfC("It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function.")) + '"><input type="checkbox" id="ailcode"' + (s.code ? " checked" : "") + '/> ' + sfC("Faster when it edits code") + "</label>" : "")
           : "") + (s.livello && s.livello !== "studio" && !s.has_key ? '<div class="stub" style="margin-top:4px">' +
           sfC("Without an API key the engine answers only from this machine. Create one to use it from other computers.") + '</div>' : "") +
         '<div id="aitune"></div>' +

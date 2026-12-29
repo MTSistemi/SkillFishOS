@@ -226,8 +226,9 @@ class Grafico(QWidget):
             p.drawLine(int(x), a.top(), int(x), a.bottom())
             p.setPen(QPen(SCRITTE, 1))
             sec = int(self.FINESTRA * (5 - i) / 5.0)
-            p.drawText(int(x) - (16 if sec else 22), a.bottom() + 16,
-                       L("adesso", "now") if sec == 0 else "-%d s" % sec)
+            testo = L("adesso", "now") if sec == 0 else "-%d s" % sec
+            larg = p.fontMetrics().horizontalAdvance(testo)
+            p.drawText(min(int(x) - larg // 2, self.width() - larg - 2), a.bottom() + 16, testo)
         serie = self._visibili()
         if not serie:
             p.setPen(QPen(SCRITTE, 1))
@@ -386,8 +387,9 @@ class GraficoSingolo(QWidget):
             p.drawLine(int(x), a.top(), int(x), a.bottom())
             p.setPen(QPen(SCRITTE, 1))
             sec = int(self.grafico.FINESTRA * (5 - i) / 5.0)
-            p.drawText(int(x) - (16 if sec else 22), a.bottom() + 18,
-                       L("adesso", "now") if sec == 0 else "-%d s" % sec)
+            testo = L("adesso", "now") if sec == 0 else "-%d s" % sec
+            larg = p.fontMetrics().horizontalAdvance(testo)
+            p.drawText(min(int(x) - larg // 2, self.width() - larg - 2), a.bottom() + 18, testo)
         p.setPen(QPen(OTTONE, 1))
         p.setFont(QFont(self.font().family(), 13, QFont.Weight.Bold))
         p.drawText(6, self.height() - 8, s["unita"])

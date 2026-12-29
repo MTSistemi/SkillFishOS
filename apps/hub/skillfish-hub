@@ -846,7 +846,7 @@ class Catalog:
         return uniq
 
     def updates(self):
-        u"""Cosa c'e' da aggiornare, sorgente per sorgente.
+        u"""Cosa c'è da aggiornare, sorgente per sorgente.
 
         ⚠️ Le voci hanno CINQUE campi e il quinto vale solo per il firmware:
         e' l'identificativo del dispositivo, l'unica cosa con cui fwupd sa quale
@@ -890,7 +890,7 @@ class Catalog:
         l'aggiornamento vero parte da un pulsante suo, uno per dispositivo, e
         non dal pulsante «Aggiorna tutto».
 
-        ⚠️ `fwupdmgr get-updates` esce con codice diverso da zero quando non c'e'
+        ⚠️ `fwupdmgr get-updates` esce con codice diverso da zero quando non c'è
         niente da aggiornare: non e' un errore e non va trattato come tale.
         """
         if not have("fwupdmgr"):
@@ -1593,7 +1593,7 @@ def permessi_apt(pkgid, appid=""):
                 "auth_self": L("chiede la tua password", "asks for your password"),
                 "auth_self_keep": L("chiede la tua password una volta per sessione",
                                     "asks for your password once per session"),
-                "no": L("non e' permesso", "not allowed"),
+                "no": L("non è permesso", "not allowed"),
             }.get(regola, regola)
             testo_d = re.sub(r'\s+', " ", d.group(1)).strip()
             fuori.append("• %s — %s" % (testo_d, come) if come else "• " + testo_d)
@@ -2168,7 +2168,7 @@ class Hub(QMainWindow):
     def _posiziona_riquadro_app(self):
         u"""Sopra all'area centrale, con un margine che lascia vedere l'elenco.
 
-        ⚠️ Il margine non e' estetica: e' quello che fa capire che sotto c'e'
+        ⚠️ Il margine non e' estetica: e' quello che fa capire che sotto c'è
         ancora la pagina di prima, e che questo si chiude.
         """
         fr = getattr(self, "_fr_app", None)
@@ -2385,7 +2385,7 @@ class Hub(QMainWindow):
         rw = QWidget(); rw.setLayout(rs); v.addWidget(rw)
 
         titolo = QLineEdit()
-        titolo.setPlaceholderText(L("In una riga: com'e'?", "In one line: what is it like?"))
+        titolo.setPlaceholderText(L("In una riga: com'è?", "In one line: what is it like?"))
         v.addWidget(titolo)
         corpo = QPlainTextEdit()
         corpo.setPlaceholderText(L("Cosa fa bene, cosa no, su che macchina.",
@@ -2462,7 +2462,7 @@ class Hub(QMainWindow):
                     self._load_reviews(app)
                 else:
                     manda.setEnabled(True)
-                    esito.setText(L("Non e' andata (%s). %s", "It did not go through (%s). %s")
+                    esito.setText(L("Non è andata (%s). %s", "It did not go through (%s). %s")
                                   % (codice or "-", testo))
             self._rev_send = Worker(spedisci)
             self._rev_send.done.connect(finito)
@@ -2916,7 +2916,7 @@ def _non_morire(tipo, valore, traccia):
     try:
         if QApplication.instance():
             QMessageBox.warning(None, "SkillFishOS Hub",
-                                L("Qualcosa e' andato storto:\n\n%s\n\nLa finestra resta aperta.",
+                                L("Qualcosa è andato storto:\n\n%s\n\nLa finestra resta aperta.",
                                   "Something went wrong:\n\n%s\n\nThe window stays open.")
                                 % ("%s: %s" % (tipo.__name__, valore)))
     except Exception:

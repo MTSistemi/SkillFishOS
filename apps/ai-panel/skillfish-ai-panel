@@ -516,7 +516,7 @@ class InstallPage(QWizardPage):
         self._next()
     def _next(self):
         if not self._queue:
-            self._append(L("\n✓ Unsloth Studio installato e avviato. Al primo accesso ti chiedera' "
+            self._append(L("\n✓ Unsloth Studio installato e avviato. Al primo accesso ti chiederà "
                            "di impostare una password: la scegli tu.",
                            "\n✓ Unsloth Studio installed and started. On first sign-in it will ask "
                            "you to set a password: you choose it."))
@@ -723,7 +723,7 @@ class Panel(QMainWindow):
         # posto dell'utente, e dirglielo e' meglio che un pulsante che non fa nulla.
         QMessageBox.information(self, "SkillFish AI",
                                 L("I modelli si scaricano dentro Unsloth Studio: apri «Apri Chat» "
-                                  "e scegli il modello da li'.",
+                                  "e scegli il modello da lì.",
                                   "Models are downloaded inside Unsloth Studio: open “Open Chat” "
                                   "and pick the model there."))
         return

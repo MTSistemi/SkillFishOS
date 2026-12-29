@@ -269,7 +269,7 @@ class PaginaErrore(PaginaBase):
     def costruisci(self):
         v = self.corpo_scorrevole()
         v.addWidget(stile.intestazione(self.chiave, L(
-            "Questa sezione non si e' aperta. L'errore e' qui sotto: e' un guasto nostro, "
+            "Questa sezione non si è aperta. L'errore è qui sotto: è un guasto nostro, "
             "segnalalo su GitHub.", "This section did not open. The error is below: it is our "
             "fault, please report it on GitHub.")))
         e = QLabel(str(self.errore))

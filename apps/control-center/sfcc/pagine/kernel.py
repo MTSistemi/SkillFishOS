@@ -66,7 +66,7 @@ class Pagina(PaginaBase):
         v = self.corpo_scorrevole()
         v.addWidget(intestazione("Kernel", L(
             "Scegli il kernel di avvio o togli quelli che non servono. Quello in esecuzione non si "
-            "puo' togliere.", "Choose the boot kernel or remove the ones you no longer need. The "
+            "può togliere.", "Choose the boot kernel or remove the ones you no longer need. The "
             "running one cannot be removed.")))
         self.scheda = Scheda(L("Kernel installati", "Installed kernels"))
         self.lista = QVBoxLayout()
@@ -168,7 +168,7 @@ class Pagina(PaginaBase):
             if not r.get("ok"):
                 self.et.setText(self._perche(r))
                 return
-            if QMessageBox.question(self, "Kernel", L("%s partira' al prossimo riavvio, una volta sola. Riavviare ora?", "%s will boot next time, once. Reboot now?") % kv) == QMessageBox.StandardButton.Yes:
+            if QMessageBox.question(self, "Kernel", L("%s partirà al prossimo riavvio, una volta sola. Riavviare ora?", "%s will boot next time, once. Reboot now?") % kv) == QMessageBox.StandardButton.Yes:
                 self.demone.cmd(cmd="riavvia")
         self._lavora("once", kv, L("Preparo il prossimo avvio…", "Preparing the next boot…"), poi)
 
@@ -183,7 +183,7 @@ class Pagina(PaginaBase):
             return
         testo = L("Tolgo COMPLETAMENTE il kernel %s (~%.0f MB)?", "COMPLETELY remove kernel %s (~%.0f MB)?") % (kv, dimensione_mb(kv))
         if kv in self.default_raw:
-            testo += "\n" + L("E' il predefinito: il predefinito tornera' a quello in esecuzione.", "It is the default: the default moves to the running one.")
+            testo += "\n" + L("È il predefinito: il predefinito tornerà a quello in esecuzione.", "It is the default: the default moves to the running one.")
         if QMessageBox.question(self, "Kernel", testo, QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return

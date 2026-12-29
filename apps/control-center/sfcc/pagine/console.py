@@ -27,10 +27,10 @@ class Pagina(PaginaBase):
         v = self.corpo_scorrevole()
         v.addWidget(intestazione("Console", L(
             "Steam Big Picture a tutto schermo dentro gamescope, con il controller: la scheda come una "
-            "console. Si esce da Steam, e il desktop e' ancora li'.",
+            "console. Si esce da Steam, e il desktop è ancora lì.",
             "Steam Big Picture full screen inside gamescope, with the controller: the board as a console. "
             "Quit Steam, and the desktop is still there.")))
-        self.c_avvia = Scheda(L("Adesso", "Now"), L("Parte sopra al desktop: gamescope prende lo schermo e Steam si apre in modalita' console.",
+        self.c_avvia = Scheda(L("Adesso", "Now"), L("Parte sopra al desktop: gamescope prende lo schermo e Steam si apre in modalità console.",
             "Starts on top of the desktop: gamescope takes the screen and Steam opens in console mode."))
         self.b_stato = Stato("", "quieto")
         self.c_avvia.testa.insertWidget(self.c_avvia.testa.count() - 1, self.b_stato)
@@ -63,7 +63,7 @@ class Pagina(PaginaBase):
         self.r_steam = self.c_sessione.riga("Steam")
         v.addWidget(griglia_schede(self.c_avvia, self.c_sessione, colonne=2))
         v.addStretch(1)
-        self.r_sess.setText(L("si'", "yes") if os.path.exists(SESSIONE) else L("no", "no"))
+        self.r_sess.setText(L("sì", "yes") if os.path.exists(SESSIONE) else L("no", "no"))
         rc, out, _ = sh("/usr/games/gamescope --version 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | grep -oE '[0-9]+\\.[0-9]+[0-9a-z.-]*' | head -1", 5)
         self.r_gs.setText(out.strip() or L("presente", "present") if os.path.exists("/usr/games/gamescope") else L("manca", "missing"))
         rc, out, _ = sh("flatpak info com.valvesoftware.Steam --show-ref 2>/dev/null", 10)

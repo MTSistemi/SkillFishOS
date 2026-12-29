@@ -280,7 +280,7 @@ def gov_set(c):
     if err:
         return _no(*err)
     if os.path.exists(GOV_PROVA):
-        return _no("c'e' una prova in corso: confermala o annullala prima", "a trial is running: keep it or cancel it first", codice="prova")
+        return _no("c'è una prova in corso: confermala o annullala prima", "a trial is running: keep it or cancel it first", codice="prova")
     _log("curva GPU riscritta: tetto %d, %d punti, ultimo %s" % (
         pulita["freq_max"], len(pulita["curva"]), pulita["curva"][-1]))
     gov_scrivi(pulita)
@@ -293,7 +293,7 @@ def gov_prova(c):
     if err:
         return _no(*err)
     if os.path.exists(GOV_PROVA):
-        return _no("c'e' gia' una prova in corso", "a trial is already running", codice="prova")
+        return _no("c'è già una prova in corso", "a trial is already running", codice="prova")
     buona = gov_leggi()
     gov_scrivi(buona, GOV_BUONO)
     _log("PROVA curva GPU: tetto %d, ultimo punto %s" % (pulita["freq_max"], pulita["curva"][-1]))
@@ -772,7 +772,7 @@ def cu_apply(rows):
             # nowhere used to come back as success. From PR #80.
             motivo = (getattr(p, "stderr", "") or "").strip() or (p.stdout or "").strip()
             no = {"ok": False, "err": motivo} if motivo else _no(
-                "skillfish-cu e' uscito con %d", "skillfish-cu exited with %d", p.returncode)
+                "skillfish-cu è uscito con %d", "skillfish-cu exited with %d", p.returncode)
             return {**no, "active": j.get("active_cu"), "rows": j.get("rows")}
         return {"ok": True, "active": j.get("active_cu"), "rows": j.get("rows")}
     except Exception as e:
@@ -961,7 +961,7 @@ def mesa_sistema_get():
 def mesa_sistema_set(on):
     """Hand it to the switch: the host half and the two launchers move together."""
     if not os.path.exists(MESA_CLI):
-        return _no("la nostra Mesa non e' installata (%s)", "our Mesa is not installed (%s)", MESA_PKG)
+        return _no("la nostra Mesa non è installata (%s)", "our Mesa is not installed (%s)", MESA_PKG)
     _log("Mesa di sistema: %s" % ("nostra" if on else "di serie"))
     r = sh("%s %s" % (MESA_CLI, "on" if on else "off"), 120)
     st = mesa_sistema_get()
@@ -1115,7 +1115,7 @@ def unsloth_conf_set(lan, parallel):
     if _unit("is-active", "skillfish-unsloth.service"):
         r = sh("systemctl restart skillfish-unsloth.service", 120)
         if r.returncode != 0:
-            return _no("impostazione scritta, ma il motore non e' ripartito: %s",
+            return _no("impostazione scritta, ma il motore non è ripartito: %s",
                        "setting written, but the engine did not restart: %s",
                        (r.stderr or "").strip()[-200:] or "systemctl %d" % r.returncode)
     return unsloth_conf()
@@ -1235,7 +1235,7 @@ def unsloth_password_reset(scelta=""):
     casa = pwd.getpwnam(utente).pw_dir
     binario = os.path.join(casa, ".unsloth", "studio", "unsloth_studio", "bin", "unsloth")
     if not os.access(binario, os.X_OK):
-        return _no("%s non e' eseguibile", "%s cannot be run", binario, campo="errore")
+        return _no("%s non è eseguibile", "%s cannot be run", binario, campo="errore")
     r = subprocess.run(["runuser", "-u", utente, "--", binario, "studio", "reset-password"],
                        capture_output=True, text=True, timeout=120)
     testo = (r.stdout or "") + (r.stderr or "")
@@ -1284,7 +1284,7 @@ def unsloth_password_reset(scelta=""):
         chiave, _ = _studio_nuova_chiave(nuova)
         if chiave:
             unsloth_key_set(chiave)
-        _log("unsloth: password ruotata, ma il cambio a quella scelta non e' riuscito")
+        _log("unsloth: password ruotata, ma il cambio a quella scelta non è riuscito")
         return {**_no(*err, campo="errore"), "ok": True, "password": nuova, "scelta": False,
                 "chiave": chiave}
     # ⚠️ IL RESET HA REVOCATO ANCHE LE CHIAVI API: lo dice l'uscita del comando.
@@ -1353,7 +1353,7 @@ def _studio_cambia_password(vecchia, nuova):
 
     Restituisce None se e' andata, altrimenti il motivo (italiano, inglese, valori). ⚠️ Studio ascolta su
     127.0.0.1 salvo che l'utente non l'abbia aperto: si passa sempre da li',
-    anche quando e' aperto in rete, perche' e' l'unico indirizzo che c'e'
+    anche quando e' aperto in rete, perche' e' l'unico indirizzo che c'è
     sempre.
     """
     import json as _json
@@ -1382,7 +1382,7 @@ def _studio_cambia_password(vecchia, nuova):
             tok = r.get("access_token") or ""
             if tok:
                 break
-            ultimo = ("la password appena generata non e' stata accettata",
+            ultimo = ("la password appena generata non è stata accettata",
                       "the password just generated was not accepted")
         except Exception as e:
             ultimo = ("Studio non risponde: %s", "Studio does not answer: %s", str(e))

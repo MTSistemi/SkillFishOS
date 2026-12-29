@@ -45,7 +45,7 @@ With the level *Engine only*, AI mode also stops Unsloth Studio and runs `llama-
 
 - **Model**: any GGUF on the disk.
 - **Context**: from 8k to 128k, or *as much as fits*, which leaves 3 GB free for the system. Coding tools want 32k or more.
-- **Faster with code**: for models that carry an MTP head (Qwen3.8 does). The model guesses the next words and keeps the right ones.
+- **Faster when it edits code**: for models that carry an MTP head (Qwen3.8 does). The model guesses the next words and keeps the right ones. It pays when the answer repeats most of what you gave it; writing something new is slower, code included (166 tok/s instead of 187).
 
 The next word is chosen on the GPU when the engine can do it. Measured on the BC‑250 with Qwen3.8‑2B Q4, tokens per second:
 
@@ -53,7 +53,7 @@ The next word is chosen on the GPU when the engine can do it. Measured on the BC
 |---|---:|---:|
 | Before | 170 | 170 |
 | Sampling on the GPU | **191** | 190 |
-| …and *Faster with code* | 134 | **261** |
+| …and *Faster when it edits code* | 134 | **261** |
 
 The bigger the model, the less the choice of the word weighs: a 4B at Q8 goes from 72 to 74.
 

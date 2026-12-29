@@ -74,10 +74,10 @@ class Pagina(PaginaBase):
         self.r_cpu_c = self.c_cpu.riga(L("Temperatura", "Temperature"))
         self.r_cpu_oc = self._riga_bc250(self.c_cpu, L("Impostata", "Set to"))
 
-        self.c_cu = Scheda(L("Unita' di calcolo", "Compute units"), L("24 unita' attive di serie: le altre 16 le accendiamo noi all'avvio.",
+        self.c_cu = Scheda(L("Unità di calcolo", "Compute units"), L("24 unità attive di serie: le altre 16 le accendiamo noi all'avvio.",
             "24 units on by default: we turn the other 16 on at boot."))
         self.n_cu = Numerone("CU", "/ 40")
-        self.a_cu = self._con_anello(self.c_cu, self.n_cu, stile.VERDE, L("Unita' accese", "Units switched on"))
+        self.a_cu = self._con_anello(self.c_cu, self.n_cu, stile.VERDE, L("Unità accese", "Units switched on"))
         self.r_cu_boot = self.c_cu.riga(L("All'avvio", "At boot"))
         self.r_cu_righe = self.c_cu.riga(L("Maschere", "Masks"))
 
@@ -103,7 +103,7 @@ class Pagina(PaginaBase):
         self.r_scx = self.c_sys.riga(L("Schedulatore", "Scheduler"))
         self.r_cc = self.c_sys.riga("Control Center")
 
-        self.c_boot = Scheda(L("Ultimo avvio", "Last boot"), L("Se manca il segno dello spegnimento in ordine, l'ultima volta e' andato giu' da solo: con l'overclock e' il sintomo che conta.",
+        self.c_boot = Scheda(L("Ultimo avvio", "Last boot"), L("Se manca il segno dello spegnimento in ordine, l'ultima volta è andato giù da solo: con l'overclock è il sintomo che conta.",
             "If the orderly-shutdown mark is missing, the last time it went down on its own: with an overclock that is the symptom that counts."))
         self.e_boot = QLabel("")
         self.e_boot.setWordWrap(True)
@@ -160,7 +160,7 @@ class Pagina(PaginaBase):
 
     def _statico(self):
         osr = os_release()
-        self.r_versione.setText(("%s %s" % (osr.get("VERSION", ""), osr.get("VERSION_CODENAME", ""))).strip() or osr.get("PRETTY_NAME", "?"))
+        self.r_versione.setText(osr.get("VERSION") or osr.get("PRETTY_NAME", "?"))
         k = os.uname().release
         self.r_kernel.setText(k)
         self.r_kernel.setStyleSheet("font-weight:600;color:%s;" % (stile.VERDE if "skillfishos" in k else stile.ARANCIO))
@@ -317,7 +317,7 @@ class Pagina(PaginaBase):
         rc, _out, err = r if isinstance(r, tuple) else (1, "", str(r.get("err", "?")))
         if rc != 0:
             self._segna_tema()
-            self.toast(err or L("Il tema non e' cambiato.", "The theme did not change."), 8)
+            self.toast(err or L("Il tema non è cambiato.", "The theme did not change."), 8)
             return
         try:
             subprocess.Popen([sys.executable, os.path.abspath(sys.argv[0]), "--pagina", "stato"],
@@ -334,7 +334,7 @@ class Pagina(PaginaBase):
         try:
             subprocess.Popen([cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception:
-            self.toast(L("%s non e' installato", "%s is not installed") % cmd)
+            self.toast(L("%s non è installato", "%s is not installed") % cmd)
 
     def _spegni(self, cosa):
         titolo = L("Riavviare?", "Reboot?") if cosa == "riavvia" else L("Spegnere?", "Shut down?")

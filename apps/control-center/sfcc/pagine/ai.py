@@ -289,7 +289,7 @@ def primo_accesso(nuova):
         return None, L("password iniziale non trovata", "initial password not found")
     r = studio("/api/auth/login", {"username": "unsloth", "password": vecchia})
     if not r or not r.get("access_token"):
-        return None, L("la password iniziale non e' piu' valida: entra in Studio", "the initial password is no longer valid: sign in to Studio")
+        return None, L("la password iniziale non è più valida: entra in Studio", "the initial password is no longer valid: sign in to Studio")
     r2 = studio("/api/auth/change-password", {"current_password": vecchia, "new_password": nuova}, key=r["access_token"])
     if not r2 or r2.get("_errore"):
         return None, perche(r2, L("cambio password rifiutato", "password change refused"))
@@ -369,7 +369,7 @@ class Pagina(PaginaBase):
 
         # -- engine
         self.c_motore = Scheda(L("Motore", "Engine"), L(
-            "Acceso tiene la memoria della GPU: spegnilo prima di giocare. L'aggiornamento e' l'installatore ufficiale, rilanciato.",
+            "Acceso tiene la memoria della GPU: spegnilo prima di giocare. L'aggiornamento è l'installatore ufficiale, rilanciato.",
             "On, it holds GPU memory: turn it off before gaming. Update reruns the official installer."))
         self.b_stato = Stato("", "quieto")
         self.c_motore.testa.insertWidget(self.c_motore.testa.count() - 1, self.b_stato)
@@ -449,14 +449,14 @@ class Pagina(PaginaBase):
 
         # -- memory
         self.c_mem = Scheda(L("Memoria", "Memory"), L(
-            "Sul BC-250 VRAM e RAM sono lo stesso chip: il GTT e' la quota di RAM che il modello puo' usare oltre alla VRAM. Parametro del kernel: serve un riavvio.",
+            "Sul BC-250 VRAM e RAM sono lo stesso chip: il GTT è la quota di RAM che il modello può usare oltre alla VRAM. Parametro del kernel: serve un riavvio.",
             "On the BC-250 VRAM and RAM are the same chip: the GTT is the share of RAM the model may use on top of VRAM. Kernel parameter: a reboot is needed."))
         self.r_vram = self.c_mem.riga("VRAM")
         # ⚠️ Con la modalita' accesa questa finestra non c'e' piu': il desktop
         # si spegne. Per tornare indietro c'e' il Remote Manager da un altro
         # computer, oppure ssh. Il testo lo dice prima di farlo.
         self.r_ai_mode = self.c_mem.riga(
-            L("Modalita' AI", "AI mode"), L("desktop acceso", "desktop running"))
+            L("Modalità AI", "AI mode"), L("desktop acceso", "desktop running"))
         # --- il livello: quanto si spegne quando si spegne ----------------
         # ⚠️ Misurato sulla .32 il 13/09/2026: con Studio acceso il sistema
         # tiene 567 MB, senza ne tiene 115. La differenza e' tutta Unsloth
@@ -502,10 +502,10 @@ class Pagina(PaginaBase):
         rl.addWidget(self.contesto, 1)
         self.w_contesto = w
         self.c_mem.aggiungi(w)
-        self.per_codice = QCheckBox(L("Più veloce con il codice", "Faster with code"))
+        self.per_codice = QCheckBox(L("Più veloce quando modifica codice", "Faster when it edits code"))
         self.per_codice.setToolTip(L(
-            "Indovina le parole che seguono e tiene quelle giuste: più veloce quando scrive codice, più lento su un racconto. Solo per i modelli che hanno questa funzione.",
-            "It guesses the next words and keeps the right ones: faster when it writes code, slower on a story. Only for models that carry this function."))
+            "Indovina le parole che seguono e tiene quelle giuste. Molto più veloce quando modifica codice che gli hai dato, più lento con tutto ciò che è nuovo. Solo per i modelli che hanno questa funzione.",
+            "It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function."))
         self.per_codice.setVisible(False)
         self.per_codice.toggled.connect(self._livello_scelto)
         self.c_mem.aggiungi(self.per_codice)
@@ -600,7 +600,7 @@ class Pagina(PaginaBase):
 
         # -- chat
         self.c_chat = Scheda("Chat", L(
-            "Una prova rapida sull'API: la risposta arriva con i token al secondo misurati. La chat completa, con file e ricerca, e' dentro Studio.",
+            "Una prova rapida sull'API: la risposta arriva con i token al secondo misurati. La chat completa, con file e ricerca, è dentro Studio.",
             "A quick run over the API: the reply comes with the measured tokens per second. The full chat, with files and search, is inside Studio."))
         r = QHBoxLayout()
         self.modello = QComboBox()
@@ -625,7 +625,7 @@ class Pagina(PaginaBase):
         self.b_invia.clicked.connect(self._invia)
         r.addWidget(self.b_invia)
         self.c_chat.aggiungi(r)
-        self.r_velocita = self.c_chat.riga(L("Velocita'", "Speed"), "—")
+        self.r_velocita = self.c_chat.riga(L("Velocità", "Speed"), "—")
 
         # -- network
         self.c_rete = Scheda(L("Rete", "Network"), L(
@@ -652,8 +652,8 @@ class Pagina(PaginaBase):
         # dice, perche' e' la prima cosa che uno deve sapere prima di
         # accenderlo.
         self.c_cluster = Scheda(L("Cluster", "Cluster"), L(
-            "Piu' schede BC-250 che si dividono un modello troppo grande per una "
-            "sola. NON va piu' veloce: la rete costa. Serve per i modelli che "
+            "Più schede BC-250 che si dividono un modello troppo grande per una "
+            "sola. NON va più veloce: la rete costa. Serve per i modelli che "
             "su una scheda non entrano.",
             "Several BC-250 boards sharing a model too large for one. It is NOT "
             "faster: the network costs. It is for models that do not fit on a "
@@ -725,7 +725,7 @@ class Pagina(PaginaBase):
         self.r_vram.setText("%s %s / %s" % (gb((vt or 0) - (vu or 0)), L("libera", "free"), gb(vt)) if vt else L("n/d", "n/a"))
         self.r_gtt.setText("%s %s / %s" % (gb(gu), L("usato", "used"), gb(gt)) if gt else L("n/d", "n/a"))
         self.r_ram.setText("%s %s / %s" % (gb(m.get("MemAvailable")), L("libera", "free"), gb(m.get("MemTotal"))))
-        self.r_swap.setText("%s / %s" % (gb(m.get("SwapFree")), gb(m.get("SwapTotal"))) if m.get("SwapTotal") else L("nessuno", "none"))
+        self.r_swap.setText(L("%s libera / %s", "%s free / %s") % (gb(m.get("SwapFree")), gb(m.get("SwapTotal"))) if m.get("SwapTotal") else L("nessuno", "none"))
         self.r_budget.setText(gb((vt or 0) + (gt or 0)) if (vt and gt) else "—")
         if not getattr(self, "_gtt_pronto", False):
             cur, leva = gtt_richiesto()
@@ -801,7 +801,7 @@ class Pagina(PaginaBase):
         elif on and primo:
             self.r_chiave.setText(L("dopo il primo accesso", "after the first sign-in"))
         elif getattr(self, "_chiave_morta", False):
-            self.r_chiave.setText(L("non vale piu'", "no longer valid"))
+            self.r_chiave.setText(L("non vale più", "no longer valid"))
         else:
             self.r_chiave.setText(L("manca", "missing"))
         if st:
@@ -888,7 +888,7 @@ class Pagina(PaginaBase):
         if not righe:
             self.tab.setRowCount(1)
             if getattr(self, "_chiave_morta", False):
-                vuoto = L("la chiave API non vale piu': rientra con la password",
+                vuoto = L("la chiave API non vale più: rientra con la password",
                           "the API key is no longer valid: sign in again")
             elif not self.chiave:
                 vuoto = L("serve la chiave API: entra qui sopra",
@@ -1072,7 +1072,7 @@ class Pagina(PaginaBase):
         onesta da fare.
         """
         if QMessageBox.question(
-                self, L("Modalita' AI", "AI mode"),
+                self, L("Modalità AI", "AI mode"),
                 L("Spengo il desktop?\n\n"
                   "Si chiude tutto quello che hai aperto, senza salvare, e "
                   "liberi circa mezzo giga per il modello. Lo schermo diventa "
@@ -1093,16 +1093,16 @@ class Pagina(PaginaBase):
         # mano a chi usa la macchina.
         r = self.demone.cmd(cmd="ai-mode", azione="on", insisti=True)
         if not r.get("ok"):
-            QMessageBox.warning(self, L("Modalita' AI", "AI mode"),
+            QMessageBox.warning(self, L("Modalità AI", "AI mode"),
                                 r.get("errore") or r.get("err") or L(
                                     "non ci sono riuscito", "could not do it"))
             return
         # Se il desktop e' ancora in piedi dopo la risposta, qualcosa non ha
         # funzionato: meglio dirlo che lasciare un pulsante che sembra inerte.
         if not r.get("attiva"):
-            QMessageBox.warning(self, L("Modalita' AI", "AI mode"), L(
-                "La modalita' AI non si e' accesa. Da ssh: "
-                "`skillfish-ai-mode on` dice perche'.",
+            QMessageBox.warning(self, L("Modalità AI", "AI mode"), L(
+                "La modalità AI non si è accesa. Da ssh: "
+                "`skillfish-ai-mode on` dice perché.",
                 "AI mode did not come on. Over ssh, `skillfish-ai-mode on` "
                 "says why."))
 
@@ -1150,7 +1150,7 @@ class Pagina(PaginaBase):
             righe.append(in_words(r.get("errore") or "") or r.get("err") or L("non riuscito", "failed"))
         elif not r.get("ha_nodo"):
             righe.append(L(
-                "La scheda e' nell'elenco, ma il nodo RPC non c'e' ancora: va "
+                "La scheda è nell'elenco, ma il nodo RPC non c'è ancora: va "
                 "installato su quella macchina in /opt/skillfish-rpc.",
                 "The board is in the list, but the RPC node is not there yet: "
                 "it has to be installed on that machine in /opt/skillfish-rpc."))
@@ -1253,14 +1253,14 @@ class Pagina(PaginaBase):
             # La casuale e' valida, la scelta no: si dice come stanno le cose
             # invece di far credere che sia andata.
             QMessageBox.warning(self, "AI", L(
-                "La password e' stata cambiata, ma NON in quella che hai "
+                "La password è stata cambiata, ma NON in quella che hai "
                 "scelto:\n\n%s\n\nUsa quella qui sotto.",
                 "The password was changed, but NOT to the one you chose:"
                 "\n\n%s\n\nUse the one below.") % r["errore"])
         if nuova:
             m = QMessageBox(self)
             m.setWindowTitle(L("Password di Studio", "Studio password"))
-            m.setText(L("La password nuova e':\n\n%s\n\nUtente: unsloth",
+            m.setText(L("La password nuova è:\n\n%s\n\nUtente: unsloth",
                         "The new password is:\n\n%s\n\nUser: unsloth") % nuova)
             m.setInformativeText(L("Non la salviamo da nessuna parte.",
                                    "We do not store it anywhere."))
@@ -1354,7 +1354,7 @@ class Pagina(PaginaBase):
             return
         for v in vs:
             self.variante.addItem("%s  ·  %s%s" % (v.get("quant") or v.get("filename"), dim(v.get("size_bytes")),
-                                                   ("  ·  " + L("gia' scaricato", "already downloaded")) if v.get("downloaded") else ""))
+                                                   ("  ·  " + L("già scaricato", "already downloaded")) if v.get("downloaded") else ""))
         # the first Unsloth Dynamic 4-bit, or the first one that fits, is a sensible default
         for i, v in enumerate(vs):
             if (v.get("quant") or "").upper().startswith(("UD-Q4", "Q4_K_M")):
@@ -1412,7 +1412,7 @@ class Pagina(PaginaBase):
             self.b_scarica.setEnabled(True)
             self.timer.setInterval(self.intervallo_ms)
             self.toast(L("Download finito.", "Download finished.") if pct is not None and pct >= 99 else
-                       L("Studio non sta piu' scaricando: guarda nell'elenco se il modello c'e'.",
+                       L("Studio non sta più scaricando: guarda nell'elenco se il modello c'è.",
                          "Studio is no longer downloading: check the list to see if the model is there."), 6)
             self._giro = 0
             self._modelli(True)
@@ -1494,4 +1494,4 @@ class Pagina(PaginaBase):
             self._rete_leggi()
             return
         self._rete_leggi()
-        self.toast(L("Applicato; il motore e' stato riavviato se era acceso.", "Applied; the engine was restarted if it was on."))
+        self.toast(L("Applicato; il motore è stato riavviato se era acceso.", "Applied; the engine was restarted if it was on."))

@@ -46,11 +46,11 @@ def nome_preset(k):
 
 def aiuto_preset(k):
     return {
-        "silenzioso": L("La ventola resta bassa finche' si puo': al minimo sotto i 45 gradi, sale sul serio solo oltre i 70. Sotto carico pesante la scheda arriva piu' in alto: e' il prezzo del silenzio.",
+        "silenzioso": L("La ventola resta bassa finché si può: al minimo sotto i 45 gradi, sale sul serio solo oltre i 70. Sotto carico pesante la scheda arriva più in alto: è il prezzo del silenzio.",
                         "The fan stays low as long as it can: minimum below 45 C, climbs in earnest only past 70. Under heavy load the board runs hotter: that is what quiet costs."),
         "equilibrato": L("Il compromesso che consigliamo: sale dai 40 gradi in su, al massimo a 85. Nei giochi si sente appena.",
                          "The compromise we suggest: climbs from 40 C, full at 85. In games you barely hear it."),
-        "prestazioni": L("Priorita' al fresco: parte gia' al 40%, al massimo a 70 gradi. Per l'overclock e le sessioni lunghe. Si sente.",
+        "prestazioni": L("Priorità al fresco: parte già al 40%, al massimo a 70 gradi. Per l'overclock e le sessioni lunghe. Si sente.",
                          "Cool first: starts at 40% straight away, full at 70 C. For overclocking and long sessions. You will hear it."),
         "massimo": L("Sempre al 100%. Per una prova o per cercare un problema termico. Rumorosa.",
                      "Always 100%. For a test, or while chasing a thermal problem. Loud."),
@@ -190,7 +190,7 @@ class Pagina(PaginaBase):
         self.interruttore = QCheckBox(L("Controllo", "Control"))
         self.interruttore.setChecked(bool(self.conf.get("attivo")))
         ri.addWidget(self.interruttore)
-        ri.addWidget(Aiuto(L("Acceso: la curva comanda la ventola. Spento: torna al firmware, e non c'e' nemmeno l'emergenza.",
+        ri.addWidget(Aiuto(L("Acceso: la curva comanda la ventola. Spento: torna al firmware, e non c'è nemmeno l'emergenza.",
             "On: the curve drives the fan. Off: back to the firmware, with no emergency either."), L("Controllo", "Control")))
         ri.addStretch(1)
         fine.addLayout(ri)
@@ -262,7 +262,7 @@ class Pagina(PaginaBase):
 
     def _sez_sorgente(self):
         g, v = self._box(L("Sorgente", "Source"), L(
-            "La curva si legge su UNA temperatura; se ne scegli piu' d'una comanda la piu' alta. "
+            "La curva si legge su UNA temperatura; se ne scegli più d'una comanda la più alta. "
             "Compaiono solo i sensori che la macchina legge davvero: quelli che il chip dichiara "
             "ma non aggiorna sono nascosti apposta.",
             "The curve is read against ONE temperature; pick more than one and the hottest wins. "
@@ -276,9 +276,9 @@ class Pagina(PaginaBase):
     def _sez_anticipo(self):
         g, v = self._box(L("Anticipo", "Lead"), L(
             "La ventola impiega un paio di secondi a prendere giri e l'APU si scalda in pochi: qui si "
-            "guarda quanto sta salendo e si legge la curva un po' piu' avanti. GUADAGNO: gradi di "
+            "guarda quanto sta salendo e si legge la curva un po' più avanti. GUADAGNO: gradi di "
             "anticipo per ogni grado al secondo di salita. FINESTRA: su quanti secondi si misura. Sulla "
-            "BC-250 si leggono anche i watt, che salgono PRIMA della temperatura. L'anticipo puo' solo "
+            "BC-250 si leggono anche i watt, che salgono PRIMA della temperatura. L'anticipo può solo "
             "alzare la ventola, mai abbassarla.",
             "A fan takes a couple of seconds to spin up and the APU heats in a few: this watches how "
             "fast it is rising and reads the curve a little further along. GAIN: degrees of lead per "
@@ -327,7 +327,7 @@ class Pagina(PaginaBase):
         g, v = self._box(L("Sicurezza", "Safety"), L(
             "MINIMO: la ventola non scende mai sotto. ISTERESI: di quanto deve scendere la temperatura "
             "prima che la ventola cali, o mezzo grado di tremolio la farebbe ballare. EMERGENZA: sopra "
-            "questa temperatura si va al 100% senza passare dalla curva, e non si puo' spegnere. Se un "
+            "questa temperatura si va al 100% senza passare dalla curva, e non si può spegnere. Se un "
             "sensore sparisce, la ventola va al massimo.",
             "MINIMUM: the fan never goes below. HYSTERESIS: how far the temperature must fall before "
             "the fan eases off, or half a degree of jitter would have it hunting. EMERGENCY: above this "
@@ -387,7 +387,7 @@ class Pagina(PaginaBase):
         ventole = [x for x in sensori if x.get("type") == "fan" and x.get("value")]
         pwm = self.conf.get("pwm") or self._scegli_pwm()
         if not ventole or not pwm:
-            QMessageBox.information(self, L("Non si puo' provare", "Cannot test"), L(
+            QMessageBox.information(self, L("Non si può provare", "Cannot test"), L(
                 "Serve un'uscita PWM e una ventola che dia i giri.", "This needs a PWM output and a fan that reports its speed."))
             return
         self.bottone_prova.setEnabled(False)
@@ -459,7 +459,7 @@ class Pagina(PaginaBase):
         s = self.stato
         self.b_servizio.setVisible(not s)
         if not s:
-            self.et_motivo.setText(L("Il servizio della ventola e' spento: senza, i sensori non si leggono.",
+            self.et_motivo.setText(L("Il servizio della ventola è spento: senza, i sensori non si leggono.",
                                      "The fan service is off: without it there are no sensors to read."))
             return
         t = s.get("temperatura")
@@ -473,7 +473,7 @@ class Pagina(PaginaBase):
         elif motivo.startswith("pre-cooling"):
             testo = L("pre-raffredda per %s", "pre-cooling for %s") % (s.get("gioco") or "")
         if not s.get("in_controllo"):
-            testo = L("la ventola e' del firmware: la curva non comanda", "the fan is the firmware's: the curve is not in charge")
+            testo = L("la ventola è del firmware: la curva non comanda", "the fan is the firmware's: the curve is not in charge")
         self.et_motivo.setText(testo)
         sensori = s.get("sensori") or []
         self._riempi_sorgente(sensori)

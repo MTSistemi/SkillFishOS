@@ -500,3 +500,17 @@ def test_changing_the_theme_opens_the_window_again(window, monkeypatch):
     spin(lambda: started)
     assert ran[-1].endswith("skillfish-theme abyss") and started[0][-2:] == ["--pagina", "stato"]
     assert not w.isVisible() and "theme" not in " ".join(w.demone.names())
+
+
+def test_the_legend_of_a_chart_always_fits_and_keeps_its_numbers():
+    from sfcc.grafico_unita import GraficoUnita
+    from PyQt6.QtGui import QFontMetrics
+    names = ["Processor average", "Processor lowest", "Processor highest", "Graphics card", "Memory"]
+    g = GraficoUnita("Clocks", "MHz", [("k%d" % i, n, "#ffffff") for i, n in enumerate(names)])
+    g.campiona(1.0, {"k%d" % i: 3000 + i for i in range(5)})
+    metrics = QFontMetrics(g.font())
+    for room in (900, 400, 300):
+        entries = g._voci(metrics, room, 0)
+        assert len(entries) == 5
+        assert [e[3].split()[-1] for e in entries] == [str(3000 + i) for i in range(5)]
+        assert sum(metrics.horizontalAdvance(e[3]) + 22 for e in entries) - 6 <= room

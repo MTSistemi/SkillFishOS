@@ -177,10 +177,10 @@ def d3d12_dubbia(n):
 
     vkd3d-proton f7f9beb7 (11/11/2026) can miss the barrier after a buffer
     ClearUAV. On the BC-250 it shows as blue static in Direct3D 12 (Time Spy).
-    It is in GE-Proton11-13 to 11-19; 11-12 is the last one before it. The next
+    It is in GE-Proton11-13 to 11-20; 11-12 is the last one before it. The next
     releases are not listed until their vkd3d-proton has been looked at.
     """
-    return bool(re.fullmatch(r"GE-Proton11-1[3-9](-x86_64)?", n))
+    return bool(re.fullmatch(r"GE-Proton11-(1[3-9]|20)(-x86_64)?", n))
 
 
 def proton_installati():
@@ -344,7 +344,7 @@ class Pagina(PaginaBase):
             "way to the screen.")))
 
         # --- Mesa
-        self.c_mesa = Scheda(L("Driver grafico", "Graphics driver"), L("La nostra Mesa apre le code compute: +4% in Cyberpunk, +12% con FSR 4. Su una BC-250 col nostro kernel e' il driver di tutta la macchina, desktop compreso.",
+        self.c_mesa = Scheda(L("Driver grafico", "Graphics driver"), L("La nostra Mesa apre le code compute: +4% in Cyberpunk, +12% con FSR 4. Su una BC-250 col nostro kernel è il driver di tutta la macchina, desktop compreso.",
             "Our Mesa opens the compute queues: +4% in Cyberpunk, +12% with FSR 4. On a BC-250 running our kernel it is the driver of the whole machine, desktop included."))
         self.b_mesa = Stato("", "quieto")
         self.c_mesa.testa.insertWidget(self.c_mesa.testa.count() - 1, self.b_mesa)
@@ -365,7 +365,7 @@ class Pagina(PaginaBase):
         self.c_mesa.aggiungi(self.e_mesa)
 
         # --- scheduler
-        self.c_scx = Scheda(L("Schedulatore", "Scheduler"), L("scx_bpfland solo mentre gira un gioco (lo alza GameMode): +1,5-2% in Cyberpunk. Espulso due volte dal kernel, si ferma finche' non azzeri.",
+        self.c_scx = Scheda(L("Schedulatore", "Scheduler"), L("scx_bpfland solo mentre gira un gioco (lo alza GameMode): +1,5-2% in Cyberpunk. Espulso due volte dal kernel, si ferma finché non azzeri.",
             "scx_bpfland only while a game runs (GameMode raises it): +1.5-2% in Cyberpunk. Ejected twice by the kernel, it stops until you reset."))
         self.b_scx = Stato("", "quieto")
         self.c_scx.testa.insertWidget(self.c_scx.testa.count() - 1, self.b_scx)
@@ -386,7 +386,7 @@ class Pagina(PaginaBase):
         self.c_fsr.aggiungi(self.f_steam)
         self.c_fsr.aggiungi(self.f_heroic)
         nota = QLabel(L(
-            "XeSS, dove un gioco ce l'ha di suo (Cyberpunk si'), qui costa quanto FSR 3: 97,7 "
+            "XeSS, dove un gioco ce l'ha di suo (Cyberpunk sì), qui costa quanto FSR 3: 97,7 "
             "contro 97,8 fps a 1080p Bilanciato. La community lo vede avanti solo col ray tracing.",
             "XeSS, where a game has it built in (Cyberpunk does), costs the same as FSR 3 here: "
             "97.7 against 97.8 fps at 1080p Balanced. The community sees it ahead only with ray tracing."))
@@ -430,9 +430,9 @@ class Pagina(PaginaBase):
         # --- frame generation (FreeFG)
         self.c_ffg = Scheda(L("Frame generation", "Frame generation"), L(
             "FreeFG (daniel-h-0, licenza MIT) aggiunge al gioco la frame generation XeSS di Intel, con shader "
-            "piu' veloci scritti per la BC-250, e FSR 4. In Cyberpunk a 1080p: circa 130 fps mostrati contro 90. "
+            "più veloci scritti per la BC-250, e FSR 4. In Cyberpunk a 1080p: circa 130 fps mostrati contro 90. "
             "Sono fotogrammi generati: il gioco resta sui suoi ~65 fps reali e la latenza sale un po'. Si installa "
-            "gioco per gioco, con il lanciatore chiuso; in quel gioco l'FSR 4 di GE-Proton si spegne, perche' "
+            "gioco per gioco, con il lanciatore chiuso; in quel gioco l'FSR 4 di GE-Proton si spegne, perché "
             "FreeFG porta il suo. Nel gioco si sceglie DLSS, FSR o XeSS e si lascia spenta la sua frame generation.",
             "FreeFG (daniel-h-0, MIT licence) adds Intel's XeSS frame generation to a game, with faster shaders "
             "written for the BC-250, and FSR 4. In Cyberpunk at 1080p: about 130 fps shown against 90. They are "
@@ -545,7 +545,7 @@ class Pagina(PaginaBase):
         if not g:
             return
         if g.get("dentro"):
-            self.toast(L("FreeFG e' gia' in questo gioco.", "FreeFG is already in this game."))
+            self.toast(L("FreeFG è già in questo gioco.", "FreeFG is already in this game."))
             return
         if g.get("blocca"):
             QMessageBox.information(self, "FreeFG", g.get("verdetto") or "")
@@ -566,7 +566,7 @@ class Pagina(PaginaBase):
         if not g:
             return
         if not g.get("dentro"):
-            self.toast(L("FreeFG non e' in questo gioco.", "FreeFG is not in this game."))
+            self.toast(L("FreeFG non è in questo gioco.", "FreeFG is not in this game."))
             return
         self._ffg_lavora(L("Tolgo FreeFG da %s…", "Removing FreeFG from %s…") % g.get("nome"),
                          lambda: freefg("togli", g["exe"]), self._ffg_fatto)
@@ -604,7 +604,7 @@ class Pagina(PaginaBase):
             for cb in (self.m_steam, self.m_heroic):
                 cb.setEnabled(not sistema_on)
             if sistema_on and not self._mesa_in_corso:
-                self.e_mesa.setText(L("Con il driver di sistema acceso, i lanciatori lo prendono da li'.",
+                self.e_mesa.setText(L("Con il driver di sistema acceso, i lanciatori lo prendono da lì.",
                                       "With the system driver on, the launchers take it from there."))
             self.r_mesa_ver.setText(st.get("versione") or "?")
             self.r_mesa_kernel.setText(os.uname().release)
@@ -883,7 +883,7 @@ class Pagina(PaginaBase):
                 (HEROIC_TOOLS, "Heroic", cartella_di(n, inst["heroic"]))]
         dove = [x for x in dove if x[2]]
         if not dove:
-            self.toast(L("Non e' installata.", "It is not installed."))
+            self.toast(L("Non è installata.", "It is not installed."))
             return
         if QMessageBox.question(self, L("Rimuovere?", "Remove?"), L("Tolgo %s da %s?", "Remove %s from %s?") % (n, ", ".join(d for _, d, _ in dove))) != QMessageBox.StandardButton.Yes:
             return
@@ -908,7 +908,7 @@ class Pagina(PaginaBase):
                 d.setdefault("defaultSettings", {})["wineVersion"] = {
                     "bin": os.path.join(HEROIC_TOOLS, n, "proton"), "name": n, "type": "proton"}
                 scrivi_intero(HEROIC_CONFIG, json.dumps(d, indent=2, ensure_ascii=False))
-                self.e_proton.setText(L("%s e' la predefinita di Heroic.", "%s is Heroic's default.") % n)
+                self.e_proton.setText(L("%s è la predefinita di Heroic.", "%s is Heroic's default.") % n)
             except Exception as e:
                 self.toast(str(e))
         else:
@@ -918,7 +918,7 @@ class Pagina(PaginaBase):
             if not self._steam_default(nome_interno(STEAM_TOOLS, n)):
                 self.toast(L("Non sono riuscito a scrivere config.vdf.", "Could not write config.vdf."))
             else:
-                self.e_proton.setText(L("%s e' la predefinita di Steam.", "%s is Steam's default.") % n)
+                self.e_proton.setText(L("%s è la predefinita di Steam.", "%s is Steam's default.") % n)
         self._proton_elenca()
 
     def _steam_default(self, n):

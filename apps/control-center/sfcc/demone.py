@@ -91,7 +91,7 @@ class Demone:
         in_finestra = threading.current_thread() is threading.main_thread()
         if not self.lock.acquire(timeout=self.attesa_finestra if in_finestra else -1):
             return {"ok": False, "occupato": True,
-                    "err": L("un'altra operazione e' ancora in corso: riprova fra poco",
+                    "err": L("un'altra operazione è ancora in corso: riprova fra poco",
                              "another operation is still running: try again in a moment")}
         try:
             if insisti:

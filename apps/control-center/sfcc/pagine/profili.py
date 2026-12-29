@@ -95,7 +95,7 @@ class Pagina(PaginaBase):
         self.v = self.corpo_scorrevole()
         self.v.addWidget(intestazione(L("Profili", "Profiles"), L(
             "Un clic per tetto GPU, CPU, ventola e schedulatore insieme. La curva non si tocca: "
-            "il profilo sposta il tetto dentro alla curva che c'e' gia'.",
+            "il profilo sposta il tetto dentro alla curva che c'è già.",
             "One click for GPU ceiling, CPU, fan and scheduler together. The curve is not "
             "touched: a profile moves the ceiling within the curve that is already there.")))
         self.griglia = QWidget()
@@ -206,7 +206,7 @@ class Pagina(PaginaBase):
             else:
                 errori.append(L("ventola: configurala prima una volta dalla sua pagina", "fan: set it up once from its page first"))
         elif p.get("ventola") == "personalizzata":
-            errori.append(L("ventola: il profilo e' stato salvato senza la sua curva, salvalo di nuovo",
+            errori.append(L("ventola: il profilo è stato salvato senza la sua curva, salvalo di nuovo",
                             "fan: the profile was saved without its curve, save it again"))
         if "scx" in p:
             r = self._manda(cmd="scx-set", on=bool(p["scx"]))

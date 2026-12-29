@@ -1462,7 +1462,8 @@
  "wired": "кабель",
  "As much as fits": "Скільки поміститься",
  "Context": "Контекст",
- "Faster with code": "Швидше з кодом",
  "How much text the model can keep in mind. Coding tools want 32k or more; a longer context takes memory.": "Скільки тексту модель тримає в пам'яті. Інструментам для програмування потрібно від 32k; довший контекст займає пам'ять.",
- "It guesses the next words and keeps the right ones: faster when it writes code, slower on a story. Only for models that carry this function.": "Вгадує наступні слова й залишає правильні: швидше під час написання коду, повільніше на оповіданні. Лише для моделей із цією функцією."
+ "%s free / %s": "%s вільно / %s",
+ "Faster when it edits code": "Швидше під час зміни коду",
+ "It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function.": "Вгадує наступні слова й залишає правильні. Набагато швидше, коли змінює наданий йому код, повільніше з усім новим. Лише для моделей із цією функцією."
 }

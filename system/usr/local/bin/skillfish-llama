@@ -61,7 +61,7 @@ PREDEFINITI = {
 
 
 def utente():
-    """Chi ha Unsloth in casa: e' li' che stanno llama-server e i modelli."""
+    """Chi ha Unsloth in casa: è lì che stanno llama-server e i modelli."""
     for u in pwd.getpwall():
         if 1000 <= u.pw_uid < 65534 and os.path.isdir(os.path.join(u.pw_dir, ".unsloth")):
             return u.pw_name

@@ -149,6 +149,27 @@ class GraficoUnita(QWidget):
         alto = (math.floor(alto / passo) + 1) * passo
         return basso, alto
 
+    def _voci(self, metrica, spazio, dec):
+        """The entries of the legend, shortened until they all fit in one row.
+
+        The longest name gives way first. The numbers are never cut: a number
+        cut in half is another number.
+        """
+        voci = []
+        for k, e, c in self.serie:
+            v = self.valore_a(k, self.cursore_t) if self.cursore_t is not None else self.ultimo(k)
+            voci.append([k, c, v, e, "—" if v is None else ("%." + str(dec) + "f") % v])
+
+        def larghezza():
+            return sum(metrica.horizontalAdvance(("%s %s" % (n, s)).strip()) + 22 for _k, _c, _v, n, s in voci) - 6
+        while larghezza() > spazio:
+            lunga = max(voci, key=lambda x: metrica.horizontalAdvance(x[3])) if voci else None
+            if not lunga or not lunga[3]:
+                break
+            nome = lunga[3].rstrip("….")
+            lunga[3] = nome[:-1].rstrip() + "…" if len(nome) > 3 else ""
+        return [(k, c, v, ("%s %s" % (n, s)).strip()) for k, c, v, n, s in voci]
+
     # ---- painting --------------------------------------------------------------
     def paintEvent(self, ev):
         p = QPainter(self)
@@ -182,9 +203,8 @@ class GraficoUnita(QWidget):
         x = 10 + p.fontMetrics().horizontalAdvance(capo) + 18
         p.setFont(QFont(self.font().family(), 8))
         self._legenda = {}
-        for k, e, c in self.serie:
-            v = self.valore_a(k, self.cursore_t) if self.cursore_t is not None else self.ultimo(k)
-            testo = "%s %s" % (e, "—" if v is None else ("%." + str(dec) + "f") % v)
+        voci = self._voci(p.fontMetrics(), self.width() - x - 8, dec)
+        for k, c, v, testo in voci:
             larg = p.fontMetrics().horizontalAdvance(testo) + 16
             self._legenda[k] = QRect(x, 4, larg, 18)
             col = c if self.visibile[k] else QColor(stile.TESTO_3)
