@@ -25,7 +25,13 @@
 # designed for SteamOS: the integration with Steam gaming mode and the Steam Rom
 # Manager themes may behave differently. The emulators and folders, which are
 # the bulk of it, work.
+#
+# --yes  asks nothing: for the Control Center, which has no terminal to answer in
+#        and has already asked. EmuDeck then starts on its own, and stays open when
+#        the window that called us is closed.
 set -uo pipefail
+YES=0
+[ "${1:-}" = --yes ] && YES=1
 
 APPDIR="$HOME/Applications"
 APPIMG="$APPDIR/EmuDeck.AppImage"
@@ -47,8 +53,9 @@ L() { printf '%s' "$2"; }
 Lf() { shift; _f="$1"; shift; printf "$_f" "$@"; }
 [ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
 
-ok()   { printf '  \033[32mOK\033[0m %s\n' "$1"; }
-ko()   { printf '  \033[31m!!\033[0m %s\n' "$1"; }
+if [ -t 1 ]; then GREEN='\033[32m'; RED='\033[31m'; PLAIN='\033[0m'; else GREEN=''; RED=''; PLAIN=''; fi
+ok()   { printf "  ${GREEN}OK${PLAIN} %s\n" "$1"; }
+ko()   { printf "  ${RED}!!${PLAIN} %s\n" "$1"; }
 info() { printf '%s\n' "$1"; }
 
 # --- requirements ----------------------------------------------------------
@@ -72,7 +79,7 @@ if [ "${LIBERI:-0}" -lt 15 ]; then
     ko "$(Lf 'solo %s GB liberi in %s.' 'only %s GB free in %s.' "$LIBERI" "$HOME")"
     info "  $(L "Un set completo di emulatori ne vuole almeno 15. Libera spazio o scegli meno emulatori dentro EmuDeck." \
                 "A full set of emulators wants at least 15. Free some space, or pick fewer emulators in EmuDeck.")"
-    read -r -p "  $(L "Continuo lo stesso?" "Go on anyway?") [$(L s y)/N] " r
+    [ "$YES" = 1 ] && r=y || read -r -p "  $(L "Continuo lo stesso?" "Go on anyway?") [$(L s y)/N] " r
     case "$r" in s|S|y|Y) ;; *) exit 1 ;; esac
 fi
 
@@ -111,7 +118,7 @@ info "  $URL"
 # download does not leave a truncated AppImage in place that then will not start
 TMP=$(mktemp "$APPDIR/.emudeck.XXXXXX") || exit 1
 trap 'rm -f "$TMP"' EXIT
-if ! curl -fL --progress-bar -o "$TMP" "$URL"; then
+if ! curl -fL "$([ -t 2 ] && echo --progress-bar || echo -sS)" -o "$TMP" "$URL"; then
     ko "$(L "scaricamento fallito." "download failed.")"; exit 1
 fi
 # a valid AppImage starts with the ELF header: if GitHub answered with an HTML
@@ -172,6 +179,10 @@ if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
     exit 0
 fi
 
+if [ "$YES" = 1 ]; then
+    setsid "$APPIMG" >/dev/null 2>&1 </dev/null &
+    exit 0
+fi
 read -r -p "$(L "Avvio EmuDeck adesso?" "Start EmuDeck now?") [$(L S Y)/n] " r
 case "$r" in
     n|N) info "$(Lf 'Lo trovi nel menu sotto Giochi, o esegui: %s' 'It is in the menu under Games, or run: %s' "$APPIMG")" ;;

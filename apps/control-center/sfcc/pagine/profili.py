@@ -221,6 +221,12 @@ class Pagina(PaginaBase):
         att = self._stato_attuale()
         chiave = "".join(c for c in nome.strip().lower().replace(" ", "-") if c.isalnum() or c == "-") or "profilo"
         d = leggi_json(PROFILI_UTENTE, {}) or {}
+        # "Gioco 1" and "gioco-1" end up with the same key, and so do our own names
+        if chiave in profili_tutti() and QMessageBox.question(
+                self, L("Nuovo profilo", "New profile"),
+                L("C'è già il profilo «%s». Lo sostituisco?", "Profile «%s» is already there. Replace it?")
+                % nome_profilo(chiave, profili_tutti()[chiave])) != QMessageBox.StandardButton.Yes:
+            return
         # No preset name means a curve drawn by hand: the name alone would lose it.
         ventola = att["ventola"] or ("personalizzata" if att["curva"] else "equilibrato")
         d[chiave] = {"nome_it": nome.strip(), "nome_en": nome.strip(), "tetto": att["tetto"], "cpu": att["cpu"],

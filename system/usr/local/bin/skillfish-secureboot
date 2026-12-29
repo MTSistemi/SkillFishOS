@@ -98,7 +98,6 @@ PL = {
     "After that you can turn Secure Boot on in your BIOS/UEFI setup.": "Potem możesz włączyć Secure Boot w ustawieniach BIOS/UEFI.",
     "A request is already queued: restart to complete it.": "Żądanie już czeka w kolejce: uruchom ponownie, aby je dokończyć.",
     "Could not queue the request.": "Nie udało się dodać żądania do kolejki.",
-    "The key was removed. It will stop being trusted after a restart.": "Klucz został usunięty. Przestanie być zaufany po ponownym uruchomieniu.",
     "what this does and how the machine is now": "co to robi i jak wygląda teraz maszyna",
     "enrol the SkillFishOS key": "zarejestruj klucz SkillFishOS",
     "remove the SkillFishOS key": "usuń klucz SkillFishOS",
@@ -125,7 +124,6 @@ UK = {
     "After that you can turn Secure Boot on in your BIOS/UEFI setup.": "Після цього можна ввімкнути Secure Boot у налаштуваннях BIOS/UEFI.",
     "A request is already queued: restart to complete it.": "Запит уже в черзі: перезавантажте, щоб його завершити.",
     "Could not queue the request.": "Не вдалося поставити запит у чергу.",
-    "The key was removed. It will stop being trusted after a restart.": "Ключ вилучено. Він перестане бути довіреним після перезавантаження.",
     "what this does and how the machine is now": "що це робить і як зараз виглядає машина",
     "enrol the SkillFishOS key": "зареєструвати ключ SkillFishOS",
     "remove the SkillFishOS key": "вилучити ключ SkillFishOS",
@@ -191,10 +189,18 @@ def richiesta_in_coda():
     return "SkillFishOS Secure Boot" in out
 
 
-def spiega_riavvio():
+def spiega_riavvio(via=False):
     print()
     print("   " + L("Al prossimo avvio comparirà una schermata blu: Shim UEFI key management.",
                     "At the next start you will see a blue screen: Shim UEFI key management."))
+    if via:
+        print("   " + L("Premi un tasto entro dieci secondi, scegli Delete MOK, poi Continue, poi Yes,",
+                        "Press any key within ten seconds, choose Delete MOK, then Continue, then Yes,"))
+        print("   " + L("e digita la password che hai appena scelto. Poi lascialo riavviare.",
+                        "and type the password you just chose. Then let it restart."))
+        print("   " + L("Se non fai niente la schermata sparisce da sola e la chiave resta.",
+                        "If you do nothing, the screen goes away on its own and the key stays."))
+        return
     print("   " + L("Premi un tasto entro dieci secondi, scegli Enroll MOK, poi Continue, poi Yes,",
                     "Press any key within ten seconds, choose Enroll MOK, then Continue, then Yes,"))
     print("   " + L("e digita la password che hai appena scelto. Poi lascialo riavviare.",
@@ -291,13 +297,33 @@ def togli():
         print("   " + L("Manca il certificato:", "The certificate is missing:")
               + " " + CERT, file=sys.stderr)
         return 1
+    if not chiave_registrata():
+        print("   " + L("La chiave di SkillFishOS non è registrata: non c'è niente da togliere.",
+                        "The SkillFishOS key is not enrolled: there is nothing to remove."))
+        return 0
+    # ⚠️ With Secure Boot on that key is what lets our kernel start: without it the
+    # firmware refuses GRUB and the machine does not start any more.
+    if stato_secureboot() == "on":
+        print("   " + L("Secure Boot è acceso: senza la chiave SkillFishOS non partirebbe più.",
+                        "Secure Boot is on: without the key SkillFishOS would not start any more."),
+              file=sys.stderr)
+        print("   " + L("Spegni prima Secure Boot dal BIOS/UEFI, poi riprova.",
+                        "Turn Secure Boot off in your BIOS/UEFI setup first, then try again."),
+              file=sys.stderr)
+        return 1
+    print("   " + L("Scegli una password. Te la chiederà una volta sola, al prossimo avvio, e mai più.",
+                    "Choose a password. You will be asked for it once, at the next start, and never again."))
+    print()
+    sys.stdout.flush()       # mokutil writes on the terminal by itself: see registra()
     rc = subprocess.call(["mokutil", "--delete", CERT])
     if rc != 0:
+        print("   " + L("Non sono riuscito a mettere in coda la richiesta.",
+                        "Could not queue the request."), file=sys.stderr)
         return 1
     print()
-    print("   " + L("La chiave è stata tolta. Smetterà di essere accettata dopo un riavvio.",
-                    "The key was removed. It will stop being trusted after a restart."))
-    spiega_riavvio()
+    print("   " + L("Richiesta in coda. Adesso riavvia il computer.",
+                    "Request queued. Now restart the computer."))
+    spiega_riavvio(via=True)
     return 0
 
 

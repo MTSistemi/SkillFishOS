@@ -7,10 +7,11 @@ list of single emulators comes from install-emulators.sh, which is the
 authority on what runs well on this GPU.
 """
 import os
+import shutil
 import subprocess
 
 from PyQt6.QtCore import QThread, pyqtSignal
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton
 
 from ..comune import L, leggi_testo, sh
 from ..finestra import PaginaBase
@@ -18,7 +19,7 @@ from ..stile import Scheda, Stato, griglia_schede, intestazione
 
 EMUDECK_SH = "/usr/local/share/skillfish/install-emudeck.sh"
 EMU_SH = "/usr/local/share/skillfish/install-emulators.sh"
-FLATHUB = "https://dl.flathub.org/repo/flathub.flatpakrepo"
+ROOM_WANTED = 15          # GB, for a full set of emulators: as install-emudeck.sh
 EMUDECK_APP = os.path.expanduser("~/Applications/EmuDeck.AppImage")
 
 
@@ -63,7 +64,8 @@ class Lavoro(QThread):
 
     def run(self):
         try:
-            p = subprocess.Popen(self.cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+            # nobody can answer from here: a question must end, not wait for ever
+            p = subprocess.Popen(self.cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
             for ln in iter(p.stdout.readline, ""):
                 if ln:
                     self.riga.emit(ln.rstrip())
@@ -103,7 +105,7 @@ class Pagina(PaginaBase):
             c = QCheckBox("%s" % e["nome"])
             c.setChecked(e["consigliato"] and e["id"] not in inst)
             c.setToolTip(e["desc"])
-            self.caselle[e["id"]] = c
+            self.caselle[e["chiave"]] = c
             r.addWidget(c)
             d = QLabel(e["desc"])
             d.setObjectName("quieto")
@@ -135,24 +137,29 @@ class Pagina(PaginaBase):
         if os.path.exists(EMUDECK_APP):
             subprocess.Popen([EMUDECK_APP], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return
-        self._avvia(["bash", EMUDECK_SH])
+        libero = shutil.disk_usage(os.path.expanduser("~")).free / 1024 ** 3
+        if libero < ROOM_WANTED and QMessageBox.question(self, "EmuDeck", L(
+                "Ci sono solo %d GB liberi, e un set completo di emulatori ne vuole almeno %d. Continuo lo stesso?",
+                "Only %d GB are free, and a full set of emulators wants at least %d. Go on anyway?")
+                % (libero, ROOM_WANTED)) != QMessageBox.StandardButton.Yes:
+            return
+        self._avvia(["bash", EMUDECK_SH, "--yes"])
 
     def _installa(self):
         scelti = [i for i, c in self.caselle.items() if c.isChecked()]
         if not scelti:
             self.toast(L("Niente selezionato.", "Nothing selected."))
             return
-        # on a fresh system Flathub is known to the machine and not to the user, and
-        # an install for the user finds nothing there: it is added first
-        self._avvia(["sh", "-c", 'flatpak remote-add --user --if-not-exists flathub "$0" && exec flatpak install --user -y flathub "$@"',
-                     FLATHUB] + scelti, "flatpak install --user flathub " + " ".join(scelti))
+        # the script installs them one at a time: with one command for all of them,
+        # a single name gone from Flathub stopped every other one too
+        self._avvia(["bash", EMU_SH] + scelti)
 
-    def _avvia(self, cmd, mostra=""):
+    def _avvia(self, cmd):
         if self._lavoro is not None:
             return
         self.log.clear()
         self.log.show()
-        self.log.appendPlainText("$ " + (mostra or " ".join(cmd)))
+        self.log.appendPlainText("$ " + " ".join(cmd))
         self._lavoro = Lavoro(cmd, self)
         self._lavoro.riga.connect(self.log.appendPlainText)
         self._lavoro.fine.connect(self._finito)

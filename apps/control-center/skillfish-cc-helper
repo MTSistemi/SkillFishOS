@@ -1184,9 +1184,10 @@ def cluster(azione, ip="", utente="", password=""):
         cmd += ["togli", ip]
     else:
         return _no("azione sconosciuta", "unknown action", campo="errore")
-    # Building the RPC node on the first board takes minutes, not three.
+    # Building the RPC node takes minutes, not three: the first time, and again
+    # when the nodes are started after an update of llama.cpp.
     r = subprocess.run(cmd, capture_output=True, text=True, input=stdin,
-                       timeout=3900 if stdin else 180)
+                       timeout=3900 if stdin or azione == "avvia" else 180)
     try:
         d = json.loads(r.stdout or "{}")
     except ValueError:
@@ -1245,6 +1246,14 @@ def ai_livello(livello="", modello="", contesto=None, code=None, remember=None):
     return d
 
 
+# What skillfish-llama says when there is nothing to start.
+AI_MODE_REFUSED = (
+    ("Unsloth Studio non è installato", "Unsloth Studio is not installed"),
+    ("non trovo llama-server: aggiorna Unsloth Studio", "llama-server was not found: update Unsloth Studio"),
+    ("sul disco non c'è nessun modello .gguf", "there is no .gguf model on the disk"),
+)
+
+
 def ai_mode(azione):
     """Turns AI mode on or off: the desktop stops, the model stays.
 
@@ -1255,6 +1264,13 @@ def ai_mode(azione):
         return _no("azione sconosciuta", "unknown action", campo="errore")
     r = subprocess.run(["/usr/local/bin/skillfish-ai-mode", azione],
                        capture_output=True, text=True, timeout=120)
+    if r.returncode != 0 and not r.stdout.strip():
+        # it did not even start, and says why
+        why = (r.stderr or "").strip()[-300:]
+        for it, en in AI_MODE_REFUSED:
+            if en == why:
+                return _no(it, en, campo="errore")
+        return {"ok": False, "errore": why}
     try:
         return {"ok": r.returncode == 0, **json.loads(r.stdout or "{}")}
     except ValueError:
@@ -1451,11 +1467,10 @@ def _studio_cambia_password(vecchia, nuova):
 
 
 def _unsloth_utente():
-    """Who has Studio installed in their home. Same criterion as skillfish-unsloth."""
-    for u in pwd.getpwall():
-        if 1000 <= u.pw_uid < 65534 and os.path.isdir(os.path.join(u.pw_dir, ".unsloth")):
-            return u.pw_name
-    return ""
+    """Whose Studio it is: the same answer the service gets."""
+    sys.path.insert(0, "/usr/share/skillfish")
+    import studio_user
+    return studio_user.find()
 
 
 def unsloth_key_set(key):

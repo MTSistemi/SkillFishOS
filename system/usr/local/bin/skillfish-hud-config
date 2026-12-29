@@ -262,8 +262,13 @@ b_uptime(){
   printf '${color2}UP    ${color1}${uptime_short}\n'
 }
 
-# ============================ the writing ===================================
+# ============================ the writing ============================# On a file of its own, that takes the place of the old one only when it is whole:
+# conky reads its configuration again as soon as it changes, and a full disk left
+# half a file, that is no HUD at all.
+OUT=$(readlink -m "$OUT")
 mkdir -p "$(dirname "$OUT")"
+NUOVO=$(mktemp "$OUT.XXXXXX") || exit 1
+trap 'rm -f "$NUOVO"' EXIT
 {
 printf -- '-- skillfish-hud-config v%s
 ' "$VERSIONE"
@@ -335,10 +340,19 @@ done
 [ "$scritto" -gt 0 ] || b_titolo
 
 printf ']];\n'
-} > "$OUT"
+} > "$NUOVO"
 
 # The colours above are the brass ones; another theme of ours has its own.
-command -v skillfish-theme >/dev/null 2>&1 && skillfish-theme --hud "$OUT" >/dev/null 2>&1
+command -v skillfish-theme >/dev/null 2>&1 && skillfish-theme --hud "$NUOVO" >/dev/null 2>&1
+
+# the end of the text may share its line with the last block (Bluetooth)
+case "$(tail -n 1 "$NUOVO")" in
+    *']];') ;;
+    *) echo "the configuration could not be written, the old one stays: $OUT" >&2
+       exit 1 ;;
+esac
+chmod 644 "$NUOVO" && mv -f "$NUOVO" "$OUT" || exit 1
+trap - EXIT
 
 echo "written: $OUT"
 echo "  order: $ORDINE"

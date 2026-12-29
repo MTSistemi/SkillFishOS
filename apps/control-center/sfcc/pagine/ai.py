@@ -69,6 +69,24 @@ def _drm():
     return None
 
 
+def rete_della_sessione():
+    """The connection this machine is on, when it belongs to the desktop user alone:
+    NetworkManager closes it together with the session. "" when all is well."""
+    rc, out, _ = sh("LC_ALL=C nmcli -g UUID,NAME connection show --active 2>/dev/null", 5)
+    reti = [r.split(":", 1) for r in out.splitlines() if ":" in r]
+    private = []
+    for uuid, nome in reti:
+        rc, chi, _ = sh("LC_ALL=C nmcli -g connection.type,connection.permissions connection show uuid %s 2>/dev/null"
+                        % uuid, 5)
+        righe = chi.splitlines() + ["", ""]
+        if righe[0] in ("loopback", "bridge", "tun"):
+            continue
+        if not righe[1].strip():
+            return ""           # another way in stays up
+        private.append(nome.replace("\\:", ":"))
+    return private[0] if private else ""
+
+
 def gb(n):
     return "?" if n is None else "%.1f GB" % (n / 1e9)
 
@@ -691,15 +709,29 @@ class Pagina(PaginaBase):
         b.clicked.connect(self._cluster_aggiungi)
         r.addWidget(b)
         ag.addLayout(r)
-        self.cl_esito = QLabel("")
-        self.cl_esito.setWordWrap(True)
-        self.cl_esito.setStyleSheet("color: %s;" % TESTO_3)
-        ag.addWidget(self.cl_esito)
+        r = QHBoxLayout()
+        self.cl_quale = QComboBox()
+        r.addWidget(self.cl_quale, 1)
+        self.b_togli = QPushButton(L("Togli dal cluster", "Take out of the cluster"))
+        self.b_togli.clicked.connect(self._cluster_togli)
+        r.addWidget(self.b_togli)
+        self.w_togli = QWidget()
+        r.setContentsMargins(0, 0, 0, 0)
+        self.w_togli.setLayout(r)
+        self.w_togli.hide()
+        ag.addWidget(self.w_togli)
         self.w_agg.hide()
         self.c_cluster.aggiungi(self.w_agg)
 
+        # outside the panel: starting and stopping the nodes answer here too, and
+        # with the panel closed the answer was never seen
+        self.cl_esito = QLabel("")
+        self.cl_esito.setWordWrap(True)
+        self.cl_esito.setStyleSheet("color: %s;" % TESTO_3)
+        self.c_cluster.aggiungi(self.cl_esito)
+
         self.c_cluster.bottoni(
-            (L("Aggiungi una scheda", "Add a board"),
+            (L("Aggiungi o togli", "Add or remove"),
              lambda: self.w_agg.setVisible(not self.w_agg.isVisible()), False),
             (L("Accendi i nodi", "Start the nodes"), self._cluster_avvia, False),
             (L("Spegni i nodi", "Stop the nodes"), self._cluster_ferma, False))
@@ -735,10 +767,11 @@ class Pagina(PaginaBase):
         self.r_budget.setText(gb((vt or 0) + (gt or 0)) if (vt and gt) else "—")
         if not getattr(self, "_gtt_pronto", False):
             cur, leva = gtt_richiesto()
-            ram_gb = int(m.get("MemTotal", 14e9) / 1e9)
-            self.gtt.setMaximum(max(4, min(60, ram_gb - 1)))
+            # the same limit as skillfish-gtt, which refuses what goes over it:
+            # all but the last GB, in units of 1024
+            self.gtt.setMaximum(max(1, min(60, (int(m.get("MemTotal", 14e9)) // 1048576 - 1024) // 1024)))
             if cur is not None:
-                self.gtt.setValue(max(2, min(self.gtt.maximum(), round(cur / 1024))))
+                self.gtt.setValue(max(1, min(self.gtt.maximum(), round(cur / 1024))))
                 self.gtt_et.setText("%d GB" % self.gtt.value())
             else:
                 self.gtt.setEnabled(False)
@@ -1037,6 +1070,11 @@ class Pagina(PaginaBase):
                     "No model on the disk: download one from Studio or copy a .gguf into ~/modelli"), "")
         scelto = c.get("modello") or ""
         i = self.modello_motore.findData(scelto)
+        if i < 0 and scelto and os.path.exists(scelto):
+            # written by hand in ai-mode.json, from a folder that is not looked in:
+            # shown, or the next change on this page would save another in its place
+            self.modello_motore.addItem(os.path.basename(scelto)[:-5], scelto)
+            i = self.modello_motore.count() - 1
         if i >= 0:
             self.modello_motore.setCurrentIndex(i)
         self.modello_motore.blockSignals(False)
@@ -1088,9 +1126,7 @@ class Pagina(PaginaBase):
         Manager on another computer, or from ssh. Saying so first is the only
         honest thing to do.
         """
-        if QMessageBox.question(
-                self, L("Modalità AI", "AI mode"),
-                L("Spengo il desktop?\n\n"
+        testo = (L("Spengo il desktop?\n\n"
                   "Si chiude tutto quello che hai aperto, senza salvare, e "
                   "liberi circa mezzo giga per il modello. Lo schermo diventa "
                   "nero.\n\n"
@@ -1101,8 +1137,17 @@ class Pagina(PaginaBase):
                   "half a gigabyte goes to the model. The screen goes "
                   "black.\n\n"
                   "To come back: from the Remote Manager on another computer, "
-                  "or `skillfish-ai-mode off` over ssh.")
-        ) != QMessageBox.StandardButton.Yes:
+                  "or `skillfish-ai-mode off` over ssh."))
+        rete = rete_della_sessione()
+        if rete:
+            testo += "\n\n" + L(
+                "Attenzione: la rete «%s» è salvata solo per il tuo utente. Con il "
+                "desktop si spegne anche lei, e la scheda non si raggiunge più. Prima, "
+                "nelle connessioni di rete, spunta «Tutti gli utenti possono collegarsi».",
+                "Careful: the network “%s” is saved for your user only. It goes down "
+                "with the desktop, and the board can no longer be reached. First, in the "
+                "network connections, tick “All users may connect to this network”.") % rete
+        if QMessageBox.question(self, L("Modalità AI", "AI mode"), testo) != QMessageBox.StandardButton.Yes:
             return
         # ⚠️ Look at the answer. It used to be thrown away: if the helper did not
         # start (password cancelled) the button did nothing and said nothing,
@@ -1133,11 +1178,41 @@ class Pagina(PaginaBase):
         """
         try:
             with open(CLUSTER_STATO, encoding="utf-8") as f:
-                self.cluster.aggiorna(json.load(f))
+                dati = json.load(f)
         except (OSError, ValueError):
-            # The service may be off: not an error to show, the box already says
-            # "no boards".
-            pass
+            # No board, no service, no file: the picture says "no board", also
+            # after the last one was taken out.
+            dati = {"schede": []}
+        self.cluster.aggiorna(dati)
+        altre = [(s.get("nome") or s["ip"], s["ip"]) for s in dati.get("schede") or []
+                 if s.get("ip") and not s.get("locale")]
+        if [self.cl_quale.itemData(i) for i in range(self.cl_quale.count())] != [ip for _, ip in altre]:
+            self.cl_quale.clear()
+            for nome, ip in altre:
+                self.cl_quale.addItem("%s  (%s)" % (nome, ip) if nome != ip else ip, ip)
+        self.w_togli.setVisible(bool(altre))
+
+    def _cluster_togli(self):
+        ip = self.cl_quale.currentData()
+        if not ip or QMessageBox.question(self, "Cluster", L(
+                "Tolgo %s dal cluster? Il suo nodo si ferma e la nostra chiave viene cancellata da lì.",
+                "Take %s out of the cluster? Its node stops and our key is deleted from there.")
+                % ip) != QMessageBox.StandardButton.Yes:
+            return
+        self.cl_esito.setText(L("un momento...", "a moment..."))
+        in_sfondo(lambda: self.demone.cmd(cmd="cluster", azione="togli", insisti=True, ip=ip),
+                  lambda r: self._cluster_tolta(r, ip), self)
+
+    def _cluster_tolta(self, r, ip):
+        if not r.get("ok"):
+            self.cl_esito.setText(r.get("errore") or r.get("err") or L("non riuscito", "failed"))
+        elif r.get("pulita"):
+            self.cl_esito.setText(L("%s tolta dal cluster.", "%s taken out of the cluster.") % ip)
+        else:
+            self.cl_esito.setText(L(
+                "%s tolta dall'elenco, ma non ha risposto: là il nodo può essere ancora acceso, e la nostra chiave c'è ancora.",
+                "%s taken off the list, but it did not answer: the node there may still be running, and our key is still in place.") % ip)
+        self._cluster_leggi()
 
     def _cluster_aggiungi(self):
         ip = self.cl_ip.text().strip()
@@ -1174,6 +1249,20 @@ class Pagina(PaginaBase):
         self._cluster_leggi()
 
     def _cluster_avvia(self):
+        if QMessageBox.question(self, "Cluster", L(
+                "Accendo i nodi? Il protocollo di llama.cpp non ha password: ogni nodo risponde "
+                "solo all'indirizzo di questa scheda, ma chi sta sulla stessa rete e sa fingersi "
+                "lei potrebbe usare quella GPU. Fallo solo su una rete di casa tua, e spegnili "
+                "quando hai finito.",
+                "Start the nodes? The protocol of llama.cpp has no password: each node answers "
+                "only to the address of this board, but whoever is on the same network and can "
+                "pretend to be it could use that GPU. Do it only on a network of your own, and "
+                "stop them when you are done.")) != QMessageBox.StandardButton.Yes:
+            return
+        self.cl_esito.setText(L("un momento... dopo un aggiornamento di llama.cpp il nodo va "
+                                "ricompilato, e ci vogliono alcuni minuti",
+                                "a moment... after an update of llama.cpp the node has to be "
+                                "built again, and that takes a few minutes"))
         in_sfondo(lambda: self.demone.cmd(cmd="cluster", azione="avvia", insisti=True),
                   lambda r: self._cluster_esito(r, True), self)
 
@@ -1183,8 +1272,9 @@ class Pagina(PaginaBase):
 
     def _cluster_esito(self, r, acceso):
         if not r.get("ok"):
-            ferme = [str(x.get("ip")) for x in r.get("schede") or [] if not x.get("ok")]
-            self.cl_esito.setText(L("non riuscito su: %s", "failed on: %s") % ", ".join(ferme) if ferme
+            ferme = ["%s  %s" % (x.get("ip"), in_words(x.get("nota") or ""))
+                     for x in r.get("schede") or [] if not x.get("ok")]
+            self.cl_esito.setText(L("non riuscito su: %s", "failed on: %s") % "\n".join(ferme) if ferme
                                   else r.get("errore") or r.get("err") or L("non riuscito", "failed"))
             self._cluster_leggi()
             return
