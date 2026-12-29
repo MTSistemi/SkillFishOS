@@ -7,7 +7,7 @@ the menu (SkillFishOS → Control Center) or with `skillfish-control-center`.
 |---|---|
 | **Status** | One number per card: GPU clock and ceiling, CPU, compute units, fan; the kernel, the governor, the Vulkan driver in use, whether the last boot followed a clean shutdown. Nothing to set. |
 | **Tuner** | The V/F governor curve, drawn inside the chart: drag a knot, double-click to add one, right-click to remove it. The ceiling, three presets, and Apply with a trial countdown (the old curve stays on disk until you press Keep). Panels for CPU, cores, compute units, VRAM, the advanced governor knobs and a quick vkpeak. |
-| **Fan** | The fan curve, the source sensors, the lead, the safety limits and the PWM test. The controller runs with or without the window. |
+| **Fan** | The fan curve, the source sensors, the lead, the safety limits and the PWM test. The controller runs with or without the window. It speeds up as soon as a load starts and slows down gradually. |
 | **Monitor** | Every reading in one chart plus the per-thread bars. REC writes a `.sfmon` you can reopen and scrub. |
 | **Games** | Our Mesa per launcher (Steam, Heroic) or for the whole system; the scx_bpfland scheduler armed through GameMode; FSR 4 through OptiScaler; GE-Proton install and default for Steam and Heroic, with a warning on the versions that can glitch in Direct3D 12 games (11-13 to 11-19) and a button that makes a corrected copy of 11-19. |
 | **Profiles** | Quiet / Balanced / Performance: ceiling, CPU, fan preset and scheduler in one click. Save the current state as your own. |
@@ -94,6 +94,8 @@ does not support it) run from one section:
   Research stay inside Studio's own UI at `http://localhost:8888`.
 - **Memory**: VRAM, GTT, RAM, swap and the model budget, plus a GTT limit
   slider — the kernel parameter `ttm.pages_limit`, applied after a reboot.
+  Here is AI mode too: how much to switch off, and, with the engine alone, the
+  model, the context and *Faster with code* (see [AI.md](AI.md)).
 - **Network**: "reachable from the local network" sets `UNSLOTH_BIND=0.0.0.0`
   and `UNSLOTH_PARALLEL=<slots>` in `/etc/default/skillfish-unsloth`, read by
   `skillfish-unsloth.service`. Studio keeps its own login regardless.

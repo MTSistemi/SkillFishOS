@@ -39,6 +39,41 @@ The venv is built against **uv's bundled Python**, deliberately: an earlier inst
 
 The engines need the GPU's groups (`render`, `video`). In the desktop the session gives access to the user, in AI mode nobody does: before 26.12.7 an installation whose user was not in `render` ran the models on the CPU without saying so. Measured on the board with Qwen3.8‑2B Q4: 32 tok/s on the CPU, 171 on the GPU. The services now ask for those groups themselves.
 
+#### The engine alone
+
+With the level *Engine only*, AI mode also stops Unsloth Studio and runs `llama-server` by itself on the same port, with the same key: about 450 MB more for the model. Three things can be set, in the Control Center and in the Remote Manager:
+
+- **Model**: any GGUF on the disk.
+- **Context**: from 8k to 128k, or *as much as fits*, which leaves 3 GB free for the system. Coding tools want 32k or more.
+- **Faster with code**: for models that carry an MTP head (Qwen3.8 does). The model guesses the next words and keeps the right ones.
+
+The next word is chosen on the GPU when the engine can do it. Measured on the BC‑250 with Qwen3.8‑2B Q4, tokens per second:
+
+| | Story | Rewriting code |
+|---|---:|---:|
+| Before | 170 | 170 |
+| Sampling on the GPU | **191** | 190 |
+| …and *Faster with code* | 134 | **261** |
+
+The bigger the model, the less the choice of the word weighs: a 4B at Q8 goes from 72 to 74.
+
+Batch size, number of threads and a shorter prompt cache were measured too and change nothing worth having.
+
+#### The memory of the conversation
+
+What the model remembers of the conversation (the KV cache) is kept at 8 bits instead of 16, both in Unsloth Studio and in the engine alone. It takes half the memory, so twice the context fits, and on the BC‑250 a long prompt is read much faster. Measured with Qwen3‑4B Q8 and a prompt of 6,100 tokens:
+
+| KV cache | Reads the prompt | Writes | GPU memory, 8k context |
+|---|---:|---:|---:|
+| 16 bit | 212 tok/s | 74 tok/s | 5,767 MB |
+| **8 bit** | **734 tok/s** | 72 tok/s | 5,256 MB |
+
+A 2B at Q4 already read at 1,700 tok/s and stays there: for it the gain is only the memory.
+
+The engine is also told to keep at most 1 GB of past conversations in RAM (its own default is 8 GB, and here RAM and video memory are the same chip). In Studio the values come from `/usr/local/bin/skillfish-unsloth`: to change one, write it in `/etc/default/skillfish-unsloth`, for example `LLAMA_ARG_CACHE_TYPE_K=f16` and `LLAMA_ARG_CACHE_TYPE_V=f16`, and restart the service. The type chosen in Studio for a single model wins over both.
+
+Without an API key the engine answers only from the board itself. Create the key once in the AI section and it is open to the local network.
+
 ### Superseded: the Ollama + OpenWebUI stack
 
 Earlier releases ran Ollama (`:11434`) plus OpenWebUI (`:8080`) as a docker-compose

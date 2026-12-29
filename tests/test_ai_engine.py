@@ -110,3 +110,21 @@ def test_wrong_settings_are_refused_and_nothing_is_written(llama, monkeypatch, c
     monkeypatch.setattr(sys, "argv", ["skillfish-llama", "imposta", pair])
     assert llama.main() == 2
     assert not (llama.tmp / "ai-mode.json").exists()
+
+
+def test_the_memory_of_the_conversation_is_kept_at_8_bits_by_both_engines(llama):
+    _, cmd = llama.riga_comando()
+    for option in ("-ctk", "-ctv"):
+        assert cmd[cmd.index(option) + 1] == "q8_0"
+    assert cmd[cmd.index("--cache-ram") + 1] == str(llama.PROMPTS_KEPT)
+    studio = open(os.path.join(ROOT, "system/usr/local/bin/skillfish-unsloth"), encoding="utf-8").read()
+    head = "\n".join(x for x in studio.splitlines() if x.startswith("export LLAMA_ARG_"))
+    show = '; echo "$LLAMA_ARG_CACHE_TYPE_K $LLAMA_ARG_CACHE_TYPE_V $LLAMA_ARG_BACKEND_SAMPLING $LLAMA_ARG_CACHE_RAM"'
+
+    def values(**env):
+        return subprocess.run(["bash", "-c", head + show], env={"PATH": os.environ["PATH"], **env},
+                              capture_output=True, text=True).stdout.split()
+
+    assert values() == ["q8_0", "q8_0", "1", str(llama.PROMPTS_KEPT)]
+    # what somebody wrote by hand stays
+    assert values(LLAMA_ARG_CACHE_TYPE_K="f16")[0] == "f16"

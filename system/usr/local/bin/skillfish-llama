@@ -45,7 +45,11 @@ NOTHING_TO_RUN = 78
 # largest context the model was made for and shortens it until MEMORY_LEFT MiB of
 # the memory stay free for the rest of the system.
 CONTEXTS = (0, 8192, 16384, 32768, 65536, 131072)
-MEMORY_LEFT = 2048
+MEMORY_LEFT = 3072
+# llama-server also keeps the conversations it has left in RAM, up to 8 GB unless
+# told otherwise. Here RAM and video memory are the same chip: on a full board
+# that would end in swap. One GB is enough to come back to the last ones.
+PROMPTS_KEPT = 1024
 
 PREDEFINITI = {
     "livello": "studio",     # studio | motore | motore-api
@@ -265,6 +269,11 @@ def riga_comando():
            "-ngl", "99",
            "--parallel", str(int(c.get("parallelo") or 1)),
            "-fa", "auto",
+           # The memory of the conversation at 8 bits instead of 16. Half the
+           # space, and on the BC-250 the way the GPU likes it: Qwen3-4B Q8 reads
+           # a prompt at 760 tokens a second instead of 210 (29/12/2026).
+           "-ctk", "q8_0", "-ctv", "q8_0",
+           "--cache-ram", str(PROMPTS_KEPT),
            "--alias", os.path.basename(m)[:-5]]
     context = c.get("contesto", 8192)
     if context == 0:

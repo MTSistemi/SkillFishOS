@@ -65,6 +65,17 @@ fi
 # ⚠️ The groups of the GPU are added by hand: a user of an older installation is
 # not in "render", and once AI mode has closed the desktop session nothing else
 # opens /dev/dri for them. The engine would run on the CPU without a word.
+# How the engine works on this GPU. Studio hands these to llama-server and counts
+# them when it works out how much context fits. The memory of the conversation at
+# 8 bits takes half the space and is what the BC-250 likes: Qwen3-4B Q8 reads a
+# prompt at 730-760 tokens a second instead of 210 (29/12/2026). The next word is
+# picked on the GPU. And the conversations left behind keep 1 GB of RAM, not 8:
+# here RAM and video memory are the same chip. A value in
+# /etc/default/skillfish-unsloth, or picked in Studio, wins over these.
+export LLAMA_ARG_CACHE_TYPE_K="${LLAMA_ARG_CACHE_TYPE_K:-q8_0}"
+export LLAMA_ARG_CACHE_TYPE_V="${LLAMA_ARG_CACHE_TYPE_V:-q8_0}"
+export LLAMA_ARG_BACKEND_SAMPLING="${LLAMA_ARG_BACKEND_SAMPLING:-1}"
+export LLAMA_ARG_CACHE_RAM="${LLAMA_ARG_CACHE_RAM:-1024}"
 GROUPS_GPU=$({ id -G "$U" | tr ' ' '\n'; getent group render video | cut -d: -f3; } | sort -un | paste -sd,)
 exec setpriv --reuid="$U" --regid="$(id -g "$U")" --groups="$GROUPS_GPU" --inh-caps=-all \
     env HOME="$CASA" UNSLOTH_FORCE_VULKAN=1 XDG_RUNTIME_DIR="/run/user/$(id -u "$U")" \
