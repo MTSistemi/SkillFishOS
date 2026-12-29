@@ -153,7 +153,7 @@ def test_hysteresis_holds_the_fan_through_sensor_jitter(fand):
     # half a degree down is jitter, not cooling
     assert d.decidi(69.5, now, False) == d.ultimo_duty
     # ten degrees down is real
-    assert d.decidi(60.0, now, False) < d.ultimo_duty
+    assert d.decidi(60.0, now + 5, False) < d.ultimo_duty
 
 
 def test_precooling_lifts_the_floor_but_emergency_still_wins(fand):

@@ -126,6 +126,19 @@ CATALOGO = "/usr/share/skillfish/ventola-giochi.json"
 PERIODO = 1.0          # un giro al secondo
 SOGLIA_MINIMA = 20     # sotto questo il PWM non si scrive mai (vedi punto 4)
 PWM_MAX = 255
+# How long the memory of the recent power is, to tell a new load from a load that
+# was already there and only wobbles (see Demone._load_step).
+LOAD_MEMORY = 20.0
+# How fast the anticipation fades once its cause is over, in degrees per second,
+# and how fast the fan may slow down, in percent per second. Speeding up has no
+# limit: heat does not wait.
+ANTICIPATION_FADE = 0.4
+ANTICIPATION_MAX = 12.0
+SLOWDOWN = 2.0
+# The slope of the temperature needs at least this many seconds of samples, and
+# below this many degrees per second it is the jitter of the sensor.
+SLOPE_WINDOW = 4.0
+SLOPE_NOISE = 0.3
 # Quanti secondi di storia il demone tiene e pubblica per il grafico.
 STORIA = 300
 
@@ -540,6 +553,8 @@ class Demone(object):
         self.storia_t = []      # (istante, temperatura)
         self.storia_w = []      # (istante, watt)
         self.ultimo_duty = None
+        self.anticipation = 0.0     # degrees still being anticipated
+        self.decided_at = None      # when decidi() last ran
         self.conf_mtime = 0
         self.giochi = Giochi(self.conf)
         self.motivo = ""
@@ -572,13 +587,36 @@ class Demone(object):
 
     @staticmethod
     def _pendenza(storia, finestra, adesso):
-        u"""Quanto sta salendo, per secondo, sulla finestra."""
-        recenti = [(t, v) for t, v in storia if adesso - t <= finestra]
-        if len(recenti) < 2:
+        u"""How much it is rising, per second, over the window.
+
+        A least-squares line through every sample, not the last one minus the
+        first: with a short window two samples decide everything, and the one
+        degree of jitter of a sensor becomes several degrees of anticipation."""
+        recent = [(t, v) for t, v in storia if adesso - t <= finestra]
+        if len(recent) < 2 or recent[-1][0] - recent[0][0] <= 0.5:
             return 0.0
-        (t0, v0), (t1, v1) = recenti[0], recenti[-1]
-        dt = t1 - t0
-        return (v1 - v0) / dt if dt > 0.5 else 0.0
+        n = float(len(recent))
+        mt = sum(t for t, _ in recent) / n
+        mv = sum(v for _, v in recent) / n
+        den = sum((t - mt) ** 2 for t, _ in recent)
+        return sum((t - mt) * (v - mv) for t, v in recent) / den if den else 0.0
+
+    @staticmethod
+    def _load_step(history, window, now):
+        """Watts above anything drawn in the last LOAD_MEMORY seconds.
+
+        A game or a language model never draws a steady power: on the BC-250 the
+        PPT goes 150, 175, 150 every three seconds for as long as the load lasts.
+        Measured as a slope, each of those swings looked like a load that starts,
+        and the fan went from 60 to 100 percent and back every three seconds
+        (recorded on 29/12/2026). A load that really starts takes the power where
+        it had not been for a while, and that is what is measured here."""
+        window = max(2.0, float(window))
+        new = [v for t, v in history if now - t < window]
+        old = [v for t, v in history if window <= now - t <= window + LOAD_MEMORY]
+        if not new or not old:
+            return 0.0
+        return max(0.0, sum(new) / len(new) - max(old))
 
     def watt(self, canali):
         for k, c in canali.items():
@@ -600,15 +638,28 @@ class Demone(object):
             return 100.0
 
         p = conf["predittivo"]
-        anticipo = 0.0
+        elapsed = 1.0 if self.decided_at is None else adesso - self.decided_at
+        elapsed = max(0.0, min(10.0, elapsed))
+        self.decided_at = adesso
+        wanted = 0.0
         if p.get("attivo"):
             # ⚠️ solo salite: max(0, ...). Una discesa non deve mai togliere giri
             # adesso — a quello ci pensa la curva con l'isteresi.
-            dT = max(0.0, self._pendenza(self.storia_t, p["finestra"], adesso))
-            anticipo += p["guadagno"] * dT * p["finestra"]
-            dW = max(0.0, self._pendenza(self.storia_w, p["finestra"], adesso))
-            if dW >= p["soglia_watt"]:
-                anticipo += p["bonus_watt"]
+            # The gain is degrees of anticipation for each degree per second, as
+            # the window and the guide say. It used to be multiplied by the window
+            # too, so one degree of jitter was worth five and a real start sixty.
+            dT = self._pendenza(self.storia_t, max(SLOPE_WINDOW, p["finestra"]), adesso)
+            if dT > SLOPE_NOISE:
+                wanted += p["guadagno"] * dT
+            step = self._load_step(self.storia_w, p["finestra"], adesso)
+            if step >= p["soglia_watt"] * max(2.0, float(p["finestra"])):
+                wanted += p["bonus_watt"]
+            wanted = min(ANTICIPATION_MAX, wanted)
+        # It rises at once and fades slowly: an anticipation that vanishes the
+        # second after makes the fan bounce, and the heat it announced has not
+        # arrived yet.
+        self.anticipation = max(wanted, self.anticipation - ANTICIPATION_FADE * elapsed)
+        anticipo = self.anticipation
 
         duty = interpola(conf["curva"], t + anticipo)
 
@@ -617,11 +668,13 @@ class Demone(object):
         if self.ultimo_duty is not None and duty < self.ultimo_duty:
             if interpola(conf["curva"], t + anticipo + conf["isteresi"]) >= self.ultimo_duty:
                 duty = self.ultimo_duty
+            # The way down is gradual even when the curve is steep.
+            duty = max(duty, self.ultimo_duty - SLOWDOWN * elapsed)
 
         if prelancio and duty < p["preraffredda"]:
             duty = float(p["preraffredda"])
             self.motivo = "pre-cooling for %s" % (self.giochi.titolo or "a game")
-        elif anticipo > 0.5:
+        elif anticipo > 0.5 and wanted > 0:
             self.motivo = "anticipating +%.1f C" % anticipo
         else:
             self.motivo = "curve"
