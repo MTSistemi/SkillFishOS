@@ -25,6 +25,8 @@ done < <(upower -e 2>/dev/null | grep -viE 'DisplayDevice|line_power')
 declare -A CAT
 while read -r _ mac name; do
   [ -z "$mac" ] && continue
+  # conky reads this output as its own text: a device named ${exec ...} would run it
+  name=$(printf '%s' "$name" | tr -d '$#\\')
   info=$(btctl info "$mac")
   icon=$(echo "$info" | sed -n 's/.*Icon:[[:space:]]*//p' | head -1)
   case "$icon" in

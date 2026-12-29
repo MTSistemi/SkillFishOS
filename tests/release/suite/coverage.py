@@ -135,8 +135,8 @@ EXECUTABLES = {
     "/usr/local/bin/skillfish-primo-avvio": ("gui", "skillfish-primo-avvio"),
     "/usr/local/bin/skillfish-primo-avvio-helper": ("manual", "first boot installer helper"),
     # --- skillfish-scx --------------------------------------------------------
-    "/usr/bin/skillfish-gamemode-fine": ("manual", "GameMode end hook; runs when a game quits"),
-    "/usr/bin/skillfish-gamemode-inizio": ("manual", "GameMode start hook; runs when a game starts"),
+    "/usr/bin/skillfish-gamemode-fine": ("manual", "GameMode end hook; the scx-set test runs it"),
+    "/usr/bin/skillfish-gamemode-inizio": ("manual", "GameMode start hook; the scx-set test runs it"),
     "/usr/bin/skillfish-scx": ("run", "skillfish-scx stato", {}),
     "/usr/lib/skillfish-scx/scx_bpfland": ("manual", "the scheduler itself; loaded by skillfish-scx while a game runs"),
     # --- skillfish-snapshots --------------------------------------------------

@@ -277,6 +277,44 @@ def t_scx(ctx, h):
     return "scheduler switch %s -> %s -> %s" % (was, not was, was)
 
 
+def _scheduler_after(hook, wanted):
+    """Run a GameMode hook as an ordinary user, as gamemoded does, and wait for the
+    kernel to say that a game scheduler is loaded (or not)."""
+    rc, out, err = sh("runuser -u nobody -- /usr/bin/" + hook, 10)
+    check(rc == 0, "%s as an ordinary user: %s" % (hook, (err or out).strip()[-200:]))
+    for _ in range(20):
+        state = read_text("/sys/kernel/sched_ext/state").strip()
+        if (state == "enabled") is wanted:
+            return state
+        time.sleep(0.5)
+    return state
+
+
+def t_scx_game(ctx, h):
+    """From the hook of GameMode to the scheduler in the kernel. "While gaming" was
+    offered for months and never started: the hook runs as the user, and the folder
+    of its flag did not exist."""
+    s = _ok(h("scx"), "scx")
+    if not s.get("installato") or not os.path.exists("/usr/bin/skillfish-gamemode-inizio"):
+        raise Skip("skillfish-scx not installed")
+    if not os.path.exists("/sys/kernel/sched_ext/state"):
+        raise Skip("this kernel has no sched_ext")
+    was = bool(s.get("abilitato"))
+    try:
+        if not was:
+            _ok(h("scx-set", on=True, timeout=60), "scx-set")
+        on = _scheduler_after("skillfish-gamemode-inizio", True)
+        ops = read_text("/sys/kernel/sched_ext/root/ops").strip() if on == "enabled" else ""
+        off = _scheduler_after("skillfish-gamemode-fine", False)
+    finally:
+        sh("rm -f /run/skillfish/gamemode/attivo", 10)
+        if not was:
+            h("scx-set", on=False, timeout=60)
+    check(on == "enabled", "the flag is up and no scheduler was loaded (see /var/log/skillfish-scx.log)")
+    check(off != "enabled", "the scheduler stayed after the game ended")
+    return "%s loaded with the game, gone with it" % ops
+
+
 def t_scx_reset(ctx, h):
     s = _ok(h("scx"), "scx")
     if not s.get("installato"):
@@ -530,7 +568,8 @@ WRITE_TESTS = {
     "apply-cpu": lambda ctx, h: t_cpu(ctx, h, "apply-cpu"),
     "persist-cpu": lambda ctx, h: t_cpu(ctx, h, "persist-cpu"),
     "cpu-volatile": lambda ctx, h: t_cpu(ctx, h, "cpu-volatile"),
-    "cu-apply": t_cu_apply, "cu-keep-boot": t_cu_keep_boot, "scx-set": t_scx, "scx-azzera": t_scx_reset,
+    "cu-apply": t_cu_apply, "cu-keep-boot": t_cu_keep_boot, "scx-azzera": t_scx_reset,
+    "scx-set": lambda ctx, h: "%s; %s" % (t_scx(ctx, h), t_scx_game(ctx, h)),
     "mesa-sistema-set": t_mesa, "unsloth-conf-set": t_unsloth_conf, "gddr6": t_gddr6,
     "servizio": t_service, "bench-cpu": t_bench_cpu, "bench-gpu": t_bench_gpu,
     "snapshot": t_snapshot,
