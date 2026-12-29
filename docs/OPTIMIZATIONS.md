@@ -82,6 +82,7 @@ This used to be the kernel parameter `amdgpu.bc250_cc_write_mode=3`, applied at 
 All memory is shared GDDR6, so the split can be managed from the OS:
 
 - **UMA VRAM** is set in the BIOS CMOS via [`bc250_memcfg`](https://github.com/fanoush/bc250_memcfg) (persistent, battery‑backed; needs a reboot). The Tuner exposes this.
+- **Reading the BIOS chip** (16 MiB) works from the running system: `sudo flashrom -p internal -r bc250.rom`. With the Macronix chip flashrom finds more than one match: add `-c 'MX25L12835F/MX25L12873F'`. Read it twice and compare the files. The debugfs file `psp_spirom_dump` cannot do it: the driver has no such call for this GPU, so it always answers `EINVAL` (#159).
 - **GTT** is raised with `ttm.pages_limit` / `ttm.page_pool_size` on the cmdline. Those are counted in 4 KiB
   pages, so 1572864 = 6 GiB, and that number *is* the GTT ceiling: the GPU can address far more than the UMA
   VRAM, which is what makes large LLMs fit on the GPU. See [AI.md](AI.md).
