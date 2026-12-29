@@ -5,16 +5,19 @@ Documentation=https://skillfishos.com/docs/control-center
 # Chi accende questo spegne Studio, e viceversa. Lo fa skillfish-ai-mode.
 Conflicts=skillfish-unsloth.service
 After=network-online.target skillfish-cluster.service
+# A model that does not fit fails the same way every time: after five attempts in
+# ten minutes it stops, instead of loading gigabytes over and over for ever.
+StartLimitIntervalSec=600
+StartLimitBurst=5
 
 [Service]
 Type=exec
 ExecStart=/usr/local/bin/skillfish-llama avvia
-# Un modello da ventidue giga ci mette il suo a entrare in memoria: se systemd
-# lo dichiarasse fallito dopo novanta secondi lo ammazzerebbe a meta' del
-# caricamento, ogni volta, e sembrerebbe un guasto del modello.
-TimeoutStartSec=900
 Restart=on-failure
 RestartSec=5
+# 78 = no engine or no model on the disk. Trying again changes nothing; the
+# reason is in the journal.
+RestartPreventExitStatus=78
 # ⚠️ Niente limiti di memoria: il senso di questa modalita' e' dare al modello
 # tutto quello che c'e'. Un MemoryMax qui lo farebbe uccidere dall'OOM proprio
 # quando ha finito di caricare.

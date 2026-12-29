@@ -69,7 +69,12 @@ SPEGNIBILI="bluetooth.service cups.service cups-browsed.service avahi-daemon.ser
             ModemManager.service packagekit.service upower.service colord.service
             skillfish-conky.service switcheroo-control.service
             accounts-daemon.service fwupd.service power-profiles-daemon.service
-            rtkit-daemon.service udisks2.service skillfish-dp-hotswap.service"
+            rtkit-daemon.service udisks2.service skillfish-dp-hotswap.service
+            skillfish-hub-refresh.timer fwupd-refresh.timer man-db.timer
+            plocate-updatedb.timer"
+# The timers at the end: each of them wakes up in the middle of an answer to
+# refresh something only the desktop shows, and two of them start again services
+# that were just stopped. The security updates (apt-daily*) are left alone.
 
 # ⚠️ COSA NON SI TOCCA, E PERCHE'.
 # ssh e skillfish-dashboard: sono le due strade per tornare indietro.
@@ -246,6 +251,10 @@ on)
             ss -lnt 2>/dev/null | grep -q ":8888 " || break
             sleep 1
         done
+        # Before the engine, not after: dropping the caches while it loads throws
+        # away the part of the model that was just read from the disk.
+        sync
+        echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
         systemctl start skillfish-llama.service 2>/dev/null
         log "modalita' AI livello $LIVELLO: Studio spento, motore nudo acceso"
     fi
@@ -262,8 +271,10 @@ on)
     # Le cache: non e' memoria "liberata" (Linux la restituirebbe da solo), ma
     # fa si' che il modello trovi pagine contigue subito invece di aspettare
     # che il kernel gliele recuperi durante il primo caricamento.
-    sync
-    echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+    if [ "$LIVELLO" = studio ]; then
+        sync
+        echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+    fi
 
     log "modalita' AI accesa: $(tr '\n' ' ' < "$SEGNA")"
     stato_json

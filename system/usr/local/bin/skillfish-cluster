@@ -4,7 +4,7 @@
 
     skillfish-cluster stato            telemetry of every board, as JSON
     skillfish-cluster elenco           just the list
-    skillfish-cluster aggiungi <ip> <user> <password>
+    skillfish-cluster aggiungi <ip> <user>     (the password on standard input)
     skillfish-cluster togli <ip>
     skillfish-cluster avvia | ferma    the RPC node on every board
     skillfish-cluster demone [sec]     keep /run/skillfish/cluster.json fresh
@@ -30,6 +30,7 @@ import base64
 import io
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -172,20 +173,24 @@ def ssh(ip, utente, comando, password="", t=25):
 
     comuni = ["StrictHostKeyChecking=accept-new", "ConnectTimeout=8",
               "LogLevel=ERROR"]
+    env = None
     if password:
         if not _ha("sshpass"):
-            return 127, "", "manca sshpass"
+            return 127, "", "sshpass is not installed"
         # Con la password: niente BatchMode (vorrebbe dire "non chiedere mai
         # niente", e la password e' proprio quello che stiamo passando) e
         # niente chiavi, cosi' non prova quelle sbagliate e finisce i tentativi.
-        cmd = (["sshpass", "-p", password, "ssh"]
+        # The password goes in the environment (-e), not in the command line,
+        # which every user of this machine can read with `ps`.
+        env = dict(os.environ, SSHPASS=password)
+        cmd = (["sshpass", "-e", "ssh"]
                + opz(*comuni, "PubkeyAuthentication=no", "PreferredAuthentications=password")
                + ["%s@%s" % (utente, ip), comando])
     else:
         cmd = (["ssh", "-i", CHIAVE] + opz(*comuni, "BatchMode=yes")
                + ["%s@%s" % (utente, ip), comando])
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=t)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=t, env=env)
         return r.returncode, r.stdout, r.stderr
     except (OSError, subprocess.TimeoutExpired) as e:
         return 1, "", str(e)
@@ -202,11 +207,11 @@ def remota(s):
     rc, out, err = ssh(s["ip"], s.get("utente", "root"),
                        "echo %s | base64 -d | python3 -" % codice)
     if rc != 0:
-        return {"errore": (err or "non risponde").strip()[:120]}
+        return {"errore": (err or "no answer").strip()[:120]}
     try:
         return json.loads(out)
     except ValueError:
-        return {"errore": "risposta non leggibile"}
+        return {"errore": "unreadable answer"}
 
 
 def nodo_vivo(ip):
@@ -298,7 +303,7 @@ def compila_nodo(log=None):
         if r.returncode != 0:
             return "", "non riesco a installare: " + " ".join(pacchetti)
 
-    nota("preparo la compilazione")
+    nota("preparing the build")
     r = subprocess.run(
         ["cmake", "-B", "build-rpc", "-DGGML_VULKAN=ON", "-DGGML_RPC=ON",
          "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF",
@@ -307,12 +312,12 @@ def compila_nodo(log=None):
     if r.returncode != 0:
         return "", (r.stderr or r.stdout).strip()[-300:]
 
-    nota("compilo (qualche minuto)")
+    nota("building (a few minutes)")
     r = subprocess.run(["cmake", "--build", "build-rpc",
                         "--target", "ggml-rpc-server", "-j", str(os.cpu_count() or 4)],
                        cwd=src, capture_output=True, text=True, timeout=3600)
     if not os.access(pronto, os.X_OK):
-        return "", (r.stderr or r.stdout).strip()[-300:] or "compilazione non riuscita"
+        return "", (r.stderr or r.stdout).strip()[-300:] or "the build failed"
     return pronto, ""
 
 
@@ -344,7 +349,7 @@ def installa_nodo(ip, utente, log=None):
             if n == "ggml-rpc-server" or n.startswith("libggml"):
                 tar.add(os.path.join(cartella, n), arcname=n)
 
-    nota("copio il nodo sulla scheda")
+    nota("copying the node to the board")
     r = subprocess.run(
         ["scp", "-i", CHIAVE, "-o", "StrictHostKeyChecking=accept-new",
          "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
@@ -352,7 +357,7 @@ def installa_nodo(ip, utente, log=None):
         capture_output=True, text=True, timeout=300)
     os.unlink(pacco)
     if r.returncode != 0:
-        return False, (r.stderr or "copia non riuscita").strip()[:200]
+        return False, (r.stderr or "the copy failed").strip()[:200]
 
     rc, out, err = ssh(ip, utente,
                        "mkdir -p /opt/skillfish-rpc && "
@@ -361,8 +366,8 @@ def installa_nodo(ip, utente, log=None):
                        "test -x /opt/skillfish-rpc/ggml-rpc-server && echo installato",
                        t=120)
     if rc != 0 or "installato" not in out:
-        return False, (err or "non si scompatta").strip()[:200]
-    nota("nodo installato")
+        return False, (err or "the archive does not unpack").strip()[:200]
+    nota("node installed")
     return True, ""
 
 
@@ -374,13 +379,18 @@ def aggiungi(ip, utente, password):
     e' fallito.
     """
     passi = []
+    # ⚠️ Both end up in the ssh command line: "-oProxyCommand=..." as a user name
+    # would be an option, and it would run here as root.
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", utente or "") or \
+            not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.:-]*", ip or ""):
+        return {"ok": False, "passi": [], "errore": "Invalid address or user."}
 
     def passo(nome, ok, nota=""):
         passi.append({"passo": nome, "ok": bool(ok), "nota": nota})
         return ok
 
     rc, out, err = ssh(ip, utente, "echo vivo", password=password)
-    if not passo("collegamento", rc == 0 and "vivo" in out, err.strip()[:160]):
+    if not passo("connection", rc == 0 and "vivo" in out, err.strip()[:160]):
         return {"ok": False, "passi": passi}
 
     # ⚠️ La chiave, subito. Da qui in poi la password non serve piu' e non
@@ -398,17 +408,17 @@ def aggiungi(ip, utente, password):
                      "grep -qxF %s ~/.ssh/authorized_keys 2>/dev/null || "
                      "echo %s >> ~/.ssh/authorized_keys" % (shlex.quote(pub), shlex.quote(pub)),
                      password=password)
-    if not passo("chiave", rc == 0, err.strip()[:160]):
+    if not passo("key", rc == 0, err.strip()[:160]):
         return {"ok": False, "passi": passi}
 
     rc, out, _ = ssh(ip, utente, "cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null")
     modello = out.strip()
-    passo("scheda", True, modello or "sconosciuta")
+    passo("board", True, modello or "unknown")
 
     rc, out, _ = ssh(ip, utente, "test -x %s && echo si || echo no" % NODO)
     ha_nodo = "si" in out
     if ha_nodo:
-        passo("nodo RPC", True, "presente")
+        passo("RPC node", True, "already there")
     else:
         # ⚠️ Si installa copiando il binario di QUESTA macchina, non
         # compilandolo la': il protocollo RPC e' versionato e le due parti
@@ -418,14 +428,14 @@ def aggiungi(ip, utente, password):
         righe = []
         ok, err = installa_nodo(ip, utente, righe)
         ha_nodo = ok
-        passo("nodo RPC", ok, "; ".join(righe) if ok else err)
+        passo("RPC node", ok, "; ".join(righe) if ok else err)
 
     d = leggi()
     d["schede"] = [s for s in d["schede"] if s["ip"] != ip]
     d["schede"].append({"ip": ip, "utente": utente, "nome": modello or ip,
                         "aggiunta": time.strftime("%Y-%m-%dT%H:%M:%S")})
     scrivi(d)
-    passo("salvata", True, "")
+    passo("saved", True, "")
     return {"ok": True, "passi": passi, "ha_nodo": ha_nodo}
 
 
@@ -506,8 +516,10 @@ def main():
         print(json.dumps(stato(), indent=1))
     elif c == "elenco":
         print(json.dumps(leggi(), indent=1))
-    elif c == "aggiungi" and len(a) >= 4:
-        print(json.dumps(aggiungi(a[1], a[2], a[3]), indent=1))
+    elif c == "aggiungi" and len(a) >= 3:
+        # A password as third argument still works, for who types it by hand.
+        password = a[3] if len(a) > 3 else sys.stdin.readline().rstrip("\n")
+        print(json.dumps(aggiungi(a[1], a[2], password), indent=1))
     elif c == "togli" and len(a) >= 2:
         print(json.dumps(togli(a[1]), indent=1))
     elif c == "demone":

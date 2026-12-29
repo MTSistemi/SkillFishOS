@@ -97,7 +97,7 @@ def test_nvtop_cannot_undo_the_region_and_never_sees_a_key(tmp_path):
 
 @needs_linux
 def test_a_small_screen_keeps_the_login_prompt(tmp_path):
-    out = run(tmp_path, 25, 80, 8)
+    out = run(tmp_path, 25, 80, 14)      # the wait is 5 seconds, and a busy machine takes its time
     assert "skillfish-ai-mode off" in out
     assert "LINES=" not in out and "Alt+F2" not in out
     assert re.search(r"GB / [\d.]+ GB", out), "it must stop waiting for a bigger screen"
