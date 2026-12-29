@@ -805,3 +805,25 @@ def test_a_pc_is_not_told_about_the_governor(window, monkeypatch):
     page = window(bc250=False).pagine["stato"]
     page.aggiorna()
     assert page.c_consiglio.isHidden()
+
+
+def test_the_console_size_is_kept_and_a_missing_steam_is_said(window, monkeypatch, tmp_path):
+    from sfcc.pagine import console
+    settings = tmp_path / "control-center.json"
+    settings.write_text(json.dumps({"other": 1}))
+    started, said = [], []
+    monkeypatch.setattr(console, "IMPOSTAZIONI", str(settings))
+    monkeypatch.setattr(console, "GAMING_MODE", str(settings))
+    monkeypatch.setattr(console, "sh", lambda *a, **k: (1, "", ""))
+    monkeypatch.setattr(console.subprocess, "Popen", lambda *a, **k: started.append(a))
+    page = window("console").pagine["console"]
+    monkeypatch.setattr(page, "toast", lambda t, *a: said.append(t))
+    page.steam = False
+    page._avvia()
+    assert not started and "Steam" in said[0]
+    page.ris.setCurrentIndex(page.ris.findText("3840×2160"))
+    page._salva_misura()
+    assert json.loads(settings.read_text()) == {"other": 1, "console": {"w": 3840, "h": 2160, "r": 60}}
+    page.steam = True
+    page._avvia()
+    assert started

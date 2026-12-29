@@ -652,3 +652,25 @@ def test_every_script_still_parses():
     for name in ("skillfish-core-unlock", "skillfish-gpu-calibrate", "skillfish-menu-icon-fix",
                  "skillfish-aggiorna-mirror", "skillfish-hub"):
         compile((BIN / name).read_text(encoding="utf-8"), name, "exec")
+
+
+# ------------------------------------------------------ the Console session --
+@pytest.mark.parametrize("settings, variables, expected", [
+    (None, [], "-W 1920 -H 1080 -r 60"),
+    ({"console": {"w": 3840, "h": 2160, "r": 120}}, [], "-W 3840 -H 2160 -r 120"),
+    ({"console": {"w": 3840, "h": 2160, "r": 120}}, ["GAMESCOPE_W=1280", "GAMESCOPE_H=720"], "-W 1280 -H 720 -r 120"),
+    ({"console": {"w": "3840; reboot", "h": 2160, "r": 120}}, [], "-W 1920 -H 1080 -r 60"),
+    ({"console": {"w": 3840}}, [], "-W 1920 -H 1080 -r 60"),
+])
+def test_the_console_uses_the_size_chosen_in_the_control_center(box, settings, variables, expected):
+    home = box.tmp / "home"
+    (home / ".config" / "skillfish").mkdir(parents=True)
+    if settings is not None:
+        (home / ".config" / "skillfish" / "control-center.json").write_text(json.dumps(settings))
+    box.fake("gamescope")
+    s = box.script(BIN / "skillfish-gaming-mode", **{
+        "GS=/usr/games/gamescope": "GS=%s" % (box.bin / "gamescope"),
+        "/sys/class/drm": box.tmp / "none", "/usr/local/bin/skillfish-console-native": "true"})
+    box.run("env", "-u", "GAMESCOPE_W", "-u", "GAMESCOPE_H", "-u", "GAMESCOPE_R",
+            "HOME=%s" % home, *variables, "bash", s)
+    assert expected in box.called("gamescope")[0]

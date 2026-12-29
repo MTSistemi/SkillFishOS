@@ -19,7 +19,18 @@ PATH="/usr/games:$PATH"; export PATH
 
 GS=/usr/games/gamescope
 [ -x "$GS" ] || GS=$(command -v gamescope || echo /usr/games/gamescope)
-W="${GAMESCOPE_W:-1920}"; H="${GAMESCOPE_H:-1080}"; R="${GAMESCOPE_R:-60}"
+# The size chosen on the Console page of the Control Center holds for the login
+# screen and the Remote Manager too: they start this with no variables set.
+CHOSEN=$(python3 - "$HOME/.config/skillfish/control-center.json" 2>/dev/null <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1], encoding="utf-8")).get("console") or {}
+w, h, r = (int(c[k]) for k in "whr")
+if 640 <= w <= 7680 and 480 <= h <= 4320 and 24 <= r <= 500:
+    print(w, h, r)
+PY
+)
+read -r CW CH CR <<< "$CHOSEN"
+W="${GAMESCOPE_W:-${CW:-1920}}"; H="${GAMESCOPE_H:-${CH:-1080}}"; R="${GAMESCOPE_R:-${CR:-60}}"
 LOG="$HOME/.local/state/skillfish-console.log"
 mkdir -p "$(dirname "$LOG")"
 
