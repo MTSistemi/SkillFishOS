@@ -851,9 +851,9 @@ put $P 0644 system/usr/share/skillfish/acpi/SSDT-CST.dsl              usr/share/
 put $P 0644 system/usr/share/skillfish/acpi/SSDT-STUBS.aml            usr/share/skillfish/acpi/SSDT-STUBS.aml
 put $P 0644 system/usr/share/skillfish/acpi/SSDT-STUBS.dsl            usr/share/skillfish/acpi/SSDT-STUBS.dsl
 put $P 0644 system/usr/share/skillfish/acpi/LICENSE.SSDT-STUBS        usr/share/skillfish/acpi/LICENSE.SSDT-STUBS
-# Mesa defaults for the APU (unified heap), the shader cache cap, the PipeWire
-# quantum for games: three small files the community converged on (2026-09).
-put $P 0644 system/usr/share/drirc.d/50-skillfish.conf                usr/share/drirc.d/50-skillfish.conf
+# The shader cache cap and the PipeWire quantum for games: two small files the
+# community converged on (2026-09). There was a third one, the unified heap of
+# RADV: with it the driver has no cached memory type left, see COMMUNITY.md.
 put $P 0644 system/etc/environment.d/50-skillfish-mesa.conf           etc/environment.d/50-skillfish-mesa.conf
 put $P 0644 system/etc/pipewire/pipewire.conf.d/50-skillfish-latency.conf etc/pipewire/pipewire.conf.d/50-skillfish-latency.conf
 # The 8-core unlock done before GRUB: an EFI program (Hexxeh, MIT) plus the
