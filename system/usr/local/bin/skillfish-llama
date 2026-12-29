@@ -6,6 +6,7 @@
     skillfish-llama modelli     list the .gguf files on the disk, as JSON
     skillfish-llama conf        show the current settings, as JSON
     skillfish-llama imposta <chiave=valore> ...   change them
+    skillfish-llama pulisci     delete the conversations on the disk, unless they are to be kept
 
 WHY THIS EXISTS
 Misurato sulla .32 il 13/09/2026 con la modalita' AI accesa: tutto il sistema
@@ -282,8 +283,10 @@ def make_prompts_dir(u):
 
 
 def forget_prompts(u):
-    """Deletes the conversations kept on the disk. An engine that is running finds
-    the folder gone and saves nothing more."""
+    """Deletes the conversations kept on the disk.
+
+    ⚠️ An engine that is running makes the folder again and saves there when it
+    stops: the unit calls "pulisci" after that, and the next start does it too."""
     if os.path.lexists(prompts_dir(u)):
         subprocess.run(as_user(u, ["rm", "-rf", "--", prompts_dir(u)]),
                        capture_output=True, text=True, timeout=60)
@@ -512,6 +515,11 @@ def main():
         print(json.dumps(c, indent=1, sort_keys=True))
         return 0
 
+    if azione == "pulisci":
+        if not conf()["remember"] and utente():
+            forget_prompts(utente())
+        return 0
+
     if azione in ("avvia", "riga"):
         u, cmd = riga_comando()
         if azione == "riga":
@@ -525,11 +533,15 @@ def main():
         k = chiave()
         if k:
             os.environ["LLAMA_API_KEY"] = k
+        if "--cache-disk" not in cmd and not conf()["remember"]:
+            forget_prompts(u)
+        # What the engine writes is for its user only, conversations included.
+        os.umask(0o077)
         cmd = as_user(u, cmd)
         os.execvp(cmd[0], cmd)
         return 0  # ⚠️ non ci si arriva: execvp sostituisce il processo.
 
-    print("uso: %s [avvia|riga|modelli|conf|imposta chiave=valore]" % sys.argv[0],
+    print("uso: %s [avvia|riga|modelli|conf|pulisci|imposta chiave=valore]" % sys.argv[0],
           file=sys.stderr)
     return 2
 

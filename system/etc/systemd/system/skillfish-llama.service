@@ -13,6 +13,9 @@ StartLimitBurst=5
 [Service]
 Type=exec
 ExecStart=/usr/local/bin/skillfish-llama avvia
+# The engine saves the conversations while it stops: if they are not to be kept,
+# what it wrote goes away here.
+ExecStopPost=-/usr/local/bin/skillfish-llama pulisci
 Restart=on-failure
 RestartSec=5
 # 78 = no engine or no model on the disk. Trying again changes nothing; the

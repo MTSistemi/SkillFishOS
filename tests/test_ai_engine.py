@@ -220,6 +220,23 @@ def test_only_the_user_can_open_the_conversations_and_off_deletes_them(home, mon
     monkeypatch.setattr(sys, "argv", ["skillfish-llama", "imposta", "remember=0"])
     assert home.main() == 0 and not os.path.exists(folder)
     assert os.path.isdir(os.path.dirname(folder))
+    # a running engine makes the folder again while it stops
+    os.makedirs(folder)
+    monkeypatch.setattr(sys, "argv", ["skillfish-llama", "pulisci"])
+    assert home.main() == 0 and not os.path.exists(folder)
+    assert "ExecStopPost=-/usr/local/bin/skillfish-llama pulisci" in text("system/etc/systemd/system/skillfish-llama.service")
+
+
+def test_what_the_engine_writes_is_for_its_user_only(home, monkeypatch):
+    ran = []
+    monkeypatch.setattr(home.os, "execvp", lambda f, cmd: ran.append(os.umask(0o022)))
+    monkeypatch.setattr(sys, "argv", ["skillfish-llama", "avvia"])
+    before = os.umask(0o022)
+    try:
+        assert home.main() == 0
+    finally:
+        os.umask(before)
+    assert ran == [0o077]
 
 
 def test_a_disk_that_is_nearly_full_is_left_alone(home, monkeypatch):
