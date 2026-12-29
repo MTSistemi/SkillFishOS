@@ -507,7 +507,6 @@ async function aiTune(card, it) {
 }
 // settings modal: pick which modules the web dashboard exposes
 async function openSettings() {
-  const it = LANG === "it";
   let d; try { d = await (await api("/api/config")).json(); } catch (e) { return; }
   let m = $("#settings");
   if (!m) { m = document.createElement("div"); m.id = "settings"; m.className = "overlay"; document.body.appendChild(m); m.addEventListener("click", e => { if (e.target === m) m.style.display = "none"; }); }
@@ -623,7 +622,6 @@ const RENDER = {
   async giochi(card) {
     // Giochi: driver, schedulatore, Proton. La scheda mostra lo stato e apre
     // la pagina vera, come fanno Ventola e Snapshot.
-    const it = LANG === "it";
     card.innerHTML = "<h3>🎮 " + sfC("Games") + '</h3><div id="gk">…</div>';
     let d = {};
     try { d = await (await api("/api/giochi")).json(); } catch (e) {}
@@ -1024,7 +1022,6 @@ function renderHidden() {
   if (!hid.length) { wrap.innerHTML = ""; return; }
   wrap.innerHTML = '<button class="ghost" id="hbtn">➕ ' + hid.length + "</button>";
   $("#hbtn").onclick = () => {
-    const it = LANG === "it";
     let m = $("#hidden-menu"); if (!m) { m = document.createElement("div"); m.id = "hidden-menu"; m.className = "overlay"; document.body.appendChild(m); m.addEventListener("click", e => { if (e.target === m) m.style.display = "none"; }); }
     m.innerHTML = '<div class="setbox"><div class="fr-bar"><span class="fr-title">' + (T("x_closed")) + '</span><span class="fr-sp"></span><button class="fr-btn" id="hm-x">✕</button></div><div class="setgrid">' +
       hid.map(id => `<button class="dbtn" data-r="${id}" style="text-align:left">${MODS[id].icon} ${sfC(MODS[id].name_en || MODS[id].name)}</button>`).join("") + "</div></div>";

@@ -938,7 +938,8 @@ def snapshots_leggi():
     # i piu' recenti in cima, come nella finestra
     try:
         snap.sort(key=lambda s: int(s["num"]), reverse=True)
-    except Exception:
+    except (KeyError, ValueError):
+        # a number snapper wrote in another way: they stay in its order
         pass
     return {"ok": True, "snapshot": snap, "daparte": daparte, "in_uso": in_uso, "spazio": spazio}
 
@@ -2392,10 +2393,11 @@ def hub_source_toggle(name, enable):
     if not re.match(r"^[A-Za-z0-9_-]+$", name or ""):  # no dots/slashes -> no traversal
         return {"ok": False, "error": "Invalid name."}
     root = "/etc/apt/sources.list.d"
-    f = os.path.realpath(os.path.join(root, name + ".sources"))
-    if os.path.dirname(f) != os.path.realpath(root):
-        return {"ok": False, "error": "Invalid name."}
     try:
+        # one of the files that are there, never a path made from what the page sent
+        f = next((os.path.join(root, x) for x in os.listdir(root) if x == name + ".sources"), "")
+        if not f:
+            return {"ok": False, "error": "Invalid name."}
         with open(f, encoding="utf-8") as fh:
             txt = fh.read()
         write_atomic(f, deb822_enabled(txt, enable), 0o644)

@@ -201,6 +201,7 @@ for chiave in ("skillfishos-archive-keyring.asc", "skillfishos-archive-keyring.g
         sf.get("/srv/apt/" + chiave, os.path.join(SCARICO, chiave))
         tot += 1
     except IOError:
+        # not every archive has all three
         pass
 sf.close()
 c.close()

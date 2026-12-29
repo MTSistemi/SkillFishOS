@@ -271,9 +271,11 @@ class Manager(QMainWindow):
         self._loading = False
 
     def _toggle_master(self):
-        ok, out = ctl(["status"]); active = False
-        try: active = json.loads(out).get("active") == "active"
-        except Exception: pass
+        ok, out = ctl(["status"])
+        try:
+            active = json.loads(out).get("active") == "active"
+        except (ValueError, AttributeError):
+            active = False                  # no answer: switching it on is the useful thing
         ok, out = self._privileged(["disable" if active else "enable"])
         if not ok and out:
             QMessageBox.warning(self, "SkillFishOS Remote Manager", out)

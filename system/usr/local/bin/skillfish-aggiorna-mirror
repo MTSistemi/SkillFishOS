@@ -171,6 +171,7 @@ def testata_attuale():
                 else:
                     break
     except (IOError, OSError):
+        # no list yet: the heading below
         pass
     return "\n".join(righe) or "# Where SkillFishOS downloads its updates from."
 

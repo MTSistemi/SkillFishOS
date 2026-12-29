@@ -402,6 +402,7 @@ def main():
     try:
         sys.stdout.reconfigure(line_buffering=True)
     except AttributeError:
+        # not a real terminal or file (the tests): nothing to set
         pass
 
     if os.geteuid() != 0:
