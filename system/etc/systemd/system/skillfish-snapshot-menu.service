@@ -1,0 +1,12 @@
+[Unit]
+Description=SkillFishOS - restore points in the boot menu, after a clean-up of the snapshots
+# Started by skillfish-firstboot-snapshots and by snapper-cleanup.service (drop-in):
+# both delete snapshots, and the menu went on offering them until the next apt.
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/skillfish-snapshot-menu --background
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle

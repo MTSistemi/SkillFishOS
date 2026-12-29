@@ -113,3 +113,39 @@ def test_the_reader_marks_the_one_in_use(disk, monkeypatch):
     rows = [x.split("\t") for x in run(READER).stdout.splitlines() if x.startswith("DAPARTE\t")]
     assert ["DAPARTE", "@-rotto-20261229-200000", "in-uso"] in rows
     assert ["DAPARTE", "@-annullato-20261201-100000", ""] in rows
+
+
+NAME = "@-rotto-20261229-200000"
+
+
+def test_going_back_mends_a_menu_written_in_between(disk, monkeypatch):
+    # restored, not restarted, and update-grub ran: it saw the name of that moment
+    grub = disk / NAME / "boot" / "grub"
+    grub.mkdir(parents=True)
+    (grub / "grub.cfg").write_text("linux /%s/boot/vmlinuz root=UUID=1 rootflags=subvol=%s\n" % (NAME, NAME))
+    monkeypatch.setenv("RUNNING", NAME)
+    assert run(TOOL, "--annulla").returncode == 0
+    assert (disk / "@/boot/grub/grub.cfg").read_text() == "linux /@/boot/vmlinuz root=UUID=1 rootflags=subvol=@\n"
+
+
+def restore(disk, tmp_path):
+    (disk / "@/.snapshots/4/snapshot").mkdir(parents=True)
+    btrfs = tmp_path / "bin" / "btrfs"
+    btrfs.write_text('#!/bin/bash\n[ "$2" = snapshot ] && cp -a "$3" "$4"\n')
+    r = run(TOOL, "4", "--yes")
+    assert r.returncode == 0, r.stderr
+
+
+def test_a_restored_system_does_not_look_hung(disk, tmp_path):
+    restore(disk, tmp_path)
+    assert (disk / "@/var/lib/skillfish/clean-shutdown").exists()
+
+
+def test_a_kernel_waiting_does_not_enter_the_restored_system(disk, tmp_path):
+    cache = disk / "@cache" / "skillfishos-kernel"
+    cache.mkdir(parents=True)
+    (cache / "pending").write_text("KVER=x\n")
+    restore(disk, tmp_path)
+    assert not (cache / "pending").exists()
+    assert run(TOOL, "--annulla").returncode == 0
+    assert (cache / "pending").exists(), "going back brings back what was waiting"

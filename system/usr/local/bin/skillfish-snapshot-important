@@ -1,0 +1,32 @@
+#!/bin/sh
+# Mark the snapshots of an update that changed what the machine starts with.
+#
+# snapper keeps the important snapshots on a count of their own, so the way back from
+# a new kernel does not go away with the next two updates of a text editor. The hook of
+# Debian (80snapper) never marks anything: this runs right after it, at the end of the
+# same apt transaction (/etc/apt/apt.conf.d/99-skillfish-snapshots).
+#
+# What changed is read by comparing the package list inside the "pre" snapshot with the
+# one of now. SKILLFISH_ROOT is for the tests.
+set -u
+R="${SKILLFISH_ROOT:-}"
+
+PRE=$(cat "$R/var/tmp/snapper-apt" 2>/dev/null)
+case "$PRE" in ''|*[!0-9]*) exit 0 ;; esac
+OLD="$R/.snapshots/$PRE/snapshot/var/lib/dpkg/status"
+[ -r "$OLD" ] || exit 0
+
+# name and version of the packages without which there is no start
+startup() {
+    awk '/^Package: / { p = $2; s = ""; v = "" } /^Status: / { s = $NF } /^Version: / { v = $2 }
+         /^$/ { if (p != "" && s == "installed") print p, v; p = "" }
+         END { if (p != "" && s == "installed") print p, v }' "$1" |
+        grep -E '^(linux-image-[^ ]*|systemd|udev|libc6|grub-[^ ]*|grub2-common|shim-[^ ]*|initramfs-tools-core|dracut|cryptsetup-initramfs|skillfish-boot|skillfish-mesa) ' | sort
+}
+[ "$(startup "$OLD")" = "$(startup "$R/var/lib/dpkg/status")" ] && exit 0
+
+POST=$(grep -ls "<pre_num>$PRE</pre_num>" "$R"/.snapshots/*/info.xml 2>/dev/null |
+       sed 's|/info.xml$||; s|.*/||' | sort -n | tail -1)
+snapper -c root modify --userdata important=yes "$PRE" ${POST:+"$POST"} >/dev/null 2>&1 &&
+    echo "SkillFishOS: the snapshots of this update are kept longer (it changes what the system starts with)"
+exit 0

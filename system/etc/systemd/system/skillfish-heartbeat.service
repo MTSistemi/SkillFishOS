@@ -8,7 +8,18 @@ After=local-fs.target
 RequiresMountsFor=/var/lib
 
 [Service]
-Type=notify
+# ⚠️ ONLY A MISSED WATCHDOG MAY REBOOT. FailureAction acts on every way of failing: with
+# Type=notify, a python3 left unusable by an update, a full memory or a read-only
+# /var/lib would have rebooted the board seconds after each start, for ever. So the
+# service counts as started at once, and every exit and signal counts as a clean end.
+# A missed watchdog stays a failure whatever the process dies of: systemd writes the
+# reason down before it sends the signal (tried with systemd 262).
+Type=simple
+NotifyAccess=main
+SuccessExitStatus=1 2 120 126 127 SIGKILL SIGABRT SIGSEGV SIGBUS SIGILL SIGFPE
+SuccessExitStatus=CHDIR NICE FDS EXEC MEMORY LIMITS OOM_ADJUST SIGNAL_MASK STDIN STDOUT CHROOT IOPRIO CGROUP SETSID SETSCHEDULER CPUAFFINITY GROUP USER CAPABILITIES NAMESPACE NO_NEW_PRIVILEGES KEYRING STATE_DIRECTORY CREDENTIALS
+OOMPolicy=continue
+OOMScoreAdjust=-900
 ExecStart=/usr/bin/python3 /usr/local/bin/skillfish-heartbeat
 StateDirectory=skillfish-heartbeat
 # 180 s, not less: a btrfs fsync can stall for a while under heavy writes (a

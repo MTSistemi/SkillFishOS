@@ -226,7 +226,7 @@ def kernel(machine, tmp_path):
 
 def test_a_downloaded_kernel_is_tried_until_it_is_in(kernel):
     kernel.fake("apt-get", "exit 100")
-    assert kernel.go() == 1 and (kernel.cache / "pending").exists() and len(list(kernel.cache.iterdir())) == 3
+    assert kernel.go() == 1 and (kernel.cache / "pending").exists() and len(list(kernel.cache.glob("*.deb"))) == 2
     kernel.fake("apt-get", "exit 0")
     assert kernel.go() == 0 and not list(kernel.cache.iterdir())
     calls = kernel.log.read_text()
@@ -238,3 +238,73 @@ def test_a_kernel_downloaded_by_halves_is_not_installed(kernel):
     kernel.fake("dpkg-deb", "exit 2")
     assert kernel.go() == 1 and not list(kernel.cache.iterdir())
     assert "apt-get" not in kernel.log.read_text()
+
+
+SHA = hashlib.sha256(b"x").hexdigest()
+
+
+def ask(kernel, img=SHA, hdr=SHA, there=False):
+    (kernel.cache / "pending").write_text(
+        "KVER=7.4.1-skillfishos\nDEBVER=7.4.1-1\nBASE=https://example.test/r\nSHA_IMG=%s\nSHA_HDR=%s\n" % (img, hdr))
+    for f in kernel.cache.glob("*.deb"):
+        if not there:
+            f.unlink()
+
+
+@pytest.fixture()
+def fetching(kernel, monkeypatch):
+    monkeypatch.setenv("SKILLFISH_KERNEL_WAIT", "0")
+    kernel.fake("curl", 'printf x > "$4"')          # curl -fsSL URL -o FILE
+    return kernel
+
+
+def test_a_kernel_that_did_not_arrive_is_fetched_later(fetching):
+    ask(fetching)
+    fetching.fake("curl", "exit 6")
+    assert fetching.go() == 1 and (fetching.cache / "pending").exists()      # next start again
+    assert not (fetching.cache / "attempts").exists(), "no network is not a failed install"
+    fetching.fake("curl", 'printf x > "$4"')
+    assert fetching.go() == 0 and not list(fetching.cache.iterdir())
+    assert "https://example.test/r/linux-image-7.4.1-skillfishos_7.4.1-1_amd64.deb" in fetching.log.read_text()
+
+
+def test_a_kernel_that_is_not_ours_is_never_installed(fetching):
+    ask(fetching, img="0" * 64)
+    assert fetching.go() == 1 and not list(fetching.cache.iterdir())
+    assert "apt-get" not in fetching.log.read_text()
+
+
+def test_a_damaged_kernel_on_the_disk_is_fetched_again(fetching):
+    ask(fetching, there=True)
+    (fetching.cache / "linux-image-7.4.1-skillfishos_7.4.1-1_amd64.deb").write_text("rotten")
+    assert fetching.go() == 0
+    assert fetching.log.read_text().count("curl ") == 1
+
+
+def test_a_kernel_that_breaks_apt_is_not_tried_for_ever(kernel):
+    kernel.fake("apt-get", "exit 100")
+    assert [kernel.go() for _ in range(3)] == [1, 1, 1] and (kernel.cache / "pending").exists()
+    assert kernel.go() == 1 and not list(kernel.cache.iterdir())
+    assert kernel.log.read_text().count("apt-get") == 3 and kernel.go() == 0
+
+
+def test_the_wrapper_carries_the_sums_of_the_kernels(tmp_path):
+    src = (ROOT / "kernel-build/scripts/build-kernel-wrapper.sh").read_text(encoding="utf-8")
+    debs = tmp_path / "debs" / "bc250"
+    debs.mkdir(parents=True)
+    for v in ("7.4.1-skillfishos", "7.4.1-skillfishos-x64"):
+        for p in ("image", "headers"):
+            (debs / ("linux-%s-%s_7.4.1-1_amd64.deb" % (p, v))).write_text(p + v)
+    out = tmp_path / "wrap"
+    script = tmp_path / "w.sh"
+    src = src.replace("/root/wrap", str(out)).replace('"/root/skillfishos', '"%s/skillfishos' % tmp_path)
+    script.write_text(src.replace("${BASH_SOURCE[0]}", str(ROOT / "kernel-build/scripts/x")))
+    cmd = ["bash", str(script), "7.4.1-skillfishos", "7.4.1-1", "kernel-7.4.1", "7.4.1-1", "7.4.1-skillfishos-x64"]
+    assert subprocess.run(cmd, capture_output=True).returncode != 0, "without the .deb files there is nothing to vouch for"
+    r = subprocess.run(cmd, env=dict(os.environ, DEB_DIR=str(tmp_path / "debs")), capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    post = (out / "DEBIAN/postinst").read_text()
+    for v in ("7.4.1-skillfishos", "7.4.1-skillfishos-x64"):
+        for p in ("image", "headers"):
+            assert hashlib.sha256((p + v).encode()).hexdigest() in post
+    assert subprocess.run(["sh", "-n", str(out / "DEBIAN/postinst")]).returncode == 0
