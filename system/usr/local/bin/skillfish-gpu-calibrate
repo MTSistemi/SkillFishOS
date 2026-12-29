@@ -70,6 +70,39 @@ def sh(cmd, timeout=None):
                           stderr=subprocess.STDOUT, timeout=timeout)
 
 
+def msg(it, en):
+    u"""Italian or English, from the locale of the system when we have none."""
+    lingua = os.environ.get("LC_ALL") or os.environ.get("LANG") or ""
+    if not lingua:
+        try:
+            m = re.search(r'^LANG="?([^"\n]+)', io.open("/etc/default/locale").read(), re.M)
+            lingua = m.group(1) if m else ""
+        except (IOError, OSError):
+            pass
+    return it if lingua.lower().startswith("it") else en
+
+
+def altro_governor():
+    u"""Why this program cannot tune this board, or "" if it can.
+
+    ⚠️ The curve we write is the one of cyan-skillfish-governor. With the V/F
+    governor at work nobody reads it: every step of the calibration tested the
+    same curve, the one of the V/F governor, and the half hour ended with a
+    voltage that had never been applied, saved as the right one for the board.
+    """
+    if subprocess.call(["systemctl", "is-active", "--quiet", "skillfish-vf-governor"]) == 0:
+        return msg("Su questa scheda la GPU la guida skillfish-vf-governor, e questa taratura "
+                   "scrive la curva dell'altro governor: non misurerebbe niente. La curva si "
+                   "regola nel Tuner del Control Center.",
+                   "On this board skillfish-vf-governor drives the GPU, and this calibration "
+                   "writes the curve of the other governor: it would measure nothing. The curve "
+                   "is set in the Tuner of the Control Center.")
+    if not os.path.exists(GOV):
+        return msg("Manca %s: non c'e' una curva da tarare.",
+                   "%s is missing: there is no curve to calibrate.") % GOV
+    return ""
+
+
 def curva(mv_top):
     u"""Punti della curva per una data tensione di punta.
 
@@ -180,6 +213,11 @@ def taratura(rapida=False):
               file=sys.stderr)
         return 2
 
+    perche = altro_governor()
+    if perche:
+        print(perche, file=sys.stderr)
+        return 2
+
     partenza = leggi_curva()
     mv_partenza = min(max(v for _, v in partenza), MV_MAX) if partenza else 1000
     segna(partenza)
@@ -260,13 +298,17 @@ def verifica(secondi=180):
         return 1
     if err or reset:
         print("ESITO: %d risultati sbagliati, %d reset dell'anello." % (err, reset))
-        print("Serve una taratura: skillfish-gpu-calibrate taratura")
+        print(altro_governor() or "Serve una taratura: skillfish-gpu-calibrate taratura")
         return 1
     print("ESITO: nessun errore. La curva in uso regge.")
     return 0
 
 
 def stato():
+    perche = altro_governor()
+    if perche:
+        print(perche)
+        return 0
     print("curva in uso:")
     for f, v in leggi_curva():
         print("  %5d MHz  %4d mV" % (f, v))

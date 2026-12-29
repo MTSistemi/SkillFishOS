@@ -51,6 +51,9 @@ if [ ! -s "$SCELTE" ]; then
 fi
 
 echo "scelte: $(tr '\n' ' ' < "$SCELTE")"
+# The state of an earlier attempt goes: the window would read its "incompleto"
+# and stop looking before the new one has begun.
+rm -f /var/lib/skillfish/flatpaks-stato.json
 # --no-block: la finestra deve poter mostrare l'avanzamento mentre il servizio
 # lavora, non restare ferma ad aspettare che finisca.
 systemctl start --no-block "$SERVIZIO"

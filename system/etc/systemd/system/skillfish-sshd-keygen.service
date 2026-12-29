@@ -21,7 +21,8 @@ Description=SkillFishOS - genera le chiavi host SSH al primo avvio
 Documentation=man:ssh-keygen(1)
 ConditionPathExists=!/etc/ssh/ssh_host_ed25519_key
 Before=ssh.service ssh.socket sshd.service
-Wants=ssh.service
+# No Wants=ssh.service: it started SSH at every boot, even where the user had
+# disabled it. Before= is enough, whoever wants SSH has it enabled.
 
 [Service]
 Type=oneshot

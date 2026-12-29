@@ -41,12 +41,6 @@ if [ ! -s "$SCELTE" ]; then
     exit 0
 fi
 
-LIBERI=$(df -BM --output=avail /var/lib/flatpak 2>/dev/null | tail -1 | tr -dc '0-9')
-if [ -n "$LIBERI" ] && [ "$LIBERI" -lt 3000 ]; then
-    log "solo ${LIBERI} MB liberi: ne servono almeno 3000, riprovo al prossimo avvio"
-    exit 0
-fi
-
 # --- che nome ha, questa cosa -----------------------------------------------
 # Nel catalogo, accanto a ogni id, c'e' il nome da mostrare. Serve alla
 # finestra: "com.heroicgameslauncher.hgl" non lo legge nessuno.
@@ -122,6 +116,14 @@ peso_atteso() { # peso_atteso <id> -> KB, 0 se non si sa
         }
         END { if (!trovato) printf "0" }'
 }
+
+# The window is told, or it would wait for ever in front of an empty page.
+LIBERI=$(df -BM --output=avail /var/lib/flatpak 2>/dev/null | tail -1 | tr -dc '0-9')
+if [ -n "$LIBERI" ] && [ "$LIBERI" -lt 3000 ]; then
+    log "solo ${LIBERI} MB liberi: ne servono almeno 3000, riprovo al prossimo avvio"
+    scrivi_stato -1 0 "spazio"
+    exit 0
+fi
 
 scrivi_stato 0 0 "inizio"
 

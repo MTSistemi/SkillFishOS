@@ -31,7 +31,7 @@ case "$AZIONE" in
   fw-list)      fwupdmgr get-updates --json 2>/dev/null || echo '{"Devices":[]}' ;;
   apt-update)   apt-get update ;;
   apt-upgrade)  apt-get update && apt-get "${APTOPT[@]}" full-upgrade ;;
-  apt-install)  [ $# -ge 1 ] || { echo "nessun pacchetto"; exit 2; }; apt-get update; apt-get "${APTOPT[@]}" install "$@" ;;
-  apt-remove)   [ $# -ge 1 ] || { echo "nessun pacchetto"; exit 2; }; apt-get "${APTOPT[@]}" purge "$@"; apt-get "${APTOPT[@]}" autoremove ;;
+  apt-install)  [ $# -ge 1 ] || { echo "nessun pacchetto"; exit 2; }; nomi_pacchetto "$@" || exit 2; apt-get update; apt-get "${APTOPT[@]}" install "$@" ;;
+  apt-remove)   [ $# -ge 1 ] || { echo "nessun pacchetto"; exit 2; }; nomi_pacchetto "$@" || exit 2; apt-get "${APTOPT[@]}" purge "$@"; apt-get "${APTOPT[@]}" autoremove ;;
   *) echo "uso: skillfish-hub-helper tx-start aggiorna|installa|rimuovi|elenchi|firmware ... | conta | fw-refresh | fw-list | apt-update | apt-upgrade | apt-install | apt-remove"; exit 2 ;;
 esac

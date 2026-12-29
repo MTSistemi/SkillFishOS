@@ -3,7 +3,7 @@
 # Categories (incl. Flatpak & Snap), search, app pages with remote screenshots,
 # ODRS ratings & reviews, rich metadata, sort/filter, full system updates,
 # repository/source management and per-backend on/off switches. PyQt6, brass.
-import sys, os, re, json, subprocess, html, hashlib, urllib.request, urllib.parse, urllib.error
+import sys, os, re, json, time, subprocess, html, hashlib, urllib.request, urllib.parse, urllib.error
 
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize, QTimer, QRect, QPoint, QRectF
 from PyQt6.QtGui import QIcon, QPixmap, QPainter, QColor
@@ -1007,8 +1007,28 @@ def tx_stato():
     return _leggi_json(TX_JSON)
 
 
+def tx_interrotta(st):
+    u"""The state says it is running, but nobody is working at it any more.
+
+    The state file is closed by the transaction itself. A power cut or a hang
+    leaves "in-corso" written for ever, and the Hub said an update was running at
+    every start, with a window that never came to an end. The systemd unit knows.
+    A file just written is not judged: the unit may still have to start.
+    """
+    if st.get("stato") != "in-corso" or not os.path.isdir("/run/systemd/system"):
+        return False
+    try:
+        if abs(time.time() - float(st["quando"])) < 15:
+            return False
+    except (KeyError, TypeError, ValueError):
+        return False
+    _rc, out, _e = run(["systemctl", "is-active", "skillfish-hub-tx.service"], 10)
+    return out.strip() in ("inactive", "failed")
+
+
 def tx_in_corso():
-    return tx_stato().get("stato") == "in-corso"
+    st = tx_stato()
+    return st.get("stato") == "in-corso" and not tx_interrotta(st)
 
 
 def tx_avvia(azione, *argomenti):
@@ -1044,6 +1064,7 @@ class SeguiTransazione(QDialog):
         self.resize(720, 470)
         self._alla_fine = alla_fine
         self._pos = 0
+        self._giri = 0
         v = QVBoxLayout(self)
         t = QLabel(titolo)
         t.setStyleSheet("color:#e8c878;font-size:15px;font-weight:700;")
@@ -1103,6 +1124,20 @@ class SeguiTransazione(QDialog):
                             self.bar.setRange(0, 100)
                             self.bar.setValue(v)
         st = tx_stato()
+        self._giri += 1
+        if self._giri % 12 == 0 and tx_interrotta(st):      # about every 5 seconds
+            self._timer.stop()
+            self.bar.setRange(0, 100)
+            self.bar.setValue(0)
+            self.log.appendPlainText(
+                "\n" + L("! Interrotta: l'operazione si è fermata prima della fine. "
+                         "Premi «Aggiorna tutto» per riprenderla.",
+                         "! Interrupted: the operation stopped before the end. "
+                         "Press “Update all” to pick it up again."))
+            if self._alla_fine:
+                self._alla_fine(None)
+                self._alla_fine = None
+            return
         if st.get("stato") == "finita":
             self._timer.stop()
             self.bar.setRange(0, 100)
@@ -2831,10 +2866,20 @@ class Hub(QMainWindow):
         import base64
         signed = ""
         if keyurl.text().strip():
-            rc, o, e = run(["bash", "-c", "curl -fsSL %s" % keyurl.text().strip()], 30)
+            # The address is an argument, never a piece of a shell command. And
+            # without the key the repository is not added: apt would refuse it, or
+            # worse, take it on the word of another key.
+            rc, o, e = run(["curl", "-fsSL", "--proto", "=https,http", "--max-time", "25",
+                            "--", keyurl.text().strip()], 30)
             if rc == 0 and o:
-                run(["pkexec", LOCALE, "key-add", nm, base64.b64encode(o.encode()).decode()], 30)
-                signed = "Signed-By: /usr/share/keyrings/%s.gpg\n" % nm
+                rc, _o, e = run(["pkexec", LOCALE, "key-add", nm, base64.b64encode(o.encode()).decode()], 120)
+            if rc != 0 or not o:
+                QMessageBox.warning(self, "SkillFishOS Hub",
+                                    L("La chiave non è stata aggiunta, e quindi nemmeno il repository.",
+                                      "The key was not added, and so neither was the repository.")
+                                    + ("\n\n" + e.strip()[-300:] if e.strip() else ""))
+                return
+            signed = "Signed-By: /usr/share/keyrings/%s.gpg\n" % nm
         content = "Types: deb\nURIs: %s\nSuites: %s\nComponents: %s\n%sEnabled: yes\n" % (uri.text().strip(), suite.text().strip(), comps.text().strip(), signed)
         self._run_op(["pkexec", LOCALE, "repo-add", nm, base64.b64encode(content.encode()).decode()], L("Aggiungo il repository…", "Adding the repository…"))
     def repo_remove(self, name):

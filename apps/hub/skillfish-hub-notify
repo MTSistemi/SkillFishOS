@@ -80,6 +80,22 @@ def scrivi(percorso, dati):
         pass   # non poter ricordare l'avviso non e' un buon motivo per non darlo
 
 
+def apri_hub():
+    u"""Opens the Hub outside this service.
+
+    ⚠️ We are a oneshot unit: when we end, systemd closes everything left in our
+    cgroup, and the Hub we had just started went with it. It gets its own unit.
+    """
+    hub = "/usr/local/bin/skillfish-hub"
+    try:
+        if subprocess.call(["systemd-run", "--user", "--collect", "--quiet",
+                            "--slice=app.slice", hub]) == 0:
+            return
+    except OSError:
+        pass   # no systemd-run: started as a child, better than nothing
+    subprocess.Popen([hub], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def avvisa(titolo, corpo):
     u"""Manda la notifica, col pulsante per aprire l'Hub se libnotify lo sa fare.
 
@@ -101,8 +117,7 @@ def avvisa(titolo, corpo):
             return
         if p.returncode == 0:
             if (fuori or b"").decode("utf-8", "replace").strip() == "apri":
-                subprocess.Popen(["/usr/local/bin/skillfish-hub"],
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                apri_hub()
             return
     except (OSError, ValueError):
         pass

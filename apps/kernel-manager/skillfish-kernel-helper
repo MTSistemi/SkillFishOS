@@ -58,7 +58,9 @@ case "$ACTION" in
     # Collect dpkg packages that own this kernel version.
     PKGS=""
     for p in "linux-image-${KV}" "linux-headers-${KV}" "linux-image-${KV}-dbg" "linux-headers-${KV}-dbg"; do
-      if dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "install ok installed"; then
+      # " ok installed", not "install ok installed": our kernels are on hold, and
+      # a held one was taken for "not dpkg-managed" and its files deleted by hand.
+      if dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q " ok installed$"; then
         PKGS="$PKGS $p"
       fi
     done

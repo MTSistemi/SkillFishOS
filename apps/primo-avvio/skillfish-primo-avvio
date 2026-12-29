@@ -392,6 +392,13 @@ class PaginaAvanzamento(QWidget):
             self.nota.setText(L("Tutto pronto. Le applicazioni sono nel menu.",
                                 "All set. The applications are in the menu."))
             self.t.stop()
+        elif fase == "spazio":
+            self.nota.setText(L(
+                "Non c'e' abbastanza spazio: servono almeno 3 GB liberi. Fai "
+                "posto e riavvia, il sistema ci riprova da solo.",
+                "There is not enough space: at least 3 GB must be free. Make "
+                "room and restart, the system will try again by itself."))
+            self.t.stop()
         elif fase == "incompleto":
             self.nota.setText(L(
                 "Qualcosa non si e' scaricato. Non serve fare niente: il "

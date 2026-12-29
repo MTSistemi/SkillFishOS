@@ -79,7 +79,7 @@ awk '
 # only what is still missing: a second run, or a package put back by hand, is fine
 : > "$WORK/removed"
 while read -r p; do
-  dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || echo "$p" >> "$WORK/removed"
+  dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q ' ok installed$' || echo "$p" >> "$WORK/removed"
 done < "$WORK/removed-all"
 echo "removed by that update: $(wc -l < "$WORK/removed-all") packages, still missing: $(wc -l < "$WORK/removed")"
 
@@ -119,7 +119,7 @@ dpkg-query -W -f='${db:Status-Abbrev}\t${Package}\t${Depends}\t${Breaks}, ${Conf
     done | sort -u > "$WORK/drop"
 [ -s "$WORK/drop" ] && echo "left out, replaced by newer packages: $(tr '\n' ' ' < "$WORK/drop")"
 grep -vxF -f "$WORK/drop" "$WORK/removed" > "$WORK/s" || true
-if [ ! -s "$WORK/s" ] && dpkg-query -W -f='${Status}' skillfish-desktop-guard 2>/dev/null | grep -q 'install ok installed'; then
+if [ ! -s "$WORK/s" ] && dpkg-query -W -f='${Status}' skillfish-desktop-guard 2>/dev/null | grep -q ' ok installed$'; then
   echo "Everything that update removed is installed again, and skillfish-desktop-guard too. Nothing to do."
   exit 0
 fi

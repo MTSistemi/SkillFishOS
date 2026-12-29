@@ -48,6 +48,24 @@ ATTESA=(-o DPkg::Lock::Timeout=120)
 APTOPT=(-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
         -o Dpkg::Use-Pty=0 "${ATTESA[@]}")
 
+# Names that go on the command line of apt. Everything that is not a plain name is
+# refused: an option (-o...), a local file (./x.deb, which would get in through the
+# door meant for our signed repositories) and "name-", which for apt means REMOVE.
+nomi_pacchetto() {
+  local n
+  for n in "$@"; do
+    [[ $n =~ ^[a-z0-9][a-z0-9+.-]*[a-z0-9+.](:[a-z0-9]+)?$ ]] \
+      || { echo "nome di pacchetto non valido: $n" >&2; return 1; }
+  done
+}
+# fwupd: the id of a device is a SHA-1, or a GUID.
+id_dispositivi() {
+  local d
+  for d in "$@"; do
+    [[ $d =~ ^[0-9a-fA-F][0-9a-fA-F-]{7,63}$ ]] || { echo "dispositivo non valido: $d" >&2; return 1; }
+  done
+}
+
 safe_name() { case "$1" in (''|*/*|*..*) echo "nome non valido" >&2; exit 2;; esac; }
 
 # ⚠️ Un percorso che arriva da fuori, e qui siamo root: deve essere assoluto e
@@ -62,10 +80,14 @@ percorso_sicuro() {
 tx_attiva() { systemctl is-active --quiet "${UNITA}.service"; }
 
 scrivi_stato() {   # scrivi_stato <stato> <rc> <azione...>
-  local st="$1" rc="$2"; shift 2
+  local st="$1" rc="$2" az; shift 2
+  # a quote in the name of a file must not break the JSON: the window would not
+  # read the end of the transaction, and would wait for it for ever
+  az=${*//\\/\\\\}; az=${az//\"/\\\"}; az=${az//[[:cntrl:]]/ }
   printf '{"stato":"%s","rc":%s,"azione":"%s","quando":%s}\n' \
-         "$st" "$rc" "$*" "$(date +%s)" > "$TXJSON"
-  chmod 0644 "$TXJSON"
+         "$st" "$rc" "$az" "$(date +%s)" > "$TXJSON.nuovo"
+  chmod 0644 "$TXJSON.nuovo"
+  mv -f "$TXJSON.nuovo" "$TXJSON"
 }
 
 # ⚠️ L'AGGIORNAMENTO NON DEVE MORIRE CON LA FINESTRA.
@@ -103,7 +125,7 @@ tx_start() {   # tx_start <azione> [argomenti...]
 # update» e le stesse righe restano nell'elenco per sempre. Quindi si fa il giro
 # degli utenti che ne hanno una e si aggiorna la loro, come loro.
 per_ogni_flatpak_utente() {   # per_ogni_flatpak_utente <comando flatpak...>
-  local d u h
+  local d u h rc=0
   for d in /home/*/.local/share/flatpak; do
     [ -d "$d/app" ] || continue
     h=${d%/.local/share/flatpak}
@@ -111,8 +133,9 @@ per_ogni_flatpak_utente() {   # per_ogni_flatpak_utente <comando flatpak...>
     id "$u" >/dev/null 2>&1 || continue
     # ⚠️ XDG_RUNTIME_DIR via: da root punta a /run/user/0, che l'utente non
     # puo' scrivere, e dconf riempie il registro di CRITICAL a ogni giro.
-    runuser -u "$u" -- env -u XDG_RUNTIME_DIR HOME="$h" "$@" || true
+    runuser -u "$u" -- env -u XDG_RUNTIME_DIR HOME="$h" "$@" || rc=$?
   done
+  return $rc
 }
 
 # Il lavoro vero. Lo chiama systemd (o il ripiego qui sopra), mai l'utente.
@@ -128,6 +151,9 @@ esegui_azione() {
       fi
       ;;
     aggiorna)
+      # An update cut short (power, a crash) leaves dpkg halfway, and then apt
+      # refuses everything until this is done. With nothing to finish it is a no-op.
+      dpkg --force-confdef --force-confold --configure -a || true
       apt-get "${ATTESA[@]}" update || RC=$?
       apt-get "${APTOPT[@]}" full-upgrade || RC=$?
       if command -v flatpak >/dev/null 2>&1; then
@@ -138,7 +164,7 @@ esegui_azione() {
         # pacchetto che non riesce ad aggiornarsi. flatpak toglie solo cio' da
         # cui non dipende piu' niente, quindi qui non si perde nulla di vivo.
         flatpak uninstall --unused -y --noninteractive || true
-        per_ogni_flatpak_utente flatpak --user update -y --noninteractive
+        per_ogni_flatpak_utente flatpak --user update -y --noninteractive || RC=$?
         per_ogni_flatpak_utente flatpak --user uninstall --unused -y --noninteractive
       fi
       if command -v snap >/dev/null 2>&1; then
@@ -147,11 +173,13 @@ esegui_azione() {
       ;;
     installa)
       [ $# -ge 1 ] || { echo "nessun pacchetto"; exit 2; }
+      nomi_pacchetto "$@" || exit 2
       apt-get "${ATTESA[@]}" update || true
       apt-get "${APTOPT[@]}" install "$@" || RC=$?
       ;;
     rimuovi)
       [ $# -ge 1 ] || { echo "nessun pacchetto"; exit 2; }
+      nomi_pacchetto "$@" || exit 2
       apt-get "${APTOPT[@]}" purge "$@" || RC=$?
       apt-get "${APTOPT[@]}" autoremove || true
       ;;
@@ -159,6 +187,7 @@ esegui_azione() {
       # ⚠️ Il firmware si aggiorna UNO alla volta e solo se richiesto per id.
       # Non è un pacchetto: se va storto non si reinstalla, si cambia scheda.
       [ $# -ge 1 ] || { echo "nessun dispositivo"; exit 2; }
+      id_dispositivi "$@" || exit 2
       for d in "$@"; do
         fwupdmgr update "$d" -y --no-reboot-check || RC=$?
       done
@@ -250,9 +279,15 @@ conta_aggiornamenti() {   # conta_aggiornamenti [dentro]
 repo_aggiungi() {   # repo_aggiungi <nome> <base64 del file .sources>
   local NAME="${1:-}" B64="${2:-}"
   safe_name "$NAME"
-  printf '%s' "$B64" | base64 -d > "${SRCDIR}/${NAME}.sources"
-  chmod 0644 "${SRCDIR}/${NAME}.sources"
-  apt-get "${ATTESA[@]}" update
+  local F="${SRCDIR}/${NAME}.sources" RC=0
+  # apt does not read a file with this ending: a source written halfway never counts
+  printf '%s' "$B64" | base64 -d > "$F.nuovo" && [ -s "$F.nuovo" ] \
+    || { rm -f "$F.nuovo"; echo "sorgente non valida: ${NAME}" >&2; exit 1; }
+  chmod 0644 "$F.nuovo"; mv -f "$F.nuovo" "$F"
+  # The result is that of apt: with a wrong address or a missing key it used to
+  # say OK, and the repository gave nothing.
+  apt-get "${ATTESA[@]}" update || RC=$?
+  [ "$RC" -eq 0 ] || { echo "repo-add ${NAME}: apt rc=$RC" >&2; exit "$RC"; }
   echo "OK repo-add ${NAME}"
 }
 
@@ -281,7 +316,10 @@ repo_accendi() {   # repo_accendi <nome> <0|1>
 chiave_aggiungi() {   # chiave_aggiungi <nome> <base64 della chiave armored>
   local NAME="${1:-}" B64="${2:-}"
   safe_name "$NAME"
-  printf '%s' "$B64" | base64 -d | gpg --dearmor > "${KEYDIR}/${NAME}.gpg"
-  chmod 0644 "${KEYDIR}/${NAME}.gpg"
+  local F="${KEYDIR}/${NAME}.gpg"
+  # a page that is not a key (a 404, say) must not replace a good one
+  printf '%s' "$B64" | base64 -d | gpg --dearmor > "$F.nuovo" && [ -s "$F.nuovo" ] \
+    || { rm -f "$F.nuovo"; echo "chiave non valida: ${NAME}" >&2; exit 1; }
+  chmod 0644 "$F.nuovo"; mv -f "$F.nuovo" "$F"
   echo "OK key-add ${NAME}"
 }

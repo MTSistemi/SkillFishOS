@@ -7,7 +7,9 @@ ConditionKernelCommandLine=!boot=live
 
 [Service]
 Type=oneshot
-RemainAfterExit=yes
+# No RemainAfterExit: at the first boot this runs before anybody has chosen, and
+# exits. Left "active", the start asked by the first-run window did nothing, and
+# the chosen applications arrived only after a reboot.
 ExecStart=/usr/local/bin/skillfish-install-flatpaks
 
 [Install]

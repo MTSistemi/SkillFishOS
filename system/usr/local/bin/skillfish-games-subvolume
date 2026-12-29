@@ -129,25 +129,50 @@ crea() {
     sotto_root=$(mktemp -d)
     mount -o subvolid=5 "$dev" "$sotto_root" || { rmdir "$sotto_root"; return 1; }
     if [ ! -d "$sotto_root/$SOTTO" ]; then
-        btrfs subvolume create "$sotto_root/$SOTTO" >/dev/null && msg "creato il sottovolume $SOTTO"
+        if ! btrfs subvolume create "$sotto_root/$SOTTO" >/dev/null; then
+            umount "$sotto_root"; rmdir "$sotto_root"
+            msg "non sono riuscito a creare il sottovolume $SOTTO"
+            return 1
+        fi
+        msg "creato il sottovolume $SOTTO"
     fi
     umount "$sotto_root"; rmdir "$sotto_root"
 
     mkdir -p /games
+    local riga=""
     if ! grep -q "subvol=/$SOTTO" /etc/fstab 2>/dev/null; then
         local uuid opts
         uuid=$(blkid -s UUID -o value "$dev")
-        opts=$(findmnt -no OPTIONS / | sed 's/subvol=[^,]*,\?//; s/,$//')
-        printf 'UUID=%s /games btrfs %s,subvol=/%s 0 0\n' "$uuid" "$opts" "$SOTTO" >> /etc/fstab
+        [ -n "$uuid" ] || { msg "non trovo l'UUID di $dev"; return 1; }
+        # ⚠️ subvolid= goes too, not only subvol=: it is the id of the ROOT
+        # subvolume, and with both of them btrfs refuses the mount.
+        # nofail: a library of games that is not there must not stop the boot.
+        opts=$(findmnt -no OPTIONS / | tr ',' '\n' | grep -vE '^(subvol|subvolid)=|^(ro|nofail)$' | paste -sd, -)
+        riga=$(printf 'UUID=%s /games btrfs %snofail,subvol=/%s 0 0' "$uuid" "${opts:+$opts,}" "$SOTTO")
+        # a last line without its newline would swallow ours
+        [ -s /etc/fstab ] && [ -n "$(tail -c1 /etc/fstab)" ] && echo >> /etc/fstab
+        printf '%s\n' "$riga" >> /etc/fstab
         msg "aggiunta la riga in /etc/fstab"
+        [ -d /run/systemd/system ] && systemctl daemon-reload 2>/dev/null
     fi
-    mount /games && msg "/games montato"
+    if ! mount /games; then
+        # A line that does not mount is not left in fstab for the next boot.
+        if [ -n "$riga" ]; then
+            grep -vxF "$riga" /etc/fstab > /etc/fstab.skillfish-tmp
+            cat /etc/fstab.skillfish-tmp > /etc/fstab
+            rm -f /etc/fstab.skillfish-tmp
+            msg "la riga in /etc/fstab non funziona: l'ho tolta"
+        fi
+        msg "/games non si e' montato"
+        return 1
+    fi
+    msg "/games montato"
     prepara
 }
 
 case "$AZIONE" in
     prepara) prepara ;;
-    crea)    crea ;;
+    crea)    crea || exit 1 ;;
     stato)
         if mountpoint -q /games 2>/dev/null; then
             echo "   /games: montato da $(findmnt -no SOURCE /games)"

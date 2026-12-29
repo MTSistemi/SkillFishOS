@@ -113,6 +113,28 @@ def sistema(percorso):
     return True
 
 
+def sistema_da_utente(percorso):
+    u"""The same work, with the rights of whoever owns the home.
+
+    ⚠️ We run as root (postinst) and we write in a folder of somebody else: a
+    link left there with the name of our temporary file would have made root
+    overwrite, and give away, any file of the system.
+    """
+    casa = os.stat(percorso.split("/.config/")[0])
+    if os.geteuid() != 0 or casa.st_uid == 0:
+        return sistema(percorso)
+    gruppi = os.getgroups()
+    os.setgroups([casa.st_gid])
+    os.setegid(casa.st_gid)
+    os.seteuid(casa.st_uid)
+    try:
+        return sistema(percorso)
+    finally:
+        os.seteuid(0)
+        os.setegid(0)
+        os.setgroups(gruppi)
+
+
 def main():
     if not os.path.exists(FILE_ICONA):
         return 0          # il tema non c'e': non e' compito nostro rimediare
@@ -120,8 +142,11 @@ def main():
     for p in (["/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc"]
               + glob.glob("/home/*/.config/plasma-org.kde.plasma.desktop-appletsrc")
               + glob.glob("/root/.config/plasma-org.kde.plasma.desktop-appletsrc")):
-        if sistema(p):
-            fatti.append(p)
+        try:
+            if sistema_da_utente(p):
+                fatti.append(p)
+        except OSError:
+            continue          # one home we cannot enter does not stop the others
     for p in fatti:
         print("pulsante del menu rimesso a posto: %s" % p)
     return 0

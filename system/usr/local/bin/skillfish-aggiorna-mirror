@@ -67,6 +67,32 @@ def valida(testo):
     return url
 
 
+def testo_firmato(firmato):
+    u"""The text covered by the signature, or None if the file holds anything else.
+
+    ⚠️ gpg says "good signature" also when there is other text BEFORE the signed
+    block: it ignores it, and until 26.12.7 we did not: we took everything up to
+    the signature, so whoever served the file could put addresses in front of a
+    genuine list. So the file must be the signed block and nothing more: one
+    header, one signature, nothing before and nothing after.
+    """
+    righe = firmato.decode("utf-8", "replace").replace("\r\n", "\n").rstrip().split("\n")
+    segni = [(i, r.rstrip()) for i, r in enumerate(righe) if r.startswith("-----")]
+    if [r for _i, r in segni] != ["-----BEGIN PGP SIGNED MESSAGE-----",
+                                  "-----BEGIN PGP SIGNATURE-----",
+                                  "-----END PGP SIGNATURE-----"]:
+        return None
+    if segni[0][0] != 0 or segni[2][0] != len(righe) - 1:
+        return None
+    corpo = righe[1:segni[1][0]]
+    # between the header and the first blank line there are only "Hash:" lines
+    while corpo and corpo[0].strip():
+        if not re.match(r"^Hash: [A-Za-z0-9, -]+$", corpo[0]):
+            return None
+        corpo.pop(0)
+    return "\n".join(corpo)
+
+
 def scarica_e_verifica(base):
     u"""Prende l'elenco firmato da un mirror e ne verifica la firma."""
     try:
@@ -114,13 +140,11 @@ def scarica_e_verifica(base):
             sys.stderr.write("%s: firma non valida, lo butto\n%s\n" % (base, p.stderr[-300:]))
             return None
         # il testo dentro la firma in chiaro
-        dentro = firmato.decode("utf-8", "replace")
-        i = dentro.find("\n\n")
-        j = dentro.find("-----BEGIN PGP SIGNATURE-----")
-        if i < 0 or j < 0:
+        dentro = testo_firmato(firmato)
+        if dentro is None:
             sys.stderr.write("%s: non e' una firma in chiaro\n" % base)
             return None
-        return valida(dentro[i + 2:j])
+        return valida(dentro)
     finally:
         os.unlink(percorso)
         # la casa di gpg era usa e getta: si butta, con dentro quel che c'e'

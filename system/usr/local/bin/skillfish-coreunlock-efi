@@ -48,6 +48,14 @@ rifiuta_con_secure_boot() {
     fi
 }
 
+rifiuta_fuori_dalla_bc250() {
+    # the program writes to the SMU of the BC-250: on a PC it has nothing to do
+    # in the boot order. "togli" stays allowed, so a stray entry can go away.
+    /usr/local/bin/skillfish-is-bc250 && return 0
+    echo "solo su una BC-250 / only on a BC-250" >&2
+    exit 1
+}
+
 case "${1:-stato}" in
   stato)
     n=$(voce)
@@ -57,6 +65,7 @@ case "${1:-stato}" in
     echo "core in uso: $(nproc) thread"
     ;;
   installa)
+    rifiuta_fuori_dalla_bc250
     rifiuta_con_secure_boot
     [ -d "$ESP/EFI" ] || { echo "ESP non montata in $ESP" >&2; exit 1; }
     install -D -m 0644 "$SORG" "$DEST"
@@ -78,6 +87,7 @@ case "${1:-stato}" in
     echo "voce tolta${n:+ ($n)}; il file resta in $DEST"
     ;;
   prova)
+    rifiuta_fuori_dalla_bc250
     rifiuta_con_secure_boot
     # one boot only, through BootNext: BootOrder is untouched, so if the
     # program hangs the following power cycle boots the normal way
