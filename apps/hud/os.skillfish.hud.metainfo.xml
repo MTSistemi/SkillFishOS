@@ -71,6 +71,19 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="26.12.8" date="2026-12-31">
+      <description>
+        <p>On a machine without Bluetooth the panel stayed an empty square in the corner. It now appears at once.</p>
+        <p xml:lang="it">Su una macchina senza Bluetooth il pannello restava un quadratino vuoto nell'angolo. Ora compare subito.</p>
+        <p xml:lang="fr">Sur une machine sans Bluetooth, le panneau restait un petit carré vide dans le coin. Il s'affiche maintenant tout de suite.</p>
+        <p xml:lang="es">En un equipo sin Bluetooth el panel se quedaba en un cuadradito vacío en la esquina. Ahora aparece enseguida.</p>
+        <p xml:lang="pt">Numa máquina sem Bluetooth o painel ficava um quadradinho vazio no canto. Agora aparece logo.</p>
+        <p xml:lang="de">Auf einem Rechner ohne Bluetooth blieb die Anzeige ein leeres Quadrat in der Ecke. Jetzt erscheint sie sofort.</p>
+        <p xml:lang="pl">Na komputerze bez Bluetooth panel pozostawał pustym kwadracikiem w rogu. Teraz pojawia się od razu.</p>
+        <p xml:lang="ru">На компьютере без Bluetooth панель оставалась пустым квадратиком в углу. Теперь она появляется сразу.</p>
+        <p xml:lang="uk">На комп'ютері без Bluetooth панель лишалася порожнім квадратиком у кутку. Тепер вона з'являється одразу.</p>
+      </description>
+    </release>
     <release version="26.12.3" date="2026-12-07">
       <description>
         <p>The Bluetooth section now appears as soon as an adapter is there, also when you plug in a USB dongle after the first login, and goes away when you remove it. Before, a HUD set up on a machine without an adapter never showed it.</p>

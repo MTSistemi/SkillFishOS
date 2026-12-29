@@ -66,6 +66,19 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="26.12.8" date="2026-12-31">
+      <description>
+        <p>The Hub changes colours and icons as soon as you change the desktop theme, without closing it. The update notification opens it on the updates.</p>
+        <p xml:lang="it">L'Hub cambia colori e icone appena cambi il tema del desktop, senza chiuderlo. La notifica degli aggiornamenti lo apre sugli aggiornamenti.</p>
+        <p xml:lang="fr">Le Hub change de couleurs et d'icônes dès que vous changez le thème du bureau, sans le fermer. La notification de mise à jour l'ouvre sur les mises à jour.</p>
+        <p xml:lang="es">El Hub cambia de colores e iconos en cuanto cambias el tema del escritorio, sin cerrarlo. El aviso de actualizaciones lo abre en las actualizaciones.</p>
+        <p xml:lang="pt">O Hub muda de cores e ícones assim que mudas o tema do ambiente de trabalho, sem o fechar. O aviso de atualizações abre-o nas atualizações.</p>
+        <p xml:lang="de">Der Hub übernimmt neue Farben und Symbole, sobald du das Desktop-Design wechselst, ohne dass du ihn schließt. Die Update-Benachrichtigung öffnet ihn bei den Updates.</p>
+        <p xml:lang="pl">Hub zmienia kolory i ikony od razu po zmianie motywu pulpitu, bez zamykania. Powiadomienie o aktualizacjach otwiera go na aktualizacjach.</p>
+        <p xml:lang="ru">Hub меняет цвета и значки сразу после смены темы рабочего стола, закрывать его не нужно. Уведомление об обновлениях открывает его на странице обновлений.</p>
+        <p xml:lang="uk">Hub змінює кольори й значки одразу після зміни теми стільниці, закривати його не потрібно. Сповіщення про оновлення відкриває його на сторінці оновлень.</p>
+      </description>
+    </release>
     <release version="26.11.2" date="2026-11-14">
       <description>
         <p>The Software sources page shows every APT source, Debian included. Sources written the classic way, in sources.list or in .list files, used to be missing, so on some systems it looked as if Debian were not configured. They are listed now, read-only, and the page says which file to edit to change them.</p>
