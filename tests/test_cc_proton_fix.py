@@ -105,6 +105,7 @@ def test_the_button_runs_the_program_and_says_how_it_went(monkeypatch, answer, e
     pytest.importorskip("PyQt6")
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.syspath_prepend(str(APP))
+    monkeypatch.syspath_prepend(str(ROOT / "system" / "usr" / "share" / "skillfish"))
     from PyQt6.QtWidgets import QApplication, QLabel, QListWidget, QListWidgetItem, QPushButton, QWidget
     from sfcc.pagine import giochi
     app = QApplication.instance() or QApplication([])

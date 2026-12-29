@@ -220,6 +220,7 @@ done < <(cd apps/control-center/sfcc && find . -name '*.py' -printf '%P\n')
 # Our d3d12core.dll for the GE-Proton releases with the missing barrier. Built by
 # proton/build-d3d12core.sh, which also names the exact sources (LGPL 2.1).
 put $P 0644 apps/control-center/proton-fix/GE-Proton11-19.tar.xz usr/share/skillfish/control-center/proton-fix/GE-Proton11-19.tar.xz
+put $P 0644 apps/control-center/proton-fix/GE-Proton11-20.tar.xz usr/share/skillfish/control-center/proton-fix/GE-Proton11-20.tar.xz
 put $P 0644 apps/control-center/os.skillfish.control-center.desktop usr/share/applications/os.skillfish.control-center.desktop
 # the .sfmon recordings of the Monitor open here now
 put $P 0644 system/usr/share/mime/packages/os.skillfish.monitor.xml usr/share/mime/packages/os.skillfish.monitor.xml
@@ -2647,6 +2648,7 @@ check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-cent
 check skillfish-control-center_${VER}_all.deb ./usr/local/bin/skillfish-freefg 'freefg.main'
 check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/sfcc/protonfix.py 'def make_copy'
 check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/proton-fix/GE-Proton11-19.tar.xz 7zXZ
+check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/proton-fix/GE-Proton11-20.tar.xz 7zXZ
 check skillfish-control-center_${VER}_all.deb ./usr/local/bin/skillfish-cc-helper 'reset-failed'
 check skillfish-control-center_${VER}_all.deb ./usr/local/bin/skillfish-cc-helper '/usr/bin/skillfish-mesa'
 check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/sfcc/pagine/tuner.py 'ProvaCurva'

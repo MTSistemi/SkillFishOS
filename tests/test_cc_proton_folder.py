@@ -51,15 +51,15 @@ def _d3d12_dubbia():
 
 def test_releases_with_the_missing_barrier_are_marked():
     f = _d3d12_dubbia()
-    assert f("GE-Proton11-13") and f("GE-Proton11-19") and f("GE-Proton11-18-x86_64")
+    assert f("GE-Proton11-13") and f("GE-Proton11-19") and f("GE-Proton11-18-x86_64") and f("GE-Proton11-20")
 
 
 def test_other_releases_are_not_marked():
     f = _d3d12_dubbia()
-    for n in ("GE-Proton11-1", "GE-Proton11-6", "GE-Proton11-12", "GE-Proton11-12-x86_64", "GE-Proton11-20", "GE-Proton10-34"):
+    for n in ("GE-Proton11-1", "GE-Proton11-6", "GE-Proton11-12", "GE-Proton11-12-x86_64", "GE-Proton11-21", "GE-Proton11-2", "GE-Proton10-34"):
         assert not f(n), n
 
 
 def test_the_web_panel_marks_the_same_releases():
     web = GIOCHI.parents[3] / "dashboard" / "skillfish-dashboardd"
-    assert 'GE-Proton11-1[3-9](-x86_64)?' in web.read_text(encoding="utf-8")
+    assert 'GE-Proton11-(1[3-9]|20)(-x86_64)?' in web.read_text(encoding="utf-8")
