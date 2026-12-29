@@ -160,6 +160,8 @@ def in_sfondo(fn, poi, padre=None):
     # ⚠️ only here, when the thread is over: at `finito` it is still inside run(),
     # and letting go of a QThread that runs takes the whole program down
     t.finished.connect(lambda: _via(t))
+    # with a parent it would stay until the window closes, one every few seconds
+    t.finished.connect(t.deleteLater)
     t.start()
     return t
 

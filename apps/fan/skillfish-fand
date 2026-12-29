@@ -122,6 +122,9 @@ ORIGINALE = "/run/skillfish/ventola-originale.json"
 # the interpreter from a thrashing disk took longer than the 90 s systemd gives
 # it. The safety net failed together with what it was there to catch.
 ORIGINALE_SH = "/run/skillfish/ventola-originale.txt"
+# The sources that answered since the machine is on: a service that starts again
+# must not take a sensor it has lost for one that was never there.
+ANSWERED = "/run/skillfish/ventola-answered.json"
 APPRESI = "/var/lib/skillfish/ventola-appresi.json"
 CATALOGO = "/usr/share/skillfish/ventola-giochi.json"
 
@@ -144,6 +147,8 @@ SLOPE_NOISE = 0.3
 # A sensor that answered and does not any more: its last value holds for this
 # many seconds (one failed read is not a fault), then the fan goes to full speed.
 SENSOR_PATIENCE = 4.0
+# The keys of the disks (NVMe, SATA and USB): the sensors that can be taken out.
+DISK = re.compile(r"(nvme\d+|\d+:\d+:\d+:\d+):")
 # A session shorter than this says nothing about how much a game draws.
 MEASURE_AFTER = 180.0
 # Quanti secondi di storia il demone tiene e pubblica per il grafico.
@@ -626,7 +631,12 @@ class Demone(object):
         self.conf_mtime = 0
         self.giochi = Giochi(self.conf)
         self.motivo = ""
-        self.sources = {}           # sensor -> (when, value) of its last good read
+        # sensor -> (when, value) of its last good read; the value is None for the
+        # ones that answered before this service started
+        before = _leggi_json(ANSWERED, {}).get("sources")
+        self.sources = {str(k): (time.monotonic(), None)
+                        for k in (before if isinstance(before, list) else [])}
+        self.silent = []            # sources that should answer and do not
         # i canali che hanno letto qualcosa di diverso da zero almeno
         # una volta da quando la macchina e' accesa (vedi pubblica)
         self.mai_vivi = set()
@@ -647,22 +657,41 @@ class Demone(object):
 
         ⚠️ The same when ONE of them stops answering: with the processor and the
         SSD chosen, losing the processor left the fan to a cool SSD. A sensor that
-        never answered is not counted: it may be a disk that was taken out."""
+        never answered is not counted, only named in the window. Nor are the two
+        that are silent for a good reason, as long as another one answers: a
+        graphics card asleep, which refuses to be read and is cold, and a disk that
+        was taken out."""
         now = time.monotonic()
-        valori = []
+        valori, silent, lost = [], [], False
         for k in self.conf.get("sorgente") or []:
             c = canali.get(k)
             v = c.leggi() if c is not None else None
             if v is not None and -40 < v < 150:
+                known = k in self.sources
                 self.sources[k] = (now, v)
-            elif k not in self.sources:
+                if not known:
+                    _scrivi_json(ANSWERED, {"sources": sorted(self.sources)})
+                valori.append(v)
                 continue
-            else:
-                seen, v = self.sources[k]
-                if now - seen > SENSOR_PATIENCE:
-                    return None
-            valori.append(v)
-        return max(valori) if valori else None
+            asleep = c is not None and c.asleep()
+            gone = DISK.match(k) and (c is None or not os.path.exists(c.percorso))
+            if asleep or gone:
+                if k in self.sources:
+                    self.sources[k] = (now, None)     # the wait starts when it is back
+                if gone:
+                    silent.append(k)
+                continue
+            if k not in self.sources:
+                silent.append(k)
+                continue
+            seen, v = self.sources[k]
+            if now - seen > SENSOR_PATIENCE:
+                silent.append(k)
+                lost = True
+            elif v is not None:
+                valori.append(v)
+        self.silent = silent
+        return max(valori) if valori and not lost else None
 
     @staticmethod
     def _pendenza(storia, finestra, adesso):
@@ -881,6 +910,8 @@ class Demone(object):
             "gioco": self.giochi.titolo,
             "preset": self.conf.get("preset", ""),
             "sensori": sensori,
+            "silent": [canali[k].etichetta(etichette) if k in canali else etichette.get(k) or k
+                       for k in self.silent],
             "storia": self.storia,
         }, compact=True)
 

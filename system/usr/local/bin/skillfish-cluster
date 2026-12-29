@@ -318,7 +318,7 @@ def compila_nodo(log=None):
 
     src = _dove_llama()
     if not src:
-        return "", "non trovo il sorgente di llama.cpp"
+        return "", "llama.cpp's source was not found"
     # ⚠️ The source is in the home of a user, who can change it at any moment: root
     # does not run cmake in there, nor what comes out of it. The owner builds, and
     # root keeps a copy of its own in /opt/skillfish-rpc.
@@ -340,7 +340,14 @@ def compila_nodo(log=None):
                            capture_output=True, text=True, timeout=900,
                            env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"})
         if r.returncode != 0:
-            return "", "non riesco a installare: " + " ".join(pacchetti)
+            return "", "could not be installed: " + " ".join(pacchetti)
+
+    if di and os.path.isdir(os.path.join(src, "build-rpc")):
+        # Up to 26.12.7 root built in here: what a failed build left is still its
+        # own, and the owner of the source could not write in it.
+        st = os.stat(src)
+        subprocess.run(["chown", "-R", "-P", "-h", "--from=0", "%d:%d" % (st.st_uid, st.st_gid),
+                        os.path.join(src, "build-rpc")], capture_output=True, timeout=300)
 
     nota("preparing the build")
     r = subprocess.run(

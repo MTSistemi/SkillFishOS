@@ -136,6 +136,11 @@ class Canale(object):
     def valore(self):
         return self.campioni[-1] if self.campioni else None
 
+    def asleep(self):
+        """The device behind it is in runtime suspend, and answers with an error."""
+        return _leggi(os.path.join(os.path.dirname(self.percorso),
+                                   "device", "power", "runtime_status")) in ("suspended", "suspending")
+
     def etichetta(self, utente=None):
         u"""Quella scritta dall'utente, se c'e'; poi quella del driver; poi il
         nome grezzo. Il ripiego non e' mai vuoto: una riga senza nome in un

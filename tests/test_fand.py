@@ -52,6 +52,7 @@ def fand(tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "STATO", str(tmp_path / "stato.json"))
     monkeypatch.setattr(mod, "ORIGINALE", str(tmp_path / "originale.json"))
     monkeypatch.setattr(mod, "ORIGINALE_SH", str(tmp_path / "originale.txt"))
+    monkeypatch.setattr(mod, "ANSWERED", str(tmp_path / "answered.json"))
     monkeypatch.setattr(mod, "APPRESI", str(tmp_path / "appresi.json"))
     monkeypatch.setattr(mod, "CATALOGO", str(tmp_path / "catalogo.json"))
     return mod
@@ -446,8 +447,14 @@ class Sensor(object):
     def __init__(self, v):
         self.v = v
 
+    percorso = "/proc/self/stat"
+    sleeping = False
+
     def leggi(self):
         return self.v
+
+    def asleep(self):
+        return self.sleeping
 
     def etichetta(self, _):
         return "x"
@@ -467,6 +474,51 @@ def test_a_sensor_that_stops_answering_means_full_speed_even_if_another_is_cool(
     assert d.temperatura({"cpu": cpu, "ssd": ssd}) is None
     cpu.v = 70.0
     assert d.temperatura({"cpu": cpu, "ssd": ssd}) == 70.0
+
+
+def test_a_card_asleep_and_a_disk_taken_out_do_not_raise_the_fan(fand, monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(fand.time, "monotonic", lambda: now[0])
+    d = fand.Demone()
+    d.conf["sorgente"] = ["0000:00:18.3:temp1", "0000:03:00.0:temp1", "nvme0:temp1", "2:0:0:0:temp1"]
+    cpu, gpu, ssd, usb = (Sensor(v) for v in (50.0, 60.0, 40.0, 30.0))
+    seen = dict(zip(d.conf["sorgente"], (cpu, gpu, ssd, usb)))
+    assert d.temperatura(seen) == 60.0
+    gpu.v, gpu.sleeping = None, True
+    usb.v, usb.percorso = None, "/nonexistent/temp1_input"
+    del seen["nvme0:temp1"]
+    for _ in range(20):
+        now[0] += 1
+        assert d.temperatura(seen) == 50.0
+    assert d.silent == ["nvme0:temp1", "2:0:0:0:temp1"]
+    # it wakes up, and the first reading fails: that is not a fault yet
+    gpu.sleeping = False
+    now[0] += 1
+    assert d.temperatura(seen) == 50.0
+    now[0] += 5
+    assert d.temperatura(seen) is None
+    # nobody else answers: a card asleep is not a reason to stay slow
+    gpu.sleeping, cpu.v = True, None
+    now[0] += 5
+    assert d.temperatura(seen) is None
+
+
+def test_a_sensor_lost_before_a_restart_is_still_lost_after(fand, monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(fand.time, "monotonic", lambda: now[0])
+    d = fand.Demone()
+    cpu, ssd = Sensor(80.0), Sensor(40.0)
+    d.conf["sorgente"] = ["cpu", "ssd", "never"]
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) == 80.0 and d.silent == ["never"]
+    cpu.v = None
+    d = fand.Demone()
+    d.conf["sorgente"] = ["cpu", "ssd", "never"]
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) == 40.0
+    now[0] += 5
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) is None and d.silent == ["cpu", "never"]
+    for damage in ("7", "{half", "null", '{"sources": 7}'):
+        pathlib.Path(fand.ANSWERED).write_text(damage)
+        assert fand.Demone().sources == {}
 
 
 def test_the_fan_is_taken_back_and_a_refusal_needs_three_rounds(fand, tmp_path, monkeypatch):

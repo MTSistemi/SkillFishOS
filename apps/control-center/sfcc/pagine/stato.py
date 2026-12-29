@@ -272,6 +272,8 @@ class Pagina(PaginaBase):
             self.a_ventola.imposta(None)
             rpm = giri_ventola()
             self.n_ventola.imposta(rpm)
+            self.r_duty.setText("—")
+            self.r_ventola_t.setText("—")
             self.r_ventola_chi.setText(L("controllo non attivo", "controller not running"))
 
     # ---- the theme -------------------------------------------------------------

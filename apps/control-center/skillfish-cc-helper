@@ -25,6 +25,7 @@ import json
 import os
 import pwd
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -1540,7 +1541,18 @@ def bench_gpu():
     return {"score": round(g, 0), "unit": "GFLOPS", "temp": temp("amdgpu"), "ok": r.returncode == 0 and g > 0}
 
 
+def no_sysbench():
+    """Said before anything is applied: without the load a CPU test measured an
+    idle processor, and called every setting unstable."""
+    if shutil.which("sysbench"):
+        return None
+    return {"ok": False, "applied": False, "err": "sysbench is not installed: sudo apt install sysbench"}
+
+
 def test_cpu(mhz, scale, tmp):
+    missing = no_sysbench()
+    if missing:
+        return missing
     prev = _cpu_conf()
     # while the candidate is benched the LAST GOOD values stay on disk: a hard
     # freeze mid-bench must not boot into the unstable candidate
@@ -1591,6 +1603,9 @@ def coreunlock_efi_set(on):
 
 
 def suggest_uv(mhz):
+    missing = no_sysbench()
+    if missing:
+        return missing
     prev = _cpu_conf()
     best, s = 0, 0
     while s > -20:
@@ -1814,7 +1829,7 @@ def handle(req):
     if c == "suggest-uv":
         return suggest_uv(req["mhz"])
     if c == "bench-cpu":
-        return bench_cpu(int(req.get("secs", 60)))
+        return no_sysbench() or bench_cpu(int(req.get("secs", 60)))
     if c == "bench-gpu":
         return bench_gpu()
     return _no("comando sconosciuto", "unknown command")

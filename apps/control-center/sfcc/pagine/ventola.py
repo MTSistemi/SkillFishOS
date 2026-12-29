@@ -458,6 +458,8 @@ class Pagina(PaginaBase):
             testo = L("pre-raffredda per %s", "pre-cooling for %s") % (s.get("gioco") or "")
         if not s.get("in_controllo"):
             testo = L("la ventola è del firmware: la curva non comanda", "the fan is the firmware's: the curve is not in charge")
+        if s.get("silent"):
+            testo += "  ·  " + L("non risponde: %s", "not answering: %s") % ", ".join(s["silent"])
         self.et_motivo.setText(testo)
         sensori = s.get("sensori") or []
         self._riempi_sorgente(sensori)

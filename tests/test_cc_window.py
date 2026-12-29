@@ -430,6 +430,32 @@ def test_the_error_of_the_memory_reading_stays_on_screen(window, monkeypatch):
     assert not w.pagine["monitor"]._giro_mem.isActive()
 
 
+def test_the_memory_card_goes_on_with_a_recording_open(window, monkeypatch, tmp_path):
+    monitor = module("monitor")
+    monkeypatch.setattr(monitor, "gddr6_disponibile", lambda: True)
+    on = [False]
+    go = threading.Event()
+
+    def state():
+        now = on[0]
+        go.wait(5)
+        return {"attiva": now}
+    monkeypatch.setattr(monitor, "gddr6_stato", state)
+    w = window("monitor", answers={"gddr6": lambda kw: on.__setitem__(0, True) or {"ok": True}})
+    m = w.pagine["monitor"]
+    f = tmp_path / "rec.csv"
+    f.write_text("t_sec,cpu_temp\n0,50\n1,51\n")
+    m._carica(str(f))
+    assert m._vista is not None and m._giro_mem.isActive()
+    # the state asked for before the press comes back after it
+    assert m.scheda_mem._chiesto
+    m.scheda_mem._premuto()
+    go.set()
+    spin(lambda: m.scheda_mem._attiva)
+    # the threads of the readings do not pile up
+    spin(lambda: not w.findChildren(demone.Lavoro))
+
+
 # ---------------------------------------------------------- closing, downloads --
 def test_closing_during_a_download_asks_first(window, monkeypatch):
     giochi = module("giochi")

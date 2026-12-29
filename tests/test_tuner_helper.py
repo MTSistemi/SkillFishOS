@@ -126,9 +126,17 @@ def _cpu_fixture(helper, tmp_path, monkeypatch):
     conf = tmp_path / "bc250-smu-oc.conf"
     conf.write_text("[overclock]\nfrequency = 3700\nscale = -16\nmax_temperature = 85\n")
     monkeypatch.setattr(helper, "OC_CONF", str(conf))
+    monkeypatch.setattr(helper, "no_sysbench", lambda: None)
     monkeypatch.setattr(helper, "OC_PROVA", str(tmp_path / "trial.conf"))
     monkeypatch.setattr(helper, "get", lambda: {"cpu": {"frequency": 3700, "scale": -16, "max_temperature": 85}})
     return conf
+
+
+def test_without_sysbench_nothing_is_applied(helper, monkeypatch):
+    monkeypatch.setattr(helper.shutil, "which", lambda name: None)
+    monkeypatch.setattr(helper, "apply_cpu", lambda *a, **k: pytest.fail("applied"))
+    for r in (helper.test_cpu(3900, -24, 85), helper.suggest_uv(3900)):
+        assert r["ok"] is False and "sysbench" in r["err"]
 
 
 def test_cpu_bench_runs_with_last_known_good_on_disk(helper, tmp_path, monkeypatch):

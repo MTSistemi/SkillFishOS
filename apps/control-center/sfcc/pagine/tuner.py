@@ -16,6 +16,7 @@ them on disk) so the window never freezes and a hang boots the old values.
 """
 import os
 import re
+import shutil
 import subprocess
 import time
 
@@ -869,6 +870,11 @@ class Pagina(PaginaBase):
     # every CPU test goes through one machinery: steps, countdown, Stop
     def _avvia_prova(self, passi, testo, fine):
         if self._prova is not None:
+            return
+        if not shutil.which("sysbench"):
+            # before anything is applied: without the load every setting "fails"
+            self.et_cpu.setText(L("sysbench non è installato: sudo apt install sysbench",
+                                  "sysbench is not installed: sudo apt install sysbench"))
             return
         self._prova = ProvaCpu(self.demone, passi, self.ct.value(), self)
         self._prova_fine = fine

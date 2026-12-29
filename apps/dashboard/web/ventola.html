@@ -624,7 +624,10 @@ async function giro(){
     : m.startsWith("anticipating")?(sfT("v_anticip")||"sta anticipando la salita")
     : m.startsWith("pre-cooling")?(sfT("v_precooling")||"pre-raffredda")
     : !st.in_controllo?(sfT("v_firmware")||"la ventola e' ancora del firmware")
+    : m.startsWith("no temperature")?sfC("no temperature: full speed")
     : (sfT("v_curve_follow")||"segue la curva");
+  if((st.silent||[]).length)
+    $("#motivo").textContent+="  ·  "+sfC("not answering: %s").replace("%s",()=>st.silent.join(", "));
   posizionaCurva(); disegna(); disegnaCurva(); mostraStato();
 }
 function riavvia(){ if(timer) clearInterval(timer); timer=setInterval(giro,+$("#ogni").value); }

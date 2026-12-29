@@ -327,6 +327,11 @@ chiave_aggiungi() {   # chiave_aggiungi <nome> <base64 della chiave armored>
   # a page that is not a key (a 404, say) must not replace a good one
   printf '%s' "$B64" | base64 -d | gpg --dearmor > "$F.nuovo" && [ -s "$F.nuovo" ] \
     || { rm -f "$F.nuovo"; echo "not a valid key: ${NAME}" >&2; exit 1; }
+  # nor is one another repository is checked with: that one would stop working
+  if [ -e "$F" ] && ! cmp -s "$F.nuovo" "$F" \
+     && grep -rqsF -- "$F" "$SRCDIR" "${SRCDIR%.d}"; then
+    rm -f "$F.nuovo"; echo "key-add ${NAME}: another repository uses a key with this name" >&2; exit 1
+  fi
   chmod 0644 "$F.nuovo"; mv -f "$F.nuovo" "$F"
   echo "OK key-add ${NAME}"
 }

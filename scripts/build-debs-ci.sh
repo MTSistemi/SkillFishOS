@@ -235,7 +235,7 @@ for n in skillfish-control-center skillfish-giochi skillfish-profili; do
   done
 done
 shot $P apps/control-center/os.skillfish.control-center.metainfo.xml
-ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-base (>= $VER), skillfish-vf-governor, skillfish-smu-oc" "SkillFishOS Control Center - every tool in one window" \
+ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-base (>= $VER), skillfish-vf-governor, skillfish-smu-oc, sysbench" "SkillFishOS Control Center - every tool in one window" \
   "Status, Tuner, Fan, Monitor, Games, Profiles, Kernel, Snapshots, AI, Emulators,
 Console and ISO in one window. The Tuner is built around the V/F governor
 curve, with a trial countdown; Games switches our Mesa and installs GE-Proton."
@@ -396,8 +396,9 @@ chmod 0755 "$OUT/$P/DEBIAN/postinst"
 # cui il programma e' appena stato tolto — cioe' senza piu' nessuno che la
 # guardi. E' il caso peggiore che ci sia.
 # Only when it goes away: an update used to disable it too, and to leave the fan to
-# the firmware until the new package was configured.
-printf '#!/bin/sh\nset -e\nif [ "$1" = remove ] && [ -d /run/systemd/system ]; then\n  systemctl disable --now skillfish-fand.service 2>/dev/null || true\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/prerm"
+# the firmware until the new package was configured. Stopped, not disabled: the
+# record of what the person chose must survive a removal, as for any package.
+printf '#!/bin/sh\nset -e\nif [ "$1" = remove ] && [ -d /run/systemd/system ]; then\n  systemctl stop skillfish-fand.service 2>/dev/null || true\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/prerm"
 printf '#!/bin/sh\nset -e\nif [ "$1" = purge ]; then deb-systemd-helper purge skillfish-fand.service >/dev/null 2>&1 || true; fi\nexit 0\n' > "$OUT/$P/DEBIAN/postrm"
 chmod 0755 "$OUT/$P/DEBIAN/postrm"
 chmod 0755 "$OUT/$P/DEBIAN/prerm"
@@ -1511,7 +1512,7 @@ Package: skillfish-dashboard
 Version: $VER
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
-Depends: python3, python3-pyqt6, python3-apt, gir1.2-appstream-1.0, appstream, curl, openssl, polkitd | policykit-1, skillfish-base
+Depends: python3, python3-pyqt6, python3-apt, gir1.2-appstream-1.0, appstream, curl, openssl, polkitd | policykit-1, skillfish-base, sysbench
 Recommends: ttyd, novnc, websockify, x11vnc, ethtool, wakeonlan, flatpak, snapd
 Suggests: zerotier-one, docker.io
 Section: utils

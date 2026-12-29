@@ -462,7 +462,7 @@
       fetch("/api/gddr6", { method: "POST", headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({ azione: memAttiva ? "ferma" : "avvia" }) })
         .then(r => r.json())
-        .then(r => { if (!r.ok) { $("#mem-nota").textContent = memErrore = r.error || T("x_fail", "failed"); memFino = Date.now() + 10000; } })
+        .then(r => { memFino = 0; if (!r.ok) { $("#mem-nota").textContent = memErrore = r.error || T("x_fail", "failed"); memFino = Date.now() + 10000; } })
         .catch(() => {})
         .then(() => { memInCorso = false; memGiro(); });
     };
