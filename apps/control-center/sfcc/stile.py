@@ -8,7 +8,7 @@ our steampunk theme, teal with Abyss, the scheme's own with any other.
 """
 import os
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
+from PyQt6.QtCore import QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPen
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
                              QVBoxLayout, QWidget)
@@ -145,13 +145,13 @@ QGroupBox { border: 1px solid %(border)s; border-radius: 8px; margin-top: 10px; 
 QGroupBox::title { subcontrol-origin: margin; left: 10px; color: %(text2)s; }
 QScrollArea { border: none; background: transparent; }
 QScrollArea > QWidget, QScrollArea > QWidget > QWidget#pagina { background: transparent; }
-QScrollBar:vertical { background: %(bg)s; width: 10px; margin: 2px; }
-QScrollBar::handle:vertical { background: %(border_hi)s; border-radius: 3px; min-height: 28px; }
+QScrollBar:vertical { background: %(bg)s; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: %(border_hi)s; border-radius: 3px; min-height: 28px; margin: 2px; }
 QScrollBar::handle:vertical:hover, QScrollBar::handle:horizontal:hover { background: %(accent_dim)s; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: %(bg)s; }
-QScrollBar:horizontal { background: %(bg)s; height: 10px; margin: 2px; }
-QScrollBar::handle:horizontal { background: %(border_hi)s; border-radius: 3px; min-width: 28px; }
+QScrollBar:horizontal { background: %(bg)s; height: 10px; margin: 0; }
+QScrollBar::handle:horizontal { background: %(border_hi)s; border-radius: 3px; min-width: 28px; margin: 2px; }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
 QSlider { background: transparent; }
 QSlider::groove:horizontal { height: 4px; background: %(grid_hi)s; border-radius: 2px; }
@@ -309,9 +309,13 @@ class Scheda(QFrame):
             if slot:
                 b.clicked.connect(slot)
             b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            r.addWidget(b)
             out.append(b)
-        self.v.addLayout(r)
+        if len(out) > 3:
+            self.v.addWidget(FilaBottoni(out))
+        else:
+            for b in out:
+                r.addWidget(b)
+            self.v.addLayout(r)
         return out
 
     def mousePressEvent(self, ev):
@@ -471,8 +475,10 @@ def _in_cima(scheda):
 
 class GrigliaSchede(QWidget):
     """Cards in equal columns that REFLOW with the width: as many columns as
-    fit at LARGHEZZA_SCHEDA each, up to the maximum asked, never less than
-    one. A window made narrow stacks the cards instead of squeezing them."""
+    fit, up to the maximum asked, never less than one. A window made narrow
+    stacks the cards instead of squeezing them: a card counts for what it needs
+    and never for less than LARGHEZZA_SCHEDA, because what does not fit in the
+    width of a page is cut off, and there is no bar to go and see it."""
     LARGHEZZA_SCHEDA = 300
 
     def __init__(self, schede, colonne=3, parent=None):
@@ -486,8 +492,27 @@ class GrigliaSchede(QWidget):
         self.g.setHorizontalSpacing(12)
         self.g.setVerticalSpacing(12)
         for s in self.schede:
-            _in_cima(s)
+            self._prepara(s)
         self._disponi(self.massimo)
+
+    def _prepara(self, s):
+        _in_cima(s)
+
+    @staticmethod
+    def _minimo(s):
+        return max(s.minimumWidth(), s.minimumSizeHint().width())
+
+    def minimumSizeHint(self):
+        """The width of one column. With the width of the columns there are now,
+        the page would never get narrow enough for one of them to leave."""
+        m = super().minimumSizeHint()
+        return QSize(max([self._minimo(s) for s in self.schede] or [0]), m.height())
+
+    def _ci_stanno(self, n):
+        """Do n columns fit in the width there is now?"""
+        larghe = [max([self.LARGHEZZA_SCHEDA] + [self._minimo(s) for s in self.schede[c::n]])
+                  for c in range(n)]
+        return sum(larghe) + 12 * (n - 1) <= self.width()
 
     def _disponi(self, n):
         if n == self.colonne:
@@ -497,18 +522,33 @@ class GrigliaSchede(QWidget):
         for c in range(max(self.colonne, n)):
             self.g.setColumnStretch(c, 0)
         for i, s in enumerate(self.schede):
-            self.g.addWidget(s, i // n, i % n)
+            # a card alone on the last row takes all of it, or it leaves a hole
+            alone = i == len(self.schede) - 1 and i % n == 0
+            self.g.addWidget(s, i // n, i % n, 1, n if alone else 1)
         for c in range(n):
             self.g.setColumnStretch(c, 1)
         self.colonne = n
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
-        n = max(1, min(self.massimo, (self.width() + 12) // (self.LARGHEZZA_SCHEDA + 12)))
-        # one card alone on the last row leaves a hole beside it: one column less
+        n = next((c for c in range(self.massimo, 1, -1) if self._ci_stanno(c)), 1)
+        # rather two rows of two than three cards and a very wide one
         if n > 2 and len(self.schede) % n == 1:
             n -= 1
         self._disponi(n)
+
+
+class FilaBottoni(GrigliaSchede):
+    """A long row of buttons, which takes a second row when it has to."""
+    LARGHEZZA_SCHEDA = 0
+
+    def __init__(self, bottoni):
+        super().__init__(bottoni, len(bottoni))
+        self.g.setHorizontalSpacing(8)
+        self.g.setVerticalSpacing(8)
+
+    def _prepara(self, s):
+        """Buttons have nothing to push to the top."""
 
 
 def griglia_schede(*schede, colonne=3):

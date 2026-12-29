@@ -545,3 +545,45 @@ def test_another_theme_offers_to_open_again_and_keeps_the_window(window, monkeyp
     w.show()
     assert w.riapri() and started[0][-2:] == ["--pagina", w.attuale]
     assert not w.isVisible()
+
+
+@pytest.mark.parametrize("page", ["stato", "giochi", "ai", "profili", "console", "emulatori", "kernel", "iso"])
+def test_no_page_is_cut_off_at_the_right(window, page):
+    """The pages have no horizontal bar: what is wider than the window is lost."""
+    from PyQt6.QtWidgets import QScrollArea
+    from sfcc import stile
+    before = app.styleSheet()
+    app.setStyleSheet(stile.QSS)              # the padding of the buttons counts
+    try:
+        w = window(page)
+        w.show()
+        for width in (1700, 1100, 900):       # made narrow, as somebody would
+            w.resize(width, 800)
+            for _ in range(5):
+                app.processEvents()
+            for area in w.pagine[page].findChildren(QScrollArea):
+                if area.widget() and area.widget().objectName() == "pagina":
+                    assert area.widget().width() <= area.viewport().width(), width
+    finally:
+        app.setStyleSheet(before)
+
+
+def test_cards_that_do_not_fit_go_to_the_next_row():
+    from PyQt6.QtWidgets import QFrame, QScrollArea
+    from sfcc import stile
+    cards = [QFrame() for _ in range(3)]
+    for c, least in zip(cards, (330, 380, 310)):
+        c.setMinimumWidth(least)
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    grid = stile.griglia_schede(*cards)
+    area.setWidget(grid)
+    area.show()
+    for width, columns in ((1300, 3), (1000, 2), (500, 1), (1300, 3)):
+        area.resize(width, 600)
+        for _ in range(5):
+            app.processEvents()
+        assert grid.colonne == columns and grid.width() <= area.viewport().width()
+        if columns == 2:                      # the third card has the whole row
+            assert cards[2].width() > cards[0].width() + cards[1].width()
+    area.deleteLater()
