@@ -157,5 +157,14 @@ class Pagina(PaginaBase):
         self._lavoro = None
         self.log.appendPlainText(L("Fatto.", "Done.") if rc == 0 else L("Uscita %d.", "Exit %d.") % rc)
         sh("kbuildsycoca6 --noincremental >/dev/null 2>&1 &", 5)
-        self.costruita = False
-        self.attiva()
+        # the page is drawn again, so that what was installed shows its button:
+        # the old one goes away first, or the two end up one above the other
+        testo = self.log.toPlainText()
+        while self._v.count():
+            w = self._v.takeAt(0).widget()
+            if w is not None:
+                w.deleteLater()
+        self.caselle = {}
+        self.costruisci()
+        self.log.setPlainText(testo)
+        self.log.show()

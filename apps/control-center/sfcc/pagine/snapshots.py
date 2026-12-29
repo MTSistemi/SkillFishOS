@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (QButtonGroup, QComboBox, QFrame, QHBoxLayout, QInpu
                              QTimeEdit, QVBoxLayout, QWidget)
 
 from ..comune import L
+from ..demone import in_sfondo
 from ..finestra import PaginaBase
 from ..stile import Scheda, intestazione
 
@@ -175,7 +176,7 @@ class Pagina(PaginaBase):
         self.avviso_testo = QLabel("")
         self.avviso_testo.setWordWrap(True)
         self.avviso.aggiungi(self.avviso_testo)
-        self.avviso.bottoni((L("Torna indietro", "Go back"), self._annulla, False), (L("Butta il vecchio", "Discard the old one"), self._pulisci, False))
+        self.b_avviso = self.avviso.bottoni((L("Torna indietro", "Go back"), self._annulla, False), (L("Butta il vecchio", "Discard the old one"), self._pulisci, False))
         self.avviso.hide()
         v.addWidget(self.avviso)
 
@@ -256,7 +257,7 @@ class Pagina(PaginaBase):
         v.addWidget(self.m_stato)
         r = QHBoxLayout()
         r.addStretch(1)
-        b = QPushButton(L("Salva la programmazione", "Save the schedule"))
+        self.b_salva = b = QPushButton(L("Salva la programmazione", "Save the schedule"))
         b.setObjectName("primario")
         b.clicked.connect(self._salva_manutenzione)
         r.addWidget(b)
@@ -265,14 +266,39 @@ class Pagina(PaginaBase):
         return p
 
     # ---- list ---------------------------------------------------------------------
-    def ricarica(self):
+    def _occupa(self, si):
+        """While something is running the buttons are off: the work is done off the
+        GUI thread, and a second click would start it again."""
+        for b in [self.bcancella, self.bpulizia, self.bcrea, self.bripristina, self.b_salva] + list(self.b_avviso):
+            b.setEnabled(not si)
+        self.scelta_bersaglio.setEnabled(not si)
+        if not si:
+            self._aggiorna_bottoni()
+
+    def ricarica(self, poi=None):
+        """Read everything again, then call poi()."""
+        self._occupa(True)
+        if not self.stato.text():
+            self.stato.setText(L("Leggo gli snapshot…", "Reading the snapshots…"))
+
+        def letto(r):
+            if isinstance(r, dict):          # the reader itself failed
+                r = ([], None, [], {}, None, None, [], r.get("err") or "?")
+            self._letto = r
+            self._mostra()
+            self._occupa(False)
+            if poi:
+                poi()
+        in_sfondo(leggi_tutto, letto, self)
+
+    def _mostra(self):
         for b in list(self.gruppo.buttons()):
             self.gruppo.removeButton(b)
         while self.lista.count():
             it = self.lista.takeAt(0)
             if it.widget():
                 it.widget().deleteLater()
-        (self.snap, spazio, self.daparte, self.manut, self.disco, self.verifica, self.bersagli, errore) = leggi_tutto()
+        (self.snap, spazio, self.daparte, self.manut, self.disco, self.verifica, self.bersagli, errore) = self._letto
         if self.bersagli:
             vecchio = self.bersaglio["dev"] if self.bersaglio else None
             self.scelta_bersaglio.blockSignals(True)
@@ -392,14 +418,20 @@ class Pagina(PaginaBase):
                         "With snapshots this makes used space GROW, even by tens of gigabytes in a night. Turn it on anyway?")) != QMessageBox.StandardButton.Yes:
                     return
         self.m_stato.setText(L("Sto programmando…", "Setting the schedule…"))
-        errore = None
-        for chiave, periodo, ora in da_fare:
-            r = self.demone.cmd(cmd="manutenzione", args=["imposta", chiave, periodo, ora])
-            if not r.get("ok"):
-                errore = spiega(r.get("err") or r.get("out"))
-                break
-        self.ricarica()
-        self.m_stato.setText(errore or L("Programmazione salvata.", "Schedule saved."))
+        self._occupa(True)
+
+        def lavoro():
+            for chiave, periodo, ora in da_fare:
+                r = self.demone.cmd(cmd="manutenzione", args=["imposta", chiave, periodo, ora])
+                if not r.get("ok"):
+                    return r
+            return {"ok": True}
+
+        def fatto(r):
+            testo = (L("Programmazione salvata.", "Schedule saved.") if r.get("ok")
+                     else spiega(r.get("err") or r.get("out")) or L("non riuscito", "failed"))
+            self.ricarica(lambda: self.m_stato.setText(testo))
+        in_sfondo(lavoro, fatto, self)
 
     def _scelto(self):
         for b in self.gruppo.buttons():
@@ -417,19 +449,27 @@ class Pagina(PaginaBase):
     def _cambia_bersaglio(self, i):
         if 0 <= i < len(self.bersagli):
             self.bersaglio = self.bersagli[i]
-            self.ricarica()
+            self._mostra()
 
-    def _esegui(self, args, attesa=600):
+    def _esegui(self, args, attesa, bene, poi=None):
+        """Run one command of the snapshot helper, off the GUI thread: a restore
+        takes minutes and the window has to stay alive. `bene` is what to say if
+        it went well, `poi(ok)` what to do next."""
         if self.bersaglio:
             args = ["--disco", self.bersaglio["dev"]] + list(args)
-        r = self.demone.cmd(cmd="snapshot", args=args, attesa=attesa)
-        return r.get("ok"), r.get("out", ""), r.get("err", "")
+        self._occupa(True)
 
-    def _esito(self, ok, bene, out, err):
-        self.ricarica()
-        self.stato.setText(bene if ok else (spiega(err or out) or L("operazione annullata", "operation cancelled")))
+        def fatto(r):
+            self.ricarica(lambda: self._esito(r, bene, poi))
+        in_sfondo(lambda: self.demone.cmd(cmd="snapshot", args=args, attesa=attesa), fatto, self)
+
+    def _esito(self, r, bene, poi):
+        ok = bool(r.get("ok"))
+        self.stato.setText(bene if ok else (spiega(r.get("err") or r.get("out")) or L("operazione annullata", "operation cancelled")))
         self.stato.setObjectName("bene" if ok else "male")
         self.stato.style().polish(self.stato)
+        if poi:
+            poi(ok)
 
     def _crea(self):
         testo, ok = QInputDialog.getText(self, L("Fai uno snapshot", "Take a snapshot"), L("A cosa ti serve?", "What is it for?"),
@@ -437,8 +477,7 @@ class Pagina(PaginaBase):
         if not ok:
             return
         self.stato.setText(L("Sto facendo lo snapshot…", "Taking the snapshot…"))
-        ok, out, err = self._esegui(["crea", testo.strip()], 300)
-        self._esito(ok, L("Fatto.", "Done."), out, err)
+        self._esegui(["crea", testo.strip()], 300, L("Fatto.", "Done."))
 
     def _cancella(self):
         s = self._scelto()
@@ -447,8 +486,7 @@ class Pagina(PaginaBase):
         if QMessageBox.question(self, L("Cancellare?", "Delete?"), L("Cancello lo snapshot del %s (%s)? Il sistema di adesso non cambia.",
                                                                     "Delete the snapshot from %s (%s)? Your current system does not change.") % (s.data_scritta(), s.in_parole())) != QMessageBox.StandardButton.Yes:
             return
-        ok, out, err = self._esegui(["cancella", s.num], 300)
-        self._esito(ok, L("Cancellato.", "Deleted."), out, err)
+        self._esegui(["cancella", s.num], 300, L("Cancellato.", "Deleted."))
 
     def _pulizia(self):
         rc = subprocess.run(["findmnt", "-no", "SOURCE", "/"], capture_output=True, text=True).stdout
@@ -468,8 +506,8 @@ class Pagina(PaginaBase):
                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
         self.stato.setText(L("Sto facendo pulizia…", "Cleaning up…"))
-        ok, out, err = self._esegui(["cancella-molti", ",".join(s.num for s in butta)], 900)
-        self._esito(ok, L("Buttati %d snapshot.", "Removed %d snapshots.") % len(butta), out, err)
+        self._esegui(["cancella-molti", ",".join(s.num for s in butta)], 900,
+                     L("Buttati %d snapshot.", "Removed %d snapshots.") % len(butta))
 
     def _ripristina(self):
         s = self._scelto()
@@ -480,22 +518,22 @@ class Pagina(PaginaBase):
                 "I will put the system back to how it was on %s (%s).\n\n• Your files are NOT touched.\n• The current system stays aside and you can return to it.\n• It takes effect on the next restart.\n\nGo ahead?") % (s.data_scritta(), s.in_parole())) != QMessageBox.StandardButton.Yes:
             return
         self.stato.setText(L("Sto tornando indietro…", "Going back…"))
-        ok, out, err = self._esegui(["ripristina", s.num], 900)
         if self.bersaglio:
-            self._esito(ok, L("Fatto. Togli la chiavetta e avvia da disco.", "Done. Remove the live media and start from the disk."), out, err)
+            self._esegui(["ripristina", s.num], 900, L("Fatto. Togli la chiavetta e avvia da disco.", "Done. Remove the live media and start from the disk."))
             return
-        self._esito(ok, L("Fatto. Al prossimo riavvio parte il sistema di quella data.", "Done. On the next restart the system from that date will boot."), out, err)
+        self._esegui(["ripristina", s.num], 900, L("Fatto. Al prossimo riavvio parte il sistema di quella data.", "Done. On the next restart the system from that date will boot."),
+                     self._chiedi_riavvio)
+
+    def _chiedi_riavvio(self, ok):
         if ok and QMessageBox.question(self, L("Riavviare adesso?", "Restart now?"), L("Al ritorno troverai il sistema di quella data.", "When it comes back you will have the system from that date.")) == QMessageBox.StandardButton.Yes:
             self.demone.cmd(cmd="riavvia")
 
     def _annulla(self):
         if QMessageBox.question(self, L("Tornare com'eri?", "Back to how you were?"), L("Rimetto il sistema com'era prima del ripristino. Ha effetto al riavvio.", "I will put back the system as it was before the restore. It takes effect on restart.")) != QMessageBox.StandardButton.Yes:
             return
-        ok, out, err = self._esegui(["annulla"], 600)
-        self._esito(ok, L("Fatto. Riavvia per tornare al sistema di prima.", "Done. Restart to go back to the previous system."), out, err)
+        self._esegui(["annulla"], 600, L("Fatto. Riavvia per tornare al sistema di prima.", "Done. Restart to go back to the previous system."))
 
     def _pulisci(self):
         if QMessageBox.question(self, L("Buttare il vecchio sistema?", "Discard the old system?"), L("Cancello per sempre il sistema messo da parte. Lo spazio torna libero.", "I will permanently delete the system set aside. The space is freed.")) != QMessageBox.StandardButton.Yes:
             return
-        ok, out, err = self._esegui(["pulisci"], 600)
-        self._esito(ok, L("Spazio liberato.", "Space freed."), out, err)
+        self._esegui(["pulisci"], 600, L("Spazio liberato.", "Space freed."))

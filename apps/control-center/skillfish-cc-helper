@@ -117,6 +117,18 @@ def sh(cmd, t=120):
         return R()
 
 
+def _no(it, en, *valori, campo="err", **altro):
+    """A refusal, in both languages.
+
+    `err` is the English sentence, for whoever only shows that field; the Italian
+    one is next to it, and the English template with its values lets the window
+    look the sentence up in the dictionary of any other language.
+    """
+    return {"ok": False, campo: en % valori if valori else en,
+            campo + "_it": it % valori if valori else it,
+            "msg_campo": campo, "msg_en": en, "msg_valori": list(valori), **altro}
+
+
 def _log(msg):
     """journalctl -t skillfish-cc-helper: everything that touches the hardware."""
     try:
@@ -164,37 +176,37 @@ def gov_valida(c):
     is ours, but the Remote Manager talks to this too, over the network.
     """
     if not isinstance(c, dict):
-        return None, "configurazione non valida"
+        return None, ("configurazione non valida", "not a valid configuration")
     base = gov_leggi()
     out = dict(base)
     curva = c.get("curva", base.get("curva"))
     try:
         pts = sorted((int(p[0]), int(p[1])) for p in curva)
     except Exception:
-        return None, "curva non valida"
+        return None, ("curva non valida", "not a valid curve")
     if len(pts) < 2:
-        return None, "servono almeno due punti"
+        return None, ("servono almeno due punti", "at least two knots are needed")
     mhz_prec, mv_prec = None, None
     for mhz, mv in pts:
         if not (MHZ_MIN <= mhz <= MHZ_MAX):
-            return None, "%d MHz fuori dai limiti %d-%d" % (mhz, MHZ_MIN, MHZ_MAX)
+            return None, ("%d MHz fuori dai limiti %d-%d", "%d MHz is outside %d-%d", mhz, MHZ_MIN, MHZ_MAX)
         if not (MV_MIN <= mv <= MV_MAX):
-            return None, "%d mV fuori dai limiti %d-%d" % (mv, MV_MIN, MV_MAX)
+            return None, ("%d mV fuori dai limiti %d-%d", "%d mV is outside %d-%d", mv, MV_MIN, MV_MAX)
         if mhz_prec is not None and mhz == mhz_prec:
-            return None, "due punti a %d MHz" % mhz
+            return None, ("due punti a %d MHz", "two knots at %d MHz", mhz)
         if mv_prec is not None and mv < mv_prec:
-            return None, "la tensione scende salendo di frequenza (%d MHz)" % mhz
+            return None, ("la tensione scende salendo di frequenza (%d MHz)", "the voltage drops as the clock rises (%d MHz)", mhz)
         mhz_prec, mv_prec = mhz, mv
     out["curva"] = [[m, v] for m, v in pts]
     try:
         fmax = int(c.get("freq_max", base.get("freq_max", pts[-1][0])))
         fmin = int(c.get("freq_min", base.get("freq_min", pts[0][0])))
     except Exception:
-        return None, "tetto non valido"
+        return None, ("tetto non valido", "not a valid ceiling")
     if not (pts[0][0] <= fmax <= pts[-1][0]):
-        return None, "il tetto %d deve stare fra %d e %d MHz" % (fmax, pts[0][0], pts[-1][0])
+        return None, ("il tetto %d deve stare fra %d e %d MHz", "the ceiling %d has to be between %d and %d MHz", fmax, pts[0][0], pts[-1][0])
     if not (MHZ_MIN <= fmin <= fmax):
-        return None, "frequenza minima non valida"
+        return None, ("frequenza minima non valida", "not a valid lowest clock")
     out["freq_max"], out["freq_min"] = fmax, fmin
     # the tunables: numbers and booleans only, within sane ranges
     numerici = {"gradi_ok": (60, 95), "gradi_max": (65, 97), "gradi_rottura": (70, 99),
@@ -209,15 +221,15 @@ def gov_valida(c):
             try:
                 v = int(c[k])
             except Exception:
-                return None, "%s non valido" % k
+                return None, ("%s non valido", "%s is not valid", k)
             if not (lo <= v <= hi):
-                return None, "%s fuori dai limiti %d-%d" % (k, lo, hi)
+                return None, ("%s fuori dai limiti %d-%d", "%s is outside %d-%d", k, lo, hi)
             out[k] = v
     for k in ("droop_attivo", "isteresi_fine", "target_uso"):
         if k in c:
             out[k] = bool(c[k])
     if out.get("gradi_ok", 0) >= out.get("gradi_max", 999) or out.get("gradi_max", 0) >= out.get("gradi_rottura", 999):
-        return None, "le soglie di temperatura devono crescere: ok < max < rottura"
+        return None, ("le soglie di temperatura devono crescere: ok < max < rottura", "the temperature limits have to rise: ok < max < breaking")
     return out, None
 
 
@@ -266,9 +278,9 @@ def gov_get():
 def gov_set(c):
     pulita, err = gov_valida(c)
     if err:
-        return {"ok": False, "err": err}
+        return _no(*err)
     if os.path.exists(GOV_PROVA):
-        return {"ok": False, "err": "c'e' una prova in corso: confermala o annullala prima"}
+        return _no("c'e' una prova in corso: confermala o annullala prima", "a trial is running: keep it or cancel it first", codice="prova")
     _log("curva GPU riscritta: tetto %d, %d punti, ultimo %s" % (
         pulita["freq_max"], len(pulita["curva"]), pulita["curva"][-1]))
     gov_scrivi(pulita)
@@ -279,9 +291,9 @@ def gov_prova(c):
     """Run a candidate curve with the last known good one still on disk."""
     pulita, err = gov_valida(c)
     if err:
-        return {"ok": False, "err": err}
+        return _no(*err)
     if os.path.exists(GOV_PROVA):
-        return {"ok": False, "err": "c'e' gia' una prova in corso"}
+        return _no("c'e' gia' una prova in corso", "a trial is already running", codice="prova")
     buona = gov_leggi()
     gov_scrivi(buona, GOV_BUONO)
     _log("PROVA curva GPU: tetto %d, ultimo punto %s" % (pulita["freq_max"], pulita["curva"][-1]))
@@ -299,7 +311,7 @@ def gov_conferma():
     try:
         cand = json.loads(_rd(GOV_PROVA))["candidata"]
     except Exception:
-        return {"ok": False, "err": "nessuna prova in corso"}
+        return _no("nessuna prova in corso", "no trial is running")
     gov_scrivi(cand)
     os.unlink(GOV_PROVA)
     _log("curva GPU confermata: tetto %d" % cand["freq_max"])
@@ -555,26 +567,38 @@ def cpu_cores_set(states):
             # malformed entry: skip it, the rest of the request still applies
             pass
     if not want:
-        return {"ok": False, "err": "nessun core specificato"}
-    cur = cpu_cores_get()["cores"]
+        return _no("nessun core specificato", "no core given")
+    stato = cpu_cores_get()
+    cur, smt_spento = stato["cores"], stato["smt"] in ("off", "forceoff")
     if not any(want.get(e["core"], e["online"]) for e in cur):
-        return {"ok": False, "err": "almeno un core deve restare acceso"}
+        return _no("almeno un core deve restare acceso", "at least one core has to stay on")
+    rifiutati = []
     for e in cur:
         tgt = want.get(e["core"])
         if tgt is None:
             continue
-        for c in e["cpus"]:
-            if not c["removable"]:
+        for i, c in enumerate(e["cpus"]):
+            # With SMT off the second thread of a core stays off: the kernel
+            # answers "Operation not permitted" to whoever switches it on, and
+            # that one error used to stop the whole request half way.
+            if not c["removable"] or c["online"] == tgt or (tgt and i and smt_spento):
                 continue
-            _wr("/sys/devices/system/cpu/cpu%d/online" % c["cpu"], "1" if tgt else "0")
+            try:
+                _wr("/sys/devices/system/cpu/cpu%d/online" % c["cpu"], "1" if tgt else "0")
+            except OSError:
+                rifiutati.append(c["cpu"])
     time.sleep(1)
-    return cpu_cores_get()
+    d = cpu_cores_get()
+    if rifiutati:
+        return {**_no("il kernel ha rifiutato i thread %s", "the kernel refused threads %s",
+                      ", ".join(str(n) for n in rifiutati)), "cores": d["cores"], "nproc": d["nproc"], "smt": d["smt"]}
+    return d
 
 
 def cpu_smt_set(on):
     p = "/sys/devices/system/cpu/smt/control"
     if not os.path.exists(p):
-        return {"ok": False, "err": "SMT non controllabile su questo kernel"}
+        return _no("SMT non controllabile su questo kernel", "this kernel does not let SMT be switched")
     _wr(p, "on" if on else "off")
     time.sleep(1)
     return cpu_cores_get()
@@ -597,15 +621,15 @@ def _json_da(cmd, t=60):
 
 def cpu_gov_get():
     if not os.path.exists(CPU_GOV):
-        return {"ok": False, "err": "manca skillfish-cpu-governor: aggiorna skillfish-base"}
+        return _no("manca skillfish-cpu-governor: aggiorna skillfish-base", "skillfish-cpu-governor is missing: update skillfish-base")
     return _json_da(CPU_GOV + " status", 30)
 
 
 def cpu_gov_set(gov):
     if not isinstance(gov, str) or not re.fullmatch(r"[a-z_]{2,20}", gov):
-        return {"ok": False, "err": "governor non valido"}
+        return _no("governor non valido", "not a valid governor")
     if not os.path.exists(CPU_GOV):
-        return {"ok": False, "err": "manca skillfish-cpu-governor: aggiorna skillfish-base"}
+        return _no("manca skillfish-cpu-governor: aggiorna skillfish-base", "skillfish-cpu-governor is missing: update skillfish-base")
     _log("governor CPU: %s" % gov)
     return _json_da("%s set %s" % (CPU_GOV, gov), 60)
 
@@ -614,10 +638,18 @@ def cpu_pstates_set(on):
     """Install or remove the ACPI P-state tables of a BC-250. Takes effect at
     the next boot: the tables are loaded by GRUB with the kernel."""
     if not os.path.exists(ACPI_PSTATES):
-        return {"ok": False, "err": "manca skillfish-acpi-pstates"}
+        return _no("manca %s", "%s is missing", "skillfish-acpi-pstates")
     r = sh("%s %s" % (ACPI_PSTATES, "enable" if on else "disable"), 180)
     _log("P-state ACPI: %s -> %s" % ("enable" if on else "disable", (r.stdout or "").strip()[-120:]))
     return {"ok": r.returncode == 0, "reboot": True, "out": (r.stdout or r.stderr or "").strip()[-400:]}
+
+
+def e_bc250():
+    return sh("/usr/local/bin/skillfish-is-bc250", 10).returncode == 0
+
+
+def _solo_bc250():
+    return _no("solo su una BC-250", "only on a BC-250")
 
 
 def core_unlock_get():
@@ -626,10 +658,14 @@ def core_unlock_get():
     except (AttributeError, OSError):
         n = os.cpu_count() or 0
     return {"ok": True, "abilitato": os.path.exists(SEGNAPOSTO_CORE), "thread": n,
-            "supportato": os.path.exists("/sys/bus/pci/devices/0000:00:00.0/config")}
+            "supportato": e_bc250() and os.path.exists("/sys/bus/pci/devices/0000:00:00.0/config")}
 
 
 def core_unlock_set(on):
+    # Switching it off is always allowed: that is how a marker left by an image
+    # of a board goes away on a PC.
+    if on and not e_bc250():
+        return _solo_bc250()
     try:
         if on:
             os.makedirs("/etc/skillfish", exist_ok=True)
@@ -717,9 +753,9 @@ def _cu_righe_valide(rows):
 def cu_apply(rows):
     try:
         if not os.path.exists("/usr/local/bin/umr"):
-            return {"ok": False, "err": "manca /usr/local/bin/umr, senza il quale le CU non si possono instradare"}
+            return _no("manca /usr/local/bin/umr, senza il quale le CU non si possono instradare", "/usr/local/bin/umr is missing: without it the CUs cannot be routed")
         if not os.path.exists("/usr/local/share/umr/database/pci.did"):
-            return {"ok": False, "err": "manca il database dei registri di umr: reinstalla skillfish-tuner"}
+            return _no("manca il database dei registri di umr: reinstalla skillfish-tuner", "the umr register database is missing: reinstall skillfish-tuner")
         storto = _cu_righe_valide(rows)
         if storto:
             # a missing fourth row used to be filled in with 0x07, which is the
@@ -735,8 +771,9 @@ def cu_apply(rows):
             # the card is the authority, not the exit code: a write that went
             # nowhere used to come back as success. From PR #80.
             motivo = (getattr(p, "stderr", "") or "").strip() or (p.stdout or "").strip()
-            return {"ok": False, "err": motivo or "skillfish-cu e' uscito con %d" % p.returncode,
-                    "active": j.get("active_cu"), "rows": j.get("rows")}
+            no = {"ok": False, "err": motivo} if motivo else _no(
+                "skillfish-cu e' uscito con %d", "skillfish-cu exited with %d", p.returncode)
+            return {**no, "active": j.get("active_cu"), "rows": j.get("rows")}
         return {"ok": True, "active": j.get("active_cu"), "rows": j.get("rows")}
     except Exception as e:
         return {"ok": False, "err": str(e)}
@@ -883,15 +920,15 @@ def scx_get():
 
 def scx_set(on):
     if not os.path.isdir("/sys/kernel/sched_ext"):
-        return {"ok": False, "err": "questo kernel non ha sched_ext"}
+        return _no("questo kernel non ha sched_ext", "this kernel has no sched_ext")
     if not os.path.exists(SCX_BIN):
-        return {"ok": False, "err": "manca skillfish-scx"}
+        return _no("manca %s", "%s is missing", "skillfish-scx")
     if on:
         r = sh("systemctl enable --now " + SCX_PATH_UNIT, 30)
     else:
         r = sh("systemctl disable --now %s; systemctl stop %s" % (SCX_PATH_UNIT, SCX_SERVICE), 30)
     if r.returncode != 0:
-        return {"ok": False, "err": "systemctl ha rifiutato (%d)" % r.returncode}
+        return _no("systemctl ha rifiutato (%d)", "systemctl refused (%d)", r.returncode)
     return scx_get()
 
 
@@ -918,35 +955,35 @@ def mesa_sistema_get():
     return {"ok": True, "attivo": False, "installata": os.path.exists(MESA_NOSTRA),
             "kernel_nostro": "skillfishos" in os.uname().release,
             "versione": sh("dpkg-query -W -f='${Version}' %s 2>/dev/null" % MESA_PKG, 10).stdout.strip(),
-            "motivo": "manca %s" % MESA_CLI}
+            "motivo": "%s is missing" % MESA_CLI}
 
 
 def mesa_sistema_set(on):
     """Hand it to the switch: the host half and the two launchers move together."""
     if not os.path.exists(MESA_CLI):
-        return {"ok": False, "err": "la nostra Mesa non e' installata (%s)" % MESA_PKG}
+        return _no("la nostra Mesa non e' installata (%s)", "our Mesa is not installed (%s)", MESA_PKG)
     _log("Mesa di sistema: %s" % ("nostra" if on else "di serie"))
     r = sh("%s %s" % (MESA_CLI, "on" if on else "off"), 120)
     st = mesa_sistema_get()
     if r.returncode != 0:
         st["ok"] = False
-        st["err"] = (r.stdout or r.stderr).strip() or st.get("motivo") or "non riuscito"
+        st["err"] = (r.stdout or r.stderr).strip() or st.get("motivo") or "failed"
     return st
 
 
 # ---- other helpers, reached through this one -----------------------------------
 def kernel(azione, kv):
     if azione not in ("default", "once", "uninstall") or not re.match(r"^[A-Za-z0-9._+-]+$", kv or ""):
-        return {"ok": False, "err": "richiesta non valida"}
+        return _no("richiesta non valida", "not a valid request")
     r = sh("%s %s %s" % (KERNEL_HELPER, azione, kv), 900)
     return {"ok": r.returncode == 0, "out": (r.stdout or "").strip(), "err": (r.stderr or "").strip()}
 
 
 def snapshot(argomenti, attesa=600):
     if not isinstance(argomenti, list) or not all(isinstance(a, str) for a in argomenti):
-        return {"ok": False, "err": "richiesta non valida"}
+        return _no("richiesta non valida", "not a valid request")
     if not os.path.exists(SNAP_HELPER):
-        return {"ok": False, "err": "manca skillfish-snapshots"}
+        return _no("manca %s", "%s is missing", "skillfish-snapshots")
     try:
         p = subprocess.run([SNAP_HELPER] + argomenti, capture_output=True, text=True, timeout=attesa)
         return {"ok": p.returncode == 0, "out": (p.stdout or "").strip(), "err": (p.stderr or "").strip(),
@@ -957,9 +994,9 @@ def snapshot(argomenti, attesa=600):
 
 def manutenzione(argomenti):
     if not isinstance(argomenti, list) or not all(isinstance(a, str) for a in argomenti):
-        return {"ok": False, "err": "richiesta non valida"}
+        return _no("richiesta non valida", "not a valid request")
     if not os.path.exists(SNAP_MANUT):
-        return {"ok": False, "err": "manca skillfish-btrfs-manutenzione"}
+        return _no("manca %s", "%s is missing", "skillfish-btrfs-manutenzione")
     try:
         p = subprocess.run([SNAP_MANUT] + argomenti, capture_output=True, text=True, timeout=600)
         return {"ok": p.returncode == 0, "out": (p.stdout or "").strip(), "err": (p.stderr or "").strip()}
@@ -979,7 +1016,7 @@ def gddr6(azione):
     on its own, so opening the Monitor never asks for a password.
     """
     if azione not in ("avvia", "ferma"):
-        return {"ok": False, "errore": "azione: avvia | ferma"}
+        return {"ok": False, "errore": "action: avvia | ferma"}
     try:
         p = subprocess.run(["/usr/local/bin/skillfish-gddr6-helper", azione],
                            capture_output=True, text=True, timeout=45)
@@ -991,9 +1028,9 @@ def gddr6(azione):
 def ventola(azione, dati):
     """The fan helper rebuilds the configuration field by field: we pass it on."""
     if azione not in ("scrivi", "etichette", "prova"):
-        return {"ok": False, "err": "azione non valida"}
+        return _no("azione non valida", "not a valid action")
     if not os.path.exists(FAN_HELPER):
-        return {"ok": False, "err": "manca skillfish-fan"}
+        return _no("manca %s", "%s is missing", "skillfish-fan")
     try:
         p = subprocess.run([FAN_HELPER, azione], input=json.dumps(dati), capture_output=True,
                            text=True, timeout=200)
@@ -1015,7 +1052,7 @@ def servizio(azione, unit):
                 "skillfish-scx.path", "skillfish-cu.service", "bc250-smu-oc.service",
                 "skillfish-gaming-mode.service")
     if unit not in permessi or azione not in ("enable --now", "disable --now", "enable", "disable", "start", "stop", "restart"):
-        return {"ok": False, "err": "non permesso"}
+        return _no("non permesso", "not allowed")
     r = sh("systemctl %s %s" % (azione, unit), 120)
     return {"ok": r.returncode == 0, "err": (r.stderr or "").strip(),
             "attivo": _unit("is-active", unit), "abilitato": _unit("is-enabled", unit)}
@@ -1058,13 +1095,18 @@ def unsloth_conf_set(lan, parallel):
              "# and the Remote Manager; edit by hand if you like, then restart the unit.\n"
              "UNSLOTH_BIND=%s\nUNSLOTH_PARALLEL=%d\n" % (bind, parallel))
     try:
-        with open(UNSLOTH_DEFAULT, "w") as f:
-            f.write(testo)
+        _wr(UNSLOTH_DEFAULT, testo)
     except OSError as e:
         return {"ok": False, "err": str(e)}
     _log("unsloth: bind %s, parallel %d" % (bind, parallel))
-    if _unit("is-active", "skillfish-unsloth.service") == "active":
-        sh("systemctl restart skillfish-unsloth.service", 120)
+    # The engine keeps the address it was started with: if the restart fails it
+    # may still answer on the network, and saying "applied" would be a lie.
+    if _unit("is-active", "skillfish-unsloth.service"):
+        r = sh("systemctl restart skillfish-unsloth.service", 120)
+        if r.returncode != 0:
+            return _no("impostazione scritta, ma il motore non e' ripartito: %s",
+                       "setting written, but the engine did not restart: %s",
+                       (r.stderr or "").strip()[-200:] or "systemctl %d" % r.returncode)
     return unsloth_conf()
 
 
@@ -1075,17 +1117,23 @@ def cluster(azione, ip="", utente="", password=""):
     cluster sta in /etc/skillfish e l'elenco delle schede pure.
     """
     cmd = ["/usr/local/bin/skillfish-cluster"]
+    # The password travels on standard input: a command line is there to read
+    # for every user of the machine.
+    stdin = None
     if azione in ("stato", "elenco", "avvia", "ferma"):
         cmd.append(azione)
     elif azione == "aggiungi":
         if not ip or not utente:
-            return {"ok": False, "errore": "indirizzo o utente mancante"}
-        cmd += ["aggiungi", ip, utente, password]
+            return _no("indirizzo o utente mancante", "address or user missing", campo="errore")
+        cmd += ["aggiungi", ip, utente]
+        stdin = password + "\n"
     elif azione == "togli":
         cmd += ["togli", ip]
     else:
-        return {"ok": False, "errore": "azione sconosciuta"}
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        return _no("azione sconosciuta", "unknown action", campo="errore")
+    # Building the RPC node on the first board takes minutes, not three.
+    r = subprocess.run(cmd, capture_output=True, text=True, input=stdin,
+                       timeout=3900 if stdin else 180)
     try:
         d = json.loads(r.stdout or "{}")
     except ValueError:
@@ -1116,16 +1164,16 @@ def ai_livello(livello="", modello=""):
             scelto = noto
             break
     if livello and not scelto:
-        return {"ok": False, "errore": "livello sconosciuto"}
+        return _no("livello sconosciuto", "unknown level", campo="errore")
     if modello and not os.path.isfile(modello):
-        return {"ok": False, "errore": "modello inesistente"}
+        return _no("modello inesistente", "that model does not exist", campo="errore")
     cmd = ["/usr/local/bin/skillfish-llama", "imposta"]
     if livello:
         cmd.append("livello=" + scelto)
     if modello:
         cmd.append("modello=%s" % modello)
     if len(cmd) == 2:
-        return {"ok": False, "errore": "niente da cambiare"}
+        return _no("niente da cambiare", "nothing to change", campo="errore")
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
     try:
         d = json.loads(r.stdout or "{}")
@@ -1142,7 +1190,7 @@ def ai_mode(azione):
     domanda la fa la finestra; qui si esegue e basta.
     """
     if azione not in ("on", "off", "stato"):
-        return {"ok": False, "errore": "azione sconosciuta"}
+        return _no("azione sconosciuta", "unknown action", campo="errore")
     r = subprocess.run(["/usr/local/bin/skillfish-ai-mode", azione],
                        capture_output=True, text=True, timeout=120)
     try:
@@ -1165,16 +1213,18 @@ def unsloth_password_reset(scelta=""):
     """
     utente = _unsloth_utente()
     if not utente:
-        return {"ok": False, "errore": "no Unsloth installation found"}
+        return _no("non trovo Unsloth su questa macchina", "no Unsloth installation found", campo="errore")
     casa = pwd.getpwnam(utente).pw_dir
     binario = os.path.join(casa, ".unsloth", "studio", "unsloth_studio", "bin", "unsloth")
     if not os.access(binario, os.X_OK):
-        return {"ok": False, "errore": "%s non e' eseguibile" % binario}
+        return _no("%s non e' eseguibile", "%s cannot be run", binario, campo="errore")
     r = subprocess.run(["runuser", "-u", utente, "--", binario, "studio", "reset-password"],
                        capture_output=True, text=True, timeout=120)
     testo = (r.stdout or "") + (r.stderr or "")
     if r.returncode != 0:
-        return {"ok": False, "errore": testo.strip()[-400:] or "reset-password non riuscito"}
+        if testo.strip():
+            return {"ok": False, "errore": testo.strip()[-400:]}
+        return _no("reset-password non riuscito", "reset-password failed", campo="errore")
     # ⚠️ La password sta DOPO i due punti, su una riga che di spazi ne ha:
     #     New password for 'unsloth': PulpBalconyThrongDiabetic
     # La prima stesura cercava la riga piu' lunga senza spazi e non trovava
@@ -1206,9 +1256,9 @@ def unsloth_password_reset(scelta=""):
     # una password brutta che si puo' copiare che una scheda in cui non si
     # entra piu'.
     if not nuova:
-        return {"ok": True, "password": "", "scelta": False,
-                "errore": "password nuova non leggibile dall'uscita del comando",
-                "uscita": testo.strip()[-400:]}
+        return {**_no("password nuova non leggibile dall'uscita del comando",
+                      "the new password could not be read from the command output", campo="errore"),
+                "ok": True, "password": "", "scelta": False, "uscita": testo.strip()[-400:]}
     err = _studio_cambia_password(nuova, scelta)
     if err:
         # La password buona adesso e' quella casuale: la chiave si rifa' con
@@ -1217,7 +1267,7 @@ def unsloth_password_reset(scelta=""):
         if chiave:
             unsloth_key_set(chiave)
         _log("unsloth: password ruotata, ma il cambio a quella scelta non e' riuscito")
-        return {"ok": True, "password": nuova, "scelta": False, "errore": err,
+        return {**_no(*err, campo="errore"), "ok": True, "password": nuova, "scelta": False,
                 "chiave": chiave}
     # ⚠️ IL RESET HA REVOCATO ANCHE LE CHIAVI API: lo dice l'uscita del comando.
     # Senza rifarla, dopo questo smettono di funzionare insieme il Control
@@ -1272,10 +1322,10 @@ def _studio_nuova_chiave(password):
                 pass
             time.sleep(5)
         if not tok:
-            return "", "non entro in Studio con la password nuova"
+            return "", "cannot sign in to Studio with the new password"
         r2 = chiama("/api/auth/api-keys", {"name": "SkillFishOS"}, tok)
         k = r2.get("key") or r2.get("api_key") or ""
-        return (k, "") if k else ("", "Studio non ha restituito una chiave")
+        return (k, "") if k else ("", "Studio returned no key")
     except Exception as e:
         return "", str(e)
 
@@ -1283,7 +1333,7 @@ def _studio_nuova_chiave(password):
 def _studio_cambia_password(vecchia, nuova):
     """Da quella casuale a quella scelta, passando dall'API di Studio.
 
-    Restituisce "" se e' andata, altrimenti il motivo. ⚠️ Studio ascolta su
+    Restituisce None se e' andata, altrimenti il motivo (italiano, inglese, valori). ⚠️ Studio ascolta su
     127.0.0.1 salvo che l'utente non l'abbia aperto: si passa sempre da li',
     anche quando e' aperto in rete, perche' e' l'unico indirizzo che c'e'
     sempre.
@@ -1307,19 +1357,20 @@ def _studio_cambia_password(vecchia, nuova):
     # dichiarare un guasto che non c'e'.
     import time
     tok = ""
-    ultimo = ""
+    ultimo = None
     for _ in range(12):
         try:
             r = chiama("/api/auth/login", {"username": "unsloth", "password": vecchia})
             tok = r.get("access_token") or ""
             if tok:
                 break
-            ultimo = "la password appena generata non e' stata accettata"
+            ultimo = ("la password appena generata non e' stata accettata",
+                      "the password just generated was not accepted")
         except Exception as e:
-            ultimo = "Studio non risponde: %s" % e
+            ultimo = ("Studio non risponde: %s", "Studio does not answer: %s", str(e))
         time.sleep(5)
     if not tok:
-        return ultimo or "non sono riuscito a entrare in Studio"
+        return ultimo or ("non sono riuscito a entrare in Studio", "could not sign in to Studio")
     try:
         chiama("/api/auth/change-password",
                {"current_password": vecchia, "new_password": nuova}, tok)
@@ -1331,10 +1382,10 @@ def _studio_cambia_password(vecchia, nuova):
             # il corpo della risposta e' un di piu': se non si legge resta il
             # codice HTTP, che e' gia' la meta' del messaggio d'errore.
             pass
-        return "Studio ha rifiutato la password scelta: %s %s" % (e.code, corpo)
+        return ("Studio ha rifiutato la password scelta: %s %s", "Studio refused the chosen password: %s %s", e.code, corpo)
     except Exception as e:
-        return str(e)
-    return ""
+        return ("%s", "%s", str(e))
+    return None
 
 
 def _unsloth_utente():
@@ -1354,7 +1405,7 @@ def unsloth_key_set(key):
                 os.remove(UNSLOTH_KEY_DASH)
             return {"ok": True}
         if not re.match(r"^sk-[A-Za-z0-9._-]{8,200}$", key):
-            return {"ok": False, "err": "chiave non valida"}
+            return _no("chiave non valida", "not a valid key")
         os.makedirs(os.path.dirname(UNSLOTH_KEY_DASH), exist_ok=True)
         fd = os.open(UNSLOTH_KEY_DASH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as f:
@@ -1367,7 +1418,7 @@ def unsloth_key_set(key):
 def gtt(mb):
     """The GTT limit of the AI panel goes through skillfish-gtt."""
     if not os.path.exists("/usr/local/bin/skillfish-gtt"):
-        return {"ok": False, "err": "manca skillfish-gtt"}
+        return _no("manca %s", "%s is missing", "skillfish-gtt")
     r = sh("/usr/local/bin/skillfish-gtt %d" % int(mb), 120)
     return {"ok": r.returncode == 0, "out": (r.stdout or r.stderr or "").strip()}
 
@@ -1441,7 +1492,7 @@ def test_cpu(mhz, scale, tmp):
     prev = _cpu_conf()
     if not apply_cpu(mhz, scale, tmp):
         _write_cpu_conf(prev["frequency"], prev["scale"], prev["max_temperature"])
-        return {"ok": False, "phase": "apply", "err": "applicazione fallita"}
+        return _no("applicazione fallita", "could not be applied", phase="apply")
     # while the candidate is benched the LAST GOOD values stay on disk: a hard
     # freeze mid-bench must not boot into the unstable candidate
     _write_cpu_conf(prev["frequency"], prev["scale"], prev["max_temperature"])
@@ -1449,8 +1500,9 @@ def test_cpu(mhz, scale, tmp):
     stable = b["ok"] and b["min_mhz"] >= (int(mhz) - 200)
     if not stable:
         apply_cpu(prev["frequency"], prev["scale"], prev["max_temperature"])
-        return {"ok": False, "applied": False, "bench": b,
-                "err": "Instabile/throttle: %d MHz sotto carico (target %d). Ripristinato." % (b["min_mhz"], int(mhz))}
+        return _no("Instabile/throttle: %d MHz sotto carico (target %d). Ripristinato.",
+                   "Unstable or throttling: %d MHz under load (target %d). Put back.",
+                   b["min_mhz"], int(mhz), applied=False, bench=b)
     _write_cpu_conf(int(mhz), int(scale), int(tmp))
     return {"ok": True, "applied": True, "bench": b}
 
@@ -1469,7 +1521,7 @@ COREUNLOCK_EFI = "/usr/local/bin/skillfish-coreunlock-efi"
 
 
 def coreunlock_efi_get():
-    if not os.path.exists(COREUNLOCK_EFI):
+    if not os.path.exists(COREUNLOCK_EFI) or not e_bc250():
         return {"ok": True, "supportato": False}
     r = sh("%s stato" % COREUNLOCK_EFI, 20)
     out = r.stdout or ""
@@ -1483,7 +1535,9 @@ def coreunlock_efi_get():
 
 def coreunlock_efi_set(on):
     if not os.path.exists(COREUNLOCK_EFI):
-        return {"ok": False, "err": "manca skillfish-coreunlock-efi"}
+        return _no("manca %s", "%s is missing", "skillfish-coreunlock-efi")
+    if on and not e_bc250():
+        return _solo_bc250()
     r = sh("%s %s" % (COREUNLOCK_EFI, "installa" if on else "togli"), 30)
     _log("sblocco EFI: %s -> %s" % ("installa" if on else "togli", (r.stdout or "").strip()[:120]))
     return {"ok": r.returncode == 0, "out": (r.stdout or "").strip(), **coreunlock_efi_get()}
@@ -1519,11 +1573,12 @@ def test_gpu(maxmhz, maxmv):
     cand = dict(c, curva=pts, freq_max=maxmhz)
     r = gov_prova(cand)
     if not r.get("ok"):
-        return {"ok": False, "phase": "apply", "err": r.get("err", "applicazione fallita")}
+        return {**r, "phase": "apply"} if r.get("err") else _no("applicazione fallita", "could not be applied", phase="apply")
     b = bench_gpu()
     if not b["ok"]:
         gov_annulla()
-        return {"ok": False, "applied": False, "bench": b, "err": "Benchmark GPU fallito/instabile. Ripristinato."}
+        return _no("Benchmark GPU fallito/instabile. Ripristinato.",
+                   "The GPU benchmark failed or was unstable. Put back.", applied=False, bench=b)
     gov_conferma()
     return {"ok": True, "applied": True, "bench": b}
 
@@ -1551,8 +1606,37 @@ def get():
 
 
 # ---- dispatch ---------------------------------------------------------------------
+# A curve on trial, or a CPU step being tested, belongs to the window that asked
+# for it. If that window dies the board would stay on the values under test, and
+# the governor would refuse every later change because "a trial is running". The
+# window asks for this at start; whoever sends one command per run (the Remote
+# Manager) does not, and keeps its trial between one run and the next.
+_IN_PROVA = {"sorveglia": False, "cpu": False, "gov": False}
+
+
+def rimetti_prove():
+    """Undo what was only being tried."""
+    if not _IN_PROVA["sorveglia"]:
+        return
+    if _IN_PROVA["gov"] and os.path.exists(GOV_PROVA):
+        gov_annulla()
+    if _IN_PROVA["cpu"]:
+        prima = _cpu_conf()
+        _log("prova CPU interrotta: torno ai valori su disco")
+        apply_cpu(prima["frequency"], prima["scale"], prima["max_temperature"])
+
+
 def handle(req):
     c = req.get("cmd")
+    if c == "sorveglia-prove":
+        _IN_PROVA["sorveglia"] = True
+        return {"ok": True}
+    if c in ("gov-prova", "cpu-volatile"):
+        _IN_PROVA["gov" if c == "gov-prova" else "cpu"] = True
+    elif c in ("gov-conferma", "gov-annulla"):
+        _IN_PROVA["gov"] = False
+    elif c in ("apply-cpu", "persist-cpu"):
+        _IN_PROVA["cpu"] = False
     if c == "ping":
         return {"ok": True}
     if c == "get":
@@ -1682,7 +1766,7 @@ def handle(req):
         return bench_cpu(int(req.get("secs", 60)))
     if c == "bench-gpu":
         return bench_gpu()
-    return {"ok": False, "err": "comando sconosciuto"}
+    return _no("comando sconosciuto", "unknown command")
 
 
 def main():
@@ -1708,8 +1792,13 @@ def main():
             rep = handle(req)
         except Exception as e:
             rep = {"ok": False, "err": str(e)}
-        sys.stdout.write(json.dumps(rep) + NL)
-        sys.stdout.flush()
+        try:
+            sys.stdout.write(json.dumps(rep) + NL)
+            sys.stdout.flush()
+        except OSError:
+            # nobody is reading any more: the window is gone
+            break
+    rimetti_prove()
 
 
 if __name__ == "__main__":

@@ -9,14 +9,17 @@ opening this page never asks for a password.
 import json
 import os
 import re
+import shlex
 import subprocess
+import sys
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMessageBox
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton
 
 from .. import stile
-from ..comune import (CU_STATO, FREEZE_FLAG, FREEZE_LOG, GOV_CONF, L, VENTOLA_STATO, battito,
-                      hwmon_valore, leggi_json, leggi_testo, sh, versione_pacchetto)
+from ..comune import (CMD_TEMA, CU_STATO, FREEZE_FLAG, FREEZE_LOG, GOV_CONF, L, VENTOLA_STATO, battito,
+                      giri_ventola, gradi_cpu, hwmon_valore, leggi_json, leggi_testo, sh,
+                      temi_installati, versione_pacchetto)
 from ..demone import in_sfondo
 from ..finestra import PaginaBase
 from ..stile import Anello, Numerone, Scheda, Stato, griglia_schede, intestazione
@@ -55,20 +58,21 @@ class Pagina(PaginaBase):
             "Clock forced by the governor and its ceiling: under load it jumps to the ceiling, which drops when the board gets hot or draws too much."))
         self.n_gpu = Numerone(L("Frequenza", "Clock"), "MHz")
         self.a_gpu = self._con_anello(self.c_gpu, self.n_gpu, stile.COL_MHZ, L("Carico della GPU", "GPU load"))
-        self.r_tetto = self.c_gpu.riga(L("Tetto", "Ceiling"))
+        self.r_tetto = self._riga_bc250(self.c_gpu, L("Tetto", "Ceiling"))
         self.r_gpu_mv = self.c_gpu.riga(L("Tensione", "Voltage"))
         self.r_gpu_c = self.c_gpu.riga(L("Temperatura", "Temperature"))
         self.r_gpu_w = self.c_gpu.riga("Watt")
         self.r_gpu_carico = self.c_gpu.riga(L("Carico", "Load"))
         self.b_gov = Stato("", "quieto")
-        self.c_gpu.testa.insertWidget(self.c_gpu.testa.count() - 1, self.b_gov)
+        if self.finestra.bc250:
+            self.c_gpu.testa.insertWidget(self.c_gpu.testa.count() - 1, self.b_gov)
 
         self.c_cpu = Scheda("CPU")
         self.n_cpu = Numerone(L("Frequenza media", "Average clock"), "MHz")
         self.a_cpu = self._con_anello(self.c_cpu, self.n_cpu, stile.PALETTE["blue"], L("Carico della CPU", "CPU load"))
         self.r_cpu_thread = self.c_cpu.riga("Thread")
         self.r_cpu_c = self.c_cpu.riga(L("Temperatura", "Temperature"))
-        self.r_cpu_oc = self.c_cpu.riga(L("Impostata", "Set to"))
+        self.r_cpu_oc = self._riga_bc250(self.c_cpu, L("Impostata", "Set to"))
 
         self.c_cu = Scheda(L("Unita' di calcolo", "Compute units"), L("24 unita' attive di serie: le altre 16 le accendiamo noi all'avvio.",
             "24 units on by default: we turn the other 16 on at boot."))
@@ -83,13 +87,17 @@ class Pagina(PaginaBase):
         self.r_duty = self.c_ventola.riga("PWM")
         self.r_ventola_chi = self.c_ventola.riga(L("Comanda", "In charge"))
         self.r_ventola_t = self.c_ventola.riga(L("Sorgente", "Source"))
-        v.addWidget(griglia_schede(self.c_gpu, self.c_cpu, self.c_cu, self.c_ventola, colonne=4))
+        numeri = [self.c_gpu, self.c_cpu, self.c_cu, self.c_ventola]
+        if not self.finestra.bc250:
+            # the 40 units and their masks exist on the board only
+            numeri.remove(self.c_cu)
+        v.addWidget(griglia_schede(*numeri, colonne=len(numeri)))
 
         # --- the system
         self.c_sys = Scheda(L("Sistema", "System"))
         self.r_versione = self.c_sys.riga("SkillFishOS")
         self.r_kernel = self.c_sys.riga("Kernel")
-        self.r_governor = self.c_sys.riga("Governor")
+        self.r_governor = self._riga_bc250(self.c_sys, "Governor")
         self.r_mesa_sys = self.c_sys.riga(L("Driver grafico di sistema", "System graphics driver"))
         self.r_mesa_giochi = self.c_sys.riga(L("Driver nei giochi", "Driver in games"))
         self.r_scx = self.c_sys.riga(L("Schedulatore", "Scheduler"))
@@ -114,10 +122,16 @@ class Pagina(PaginaBase):
                               (L("Terminale", "Terminal"), lambda: self._lancia("konsole"), False))
         self.c_azioni.bottoni((L("Riavvia", "Reboot"), lambda: self._spegni("riavvia"), False),
                               (L("Spegni", "Shut down"), lambda: self._spegni("spegni"), False))
+        self._scelta_tema()
         v.addWidget(griglia_schede(self.c_sys, self.c_boot, self.c_azioni, colonne=3))
         v.addStretch(1)
         self._statico()
         in_sfondo(self._leggi_mesa, self._mesa_letta, self)
+
+    def _riga_bc250(self, scheda, etichetta):
+        """A row that means something on the board only: elsewhere it is not shown,
+        and what gets written into it goes nowhere."""
+        return scheda.riga(etichetta) if self.finestra.bc250 else QLabel()
 
     # ---- readings ------------------------------------------------------------
     def _con_anello(self, scheda, numerone, colore, cosa):
@@ -234,7 +248,7 @@ class Pagina(PaginaBase):
         self.n_cpu.imposta(int(media) if media else None)
         self.a_cpu.imposta(self._carico_cpu())
         self.r_cpu_thread.setText("%d %s" % (n, L("attivi", "online")))
-        t = hwmon_valore("k10temp", "temp1_input")
+        t = gradi_cpu()
         self.r_cpu_c.setText("%.0f °C" % (t / 1000.0) if t else "—")
         m = re.search(r"frequency\s*=\s*(\d+)", leggi_testo("/etc/bc250-smu-oc.conf"))
         self.r_cpu_oc.setText("%s MHz" % m.group(1) if m else "—")
@@ -257,9 +271,63 @@ class Pagina(PaginaBase):
             self.r_ventola_t.setText("%.1f °C" % t if t is not None else "—")
         else:
             self.a_ventola.imposta(None)
-            rpm = hwmon_valore("nct6686", "fan2_input")
+            rpm = giri_ventola()
             self.n_ventola.imposta(rpm)
             self.r_ventola_chi.setText(L("controllo non attivo", "controller not running"))
+
+    # ---- the theme -------------------------------------------------------------
+    def _scelta_tema(self):
+        """One button per installed theme, the one in use pressed. With a single
+        theme there is nothing to choose, so nothing is shown."""
+        self.b_temi = {}
+        temi = temi_installati()
+        if len(temi) < 2:
+            return
+        r = QHBoxLayout()
+        r.setSpacing(8)
+        r.addWidget(QLabel(L("Tema", "Theme")))
+        for nome, testo in temi:
+            b = QPushButton(testo)
+            b.setCheckable(True)
+            b.setChecked(stile.PALETTE["name"] == nome)
+            b.setToolTip(L("Cambia il tema del desktop. Questa finestra si riapre con i colori nuovi; "
+                           "gli altri programmi aperti li prendono quando ripartono.",
+                           "Changes the desktop theme. This window opens again in the new colours; "
+                           "the other open programs take them when they start again."))
+            b.clicked.connect(lambda _c=False, n=nome: self._cambia_tema(n))
+            self.b_temi[nome] = b
+            r.addWidget(b, 1)
+        self.c_azioni.aggiungi(r)
+
+    def _segna_tema(self, attivi=True):
+        for n, b in self.b_temi.items():
+            b.setChecked(stile.PALETTE["name"] == n)
+            b.setEnabled(attivi)
+
+    def _cambia_tema(self, nome):
+        if stile.PALETTE["name"] == nome:
+            self._segna_tema()
+            return
+        self._segna_tema(attivi=False)
+        self.toast(L("Cambio il tema…", "Changing the theme…"), 30)
+        # as the user, never through the helper: the theme belongs to the session
+        in_sfondo(lambda: sh("%s %s" % (CMD_TEMA, shlex.quote(nome)), 60), self._tema_cambiato, self)
+
+    def _tema_cambiato(self, r):
+        rc, _out, err = r if isinstance(r, tuple) else (1, "", str(r.get("err", "?")))
+        if rc != 0:
+            self._segna_tema()
+            self.toast(err or L("Il tema non e' cambiato.", "The theme did not change."), 8)
+            return
+        try:
+            subprocess.Popen([sys.executable, os.path.abspath(sys.argv[0]), "--pagina", "stato"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            self._segna_tema()
+            self.toast(L("Tema cambiato: chiudi e riapri questa finestra.",
+                         "Theme changed: close this window and open it again."), 8)
+            return
+        self.finestra.close()
 
     # ---- actions ---------------------------------------------------------------
     def _lancia(self, cmd):

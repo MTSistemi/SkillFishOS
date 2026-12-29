@@ -102,7 +102,7 @@ class PaginaBase(QWidget):
 
 
 class Finestra(QMainWindow):
-    def __init__(self, pagina_iniziale="stato"):
+    def __init__(self, pagina_iniziale="stato", file_da_aprire=None):
         super().__init__()
         self.setWindowTitle("SkillFishOS Control Center")
         if os.path.exists(ICONA):
@@ -111,6 +111,8 @@ class Finestra(QMainWindow):
         self.bc250 = e_bc250()
         self.pagine = {}
         self.attuale = None
+        # a recording given on the command line: the Monitor opens it
+        self.file_da_aprire = file_da_aprire
 
         centro = QWidget()
         centro.setObjectName("centro")

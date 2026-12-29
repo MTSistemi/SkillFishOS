@@ -122,6 +122,14 @@ def scrivi_json(percorso, dati):
     os.replace(tmp, percorso)
 
 
+def data_file(percorso):
+    """When a file last changed, 0 when it is not there."""
+    try:
+        return os.stat(percorso).st_mtime_ns
+    except OSError:
+        return 0
+
+
 def leggi_testo(percorso):
     try:
         with io.open(percorso, encoding="utf-8") as f:
@@ -154,6 +162,53 @@ def hwmon_valore(nome_chip, voce):
         # chip gone or unreadable: fall through to the None below
         pass
     return None
+
+
+def gradi_cpu():
+    """The CPU temperature in thousandths of a degree, or None: k10temp on an
+    AMD, coretemp on an Intel (its first reading is the whole package)."""
+    for chip in ("k10temp", "coretemp", "zenpower"):
+        v = hwmon_valore(chip, "temp1_input")
+        if v is not None:
+            return v
+    return None
+
+
+def giri_ventola(stato=None):
+    """The rpm of the first fan that turns, or None. `stato` is the file written
+    by our fan service, which on the board knows more than hwmon does."""
+    for s in (stato or {}).get("sensori") or []:
+        if s.get("type") == "fan" and s.get("value"):
+            return s["value"]
+    base, fermo = "/sys/class/hwmon", None
+    try:
+        for h in sorted(os.listdir(base)):
+            p = os.path.join(base, h)
+            for f in sorted(os.listdir(p)):
+                if f.startswith("fan") and f.endswith("_input"):
+                    v = leggi_testo(os.path.join(p, f))
+                    if v.isdigit() and int(v) > 0:
+                        return int(v)
+                    if v.isdigit():
+                        fermo = 0
+    except OSError:
+        # no hwmon, or a chip that went away while being read
+        pass
+    return fermo
+
+
+# The desktop themes the image can carry: name for skillfish-theme, the
+# directory that says it is installed, the name to show.
+TEMI = [("steampunk", "org.skillfish.steampunk", "Steampunk"),
+        ("abyss", "org.skillfish.abyss", "Abyss")]
+CMD_TEMA = "/usr/local/bin/skillfish-theme"
+
+
+def temi_installati(base="/usr/share/plasma/look-and-feel"):
+    """The themes that can be chosen here, as (name, label)."""
+    if not os.path.exists(CMD_TEMA):
+        return []
+    return [(n, t) for n, d, t in TEMI if os.path.isdir(os.path.join(base, d))]
 
 
 def versione_pacchetto(nome):

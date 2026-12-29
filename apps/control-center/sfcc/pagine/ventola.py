@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox,
                              QRadioButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
 
 from .. import stile
-from ..comune import VENTOLA_CONF, VENTOLA_STATO, L, Aiuto, leggi_json
+from ..comune import VENTOLA_CONF, VENTOLA_STATO, L, Aiuto, data_file, leggi_json
 from ..finestra import PaginaBase
 from ..grafico import CurvaVentola, Grafico, GraficoSingolo
 from ..stile import Tessera, intestazione
@@ -65,20 +65,14 @@ def nominale(etichetta):
 
 
 class Prova(QThread):
-    finita = pyqtSignal(bool, str)
+    finita = pyqtSignal(object)         # the reply of the helper
 
     def __init__(self, demone, pwm, fan, parent=None):
         super().__init__(parent)
         self.demone, self.pwm, self.fan = demone, pwm, fan
 
     def run(self):
-        r = self.demone.cmd(cmd="ventola", azione="prova", dati={"pwm": self.pwm, "fan": self.fan})
-        if not r.get("ok"):
-            self.finita.emit(False, r.get("err", ""))
-            return
-        d = r.get("dati") or {}
-        giri = ", ".join("%s%% -> %s" % (round(x["pwm"] * 100 / 255), x["rpm"]) for x in d.get("letture", []))
-        self.finita.emit(bool(d.get("risponde")), giri)
+        self.finita.emit(self.demone.cmd(cmd="ventola", azione="prova", dati={"pwm": self.pwm, "fan": self.fan}))
 
 
 class Pagina(PaginaBase):
@@ -209,6 +203,49 @@ class Pagina(PaginaBase):
         b.clicked.connect(self.salva)
         fine.addWidget(b)
         basso.addLayout(fine)
+        self._segna_letto()
+
+    # ---- the settings on disk -------------------------------------------------
+    def _valori(self):
+        """What the window would write, the source left out."""
+        return {"attivo": self.interruttore.isChecked(), "curva": [list(p) for p in self.curva.punti],
+                "minimo": self.minimo.value(), "isteresi": self.isteresi.value(),
+                "emergenza": self.emergenza.value(), "preset": self._preset_scelto(),
+                "predittivo": {"attivo": self.pred_attivo.isChecked(), "guadagno": self.guadagno.value(),
+                               "finestra": self.finestra_s.value(), "preraffredda": self.preraffredda.value()}}
+
+    def _segna_letto(self):
+        self._letta_il, self._come_letta = data_file(VENTOLA_CONF), self._valori()
+
+    def attiva(self):
+        super().attiva()
+        # A profile or the Remote Manager may have changed the curve since this
+        # page was built: Apply would put the old one back. Changes made here and
+        # not applied yet are left alone.
+        if data_file(VENTOLA_CONF) != self._letta_il and self._valori() == self._come_letta:
+            self._rileggi()
+
+    def _rileggi(self):
+        c = self.conf = leggi_json(VENTOLA_CONF, {})
+        self.curva.imposta(c.get("curva") or PRESET["equilibrato"])
+        self.gruppo.setExclusive(False)
+        for b in self.gruppo.buttons():
+            b.setChecked(b.chiave == c.get("preset"))
+        self.gruppo.setExclusive(True)
+        self.interruttore.setChecked(bool(c.get("attivo")))
+        self.minimo.setValue(int(c.get("minimo", 30)))
+        self.isteresi.setValue(float(c.get("isteresi", 3.0)))
+        self.emergenza.setValue(float(c.get("emergenza", 88.0)))
+        p = c.get("predittivo") or {}
+        self.pred_attivo.setChecked(bool(p.get("attivo", True)))
+        self.guadagno.setValue(float(p.get("guadagno", 2.5)))
+        self.finestra_s.setValue(int(p.get("finestra", 6)))
+        self.preraffredda.setValue(int(p.get("preraffredda", 55)))
+        scelte = set(c.get("sorgente") or [])
+        for k, casella in self.caselle_sorgente.items():
+            casella.setChecked(k in scelte)
+        self.et_salva.setText("")
+        self._segna_letto()
 
     # ---- panels ---------------------------------------------------------------
     def _box(self, titolo, aiuto=""):
@@ -359,11 +396,20 @@ class Pagina(PaginaBase):
         self._filo.finita.connect(self._prova_finita)
         self._filo.start()
 
-    def _prova_finita(self, risponde, dettaglio):
+    def _prova_finita(self, r):
         self.bottone_prova.setEnabled(True)
-        self._mostra_prova(leggi_json(PROVA, {}) or {"risponde": risponde})
-        if dettaglio:
-            self.et_prova.setText(self.et_prova.text() + "\n" + dettaglio)
+        if not r.get("ok"):
+            # A test that was refused or stopped says nothing about the fan:
+            # it used to read "the firmware keeps it".
+            self.et_prova.setObjectName("quieto")
+            self.et_prova.setText(L("Prova non fatta: %s", "Test not done: %s") % (r.get("err") or "?"))
+            self.et_prova.style().polish(self.et_prova)
+            return
+        d = r.get("dati") or {}
+        self._mostra_prova({"risponde": bool(d.get("risponde"))})
+        giri = ", ".join("%s%% -> %s" % (round(x["pwm"] * 100 / 255), x["rpm"]) for x in d.get("letture", []))
+        if giri:
+            self.et_prova.setText(self.et_prova.text() + "\n" + giri)
 
     # ---- curve ------------------------------------------------------------------
     def _prova_preset(self, b):
@@ -589,14 +635,11 @@ class Pagina(PaginaBase):
             QMessageBox.warning(self, L("Nessuna uscita", "No output"),
                                 L("Non ho trovato un'uscita PWM comandabile.", "No controllable PWM output found."))
             return
-        conf = {"attivo": self.interruttore.isChecked(), "pwm": pwm, "sorgente": sorgenti,
-                "curva": self.curva.punti, "minimo": self.minimo.value(), "isteresi": self.isteresi.value(),
-                "emergenza": self.emergenza.value(), "preset": self._preset_scelto(),
-                "predittivo": {"attivo": self.pred_attivo.isChecked(), "guadagno": self.guadagno.value(),
-                               "finestra": self.finestra_s.value(), "preraffredda": self.preraffredda.value()}}
+        conf = dict(self._valori(), pwm=pwm, sorgente=sorgenti)
         r = self.demone.cmd(cmd="ventola", azione="scrivi", dati=conf)
         if r.get("ok"):
             self.conf = conf
+            self._segna_letto()
             self.et_salva.setText(L("applicata", "applied"))
         else:
             QMessageBox.critical(self, L("Non riesco a salvare", "Could not save"), r.get("err", "?"))

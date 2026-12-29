@@ -25,7 +25,7 @@ from PyQt6.QtWidgets import (QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxL
                              QWidget)
 
 from .. import stile
-from ..comune import L, battito, hwmon_valore, leggi_json, VENTOLA_STATO
+from ..comune import L, battito, giri_ventola, gradi_cpu, hwmon_valore, leggi_json, VENTOLA_STATO
 from ..finestra import PaginaBase
 from ..grafico_unita import GraficoUnita
 from ..stile import intestazione
@@ -185,7 +185,7 @@ def cpu_threads():
 def leggi_tutto():
     """Every reading, straight from the kernel."""
     v = {}
-    t = hwmon_valore("k10temp", "temp1_input")
+    t = gradi_cpu()
     v["cpu_temp"] = t / 1000.0 if t else None
     for k, n in (("sys_temp", 2), ("vrm_temp", 3)):
         t = hwmon_valore("nct6686", "temp%d_input" % n)
@@ -222,8 +222,7 @@ def leggi_tutto():
             v["fan"] = r
             break
     if v["fan"] is None:
-        st = leggi_json(VENTOLA_STATO, {}) or {}
-        v["fan"] = st.get("rpm")
+        v["fan"] = giri_ventola(leggi_json(VENTOLA_STATO, {}))
     try:
         with open("/proc/meminfo") as fh:
             m = dict((ln.split(":")[0], int(ln.split()[1])) for ln in fh if ":" in ln)
@@ -971,7 +970,7 @@ class SchedaGddr6(stile.Scheda):
             r = self.demone.cmd(cmd="gddr6",
                                 azione="ferma" if self._attiva else "avvia") or {}
             if not r.get("ok"):
-                self.nota.setText(str(r.get("errore") or L("non riuscito", "failed")))
+                self.nota.setText(str(r.get("errore") or r.get("err") or L("non riuscito", "failed")))
         finally:
             self._in_corso = False
         self.aggiorna()
@@ -1051,7 +1050,7 @@ class Pagina(PaginaBase):
         self.b_rec.setCheckable(True)
         self.b_rec.setStyleSheet("QPushButton:checked{background:%s;border-color:%s;color:#ffffff;}"
                                  % (stile.PALETTE["rec"], stile.ROSSO))
-        self.b_rec.toggled.connect(self._rec_toggle)
+        self.b_rec.toggled.connect(lambda on: self._rec_toggle(on))
         testa.addWidget(self.b_rec)
         testa.addWidget(QLabel(L("Aggiornamento", "Refresh")))
         self.iv = QComboBox()
@@ -1136,6 +1135,10 @@ class Pagina(PaginaBase):
     # ---- live -------------------------------------------------------------------
     def attiva(self):
         super().attiva()            # builds the page the first time
+        # a recording double-clicked in the file manager
+        path, self.finestra.file_da_aprire = self.finestra.file_da_aprire, None
+        if path:
+            self._carica(path)
         if self._vista is not None:
             return
         if self.campionatore is None:
@@ -1152,16 +1155,17 @@ class Pagina(PaginaBase):
             self.campionatore = None
 
     def chiudi(self):
-        self._rec_toggle(False)
+        # no summary: it is a dialog, and it would keep the window from closing
+        self._rec_toggle(False, riepilogo=False)
         self.disattiva()
 
     def _campione(self, vals):
-        if self._vista is not None:
-            return
         t = vals["_t"]
-        for gr in self.grafici.values():
-            gr.campiona(t, vals)
-        self.barre.push(vals.get("_threads"))
+        # with a recording open the charts are its own; one being made goes on
+        if self._vista is None:
+            for gr in self.grafici.values():
+                gr.campiona(t, vals)
+            self.barre.push(vals.get("_threads"))
         if self._rec:
             wtr, _fh, rows, t0 = self._rec
             row = [round(t - t0, 2)] + [(None if vals.get(k) is None else round(vals[k], 2)) for k in REC_KEYS]
@@ -1173,11 +1177,22 @@ class Pagina(PaginaBase):
             gr.imposta_cursore(t)
 
     # ---- recording ----------------------------------------------------------------
-    def _rec_toggle(self, on):
+    def _rec_toggle(self, on, riepilogo=True):
         if on:
-            os.makedirs(REC_DIR, exist_ok=True)
             path = os.path.join(REC_DIR, datetime.datetime.now().strftime("rec-%Y%m%d-%H%M%S") + SFMON_EXT)
-            fh = open(path, "w", newline="")
+            try:
+                os.makedirs(REC_DIR, exist_ok=True)
+                fh = open(path, "w", newline="")
+            except OSError as e:
+                self.toast(str(e), 6)
+                self.b_rec.blockSignals(True)
+                self.b_rec.setChecked(False)
+                self.b_rec.blockSignals(False)
+                return
+            # What is recorded is what the machine does now: a recording open on
+            # screen has stopped the readings, and REC used to write an empty file.
+            if self._vista is not None:
+                self._chiudi_registrazione()
             fh.write("# SkillFishOS Monitor recording v2\n")
             fh.write("# started=%s interval_ms=%s\n" % (datetime.datetime.now().isoformat(timespec="seconds"), self.iv.currentData()))
             wtr = csv.writer(fh)
@@ -1193,7 +1208,9 @@ class Pagina(PaginaBase):
                 return
             _w, fh, rows, _t0 = rec
             fh.close()
-            if not rows:
+            if self._vista is not None:
+                self.disattiva()        # nobody needs the live readings any more
+            if not rows or not riepilogo:
                 return
             nomi = self._nomi()
             righe = [L("Registrazione: %.0f s, %d campioni", "Recording: %.0f s, %d samples") % (rows[-1][0], len(rows)), ""]

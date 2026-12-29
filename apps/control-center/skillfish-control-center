@@ -10,6 +10,7 @@
 import os
 import signal
 import sys
+import traceback
 
 sys.path.insert(0, "/usr/share/skillfish/control-center")
 sys.path.insert(0, "/usr/share/skillfish")
@@ -19,8 +20,24 @@ from PyQt6.QtGui import QIcon                        # noqa: E402
 from PyQt6.QtWidgets import QApplication             # noqa: E402
 
 from sfcc import stile                               # noqa: E402
-from sfcc.comune import ICONA                        # noqa: E402
+from sfcc.comune import ICONA, L                     # noqa: E402
+from sfcc.demone import lavori_in_corso                # noqa: E402
 from sfcc.finestra import Finestra                   # noqa: E402
+
+
+def guasto(finestra, tipo, errore, traccia):
+    """An error nobody caught. PyQt would abort the whole program: say what
+    happened, leave the trace in the journal, keep the window open."""
+    traceback.print_exception(tipo, errore, traccia)
+    if issubclass(tipo, KeyboardInterrupt):
+        return
+    try:
+        finestra.toast(L("Errore imprevisto: %s. I dettagli sono nel registro di sistema.",
+                         "Unexpected error: %s. The details are in the system log.")
+                       % ("%s: %s" % (tipo.__name__, errore)), 10)
+    except Exception:
+        # the window itself is what broke: the trace is already printed
+        pass
 
 
 def main():
@@ -44,20 +61,29 @@ def main():
     if os.path.exists(ICONA):
         app.setWindowIcon(QIcon(ICONA))
     stile.applica(app)
-    w = Finestra(pagina)
-    if file_sfmon:
-        w.file_da_aprire = file_sfmon
-        w.mostra("monitor")
+    w = Finestra(pagina, file_sfmon)
+    sys.excepthook = lambda *e: guasto(w, *e)
     w.show()
     w.raise_()
     w.activateWindow()
-    signal.signal(signal.SIGTERM, lambda *_a: app.quit())
-    signal.signal(signal.SIGINT, lambda *_a: app.quit())
+
+    def esci(*_a):
+        # through the window, so that its closing code runs: it stops a stress
+        # test still loading the board
+        w.close()
+        app.quit()
+    signal.signal(signal.SIGTERM, esci)
+    signal.signal(signal.SIGINT, esci)
     # let Python see the signals while Qt is in charge of the loop
     tenuta = QTimer()
     tenuta.start(250)
     tenuta.timeout.connect(lambda: None)
-    sys.exit(app.exec())
+    rc = app.exec()
+    if lavori_in_corso():
+        # a thread still waiting for the network or the helper: taking Qt down
+        # under it ends in a crash report instead of a closed window
+        os._exit(rc)
+    sys.exit(rc)
 
 
 if __name__ == "__main__":

@@ -29,7 +29,7 @@ from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QApplication, QCheckBox,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QHeaderView,
                              QAbstractItemView)
 
-from ..cluster import Cluster
+from ..cluster import Cluster, in_words
 from ..comune import L, leggi_testo, sh
 from ..demone import in_sfondo
 from ..finestra import PaginaBase
@@ -146,6 +146,18 @@ def studio(path, dati=None, key=None, t=8, metodo=None):
             return {"_errore": e.code}
     except Exception:
         return None
+
+
+def perche(r, ripiego):
+    """The reason in a reply of Studio, as text. `detail` is a sentence, or a list
+    of {"msg": ...} when a field of the request was refused, or a dictionary."""
+    r = r if isinstance(r, dict) else {}
+    d = r.get("detail") or r.get("error") or ""
+    if isinstance(d, list):
+        d = "; ".join(str(x.get("msg") or x) if isinstance(x, dict) else str(x) for x in d)
+    elif isinstance(d, dict):
+        d = d.get("message") or d.get("msg") or json.dumps(d, ensure_ascii=False)
+    return str(d).strip() or ripiego
 
 
 def dim_n(n):
@@ -280,7 +292,7 @@ def primo_accesso(nuova):
         return None, L("la password iniziale non e' piu' valida: entra in Studio", "the initial password is no longer valid: sign in to Studio")
     r2 = studio("/api/auth/change-password", {"current_password": vecchia, "new_password": nuova}, key=r["access_token"])
     if not r2 or r2.get("_errore"):
-        return None, (r2 or {}).get("detail") or L("cambio password rifiutato", "password change refused")
+        return None, perche(r2, L("cambio password rifiutato", "password change refused"))
     return crea_chiave(nuova)
 
 
@@ -342,6 +354,7 @@ class Pagina(PaginaBase):
         self.attivo = False
         self.chiave = chiave()
         self.msgs = []
+        self._chat = 0
         self.modelli = []
         self._chiave_morta = False
         self.varianti = []
@@ -473,6 +486,15 @@ class Pagina(PaginaBase):
         rl.addWidget(self.modello_motore, 1)
         self.w_modello_motore = w
         self.c_mem.aggiungi(w)
+        # Shown only when it matters: the engine alone, and no key.
+        self.senza_chiave = QLabel(L(
+            "Senza una chiave API il motore risponde solo da questa macchina. "
+            "Creala per usarlo da altri computer.",
+            "Without an API key the engine answers only from this machine. "
+            "Create one to use it from other computers."))
+        self.senza_chiave.setWordWrap(True)
+        self.senza_chiave.setVisible(False)
+        self.c_mem.aggiungi(self.senza_chiave)
 
         self.b_ai_mode = self.c_mem.bottoni(
             (L("Spegni il desktop per l'AI", "Shut the desktop down for AI"),
@@ -991,11 +1013,14 @@ class Pagina(PaginaBase):
             self.modello_motore.setCurrentIndex(i)
         self.modello_motore.blockSignals(False)
         self.w_modello_motore.setVisible((c.get("livello") or "studio") != "studio")
+        self.con_chiave = bool(c.get("key", True))
+        self.senza_chiave.setVisible(self.livello.currentData() != "studio" and not self.con_chiave)
 
     def _livello_scelto(self):
         liv = self.livello.currentData() or "studio"
         mod = self.modello_motore.currentData() or ""
         self.w_modello_motore.setVisible(liv != "studio")
+        self.senza_chiave.setVisible(liv != "studio" and not getattr(self, "con_chiave", True))
         r = self.demone.cmd(cmd="ai-livello", livello=liv, modello=mod, insisti=True)
         if not r.get("ok"):
             self.toast(r.get("errore") or r.get("err") or L("non riuscito", "failed"))
@@ -1081,10 +1106,10 @@ class Pagina(PaginaBase):
         righe = []
         for x in passi:
             segno = "ok" if x.get("ok") else "no"
-            nota = (" - " + x["nota"]) if x.get("nota") else ""
-            righe.append("%s  %s%s" % (segno, x.get("passo", ""), nota))
+            nota = (" - " + in_words(x["nota"])) if x.get("nota") else ""
+            righe.append("%s  %s%s" % (segno, in_words(x.get("passo", "")), nota))
         if not r.get("ok"):
-            righe.append(r.get("errore", ""))
+            righe.append(in_words(r.get("errore") or "") or r.get("err") or L("non riuscito", "failed"))
         elif not r.get("ha_nodo"):
             righe.append(L(
                 "La scheda e' nell'elenco, ma il nodo RPC non c'e' ancora: va "
@@ -1105,6 +1130,12 @@ class Pagina(PaginaBase):
                   lambda r: self._cluster_esito(r, False), self)
 
     def _cluster_esito(self, r, acceso):
+        if not r.get("ok"):
+            ferme = [str(x.get("ip")) for x in r.get("schede") or [] if not x.get("ok")]
+            self.cl_esito.setText(L("non riuscito su: %s", "failed on: %s") % ", ".join(ferme) if ferme
+                                  else r.get("errore") or r.get("err") or L("non riuscito", "failed"))
+            self._cluster_leggi()
+            return
         quante = len(r.get("schede") or [])
         self.cl_esito.setText(
             (L("nodi accesi su %d schede", "nodes started on %d boards")
@@ -1281,7 +1312,7 @@ class Pagina(PaginaBase):
         vs = (r or {}).get("variants") or []
         self.varianti = vs
         if not vs:
-            self.variante.addItem((r or {}).get("detail") or L("nessun GGUF trovato", "no GGUF found"))
+            self.variante.addItem(perche(r, L("nessun GGUF trovato", "no GGUF found")))
             return
         for v in vs:
             self.variante.addItem("%s  ·  %s%s" % (v.get("quant") or v.get("filename"), dim(v.get("size_bytes")),
@@ -1313,7 +1344,7 @@ class Pagina(PaginaBase):
         if not r or not r.get("accepted", r.get("state") == "running"):
             self.barra.hide()
             self.b_scarica.setEnabled(True)
-            self.toast((r or {}).get("detail") or L("Studio non ha accettato il download", "Studio did not accept the download"), 6)
+            self.toast(perche(r, L("Studio non ha accettato il download", "Studio did not accept the download")), 6)
             return
         self.toast(L("Download avviato.", "Download started."))
         self.timer.setInterval(2000)
@@ -1324,7 +1355,11 @@ class Pagina(PaginaBase):
                 "prog": studio("/api/hub/download-progress?repo_id=" + urllib.request.quote(repo, safe=""), key=self.chiave, t=6) if repo else None}
 
     def _download_letto(self, r):
-        attivi = (r.get("attivi") or {}).get("downloads") or []
+        attivi = (r.get("attivi") or {}).get("downloads")
+        if attivi is None:
+            # Studio did not answer, or answered with an error: that says nothing
+            # about the download. Ask again at the next round.
+            return
         prog = r.get("prog") or {}
         pct = None
         tot = prog.get("expected_bytes") or prog.get("total_bytes")
@@ -1335,17 +1370,20 @@ class Pagina(PaginaBase):
         if pct is not None:
             self.barra.setValue(max(0, min(100, int(pct))))
         if not attivi:
-            self.barra.setValue(100)
             self.barra.hide()
             self.b_scarica.setEnabled(True)
             self.timer.setInterval(self.intervallo_ms)
-            self.toast(L("Download finito.", "Download finished."))
+            self.toast(L("Download finito.", "Download finished.") if pct is not None and pct >= 99 else
+                       L("Studio non sta piu' scaricando: guarda nell'elenco se il modello c'e'.",
+                         "Studio is no longer downloading: check the list to see if the model is there."), 6)
             self._giro = 0
             self._modelli(True)
 
     # ---- chat
     def _nuova_chat(self):
         self.msgs = []
+        self._chat += 1             # a reply still on its way belongs to the old one
+        self.b_invia.setEnabled(True)
         self.risposta.clear()
         self.r_velocita.setText("—")
 
@@ -1366,17 +1404,19 @@ class Pagina(PaginaBase):
         self.risposta.appendPlainText("…")
         self.b_invia.setEnabled(False)
         msgs = list(self.msgs)
-        t0 = time.time()
+        t0, quale = time.time(), self._chat
 
         def chiama():
             # thinking off: a quick test wants the answer, not the reasoning
             r = studio("/v1/chat/completions", {"model": modello, "messages": msgs, "max_tokens": 512, "stream": False,
                                                 "chat_template_kwargs": {"enable_thinking": False}},
                        key=self.chiave, t=600)
-            return {"r": r, "s": time.time() - t0}
+            return {"r": r, "s": time.time() - t0, "chat": quale}
         in_sfondo(chiama, self._risposta_arrivata, self)
 
     def _risposta_arrivata(self, out):
+        if out.get("chat", self._chat) != self._chat:
+            return
         self.b_invia.setEnabled(True)
         r = out.get("r") or {}
         testo = ""
@@ -1384,8 +1424,9 @@ class Pagina(PaginaBase):
             msg = r["choices"][0]["message"]
             testo = msg.get("content") or msg.get("reasoning_content") or ""
         except (KeyError, IndexError, TypeError):
-            testo = (r.get("error") or {}).get("message") if isinstance(r.get("error"), dict) else (r.get("detail") or L("nessuna risposta", "no reply"))
-            self.msgs.pop()
+            testo = perche(r, L("nessuna risposta", "no reply"))
+            if self.msgs:
+                self.msgs.pop()     # the question that got no answer
         else:
             self.msgs.append({"role": "assistant", "content": testo})
         # replace the waiting marker with the reply
@@ -1393,7 +1434,7 @@ class Pagina(PaginaBase):
         cur.movePosition(QTextCursor.MoveOperation.End)
         cur.select(QTextCursor.SelectionType.LineUnderCursor)
         cur.removeSelectedText()
-        cur.insertText(testo.strip())
+        cur.insertText(str(testo).strip())
         self.risposta.appendPlainText("")
         uso = r.get("usage") or {}
         n = uso.get("completion_tokens")
@@ -1405,9 +1446,14 @@ class Pagina(PaginaBase):
 
     # ---- network
     def _rete(self):
-        r = self.demone.cmd(cmd="unsloth-conf-set", lan=self.lan.isChecked(), parallel=self.slot.value())
+        # the engine restarts, which can take a minute: off the GUI thread
+        lan, slot = self.lan.isChecked(), self.slot.value()
+        in_sfondo(lambda: self.demone.cmd(cmd="unsloth-conf-set", lan=lan, parallel=slot), self._rete_fatta, self)
+
+    def _rete_fatta(self, r):
         if not r.get("ok"):
-            self.toast(r.get("err") or L("non riuscito", "failed"))
+            self.toast(r.get("errore") or r.get("err") or L("non riuscito", "failed"), 8)
+            self._rete_leggi()
             return
         self._rete_leggi()
         self.toast(L("Applicato; il motore e' stato riavviato se era acceso.", "Applied; the engine was restarted if it was on."))

@@ -187,7 +187,7 @@ def proton_installati():
     out = {}
     for nome, cartella in (("steam", STEAM_TOOLS), ("heroic", HEROIC_TOOLS)):
         try:
-            out[nome] = sorted(d for d in os.listdir(cartella) if os.path.isdir(os.path.join(cartella, d)))
+            out[nome] = sorted(d for d in os.listdir(cartella) if not d.startswith(".") and os.path.isdir(os.path.join(cartella, d)))
         except OSError:
             out[nome] = []
     return out
@@ -220,6 +220,51 @@ def steam_default():
 def steam_aperto():
     rc, out, _ = sh("flatpak ps --columns=application 2>/dev/null", 10)
     return STEAM_APP in out
+
+
+def estrai(percorso, cartella):
+    """Unpack a GE-Proton tarball into a launcher's folder, all of it or nothing.
+
+    It goes through a hidden folder first, inside the destination because a
+    rename only works within one filesystem. Unpacking straight into place, a
+    full disk or a window closed half way left a folder with the right name and
+    half the files: listed as installed, and no game would start with it.
+    """
+    provvisoria = tempfile.mkdtemp(prefix=".ge-proton-", dir=cartella)
+    try:
+        with tarfile.open(percorso, "r:gz") as tf:
+            # refuse anything that would land outside the folder
+            for m in tf.getmembers():
+                if m.name.startswith("/") or ".." in m.name.split("/"):
+                    raise ValueError(L("archivio sospetto: %s", "suspicious archive: %s") % m.name)
+            # filter="data" is the standard guard against a member
+            # that walks out of the folder; it needs Python 3.12, and
+            # every system we ship on has 3.13
+            tf.extractall(provvisoria, filter="data")
+        for nome in os.listdir(provvisoria):
+            arrivo = os.path.join(cartella, nome)
+            if os.path.lexists(arrivo):
+                # the same release again: the old copy steps aside, and goes
+                # away with the hidden folder
+                os.rename(arrivo, os.path.join(provvisoria, ".prima-" + nome))
+            os.rename(os.path.join(provvisoria, nome), arrivo)
+    finally:
+        shutil.rmtree(provvisoria, ignore_errors=True)
+
+
+def scrivi_intero(percorso, testo):
+    """Replace a launcher's configuration in one step, same permissions: a write
+    stopped half way would cost the user their settings."""
+    percorso = os.path.realpath(percorso)
+    tmp = percorso + ".skillfish.tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(testo)
+        shutil.copymode(percorso, tmp)
+        os.replace(tmp, percorso)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
 class Scarica(QThread):
@@ -269,15 +314,7 @@ class Scarica(QThread):
             for cartella in self.cartelle:
                 os.makedirs(cartella, exist_ok=True)
                 self.avanzamento.emit(100, L("estraggo in %s", "unpacking into %s") % cartella)
-                with tarfile.open(tmp.name, "r:gz") as tf:
-                    # refuse anything that would land outside the folder
-                    for m in tf.getmembers():
-                        if m.name.startswith("/") or ".." in m.name.split("/"):
-                            raise ValueError("archivio sospetto: %s" % m.name)
-                    # filter="data" is the standard guard against a member
-                    # that walks out of the folder; it needs Python 3.12, and
-                    # every system we ship on has 3.13
-                    tf.extractall(cartella, filter="data")
+                estrai(tmp.name, cartella)
             self.finito.emit(True, self.nome)
         except Exception as e:
             self.finito.emit(False, str(e))
@@ -297,6 +334,7 @@ class Pagina(PaginaBase):
         self.versioni = []
         self.bc250 = None      # asked once, when the Proton list is drawn
         self._scarica = None
+        self._mesa_in_corso = False
 
     def costruisci(self):
         v = self.corpo_scorrevole()
@@ -552,9 +590,12 @@ class Pagina(PaginaBase):
                 cb.blockSignals(True)
                 cb.setChecked(bool(_mesa_stato(app)))
                 cb.blockSignals(False)
-            st = self.demone.cmd(cmd="mesa-sistema") if self.demone.attivo() else self._mesa_sistema_senza_root()
+            # never through the helper: it answers one command at a time, and a
+            # snapshot or a kernel being removed would freeze the window here
+            st = self._mesa_sistema_senza_root()
             self.m_sistema.blockSignals(True)
-            self.m_sistema.setChecked(bool(st.get("attivo")))
+            if not self._mesa_in_corso:
+                self.m_sistema.setChecked(bool(st.get("attivo")))
             self.m_sistema.blockSignals(False)
             # With the system half on, the launchers get the driver from there
             # and the two boxes have nothing left to decide: they are shown
@@ -562,7 +603,7 @@ class Pagina(PaginaBase):
             sistema_on = bool(st.get("attivo"))
             for cb in (self.m_steam, self.m_heroic):
                 cb.setEnabled(not sistema_on)
-            if sistema_on:
+            if sistema_on and not self._mesa_in_corso:
                 self.e_mesa.setText(L("Con il driver di sistema acceso, i lanciatori lo prendono da li'.",
                                       "With the system driver on, the launchers take it from there."))
             self.r_mesa_ver.setText(st.get("versione") or "?")
@@ -606,17 +647,25 @@ class Pagina(PaginaBase):
                 "Vulkan and OpenGL. 32-bit stays on the stock driver. Proceed?")) != QMessageBox.StandardButton.Yes:
             self.m_sistema.setChecked(False)
             return
-        r = self.demone.cmd(cmd="mesa-sistema-set", on=bool(on))
-        if not r.get("ok"):
-            self.toast(r.get("err", "?"), 8)
-            self.m_sistema.setChecked(not on)
-        else:
+        # it diverts the driver files of the whole system: up to a minute or two
+        self._mesa_in_corso = True
+        self.m_sistema.setEnabled(False)
+        self.e_mesa.setText(L("Cambio il driver di sistema…", "Changing the system driver…"))
+        in_sfondo(lambda: self.demone.cmd(cmd="mesa-sistema-set", on=bool(on)), self._mesa_sistema_fatto, self)
+
+    def _mesa_sistema_fatto(self, r):
+        self._mesa_in_corso = False
+        self.m_sistema.setEnabled(True)
+        self.aggiorna()             # puts the box back to what the system really runs
+        if r.get("ok"):
             self.e_mesa.setText(L("Vale per i programmi avviati da adesso.", "Applies to programs started from now on."))
-        self.aggiorna()
+        else:
+            self.e_mesa.setText("")
+            self.toast(r.get("err", "?"), 8)
 
     # ---- scheduler --------------------------------------------------------------
     def _scx_aggiorna(self):
-        st = self.demone.cmd(cmd="scx") if self.demone.attivo() else self._scx_senza_root()
+        st = self._scx_senza_root()
         self.s_armato.blockSignals(True)
         self.s_armato.setChecked(bool(st.get("abilitato")))
         self.s_armato.setEnabled(bool(st.get("kernel")) and bool(st.get("installato")))
@@ -854,12 +903,11 @@ class Pagina(PaginaBase):
         n = c                       # the folder is what Heroic and Steam know
         if dove == "heroic":
             try:
-                with open(HEROIC_CONFIG) as f:
+                with open(HEROIC_CONFIG, encoding="utf-8") as f:
                     d = json.load(f)
                 d.setdefault("defaultSettings", {})["wineVersion"] = {
                     "bin": os.path.join(HEROIC_TOOLS, n, "proton"), "name": n, "type": "proton"}
-                with open(HEROIC_CONFIG, "w") as f:
-                    json.dump(d, f, indent=2)
+                scrivi_intero(HEROIC_CONFIG, json.dumps(d, indent=2, ensure_ascii=False))
                 self.e_proton.setText(L("%s e' la predefinita di Heroic.", "%s is Heroic's default.") % n)
             except Exception as e:
                 self.toast(str(e))
@@ -899,6 +947,5 @@ class Pagina(PaginaBase):
                 return False
             t = t[:s.end()] + "\n\t\t\t\t" + blocco + "\t\t\t\t}" + t[s.end():]
         shutil.copy2(STEAM_CONFIG, STEAM_CONFIG + ".skillfish.bak")
-        with open(STEAM_CONFIG, "w", encoding="utf-8") as f:
-            f.write(t)
+        scrivi_intero(STEAM_CONFIG, t)
         return True

@@ -1,0 +1,201 @@
+"""skillfish-cc-helper without root and without a board: what it refuses, in
+which language, and what it undoes when the window that asked goes away."""
+import importlib.machinery
+import importlib.util
+import io
+import json
+import os
+import pathlib
+import stat
+import subprocess
+import sys
+import types
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+HELPER = ROOT / "apps" / "control-center" / "skillfish-cc-helper"
+EFI = ROOT / "system" / "usr" / "local" / "bin" / "skillfish-coreunlock-efi"
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Linux only")
+
+
+@pytest.fixture()
+def helper(monkeypatch):
+    loader = importlib.machinery.SourceFileLoader("cc_helper", str(HELPER))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("cc_helper", loader))
+    loader.exec_module(mod)
+    mod.calls = []
+
+    def sh(cmd, timeout=30, *a, **k):
+        mod.calls.append(cmd)
+        return types.SimpleNamespace(returncode=mod.codes.get(cmd, 0), stdout="", stderr="")
+    mod.codes = {}
+    monkeypatch.setattr(mod, "sh", sh)
+    monkeypatch.setattr(mod, "_log", lambda msg: None)
+    monkeypatch.setattr(mod.time, "sleep", lambda s: None)
+    return mod
+
+
+IS_BC250 = "/usr/local/bin/skillfish-is-bc250"
+
+
+def test_a_refusal_carries_both_languages(helper):
+    r = helper.handle({"cmd": "no-such-command"})
+    assert r["ok"] is False
+    assert r["err"] == "unknown command" and r["err_it"] == "comando sconosciuto"
+    assert json.loads(json.dumps(r)) == r
+
+
+def test_a_refusal_keeps_the_values_apart(helper):
+    r = helper.gov_set({"curva": [[350, 700], [2000, 2000]]})
+    assert r["err"] == "2000 mV is outside 700-1129"
+    assert r["err_it"] == "2000 mV fuori dai limiti 700-1129"
+    assert r["msg_en"] % tuple(r["msg_valori"]) == r["err"]
+
+
+def test_every_refusal_has_an_english_sentence():
+    """A dictionary with an Italian "err" in it is what the other languages saw."""
+    text = HELPER.read_text(encoding="utf-8")
+    for word in ("manca ", "non valid", "mancante", "sconosciut", "fallit", "applicazione"):
+        for field in ('"err": "', '"errore": "'):
+            assert field + word not in text
+
+
+def test_a_leftover_trial_is_told_apart_by_a_code(helper, monkeypatch, tmp_path):
+    trial = tmp_path / "gov-prova.json"
+    trial.write_text("{}")
+    monkeypatch.setattr(helper, "GOV_PROVA", str(trial))
+    curve = {"curva": [[350, 700], [2000, 1000]], "freq_max": 2000}
+    assert helper.gov_prova(curve)["codice"] == "prova"
+
+
+def test_the_core_unlock_is_refused_on_a_pc(helper):
+    helper.codes[IS_BC250] = 1
+    assert helper.core_unlock_get()["supportato"] is False
+    assert helper.core_unlock_set(True)["err"] == "only on a BC-250"
+    assert helper.coreunlock_efi_get() == {"ok": True, "supportato": False}
+    assert helper.coreunlock_efi_set(True)["ok"] is False
+    assert not any("installa" in c for c in helper.calls)
+
+
+def test_the_efi_program_is_not_installed_on_a_pc(tmp_path):
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    script = tmp_path / "efi"
+    # the check calls its helper by full path: point it at a machine that says no
+    script.write_text(EFI.read_text(encoding="utf-8").replace("/usr/local/bin/skillfish-is-bc250", str(fake / "is-bc250"))
+                      .replace("ESP=/boot/efi", "ESP=%s" % tmp_path))
+    (tmp_path / "EFI").mkdir()
+    for name, body in (("is-bc250", "exit 1"), ("efibootmgr", "echo called >> %s/log" % tmp_path)):
+        (fake / name).write_text("#!/bin/sh\n%s\n" % body)
+        (fake / name).chmod(0o755)
+    env = dict(os.environ, PATH="%s:%s" % (fake, os.environ["PATH"]))
+    for action in ("installa", "prova"):
+        r = subprocess.run(["sh", str(script), action], capture_output=True, text=True, env=env)
+        assert r.returncode == 1 and "BC-250" in r.stderr
+    assert not (tmp_path / "log").exists()
+    assert not (tmp_path / "EFI" / "SKILLFISHOS").exists()
+
+
+def cores(smt, refuse=()):
+    """Two cores, two threads each, everything off but cpu0."""
+    return {"ok": True, "nproc": 1, "smt": smt, "cores": [
+        {"core": 0, "online": True, "removable": False,
+         "cpus": [{"cpu": 0, "online": True, "removable": False}, {"cpu": 1, "online": False, "removable": True}]},
+        {"core": 1, "online": False, "removable": True,
+         "cpus": [{"cpu": 2, "online": False, "removable": True}, {"cpu": 3, "online": False, "removable": True}]}]}
+
+
+@pytest.mark.parametrize("smt, written", [("on", [1, 2, 3]), ("off", [2]), ("forceoff", [2])])
+def test_with_smt_off_the_second_threads_are_left_alone(helper, monkeypatch, smt, written):
+    done = []
+    monkeypatch.setattr(helper, "cpu_cores_get", lambda: cores(smt))
+    monkeypatch.setattr(helper, "_wr", lambda p, d: done.append((int(p.split("/cpu")[2].split("/")[0]), d)))
+    r = helper.cpu_cores_set([{"core": 0, "online": True}, {"core": 1, "online": True}])
+    assert r["ok"] and done == [(n, "1") for n in written]
+
+
+def test_a_thread_the_kernel_refuses_does_not_stop_the_others(helper, monkeypatch):
+    done = []
+
+    def write(path, data):
+        if "/cpu1/" in path:
+            raise OSError("Operation not permitted")
+        done.append(path)
+    monkeypatch.setattr(helper, "cpu_cores_get", lambda: cores("on"))
+    monkeypatch.setattr(helper, "_wr", write)
+    r = helper.cpu_cores_set([{"core": 0, "online": True}, {"core": 1, "online": True}])
+    assert r["ok"] is False and r["err"] == "the kernel refused threads 1"
+    assert len(done) == 2
+
+
+UNIT = "skillfish-unsloth.service"
+
+
+def test_taking_the_engine_off_the_network_restarts_it(helper, monkeypatch, tmp_path):
+    monkeypatch.setattr(helper, "UNSLOTH_DEFAULT", str(tmp_path / "unsloth"))
+    assert helper.unsloth_conf_set(False, 2)["bind"] == "127.0.0.1"
+    assert "systemctl restart " + UNIT in helper.calls
+
+
+def test_a_failed_restart_is_not_reported_as_applied(helper, monkeypatch, tmp_path):
+    monkeypatch.setattr(helper, "UNSLOTH_DEFAULT", str(tmp_path / "unsloth"))
+    helper.codes["systemctl restart " + UNIT] = 1
+    r = helper.unsloth_conf_set(False, 2)
+    assert r["ok"] is False and "did not restart" in r["err"]
+
+
+def test_an_engine_that_is_off_is_not_started(helper, monkeypatch, tmp_path):
+    monkeypatch.setattr(helper, "UNSLOTH_DEFAULT", str(tmp_path / "unsloth"))
+    helper.codes["systemctl is-active " + UNIT] = 3
+    assert helper.unsloth_conf_set(True, 2)["ok"]
+    assert "systemctl restart " + UNIT not in helper.calls
+
+
+def talk(helper, monkeypatch, *commands):
+    """Send the commands and then close the pipe, as a window that dies does."""
+    applied = []
+    monkeypatch.setattr(helper, "_cpu_conf", lambda: {"frequency": 3700, "scale": -10, "max_temperature": 90})
+    monkeypatch.setattr(helper, "apply_cpu", lambda *a: applied.append(a) or True)
+    monkeypatch.setattr(helper, "cpu_volatile", lambda *a: {"ok": True})
+    monkeypatch.setattr(helper, "apply_cpu_esito", lambda *a: (True, None))
+    monkeypatch.setattr(helper, "_esito_cpu", lambda ok, why: {"ok": ok})
+    monkeypatch.setattr(sys, "argv", ["skillfish-cc-helper"])
+    monkeypatch.setattr(sys, "stdin", io.StringIO("".join(json.dumps(c) + "\n" for c in commands)))
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    helper.main()
+    return applied
+
+
+WATCH = {"cmd": "sorveglia-prove"}
+STEP = {"cmd": "cpu-volatile", "mhz": 4000, "scale": -36, "temp": 90}
+
+
+def test_a_window_that_dies_during_a_cpu_test_leaves_the_applied_values(helper, monkeypatch):
+    assert talk(helper, monkeypatch, WATCH, STEP) == [(3700, -10, 90)]
+
+
+def test_a_test_that_ended_well_is_not_undone(helper, monkeypatch):
+    apply = {"cmd": "apply-cpu", "mhz": 4000, "scale": -36, "temp": 90}
+    assert talk(helper, monkeypatch, WATCH, STEP, apply) == []
+
+
+def test_the_remote_manager_keeps_its_step_between_two_calls(helper, monkeypatch):
+    """It starts the helper once per command: leaving must not undo anything."""
+    assert talk(helper, monkeypatch, STEP) == []
+
+
+def test_a_curve_on_trial_goes_away_with_the_window(helper, monkeypatch, tmp_path):
+    trial = tmp_path / "gov-prova.json"
+    undone = []
+    monkeypatch.setattr(helper, "GOV_PROVA", str(trial))
+    monkeypatch.setattr(helper, "gov_prova", lambda c: trial.write_text("{}") and {"ok": True})
+    monkeypatch.setattr(helper, "gov_annulla", lambda: undone.append(1))
+    talk(helper, monkeypatch, WATCH, {"cmd": "gov-prova", "conf": {}})
+    assert undone == [1]
+
+
+def test_the_scripts_stay_executable_text():
+    assert EFI.read_bytes().startswith(b"#!/bin/sh\n") and b"\r" not in EFI.read_bytes()
+    assert b"\r" not in HELPER.read_bytes()
+    assert stat.S_ISREG(HELPER.stat().st_mode)

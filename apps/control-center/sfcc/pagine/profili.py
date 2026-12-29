@@ -6,6 +6,8 @@ A profile is a small dictionary; the shipped three live in
 Applying a profile does not touch the curve itself: it moves the ceiling
 within the curve that is already there, which is why it needs no trial.
 """
+import re
+
 from PyQt6.QtWidgets import QHBoxLayout, QInputDialog, QMessageBox, QPushButton, QWidget
 
 from ..comune import (GOV_CONF, PROFILI_SISTEMA, PROFILI_UTENTE, VENTOLA_CONF, L, Aiuto,
@@ -40,8 +42,46 @@ def profili_tutti():
     return out
 
 
+def cpu_su_disco(testo):
+    """(MHz, undervolt step, degrees) of the overclock file, 0 / 0 / 95 without it."""
+    def valore(nome, ripiego):
+        m = re.search(r"^\s*%s\s*=\s*(-?\d+)" % nome, testo, re.M)
+        return int(m.group(1)) if m else ripiego
+    return valore("frequency", 0), valore("scale", 0), valore("max_temperature", 95)
+
+
+def curva_pulita(c):
+    """A fan curve as plain numbers, so that two of them can be compared."""
+    try:
+        return [[round(float(x), 1), round(float(y), 1)] for x, y in c or []]
+    except (TypeError, ValueError):
+        return []
+
+
+def curva_ventola(p):
+    """The fan curve a profile asks for: one of ours by name, or its own."""
+    return PRESET_VENTOLA.get(p.get("ventola")) or p.get("curva") or []
+
+
+def in_uso(p, att, bc250=True):
+    """Whether the machine is running this profile right now."""
+    if att["scx"] != bool(p.get("scx")) or att["ventola"] != p.get("ventola"):
+        return False
+    if p.get("curva") and p.get("ventola") not in PRESET_VENTOLA and curva_pulita(p["curva"]) != curva_pulita(att["curva"]):
+        return False
+    if not bc250:
+        return True
+    if att["tetto"] != p.get("tetto") or (p.get("cpu") and att["cpu"] != p["cpu"]):
+        return False
+    return all(k not in p or p[k] == att[k] for k in ("scale", "temp"))
+
+
+class Annullato(Exception):
+    """The password was refused: whoever said no to one is not asked four times."""
+
+
 def nome_profilo(k, p):
-    return p.get("nome_it" if L("it", "en") == "it" else "nome_en") or p.get("nome") or k
+    return L(p.get("nome_it") or p.get("nome") or k, p.get("nome_en") or p.get("nome") or k)
 
 
 class Pagina(PaginaBase):
@@ -49,6 +89,7 @@ class Pagina(PaginaBase):
         super().__init__(finestra)
         self.intervallo_ms = 4000
         self.schede = {}
+        self._disegnato = None
 
     def costruisci(self):
         self.v = self.corpo_scorrevole()
@@ -73,27 +114,34 @@ class Pagina(PaginaBase):
     def _stato_attuale(self):
         g = leggi_json(GOV_CONF, {})
         f = leggi_json(VENTOLA_CONF, {})
-        import re
-        m = re.search(r"frequency\s*=\s*(\d+)", leggi_testo("/etc/bc250-smu-oc.conf"))
+        mhz, scale, temp = cpu_su_disco(leggi_testo("/etc/bc250-smu-oc.conf"))
         rc, en, _ = sh("systemctl is-enabled skillfish-scx.path 2>/dev/null", 5)
-        return {"tetto": int(g.get("freq_max", 0) or 0), "cpu": int(m.group(1)) if m else 0,
-                "ventola": f.get("preset", ""), "scx": en == "enabled"}
+        return {"tetto": int(g.get("freq_max", 0) or 0), "cpu": mhz, "scale": scale, "temp": temp,
+                "ventola": f.get("preset", ""), "curva": f.get("curva") or [], "scx": en == "enabled"}
 
     def _rifai(self):
         vecchio = self.griglia
         schede = []
         att = self._stato_attuale()
+        profili = profili_tutti()
+        # Only when something changed: drawing the cards again under a click
+        # loses the click, and the focus of whoever is using a controller.
+        if self._disegnato == (att, profili):
+            return
+        self._disegnato = (att, profili)
+        bc250 = self.finestra.bc250
         self.schede = {}
-        for k, p in profili_tutti().items():
-            desc = p.get("desc_it" if L("it", "en") == "it" else "desc_en") or p.get("desc", "")
+        for k, p in profili.items():
+            desc = L(p.get("desc_it") or p.get("desc", ""), p.get("desc_en") or p.get("desc", ""))
             s = Scheda(nome_profilo(k, p), desc)
-            attivo = (att["tetto"] == p.get("tetto") and att["ventola"] == p.get("ventola")
-                      and att["scx"] == bool(p.get("scx")) and (not p.get("cpu") or att["cpu"] == p.get("cpu")))
+            attivo = in_uso(p, att, bc250)
             b = Stato(L("attivo", "active") if attivo else "", "bene")
             if attivo:
                 s.testa.insertWidget(s.testa.count() - 1, b)
-            s.riga(L("Tetto GPU", "GPU ceiling"), "%s MHz" % p.get("tetto", "—"))
-            s.riga("CPU", "%s MHz" % p.get("cpu", "—"))
+            if bc250:
+                s.riga(L("Tetto GPU", "GPU ceiling"), "%s MHz" % (p.get("tetto") or "—"))
+                uv = "  ·  UV %d" % p["scale"] if p.get("scale") else ""
+                s.riga("CPU", ("%s MHz" % (p.get("cpu") or "—")) + uv)
             s.riga(L("Ventola", "Fan"), nome_preset(p.get("ventola", "")))
             s.riga(L("Schedulatore", "Scheduler"), L("nei giochi", "while gaming") if p.get("scx") else L("di serie", "stock"))
             voci = [(L("Applica", "Apply"), lambda _c=False, k=k: self._applica(k), True)]
@@ -113,42 +161,58 @@ class Pagina(PaginaBase):
         p = profili_tutti().get(k)
         if not p:
             return
+        try:
+            errori = self._manda_tutto(p)
+        except Annullato:
+            self.toast(L("autenticazione annullata", "authentication cancelled"))
+            return
+        self.toast(("; ".join(errori)) if errori else L("Profilo «%s» applicato", "Profile «%s» applied") % nome_profilo(k, p), 7)
+        self._rifai()
+
+    def _manda(self, **kw):
+        r = self.demone.cmd(**kw)
+        if r.get("annullato"):
+            raise Annullato()
+        return r
+
+    def _manda_tutto(self, p):
+        """Everything a profile sets, one command each. Returns what went wrong."""
         errori = []
+        bc250 = self.finestra.bc250
         g = dict(leggi_json(GOV_CONF, {}))
         pts = g.get("curva") or []
-        if pts and p.get("tetto"):
+        if bc250 and pts and p.get("tetto"):
             g["freq_max"] = max(pts[0][0], min(pts[-1][0], int(p["tetto"])))
-            r = self.demone.cmd(cmd="gov-set", conf=g)
-            if r.get("annullato"):
-                return
+            r = self._manda(cmd="gov-set", conf=g)
             if not r.get("ok"):
                 errori.append("GPU: " + r.get("err", "?"))
-        if p.get("cpu"):
-            import re
-            t = leggi_testo("/etc/bc250-smu-oc.conf")
-            scale = re.search(r"scale\s*=\s*(-?\d+)", t)
-            temp = re.search(r"max_temperature\s*=\s*(\d+)", t)
-            r = self.demone.cmd(cmd="apply-cpu", mhz=int(p["cpu"]), scale=int(scale.group(1)) if scale else 0,
-                                temp=int(temp.group(1)) if temp else 95)
+        if bc250 and p.get("cpu"):
+            # a profile that does not say keeps the undervolt and the limit in use
+            _mhz, scale, temp = cpu_su_disco(leggi_testo("/etc/bc250-smu-oc.conf"))
+            r = self._manda(cmd="apply-cpu", mhz=int(p["cpu"]), scale=int(p.get("scale", scale)),
+                            temp=int(p.get("temp", temp)))
             if not r.get("ok"):
                 errori.append("CPU: " + r.get("err", "?"))
-        if p.get("ventola") in PRESET_VENTOLA:
+        curva = curva_ventola(p)
+        if curva:
             f = dict(leggi_json(VENTOLA_CONF, {}))
             if f.get("pwm") and f.get("sorgente"):
-                f["curva"] = PRESET_VENTOLA[p["ventola"]]
+                f["curva"] = curva
                 f["preset"] = p["ventola"]
                 f["attivo"] = True
-                r = self.demone.cmd(cmd="ventola", azione="scrivi", dati=f)
+                r = self._manda(cmd="ventola", azione="scrivi", dati=f)
                 if not r.get("ok"):
                     errori.append(L("ventola", "fan") + ": " + r.get("err", "?"))
             else:
                 errori.append(L("ventola: configurala prima una volta dalla sua pagina", "fan: set it up once from its page first"))
+        elif p.get("ventola") == "personalizzata":
+            errori.append(L("ventola: il profilo e' stato salvato senza la sua curva, salvalo di nuovo",
+                            "fan: the profile was saved without its curve, save it again"))
         if "scx" in p:
-            r = self.demone.cmd(cmd="scx-set", on=bool(p["scx"]))
+            r = self._manda(cmd="scx-set", on=bool(p["scx"]))
             if not r.get("ok") and bool(p["scx"]):
                 errori.append(L("schedulatore", "scheduler") + ": " + r.get("err", "?"))
-        self.toast(("; ".join(errori)) if errori else L("Profilo «%s» applicato", "Profile «%s» applied") % nome_profilo(k, p), 7)
-        self._rifai()
+        return errori
 
     def _salva_attuale(self):
         nome, ok = QInputDialog.getText(self, L("Nuovo profilo", "New profile"), L("Come lo chiami?", "What do you call it?"))
@@ -157,9 +221,15 @@ class Pagina(PaginaBase):
         att = self._stato_attuale()
         chiave = "".join(c for c in nome.strip().lower().replace(" ", "-") if c.isalnum() or c == "-") or "profilo"
         d = leggi_json(PROFILI_UTENTE, {}) or {}
+        # No preset name means a curve drawn by hand: the name alone would lose it.
+        ventola = att["ventola"] or ("personalizzata" if att["curva"] else "equilibrato")
         d[chiave] = {"nome_it": nome.strip(), "nome_en": nome.strip(), "tetto": att["tetto"], "cpu": att["cpu"],
-                     "ventola": att["ventola"] or "equilibrato", "scx": att["scx"],
-                     "desc_it": L("Salvato da te.", "Saved by you."), "desc_en": "Saved by you."}
+                     "ventola": ventola, "scx": att["scx"],
+                     "desc_it": "Salvato da te.", "desc_en": "Saved by you."}
+        if att["cpu"]:
+            d[chiave].update(scale=att["scale"], temp=att["temp"])
+        if ventola not in PRESET_VENTOLA:
+            d[chiave]["curva"] = att["curva"]
         scrivi_json(PROFILI_UTENTE, d)
         self._rifai()
 
