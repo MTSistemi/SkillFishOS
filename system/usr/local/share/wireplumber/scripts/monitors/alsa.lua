@@ -6,8 +6,8 @@
 -- SPDX-License-Identifier: MIT
 
 -- BC-250 downstream monitor guard v0.13
--- Rebased on the stock WirePlumber 0.5.18 monitors/alsa.lua (SkillFishOS, 06/10/2026;
--- the 0.5.17 base merged three ways, see CHANGES.SkillFishOS).
+-- Rebased on the stock WirePlumber 0.5.21 monitors/alsa.lua (SkillFishOS, 29/12/2026;
+-- the 0.5.18 base merged three ways, see CHANGES.SkillFishOS).
 -- The original file remains installed under /usr/share; this override adds only
 -- BC-250 HDMI teardown/activation serialization and the encoded-audio hardware lock.
 
@@ -28,6 +28,8 @@ node_names_table = nil
 
 -- SPA ids to node names: name = id_name_table[device_id][node_id]
 id_name_table = nil
+-- nodes still being created: node = pending_nodes_table["device_id:node_id"]
+pending_nodes_table = nil
 
 -- node error recovery state: recovery = device_recovery_table[device_name]
 RECOVERY_MAX_ATTEMPTS = 3
@@ -412,8 +414,13 @@ function monitorNodeError (node)
         return
       end
 
-      -- Get current profile
       local dev_name = device:get_property ("device.name")
+      if not cutils.parseBool (device:get_property ("device.recover-on-error")) then
+        log:info ("Recovery not enabled on ALSA device " .. dev_name)
+        return
+      end
+
+      -- Get current profile
       for p in device:iterate_params ("Profile") do
         local curr_profile = cutils.parseParam (p, "Profile")
         curr_profile_index = curr_profile.index
@@ -497,6 +504,12 @@ end
 function createNode(parent, id, obj_type, factory, properties)
   local dev_props = parent.properties
   local parent_id = tonumber(dev_props["spa.object.id"])
+  local pending_key = parent_id .. ":" .. id
+
+    -- remove a node that is still being created because we are replacing it
+  if pending_nodes_table[pending_key] ~= nil then
+    removeNode(parent, id)
+  end
 
   -- set the device id and spa factory name; REQUIRED, do not change
   properties["device.id"] = parent["bound-id"]
@@ -534,6 +547,11 @@ function createNode(parent, id, obj_type, factory, properties)
       priority = priority + 9
     elseif profile:find("^iec958%-") then
       priority = priority + 8
+    elseif profile:find("^HiFi.+: sink$") then
+      -- UCM playback profiles are named "<verb>: <device>: sink" and never
+      -- match the ACP prefixes above; give the conventional HiFi verb the
+      -- analog bonus so codec outputs win over e.g. HDMI fallback sinks
+      priority = priority + 9
     end
 
     if dev_props["device.bus"] == "usb" then
@@ -664,6 +682,8 @@ function createNode(parent, id, obj_type, factory, properties)
       -- This also explicitly destroys a Node() global when the old object is
       -- still in the delayed/pending phase.
       cancelDelayedNodeActivation(parent_id, old_id)
+      -- one that is activating now finds out here that it is no longer wanted
+      pending_nodes_table[parent_id .. ":" .. old_id] = nil
 
       local old_node = parent:get_managed_object(old_id)
       requestNodeDestroy(old_node, old_name)
@@ -719,10 +739,19 @@ function createNode(parent, id, obj_type, factory, properties)
 
   -- create the node
   local node = Node("adapter", properties)
+  pending_nodes_table[pending_key] = node
   parent:set_managed_pending(id)
 
   local function activateNode()
     node:activate(Features.ALL, function (n, err)
+      -- the node was replaced or removed while being created
+      if pending_nodes_table[pending_key] ~= node then
+        if not err then
+          requestNodeDestroy(n, properties["node.name"])
+        end
+        return
+      end
+      pending_nodes_table[pending_key] = nil
       if err then
         log:warning ("Failed to create ALSA node " ..
             tostring(properties["node.name"]) .. ": " .. tostring(err))
@@ -822,6 +851,7 @@ function createNode(parent, id, obj_type, factory, properties)
           if err ~= nil then
             log:warning("PipeWire sync failed before ALSA activation: " ..
                 tostring(err))
+            pending_nodes_table[pending_key] = nil
             requestNodeDestroy(node, properties["node.name"])
             parent:store_managed_object(id, nil)
             return
@@ -833,6 +863,9 @@ function createNode(parent, id, obj_type, factory, properties)
           if names == nil or names[id] ~= properties["node.name"] then
             log:info("Skipping obsolete delayed ALSA node " ..
                 tostring(properties["node.name"]))
+            if pending_nodes_table[pending_key] == node then
+              pending_nodes_table[pending_key] = nil
+            end
             requestNodeDestroy(node, properties["node.name"])
             parent:store_managed_object(id, nil)
             return
@@ -876,6 +909,8 @@ function removeNode(parent, id)
   cancelDelayedNodeActivation(parent_id, id)
 
   local ids = {id, SPLIT_PCM_PARENT_OFFSET + id, SPLIT_PCM_OFFSET + id}
+
+  pending_nodes_table[parent_id .. ":" .. id] = nil
 
   for _, j in pairs(ids) do
     local node_name = id_name_table[parent_id][j]
@@ -1109,6 +1144,7 @@ function createMonitor ()
   device_names_table = {}
   node_names_table = {}
   id_name_table = {}
+  pending_nodes_table = {}
   device_recovery_table = {}
 
   -- activate monitor
