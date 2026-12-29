@@ -827,6 +827,8 @@ put $P 0644 system/usr/share/skillfish/aiuto.py                      usr/share/s
 # The colours of every window, read from the desktop theme in use, and the
 # small pictures (tick, arrows) the style sheets draw with.
 put $P 0644 system/usr/share/skillfish/palette.py                    usr/share/skillfish/palette.py
+# Whose Unsloth Studio is it: asked by the service, the engine and both panels.
+put $P 0644 system/usr/share/skillfish/studio_user.py                usr/share/skillfish/studio_user.py
 for _u in system/usr/share/skillfish/ui/*.svg; do
   put $P 0644 "$_u" "usr/share/skillfish/ui/$(basename "$_u")"
 done
@@ -1520,7 +1522,7 @@ Package: skillfish-dashboard
 Version: $VER
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
-Depends: python3, python3-pyqt6, python3-apt, gir1.2-appstream-1.0, appstream, curl, openssl, polkitd | policykit-1, skillfish-base, sysbench
+Depends: python3, python3-pyqt6, python3-apt, gir1.2-appstream-1.0, appstream, curl, openssl, polkitd | policykit-1, skillfish-base (>= $VER), sysbench
 Recommends: ttyd, novnc, websockify, x11vnc, ethtool, wakeonlan, flatpak, snapd
 Suggests: zerotier-one, docker.io
 Section: utils

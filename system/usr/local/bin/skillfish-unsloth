@@ -12,10 +12,8 @@
 # does not exist, and the AI engine starts for NO user. It only worked on the
 # development board, where Unsloth had been installed as root.
 #
-# Now the real user's installation is searched, in this order:
-#   1. the user given in /etc/skillfish/dashboard.json
-#   2. the owner of the active graphical session
-#   3. the first user with uid >= 1000 that has ~/.unsloth
+# Now the real user's installation is searched: studio_user.py picks it, the same
+# for the engine alone, the Control Center and the Remote Manager.
 #
 # ⚠️ And it listens on 127.0.0.1, no longer on 0.0.0.0. The panel and the
 # dashboard reach it from localhost anyway: opening the AI engine to the whole
@@ -28,22 +26,7 @@ export LC_ALL=C
 PORTA="${UNSLOTH_PORT:-8888}"
 ASCOLTO="${UNSLOTH_BIND:-127.0.0.1}"
 
-trova_utente() {
-    # 1. what the dashboard says
-    if [ -r /etc/skillfish/dashboard.json ]; then
-        u=$(python3 -c 'import json;print(json.load(open("/etc/skillfish/dashboard.json")).get("user",""))' 2>/dev/null)
-        [ -n "$u" ] && [ -d "$(getent passwd "$u" | cut -d: -f6)/.unsloth" ] && { echo "$u"; return; }
-    fi
-    # 2. whoever has the graphical session on
-    u=$(loginctl list-sessions --no-legend 2>/dev/null | awk '$3!="root"{print $3; exit}')
-    [ -n "$u" ] && [ -d "$(getent passwd "$u" | cut -d: -f6)/.unsloth" ] && { echo "$u"; return; }
-    # 3. the first real user that has it
-    while IFS=: read -r nome _ uid _ _ casa _; do
-        [ "$uid" -ge 1000 ] 2>/dev/null && [ "$uid" -lt 65534 ] && [ -d "$casa/.unsloth" ] && { echo "$nome"; return; }
-    done < /etc/passwd
-}
-
-U=$(trova_utente)
+U=$(python3 /usr/share/skillfish/studio_user.py)
 if [ -z "$U" ]; then
     echo "skillfish-unsloth: no Unsloth installation found." >&2
     echo "Install it from the SkillFishOS AI panel, or with:" >&2
@@ -59,6 +42,9 @@ if [ ! -x "$BIN" ]; then
     echo "skillfish-unsloth: $BIN is not executable" >&2
     exit 1
 fi
+
+# AI mode closes the desktop and asks again: the answer must be the same user.
+install -d /var/lib/skillfish && printf '%s\n' "$U" > /var/lib/skillfish/unsloth-user
 
 # UNSLOTH_FORCE_VULKAN must come FIRST: it decides which llama.cpp package is used,
 # and it is the only accelerated path on the BC-250 (gfx1013 has no ROCm).

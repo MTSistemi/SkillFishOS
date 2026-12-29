@@ -17,7 +17,7 @@ zero would be a lie.
 """
 import time
 
-from PyQt6.QtCore import Qt, QRectF
+from PyQt6.QtCore import QPointF, Qt, QRectF
 from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
 from PyQt6.QtWidgets import QSizePolicy, QWidget
 
@@ -43,6 +43,8 @@ def in_words(text):
         "Invalid address or user.": L("Indirizzo o utente non valido.", "Invalid address or user."),
         "sshpass is not installed": L("sshpass non è installato", "sshpass is not installed"),
         "the build failed": L("la compilazione non è riuscita", "the build failed"),
+        "the address of the main board is not known": L("non si sa l'indirizzo della scheda principale", "the address of the main board is not known"),
+        "the node is still running": L("il nodo è ancora acceso", "the node is still running"),
         "the copy failed": L("la copia non è riuscita", "the copy failed"),
     }.get(text, text)
 
@@ -191,8 +193,7 @@ class Cluster(QWidget):
         if carico > 0:
             x = bx + 1 + (bw - 2) * min(1.0, carico / 100.0)
             p.setPen(QPen(QColor(AZZURRO), 2))
-            p.drawLine(QRectF(x, by - 3, x, by + bh + 3).topLeft().toPoint(),
-                       QRectF(x, by - 3, x, by + bh + 3).bottomLeft().toPoint())
+            p.drawLine(QPointF(x, by - 3), QPointF(x, by + bh + 3))
 
         # ⚠️ The text goes on the RIGHT inside the bar, not on the left: on the
         # left it lands on the brass fill and stops being readable. On the right

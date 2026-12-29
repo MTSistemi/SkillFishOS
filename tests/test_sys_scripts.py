@@ -288,7 +288,7 @@ def test_the_cluster_node_is_a_copy_of_root(monkeypatch, tmp_path):
     (built / "notes").write_text("not ours")
     monkeypatch.setattr(m, "NODO", str(home / "ggml-rpc-server"))
     assert m._metti_nodo(str(built), []) == (m.NODO, "")
-    assert sorted(p.name for p in home.iterdir()) == ["ggml-rpc-server", "libggml.so", "libggml.so.0"]
+    assert sorted(p.name for p in home.iterdir()) == ["ggml-rpc-server", "libggml.so", "libggml.so.0", "version"]
     assert os.access(m.NODO, os.X_OK) and (home / "libggml.so").read_text() == "lib"
     # a library that is a link to somebody else's file does not get in
     (built / "libggml-x.so").symlink_to("/etc/shadow")
@@ -741,3 +741,45 @@ def test_every_repository_of_a_file_is_switched(box, on):
     assert f.read_text() == ("# Debian\nTypes: deb\nURIs: http://a\nEnabled: %s\n\n"
                              "Types: deb\nURIs: http://security\nEnabled: %s\n" % (word, word))
     assert [x.name for x in src.iterdir()] == ["debian.sources"]
+
+
+# ------------------------------------------------------ the HUD configuration --
+def test_a_hud_configuration_cut_short_does_not_take_the_place_of_the_good_one(box):
+    box.fake("val", "echo 5")
+    script = box.script(BIN / "skillfish-hud-config", **{"/usr/local/bin/skillfish-hud-val": box.bin / "val"})
+    out = box.tmp / "skillfish.conf"
+    box.fake("skillfish-theme")
+    assert box.run("bash", script, out).returncode == 0
+    good = out.read_text()
+    assert good.rstrip().endswith("]];") and out.stat().st_mode & 0o777 == 0o644
+    # the disk fills up half way
+    box.fake("skillfish-theme", 'head -c 300 "$2" > "$2.x"; cat "$2.x" > "$2"; rm "$2.x"')
+    r = box.run("bash", script, out)
+    assert r.returncode == 1 and "stays" in r.stderr
+    assert out.read_text() == good
+    assert [p.name for p in box.tmp.glob("skillfish.conf*")] == ["skillfish.conf"], "nothing left behind"
+
+
+# --------------------------------------------------------------- Secure Boot --
+@pytest.mark.parametrize("state, enrolled, code, asked", [
+    ("SecureBoot enabled", True, 1, False),
+    ("SecureBoot disabled", True, 0, True),
+    ("SecureBoot disabled", False, 0, False),
+])
+def test_the_key_is_not_removed_while_secure_boot_needs_it(monkeypatch, capsys, tmp_path, state, enrolled, code, asked):
+    m = module(BIN / "skillfish-secureboot", "sf_secureboot")
+    cert = tmp_path / "key.cer"
+    cert.write_text("x")
+    calls = []
+    monkeypatch.setattr(m, "CERT", str(cert))
+    monkeypatch.setattr(m, "LANG", "en")
+    monkeypatch.setattr(m, "_TR", lambda s: s)
+    monkeypatch.setattr(m.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(m, "sh", lambda cmd: (0, state if "--sb-state" in cmd else
+                                              "Subject: CN=SkillFishOS Secure Boot" if enrolled else ""))
+    monkeypatch.setattr(m.subprocess, "call", lambda cmd: calls.append(cmd) or 0)
+    assert m.togli() == code
+    assert bool(calls) is asked
+    if asked:
+        said = capsys.readouterr().out
+        assert "Delete MOK" in said and "Enroll MOK" not in said

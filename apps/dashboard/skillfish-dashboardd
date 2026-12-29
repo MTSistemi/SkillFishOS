@@ -2700,28 +2700,12 @@ UNSLOTH_UPDATE_BIN = "/usr/local/bin/skillfish-unsloth-update"
 
 
 def _unsloth_home():
-    """The home of the user Unsloth is installed for: the dashboard user, else
-    the owner of the graphical session, else the first real user with ~/.unsloth."""
+    """The home of the user Unsloth is installed for, "" when there is none."""
     import pwd
-    candidati = [desktop_user()]
-    try:
-        out = subprocess.run(["loginctl", "list-sessions", "--no-legend"], capture_output=True,
-                             text=True, timeout=5).stdout
-        candidati += [ln.split()[2] for ln in out.splitlines() if len(ln.split()) > 2]
-    except (OSError, subprocess.SubprocessError):
-        # no logind session to ask: fall back to the other candidates below
-        pass
-    candidati += [p.pw_name for p in pwd.getpwall() if 1000 <= p.pw_uid < 65534]
-    for u in candidati:
-        if not u or u == "root":
-            continue
-        try:
-            h = pwd.getpwnam(u).pw_dir
-        except KeyError:
-            continue
-        if os.path.isdir(os.path.join(h, ".unsloth")):
-            return h
-    return ""
+    sys.path.insert(0, "/usr/share/skillfish")
+    import studio_user
+    u = studio_user.find()
+    return pwd.getpwnam(u).pw_dir if u else ""
 
 
 def _unsloth_bootstrap():
@@ -2942,6 +2926,9 @@ def ai_mode(azione):
         return {"ok": False, "errore": "Unknown action."}
     r = subprocess.run(["/usr/local/bin/skillfish-ai-mode", azione],
                        capture_output=True, text=True, timeout=120)
+    if r.returncode != 0 and not r.stdout.strip():
+        # it did not even start, and says why
+        return _no((r.stderr or "").strip()[-300:], field="errore")
     try:
         return {"ok": r.returncode == 0, **json.loads(r.stdout or "{}")}
     except ValueError:
