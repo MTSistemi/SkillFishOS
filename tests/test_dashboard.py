@@ -128,7 +128,6 @@ def test_a_broken_translation_does_not_break_the_answer(dash, monkeypatch):
 
 
 def test_every_error_text_is_english(dash):
-    import re
     src = DAEMON.read_text(encoding="utf-8")
     texts = re.findall(r'"(?:error|errore|err)": "([^"]+)"', src)
     assert len(texts) > 40

@@ -74,6 +74,30 @@ def prendi_lucchetto(attesa=2.0):
     return None
 
 
+def rilascia(per_serie):
+    """Hand the voltage and the clock back to the firmware."""
+    # ⚠️ tensione prima, frequenza dopo: e' lo specchio dell'ordine di salita
+    for nome, msg in (("tensione", MSG_UNFORCE_VID), ("frequenza", MSG_UNFORCE_FREQ)):
+        errore = smu(msg)
+        for _ in range(2 if per_serie else 0):
+            if errore is None:
+                break
+            time.sleep(0.05)
+            errore = smu(msg)
+        print("  %s: %s" % (nome, "rilasciata" if errore is None else errore))
+        if errore is not None:
+            sys.exit(1)
+    if per_serie:
+        return
+    try:
+        with open(LIVELLO, "w") as f:
+            f.write("auto\n")
+        print("  livello di prestazione: auto")
+    except OSError as e:
+        print("  livello di prestazione: non impostato (%s)" % e)
+    print("GPU rilasciata: ora pp_od_clk_voltage accetta il commit")
+
+
 def main():
     per_serie = "--per-serie" in sys.argv
     if "--stato" in sys.argv:
@@ -95,26 +119,11 @@ def main():
     lucchetto = prendi_lucchetto()
     if lucchetto is None:
         print("lucchetto SMU occupato: si va avanti lo stesso", file=sys.stderr)
-    # ⚠️ tensione prima, frequenza dopo: e' lo specchio dell'ordine di salita
-    for nome, msg in (("tensione", MSG_UNFORCE_VID), ("frequenza", MSG_UNFORCE_FREQ)):
-        errore = smu(msg)
-        for _ in range(2 if per_serie else 0):
-            if errore is None:
-                break
-            time.sleep(0.05)
-            errore = smu(msg)
-        print("  %s: %s" % (nome, "rilasciata" if errore is None else errore))
-        if errore is not None:
-            sys.exit(1)
-    if per_serie:
-        return
     try:
-        with open(LIVELLO, "w") as f:
-            f.write("auto\n")
-        print("  livello di prestazione: auto")
-    except OSError as e:
-        print("  livello di prestazione: non impostato (%s)" % e)
-    print("GPU rilasciata: ora pp_od_clk_voltage accetta il commit")
+        rilascia(per_serie)
+    finally:
+        if lucchetto is not None:
+            os.close(lucchetto)
 
 
 if __name__ == "__main__":

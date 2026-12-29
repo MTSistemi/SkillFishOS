@@ -3783,16 +3783,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def _lang(self):
         """The language of the page: the choice made in the panel, else the browser's."""
-        m = re.search(r"(?:^|;\s?)sflang=([a-z]{2})\b", self.headers.get("Cookie") or "")
-        m = m or re.match(r"\s*([a-zA-Z]{2})\b", self.headers.get("Accept-Language") or "")
-        return m.group(1).lower() if m else "en"
+        asked = self.headers.get("Accept-Language") or ""
+        for word in (self._cookie("sflang"), re.split("[-,;]", asked, maxsplit=1)[0].strip()):
+            if len(word) == 2 and word.isalpha() and word.isascii():
+                return word.lower()
+        return "en"
 
-    def _token(self):
+    def _cookie(self, wanted):
         for c in (self.headers.get("Cookie") or "").split(";"):
             name, _, value = c.strip().partition("=")
-            if name == "sfdash":
+            if name == wanted:
                 return value
         return ""
+
+    def _token(self):
+        return self._cookie("sfdash")
 
     def _user(self):
         t = self._token()
