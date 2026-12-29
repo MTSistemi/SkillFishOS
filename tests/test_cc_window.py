@@ -767,7 +767,13 @@ def test_the_cluster_draws_its_boards():
     c.aggiorna({"schede": [{"nome": "a", "ip": "10.0.0.2", "ok": True, "nodo": True, "memoria_totale": 16 << 30,
                             "memoria_usata": 4 << 30, "carico": 40, "watt": 60, "gradi": 55}],
                 "memoria_totale": 16 << 30, "memoria_usata": 4 << 30, "watt_totali": 60})
-    assert not c.grab().isNull()
+    picture = c.grab().toImage()
+    assert not picture.isNull()
+    # the mark of the load stays on its bar: it used to run down to the next board
+    x = round(17 + (600 - 20) * 0.4)
+    ratio = picture.devicePixelRatio()
+    empty = picture.pixelColor(int(x * ratio), int(110 * ratio))
+    assert empty == picture.pixelColor(int((x + 30) * ratio), int(110 * ratio))
 
 
 # --------------------------------------------------------------------- theme --

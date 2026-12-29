@@ -17,7 +17,7 @@ zero would be a lie.
 """
 import time
 
-from PyQt6.QtCore import Qt, QRectF
+from PyQt6.QtCore import QPointF, Qt, QRectF
 from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
 from PyQt6.QtWidgets import QSizePolicy, QWidget
 
@@ -193,8 +193,7 @@ class Cluster(QWidget):
         if carico > 0:
             x = bx + 1 + (bw - 2) * min(1.0, carico / 100.0)
             p.setPen(QPen(QColor(AZZURRO), 2))
-            p.drawLine(QRectF(x, by - 3, x, by + bh + 3).topLeft().toPoint(),
-                       QRectF(x, by - 3, x, by + bh + 3).bottomLeft().toPoint())
+            p.drawLine(QPointF(x, by - 3), QPointF(x, by + bh + 3))
 
         # ⚠️ The text goes on the RIGHT inside the bar, not on the left: on the
         # left it lands on the brass fill and stops being readable. On the right
