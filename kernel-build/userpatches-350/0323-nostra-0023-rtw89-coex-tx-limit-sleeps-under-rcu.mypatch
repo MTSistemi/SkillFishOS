@@ -1,0 +1,38 @@
+From: Mattia Tadini <info@mtsistemi.it>
+Subject: [PATCH] wifi: rtw89: coex: don't sleep under RCU when limiting WL tx time
+
+_set_wl_tx_limit() walks the stations with ieee80211_iterate_stations_atomic(),
+which holds rcu_read_lock() around the callback. The callback reads a MAC
+register. On USB (RTL8851BU) that is a usb_control_msg(), which sleeps:
+
+  Voluntary context switch within RCU read-side critical section!
+
+_run_coex() already asserts that the wiphy mutex is held, so use
+ieee80211_iterate_stations_mtx(): the callback is allowed to sleep there.
+
+ChronoStriker1 found the same thing and wrote the same change on their own
+(MastaG/linux-cachyos-bc250 0047, issue #48). Drop it when mainline has it.
+
+Signed-off-by: Mattia Tadini <info@mtsistemi.it>
+---
+diff --git a/drivers/net/wireless/realtek/rtw89/coex.c b/drivers/net/wireless/realtek/rtw89/coex.c
+index 411c1490b..1c73f2a20 100644
+--- a/drivers/net/wireless/realtek/rtw89/coex.c
++++ b/drivers/net/wireless/realtek/rtw89/coex.c
+@@ -6805,9 +6805,13 @@ static void _set_wl_tx_limit(struct rtw89_dev *rtwdev)
+ 	data.tx_retry = tx_retry;
+ 	data.reenable = reenable;
+ 
+-	ieee80211_iterate_stations_atomic(rtwdev->hw,
+-					  rtw89_tx_time_iter,
+-					  &data);
++	/* The iterator reads MAC registers, and on USB a register read is a
++	 * usb_control_msg() that sleeps: it must not run inside the RCU
++	 * read-side section of the atomic iterator. _run_coex() holds the
++	 * wiphy mutex, which is what the _mtx iterator needs.
++	 */
++	lockdep_assert_wiphy(rtwdev->hw->wiphy);
++	ieee80211_iterate_stations_mtx(rtwdev->hw, rtw89_tx_time_iter, &data);
+ }
+ 
+ static void _set_phl_bt_slot_req(struct rtw89_dev *rtwdev)

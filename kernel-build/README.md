@@ -32,11 +32,12 @@ Build host: AMD BC-250 (Debian). Tool: https://github.com/Frogging-Family/linux-
 `userpatches/` is not the only set in here, and picking the wrong one gives a
 kernel that boots and is not the one we ship. What each directory is:
 
-- **`userpatches-350/` — the current recipe.** 58 patches; this is what builds
+- **`userpatches-350/` — the current recipe.** 61 patches; this is what builds
   `7.4-skillfishos`. (It built the 7.2 series before; 7.3.4 needed 0207/0208
   rewritten and 0212 added; 7.3.7 needed 0131 rebased and gained 0133; 7.3.8 takes the same series unchanged; 7.4 needed 0113 and 0123 reworked and
   0203 regenerated, dropped 0133 and 0313, which are upstream, and gained 0134;
-  0133-0140 are the Kyty series, added after 7.4.0-1.) The numbering says where
+  0133-0140 are the Kyty series, added after 7.4.0-1; 0323, 0326 and 0327 were
+  added for 7.4.1.) The numbering says where
   each patch comes from:
   - `0100-0126` — Project Ariel (cachenetics): SMU/PMFW message enums, forced
     GFX clock and DPM levels, PMFW telemetry, the race-free GFXCLK query, the
@@ -62,6 +63,14 @@ kernel that boots and is not the one we ship. What each directory is:
     `skillfish-cu` routes in the rest later, so a preempted ROCm queue could
     save more state than the area holds (`Queue preemption failed`, then a dead
     board).
+  - `0323` — ours: the rtw89 Wi-Fi driver no longer sleeps inside an RCU section
+    when it limits its airtime for Bluetooth. Only USB adapters (RTL8851BU) hit
+    it. MastaG's 0047 is the same change, found by somebody else.
+  - `0326` — ours: the debugfs file `psp_spirom_dump` exists only where the
+    driver can read the ROM. On the BC-250 it was there and always failed (#159).
+  - `0327` — MastaG's 0044: `amdgpu.bc250_dynamic_uma=1` keeps a small video
+    memory carve-out (1 GiB or less) free for the screen. **Off by default**, and
+    compiled but not tried on our board yet.
 - **`userpatches/`** — the legacy 16-patch set that built the published 7.2.0
   and 7.2.2 kernels. Kept because it documents what users currently get from
   the APT archive.
@@ -118,7 +127,7 @@ stops itself two seconds after the last read.
 
 ### The x64 twin
 
-The same 58 patches build `-skillfishos-x64` for machines that are not a
+The same 61 patches build `-skillfishos-x64` for machines that are not a
 BC-250: the BC-250 patches are inert elsewhere because they hook that device.
 What changes is `_processor_opt="x86-64"`, the localversion, and
 `config-fragments/skillfish-generic-cpu.myfrag`, which **must** be in place or
