@@ -95,3 +95,107 @@ def test_an_open_window_takes_the_colours_of_another_theme(hub):
         palette.adopt(before)
         app.setStyleSheet(sheet)
         label.deleteLater()
+
+
+# ------------------------------------------------------------- the whole window --
+def spin(until, seconds=8):
+    from PyQt6.QtWidgets import QApplication
+    end = time.time() + seconds
+    while time.time() < end and not until():
+        QApplication.processEvents()
+        time.sleep(0.01)
+    assert until()
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    # held here: without a reference Python throws it away at once
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    yield app
+
+
+@pytest.fixture
+def window(hub, qapp, monkeypatch):
+    monkeypatch.setattr(hub.Loader, "start", lambda self: None)       # no catalogue of this machine
+    monkeypatch.setattr(hub, "run", lambda cmd, t=0: (1, "", ""))
+    monkeypatch.setattr(hub, "tx_in_corso", lambda: False)
+    said = []
+    for how in ("information", "warning"):
+        monkeypatch.setattr(hub.QMessageBox, how, lambda *a, _h=how: said.append((_h, a[2])))
+    w = hub.Hub()
+    w.said = said
+    w.on_loaded(catalogue(hub))
+    yield w
+    spin(lambda: not hub.Thread.alive)
+    w.deleteLater()
+
+
+def catalogue(hub, installed=False):
+    c = hub.Catalog()
+    for name in ("vlc", "gimp"):
+        a = hub.App("apt", "org.%s.desktop" % name, name, name.upper(), summary="x", installed=installed)
+        c.apps[a.key] = a
+    c.updates = lambda: []
+    return c
+
+
+def test_a_worker_replaced_while_it_runs_does_not_end_the_program(hub, qapp):
+    box, answers = {}, []
+    for i in range(10):
+        box["w"] = hub.Worker(lambda i=i: time.sleep(0.05) or i)
+        box["w"].done.connect(answers.append)
+        box["w"].start()
+        qapp.processEvents()
+    spin(lambda: not hub.Thread.alive)
+    assert sorted(answers) == list(range(10))
+
+
+def test_a_request_while_another_runs_is_not_called_done(hub, window, monkeypatch):
+    followed = []
+    monkeypatch.setattr(window, "_segui", followed.append)
+    monkeypatch.setattr(hub, "run", lambda cmd, t=0: (3, "una transazione e' gia' in corso", ""))
+    app = window.cat.apps["apt:org.vlc.desktop"]
+    window.do_op(app, "install")
+    spin(lambda: followed)
+    assert window.said and window.said[0][0] == "information"
+    assert "VLC" not in followed[0]
+
+
+def test_a_request_that_starts_is_followed(hub, window, monkeypatch):
+    followed = []
+    monkeypatch.setattr(window, "_segui", followed.append)
+    monkeypatch.setattr(hub, "run", lambda cmd, t=0: (0, "", ""))
+    window.do_op(window.cat.apps["apt:org.vlc.desktop"], "install")
+    spin(lambda: followed)
+    assert "VLC" in followed[0] and not window.said
+
+
+def test_the_search_shows_what_was_just_installed(hub, window):
+    window._search_done(list(window.cat.apps.values()), "v", window._vtok)
+    assert not window._hist[-1][1][0].installed
+    window._reloaded(catalogue(hub, installed=True))
+    assert all(a.installed for a in window._hist[-1][1])
+
+
+def test_late_reviews_do_not_land_on_another_app(hub, window, monkeypatch):
+    from PyQt6.QtWidgets import QLabel
+    monkeypatch.setattr(window, "_load_reviews", lambda app: None)
+    vlc, gimp = window.cat.apps.values()
+    window.open_app(vlc)
+    first = window._scheda
+    window.open_app(gimp)
+    review = [{"summary": "It's great", "description": "<b>a & b</b>", "rating": 80, "user_display": "c'è"}]
+    texts = lambda: [x.text() for x in window.fr_scroll.widget().findChildren(QLabel)]      # noqa: E731
+    window._show_reviews(review, first)
+    assert not [t for t in texts() if "great" in t]
+    window._show_reviews(review, window._scheda)
+    assert [t for t in texts() if t.endswith("It's great")] and "<b>a & b</b>" in texts() and "— c'è" in texts()
+
+
+def test_a_switch_refused_goes_back(hub, window, monkeypatch):
+    reloads = []
+    monkeypatch.setattr(window, "reload_catalog", lambda: reloads.append(1))
+    window.repo_enable("debian", False)
+    spin(lambda: reloads)
+    assert window.said[-1][0] == "warning"

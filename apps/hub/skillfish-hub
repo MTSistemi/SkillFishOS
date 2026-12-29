@@ -3,8 +3,9 @@
 # Categories (incl. Flatpak & Snap), search, app pages with remote screenshots,
 # ODRS ratings & reviews, rich metadata, sort/filter, full system updates,
 # repository/source management and per-backend on/off switches. PyQt6, brass.
-import sys, os, re, json, time, subprocess, html, hashlib, urllib.request, urllib.parse, urllib.error
+import sys, os, re, json, time, subprocess, threading, html, hashlib, urllib.request, urllib.parse, urllib.error
 
+from PyQt6 import sip
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize, QTimer, QRect, QPoint, QRectF
 from PyQt6.QtGui import QIcon, QPixmap, QPainter, QColor
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -916,7 +917,22 @@ class Catalog:
         return fuori
 
 # ============================ THREADS ============================
-class Loader(QThread):
+class Thread(QThread):
+    """A thread that stays alive until it has really finished.
+
+    The window keeps each one in a variable of its own and puts the next one in the
+    same place: opening two apps in a row drops the first while it is still waiting
+    for the network, and Qt ends the whole program when a running thread is
+    destroyed."""
+    alive = set()
+
+    def start(self, *a):
+        Thread.alive.add(self)
+        self.finished.connect(lambda: Thread.alive.discard(self))
+        super().start(*a)
+
+
+class Loader(Thread):
     done = pyqtSignal(object); msg = pyqtSignal(str)
     def run(self):
         c = Catalog()
@@ -926,14 +942,14 @@ class Loader(QThread):
         c.load_ratings()
         self.done.emit(c)
 
-class Worker(QThread):
+class Worker(Thread):
     done = pyqtSignal(object)
     def __init__(self, fn): super().__init__(); self.fn = fn
     def run(self):
         try: self.done.emit(self.fn())
         except Exception: self.done.emit(None)
 
-class Op(QThread):
+class Op(Thread):
     line = pyqtSignal(str); pct = pyqtSignal(int); done = pyqtSignal(int)
     def __init__(self, argv, t=3600): super().__init__(); self.argv = argv; self.t = t
     def run(self):
@@ -950,7 +966,7 @@ class Op(QThread):
         except Exception as e:
             self.line.emit(str(e)); self.done.emit(1)
 
-class ImgLoad(QThread):
+class ImgLoad(Thread):
     ready = pyqtSignal(int, QPixmap)
     def __init__(self, urls): super().__init__(); self.urls = urls
     def run(self):
@@ -960,10 +976,16 @@ class ImgLoad(QThread):
             try:
                 if url.startswith("http"):
                     cf = os.path.join(CACHE_DIR, hashlib.sha1(url.encode()).hexdigest() + ".img")
-                    if not os.path.exists(cf):
+                    if not os.path.exists(cf) or not os.path.getsize(cf):
                         req = urllib.request.Request(url, headers={"User-Agent": "SkillFishOS-Hub"})
-                        with urllib.request.urlopen(req, timeout=20) as r, open(cf, "wb") as o:
-                            o.write(r.read())
+                        with urllib.request.urlopen(req, timeout=20) as r:
+                            data = r.read()
+                        # written beside and then moved: a download cut in the
+                        # middle would leave half a picture there for ever
+                        tmp = "%s.%d" % (cf, threading.get_ident())
+                        with open(tmp, "wb") as o:
+                            o.write(data)
+                        os.replace(tmp, cf)
                     pm.load(cf)
                 else:
                     # ⚠️ AppStream torna l'URI INTERO: per uno screenshot locale
@@ -1038,6 +1060,10 @@ def tx_in_corso():
     return st.get("stato") == "in-corso" and not tx_interrotta(st)
 
 
+# What tx_avvia answers when the work was not started because another is running.
+ALTRA_IN_CORSO = "busy"
+
+
 def tx_avvia(azione, *argomenti):
     u"""Chiede all'helper di avviarla. Torna (ok, messaggio).
 
@@ -1045,9 +1071,10 @@ def tx_avvia(azione, *argomenti):
     transazione e' partita, e a seguirla ci pensa la finestra.
     """
     porta = LOCALE if azione in DA_FUORI else HELPER
-    rc, out, err = run(["pkexec", porta, "tx-start", azione] + list(argomenti), 120)
-    if rc == 3:   # ne sta gia' girando una: ci si attacca a quella
-        return True, ""
+    # ten minutes: this includes the time the password takes to be typed
+    rc, out, err = run(["pkexec", porta, "tx-start", azione] + list(argomenti), 600)
+    if rc == 3:   # another one is running, and this one was NOT queued
+        return False, ALTRA_IN_CORSO
     return rc == 0, (err or out).strip()
 
 
@@ -1300,12 +1327,18 @@ def src_label(app):
     if app.backend == "apt" and app.origin == AETHERIUM: return "SkillFishOS"
     return SRC_LABEL.get(app.backend, app.backend)
 
+def _set_picture(label, pm):
+    """A picture that has just been downloaded, unless its page is gone by now."""
+    if not sip.isdeleted(label):
+        label.setPixmap(pm.scaled(label.width(), label.height(), Qt.AspectRatioMode.KeepAspectRatio,
+                                  Qt.TransformationMode.SmoothTransformation))
+
+
 def _lazy_icon(card, app):
     url = getattr(app, "_snap_icon_url", None)
     if url and not app.icon:
         card._il = ImgLoad([url])
-        card._il.ready.connect(lambda _i, pm: card.ic.setPixmap(
-            pm.scaled(card.ic.width(), card.ic.height(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)))
+        card._il.ready.connect(lambda _i, pm: _set_picture(card.ic, pm))
         card._il.start()
 
 
@@ -2201,6 +2234,9 @@ class Hub(QMainWindow):
 
     def open_app(self, app, push=True):
         if push: self._hist.append(("detail", app))
+        # Answers that arrive late (reviews, channels, permissions) carry this number:
+        # if another app has been opened in the meantime they are dropped.
+        self._scheda = quale = getattr(self, "_scheda", 0) + 1
         self.title.setText(""); self._snap_channel = None
         w = QWidget(); v = QVBoxLayout(w); v.setContentsMargins(28, 18, 28, 24); v.setSpacing(16)
         # ---------- hero ----------
@@ -2209,7 +2245,7 @@ class Hub(QMainWindow):
         hero.addWidget(ic, 0, Qt.AlignmentFlag.AlignTop)
         url = getattr(app, "_snap_icon_url", None)
         if url and not app.icon:
-            self._dil = ImgLoad([url]); self._dil.ready.connect(lambda _i, pm: ic.setPixmap(pm.scaled(96, 96, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))); self._dil.start()
+            self._dil = ImgLoad([url]); self._dil.ready.connect(lambda _i, pm: _set_picture(ic, pm)); self._dil.start()
         tcol = QVBoxLayout(); tcol.setSpacing(4)
         nm = QLabel(app.name); nm.setStyleSheet("font-size:28px;font-weight:800;color:#f1e3c6;background:transparent;"); tcol.addWidget(nm)
         if app.developer:
@@ -2269,10 +2305,14 @@ class Hub(QMainWindow):
                 rv = QLabel(("<b>%s</b>&nbsp; " % html.escape(ver)) + (body if body.strip().startswith("<") else html.escape(body)))
                 rv.setTextFormat(Qt.TextFormat.RichText); rv.setWordWrap(True); rv.setStyleSheet("color:#c9b8a8;font-size:13px;background:transparent;"); v.addWidget(rv)
         # ---------- permissions ----------
-        perms = self._permissions(app)
-        if perms:
-            v.addWidget(self._section_title(L("Permessi", "Permissions")))
-            pv = QLabel(perms); pv.setWordWrap(True); pv.setStyleSheet("color:#b9a07a;font-size:13px;background:transparent;"); v.addWidget(pv)
+        # asked in the background: for an app that is not installed Flathub answers,
+        # and it can take twenty seconds
+        permsbox = QVBoxLayout(); v.addLayout(permsbox)
+        def show_permissions(perms):
+            if not perms or quale != self._scheda: return
+            permsbox.addWidget(self._section_title(L("Permessi", "Permissions")))
+            pv = QLabel(perms); pv.setWordWrap(True); pv.setStyleSheet("color:#b9a07a;font-size:13px;background:transparent;"); permsbox.addWidget(pv)
+        self._pw = Worker(lambda: self._permissions(app)); self._pw.done.connect(show_permissions); self._pw.start()
         # ---------- reviews ----------
         self._rev_box = QVBoxLayout(); v.addLayout(self._rev_box)
         if app.odrs_id: self._load_reviews(app)
@@ -2295,8 +2335,11 @@ class Hub(QMainWindow):
 
     def _desktop_for(self, app):
         for d in ("/usr/share/applications", os.path.expanduser("~/.local/share/applications")):
-            p = os.path.join(d, app.pkgid + ".desktop")
-            if os.path.exists(p): return p
+            # VLC is in the package "vlc", LibreOffice Writer in "libreoffice-writer":
+            # the name of the menu entry is the one in the AppStream data
+            for name in (app.pkgid, re.sub(r"\.desktop$", "", app.appid or app.pkgid)):
+                p = os.path.join(d, name + ".desktop")
+                if os.path.exists(p): return p
         return None
     def launch(self, app):
         if app.backend == "flatpak": subprocess.Popen(["flatpak", "run", app.pkgid])
@@ -2310,9 +2353,9 @@ class Hub(QMainWindow):
             d = snapd_get("/v2/find?" + urllib.parse.urlencode({"name": app.pkgid}))
             r = d.get("result", [])
             return list((r[0].get("channels", {}) if r else {}).keys())
-        self._cw = Worker(fetch); self._cw.done.connect(lambda chs: self._set_channels(app, chs or [])); self._cw.start()
-    def _set_channels(self, app, chs):
-        if not chs or self._chanrow is None: return
+        self._cw = Worker(fetch); self._cw.done.connect(lambda chs, q=self._scheda: self._set_channels(chs or [], q)); self._cw.start()
+    def _set_channels(self, chs, quale):
+        if not chs or quale != self._scheda: return
         lab = QLabel(L("Canale:", "Channel:")); lab.setStyleSheet("color:#b9a07a;")
         cb = QComboBox(); cb.addItems(chs); vesti_tendina(cb)
         self._snap_channel = chs[0]; cb.currentTextChanged.connect(lambda t: setattr(self, "_snap_channel", t))
@@ -2492,8 +2535,9 @@ class Hub(QMainWindow):
                     return json.loads(r.read().decode())
             except Exception:
                 return []
-        self._rw = Worker(fetch); self._rw.done.connect(self._show_reviews); self._rw.start()
-    def _show_reviews(self, reviews):
+        self._rw = Worker(fetch); self._rw.done.connect(lambda r, q=self._scheda: self._show_reviews(r, q)); self._rw.start()
+    def _show_reviews(self, reviews, quale):
+        if quale != self._scheda: return
         # ⚠️ ODRS restituisce anche voci senza testo: un voto e basta, o un
         # record vuoto. Disegnate cosi' com'erano davano un riquadro vuoto
         # firmato «anon» sotto al titolo «Recensioni» — sembrava un guasto
@@ -2501,16 +2545,19 @@ class Hub(QMainWindow):
         reviews = [r for r in (reviews or [])
                    if (r.get("summary") or "").strip()
                    or (r.get("description") or "").strip()]
-        if not reviews or self._rev_box is None: return
+        if not reviews: return
+        def testo(t):
+            # written by strangers: shown as it is, never read as markup
+            q = QLabel(t); q.setTextFormat(Qt.TextFormat.PlainText); return q
         hl = QLabel(L("Recensioni", "Reviews")); hl.setStyleSheet("color:#e8c878;font-weight:700;margin-top:8px;"); self._rev_box.addWidget(hl)
         for rv in reviews[:8]:
             fr = QFrame(); fr.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border-radius:8px;}")
             fv = QVBoxLayout(fr); fv.setContentsMargins(10, 7, 10, 7); fv.setSpacing(2)
             stars = int(round((rv.get("rating", 0) or 0) / 20.0))
-            hdr = QLabel(("★" * stars + "☆" * (5 - stars)) + "   " + html.escape(rv.get("summary", "")))
+            hdr = testo(("★" * stars + "☆" * (5 - stars)) + "   " + (rv.get("summary") or ""))
             hdr.setStyleSheet("color:#e8c878;font-weight:600;"); fv.addWidget(hdr)
-            bd = QLabel(html.escape(rv.get("description", ""))); bd.setWordWrap(True); bd.setStyleSheet("color:#d9c8a8;font-size:12px;"); fv.addWidget(bd)
-            au = QLabel("— %s" % html.escape(rv.get("user_display", "anon") or "anon")); au.setStyleSheet("color:#b9a07a;font-size:11px;"); fv.addWidget(au)
+            bd = testo(rv.get("description") or ""); bd.setWordWrap(True); bd.setStyleSheet("color:#d9c8a8;font-size:12px;"); fv.addWidget(bd)
+            au = testo("— %s" % (rv.get("user_display") or "anon")); au.setStyleSheet("color:#b9a07a;font-size:11px;"); fv.addWidget(au)
             self._rev_box.addWidget(fr)
 
     # ---------- operations ----------
@@ -2687,7 +2734,27 @@ class Hub(QMainWindow):
         conto suo. Se la finestra muore — e durante un aggiornamento delle Qt
         muore — il lavoro continua lo stesso, ed e' tutto il punto.
         """
-        ok, messaggio = tx_avvia(azione, *argomenti)
+        # Off the window's thread: the answer comes only when the password has been
+        # typed, and until then the Hub would be frozen behind that dialog.
+        if getattr(self, "_avviando", False):
+            return
+        self._avviando = True
+        self._txw = Worker(lambda: tx_avvia(azione, *argomenti))
+        self._txw.done.connect(lambda r: self._transazione_partita(r, titolo))
+        self._txw.start()
+
+    def _transazione_partita(self, r, titolo):
+        self._avviando = False
+        ok, messaggio = r or (False, "")
+        if messaggio == ALTRA_IN_CORSO:
+            # ⚠️ This used to open the window with the title of the new work and the
+            # log of the old one: it ended in "Done" and nothing had been installed.
+            QMessageBox.information(
+                self, "SkillFishOS Hub",
+                L("Sta già girando un'altra operazione, quindi questa non è partita. Aspetta che finisca e chiedila di nuovo.",
+                  "Another operation is already running, so this one was not started. Wait for it to finish and ask again."))
+            self._segui(L("C'è un aggiornamento in corso", "An update is running"))
+            return
         if not ok:
             QMessageBox.warning(self, "SkillFishOS Hub",
                                 messaggio or L("Non sono riuscito ad avviare l'operazione.",
@@ -2735,6 +2802,11 @@ class Hub(QMainWindow):
     def _reloaded(self, cat):
         self._snap_fatte = set()
         self.cat = cat; self.statusBar().clearMessage(); self.refresh_updates_badge()
+        # The lists in the history hold the apps of the old catalogue, where what was
+        # just installed is still to install: take the same ones from the new one.
+        for i, h in enumerate(self._hist):
+            if h[0] in ("search", "list"):
+                self._hist[i] = (h[0], [cat.apps.get(a.key, a) for a in h[1]]) + tuple(h[2:])
         cur = self._hist[-1] if self._hist else ("home",)
         if cur[0] == "detail":
             a = self.cat.apps.get(cur[1].key, cur[1]); self.open_app(a, push=False)
@@ -2785,12 +2857,25 @@ class Hub(QMainWindow):
         self.p_lay.addStretch(1); self.stack.setCurrentWidget(self.p_scroll)
 
     def toggle_backend(self, b, en):
-        self.cfg[b] = bool(en); save_cfg(self.cfg)
+        def fatto(ok):
+            if ok:
+                self.cfg[b] = bool(en); save_cfg(self.cfg)
+            self._sorgente_cambiata(ok, L("Backend aggiornato. Ricarico…", "Backend updated. Reloading…"))
         if b == "snap" and have("pkexec"):
-            unit = "snapd.socket snapd.service"
-            if en: run(["pkexec", "bash", "-c", "systemctl enable --now %s" % unit], 60)
-            else: run(["pkexec", "bash", "-c", "systemctl disable --now %s" % unit], 60)
-        self.statusBar().showMessage(L("Backend aggiornato. Ricarico…", "Backend updated. Reloading…")); self.reload_catalog()
+            cmd = ["pkexec", "systemctl", "enable" if en else "disable", "--now", "snapd.socket", "snapd.service"]
+            self._bw = Worker(lambda: run(cmd, 600)[0] == 0)
+            self._bw.done.connect(fatto); self._bw.start()
+        else:
+            fatto(True)
+
+    def _sorgente_cambiata(self, ok, testo):
+        """A switch of the sources page: said if it worked, put back if it did not."""
+        if ok:
+            self.statusBar().showMessage(testo)
+        else:
+            QMessageBox.warning(self, "SkillFishOS Hub", L("Non è cambiato niente: l'operazione è stata annullata o non è riuscita.",
+                                                           "Nothing has changed: the operation was cancelled or did not work."))
+        self.reload_catalog()
 
     def _list_apt_repos(self):
         """Every APT source the system uses, as (name, info, enabled, path).
@@ -2895,8 +2980,9 @@ class Hub(QMainWindow):
         if QMessageBox.question(self, "SkillFishOS", L("Rimuovere il repository '%s'?", "Remove the '%s' repository?") % (name,)) == QMessageBox.StandardButton.Yes:
             self._run_op(["pkexec", LOCALE, "repo-remove", name], L("Rimuovo il repository…", "Removing the repository…"))
     def repo_enable(self, name, en):
-        run(["pkexec", LOCALE, "repo-enable", name, "1" if en else "0"], 90)
-        self.statusBar().showMessage(L("Repository aggiornato. Ricarico…", "Repository updated. Reloading…")); self.reload_catalog()
+        self._ew = Worker(lambda: run(["pkexec", LOCALE, "repo-enable", name, "1" if en else "0"], 600)[0] == 0)
+        self._ew.done.connect(lambda ok: self._sorgente_cambiata(ok, L("Repository aggiornato. Ricarico…", "Repository updated. Reloading…")))
+        self._ew.start()
 
 
 def _non_morire(tipo, valore, traccia):
@@ -2962,7 +3048,13 @@ def main():
     w = Hub()
     if watch:
         watch(w, lambda colours: _new_theme(app, w, colours))
-    w.show(); w.raise_(); w.activateWindow(); sys.exit(app.exec())
+    w.show(); w.raise_(); w.activateWindow()
+    rc = app.exec()
+    if Thread.alive:
+        # still waiting for the network: taking Qt down under a running thread ends
+        # in a crash report instead of a closed window
+        os._exit(rc)
+    sys.exit(rc)
 
 if __name__ == "__main__":
     main()
