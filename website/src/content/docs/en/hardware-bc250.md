@@ -11,20 +11,20 @@ The **AMD BC-250** is a compact board based on a **semi-custom APU** codenamed *
 
 | Component | Detail |
 |---|---|
-| **CPU** | 8 cores / 16 threads **Zen 2** (the board exposes 6; SkillFishOS unlocks the other two via the SMU) ("Oberon"), up to **3.9 GHz** overclocked, 4.0 GHz validated |
+| **CPU** | 8 cores / 16 threads **Zen 2** ("Oberon"): the board exposes 6, the other two are unlocked from the Tuner; up to **3.9 GHz** overclocked, 4.0 GHz validated |
 | **GPU** | **RDNA 2** "Cyan Skillfish" (`gfx1013`), up to **40 Compute Units** unlockable |
 | **Memory** | **16 GB GDDR6** shared (UMA) between CPU and GPU |
 | **Compute** | ~**11.3 TFLOPS** FP32 at 40 CU / 2000 MHz (measured with vkpeak) |
 | **Memory bandwidth** | ~350–367 GB/s (measured with clpeak) |
 | **Video output** | 1× DisplayPort |
 
-Memory is **unified**: the GDDR6 is shared between system and graphics. By default about 8 GB is assigned as VRAM, but on Linux the video space can be extended via the **GTT** (Graphics Translation Table), letting Vulkan see ~13 GiB of memory — especially useful for AI models.
+Memory is **unified**: the GDDR6 is shared between system and graphics. How much of it is reserved for the GPU is chosen in the Tuner (**VRAM**, from 512 MB to 12 GB); on top of that, on Linux the GPU can use system memory via the **GTT** (Graphics Translation Table), which SkillFishOS extends to 13.5 GiB — especially useful for AI models.
 
 ## Unlocking the 8 CPU cores
 
 The board presents itself as **6 cores / 12 threads**, but there are **eight** physical cores: the two missing ones are not defective, they are switched off by product configuration. The core presence mask gives it away — on virtually every board it reads `0x77`, a **symmetric** value: four cores per complex with the fourth disabled in both. A genuine manufacturing harvest would leave an asymmetric pattern, because defects do not distribute themselves that neatly.
 
-SkillFishOS rewrites that mask through the **SMU** at boot and the board comes back up as **8 cores / 16 threads**. No modified BIOS, no soldering. The same unlock can also be done **before boot**, with an EFI program, in a single reboot instead of the extra reboot the system service needs.
+SkillFishOS can rewrite that mask through the **SMU**, and the board comes back up as **8 cores / 16 threads**. No modified BIOS, no soldering. You ask for it: Control Center → Tuner → **Cores** → **Unlock the 8 cores**. From then on it happens at every start, with one extra reboot; **Before boot (EFI)** does it with an EFI program and avoids that reboot.
 
 Two safeguards are wired into the service: if the mask is **not** `0x77` it touches nothing, since a different pattern may mean cores really were disabled at the factory; and the warm reboot happens **only after** the write has been read back and confirmed, so it cannot start a reboot loop.
 
@@ -44,11 +44,11 @@ The BC-250 is repurposed "mining" hardware: it has some limitations that SkillFi
 
 ### Broken DisplayPort Hot-Plug Detect (HPD)
 
-The monitor connection detection on the DisplayPort connector **does not work**: the board doesn't "see" when you plug in a screen. SkillFishOS solves this with a dedicated daemon (`skillfish-dp-hotswap`) that forces detection at boot and watches for monitor changes at runtime, plus the `video=DP-1:e` kernel parameter as a fallback. See [Desktop](/en/docs/desktop) and [Troubleshooting](/en/docs/risoluzione-problemi).
+The monitor connection detection on the DisplayPort connector **does not work**: the board doesn't "see" when you plug in a screen. SkillFishOS solves this with a dedicated daemon (`skillfish-dp-hotswap`) that watches the monitor and turns the output back on when it returns. See [Desktop](/en/docs/desktop) and [Troubleshooting](/en/docs/risoluzione-problemi).
 
 ### Broken ACPI suspend
 
-Suspend (**s2idle is broken**): the board goes to sleep but **does not wake up** and needs a reset. A suspended machine is also unreachable remotely. For this reason SkillFishOS **permanently disables** all sleep states (see [Desktop](/en/docs/desktop)). It is a mandatory measure.
+Suspend (**s2idle is broken**): the board goes to sleep but **does not wake up** and needs a reset. A suspended machine is also unreachable remotely. For this reason SkillFishOS switches system sleep off at every boot (see [Desktop](/en/docs/desktop)). It is a mandatory measure.
 
 ### IOMMU unusable
 
@@ -56,17 +56,17 @@ The IOMMU on the BC-250 is unstable: it **must never be enabled**. The system al
 
 ### Thermal sensors
 
-Only the GPU *edge* temperature sensor is available; **there is no VRAM temperature sensor**. The stock cooling is marginal, so back-to-back benchmark comparisons are invalid (*heat-soak* effect): let the board cool down for a few minutes between runs.
+Linux reads the GPU *edge* temperature. The **GDDR6** chips have no sensor of their own on the usual path, but the SMU knows their temperature: Control Center → **Monitor** → **Read the memory** shows all eight. The stock cooling is marginal, so back-to-back benchmark comparisons are invalid (*heat-soak* effect): let the board cool down for a few minutes between runs.
 
 ## Cooling, 3D-printable cases and fans
 
-The BC-250 arrives **bare**, designed for mining racks with five 80 mm *screamer* fans driven by the power-distribution connector. Desktop use needs dedicated cooling. **Two things must be cooled**: the APU heatsink **and** the **GDDR6** chips, which run very hot and have no temperature sensor (see [GPU/overclock](/en/docs/gpu-overclock)).
+The BC-250 arrives **bare**, designed for mining racks with five 80 mm *screamer* fans driven by the power-distribution connector. Desktop use needs dedicated cooling. **Two things must be cooled**: the APU heatsink **and** the **GDDR6** chips, which run very hot (see [GPU/overclock](/en/docs/gpu-overclock)).
 
 **What works (community advice):**
 
 - **2× 120 mm static-pressure fans** aimed at the heatsink are the most common desktop setup; with no case you can lay them directly on top of the heatsink (zip-ties through the fins).
 - A **dedicated VRAM fan** is strongly recommended if you overclock: the GDDR6 modules are the hottest spot.
-- The fan connects to the board's **4-pin PWM** header — SkillFishOS drives it via `nct6686` (sensors) and keeps it on **auto**.
+- The fan connects to the board's **4-pin PWM** header. The firmware drives it until you turn on the control in Control Center → **Fan**: from then on it follows your curve (`nct6687` driver).
 
 **Cases and ducts (free STL, 3D-printable):**
 

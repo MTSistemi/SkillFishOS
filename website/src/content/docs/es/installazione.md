@@ -49,13 +49,13 @@ Cuando termine, reinicia y saca la memoria.
 
 ## 4. Primer arranque
 
-En el primer arranque **está todo configurado**: núcleo optimizado, gobernador, overclock, estética, juegos e instantáneas activos. No hace falta ajustar nada a mano.
+En el primer arranque el núcleo, el controlador gráfico, el tema y las instantáneas están listos, y una ventana pregunta qué programas quieres. El gobernador de GPU y el overclock de CPU están **apagados** hasta que los enciendes en el [Tuner](/es/docs/control-center): el [Inicio rápido](/es/docs/guida-rapida) lo explica paso a paso.
 
 Desde aquí puedes:
 
 - emparejar tus [mandos](/es/docs/gaming) (DualShock 4 por Bluetooth o un mando por USB);
 - añadir tus juegos a [Steam o EmuDeck](/es/docs/gaming);
-- encender la [IA local](/es/docs/ai-locale) cuando la necesites;
+- instalar el motor de [IA local](/es/docs/ai-locale) cuando lo necesites;
 - ajustar el hardware con el [Tuner](/es/docs/control-center) si te apetece.
 
 ## Reparto del disco

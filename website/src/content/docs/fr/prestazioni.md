@@ -38,7 +38,7 @@ Elles valent pour **toutes** les mesures ci-dessous, sauf mention contraire.
 | Définition | 1920×1080 |
 | Limite d'images | aucune |
 | Type de charge | **limitée par le CPU et les appels de dessin** |
-| Rehaussement | FSR 4 indisponible (RDNA 4) → gamescope FSR1/NIS ou OptiScaler |
+| Rehaussement | aucun dans cet essai. FSR 4 fonctionne sur cette carte grâce à notre Mesa et à OptiScaler |
 
 **Résultat :** en moyenne **112 images/s** · maximum **128** · minimum **92** · 1 % les plus basses **101**.
 
@@ -170,7 +170,7 @@ Jusqu'en septembre 2026 le Tuner proposait quatre profils qui liaient CPU et GPU
 
 ## Le déverrouillage des 8 cœurs — de vrais +20 %
 
-La BC-250 arrive avec **deux cœurs éteints par le logiciel** : le masque des cœurs autorisés de la SMU montre 3 sur 4 par CCX. SkillFishOS le réécrit et porte le CPU à **8 cœurs / 16 fils**, sans BIOS modifié. Le même déverrouillage se fait aussi **avant le démarrage**, avec un programme EFI, en un seul redémarrage au lieu du redémarrage en plus qu'exige le service système.
+La BC-250 arrive avec **deux cœurs éteints par le logiciel** : le masque des cœurs autorisés de la SMU montre 3 sur 4 par CCX. SkillFishOS le réécrit quand vous le demandez (Tuner → **Cœurs** → **Débloquer les 8 cœurs**) et porte le CPU à **8 cœurs / 16 fils**, sans BIOS modifié. Le même déverrouillage se fait aussi **avant le démarrage**, avec un programme EFI, en un seul redémarrage au lieu du redémarrage en plus qu'exige le service système.
 
 Mesuré sur un même démarrage, en éteignant et en rallumant les deux cœurs supplémentaires à chaud :
 

@@ -7,7 +7,7 @@ order: 4
 
 SkillFishOS сделан так, чтобы терминал **не** требовался: для обычной работы хватает [Tuner](/ru/docs/control-center) и графических приложений. Эта страница — для тех, кто хочет **повозиться** или разобраться в неполадке. Привилегированные команды идут через `sudo`.
 
-> Перед рискованными опытами вспомните про страховку: снимки Btrfs и возврат из меню GRUB (см. [Хранилище и снимки](/ru/docs/storage-snapshot)).
+> Перед рискованными опытами вспомните про страховку: снимки Btrfs и `skillfish-rollback` (см. [Хранилище и снимки](/ru/docs/storage-snapshot)).
 
 ## Система и ядро
 
@@ -15,7 +15,7 @@ SkillFishOS сделан так, чтобы терминал **не** требо
 uname -r                      # работающее ядро (должно оканчиваться на -skillfishos)
 cat /proc/cmdline             # действующие параметры загрузки
 journalctl -b -p err          # ошибки текущей загрузки
-inxi -Fxxxz                   # полная сводка по железу
+inxi -Fxxxz                   # полная сводка по железу (sudo apt install inxi)
 ```
 
 ## Видеоядро, частоты и температуры
@@ -35,10 +35,10 @@ nvtop        # или: radeontop
 ## Процессор — разгон и снижение напряжения
 
 ```bash
-systemctl status bc250-smu-oc.service   # «inactive» после применения — это нормально (одноразовая служба)
-cat /etc/bc250-smu-oc.conf              # применённые частота и напряжение
+systemctl status bc250-smu-oc.service   # выключена, пока вы не нажмёте «Сохранить для загрузки» в Tuner; потом «inactive» — это нормально (одноразовая служба)
+cat /etc/bc250-smu-oc.conf              # сохранённые частота и напряжение (файл появляется после «Сохранить для загрузки»)
 lscpu | grep MHz                        # текущие частоты ядер
-sensors                                 # температуры и напряжения (nct6686, k10temp)
+sensors                                 # температуры, напряжения и вентилятор (драйвер nct6687, k10temp)
 ```
 
 ## Вычислительные блоки на ходу (skillfish-cu)
@@ -47,16 +47,17 @@ sensors                                 # температуры и напряж
 skillfish-cu get          # состояние в JSON: активные CU и маска по рядам (SE/SH)
 sudo skillfish-cu max     # задействовать все CU (40)
 sudo skillfish-cu stock   # вернуться к 24 (минимум драйвера)
-sudo skillfish-cu set 0x1f   # маска WGP для всех рядов (0x07=24 … 0x1f=40)
+sudo skillfish-cu set 0x1f   # маска WGP для всех рядов (0x01=8 … 0x07=24 … 0x1f=40)
 cat /run/skillfish/cu_active # «40/40» (это же читает HUD)
 vulkaninfo | grep -i "deviceName\|driverName"   # видеоядро глазами Vulkan (RADV)
 ```
 
-Управлять CU удобнее из **сетки** в [Tuner](/ru/docs/control-center) (щелчок и наборы, с «Проверкой CU»). Первые 24 закреплены драйвером и включены всегда.
+Управлять CU удобнее из **сетки** в [Tuner](/ru/docs/control-center) (щелчок и наборы, с «Проверить CU»): от 8 до 40, причём выключить можно любую пару. **Сохранять при загрузке** сохраняет ваш выбор после перезагрузки.
 
-Быстрые тесты (те же, что использует Tuner):
+Быстрые тесты:
 
 ```bash
+sudo apt install skillfish-vkpeak clpeak sysbench   # те, которых не хватает
 vkpeak                # производительность FP32 (GFLOPS)
 clpeak                # пропускная способность памяти (ГБ/с)
 sysbench cpu run      # нагрузка и тест процессора
@@ -66,7 +67,10 @@ sysbench cpu run      # нагрузка и тест процессора
 
 ```bash
 cat /proc/cmdline | tr ' ' '\n' | grep -E 'ttm\.'   # параметры GTT/TTM
-glxinfo | grep -i "memory"                                 # память глазами драйвера
+glxinfo | grep -i "memory"                                 # память глазами драйвера (sudo apt install mesa-utils)
+skillfish-memcfg get                                       # память, отведённая видеоядру (разделение UMA)
+sudo skillfish-memcfg set 4096                             # изменить, в МБ: 512, 1024, 2048, 4096, 6144, 8192…; со следующей загрузки
+skillfish-memcfg status                                    # приняла ли прошивка последний запрос
 free -h                                                     # общая RAM/GDDR6
 ```
 
@@ -105,6 +109,11 @@ sudo skillfish-rollback --clean      # убрать системы, отстав
 
 # из меню GRUB → «SkillFishOS snapshots» вы получаете тот же снимок
 # ТОЛЬКО ДЛЯ ЧТЕНИЯ: годится осмотреться и спасти файлы, затем выполните команду выше
+
+# система не запускается: с загрузочной флешки (live USB)
+sudo skillfish-rollback --disks                    # найденные установленные системы
+sudo skillfish-rollback --disk /dev/sdX2 --list    # их снимки
+sudo skillfish-rollback --disk /dev/sdX2 12        # вернуть снимок 12
 ```
 
 ## Обновления и репозиторий
@@ -121,8 +130,8 @@ apt policy <пакет>                          # из какого репоз�
 ```bash
 nmcli device status                  # состояние сетевых устройств
 ip a                                 # адреса
-systemctl status x11vnc              # сервер VNC для удалённого рабочего стола
-hostname -I                          # адрес для клиента VNC
+systemctl status skillfish-dashboard # Remote Manager: https://<ip>:8443 (там же удалённый рабочий стол)
+hostname -I                          # IP, который нужно набрать в браузере
 ```
 
 ## Изображение (HPD у DisplayPort)

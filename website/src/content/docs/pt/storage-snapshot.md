@@ -5,7 +5,7 @@ group: Sistema
 order: 3
 ---
 
-Uma das ideias centrais do SkillFishOS é poder **mexer sem medo**. Quem torna isso possível é o sistema de arquivos **[Btrfs](https://btrfs.readthedocs.io/)** com snapshots automáticos: cada mudança importante fica registrada e, se algo quebrar, você volta com um clique.
+Uma das ideias centrais do SkillFishOS é poder **mexer sem medo**. Quem torna isso possível é o sistema de arquivos **[Btrfs](https://btrfs.readthedocs.io/)** com snapshots automáticos: cada mudança no software instalado fica registrada e, se algo quebrar, você volta pelo Control Center.
 
 ## Subvolumes separados
 
@@ -21,19 +21,21 @@ Mantê-los separados é essencial: voltar atrás no sistema **não toca nos arqu
 
 ## Snapshots automáticos com o Snapper
 
-O SkillFishOS usa o **[Snapper](http://snapper.io/)** com uma configuração `root` e **ganchos de antes e depois no APT**: toda vez que você instala ou atualiza pacotes, um snapshot é criado sozinho *antes* e *depois*. Assim, se uma atualização der problema, o snapshot de “antes” já está lá.
+O SkillFishOS usa o **[Snapper](http://snapper.io/)** com uma configuração `root` e **ganchos de antes e depois no APT**: toda vez que você instala ou atualiza pacotes, um snapshot é criado sozinho *antes* e *depois*, e mais um a cada arranque. Assim, se uma atualização der problema, o snapshot de “antes” já está lá.
 
-Da configuração vale destacar:
-
-- um limite de snapshots guardados para o disco não encher;
-- snapshots preservados nos *marcos* importantes do sistema;
-- gestão a partir de uma janela na seção **Snapshots** do [Control Center](/pt/docs/control-center), escrita por nós.
+Você os gerencia na seção **Snapshots** do [Control Center](/pt/docs/control-center): a lista diz quando cada um foi feito e por quê, **Tirar um snapshot agora** acrescenta um seu e **Voltar para este** traz o sistema de volta.
 
 ## Quantos ficam guardados
 
-**Cinco**, de fábrica: três comuns (o par antes/depois em torno de cada operação do `apt`) e dois “importantes” — as atualizações que mexem no kernel ou no systemd, justamente as que você mais provavelmente vai querer de volta. Acima deles fica o ponto *“SkillFishOS - clean install”*, que nunca expira: o caminho de volta ao sistema como ele saiu da caixa.
+Os automáticos são poucos de propósito: os mais recentes ficam, os mais antigos
+são apagados sozinhos para o disco não encher. Acima deles fica o ponto
+*“SkillFishOS - clean install”*, que nunca expira: o caminho de volta ao sistema
+como ele saiu da caixa.
 
-A linha de hora em hora está **desligada**. Num console de casa ela só come disco sem que ninguém olhe aqueles snapshots. Os snapshots que você cria **na mão** não entram na conta dos cinco e nunca são apagados sozinhos: se você fez um de propósito, ele fica até você remover.
+A linha de hora em hora está **desligada**. Num console de casa ela só come disco
+sem que ninguém olhe aqueles snapshots. Os snapshots que você cria **na mão**
+nunca são apagados sozinhos: se você fez um de propósito, ele fica até você
+remover. Antes de uma mudança de que você não tem certeza, faça um.
 
 ## Volta atrás pelo menu de boot
 
@@ -46,7 +48,10 @@ Duas coisas que vale saber antes de contar com isso:
 
 ## Como tornar a volta definitiva
 
-Iniciar um snapshot não muda nada por si só, e o `snapper rollback` aqui não ajuda: ele troca o subvolume padrão, enquanto a nossa entrada do GRUB fixa `subvol=@` e ganha. O comando que resolve é:
+O jeito mais simples é Control Center → **Snapshots** → **Voltar para este** e
+depois reiniciar. Pelo terminal é o `skillfish-rollback`. Iniciar um snapshot não
+muda nada por si só, e o `snapper rollback` aqui não ajuda: ele troca o
+subvolume padrão, enquanto a nossa entrada do GRUB fixa `subvol=@` e ganha.
 
 ```bash
 sudo skillfish-rollback --list    # quais snapshots existem
@@ -55,7 +60,25 @@ sudo skillfish-rollback 12        # o snapshot 12 vira o sistema a partir do pr�
 
 Ele põe o sistema atual de lado — não apaga, transforma em `@-rotto-<data>` — e constrói a partir do snapshot escolhido um `@` novo e gravável, levando junto todo o histórico de snapshots. Se o estado antigo também não for a resposta, `sudo skillfish-rollback --undo` devolve tudo, e `--clean` libera o espaço quando você tiver certeza.
 
-Funciona pelo sistema normal e de dentro de um snapshot iniciado em somente leitura, que é o caso que importa quando a máquina não sobe mais.
+Funciona pelo sistema normal e de dentro de um snapshot iniciado em somente leitura.
+
+## Reparar um sistema que não sobe
+
+Se nem o sistema nem os snapshots dele sobem, use o pendrive com que você
+instalou:
+
+1. inicie a placa pelo pendrive, até a área de trabalho live;
+2. abra o Control Center → **Snapshots**: ao lado de *Sistema a reparar* escolha o seu disco;
+3. escolha o snapshot de antes do problema e clique em **Voltar para este**;
+4. desligue, tire o pendrive e ligue a placa.
+
+Pelo terminal é a mesma ferramenta:
+
+```bash
+sudo skillfish-rollback --disks                    # os sistemas instalados que ele encontra
+sudo skillfish-rollback --disk /dev/sdX2 --list    # os snapshots deles
+sudo skillfish-rollback --disk /dev/sdX2 12        # repor o snapshot 12
+```
 
 > **Sua pasta pessoal nunca é tocada.** O `@home` é um subvolume à parte: o sistema viaja no tempo, seus arquivos ficam como estão. É bom saber, e lembrar antes de contar com uma volta atrás para recuperar um documento apagado — ela não vai.
 
@@ -67,7 +90,7 @@ O SkillFishOS escolheu **Btrfs + Snapper + grub-btrfs** em vez de soluções com
 
 - a integração com o APT é automática (um snapshot a cada operação de pacotes);
 - os snapshots são nativos do sistema de arquivos (instantâneos, *copy-on-write*, baratos);
-- a volta atrás está disponível **já no boot**, mesmo que o sistema não suba mais do jeito normal.
+- a volta atrás funciona mesmo que o sistema não suba mais do jeito normal: a partir de um snapshot ou do pendrive live.
 
 ## Fontes
 

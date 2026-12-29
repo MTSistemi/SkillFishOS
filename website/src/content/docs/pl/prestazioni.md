@@ -38,7 +38,7 @@ Dotyczą **wszystkich** poniższych testów, o ile nie napisano inaczej.
 | Rozdzielczość | 1920×1080 |
 | Limit klatek | brak |
 | Rodzaj obciążenia | **ograniczone procesorem i wywołaniami rysowania** |
-| Skalowanie obrazu | FSR 4 niedostępne (RDNA 4) → gamescope FSR1/NIS albo OptiScaler |
+| Skalowanie obrazu | żadne w tym przebiegu. FSR 4 działa na tej płycie dzięki naszej Mesie i OptiScalerowi |
 
 **Wynik:** średnio **112 klatek** · maks. **128** · min. **92** · 1% low **101**.
 
@@ -170,7 +170,7 @@ Do września 2026 Tuner oferował cztery profile łączące procesor i grafikę 
 
 ## Odblokowanie 8 rdzeni — realne +20%
 
-BC-250 przychodzi z **dwoma rdzeniami wyłączonymi programowo**: maska włączonych rdzeni w SMU pokazuje 3 z 4 rdzeni na CCX. SkillFishOS przepisuje ją i doprowadza procesor do **8 rdzeni / 16 wątków**, bez modyfikowanego BIOS-u. To samo odblokowanie można zrobić też **przed startem**, programem EFI, w jednym restarcie zamiast dodatkowego restartu wymaganego przez usługę systemową.
+BC-250 przychodzi z **dwoma rdzeniami wyłączonymi programowo**: maska włączonych rdzeni w SMU pokazuje 3 z 4 rdzeni na CCX. SkillFishOS przepisuje ją, gdy o to poprosisz (Tuner → **Rdzenie** → **Odblokuj 8 rdzeni**), i doprowadza procesor do **8 rdzeni / 16 wątków**, bez modyfikowanego BIOS-u. To samo odblokowanie można zrobić też **przed startem**, programem EFI, w jednym restarcie zamiast dodatkowego restartu wymaganego przez usługę systemową.
 
 Zmierzone przy tym samym uruchomieniu, przez wyłączanie i włączanie dwóch dodatkowych rdzeni w czasie pracy:
 

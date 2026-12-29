@@ -5,9 +5,9 @@ group: Sistema
 order: 2
 ---
 
-En una APU normal las frecuencias se ajustan por el sysfs de `amdgpu`. En la BC-250 **eso no funciona**: el control pasa por la **SMU** (System Management Unit) y necesita herramientas propias. SkillFishOS las trae todas, con una curva segura de fábrica y un sistema de protección térmica.
+En una APU normal las frecuencias se ajustan por el sysfs de `amdgpu`. En la BC-250 **eso no funciona**: el control pasa por la **SMU** (System Management Unit) y necesita herramientas propias. SkillFishOS las trae todas, con una curva medida y una protección térmica, a un interruptor de distancia.
 
-> **Aviso:** **lotería del silicio.** Cada cifra de esta página está **medida en nuestra BC-250**. Cada placa es distinta: una aguanta una curva más agresiva, otra menos. Por eso SkillFishOS **arranca con la curva de fábrica** (perfil **Performance**, tope de 2100 MHz) y te deja cambiarla desde el [Tuner](/es/docs/control-center), que prueba cada curva **en tu placa** con un test automático de 25 segundos y vuelve atrás sola si no aguanta.
+> **Aviso:** **lotería del silicio.** Cada cifra de esta página está **medida en nuestra BC-250**. Cada placa es distinta: una aguanta una curva más agresiva, otra menos. Por eso en una instalación nueva el gobernador está **apagado**. Enciéndelo desde Control Center → [Tuner](/es/docs/control-center) con el interruptor **Governor**: arranca con nuestra curva (el perfil **Performance**, tope de 2100 MHz), y cada curva que cambias se prueba **en tu placa** durante 25 segundos y vuelve atrás sola si no aguanta.
 
 ## La curva voltaje/frecuencia y los tres perfiles
 
@@ -25,7 +25,7 @@ El [Tuner](/es/docs/control-center) gobierna la GPU con una **curva voltaje/frec
 
 ## El gobernador V/F de la GPU
 
-Las frecuencias de la GPU las lleva **skillfish-vf-governor**, nuestro servicio que le quita el reloj y el voltaje al gobernador de fábrica y los maneja directamente por la SMU, manteniendo un **tope de frecuencia** que el calor y el consumo pueden bajar y, cuando la placa se calma, devolver. Un proceso aparte, **skillfish-vf-watchdog**, toma el control si el gobernador se cae con el reloj forzado.
+Una vez encendido, las frecuencias de la GPU las lleva **skillfish-vf-governor**, nuestro servicio que le quita el reloj y el voltaje al gobernador de fábrica y los maneja directamente por la SMU, manteniendo un **tope de frecuencia** que el calor y el consumo pueden bajar y, cuando la placa se calma, devolver. Un proceso aparte, **skillfish-vf-watchdog**, toma el control si el gobernador se cae con el reloj forzado.
 
 Medido en *Black Myth: Wukong*, misma sesión, mismos 84 °C en ambas pasadas: **+4,5 %** con la placa fría, **+11 %** con la placa caliente, frente al gobernador de fábrica. La ventaja crece con la temperatura porque el gobernador de fábrica pierde reloj al calentarse la placa, y el nuestro no.
 
@@ -35,7 +35,7 @@ El voltaje tiene un límite: desde la 26.12.7 el gobernador no pasa de **1075 mV
 
 ## Overclock y undervolt de la CPU
 
-La CPU (**8 núcleos / 16 hilos** Zen 2 «Oberon», dos de ellos desbloqueados por SkillFishOS desde la SMU —también antes de arrancar, con un programa EFI, en un solo reinicio—) la gestiona para el overclock un servicio de una sola pasada, **`bc250-smu-oc.service`**, que aplica los valores de `/etc/bc250-smu-oc.conf` mediante el proyecto [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc). Después de aplicarlos aparece como *inactive*: es normal (es de una sola pasada).
+La CPU tiene **6 núcleos / 12 hilos** Zen 2 «Oberon» tal como la presenta la placa, y **8 / 16** después de Control Center → Tuner → **Núcleos** → **Desbloquear los 8 núcleos** (**Antes del arranque (EFI)** lo hace sin el reinicio extra). Funciona a la frecuencia de fábrica hasta que pulses **Guardar al arranque** en el panel de la CPU: eso escribe `/etc/bc250-smu-oc.conf` y activa el servicio de una sola pasada **`bc250-smu-oc.service`**, que aplica los valores en cada arranque mediante el proyecto [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc). Después de aplicarlos aparece como *inactive*: es normal (es de una sola pasada).
 
 Lo que hemos medido apretando **nuestra** placa:
 
@@ -48,34 +48,34 @@ El **undervolt** no va de «apretar», sino de hacer el mismo trabajo con **meno
 
 ### Acoplamiento térmico CPU↔GPU
 
-CPU y GPU comparten el **mismo chip** y el **mismo presupuesto de potencia**. Con carga **mixta** (un juego exigente: CPU y GPU a la vez) la APU se protege y la CPU baja sola a unos **3450 MHz** para quedarse dentro del presupuesto y por debajo de 85 °C. **No es un defecto**: el chip se protege soltando los megahercios menos útiles. Por lo mismo, un undervolt en la CPU deja más «sitio» térmico a la GPU, y al revés.
+CPU y GPU comparten el **mismo chip** y el **mismo presupuesto de potencia**. Con carga **mixta** (un juego exigente: CPU y GPU a la vez) la APU se protege y la CPU baja sola a unos **3450 MHz** para quedarse dentro del presupuesto. **No es un defecto**: el chip se protege soltando los megahercios menos útiles. Por lo mismo, un undervolt en la CPU deja más «sitio» térmico a la GPU, y al revés.
 
 ## Las 40 unidades de cómputo, en caliente
 
-La BC-250 tiene **40 CU** (20 parejas), pero el controlador habilita **24** por defecto. SkillFishOS las lleva a 40 **al arrancar, sin pasos extra**; desde el [Tuner](/es/docs/control-center) ajustas el número **en vivo** escribiendo la cifra que quieras o pulsando las 20 casillas emparejadas. Las primeras 24 están fijadas por el controlador y siempre encendidas.
+La BC-250 tiene **40 CU** (20 parejas), pero el controlador habilita **24** por defecto. SkillFishOS las lleva a 40 **al arrancar, sin pasos extra**; desde el [Tuner](/es/docs/control-center) ajustas el número **en vivo**, de 8 a 40, escribiendo la cifra que quieras o pulsando las 20 casillas emparejadas. Se puede apagar cualquier pareja, también una de las primeras 24. **Mantener al arranque** conserva tu elección tras un reinicio.
 
 Con las 40 CU la GPU mide **11385 GFLOPS** FP32 (vkpeak) en frío, frente a unos **6141** con las 24 de partida: **+85 %**. Bajo esfuerzo sostenido (en caliente) se asienta en torno a **10214 GFLOPS**. El ancho de banda de memoria medido (clpeak) es de **~350–367 GB/s**.
 
 > **Lotería del silicio.** En chips recuperados o de «descarte» algunas CU pueden ser flojas. El [Tuner](/es/docs/control-center) trae una **«Prueba de CU»** que esfuerza cada pareja con vkpeak y señala fallos o cuelgues de la GPU, para confirmar que tu chip aguanta las 40. (Mecanismo con `umr`, escribiendo las máscaras WGP; crédito a [bc250-cu-live-manager](https://github.com/WinnieLV/bc250-cu-live-manager), reimplementación propia.)
 
-## Protección térmica: el tope de 85 °C
+## Protección térmica
 
-El techo térmico es de **85 °C** y se respeta en dos niveles:
+Dos protecciones, una por cada lado del chip:
 
-1. **desde el gobernador**: `gradi_max` y `watt_max` en `/etc/skillfish-vf-governor.json` bajan el tope de frecuencia *antes* de cruzar los 85 °C o el límite de potencia (el nuestro, no el del firmware), y lo devuelven cuando la placa se ha calmado;
-2. **desde el sistema**: **skillfish-vf-watchdog**, un proceso aparte que toma el control si el gobernador se cae con el reloj forzado.
+1. **GPU**: el gobernador baja el tope de frecuencia a partir de **88 °C** (`gradi_max` en `/etc/skillfish-vf-governor.json`) o por encima del límite de potencia (`watt_max`, el nuestro, no el del firmware), con fuerza a **93 °C**, y lo devuelve cuando la placa se ha calmado. **skillfish-vf-watchdog**, un proceso aparte, toma el control si el gobernador se cae con el reloj forzado;
+2. **CPU**: el límite es de **95 °C**. Si quieres uno más bajo, fíjalo en el Tuner, panel de la CPU: desde entonces un pequeño servicio lo vigila y baja la frecuencia.
 
 Cosas que conviene saber sobre la refrigeración de serie (ver también [Hardware BC-250](/es/docs/hardware-bc250) para **cajas imprimibles en 3D y ventiladores recomendados**):
 
 - el disipador de serie va **justo**: comparar pruebas «seguidas» falsea los resultados por el *calor acumulado*; deja enfriar la placa unos minutos entre pasadas;
-- solo existe el sensor de *borde* de la GPU; **no hay sensor de temperatura de la VRAM**;
+- la GDDR6 no tiene un sensor que Linux lea por sí solo, pero la SMU conoce la temperatura de sus ocho chips: Control Center → **Monitor** → **Leer la memoria** las muestra mientras las pides;
 - el ancho de banda de memoria es bueno, pero `mclk` **no** se puede tocar.
 
 ## Un caso real: juegos limitados por CPU
 
 Algunos títulos —como *Black Myth: Wukong* en **partida**— están limitados por la **CPU y las llamadas de dibujo**: los FPS apenas dependen de la resolución ni de la frecuencia de la GPU. Ahí ayudan el overclock de **CPU** y una buena refrigeración. Para el reescalado, FSR 4 pasa por [OptiScaler](https://github.com/optiscaler/OptiScaler) en la ruta DLSS del juego (ver [Juegos](/es/docs/gaming)).
 
-Cuando la carga **sí** está limitada por la GPU (por ejemplo el *vuelo de cámara* del benchmark de Wukong), el tope de la curva cuenta: en el [Tuner](/es/docs/control-center) sube el perfil de Cautious o Balanced a **Performance** (2100 MHz), o escribe tu propia curva. La ventaja medida en Wukong frente al viejo gobernador de fábrica es de **+4,5 % con la placa fría y +11 % con la placa caliente**: el gobernador V/F no pierde reloj al calentarse, cosa que sí hace el de fábrica. Sigue habiendo un límite físico infranqueable: **1129 mV**, el tope de voltaje que amdgpu declara para esta GPU; ninguna curva puede superarlo.
+Cuando la carga **sí** está limitada por la GPU (por ejemplo el *vuelo de cámara* del benchmark de Wukong), el tope de la curva cuenta: en el [Tuner](/es/docs/control-center) sube el perfil de Cautious o Balanced a **Performance** (2100 MHz), o escribe tu propia curva. La ventaja medida en Wukong frente al viejo gobernador de fábrica es de **+4,5 % con la placa fría y +11 % con la placa caliente**: el gobernador V/F no pierde reloj al calentarse, cosa que sí hace el de fábrica. El gobernador nunca pasa de **1075 mV**, diga lo que diga la curva.
 
 ## Todo esto, sin terminal
 

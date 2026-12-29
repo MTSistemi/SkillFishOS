@@ -5,7 +5,7 @@ group: Uso
 order: 2
 ---
 
-SkillFishOS include uno stack di **intelligenza artificiale locale**: modelli di chat e coding che girano interamente sulla GPU della BC-250, **senza cloud** e senza inviare dati all’esterno. Si accende e spegne con un clic, così da liberare GPU e RAM quando vuoi giocare.
+SkillFishOS fa girare un'**intelligenza artificiale locale**: modelli di chat e coding interamente sulla GPU della BC-250, **senza cloud** e senza inviare dati all’esterno. Il motore non è nell'immagine, perché è grande e non a tutti serve: apri il Control Center → **AI** e premi **Installa**. Da lì in poi si accende e spegne con un clic, così da liberare GPU e RAM quando vuoi giocare.
 
 ![Sezione AI del Control Center: motore, modelli, memoria e una prova di chat](/img/control-center-ai.png)
 
@@ -55,6 +55,12 @@ Il desktop occupa memoria che il modello potrebbe usare. Dalla sezione AI lo si 
 Da lì in poi la macchina si comanda dal Remote Manager di un altro computer, o da ssh. Il modello del motore nudo si sceglie prima, nella stessa scheda.
 
 A desktop spento lo schermo mostra gli indirizzi della macchina, il nome del **modello in uso** in grande, i **token al secondo** (adesso e in media) e il carico della GPU. Se il modello cambia, il nome cambia da solo. Per un modello che genera immagini i token non ci sono e quella parte resta vuota.
+
+Con uno dei due livelli *solo il motore*, nella scheda **Memoria** ci sono anche:
+
+- **Contesto**: quanto testo il modello tiene a mente. *Quanto ce ne sta* è la scelta normale; per programmare scegli almeno 32k.
+- **Più veloce quando modifica codice**: serve quando il modello riscrive un testo che ha già davanti, e solo con alcuni modelli. Per la chat lascialo spento.
+- **Ricorda sull'SSD quello che ha già letto**: dopo un riavvio un testo lungo non viene riletto da capo. Occupa fino a 16 GB, e quello che salva contiene le tue conversazioni: spegnendolo si cancellano.
 
 ## Più di una scheda
 

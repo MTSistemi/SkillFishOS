@@ -9,12 +9,14 @@ order: 4
 
 ## Installer
 
+Il fait déjà partie de SkillFishOS. Si vous l'avez retiré :
+
 ```bash
 sudo apt update
 sudo apt install skillfish-dashboard
 ```
 
-Le paquet installe le service, l'application native **Remote Manager** (pour allumer ou éteindre le tableau de bord et choisir les modules) et toutes les pages web. Les dépendances facultatives (KVM, terminal, Wake-on-LAN) sont des *Recommends* et arrivent d'elles-mêmes quand elles sont disponibles.
+Le paquet contient le service, l'application native **Remote Manager** (pour allumer ou éteindre le tableau de bord et choisir les modules) et toutes les pages web. Les dépendances facultatives (KVM, terminal, Wake-on-LAN) sont des *Recommends* et arrivent d'elles-mêmes quand elles sont disponibles.
 
 ## Activer
 
@@ -30,13 +32,13 @@ Ou depuis un terminal : `sudo systemctl enable --now skillfish-dashboard`.
 
 ## Accéder
 
-Ouvrez **`https://<adresse-de-la-carte>:8443`** dans votre navigateur (ou `https://BC-250.local:8443`). Comme le certificat est autosigné, le navigateur vous avertira la première fois — c'est normal, continuez.
+Ouvrez **`https://<adresse-de-la-carte>:8443`** dans votre navigateur (ou `https://<nom-de-l-ordinateur>.local:8443`). Comme le certificat est autosigné, le navigateur vous avertira la première fois — c'est normal, continuez.
 
 Connectez-vous avec votre **nom d'utilisateur et votre mot de passe système** (les mêmes que pour SkillFishOS) : l'authentification passe par PAM.
 
 ## Les modules
 
-Le tableau de bord se compose lui-même à partir des modules que vous avez activés :
+Le tableau de bord se compose lui-même à partir des modules que vous avez activés. Ceux qui ouvrent davantage la machine vers l'extérieur sont éteints au départ : **Bureau (KVM)**, **Terminal**, **IA sur la machine**, **AI-Ops**, **règles automatiques** et **Wake-on-LAN**. Vous les activez dans l'application Remote Manager.
 
 - **Télémétrie** — courbes en direct des températures, des fréquences, des watts et de la charge du CPU et du GPU, avec les valeurs sur l'axe vertical et un panneau de barres montrant la **fréquence par cœur et par fil** (les 16 fils, ceux qui sont garés bien signalés).
 - **État du système** — machine, adresse IP, noyau, temps de fonctionnement, mémoire, disque, CU actives, blocages détectés.
@@ -46,7 +48,8 @@ Le tableau de bord se compose lui-même à partir des modules que vous avez acti
 - **Terminal** — une ligne de commande web (ttyd) à l'intérieur du tableau de bord.
 - **IA sur la machine** — l'état du moteur Unsloth, l'accélération Vulkan et une discussion avec le modèle local, qui tourne sur le GPU de la BC-250.
 - **AI-Ops** — le modèle local lit les journaux et la télémétrie et pose le diagnostic à votre place.
-- **Journaux**, **règles automatiques** (retour automatique en arrière au-delà d'un seuil de °C), **Wake-on-LAN** et allumage ou extinction programmés.
+- **Ventilateur**, **Jeux**, **Profils**, **Instantanés** et **HUD** — les mêmes pages que dans le Control Center, dans le navigateur.
+- **Journaux**, **règles automatiques** (baisse automatique des fréquences au-delà d’un seuil en °C), **Wake-on-LAN** et allumage ou extinction programmés.
 - **ZeroTier** — pour atteindre le tableau de bord **de n'importe où** (voir plus bas).
 
 Les boutons **Redémarrer** et **Éteindre** sont toujours là, dans la barre du haut. Vous pouvez **fermer, rouvrir et déplacer** les cartes, et **enregistrer la disposition**.

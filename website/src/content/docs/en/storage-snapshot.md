@@ -5,7 +5,7 @@ group: System
 order: 3
 ---
 
-One of SkillFishOS's central ideas is being able to **tinker without fear**. This is made possible by the **[Btrfs](https://btrfs.readthedocs.io/)** filesystem with automatic snapshots: every important change is captured, and if something breaks you go back in one click.
+One of SkillFishOS's central ideas is being able to **tinker without fear**. This is made possible by the **[Btrfs](https://btrfs.readthedocs.io/)** filesystem with automatic snapshots: every change to the installed software is captured, and if something breaks you go back from the Control Center.
 
 ## Separate subvolumes
 
@@ -21,26 +21,21 @@ Keeping them separate is essential: rolling back the system **does not touch per
 
 ## Automatic snapshots with Snapper
 
-SkillFishOS uses **[Snapper](http://snapper.io/)** with a `root` configuration and **pre/post hooks on APT**: every time you install or upgrade packages, a snapshot is created automatically *before* and *after*. So if an update causes problems, the "before" snapshot is already there.
+SkillFishOS uses **[Snapper](http://snapper.io/)** with a `root` configuration and **pre/post hooks on APT**: every time you install or upgrade packages, a snapshot is created automatically *before* and *after*, and one more at every startup. So if an update causes problems, the "before" snapshot is already there.
 
-Configuration highlights:
-
-- a cap on the number of retained snapshots so the disk doesn't fill up;
-- snapshots kept at important system *milestones*;
-- management from a window in the **Snapshots** section of the [Control Center](/en/docs/control-center), written by us.
+You manage them from the **Snapshots** section of the [Control Center](/en/docs/control-center): the list says when each one was made and why, **Take a snapshot now** adds one of yours, **Go back to this one** brings the system back.
 
 ## How many are kept
 
-**Five**, by default: three ordinary ones (the pre/post pair around each `apt`
-operation) and two "important" ones — the upgrades that touch the kernel or
-systemd, which are the ones you are most likely to want back. On top of those
-sits the *"SkillFishOS - clean install"* point, which never expires: the way
-back to the system as it came out of the box.
+The automatic ones are few on purpose: the most recent stay, the oldest are
+removed by themselves so the disk does not fill up. On top of those sits the
+*"SkillFishOS - clean install"* point, which never expires: the way back to the
+system as it came out of the box.
 
 The hourly timeline is **off**. On a home console it only eats disk without
-anyone ever looking at those snapshots. Snapshots you create **by hand** are not
-counted among the five and are never deleted automatically: if you made one on
-purpose, it stays until you remove it.
+anyone ever looking at those snapshots. Snapshots you create **by hand** are
+never deleted automatically: if you made one on purpose, it stays until you
+remove it. Before a change you are not sure about, make one.
 
 ## Rollback from the boot menu
 
@@ -59,9 +54,10 @@ Two things worth knowing before you rely on it:
 
 ## Making the return permanent
 
-Booting a snapshot does not change anything by itself, and `snapper rollback`
-does not help here: it swaps the default subvolume, while our GRUB entry pins
-`subvol=@` and wins. The command that does the job is:
+The simplest way is Control Center → **Snapshots** → **Go back to this one**,
+then restart. From a terminal it is `skillfish-rollback`. Booting a snapshot
+does not change anything by itself, and `snapper rollback` does not help here: it
+swaps the default subvolume, while our GRUB entry pins `subvol=@` and wins.
 
 ```bash
 sudo skillfish-rollback --list    # which snapshots are available
@@ -74,8 +70,25 @@ carrying the whole snapshot history across with it. If the older state turns out
 not to be the answer either, `sudo skillfish-rollback --undo` puts everything
 back, and `--clean` frees the space when you are sure.
 
-It works from the normal system and from inside a snapshot booted read-only,
-which is the case that matters when the machine no longer starts.
+It works from the normal system and from inside a snapshot booted read-only.
+
+## Repairing a system that does not start
+
+If neither the system nor its snapshots start, use the USB stick you installed
+from:
+
+1. start the board from the stick, up to the live desktop;
+2. open Control Center → **Snapshots**: next to *System to repair* pick your disk;
+3. choose the snapshot from before the trouble and press **Go back to this one**;
+4. shut down, remove the stick and turn the board on.
+
+From a terminal it is the same tool:
+
+```bash
+sudo skillfish-rollback --disks                    # the installed systems it finds
+sudo skillfish-rollback --disk /dev/sdX2 --list    # their snapshots
+sudo skillfish-rollback --disk /dev/sdX2 12        # put snapshot 12 back
+```
 
 > **Your home directory is never touched.** `@home` is a separate subvolume: the
 > system travels back in time, your files stay as they are. Handy to know, and
@@ -91,7 +104,7 @@ SkillFishOS chose **Btrfs + Snapper + grub-btrfs** over solutions like Timeshift
 
 - the APT integration is automatic (a snapshot on every package operation);
 - the snapshots are native to the filesystem (instant, *copy-on-write*, cheap);
-- rollback is available **from boot**, even if the system no longer starts normally.
+- the way back works even if the system no longer starts normally: from a snapshot or from the live USB stick.
 
 ## Sources
 

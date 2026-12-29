@@ -5,7 +5,7 @@ group: Uso
 order: 2
 ---
 
-SkillFishOS trae una **IA local**: modelos de conversación y de programación funcionando enteramente en la GPU de la BC-250, **sin nube**, sin que nada salga fuera. Un clic la enciende y la apaga, así que la GPU y la memoria quedan libres otra vez cuando quieres jugar.
+SkillFishOS ejecuta una **IA local**: modelos de conversación y de programación funcionando enteramente en la GPU de la BC-250, **sin nube**, sin que nada salga fuera. El motor no viene en la imagen, porque es grande y no todo el mundo lo quiere: abre Control Center → **AI** y pulsa **Instalar**. Después, un clic la enciende y la apaga, así que la GPU y la memoria quedan libres otra vez cuando quieres jugar.
 
 ![Sección IA del Control Center: motor, modelos, memoria y una prueba de chat](/img/control-center-ai.png)
 
@@ -55,6 +55,12 @@ El escritorio ocupa memoria que el modelo podría usar. Desde la sección IA se 
 A partir de ahí la máquina se maneja desde el Remote Manager de otro ordenador, o por ssh. El modelo del motor desnudo se elige antes, en la misma tarjeta.
 
 Con el escritorio apagado, la pantalla muestra las direcciones de la máquina, el nombre del **modelo en uso** en grande, los **tokens por segundo** (ahora y de media) y la carga de la GPU. Si el modelo cambia, el nombre cambia solo. Un modelo que genera imágenes no tiene tokens, y esa parte queda vacía.
+
+Con uno de los dos niveles de *solo el motor*, la tarjeta **Memoria** tiene además:
+
+- **Contexto**: cuánto texto tiene presente el modelo. *Todo lo que quepa* es la elección normal; para programar elige al menos 32k.
+- **Más rápido al modificar código**: ayuda cuando el modelo reescribe un texto que ya tiene delante, y solo con algunos modelos. Para conversar déjalo apagado.
+- **Recordar en el SSD lo que ya ha leído**: después de un reinicio, un texto largo no se vuelve a leer desde el principio. Ocupa hasta 16 GB, y lo que se guarda contiene tus conversaciones: al apagarlo se borran.
 
 ## Más de una placa
 
