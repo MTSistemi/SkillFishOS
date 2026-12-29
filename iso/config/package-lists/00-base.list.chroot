@@ -33,6 +33,13 @@ wireless-regdb
 # nmtui: unica via per configurare la rete se la sessione grafica non parte.
 network-manager-tui
 rfkill
+# names such as board.local, which the Remote Manager gives as its address
+libnss-mdns
+
+# --- The clock ---
+# Only a Recommends of systemd, so it was left out: a board whose clock is wrong
+# cannot check a certificate, and neither apt nor Steam works.
+systemd-timesyncd
 
 # --- Audio (PipeWire stack) ---
 # pipewire-audio e' il metapacchetto che dipende da pipewire-pulse,
@@ -41,6 +48,8 @@ rfkill
 # con i soli pacchetti sciolti dipendeva da chi altro tirava libspa-bluetooth.
 pipewire
 pipewire-audio
+# gives PipeWire the priority it asks for: without it the sound breaks up under load
+rtkit
 pavucontrol
 gstreamer1.0-pipewire
 
@@ -52,6 +61,10 @@ bluez
 
 # --- Filesystem tools ---
 btrfs-progs
+udisks2-btrfs
+# disks and USB sticks that come from Windows
+ntfs-3g
+exfatprogs
 inotify-tools
 snapper
 

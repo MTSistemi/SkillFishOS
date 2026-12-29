@@ -1,0 +1,17 @@
+# Graphics, in both editions. These lines were in the list of the BC-250, which the
+# edition for PCs leaves out: that image had the 32-bit Vulkan drivers (hook 0008) and
+# not the 64-bit ones, so the Console and every native Vulkan program found no GPU.
+mesa-vulkan-drivers
+libgl1-mesa-dri
+libvulkan1
+vulkan-tools
+# video decoding, and the tool that says what the driver can do
+mesa-va-drivers
+vainfo
+
+# the AI mode screen: the load of the GPU, and the name of the model in large letters
+nvtop
+figlet
+
+# temperatures and fans, on any machine
+lm-sensors

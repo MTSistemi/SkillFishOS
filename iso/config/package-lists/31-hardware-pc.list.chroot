@@ -1,0 +1,5 @@
+# Only in the edition for PCs: build.sh leaves this list out of the BC-250 one.
+
+# The power profiles of Plasma. Not on the BC-250: it writes the performance level of
+# the graphics card, which there belongs to our governor.
+power-profiles-daemon

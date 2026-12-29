@@ -158,7 +158,8 @@ echo "=== tabella ACPI della BC-250: solo nell'edizione giusta ==="
 # diceva "Generic" anche sull'immagine BC-250 e la bocciava per una tabella ACPI
 # che li' ci va eccome.
 gen=0
-ls "$M"/live/vmlinuz-*generic* >/dev/null 2>&1 && gen=1
+# the kernel for PCs was called -generic, and is -x64 since 26.06.5
+ls "$M"/live/vmlinuz-*generic* "$M"/live/vmlinuz-*-x64* 2>/dev/null | grep -q . && gen=1
 [ "$gen" = 1 ] && echo "  (edizione riconosciuta: Generic)" || echo "  (edizione riconosciuta: BC-250)"
 if [ "$gen" = 1 ]; then
   [ -e "$S/boot/SkillFishOS-acpi.cpio" ] \
@@ -168,9 +169,11 @@ if [ "$gen" = 1 ]; then
     && ko "Generic: /etc/default/grub inietta ancora la tabella" \
     || ok "Generic: grub non inietta nulla"
 else
-  [ -e "$S/boot/SkillFishOS-acpi.cpio" ] \
-    && ok "BC-250: tabella ACPI presente (giusto)" \
-    || ko "BC-250: manca la tabella ACPI"
+  # Not looked for in the image: built on a PC it cannot be there. The installer puts it
+  # in on the board, and that is what is looked for.
+  grep -q 'skillfish-acpi-pstates auto' "$S/etc/calamares/modules/shellprocess@boot_reconfigure.conf" 2>/dev/null \
+    && ok "BC-250: the installer puts the ACPI table in" \
+    || ko "BC-250: nothing puts the ACPI table in: no P-states on the installed board"
 fi
 grep -q '^  auto)' "$S/usr/local/bin/skillfish-acpi-pstates" 2>/dev/null \
   && ok "skillfish-acpi-pstates ha la modalita' auto" \
@@ -280,7 +283,10 @@ chroot "$S" dpkg -l 'skillfish-*' 2>/dev/null | awk '/^ii/{printf "  %-26s %s\n"
 COMUNE=$(chroot "$S" dpkg -l 'skillfish-*' 2>/dev/null | awk '/^ii/{print $3}' \
          | sort | uniq -c | sort -rn | head -1 | awk '{print $2}')
 INDIETRO=$(chroot "$S" dpkg -l 'skillfish-*' 2>/dev/null \
-           | awk -v v="$COMUNE" '/^ii/ && $3 != v {printf "%s(%s) ", $2, $3}')
+           | awk -v v="$COMUNE" '
+               # these four have a version of their own
+               $2 ~ /^skillfish-(mesa-gfx1013|vaapi-encoder|vf-governor|vkpeak)$/ { next }
+               /^ii/ && $3 != v {printf "%s(%s) ", $2, $3}')
 if [ -n "$INDIETRO" ]; then
   ko "versioni disallineate rispetto a $COMUNE: $INDIETRO"
 else

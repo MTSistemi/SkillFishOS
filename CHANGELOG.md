@@ -34,6 +34,8 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Remote Manager: a refused change says why, and a saving, a Wake-on-LAN or a desktop that did not work is not reported as done.
 - Switching off a repository whose file holds more than one, such as Debian with its security updates, switches all of them.
 - An ISO image that is still in use is not reported as unmounted.
+- The clock is set from the network on systems installed from our images: the program that does it was missing.
+- Next images: 64-bit Vulkan drivers in the edition for PCs, the CPU P-states of the BC-250 from the first start, tools for NTFS and exFAT disks, power profiles on PCs, no installer left in the menu.
 
 ## [26.12.7] — 2026-12-26
 
