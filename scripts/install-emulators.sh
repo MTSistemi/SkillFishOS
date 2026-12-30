@@ -81,7 +81,7 @@ elenco() {
 installa() {
     local k="$1" riga id nome
     riga=$(riga_di "$k")
-    if [ -z "$riga" ]; then ko "$(L "chiave sconosciuta: $k" "no emulator has this key: $k")"; return 1; fi
+    if [ -z "$riga" ]; then ko "$(Lf "chiave sconosciuta: %s" "no emulator has this key: %s" "$k")"; return 1; fi
     id=$(echo "$riga" | cut -d'|' -f2); nome=$(echo "$riga" | cut -d'|' -f3)
     if flatpak info "$id" >/dev/null 2>&1; then ok "$(Lf "%s era gia' installato" '%s was already installed' "$nome")"; return 0; fi
     info "$(Lf 'Installo %s (%s)...' 'Installing %s (%s)...' "$nome" "$id")"

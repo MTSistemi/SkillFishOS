@@ -24,7 +24,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - AI page: without the engine, *Install* is the button in evidence and the ones that need it are off.
 - In the Hub and in the Control Center, names are no longer boxed or cut, and dates are written the short way.
 - The Remote Manager window switches the Games, Profiles and Snapshots pages too.
-- Command line tools and notices follow the language of the system, and speak English where they used to speak Italian only.
+- Command line tools and notices follow the language of the system, and speak English where there is no translation. All nine languages are there, `skillfish-rollback` included.
 
 ### Fixed
 - ROCm no longer takes the BC-250 down (kernel patch 0325, with 7.4.1).
@@ -41,6 +41,8 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - With the fan control off, the daemon says what the board does with the fan, not a curve that is not in charge, and the fan page starts on *Balanced*.
 - The Remote Manager window names the account that really exists, not always *skillfish*, and installing Unsloth from the browser works for that account too.
 - *System information* speaks all nine languages.
+- `skillfish-rollback --list` shows the hour of the clock, as the windows do, and not UTC.
+- The list of the emulators describes them in the language of the window, and the name of the ceiling in the Tuner chart is never cut.
 - A fan sensor that stops answering means full speed, and the fan is taken back after a sleep.
 - An update no longer turns Unsloth back on, nor replaces settings changed by hand.
 - Adding a repository or a key never replaces one that is already there.
