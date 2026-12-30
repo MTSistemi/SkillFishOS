@@ -35,7 +35,7 @@ O SkillFishOS é um trabalho de integração: reúne o esforço de muitas comuni
 ## Base do sistema
 
 - **[Debian](https://www.debian.org/)** — a distribuição base (ramo *sid*).
-- **[KDE Plasma](https://kde.org/plasma-desktop/)** — o ambiente de trabalho.
+- **[KDE Plasma](https://kde.org/plasma-desktop/)** — a área de trabalho.
 - **[linux-tkg (Frogging-Family)](https://github.com/Frogging-Family/linux-tkg)** — receita de compilação do kernel.
 - **[Mesa / RADV](https://docs.mesa3d.org/drivers/radv.html)** — drivers gráficos Vulkan de código aberto.
 - **[driver amdgpu](https://docs.kernel.org/gpu/amdgpu/)** — driver da AMD no kernel.

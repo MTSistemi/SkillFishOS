@@ -3616,14 +3616,18 @@ Signed-By: %s
 
 
 def zt_known(folder="/etc/apt"):
-    """True when an archive of theirs is already among the sources."""
-    for path in glob.glob(folder + "/sources.list") + glob.glob(folder + "/sources.list.d/*"):
+    """True when an archive of theirs is already among the sources apt reads: not in a
+    copy with another ending, nor in one that was switched off."""
+    for path in [folder + "/sources.list"] + glob.glob(folder + "/sources.list.d/*.list") + \
+            glob.glob(folder + "/sources.list.d/*.sources"):
         try:
             with open(path, encoding="utf-8", errors="replace") as f:
-                if any("download.zerotier.com" in ln and not ln.lstrip().startswith("#") for ln in f):
-                    return True
+                lines = [ln for ln in f if not ln.lstrip().startswith("#")]
         except OSError:
             continue            # a folder, or a file gone meanwhile
+        for block in re.split(r"\n[ \t]*\n", "".join(lines)):
+            if "download.zerotier.com" in block and not re.search(r"(?im)^enabled:\s*(no|false|0)\b", block):
+                return True
     return False
 
 

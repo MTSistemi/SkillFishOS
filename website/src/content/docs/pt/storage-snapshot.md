@@ -21,7 +21,7 @@ Mantê-los separados é essencial: voltar atrás no sistema **não toca nos arqu
 
 ## Snapshots automáticos com o Snapper
 
-O SkillFishOS usa o **[Snapper](http://snapper.io/)** com uma configuração `root` e **ganchos de antes e depois no APT**: toda vez que você instala ou atualiza pacotes, um snapshot é criado sozinho *antes* e *depois*, e mais um a cada arranque. Assim, se uma atualização der problema, o snapshot de “antes” já está lá.
+O SkillFishOS usa o **[Snapper](http://snapper.io/)** com uma configuração `root` e **ganchos de antes e depois no APT**: toda vez que você instala ou atualiza pacotes, um snapshot é criado sozinho *antes* e *depois*, e mais um a cada inicialização. Assim, se uma atualização der problema, o snapshot de “antes” já está lá.
 
 Você os gerencia na seção **Snapshots** do [Control Center](/pt/docs/control-center): a lista diz quando cada um foi feito e por quê, **Tirar um snapshot agora** acrescenta um seu e **Voltar para este** traz o sistema de volta.
 

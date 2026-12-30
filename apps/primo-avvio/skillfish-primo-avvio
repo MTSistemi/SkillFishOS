@@ -497,7 +497,7 @@ def run_aside(command):
     tick.start(50)
     loop.exec()
     tick.stop()
-    return answer[0] if answer else OSError("interrupted")
+    return answer[0] if answer else None        # the window was closed meanwhile
 
 
 # ------------------------------------------------------------- la finestra --
@@ -536,6 +536,8 @@ class Finestra(QWidget):
         self.scelta.setEnabled(False)
         e = run_aside(["pkexec", HELPER, "installa"] + scelte)
         self.scelta.setEnabled(True)
+        if e is None:
+            return
         if isinstance(e, OSError):
             QMessageBox.warning(self, L("Non ci riesco", "Cannot do that"), str(e))
             return

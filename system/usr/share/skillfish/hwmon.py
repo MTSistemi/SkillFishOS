@@ -212,14 +212,35 @@ def suggested(canali, pwm):
     return output, sources
 
 
-def right_output(chosen, canali, pwm):
+def is_bc250(cpuinfo="/proc/cpuinfo"):
+    """As skillfish-is-bc250 does: the processor says so."""
+    return "AMD BC-250" in (_leggi(cpuinfo) or "")
+
+
+def right_output(chosen, canali, pwm, seen=()):
     """The output to drive. Up to 26.12.7 the window chose pwm6 on the BC-250 and
-    saved it: whoever has that one there gets the output of the fan that turns."""
-    if chosen.startswith("nct6687.") and chosen.endswith(":pwm6"):
+    saved it: whoever has that one there gets the output of the fan that turns.
+
+    Only on the BC-250, where nothing can be attached to pwm6. Elsewhere the same
+    chip has a real fan there, that may stand still or have no speed wire: taking
+    another one in its place could be the fan of the processor. seen: the fans that
+    turned at least once since the start; one reading of zero is not a missing fan."""
+    fan = chosen.replace(":pwm", ":fan")
+    if chosen.startswith("nct6687.") and chosen.endswith(":pwm6") and fan not in seen and is_bc250():
         canali = list(canali)
-        if not any(c.leggi() for c in canali if c.chiave == chosen.replace(":pwm", ":fan")):
+        if not any(c.leggi() for c in canali if c.chiave == fan):
             return suggested(canali, pwm)[0] or chosen
     return chosen
+
+
+def fan_of(output, fans):
+    """Among the keys of the fans that turn, the one to watch while that output is
+    tested: same chip and same number, else one of the same chip. Never one of
+    another chip: it would not move, and the test would blame the output."""
+    chip = output.rsplit(":", 1)[0] + ":"
+    mine = [k for k in fans if k.startswith(chip)]
+    same = output.replace(":pwm", ":fan")
+    return same if same in mine else mine[0] if mine else ""
 
 
 def _chiave_chip(cartella, nome):
