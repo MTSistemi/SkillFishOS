@@ -29,6 +29,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Command line tools and notices follow the language of the system, and speak English where there is no translation. All nine languages are there, `skillfish-rollback` included.
 
 ### Fixed
+- The core unlock that runs before GRUB can no longer restart a board for ever: after two tries it steps aside and the board starts with 6 cores. Boards whose missing cores may really be broken are left alone.
 - Sunshine: its settings page, opened from another computer, refused to save with *CSRF Protection Error*. The addresses of the machine are now trusted; other sites stay blocked.
 - FSR 4 could flicker and stay coarse until the next restart, as seen on a BC-250 of the community: its compute shaders got wrong wave numbers (Mesa patch by erewego).
 - A video in the browser, or any steady movement on the desktop, held the GPU of the BC-250 at 2100 MHz: 84 W instead of 34. Games and AI models run as fast as before.
