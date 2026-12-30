@@ -300,7 +300,8 @@ def test_logging_out_closes_the_session(server, dash):
 
 
 def test_no_page_escapes_the_web_folder(server, dash):
-    for p in ("/static/../skillfish-dashboardd", "/static/%2e%2e/skillfish-dashboardd", "/static//etc/passwd"):
+    for p in ("/static/../skillfish-dashboardd", "/static/%2e%2e/skillfish-dashboardd", "/static//etc/passwd",
+              "/guide/../dashboard/index.html", "/guide//etc/passwd"):
         assert ask(server, "GET", p, Cookie="sfdash=" + dash.make_token(ME))[0] in (403, 404), p
 
 

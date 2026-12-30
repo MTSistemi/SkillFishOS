@@ -1032,7 +1032,7 @@ function renderHidden() {
 
 async function buildDashboard() {
   $("#login").style.display = "none"; $("#app").style.display = "block";
-  $("#logout").textContent = T("logout"); applicaTitoli();
+  $("#logout").textContent = T("logout"); $("#guide-btn").title = sfC("Guide"); applicaTitoli();
   let data; try { data = await (await api("/api/modules")).json(); } catch (e) { return showLogin(); }
   $("#host").textContent = data.host || "";
   MODS = {}; (data.modules || []).forEach(m => MODS[m.id] = m);
@@ -1094,6 +1094,7 @@ $("#lform").addEventListener("submit", async ev => {
 });
 $("#logout").addEventListener("click", async () => { await api("/api/logout", { method: "POST" }); location.reload(); });
 $("#settings-btn").addEventListener("click", openSettings);
+$("#guide-btn").addEventListener("click", () => openFrame("SkillFishOS " + sfC("Guide"), "/static/guide.html"));
 $("#save-btn").addEventListener("click", saveLayout);
 $("#reset-btn").addEventListener("click", () => { if (confirm(T("ly_reset"))) resetLayout(); });
 $("#reboot-top").addEventListener("click", () => { if (confirm(T("p_qreb"))) action("/api/power", { action: "reboot" }, T("p_rebing")); });

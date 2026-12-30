@@ -13,6 +13,7 @@ SECRET_F = os.path.join(STATE, "dashboard.secret")
 CERT_F = os.path.join(STATE, "dashboard-cert.pem")
 KEY_F = os.path.join(STATE, "dashboard-key.pem")
 WEB = "/usr/share/skillfish/dashboard"
+GUIDE = os.environ.get("SKILLFISH_GUIDE", "/usr/share/skillfish/guide")
 I18N_DIR = "/usr/share/skillfish/i18n"   # il dizionario condiviso con le app
 HUD = "/usr/local/bin/skillfish-hud-val"
 SESSION_TTL = 8 * 3600
@@ -4173,6 +4174,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._serve_file("index.html", "text/html; charset=utf-8")
         if path.startswith("/static/"):
             return self._serve_file(path[len("/static/"):], None)
+        if path.startswith("/guide/"):
+            # The manuals: like /static/, the same files for everybody.
+            return self._serve_file(path[len("/guide/"):], None, GUIDE)
         if path == "/api/theme.js":
             return self._send(200, theme_script(), "application/javascript",
                               [("Cache-Control", "no-cache")])
@@ -4788,10 +4792,10 @@ class Handler(BaseHTTPRequestHandler):
                                       % (tok, SESSION_TTL))])
         return self._json(401, {"error": "Wrong user or password."})
 
-    def _serve_file(self, rel, ctype):
+    def _serve_file(self, rel, ctype, root=None):
         rel = rel.lstrip("/")
-        # canonicalise and ensure the resolved path stays inside WEB (no traversal)
-        root = os.path.realpath(WEB)
+        # canonicalise and ensure the resolved path stays inside the folder (no traversal)
+        root = os.path.realpath(root or WEB)
         full = os.path.realpath(os.path.join(root, rel))
         if not full.startswith(root + os.sep):
             return self._json(403, {"error": "no"})
@@ -4801,7 +4805,7 @@ class Handler(BaseHTTPRequestHandler):
             ext = os.path.splitext(full)[1]
             ctype = {".js": "application/javascript", ".css": "text/css",
                      ".html": "text/html; charset=utf-8", ".svg": "image/svg+xml",
-                     ".png": "image/png", ".ico": "image/x-icon"}.get(ext, "application/octet-stream")
+                     ".png": "image/png", ".webp": "image/webp", ".json": "application/json", ".ico": "image/x-icon"}.get(ext, "application/octet-stream")
         with open(full, "rb") as f:
             self._send(200, f.read(), ctype)
 

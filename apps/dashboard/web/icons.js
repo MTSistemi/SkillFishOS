@@ -30,6 +30,7 @@
     film: "M3 5h18v14H3zM10 9l5 3-5 3z",
     pen: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
     books: "M5 4h4v16H5zM9 6h4v14H9zM13.500 7l3.800-1 3.200 13-3.800 1z",
+    book: "M12 6C9.500 4.500 6.500 4 3 4v14c3.500 0 6.500.5 9 2 2.500-1.500 5.500-2 9-2V4c-3.500 0-6.500.5-9 2zM12 6v14",
     kit: "M3 9h18v11H3zM9 9V5h6v4M3 14h18M12 12.500v3",
     folder: "M3 6h6l2 2.500h10V19H3z",
     warn: "M12 4l9 16H3zM12 10v4M12 17v.01",
@@ -55,7 +56,7 @@
     "📊": "chart", "🧊": "cube", "🎚": "sliders", "🎛": "dials", "🌀": "fan", "🕒": "clock", "🎮": "pad",
     "🪟": "window", "📦": "box", "📜": "page", "🚀": "rocket", "🖥": "screen", "⌨": "keyboard", "🧠": "chip",
     "🩺": "pulse", "⚙": "gear", "🔋": "battery", "🌐": "globe", "🛠": "tools", "🎨": "drop", "🎬": "film",
-    "📝": "pen", "📚": "books", "🧰": "kit", "🗂": "folder", "⚠": "warn", "🔄": "restart", "⟳": "restart",
+    "📝": "pen", "📚": "books", "📖": "book", "🧰": "kit", "🗂": "folder", "⚠": "warn", "🔄": "restart", "⟳": "restart",
     "↻": "restart", "↺": "back", "⏻": "off", "💾": "disk", "⚡": "bolt", "🔢": "grid", "🧩": "grid", "📋": "copy",
     "📶": "wifi", "🔌": "plug", "💬": "chat", "⤢": "wide", "✕": "close", "➕": "plus", "▾": "down", "▸": "right",
     "⠿": "grip", "▶": "play"

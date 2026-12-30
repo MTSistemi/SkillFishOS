@@ -39,6 +39,7 @@ SEZIONI = [
     ("emulatori", "Emulatori",  "Emulators", "skillfish-emulators",      "emulatori"),
     ("console",   "Console",    "Console",   "skillfish-console",        "console"),
     ("iso",       "ISO",        "ISO",       "skillfish-iso-mount",      "iso"),
+    ("guida",     "Guida",      "Guide",     "skillfish-info",           "guida"),
 ]
 
 

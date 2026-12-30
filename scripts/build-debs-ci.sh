@@ -248,7 +248,7 @@ for n in skillfish-control-center skillfish-giochi skillfish-profili; do
   done
 done
 shot $P apps/control-center/os.skillfish.control-center.metainfo.xml
-ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-base (>= $VER), skillfish-vf-governor, skillfish-smu-oc, sysbench" "SkillFishOS Control Center - every tool in one window" \
+ctrl $P "python3, python3-pyqt6, qt6-image-formats-plugins, polkitd | policykit-1, skillfish-base (>= $VER), skillfish-vf-governor, skillfish-smu-oc, sysbench" "SkillFishOS Control Center - every tool in one window" \
   "Status, Tuner, Fan, Monitor, Games, Profiles, Kernel, Snapshots, AI, Emulators,
 Console and ISO in one window. The Tuner is built around the V/F governor
 curve, with a trial countdown; Games switches our Mesa and installs GE-Proton."
@@ -787,6 +787,13 @@ put $P 0644 system/etc/apt/apt.conf.d/99-skillfish-snapshots           etc/apt/a
 # Tornare a uno snapshot per davvero: dal menu di avvio ci si entra in sola
 # lettura, e `snapper rollback` non funziona perche' grub.cfg fissa subvol=@.
 put $P 0755 system/usr/local/bin/skillfish-rollback                    usr/local/bin/skillfish-rollback
+# The manuals, for the Guide of the Control Center and of the Remote Manager.
+put $P 0644 docs/manual/guide.json usr/share/skillfish/guide/guide.json
+for l in it en; do
+  for f in docs/manual/pictures/$l/*; do
+    put $P 0644 "$f" "usr/share/skillfish/guide/pictures/$l/$(basename "$f")"
+  done
+done
 # Puts back a KDE desktop that an updater removed (issue #87). It lives in
 # base because base is what survives that removal, and on the website as
 # /repair.sh for the machines that were broken before it shipped.
@@ -1519,6 +1526,7 @@ put $P 0644 apps/dashboard/web/giochi.html usr/share/skillfish/dashboard/giochi.
 put $P 0644 apps/dashboard/web/profili.html usr/share/skillfish/dashboard/profili.html
 put $P 0644 apps/dashboard/web/hub.html    usr/share/skillfish/dashboard/hub.html
 put $P 0644 apps/dashboard/web/hud.html    usr/share/skillfish/dashboard/hud.html
+put $P 0644 apps/dashboard/web/guide.html  usr/share/skillfish/dashboard/guide.html
 put $P 0644 apps/dashboard/web/snapshots.html usr/share/skillfish/dashboard/snapshots.html
 # Il modulo Ventola del Remote Manager. ⚠️ Non rifa' il controllo: legge
 # quello che skillfish-fand pubblica e scrive dal suo helper. Due controllori
