@@ -16,4 +16,4 @@
 echo "LIBVA_DRIVER_NAME=bc250"
 # The shaders live where the library was told to look at build time; this is
 # belt and braces for a build whose prefix ever changes.
-echo "BC250_SHADER_PATH=/usr/share/bc250/shaders"
+echo "BC250_SHADER_DIR=/usr/share/bc250/shaders"
