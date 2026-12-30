@@ -17,3 +17,8 @@ echo "LIBVA_DRIVER_NAME=bc250"
 # The shaders live where the library was told to look at build time; this is
 # belt and braces for a build whose prefix ever changes.
 echo "BC250_SHADER_DIR=/usr/share/bc250/shaders"
+# Keep the H.264 motion search on the graphics chip. Left to itself the encoder
+# moves it to the processor when a frame takes long, and on an idle board that
+# never recovers: the chip unloads, its clock stays at the floor, frames keep
+# taking long. Measured on the board, live at 1080p60: 27 fps against 57.
+echo "BC250_H264_BACKEND=gpu"
