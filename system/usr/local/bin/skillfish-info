@@ -19,17 +19,10 @@
 # that is it.
 set -u
 
-# The sentence is translated here and not with gettext: we have no .mo catalogs
-# for these apps, we use dictionaries in the code. Same four languages as the rest
-# of the system, with English as the fallback.
-LANG_CODE=$(printf '%s' "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" | cut -c1-2 | tr 'A-Z' 'a-z')
-case "$LANG_CODE" in
-    it) MSG="Premi Invio per chiudere" ;;
-    pl) MSG="Naciśnij Enter, aby zamknąć" ;;
-    uk) MSG="Натисніть Enter, щоб закрити" ;;
-    ua) MSG="Натисніть Enter, щоб закрити" ;;
-    *)  MSG="Press Enter to close" ;;
-esac
+L() { printf '%s' "$2"; }
+Lf() { shift; _f="$1"; shift; printf "$_f" "$@"; }
+[ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
+MSG=$(L "Premi Invio per chiudere" "Press Enter to close")
 
 # ⚠️ Issue #101: skillfish-base now depends on fastfetch, but a machine that
 # was installed before this still has the menu entry and not the program,
@@ -37,7 +30,8 @@ esac
 if command -v fastfetch >/dev/null 2>&1; then
     fastfetch
 else
-    echo "fastfetch is not installed: sudo apt install fastfetch"
+    Lf '%s non è installato.' '%s is not installed.' fastfetch
+    echo " sudo apt install fastfetch"
 fi
 echo
 printf '%s\n' "$MSG"

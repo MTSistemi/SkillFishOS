@@ -39,9 +39,18 @@ utente_vero() {
     if [ "$(id -u)" -ne 0 ]; then id -un; return; fi
     if [ -r /etc/skillfish/dashboard.json ]; then
         u=$(python3 -c 'import json;print(json.load(open("/etc/skillfish/dashboard.json")).get("user",""))' 2>/dev/null)
-        [ -n "$u" ] && { echo "$u"; return; }
+        # the file we ship says "skillfish": on most machines that account does not exist
+        [ -n "$u" ] && id -u "$u" >/dev/null 2>&1 && { echo "$u"; return; }
     fi
-    loginctl list-sessions --no-legend 2>/dev/null | awk '$3!="root"{print $3; exit}'
+    # who already has Studio, who is sitting here (the login screen is not a person),
+    # the first account
+    u=$(python3 /usr/share/skillfish/studio_user.py 2>/dev/null)
+    [ -n "$u" ] && { echo "$u"; return; }
+    for u in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $3}') \
+             $(getent passwd | awk -F: '$3>=1000 && $3<65534 {print $1}'); do
+        n=$(id -u "$u" 2>/dev/null) || continue
+        [ "$n" -ge 1000 ] && [ "$n" -lt 65534 ] && { echo "$u"; return; }
+    done
 }
 
 U=$(utente_vero)
