@@ -766,7 +766,11 @@ class CurvaVF(Inserto):
         p.drawLine(int(xx), a.top(), int(xx), a.bottom())
         p.setFont(QFont(self.font().family(), 7, QFont.Weight.Bold))
         p.setPen(QPen(OTTONE, 1))
-        p.drawText(int(xx) + 4, a.top() + 10, L("tetto %d", "ceiling %d") % self.tetto)
+        text = L("tetto %d", "ceiling %d") % self.tetto
+        wide = p.fontMetrics().horizontalAdvance(text)
+        # on the other side of the line when it would be cut at the edge
+        left = int(xx) + 4 if xx + 4 + wide <= self.width() - 2 else int(xx) - 4 - wide
+        p.drawText(left, a.top() + 10, text)
         p.setPen(QPen(SCRITTE, 1))
         p.setFont(QFont(self.font().family(), 7))
         p.drawText(a.right() - 26, a.bottom() + 13, "MHz")

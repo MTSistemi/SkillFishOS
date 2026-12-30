@@ -26,6 +26,7 @@
 # See issue #77. Reported by tom lima.
 set -u
 L() { printf '%s' "$2"; }
+Lf() { shift; _f="$1"; shift; printf "$_f" "$@"; }
 [ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
 UMR=/usr/local/bin/umr
 
@@ -44,7 +45,7 @@ UMR=/usr/local/bin/umr
 # machine. Whoever installs our .deb packages from apt on another system, or builds
 # the ISO with live-build, does not have it.
 if [ ! -x "$UMR" ]; then
-    echo "skillfish-cu: $(L "manca $UMR, senza il quale non si possono instradare le CU." "$UMR is missing: without it the CUs cannot be routed.")" >&2
+    echo "skillfish-cu: $(Lf "manca %s, senza il quale non si possono instradare le CU." "%s is missing: without it the CUs cannot be routed." "$UMR")" >&2
     echo "              $(L "umr non e' nei repository Debian: va installato a parte." "umr is not in the Debian repositories: it is installed apart.")" >&2
     echo "              $(L "Le CU restano quelle imposte dal driver (24 su 40)." "The CUs stay the ones the driver set (24 of 40).")" >&2
     exit 3
@@ -181,7 +182,7 @@ riporta(){ # riporta <cu_attese>
         exit 4
     fi
     if [ -n "${1:-}" ] && [ "$ottenute" -lt "$1" ]; then
-        echo "skillfish-cu: $(L "chieste $1 CU, ottenute $ottenute." "$1 CUs asked for, $ottenute obtained.")" >&2
+        echo "skillfish-cu: $(Lf "chieste %s CU, ottenute %s." "%s CUs asked for, %s obtained." "$1" "$ottenute")" >&2
         exit 5
     fi
     return 0
