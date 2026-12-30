@@ -1080,9 +1080,9 @@ class Pagina(PaginaBase):
         self.toast(L("Core applicati: %d thread", "Cores applied: %d threads") % r.get("nproc", 0) if r.get("ok") else r.get("err", "?"))
 
     # ---- compute units
-    CU_VERDE = ("QPushButton{background:%s;border:1px solid %s;color:%s;font-weight:700;}"
+    CU_VERDE = ("QPushButton{background:%s;border:1px solid %s;color:%s;font-weight:700;padding:5px 2px;}"
                 % (mix(stile.SCHEDA, stile.VERDE, 0.30), stile.VERDE, stile.TESTO))
-    CU_ROSSO = ("QPushButton{background:%s;border:1px solid %s;color:%s;}"
+    CU_ROSSO = ("QPushButton{background:%s;border:1px solid %s;color:%s;padding:5px 2px;}"
                 % (mix(stile.SCHEDA, stile.ROSSO, 0.25), stile.ROSSO, stile.TESTO))
 
     def _pan_cu(self):

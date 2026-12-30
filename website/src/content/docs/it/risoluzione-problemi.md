@@ -56,12 +56,12 @@ Se i freeze si ripetono, **abbassa il tetto della curva** (es. da Performance a 
 Ogni operazione sui pacchetti fa uno snapshot prima e uno dopo. Gli snapshot del menu **GRUB → "SkillFishOS snapshots"** partono **in sola lettura**: servono per guardare e recuperare file, non per continuare a lavorare. Per tornare indietro davvero, da un terminale o da una console di testo (Ctrl+Alt+F3):
 
 ```
-sudo skillfish-rollback --elenco
-sudo skillfish-rollback <number>
+sudo /usr/local/bin/skillfish-rollback --elenco
+sudo /usr/local/bin/skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` è lo snapshot "pre" subito prima dell'aggiornamento sbagliato; `sudo skillfish-rollback --annulla` annulla il ripristino. La cartella personale non viene toccata. Se il desktop funziona ancora, Control Center → **Snapshot** → **Torna a questo** fa la stessa cosa. Vedi [Storage e snapshot](/docs/storage-snapshot).
+`<number>` è lo snapshot "pre" subito prima dell'aggiornamento sbagliato; `sudo /usr/local/bin/skillfish-rollback --annulla` annulla il ripristino. La cartella personale non viene toccata. Se il desktop funziona ancora, Control Center → **Snapshot** → **Torna a questo** fa la stessa cosa. Vedi [Storage e snapshot](/docs/storage-snapshot).
 
 Se il sistema non parte proprio, usa una **chiavetta live**: vedi [Riparare un sistema che non parte](/docs/storage-snapshot).
 

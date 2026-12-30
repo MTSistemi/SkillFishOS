@@ -77,7 +77,7 @@ Tuner применяет кривую, **проверяет** её 25 секун
 Из **SkillFishOS Hub**, кнопкой **Обновить всё**, или командой `sudo apt update && sudo apt full-upgrade`. Снимок делается сам до и после каждого обновления. См. [Обновления](/ru/docs/aggiornamenti).
 
 **Обновление что-то сломало — что делать?**
-Откройте Control Center → **Снимки**, выберите снимок, сделанный до обновления, нажмите **Вернуться к этому** и перезагрузитесь. Если рабочего стола нет: `sudo skillfish-rollback --list`, затем `sudo skillfish-rollback <number>`. См. [Хранилище и снимки](/ru/docs/storage-snapshot).
+Откройте Control Center → **Снимки**, выберите снимок, сделанный до обновления, нажмите **Вернуться к этому** и перезагрузитесь. Если рабочего стола нет: `sudo /usr/local/bin/skillfish-rollback --list`, затем `sudo /usr/local/bin/skillfish-rollback <number>`. См. [Хранилище и снимки](/ru/docs/storage-snapshot).
 
 **Обновляет ли Debian ядро?**
 Нет: ядро SkillFishOS **закреплено** (`apt-mark hold`) и обновляется только из нашего проверенного репозитория. См. [Ядро](/ru/docs/kernel).

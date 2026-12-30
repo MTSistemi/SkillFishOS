@@ -170,8 +170,12 @@
     .wrap{padding:0 12px}
     .grid{grid-template-columns:1fr}
     .mod.span2{grid-column:span 1}
-    .nav{height:54px;gap:8px}
-    .nav .brand{font-size:.95rem}
+    /* the buttons go under the name: on one line half of them were off the screen */
+    header{position:static}
+    .nav{height:auto;flex-wrap:wrap;gap:8px;padding-top:10px;padding-bottom:10px}
+    .nav .brand{font-size:.95rem;flex:1 1 100%}
+    .nav .sp{display:none}
+    .nav .ghost{padding:7px 10px}
     .nav .host{display:none}
     .charts{grid-template-columns:1fr}
     /* 16 four-digit numbers don't fit a phone: the bars + the min/med/max

@@ -77,7 +77,7 @@ Nie: AI i wymagające gry dzielą tę samą grafikę i pamięć. Wyłącz silnik
 Z **SkillFishOS Hub**, przyciskiem **Aktualizuj wszystko**, albo poleceniem `sudo apt update && sudo apt full-upgrade`. Migawka powstaje samoczynnie przed każdą aktualizacją i po niej. Zobacz [Aktualizacje](/pl/docs/aggiornamenti).
 
 **Aktualizacja coś zepsuła — co teraz?**
-Otwórz Control Center → **Migawki**, wybierz tę sprzed aktualizacji, naciśnij **Wróć do tej** i uruchom ponownie. Jeśli pulpitu nie ma: `sudo skillfish-rollback --list`, potem `sudo skillfish-rollback <number>`. Zobacz [Dyski i migawki](/pl/docs/storage-snapshot).
+Otwórz Control Center → **Migawki**, wybierz tę sprzed aktualizacji, naciśnij **Wróć do tej** i uruchom ponownie. Jeśli pulpitu nie ma: `sudo /usr/local/bin/skillfish-rollback --list`, potem `sudo /usr/local/bin/skillfish-rollback <number>`. Zobacz [Dyski i migawki](/pl/docs/storage-snapshot).
 
 **Czy Debian aktualizuje jądro?**
 Nie: jądro SkillFishOS jest **zablokowane** (`apt-mark hold`) i aktualizowane tylko z naszego sprawdzonego repozytorium. Zobacz [Jądro](/pl/docs/kernel).

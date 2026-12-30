@@ -112,6 +112,18 @@ shot() { # shot <pkg> <metainfo-path>: install metainfo + its referenced screens
   done
 }
 
+# Commands a person types after sudo. Since 1.9.17p2-8 Debian's sudo no longer looks
+# in /usr/local/bin, so `sudo skillfish-rollback` answered "command not found".
+# A link in /usr/bin gives the name back without touching the policy of sudo.
+typed() { # typed <pkg> <command>...
+  local p="$1" c; shift
+  mkdir -p "$OUT/$p/usr/bin"
+  for c in "$@"; do
+    [ -x "$OUT/$p/usr/local/bin/$c" ] || { echo "typed: $c is not in $p" >&2; exit 1; }
+    ln -sf "../local/bin/$c" "$OUT/$p/usr/bin/$c"
+  done
+}
+
 P=skillfish-tuner
 # ⚠️ ISSUE #98: `systemctl enable` GOES OUTSIDE `if [ -d /run/systemd/system ]`.
 # Inside the ISO chroot that directory does not exist, so every enable written
@@ -129,6 +141,7 @@ put $P 0755 system/usr/local/bin/skillfish-cu     usr/local/bin/skillfish-cu
 # tool in /opt that is not redistributable and did not exist on a machine
 # installed from apt: the VRAM entry was there and did not work.
 put $P 0755 system/usr/local/bin/skillfish-memcfg usr/local/bin/skillfish-memcfg
+typed $P skillfish-cu skillfish-memcfg
 # The motherboard sensors. It is in the HUD package for the same reason as the
 # helpers below: it is what makes fans visible on any PC, where the Super-I/O
 # chips are on the ISA bus and no driver loads by itself. It used to be in NO
@@ -467,6 +480,7 @@ next. Choose the next boot, remove the ones you no longer want."
 P=skillfish-ai-panel
 put $P 0755 apps/control-center/lanciatori/skillfish-ai-panel usr/local/bin/skillfish-ai-panel
 put $P 0755 apps/ai-panel/skillfish-gtt      usr/local/bin/skillfish-gtt
+typed $P skillfish-gtt
 # the setup wizard shells out to this to install the Unsloth engine
 put $P 0755 scripts/install-unsloth.sh       usr/local/share/skillfish/install-unsloth.sh
 # ⚠️ The AI engine launcher and its unit were NOT in any package:
@@ -905,6 +919,7 @@ put $P 0644 system/usr/share/skillfish/coreunlock/LICENSE             usr/share/
 put $P 0644 system/usr/share/skillfish/coreunlock/main.c              usr/share/skillfish/coreunlock/main.c
 put $P 0644 system/usr/share/skillfish/coreunlock/Makefile            usr/share/skillfish/coreunlock/Makefile
 put $P 0755 system/usr/local/bin/skillfish-coreunlock-efi             usr/local/bin/skillfish-coreunlock-efi
+typed $P skillfish-coreunlock-efi skillfish-secureboot skillfish-rollback skillfish-repair-desktop skillfish-ai-mode skillfish-llama
 # The SYSTEM version (26.06.x), which is not that of the packages (26.09.x).
 # It is in iso/VERSIONE, the same place the ISO takes it from: a single number,
 # a single place. So whoever updates the packages also sees the system version go
@@ -1475,6 +1490,7 @@ P=skillfish-dashboard
 put $P 0755 apps/dashboard/skillfish-dashboardd      usr/local/bin/skillfish-dashboardd
 put $P 0755 apps/dashboard/skillfish-remote-manager  usr/local/bin/skillfish-remote-manager
 put $P 0755 apps/dashboard/skillfish-remote-ctl      usr/local/bin/skillfish-remote-ctl
+typed $P skillfish-remote-ctl
 put $P 0755 system/usr/local/bin/skillfish-dashboard-stop usr/local/bin/skillfish-dashboard-stop
 put $P 0755 apps/dashboard/skillfish-hub-catalog     usr/local/bin/skillfish-hub-catalog
 put $P 0644 apps/dashboard/web/index.html  usr/share/skillfish/dashboard/index.html

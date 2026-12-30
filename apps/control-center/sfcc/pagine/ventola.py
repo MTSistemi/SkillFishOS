@@ -315,7 +315,7 @@ class Pagina(PaginaBase):
             "A heavy game heats up twenty seconds after launch: the fan starts before."), L("Giochi", "Games")))
         h.addStretch(1)
         v.addLayout(h)
-        self.et_gioco = QLabel("")
+        self.et_gioco = QLabel(L("Nessuno riconosciuto finora", "None recognised so far"))
         self.et_gioco.setObjectName("quieto")
         v.addWidget(self.et_gioco)
         v.addStretch(1)

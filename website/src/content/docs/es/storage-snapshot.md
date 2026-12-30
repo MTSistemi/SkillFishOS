@@ -55,11 +55,11 @@ cambia el subvolumen por defecto, mientras que nuestra entrada de GRUB fija
 `subvol=@` y gana.
 
 ```bash
-sudo skillfish-rollback --list    # qué instantáneas hay
-sudo skillfish-rollback 12        # la instantánea 12 pasa a ser el sistema desde el próximo arranque
+sudo /usr/local/bin/skillfish-rollback --list    # qué instantáneas hay
+sudo /usr/local/bin/skillfish-rollback 12        # la instantánea 12 pasa a ser el sistema desde el próximo arranque
 ```
 
-Aparta el sistema actual — no lo borra, lo convierte en `@-rotto-<fecha>` — y construye a partir de la instantánea elegida un `@` nuevo y escribible, llevándose consigo todo el historial de instantáneas. Si resulta que el estado anterior tampoco era la solución, `sudo skillfish-rollback --undo` lo devuelve todo, y `--clean` libera el espacio cuando ya estés seguro.
+Aparta el sistema actual — no lo borra, lo convierte en `@-rotto-<fecha>` — y construye a partir de la instantánea elegida un `@` nuevo y escribible, llevándose consigo todo el historial de instantáneas. Si resulta que el estado anterior tampoco era la solución, `sudo /usr/local/bin/skillfish-rollback --undo` lo devuelve todo, y `--clean` libera el espacio cuando ya estés seguro.
 
 Funciona desde el sistema normal y desde dentro de una instantánea arrancada en solo lectura.
 
@@ -76,9 +76,9 @@ instalaste:
 Desde la terminal es la misma herramienta:
 
 ```bash
-sudo skillfish-rollback --disks                    # los sistemas instalados que encuentra
-sudo skillfish-rollback --disk /dev/sdX2 --list    # sus instantáneas
-sudo skillfish-rollback --disk /dev/sdX2 12        # recuperar la instantánea 12
+sudo /usr/local/bin/skillfish-rollback --disks                    # los sistemas instalados que encuentra
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # sus instantáneas
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # recuperar la instantánea 12
 ```
 
 > **Tu carpeta personal no se toca nunca.** `@home` es un subvolumen aparte: el sistema viaja al pasado, tus archivos se quedan como están. Conviene saberlo, y recordarlo antes de contar con una vuelta atrás para recuperar un documento que borraste — no lo hará.

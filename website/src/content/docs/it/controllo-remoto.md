@@ -24,7 +24,7 @@ Apri **SkillFishOS Remote Manager** dal menu applicazioni:
 
 - **Interruttore principale** — accende il servizio (persistente, via systemd).
 - **Spunte dei moduli** — scegli cosa esporre (telemetria, Tuner, Hub, KVM, terminale, AI…).
-- Mostra **URL, QR code e credenziali** per collegarti.
+- Mostra gli **indirizzi** da aprire dagli altri dispositivi; si entra con l'utente e la password della scheda.
 
 In alternativa, da terminale: `sudo systemctl enable --now skillfish-dashboard`.
 
@@ -38,7 +38,7 @@ Accedi con **utente e password di sistema** (gli stessi del login di SkillFishOS
 
 ## I moduli
 
-La dashboard si compone dai moduli che hai attivato. Quelli che aprono di più la macchina verso l'esterno partono spenti: **Desktop (KVM)**, **Terminale**, **AI locale**, **AI-Ops**, **regole automatiche** e **Wake-on-LAN**. Si accendono dall'app Remote Manager.
+La dashboard si compone dai moduli accesi. Alcuni partono spenti: **HUD**, **Log**, **Game streaming**, **AI-Ops** e **Accensione a orario**. **Desktop (KVM)** e **Terminale** partono accesi: chi conosce la password della scheda può usarli, quindi spegnili se non ti servono. Si cambiano dall'app Remote Manager.
 
 - **Telemetria** — grafici live di temperature, frequenze, Watt e carichi CPU/GPU, con i valori sull'asse verticale e un pannello a barre della **frequenza per core/thread** (tutti i 16 thread, con evidenza di quelli spenti dal Tuner).
 - **Stato sistema** — host, IP, kernel, uptime, RAM, disco, CU attive, freeze rilevati.

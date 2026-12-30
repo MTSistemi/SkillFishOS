@@ -56,12 +56,12 @@ Se os travamentos se repetirem, **abaixe o teto da curva** (por exemplo de Perfo
 Cada operação com pacotes faz um snapshot antes e outro depois. Os do menu **GRUB → “SkillFishOS snapshots”** arrancam **só de leitura**: servem para ver e copiar ficheiros, não para continuar a trabalhar. Para voltar atrás a sério, num terminal ou numa consola de texto (Ctrl+Alt+F3):
 
 ```
-sudo skillfish-rollback --list
-sudo skillfish-rollback <number>
+sudo /usr/local/bin/skillfish-rollback --list
+sudo /usr/local/bin/skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` é o snapshot “pre” mesmo antes da atualização má; `sudo skillfish-rollback --undo` desfaz a reposição. A pasta pessoal não é tocada. Com a área de trabalho ainda funcionando, Control Center → **Snapshots** → **Voltar para este** faz o mesmo. Veja [Armazenamento e snapshots](/pt/docs/storage-snapshot).
+`<number>` é o snapshot “pre” mesmo antes da atualização má; `sudo /usr/local/bin/skillfish-rollback --undo` desfaz a reposição. A pasta pessoal não é tocada. Com a área de trabalho ainda funcionando, Control Center → **Snapshots** → **Voltar para este** faz o mesmo. Veja [Armazenamento e snapshots](/pt/docs/storage-snapshot).
 
 Se o sistema não subir de jeito nenhum, use um **pendrive live**: veja [Reparar um sistema que não sobe](/pt/docs/storage-snapshot).
 

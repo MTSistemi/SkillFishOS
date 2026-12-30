@@ -360,3 +360,17 @@ def test_the_wrapper_carries_the_sums_of_the_kernels(tmp_path):
         for p in ("image", "headers"):
             assert hashlib.sha256((p + v).encode()).hexdigest() in post
     assert subprocess.run(["sh", "-n", str(out / "DEBIAN/postinst")]).returncode == 0
+
+
+def test_every_command_we_tell_people_to_run_with_sudo_is_where_sudo_looks():
+    """Debian's sudo does not search /usr/local/bin: `sudo skillfish-x` needs the link."""
+    build = (ROOT / "scripts/build-debs-ci.sh").read_text(encoding="utf-8")
+    linked = {c for line in re.findall(r"^typed \$P (.+)$", build, re.M) for c in line.split()}
+    told = set()
+    for folder in ("website/src/content", "system", "apps", "docs"):
+        for f in (ROOT / folder).rglob("*"):
+            if f.suffix in (".png", ".webp", ".jpg", ".svg", ".gz", ".pyc") or not f.is_file():
+                continue
+            told |= set(re.findall(r"sudo (skillfish-[a-z-]+[a-z])", f.read_text(encoding="utf-8", errors="ignore")))
+    assert "skillfish-rollback" in linked
+    assert told <= linked, "without a link in /usr/bin: %s" % sorted(told - linked)

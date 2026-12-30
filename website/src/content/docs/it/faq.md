@@ -77,7 +77,7 @@ No: AI e giochi pesanti condividono GPU e memoria. Spegni lo stack AI prima di g
 Dallo **SkillFishOS Hub**, con **Aggiorna tutto**, oppure con `sudo apt update && sudo apt full-upgrade`. Prima/dopo ogni aggiornamento parte uno snapshot automatico. Vedi [Aggiornamenti](/docs/aggiornamenti).
 
 **Un aggiornamento ha rotto qualcosa: che faccio?**
-Apri il Control Center → **Snapshot**, scegli quello di prima dell'aggiornamento, premi **Torna a questo** e riavvia. Se il desktop non c'è più: `sudo skillfish-rollback --elenco`, poi `sudo skillfish-rollback <numero>`. Vedi [Storage e snapshot](/docs/storage-snapshot).
+Apri il Control Center → **Snapshot**, scegli quello di prima dell'aggiornamento, premi **Torna a questo** e riavvia. Se il desktop non c'è più: `sudo /usr/local/bin/skillfish-rollback --elenco`, poi `sudo /usr/local/bin/skillfish-rollback <numero>`. Vedi [Storage e snapshot](/docs/storage-snapshot).
 
 **Il kernel viene aggiornato da Debian?**
 No: il kernel di SkillFishOS è **bloccato** (`apt-mark hold`) e aggiornato solo dal nostro repo testato. Vedi [Kernel](/docs/kernel).

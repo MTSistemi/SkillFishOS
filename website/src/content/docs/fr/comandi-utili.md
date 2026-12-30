@@ -102,18 +102,18 @@ sudo snapper create -d "avant X"     # un instantané à la main
 sudo btrfs subvolume list /          # les sous-volumes (@, @home, @log, @cache, @games)
 
 # revenir vraiment à un instantané (effectif dès le prochain démarrage)
-sudo skillfish-rollback --list       # quels instantanés existent
-sudo skillfish-rollback 12           # faire de l'instantané 12 le système en service
-sudo skillfish-rollback --undo       # vous avez changé d'avis : remettre le précédent
-sudo skillfish-rollback --clean      # enlever les systèmes mis de côté par les retours précédents
+sudo /usr/local/bin/skillfish-rollback --list       # quels instantanés existent
+sudo /usr/local/bin/skillfish-rollback 12           # faire de l'instantané 12 le système en service
+sudo /usr/local/bin/skillfish-rollback --undo       # vous avez changé d'avis : remettre le précédent
+sudo /usr/local/bin/skillfish-rollback --clean      # enlever les systèmes mis de côté par les retours précédents
 
 # depuis le menu GRUB → "SkillFishOS snapshots" vous atteignez le même instantané
 # EN LECTURE SEULE : bon pour regarder et sauver des fichiers, ensuite lancez la commande ci-dessus
 
 # le système ne démarre pas : depuis une clé USB live
-sudo skillfish-rollback --disks                    # les systèmes installés qu'il trouve
-sudo skillfish-rollback --disk /dev/sdX2 --list    # leurs instantanés
-sudo skillfish-rollback --disk /dev/sdX2 12        # remettre l'instantané 12
+sudo /usr/local/bin/skillfish-rollback --disks                    # les systèmes installés qu'il trouve
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # leurs instantanés
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # remettre l'instantané 12
 ```
 
 ## Mises à jour et dépôt

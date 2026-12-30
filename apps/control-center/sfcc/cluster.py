@@ -193,7 +193,7 @@ class Cluster(QWidget):
         if carico > 0:
             x = bx + 1 + (bw - 2) * min(1.0, carico / 100.0)
             p.setPen(QPen(QColor(AZZURRO), 2))
-            p.drawLine(QPointF(x, by - 3), QPointF(x, by + bh + 3))
+            p.drawLine(QPointF(x, by - 4), QPointF(x, by + 3))     # short: the figures are under it
 
         # ⚠️ The text goes on the RIGHT inside the bar, not on the left: on the
         # left it lands on the brass fill and stops being readable. On the right

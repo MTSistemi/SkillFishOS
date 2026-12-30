@@ -102,18 +102,18 @@ sudo snapper create -d "перед X"     # снимок вручную
 sudo btrfs subvolume list /          # подтома (@, @home, @log, @cache, @games)
 
 # вернуться к снимку по-настоящему (вступает в силу при следующей загрузке)
-sudo skillfish-rollback --list       # какие снимки есть
-sudo skillfish-rollback 12           # сделать снимок 12 работающей системой
-sudo skillfish-rollback --undo       # передумали: вернуть прежнюю
-sudo skillfish-rollback --clean      # убрать системы, отставленные прошлыми возвратами
+sudo /usr/local/bin/skillfish-rollback --list       # какие снимки есть
+sudo /usr/local/bin/skillfish-rollback 12           # сделать снимок 12 работающей системой
+sudo /usr/local/bin/skillfish-rollback --undo       # передумали: вернуть прежнюю
+sudo /usr/local/bin/skillfish-rollback --clean      # убрать системы, отставленные прошлыми возвратами
 
 # из меню GRUB → «SkillFishOS snapshots» вы получаете тот же снимок
 # ТОЛЬКО ДЛЯ ЧТЕНИЯ: годится осмотреться и спасти файлы, затем выполните команду выше
 
 # система не запускается: с загрузочной флешки (live USB)
-sudo skillfish-rollback --disks                    # найденные установленные системы
-sudo skillfish-rollback --disk /dev/sdX2 --list    # их снимки
-sudo skillfish-rollback --disk /dev/sdX2 12        # вернуть снимок 12
+sudo /usr/local/bin/skillfish-rollback --disks                    # найденные установленные системы
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # их снимки
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # вернуть снимок 12
 ```
 
 ## Обновления и репозиторий
