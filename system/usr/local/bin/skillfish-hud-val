@@ -103,19 +103,19 @@ get(){
               [ -z "$v" ] && v=$(cpu_temp_generico)
               [ -n "$v" ] && echo "$v" | awk '{printf "%.0f",$1/1000}' ;;
     gpu_freq) f=$(cat /run/skillfish-gpu-freq 2>/dev/null)   # current_gfxclk, published by the sampler
-              if [ -n "$f" ]; then echo "${f}Mhz"
+              if [ -n "$f" ]; then echo "${f} MHz"
               else
                 # AMD: the active level is the one marked with the asterisk
-                v=$(awk '/\*/{print $2}' /sys/class/drm/card0/device/pp_dpm_sclk 2>/dev/null)
+                v=$(awk '/\*/{sub(/Mhz/," MHz",$2); print $2}' /sys/class/drm/card0/device/pp_dpm_sclk 2>/dev/null)
                 # Intel: i915 and xe publish the real frequency in MHz, in two
                 # different places depending on the generation.
                 if [ -z "$v" ]; then
                   for g in /sys/class/drm/card[0-9]/gt_act_freq_mhz                            /sys/class/drm/card[0-9]/gt/gt0/rps_act_freq_mhz; do
-                    [ -r "$g" ] && { v="$(cat "$g" 2>/dev/null)Mhz"; break; }
+                    [ -r "$g" ] && { v="$(cat "$g" 2>/dev/null) MHz"; break; }
                   done
                 fi
                 # A graphics card hwmon that exposes freq1_input, in Hz
-                [ -z "$v" ] && { g=$(drm_any freq1_input); [ -n "$g" ] && v=$(awk '{printf "%dMhz",$1/1000000}' "$g"); }
+                [ -z "$v" ] && { g=$(drm_any freq1_input); [ -n "$g" ] && v=$(awk '{printf "%d MHz",$1/1000000}' "$g"); }
                 # nouveau: the frequency is in debugfs, not sysfs, and needs root.
                 # ⚠️ On Maxwell and later cards (here a GP107) the file is there
                 # but answers ENODEV: nouveau does not implement clock control on
@@ -123,7 +123,7 @@ get(){
                 # does not answer, the entry stays empty and the line does not show.
                 if [ -z "$v" ]; then
                   p=$(cat /sys/kernel/debug/dri/0/pstate 2>/dev/null | sed -n 's/.*AC: core \([0-9]\{1,\}\).*//p' | head -1)
-                  [ -n "$p" ] && v="${p}Mhz"
+                  [ -n "$p" ] && v="${p} MHz"
                 fi
                 [ -n "$v" ] && echo "$v"
               fi ;;

@@ -492,6 +492,8 @@ class Finestra(QMainWindow):
         self.elenco = QListWidget()
         self.elenco.setDragDropMode(QListWidget.DragDropMode.InternalMove)
         self.elenco.setFixedWidth(300)
+        self.elenco.setWordWrap(True)      # the reason why a reading is missing is longer than the list
+        self.elenco.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.elenco.itemChanged.connect(lambda _i: self.ridisegna())
         self.elenco.model().rowsMoved.connect(lambda *_a: self.ridisegna())
         col.addWidget(self.elenco, 1)
