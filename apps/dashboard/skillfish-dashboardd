@@ -75,7 +75,7 @@ MODULE_META = {
     "gamestream": {"icon": "🎮", "name": "Game streaming",  "name_en": "Game streaming"},
     "aiops":      {"icon": "🩺", "name": "AI-Ops",          "name_en": "AI-Ops"},
     "rules":      {"icon": "⚙️", "name": "Regole auto",     "name_en": "Auto rules"},
-    "wol":        {"icon": "🔋", "name": "Power schedule",  "name_en": "Power schedule"},
+    "wol":        {"icon": "🔋", "name": "Accensione a orario", "name_en": "Power schedule"},
     "zerotier":   {"icon": "🌐", "name": "ZeroTier",        "name_en": "ZeroTier"},
 }
 

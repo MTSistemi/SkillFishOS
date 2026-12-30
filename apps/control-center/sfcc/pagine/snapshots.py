@@ -6,6 +6,7 @@ without a password (its own policy allows that); every change goes through
 our helper, so one password covers the whole window. The restore work itself
 is skillfish-rollback, unchanged.
 """
+import re
 import subprocess
 from datetime import datetime, timezone
 
@@ -79,6 +80,13 @@ class Snapshot:
         if "clean install" in b or ("first" in b and "boot" in b):
             return L("appena installato il sistema", "right after installing the system")
         return d
+
+
+def data_corta(testo):
+    """"Sun 2027-01-03 03:01:39 CET", as systemd writes it, the way this language does."""
+    m = re.search(r"\d{4}-\d\d-\d\d \d\d:\d\d", testo or "")
+    q = QDateTime.fromString(m.group(0), "yyyy-MM-dd HH:mm") if m else QDateTime()
+    return QLocale().toString(q, QLocale.FormatType.ShortFormat) if q.isValid() else testo
 
 
 class DaParte(list):
@@ -402,11 +410,11 @@ class Pagina(PaginaBase):
             r["attiva"]()
             pezzi = []
             if d["prossima"]:
-                pezzi.append(L("prossima volta: %s", "next time: %s") % d["prossima"])
+                pezzi.append(L("prossima volta: %s", "next time: %s") % data_corta(d["prossima"]))
             elif d["periodo"] == "mai":
                 pezzi.append(L("non programmata", "not scheduled"))
             if d["ultima"]:
-                pezzi.append(L("ultima: %s", "last: %s") % d["ultima"])
+                pezzi.append(L("ultima: %s", "last: %s") % data_corta(d["ultima"]))
             if chiave == "spazio" and self.disco:
                 try:
                     sprecato = int(self.disco[1]) - int(self.disco[2])

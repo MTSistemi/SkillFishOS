@@ -302,3 +302,53 @@ def test_the_release_check_knows_every_command():
     table = table[:table.index("\n}\n")]
     commands = set(re.findall(r'^\s+if c == "([a-z0-9-]+)":', src, re.M))
     assert commands and not [c for c in commands if '"%s":' % c not in table]
+
+
+def test_the_new_studio_password_is_sent_once(helper, monkeypatch):
+    """The raw output of the command holds it too: a second copy for nobody."""
+    said = {"text": "New password for 'unsloth': PulpBalconyThrong\n"}
+    monkeypatch.setattr(helper, "_unsloth_utente", lambda: "someone")
+    monkeypatch.setattr(helper.pwd, "getpwnam", lambda u: types.SimpleNamespace(pw_dir="/home/someone"))
+    monkeypatch.setattr(helper.os, "access", lambda p, m: True)
+    monkeypatch.setattr(helper, "_studio_nuova_chiave", lambda p: ("", "no key"))
+    monkeypatch.setattr(helper.subprocess, "run", lambda *a, **k: types.SimpleNamespace(
+        returncode=0, stdout=said["text"], stderr=""))
+    r = helper.unsloth_password_reset()
+    assert r["password"] == "PulpBalconyThrong"
+    assert json.dumps(r).count("PulpBalconyThrong") == 1
+    # not readable: then the window needs the output, or nobody gets in again
+    said["text"] = "The password is now PulpBalconyThrong\n"
+    r = helper.unsloth_password_reset()
+    assert r["password"] == "" and "PulpBalconyThrong" in r["uscita"]
+
+
+def test_a_password_refused_by_studio_is_not_repeated(helper, monkeypatch):
+    import urllib.error
+    import urllib.request
+    chosen = 'caffè"corto' + "x" * 20
+
+    def urlopen(req, timeout=0):
+        if req.full_url.endswith("/login"):
+            return io.BytesIO(b'{"access_token": "t"}')
+        body = json.dumps({"detail": "too weak", "input": json.loads(req.data)}).encode()
+        raise urllib.error.HTTPError(req.full_url, 422, "no", {}, io.BytesIO(body))
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    it, en, values = helper._studio_cambia_password("OldOneGenerated", chosen)
+    text = en % values
+    assert "422" in text and "too weak" in text and "***" in text
+    assert "corto" not in text and "OldOneGenerated" not in text
+
+
+def test_a_window_that_is_gone_ends_the_helper(helper, monkeypatch):
+    class Gone(io.StringIO):
+        def write(self, s):
+            if "ready" not in s:
+                raise BrokenPipeError()
+            return len(s)
+    undone = []
+    monkeypatch.setattr(helper, "rimetti_prove", lambda: undone.append(1))
+    monkeypatch.setattr(helper.sys, "argv", ["skillfish-cc-helper"])
+    monkeypatch.setattr(helper.sys, "stdin", io.StringIO('{"cmd": "none"}\n{"cmd": "none"}\n'))
+    monkeypatch.setattr(helper.sys, "stdout", Gone())
+    helper.main()
+    assert undone == [1]

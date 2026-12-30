@@ -77,7 +77,7 @@ Non : l'IA et les jeux lourds se partagent le GPU et la mémoire. Éteignez l'IA
 Depuis le **SkillFishOS Hub**, avec **Tout mettre à jour**, ou avec `sudo apt update && sudo apt full-upgrade`. Un instantané est pris tout seul avant et après chaque mise à jour. Voir [Mises à jour](/fr/docs/aggiornamenti).
 
 **Une mise à jour a cassé quelque chose — et maintenant ?**
-Ouvrez Control Center → **Instantanés**, choisissez celui d'avant la mise à jour, cliquez sur **Revenir à celui-ci** et redémarrez. Si le bureau a disparu : `sudo skillfish-rollback --list`, puis `sudo skillfish-rollback <number>`. Voir [Stockage et instantanés](/fr/docs/storage-snapshot).
+Ouvrez Control Center → **Instantanés**, choisissez celui d'avant la mise à jour, cliquez sur **Revenir à celui-ci** et redémarrez. Si le bureau a disparu : `sudo /usr/local/bin/skillfish-rollback --list`, puis `sudo /usr/local/bin/skillfish-rollback <number>`. Voir [Stockage et instantanés](/fr/docs/storage-snapshot).
 
 **Est-ce que Debian met le noyau à jour ?**
 Non : le noyau de SkillFishOS est **retenu** (`apt-mark hold`) et n'est mis à jour que depuis notre dépôt, après essais. Voir [Noyau](/fr/docs/kernel).

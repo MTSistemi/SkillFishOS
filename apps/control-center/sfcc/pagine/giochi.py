@@ -811,13 +811,11 @@ class Pagina(PaginaBase):
         ds, dh = steam_default(), heroic_default()
         scelto = self.lista.currentItem().data(32) if self.lista.currentItem() else None
         self.lista.clear()
-        nomi = []
-        for v in self.versioni:
-            nomi.append(v["nome"])
-        for n in inst["steam"] + inst["heroic"]:
-            # a folder that belongs to a listed release is shown on its row
-            if n not in nomi and not any(cartella_di(r, [n]) for r in nomi):
-                nomi.append(n)
+        nomi = [v["nome"] for v in self.versioni]
+        # what is only on this disk comes first, a corrected copy too: at the end of
+        # the list of GitHub nobody saw it. A folder of a listed release is on its row.
+        nomi = [n for n in dict.fromkeys(inst["steam"] + inst["heroic"])
+                if not any(cartella_di(r, [n]) for r in nomi)] + nomi
         for n in nomi:
             dove = []
             cs, ch = cartella_di(n, inst["steam"]), cartella_di(n, inst["heroic"])

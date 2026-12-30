@@ -60,14 +60,14 @@ does not change anything by itself, and `snapper rollback` does not help here: i
 swaps the default subvolume, while our GRUB entry pins `subvol=@` and wins.
 
 ```bash
-sudo skillfish-rollback --list    # which snapshots are available
-sudo skillfish-rollback 12        # snapshot 12 becomes the system, from the next boot
+sudo /usr/local/bin/skillfish-rollback --list    # which snapshots are available
+sudo /usr/local/bin/skillfish-rollback 12        # snapshot 12 becomes the system, from the next boot
 ```
 
 It moves the current system aside — it is not deleted, it becomes
 `@-rotto-<date>` — and builds a new, writable `@` from the snapshot you chose,
 carrying the whole snapshot history across with it. If the older state turns out
-not to be the answer either, `sudo skillfish-rollback --undo` puts everything
+not to be the answer either, `sudo /usr/local/bin/skillfish-rollback --undo` puts everything
 back, and `--clean` frees the space when you are sure.
 
 It works from the normal system and from inside a snapshot booted read-only.
@@ -85,9 +85,9 @@ from:
 From a terminal it is the same tool:
 
 ```bash
-sudo skillfish-rollback --disks                    # the installed systems it finds
-sudo skillfish-rollback --disk /dev/sdX2 --list    # their snapshots
-sudo skillfish-rollback --disk /dev/sdX2 12        # put snapshot 12 back
+sudo /usr/local/bin/skillfish-rollback --disks                    # the installed systems it finds
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # their snapshots
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # put snapshot 12 back
 ```
 
 > **Your home directory is never touched.** `@home` is a separate subvolume: the

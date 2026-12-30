@@ -123,11 +123,12 @@ MODULES = [
     ("telemetry", "📊", L("Telemetria", "Telemetry"), True),
     ("status", "🧊", L("Stato sistema", "System status"), True),
     ("tuner", "🎛️", L("Controlli", "Controls"), True),
-    # ⚠️ Fan and HUD were in the server and in the web page, not here: two cards
-    # that could not be turned on from the application because they were written
-    # nowhere. Lists kept in three different places diverge, and this is exactly
-    # how they diverge.
+    # The same modules as MODULE_META in skillfish-dashboardd: one that is missing
+    # here cannot be switched on or off from this window. A test keeps them equal.
     ("ventola", "🌀", L("Ventola", "Fan"), True),
+    ("snapshots", "🕒", L("Snapshot", "Snapshots"), True),
+    ("giochi", "🎮", L("Giochi", "Games"), True),
+    ("profili", "🎚️", L("Profili", "Profiles"), True),
     ("hud", "🪟", "HUD", True),
     ("hub", "📦", L("App e pacchetti", "Apps & packages"), True),
     ("logs", "📜", "Log", True),
@@ -138,7 +139,7 @@ MODULES = [
     ("gamestream", "🎮", "Game streaming", True),
     ("aiops", "🩺", "AI-Ops", True),
     ("rules", "⚙️", L("Regole auto", "Auto rules"), True),
-    ("wol", "🔋", L("Power schedule", "Power schedule"), True),
+    ("wol", "🔋", L("Accensione a orario", "Power schedule"), True),
     ("zerotier", "🌐", "ZeroTier", True),
 ]
 
@@ -257,7 +258,7 @@ class Manager(QMainWindow):
         self.master.setText(L("Disattiva", "Turn off") if active else L("Attiva", "Turn on"))
         self.master.setProperty("on", "1" if active else "0")
         self.master.style().unpolish(self.master); self.master.style().polish(self.master)
-        en = st.get("enabled", "")
+        en = {"enabled": L("sì", "yes"), "disabled": L("no", "no")}.get(st.get("enabled"), st.get("enabled") or "?")
         self.state_lbl.setText((L("● Attiva", "● On") if active else L("○ Spenta", "○ Off")) +
                                L("  · all'avvio: ", "  · at boot: ") + en)
         host, ip, port = st.get("host", ""), st.get("ip", ""), st.get("port", 8443)

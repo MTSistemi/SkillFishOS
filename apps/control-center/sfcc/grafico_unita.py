@@ -152,8 +152,10 @@ class GraficoUnita(QWidget):
     def _voci(self, metrica, spazio, dec):
         """The entries of the legend, shortened until they all fit in one row.
 
-        The longest name gives way first. The numbers are never cut: a number
-        cut in half is another number.
+        A word said by the entry before goes first ("CPU avg, min, max"), then
+        the longest name loses its end. A name disappears only when none can be
+        shortened any more. The numbers are never cut: a number cut in half is
+        another number.
         """
         voci = []
         for k, e, c in self.serie:
@@ -162,9 +164,18 @@ class GraficoUnita(QWidget):
 
         def larghezza():
             return sum(metrica.horizontalAdvance(("%s %s" % (n, s)).strip()) + 22 for _k, _c, _v, n, s in voci) - 6
+        if larghezza() > spazio:
+            prima = ""
+            for x in voci:
+                parola, _s, resto = x[3].partition(" ")
+                if resto and parola == prima:
+                    x[3] = resto
+                prima = parola
         while larghezza() > spazio:
-            lunga = max(voci, key=lambda x: metrica.horizontalAdvance(x[3])) if voci else None
-            if not lunga or not lunga[3]:
+            con_nome = [x for x in voci if x[3]]
+            lunga = max([x for x in con_nome if len(x[3].rstrip("….")) > 3] or con_nome,
+                        key=lambda x: metrica.horizontalAdvance(x[3]), default=None)
+            if not lunga:
                 break
             nome = lunga[3].rstrip("….")
             lunga[3] = nome[:-1].rstrip() + "…" if len(nome) > 3 else ""

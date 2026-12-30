@@ -77,7 +77,7 @@ Tuner застосовує криву, **перевіряє** її 25 секун
 Із **SkillFishOS Hub**, кнопкою **Оновити все**, або командою `sudo apt update && sudo apt full-upgrade`. Знімок створюється автоматично перед кожним оновленням і після нього. Див. [Оновлення](/uk/docs/aggiornamenti).
 
 **Оновлення щось зламало — що тепер?**
-Відкрийте Control Center → **Знімки**, виберіть знімок, зроблений до оновлення, натисніть **Повернутися до цього** й перезавантажтеся. Якщо стільниці немає: `sudo skillfish-rollback --list`, далі `sudo skillfish-rollback <number>`. Див. [Диски та знімки](/uk/docs/storage-snapshot).
+Відкрийте Control Center → **Знімки**, виберіть знімок, зроблений до оновлення, натисніть **Повернутися до цього** й перезавантажтеся. Якщо стільниці немає: `sudo /usr/local/bin/skillfish-rollback --list`, далі `sudo /usr/local/bin/skillfish-rollback <number>`. Див. [Диски та знімки](/uk/docs/storage-snapshot).
 
 **Чи оновлює Debian ядро?**
 Ні: ядро SkillFishOS **закріплене** (`apt-mark hold`) й оновлюється лише з нашого перевіреного репозиторію. Див. [Ядро](/uk/docs/kernel).

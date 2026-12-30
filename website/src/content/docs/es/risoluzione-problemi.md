@@ -56,12 +56,12 @@ Si los cuelgues se repiten, **baja el tope de la curva** (por ejemplo de Perform
 Cada operación con paquetes hace una instantánea antes y otra después. Las del menú **GRUB → «SkillFishOS snapshots»** arrancan **en solo lectura**: sirven para mirar y copiar archivos, no para seguir trabajando. Para volver atrás de verdad, desde un terminal o una consola de texto (Ctrl+Alt+F3):
 
 ```
-sudo skillfish-rollback --list
-sudo skillfish-rollback <number>
+sudo /usr/local/bin/skillfish-rollback --list
+sudo /usr/local/bin/skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` es la instantánea «pre» de justo antes de la actualización mala; `sudo skillfish-rollback --undo` deshace la vuelta atrás. La carpeta personal no se toca. Con el escritorio aún en marcha, Control Center → **Instantáneas** → **Volver a esta** hace lo mismo. Ver [Almacenamiento e instantáneas](/es/docs/storage-snapshot).
+`<number>` es la instantánea «pre» de justo antes de la actualización mala; `sudo /usr/local/bin/skillfish-rollback --undo` deshace la vuelta atrás. La carpeta personal no se toca. Con el escritorio aún en marcha, Control Center → **Instantáneas** → **Volver a esta** hace lo mismo. Ver [Almacenamiento e instantáneas](/es/docs/storage-snapshot).
 
 Si el sistema no arranca en absoluto, usa una **memoria USB live**: ver [Reparar un sistema que no arranca](/es/docs/storage-snapshot).
 

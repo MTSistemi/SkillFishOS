@@ -54,11 +54,11 @@ muda nada por si só, e o `snapper rollback` aqui não ajuda: ele troca o
 subvolume padrão, enquanto a nossa entrada do GRUB fixa `subvol=@` e ganha.
 
 ```bash
-sudo skillfish-rollback --list    # quais snapshots existem
-sudo skillfish-rollback 12        # o snapshot 12 vira o sistema a partir do próximo boot
+sudo /usr/local/bin/skillfish-rollback --list    # quais snapshots existem
+sudo /usr/local/bin/skillfish-rollback 12        # o snapshot 12 vira o sistema a partir do próximo boot
 ```
 
-Ele põe o sistema atual de lado — não apaga, transforma em `@-rotto-<data>` — e constrói a partir do snapshot escolhido um `@` novo e gravável, levando junto todo o histórico de snapshots. Se o estado antigo também não for a resposta, `sudo skillfish-rollback --undo` devolve tudo, e `--clean` libera o espaço quando você tiver certeza.
+Ele põe o sistema atual de lado — não apaga, transforma em `@-rotto-<data>` — e constrói a partir do snapshot escolhido um `@` novo e gravável, levando junto todo o histórico de snapshots. Se o estado antigo também não for a resposta, `sudo /usr/local/bin/skillfish-rollback --undo` devolve tudo, e `--clean` libera o espaço quando você tiver certeza.
 
 Funciona pelo sistema normal e de dentro de um snapshot iniciado em somente leitura.
 
@@ -75,9 +75,9 @@ instalou:
 Pelo terminal é a mesma ferramenta:
 
 ```bash
-sudo skillfish-rollback --disks                    # os sistemas instalados que ele encontra
-sudo skillfish-rollback --disk /dev/sdX2 --list    # os snapshots deles
-sudo skillfish-rollback --disk /dev/sdX2 12        # repor o snapshot 12
+sudo /usr/local/bin/skillfish-rollback --disks                    # os sistemas instalados que ele encontra
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # os snapshots deles
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # repor o snapshot 12
 ```
 
 > **Sua pasta pessoal nunca é tocada.** O `@home` é um subvolume à parte: o sistema viaja no tempo, seus arquivos ficam como estão. É bom saber, e lembrar antes de contar com uma volta atrás para recuperar um documento apagado — ela não vai.

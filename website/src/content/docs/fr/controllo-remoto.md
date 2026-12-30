@@ -24,7 +24,7 @@ Ouvrez **SkillFishOS Remote Manager** depuis le menu des applications :
 
 - **Interrupteur principal** — démarre le service (durable, par systemd).
 - **Cases des modules** — choisissez ce que vous exposez (télémétrie, Tuner, Hub, KVM, terminal, IA…).
-- Affiche l'**adresse, un QR code et les identifiants** pour se connecter.
+- Affiche les **adresses** à ouvrir depuis vos autres appareils ; on se connecte avec l'utilisateur et le mot de passe de la carte.
 
 Ou depuis un terminal : `sudo systemctl enable --now skillfish-dashboard`.
 
@@ -38,7 +38,7 @@ Connectez-vous avec votre **nom d'utilisateur et votre mot de passe système** (
 
 ## Les modules
 
-Le tableau de bord se compose lui-même à partir des modules que vous avez activés. Ceux qui ouvrent davantage la machine vers l'extérieur sont éteints au départ : **Bureau (KVM)**, **Terminal**, **IA sur la machine**, **AI-Ops**, **règles automatiques** et **Wake-on-LAN**. Vous les activez dans l'application Remote Manager.
+Le tableau de bord se compose des modules allumés. Certains sont éteints au départ : **HUD**, **Journaux**, **Streaming de jeux**, **AI-Ops** et **Programmation de l'allumage**. **Bureau (KVM)** et **Terminal** sont allumés au départ : toute personne qui connaît le mot de passe de la carte peut s'en servir, alors éteignez-les si vous n'en avez pas besoin. Cela se change dans l'application Remote Manager.
 
 - **Télémétrie** — courbes en direct des températures, des fréquences, des watts et de la charge du CPU et du GPU, avec les valeurs sur l'axe vertical et un panneau de barres montrant la **fréquence par cœur et par fil** (les 16 fils, ceux qui sont garés bien signalés).
 - **État du système** — machine, adresse IP, noyau, temps de fonctionnement, mémoire, disque, CU actives, blocages détectés.

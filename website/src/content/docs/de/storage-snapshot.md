@@ -45,11 +45,11 @@ Zwei Dinge, die man wissen sollte, bevor man sich darauf verlässt:
 Am einfachsten geht es über Control Center → **Schnappschüsse** → **Hierhin zurückkehren**, dann neu starten. Im Terminal ist es `skillfish-rollback`. Einen Schnappschuss zu starten ändert für sich genommen nichts, und `snapper rollback` hilft hier nicht: es tauscht den voreingestellten Unterband aus, während unser GRUB-Eintrag `subvol=@` festnagelt und gewinnt.
 
 ```bash
-sudo skillfish-rollback --list    # welche Schnappschüsse es gibt
-sudo skillfish-rollback 12        # Schnappschuss 12 wird ab dem nächsten Start das System
+sudo /usr/local/bin/skillfish-rollback --list    # welche Schnappschüsse es gibt
+sudo /usr/local/bin/skillfish-rollback 12        # Schnappschuss 12 wird ab dem nächsten Start das System
 ```
 
-Er stellt das aktuelle System beiseite — es wird nicht gelöscht, sondern zu `@-rotto-<Datum>` — und baut aus dem gewählten Schnappschuss ein neues, beschreibbares `@`, samt der gesamten Schnappschussgeschichte. Stellt sich heraus, dass auch der ältere Stand nicht die Antwort war, holt `sudo skillfish-rollback --undo` alles zurück, und `--clean` gibt den Platz frei, wenn du sicher bist.
+Er stellt das aktuelle System beiseite — es wird nicht gelöscht, sondern zu `@-rotto-<Datum>` — und baut aus dem gewählten Schnappschuss ein neues, beschreibbares `@`, samt der gesamten Schnappschussgeschichte. Stellt sich heraus, dass auch der ältere Stand nicht die Antwort war, holt `sudo /usr/local/bin/skillfish-rollback --undo` alles zurück, und `--clean` gibt den Platz frei, wenn du sicher bist.
 
 Es funktioniert aus dem normalen System heraus und aus einem nur lesbar gestarteten Schnappschuss.
 
@@ -65,9 +65,9 @@ Starten weder das System noch seine Schnappschüsse, nimm den USB-Stick, von dem
 Im Terminal ist es dasselbe Werkzeug:
 
 ```bash
-sudo skillfish-rollback --disks                    # die installierten Systeme, die er findet
-sudo skillfish-rollback --disk /dev/sdX2 --list    # deren Schnappschüsse
-sudo skillfish-rollback --disk /dev/sdX2 12        # Schnappschuss 12 zurückholen
+sudo /usr/local/bin/skillfish-rollback --disks                    # die installierten Systeme, die er findet
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # deren Schnappschüsse
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # Schnappschuss 12 zurückholen
 ```
 
 > **Dein persönlicher Ordner wird nie angerührt.** `@home` ist ein eigener Unterband: das System reist in der Zeit zurück, deine Dateien bleiben, wie sie sind. Gut zu wissen — und daran zu denken, bevor man auf eine Rückkehr setzt, um ein gelöschtes Dokument zurückzuholen: das tut sie nicht.

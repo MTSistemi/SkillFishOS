@@ -102,18 +102,18 @@ sudo snapper create -d "antes de X"  # instantánea a mano
 sudo btrfs subvolume list /          # subvolúmenes (@, @home, @log, @cache, @games)
 
 # volver a una instantánea de verdad (surte efecto en el siguiente arranque)
-sudo skillfish-rollback --list       # qué instantáneas hay
-sudo skillfish-rollback 12           # hacer que la instantánea 12 sea el sistema
-sudo skillfish-rollback --undo       # te has arrepentido: devolver el anterior
-sudo skillfish-rollback --clean      # quitar los sistemas apartados por vueltas atrás previas
+sudo /usr/local/bin/skillfish-rollback --list       # qué instantáneas hay
+sudo /usr/local/bin/skillfish-rollback 12           # hacer que la instantánea 12 sea el sistema
+sudo /usr/local/bin/skillfish-rollback --undo       # te has arrepentido: devolver el anterior
+sudo /usr/local/bin/skillfish-rollback --clean      # quitar los sistemas apartados por vueltas atrás previas
 
 # desde el menú de GRUB → «SkillFishOS snapshots» obtienes la misma instantánea
 # EN SOLO LECTURA: sirve para mirar y rescatar archivos; luego ejecuta la orden de arriba
 
 # el sistema no arranca: desde una memoria USB live
-sudo skillfish-rollback --disks                    # los sistemas instalados que encuentra
-sudo skillfish-rollback --disk /dev/sdX2 --list    # sus instantáneas
-sudo skillfish-rollback --disk /dev/sdX2 12        # recuperar la instantánea 12
+sudo /usr/local/bin/skillfish-rollback --disks                    # los sistemas instalados que encuentra
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # sus instantáneas
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # recuperar la instantánea 12
 ```
 
 ## Actualizaciones y repositorio

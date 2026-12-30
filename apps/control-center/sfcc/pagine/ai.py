@@ -600,7 +600,7 @@ class Pagina(PaginaBase):
         self.repo = QComboBox()
         self.repo.setEditable(True)
         self.repo.addItems(SUGGERITI)
-        self.repo.lineEdit().setPlaceholderText("utente/Modello-GGUF")
+        self.repo.lineEdit().setPlaceholderText(L("utente/Modello-GGUF", "user/Model-GGUF"))
         r.addWidget(self.repo, 2)
         b = QPushButton(L("Cerca", "Look up"))
         b.clicked.connect(self._cerca_varianti)
@@ -800,6 +800,13 @@ class Pagina(PaginaBase):
         self.autostart.setEnabled(inst)
         self.autostart.blockSignals(False)
         self.b_aggiorna.setText(L("Aggiorna", "Update") if inst else L("Installa", "Install"))
+        self.b_apri.setEnabled(on)
+        self.b_reset.setVisible(inst)
+        # without the engine the button to press is Install
+        if self.b_aggiorna.objectName() != ("" if inst else "primario"):
+            self.b_aggiorna.setObjectName("" if inst else "primario")
+            self.b_aggiorna.style().unpolish(self.b_aggiorna)
+            self.b_aggiorna.style().polish(self.b_aggiorna)
         if not inst:
             self.b_stato.setText(L("non installato", "not installed"))
             self.b_stato.tono("quieto")

@@ -102,18 +102,18 @@ sudo snapper create -d "vor X"       # Schnappschuss von Hand
 sudo btrfs subvolume list /          # Unterbände (@, @home, @log, @cache, @games)
 
 # wirklich zu einem Schnappschuss zurück (gilt ab dem nächsten Start)
-sudo skillfish-rollback --list       # welche Schnappschüsse es gibt
-sudo skillfish-rollback 12           # Schnappschuss 12 zum laufenden System machen
-sudo skillfish-rollback --undo       # anders überlegt: den alten zurückholen
-sudo skillfish-rollback --clean      # die von früheren Rückkehren beiseitegelegten Systeme entfernen
+sudo /usr/local/bin/skillfish-rollback --list       # welche Schnappschüsse es gibt
+sudo /usr/local/bin/skillfish-rollback 12           # Schnappschuss 12 zum laufenden System machen
+sudo /usr/local/bin/skillfish-rollback --undo       # anders überlegt: den alten zurückholen
+sudo /usr/local/bin/skillfish-rollback --clean      # die von früheren Rückkehren beiseitegelegten Systeme entfernen
 
 # über das GRUB-Menü → "SkillFishOS snapshots" bekommst du denselben Schnappschuss
 # NUR LESBAR: gut zum Umsehen und Retten von Dateien, danach den Befehl oben ausführen
 
 # das System startet nicht: von einem Live-USB-Stick
-sudo skillfish-rollback --disks                    # die installierten Systeme, die er findet
-sudo skillfish-rollback --disk /dev/sdX2 --list    # deren Schnappschüsse
-sudo skillfish-rollback --disk /dev/sdX2 12        # Schnappschuss 12 zurückholen
+sudo /usr/local/bin/skillfish-rollback --disks                    # die installierten Systeme, die er findet
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # deren Schnappschüsse
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # Schnappschuss 12 zurückholen
 ```
 
 ## Aktualisierungen und Paketquelle
