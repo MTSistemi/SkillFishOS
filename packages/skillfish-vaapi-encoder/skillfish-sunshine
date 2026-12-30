@@ -1,0 +1,37 @@
+#!/bin/sh
+# Start Sunshine so that it finds the BC-250 video driver.
+#
+# The Sunshine package gives its program file capabilities, to read the screen
+# straight from the kernel. The kernel then marks the process as privileged and
+# libva ignores LIBVA_DRIVER_NAME: it tries radeonsi, which does not start on
+# this board, and Sunshine ends up encoding on the processor without a word.
+#
+# On the X11 desktop Sunshine reads the screen through X and needs none of it,
+# so it runs from a copy, which carries no capabilities. no_new_privs would do
+# the same but reaches every game started from Moonlight, and there AppImages
+# could no longer mount themselves.
+#
+# Everywhere else it starts exactly as its own package meant: on a PC, whose
+# driver needs no help, and in the gamescope session, where reading the screen
+# from the kernel is the only way.
+PROGRAM=/usr/bin/sunshine
+
+is_bc250() {
+    [ -x /usr/local/bin/skillfish-is-bc250 ] &&
+        /usr/local/bin/skillfish-is-bc250 >/dev/null 2>&1
+}
+
+if is_bc250 && pgrep -u "$(id -u)" -x kwin_x11 >/dev/null 2>&1; then
+    dir="${XDG_CACHE_HOME:-$HOME/.cache}/skillfish"
+    copy="$dir/sunshine"
+    # Compared at every start: after an update the old copy must not stay.
+    if mkdir -p "$dir" &&
+        { cmp -s "$PROGRAM" "$copy" ||
+          { cp --reflink=auto "$PROGRAM" "$copy.new" &&
+            chmod 0700 "$copy.new" && mv -f "$copy.new" "$copy"; }; }; then
+        PROGRAM=$copy
+    else
+        echo "skillfish-sunshine: no copy in $dir, video encoding stays on the processor" >&2
+    fi
+fi
+exec "$PROGRAM" "$@"
