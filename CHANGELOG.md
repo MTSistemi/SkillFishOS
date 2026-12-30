@@ -19,6 +19,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Command line tools and notices follow the language of the system, and speak English where they used to speak Italian only.
 
 ### Fixed
+- The core unlock that runs before GRUB can no longer restart a board for ever: after two tries it steps aside and the board starts with 6 cores. Boards whose missing cores may really be broken are left alone.
 - ROCm no longer takes the BC-250 down (kernel patch 0325, with 7.4.1).
 - A fan sensor that stops answering means full speed, and the fan is taken back after a sleep.
 - An update no longer turns Unsloth back on, nor replaces settings changed by hand.

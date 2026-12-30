@@ -6,9 +6,12 @@
 #     skillfish-coreunlock-efi togli      remove the entry (the file stays)
 #
 # bc250-unlock.efi (Hexxeh/bc250-efi-core-unlock, MIT) reads the SMU core mask
-# at SMN 0x0115A870; when the two cores are still masked it asks the SMU to
-# enable them and does ONE warm reset, otherwise it exits and the firmware goes
-# on with the next entry in BootOrder, i.e. our GRUB. Boards whose BIOS already
+# at SMN 0x5A870; when it reads 0x77 (the two cores of every normal board still
+# masked) it asks the SMU to enable them and does a warm reset, otherwise it
+# exits and the firmware goes on with the next entry in BootOrder, i.e. our GRUB.
+# Our build adds two guards to the original: another mask is left alone, and
+# after two resets without finding the 8 cores it steps aside, so a board that
+# loses the mask at the reset starts with 6 cores instead of resetting for ever. Boards whose BIOS already
 # unlocks the cores (the MeiMei DXE mods) just pass through it.
 # The old in-OS service reboots the machine from inside the installed system,
 # which is what broke the installer (issue #31): here nothing runs after the
