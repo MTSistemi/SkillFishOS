@@ -601,7 +601,7 @@ class Pagina(PaginaBase):
         self.repo = QComboBox()
         self.repo.setEditable(True)
         self.repo.addItems(SUGGERITI)
-        self.repo.lineEdit().setPlaceholderText("utente/Modello-GGUF")
+        self.repo.lineEdit().setPlaceholderText(L("utente/Modello-GGUF", "user/Model-GGUF"))
         r.addWidget(self.repo, 2)
         b = QPushButton(L("Cerca", "Look up"))
         b.clicked.connect(self._cerca_varianti)
