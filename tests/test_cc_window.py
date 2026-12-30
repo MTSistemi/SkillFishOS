@@ -651,6 +651,13 @@ def test_a_snapshot_is_made_off_the_gui_thread(window, monkeypatch):
     assert threads and threading.main_thread() not in threads
 
 
+def test_the_dates_of_the_schedule_are_in_the_language_of_the_window():
+    short = module("snapshots").data_corta
+    said = short("Sun 2027-01-03 03:01:39 CET")
+    assert "Sun" not in said and "CET" not in said and "27" in said
+    assert short("n/a") == "n/a" and short("") == ""
+
+
 def test_the_running_system_cannot_be_discarded(window, monkeypatch):
     snapshots = module("snapshots")
     aside = snapshots.DaParte(["@-rotto-20261229-200000"])

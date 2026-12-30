@@ -172,10 +172,24 @@ def _icon_from_name(name):
     return ""
 
 
+# Our packages whose icon has another name. The same table is in skillfish-hub.
+OUR_ICONS = {"skillfish-ai-panel": "skillfish-ai", "skillfish-kernel-manager": "skillfish-kernel",
+             "skillfish-dashboard": "skillfish-remote"}
+
+
+def _shown(desktop):
+    """A .desktop file that is in the menu: a hidden one is not an application."""
+    try:
+        with open(desktop, errors="ignore") as f:
+            return not any(ln.strip().lower() in ("nodisplay=true", "hidden=true") for ln in f)
+    except OSError:
+        return False
+
+
 def _our_app_from_desktop(pkg, cache):
     """Build a minimal app entry for one of our packages that ships a .desktop file."""
     rc, out, _ = run(["dpkg", "-L", pkg], 10)
-    desk = [l for l in out.splitlines() if l.endswith(".desktop") and "/applications/" in l]
+    desk = [l for l in out.splitlines() if l.endswith(".desktop") and "/applications/" in l and _shown(l)]
     if not desk:
         return None
     name = summary = icon = ""
@@ -236,7 +250,9 @@ def build():
             cache = None
         for c in arr:
             try:
-                if c.get_kind() != AS.ComponentKind.DESKTOP_APP:
+                # a service package of ours (the theme, the base) has a page too
+                if c.get_kind() != AS.ComponentKind.DESKTOP_APP and not (
+                        c.get_kind() in (AS.ComponentKind.GENERIC, AS.ComponentKind.ADDON) and c.get_pkgname() in ours):
                     continue
                 backend = "apt"
                 pkgid = c.get_pkgname()
@@ -255,6 +271,8 @@ def build():
                     continue
                 cats = list(c.get_categories() or [])
                 remote, local = _icon(c)
+                if backend == "apt" and pkgid in ours and not remote and not os.path.isfile(local):
+                    local = _icon_from_name(OUR_ICONS.get(pkgid, pkgid))
                 lic = dev = home = ""
                 try:
                     lic = c.get_project_license() or ""

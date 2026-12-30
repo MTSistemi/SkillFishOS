@@ -16,6 +16,11 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 ### Changed
 - The memory of the conversation of AI models is kept at 8 bits: half the space, and long texts read up to 3.5 times faster.
 - The fan speeds up when a load starts and slows down gradually; a load that wobbles no longer moves it.
+- The corrected GE-Proton copies are at the top of the Proton list.
+- The Hub in the browser lists our service packages by name, each with its icon, and no longer shows an entry called *conky*.
+- On a phone, the buttons at the top of the Remote Manager fit the screen.
+- In the Hub and in the Control Center, names are no longer boxed or cut, and dates are written the short way.
+- The Remote Manager window switches the Games, Profiles and Snapshots pages too.
 - Command line tools and notices follow the language of the system, and speak English where they used to speak Italian only.
 
 ### Fixed

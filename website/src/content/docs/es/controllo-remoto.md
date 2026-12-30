@@ -24,7 +24,7 @@ Abre **SkillFishOS Remote Manager** desde el menú de aplicaciones:
 
 - **Interruptor principal** — arranca el servicio (de forma persistente, con systemd).
 - **Casillas de los módulos** — elige qué mostrar (telemetría, Tuner, Hub, KVM, terminal, IA…).
-- Muestra la **dirección, un código QR y las credenciales** para conectarte.
+- Muestra las **direcciones** que abres desde tus otros dispositivos; entras con el usuario y la contraseña de la placa.
 
 O desde una terminal: `sudo systemctl enable --now skillfish-dashboard`.
 
@@ -38,7 +38,7 @@ Entra con **tu usuario y contraseña del sistema** (los mismos del acceso a Skil
 
 ## Los módulos
 
-El panel se compone con los módulos que hayas activado. Los que abren más la máquina hacia fuera empiezan apagados: **Escritorio (KVM)**, **Terminal**, **IA en el dispositivo**, **AI-Ops**, **reglas automáticas** y **Wake-on-LAN**. Los enciendes en la aplicación Remote Manager.
+El panel se compone con los módulos encendidos. Algunos empiezan apagados: **HUD**, **Registros**, **Streaming de juegos**, **AI-Ops** y **Horario de encendido**. **Escritorio (KVM)** y **Terminal** empiezan encendidos: quien conozca la contraseña de la placa puede usarlos, así que apágalos si no los necesitas. Los cambias en la aplicación Remote Manager.
 
 - **Telemetría** — gráficas en vivo de temperaturas, frecuencias, vatios y carga de CPU y GPU, con los valores en el eje vertical y un panel de barras que muestra la **frecuencia por núcleo e hilo** (los 16 hilos, con los apagados claramente marcados).
 - **Estado del sistema** — nombre de la máquina, IP, núcleo, tiempo encendida, memoria, disco, CU activas, cuelgues detectados.
