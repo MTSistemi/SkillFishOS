@@ -938,3 +938,15 @@ def test_the_console_size_is_kept_and_a_missing_steam_is_said(window, monkeypatc
     page.steam = True
     page._avvia()
     assert started
+
+
+def test_a_late_no_about_the_old_key_does_not_wipe_the_new_one(window, monkeypatch):
+    ai = module("ai")
+    written = []
+    monkeypatch.setattr(ai, "salva_chiave", written.append)
+    page = window("ai").pagine["ai"]
+    page.chiave = "sk-new"
+    page._studio_letto({"chiave": "sk-old", "v1": {"_errore": 401}})
+    assert page.chiave == "sk-new" and written == []
+    page._studio_letto({"chiave": "sk-new", "v1": {"_errore": 401}})
+    assert page.chiave == "" and written == [""]
