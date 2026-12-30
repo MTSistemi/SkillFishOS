@@ -83,6 +83,16 @@ try {
     await sleep(1500);
     await photo("web-modules");
   }
+  if (take("web-zerotier")) {
+    // the card of a system where it is not installed yet
+    await open("/", 5000);
+    await js(`(() => { const real = window.fetch; window.fetch = (u, ...a) => String(u).endsWith("/api/zerotier")
+      ? Promise.resolve(new Response('{"ok":true,"installed":false,"installing":false,"address":"","online":false,"networks":[]}')) : real(u, ...a); })()`);
+    await sleep(9000);
+    await js(`document.querySelector("#zti").scrollIntoView({ block: "center" })`);
+    await sleep(500);
+    await photo("web-zerotier");
+  }
   for (const [name, page, wait] of [["web-tuner", "tuner.html", 6000], ["web-hub", "hub.html", 9000], ["web-fan", "ventola.html", 5000],
     ["web-guide", "guide.html#user/snapshots/snap-back", 1500]])
     if (take(name)) {

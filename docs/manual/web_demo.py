@@ -48,7 +48,7 @@ def sysinfo():
 
 
 dash.sysinfo = sysinfo
-dash.zt_status = lambda: {"ok": True, "address": "a1b2c3d4e5", "online": True, "networks": []}
+dash.zt_status = lambda: {"ok": True, "installed": True, "address": "a1b2c3d4e5", "online": True, "networks": []}
 
 
 class Demo(dash.Handler):

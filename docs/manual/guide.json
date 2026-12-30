@@ -170,6 +170,186 @@
             "it": "Il nostro negozio dei programmi: installa, aggiorna, toglie.",
             "en": "Our application store: it installs, updates and removes."
            }
+          ],
+          [
+           {
+            "it": "Tensione",
+            "en": "Voltage"
+           },
+           {
+            "it": "La spinta elettrica data al processore o alla GPU. Troppo poca li blocca, troppa li scalda.",
+            "en": "The electric push given to the processor or to the GPU. Too little freezes them, too much heats them."
+           }
+          ],
+          [
+           {
+            "it": "VRAM",
+            "en": "VRAM"
+           },
+           {
+            "it": "La parte di memoria riservata alla grafica.",
+            "en": "The part of the memory kept for graphics."
+           }
+          ],
+          [
+           {
+            "it": "PWM",
+            "en": "PWM"
+           },
+           {
+            "it": "Il segnale con cui la scheda dice alla ventola quanto girare.",
+            "en": "The signal the board uses to tell the fan how fast to spin."
+           }
+          ],
+          [
+           {
+            "it": "Firmware, BIOS",
+            "en": "Firmware, BIOS"
+           },
+           {
+            "it": "Il piccolo programma dentro la scheda, che parte prima di tutto il resto.",
+            "en": "The small program inside the board, which starts before everything else."
+           }
+          ],
+          [
+           {
+            "it": "ISO",
+            "en": "ISO"
+           },
+           {
+            "it": "Il file che contiene tutto il sistema, da copiare sulla chiavetta.",
+            "en": "The file that holds the whole system, to copy to the USB stick."
+           }
+          ],
+          [
+           {
+            "it": "Adattatore passivo",
+            "en": "Passive adapter"
+           },
+           {
+            "it": "Un adattatore senza elettronica dentro, che cambia solo la forma della presa. Uno attivo converte il segnale, e può dare problemi.",
+            "en": "An adapter with no electronics inside, which only changes the shape of the plug. An active one converts the signal, and can give trouble."
+           }
+          ],
+          [
+           {
+            "it": "APT, Flatpak",
+            "en": "APT, Flatpak"
+           },
+           {
+            "it": "Le due strade da cui arrivano i programmi. APT è quella del sistema; Flatpak porta programmi separati dal resto, di solito più nuovi.",
+            "en": "The two roads programs come by. APT is the one of the system; Flatpak brings programs kept apart from the rest, usually newer."
+           }
+          ],
+          [
+           {
+            "it": "DLSS, FSR, XeSS",
+            "en": "DLSS, FSR, XeSS"
+           },
+           {
+            "it": "Tre modi con cui un gioco disegna in piccolo e poi ingrandisce l'immagine, per andare più veloce. Si scelgono nelle opzioni grafiche del gioco.",
+            "en": "Three ways a game draws small and then enlarges the picture, to run faster. You choose them in the graphics options of the game."
+           }
+          ],
+          [
+           {
+            "it": "Frame generation",
+            "en": "Frame generation"
+           },
+           {
+            "it": "Immagini in più, calcolate in mezzo a quelle che il gioco disegna.",
+            "en": "Extra pictures, worked out in between the ones the game draws."
+           }
+          ],
+          [
+           {
+            "it": "Emulatore",
+            "en": "Emulator"
+           },
+           {
+            "it": "Un programma che fa finta di essere una vecchia console.",
+            "en": "A program that pretends to be an old console."
+           }
+          ],
+          [
+           {
+            "it": "ROM",
+            "en": "ROM"
+           },
+           {
+            "it": "La copia su file di un gioco per console.",
+            "en": "The copy of a console game, as a file."
+           }
+          ],
+          [
+           {
+            "it": "EmuDeck",
+            "en": "EmuDeck"
+           },
+           {
+            "it": "Un programma che installa e regola molti emulatori in una volta.",
+            "en": "A program that installs and sets up many emulators at once."
+           }
+          ],
+          [
+           {
+            "it": "KVM",
+            "en": "KVM"
+           },
+           {
+            "it": "Vedere lo schermo della scheda e usarne mouse e tastiera da un altro computer.",
+            "en": "Seeing the screen of the board, and using its mouse and keyboard, from another computer."
+           }
+          ],
+          [
+           {
+            "it": "Terminale",
+            "en": "Terminal"
+           },
+           {
+            "it": "La finestra in cui si scrivono i comandi. In questo manuale non serve quasi mai.",
+            "en": "The window where commands are typed. In this manual you almost never need it."
+           }
+          ],
+          [
+           {
+            "it": "Certificato",
+            "en": "Certificate"
+           },
+           {
+            "it": "Il documento con cui un sito dice chi è. Quello della scheda se lo fa da sola, e per questo il browser avvisa.",
+            "en": "The paper a site uses to say who it is. The board makes its own, and that is why the browser warns you."
+           }
+          ],
+          [
+           {
+            "it": "Porte del router",
+            "en": "Ports of the router"
+           },
+           {
+            "it": "Passaggi da Internet verso casa tua. Tienile chiuse.",
+            "en": "Passages from the Internet into your home. Keep them closed."
+           }
+          ],
+          [
+           {
+            "it": "Modello",
+            "en": "Model"
+           },
+           {
+            "it": "Il file con dentro l'intelligenza artificiale che risponde. I nomi finiscono spesso in GGUF.",
+            "en": "The file that holds the artificial intelligence that answers. The names often end in GGUF."
+           }
+          ],
+          [
+           {
+            "it": "Chiave API",
+            "en": "API key"
+           },
+           {
+            "it": "Una password lunga che i programmi usano per parlare con l'AI.",
+            "en": "A long password programs use to talk to the AI."
+           }
           ]
          ]
         }
@@ -196,8 +376,8 @@
         },
         {
          "p": {
-          "it": "**3. Aggiorna sempre dallo SkillFishOS Hub.** Prima di ogni aggiornamento fa una fotografia del sistema, e rifiuta un aggiornamento che toglierebbe il desktop.",
-          "en": "**3. Always update from the SkillFishOS Hub.** Before every update it takes a photograph of the system, and it refuses an update that would remove the desktop."
+          "it": "**3. Aggiorna sempre dallo SkillFishOS Hub.** Prima di aggiornare il sistema ne fa una fotografia, e rifiuta un aggiornamento che toglierebbe il desktop.",
+          "en": "**3. Always update from the SkillFishOS Hub.** Before updating the system it takes a photograph of it, and it refuses an update that would remove the desktop."
          }
         }
        ]
@@ -407,24 +587,24 @@
           },
           {
            "do": {
-            "it": "Scrivi il tuo nome e una password, due volte. **Segnatela:** serve per entrare e per ogni modifica al sistema. Premi **Avanti**.",
-            "en": "Type your name and a password, twice. **Write it down:** you need it to sign in and for every change to the system. Press **Next**."
+            "it": "Scrivi il tuo nome e una password, due volte. Più sotto scrivi due volte anche la **password di amministratore**. **Segnatele tutte e due:** la prima serve per entrare e per ogni modifica al sistema, la seconda solo per le riparazioni. Premi **Avanti**.",
+            "en": "Type your name and a password, twice. Further down type the **administrator password** twice too. **Write both down:** the first is for signing in and for every change to the system, the second only for repairs. Press **Next**."
            }
           },
           {
            "do": {
-            "it": "Leggi il riepilogo e premi **Installa**, poi conferma.",
-            "en": "Read the summary and press **Install**, then confirm."
+            "it": "Leggi il riepilogo: è l'ultimo momento per tornare indietro. Se il disco è quello giusto premi **Installa**. Se chiede conferma, conferma.",
+            "en": "Read the summary: it is the last chance to go back. If the disk is the right one press **Install**. If it asks to confirm, confirm."
            },
            "then": {
-            "it": "Una barra avanza per una decina di minuti. Non spegnere la scheda.",
-            "en": "A bar moves for about ten minutes. Do not turn the board off."
+            "it": "Il disco viene cancellato subito. Una barra avanza per una decina di minuti: non spegnere la scheda.",
+            "en": "The disk is erased straight away. A bar moves for about ten minutes: do not turn the board off."
            }
           },
           {
            "do": {
-            "it": "Alla fine spunta **Riavvia ora** e premi **Fatto**. Quando lo schermo diventa nero, togli la chiavetta.",
-            "en": "At the end tick **Restart now** and press **Done**. When the screen goes black, take the stick out."
+            "it": "Alla fine lascia la spunta a **Riavvia ora** e premi **Fatto**. Quando lo schermo diventa nero, togli la chiavetta.",
+            "en": "At the end leave **Restart now** ticked and press **Done**. When the screen goes black, take the stick out."
            },
            "then": {
             "it": "La scheda riparte dal disco e chiede la password che hai scelto.",
@@ -570,8 +750,8 @@
          "steps": [
           {
            "do": {
-            "it": "I programmi già spuntati vanno bene per quasi tutti: **Steam**, **Heroic** (per i giochi Epic e GOG) e **Firefox**. Premi una casella per aggiungere o togliere.",
-            "en": "The programs already ticked suit almost everybody: **Steam**, **Heroic** (for Epic and GOG games) and **Firefox**. Press a box to add or remove."
+            "it": "I programmi già spuntati vanno bene per quasi tutti: **Steam**, **Heroic** (per i giochi Epic e GOG), **ProtonUp-Qt** (le versioni di Proton), **Firefox** e **OnlyOffice** (documenti). Premi una casella per aggiungere o togliere.",
+            "en": "The programs already ticked suit almost everybody: **Steam**, **Heroic** (for Epic and GOG games), **ProtonUp-Qt** (the versions of Proton), **Firefox** and **OnlyOffice** (documents). Press a box to add or remove."
            },
            "shot": "first-start",
            "mark": "Steam"
@@ -587,8 +767,8 @@
             "en": "Install"
            },
            "then": {
-            "it": "Una barra per ogni programma dice a che punto è. Intanto puoi usare il computer.",
-            "en": "A bar for each program shows how far it is. You can use the computer meanwhile."
+            "it": "Se il sistema chiede la password, scrivila e premi **OK**. Una barra per ogni programma dice a che punto è. Intanto puoi usare il computer.",
+            "en": "If the system asks for the password, type it and press **OK**. A bar for each program shows how far it is. You can use the computer meanwhile."
            }
           },
           {
@@ -981,7 +1161,7 @@
         },
         {
          "warn": {
-          "it": "La riga del grafico dice quanta corrente dare a ogni velocità. Se non sai che cosa stai facendo non spostare i punti: con troppo poca corrente la scheda si blocca. Se li hai spostati per sbaglio, premi **Annulla**.",
+          "it": "La riga del grafico dice quanta tensione dare a ogni velocità. Se non sai che cosa stai facendo non spostare i punti: con troppo poca tensione la scheda si blocca. Se li hai spostati per sbaglio, premi **Annulla**.",
           "en": "The line of the chart says how much voltage each speed gets. If you do not know what you are doing do not move the points: with too little voltage the board freezes. If you moved them by mistake, press **Discard**."
          }
         }
@@ -1030,8 +1210,8 @@
             "en": "Cores"
            },
            "then": {
-            "it": "Si apre un riquadro piccolo.",
-            "en": "A small box opens."
+            "it": "Si apre un riquadro piccolo. Se il sistema chiede la password, scrivila e premi **OK**.",
+            "en": "A small box opens. If the system asks for the password, type it and press **OK**."
            }
           },
           {
@@ -1043,10 +1223,6 @@
            "mark": {
             "it": "Sblocca gli 8 core",
             "en": "Unlock the 8 cores"
-           },
-           "then": {
-            "it": "Se il sistema chiede la password, scrivila e premi **OK**.",
-            "en": "If the system asks for the password, type it and press **OK**."
            }
           },
           {
@@ -1055,8 +1231,8 @@
             "en": "Restart the board from the menu."
            },
            "then": {
-            "it": "La prima accensione è un po' più lunga: la scheda si riavvia una volta in più. In **Stato** la CPU mostra **16 attivi**.",
-            "en": "The first start is a little longer: the board restarts one more time. In **Status** the CPU shows **16 online**."
+            "it": "In **Stato** la CPU mostra **16 attivi**. Da adesso, quando accendi la scheda da spenta, si riavvia da sola una volta prima del desktop: è normale.",
+            "en": "In **Status** the CPU shows **16 online**. From now on, when you turn the board on from off, it restarts by itself once before the desktop: that is normal."
            }
           }
          ]
@@ -1107,7 +1283,11 @@
             "en": "At the bottom press **VRAM**."
            },
            "shot": "tuner",
-           "mark": "VRAM"
+           "mark": "VRAM",
+           "then": {
+            "it": "Se il sistema chiede la password, scrivila e premi **OK**.",
+            "en": "If the system asks for the password, type it and press **OK**."
+           }
           },
           {
            "do": {
@@ -1288,7 +1468,7 @@
         {
          "shot": "monitor",
          "caption": {
-          "it": "La sezione Monitor: un grafico per temperatura, velocità, carico, corrente, ventola e memoria.",
+          "it": "La sezione Monitor: un grafico per temperatura, velocità, carico, potenza, ventola e memoria.",
           "en": "The Monitor section: a chart each for temperature, speed, load, power, fan and memory."
          }
         },
@@ -1325,8 +1505,8 @@
           },
           {
            "do": {
-            "it": "Alla fine premi di nuovo lo stesso pulsante, poi **CSV** per salvare un file da aprire con un foglio di calcolo.",
-            "en": "At the end press the same button again, then **CSV** to save a file you can open with a spreadsheet."
+            "it": "Alla fine premi di nuovo lo stesso pulsante. Appare un riepilogo: leggilo e premi **OK**. Poi premi **CSV** per salvare un file da aprire con un foglio di calcolo.",
+            "en": "At the end press the same button again. A summary appears: read it and press **OK**. Then press **CSV** to save a file you can open with a spreadsheet."
            },
            "shot": "monitor",
            "mark": "CSV"
@@ -1541,17 +1721,23 @@
           },
           {
            "do": {
-            "it": "Premi **Una volta** accanto al kernel più vecchio.",
-            "en": "Press **Once** next to the older kernel."
+            "it": "Nell'elenco premi il cerchietto del kernel più vecchio: è quello senza la scritta **● in esecuzione**.",
+            "en": "In the list press the circle of the older kernel: the one without **● running**."
+           }
+          },
+          {
+           "do": {
+            "it": "Sotto l'elenco premi **Una volta**.",
+            "en": "Under the list press **Once**."
+           },
+           "then": {
+            "it": "La scheda chiede se riavviare. Parte con quel kernel una volta sola: al riavvio dopo torna quello di sempre.",
+            "en": "The board asks whether to restart. It starts with that kernel once only: at the following restart the usual one is back."
            },
            "shot": "kernel",
            "mark": {
             "it": "Una volta",
             "en": "Once"
-           },
-           "then": {
-            "it": "La scheda chiede se riavviare. Parte con quel kernel una volta sola: al riavvio dopo torna quello di sempre.",
-            "en": "The board asks whether to restart. It starts with that kernel once only: at the following restart the usual one is back."
            }
           }
          ]
@@ -1650,8 +1836,8 @@
        "blocks": [
         {
          "p": {
-          "it": "Fallo una volta alla settimana. Prima di cominciare il sistema fa da solo una fotografia: se qualcosa va storto si torna indietro.",
-          "en": "Do it once a week. Before it starts, the system takes a photograph by itself: if something goes wrong you go back."
+          "it": "Fallo una volta alla settimana. Prima di toccare il sistema ne viene fatta da sola una fotografia: se qualcosa va storto si torna indietro. I programmi Flatpak non fanno parte del sistema, e nella fotografia non ci sono.",
+          "en": "Do it once a week. Before the system is touched a photograph of it is taken by itself: if something goes wrong you go back. Flatpak programs are not part of the system, and are not in the photograph."
          }
         },
         {
@@ -1729,8 +1915,8 @@
             "en": "Remove"
            },
            "then": {
-            "it": "Una finestra dice che cosa se ne va insieme. Leggila: se nell'elenco c'è qualcosa che usi, annulla.",
-            "en": "A window says what goes away with it. Read it: if there is something you use in the list, cancel."
+            "it": "Una finestra dice che cosa se ne va insieme. Leggila: se nell'elenco c'è qualcosa che usi, annulla. Se ne vanno anche le impostazioni di sistema del programma, non i tuoi file.",
+            "en": "A window says what goes away with it. Read it: if there is something you use in the list, cancel. The system settings of the program go too, your own files do not."
            }
           }
          ]
@@ -1888,8 +2074,8 @@
           },
           {
            "do": {
-            "it": "Nell'elenco **Proton** premi la prima riga che non finisce con **-SkillFish**: è la versione più nuova.",
-            "en": "In the **Proton** list press the first line that does not end in **-SkillFish**: it is the newest version."
+            "it": "Nell'elenco **Proton** premi la riga con il numero più alto fra quelle che non finiscono con **-SkillFish**: è la versione più nuova.",
+            "en": "In the **Proton** list press the line with the highest number among those that do not end in **-SkillFish**: it is the newest version."
            }
           },
           {
@@ -1920,8 +2106,8 @@
           },
           {
            "do": {
-            "it": "Chiudi Steam. Scegli la versione nell'elenco e premi **Predefinita in Steam**.",
-            "en": "Close Steam. Choose the version in the list and press **Default in Steam**."
+            "it": "Chiudi Steam dal suo menu: **Steam**, poi **Esci**. Scegli la versione nell'elenco e premi **Predefinita in Steam**.",
+            "en": "Close Steam from its menu: **Steam**, then **Exit**. Choose the version in the list and press **Default in Steam**."
            },
            "shot": "games",
            "mark": {
@@ -1971,8 +2157,8 @@
           },
           {
            "do": {
-            "it": "Chiudi Steam e Heroic.",
-            "en": "Close Steam and Heroic."
+            "it": "Chiudi Heroic, e chiudi Steam dal suo menu: **Steam**, poi **Esci**. Chiudere la finestra non basta: resta acceso.",
+            "en": "Close Heroic, and close Steam from its menu: **Steam**, then **Exit**. Closing the window is not enough: it stays on."
            }
           },
           {
@@ -2003,8 +2189,8 @@
           },
           {
            "do": {
-            "it": "Apri il gioco e, nelle sue opzioni grafiche, accendi **DLSS** e **Frame generation**.",
-            "en": "Open the game and, in its graphics options, turn on **DLSS** and **Frame generation**."
+            "it": "Apri il gioco. Nelle sue opzioni grafiche scegli **DLSS** (se non c'è, **FSR** o **XeSS**) e lascia **spenta** la **Frame generation** del gioco: la fa già FreeFG.",
+            "en": "Open the game. In its graphics options choose **DLSS** (if it is not there, **FSR** or **XeSS**) and leave the game's own **Frame generation** **off**: FreeFG already does it."
            },
            "then": {
             "it": "Se il gioco dà problemi, torna qui e premi **Togli dal gioco**: torna com'era.",
@@ -2119,8 +2305,8 @@
           },
           {
            "do": {
-            "it": "Se te ne serve uno solo, metti la spunta all'emulatore e premi **Installa i selezionati**.",
-            "en": "If you need just one, tick the emulator and press **Install the selected**."
+            "it": "Se te ne serve uno solo, togli la spunta agli altri (i consigliati ce l'hanno già), lasciala a quello che vuoi e premi **Installa i selezionati**.",
+            "en": "If you need just one, untick the others (the suggested ones are already ticked), leave the one you want and press **Install the selected**."
            },
            "shot": "emulators",
            "mark": {
@@ -2130,12 +2316,12 @@
           },
           {
            "do": {
-            "it": "Copia i tuoi giochi nella cartella **Emulation/roms**, dentro quella della loro console.",
-            "en": "Copy your games to the **Emulation/roms** folder, inside the one of their console."
+            "it": "Con EmuDeck, copia i tuoi giochi nella cartella **Emulation/roms**, dentro quella della loro console. Con un emulatore da solo, aprilo dal menu e indicagli la cartella dove li tieni.",
+            "en": "With EmuDeck, copy your games to the **Emulation/roms** folder, inside the one of their console. With a single emulator, open it from the menu and show it the folder where you keep them."
            },
            "then": {
-            "it": "Li trovi nel menu, aprendo **ES-DE**.",
-            "en": "You find them by opening **ES-DE** from the menu."
+            "it": "Con EmuDeck li trovi nel menu, aprendo **ES-DE**.",
+            "en": "With EmuDeck you find them by opening **ES-DE** from the menu."
            }
           }
          ]
@@ -2177,8 +2363,8 @@
         },
         {
          "p": {
-          "it": "Il sistema ne fa una prima e una dopo ogni installazione o aggiornamento, e cancella da solo le più vecchie. Quella con scritto **appena installato il sistema** resta per sempre.",
-          "en": "The system takes one before and one after every installation or update, and deletes the oldest by itself. The one that says **right after installing the system** stays for ever."
+          "it": "Il sistema ne fa una prima e una dopo ogni installazione o aggiornamento dei suoi programmi, e cancella da solo le più vecchie. Per i programmi Flatpak non ne fa: non toccano il sistema. Quella con scritto **appena installato il sistema** resta per sempre.",
+          "en": "The system takes one before and one after every installation or update of its own programs, and deletes the oldest by itself. It takes none for Flatpak programs: they do not touch the system. The one that says **right after installing the system** stays for ever."
          }
         }
        ]
@@ -2359,8 +2545,8 @@
        "blocks": [
         {
          "p": {
-          "it": "Per buttare le fotografie vecchie premi **Fai pulizia**: prima di cancellare ti mostra l'elenco. La scheda **Manutenzione** controlla e pulisce il disco da sola: le impostazioni di serie vanno bene.",
-          "en": "To throw old photographs away press **Clean up**: it shows you the list before deleting. The **Maintenance** tab checks and tidies the disk by itself: the settings it comes with are fine."
+          "it": "Per buttare le fotografie vecchie premi **Fai pulizia**: prima di cancellare ti mostra l'elenco. Leggilo: cancella **anche quelle fatte da te**, e non si torna indietro. Restano le tre più nuove, quella del sistema appena installato e quella in uso. La scheda **Manutenzione** controlla e pulisce il disco da sola: le impostazioni di serie vanno bene.",
+          "en": "To throw old photographs away press **Clean up**: it shows you the list before deleting. Read it: it deletes **the ones you took too**, and there is no way back. The three newest, the one of the system just installed and the one in use stay. The **Maintenance** tab checks and tidies the disk by itself: the settings it comes with are fine."
          }
         },
         {
@@ -2439,8 +2625,8 @@
         },
         {
          "note": {
-          "it": "Chi conosce la password della scheda può entrare anche nel desktop e nel terminale. Se non ti servono, togli la spunta a **Desktop (KVM)** e a **Terminale** in questa finestra.",
-          "en": "Whoever knows the password of the board can also get to the desktop and to the terminal. If you do not need them, untick **Desktop (KVM)** and **Terminal** in this window."
+          "it": "**Desktop (KVM)** e **Terminale** sono spenti. In questa finestra puoi mettere la spunta se ti servono: da quel momento chi conosce la password della scheda vede il desktop e può scrivere comandi.",
+          "en": "**Desktop (KVM)** and **Terminal** are off. Tick them in this window if you need them: from then on whoever knows the password of the board sees the desktop and can type commands."
          }
         }
        ]
@@ -2597,8 +2783,23 @@
           },
           {
            "do": {
-            "it": "Nel Remote Manager, riquadro **ZeroTier**, scrivi il codice e premi **Entra**.",
-            "en": "In the Remote Manager, box **ZeroTier**, type the code and press **Join**."
+            "it": "Nel Remote Manager cerca il riquadro **ZeroTier** e premi **Installa**.",
+            "en": "In the Remote Manager find the **ZeroTier** box and press **Install**."
+           },
+           "then": {
+            "it": "Ci mette un minuto. Se al suo posto c'è **Entra**, è già installato.",
+            "en": "It takes a minute. If there is **Join** in its place, it is already installed."
+           },
+           "shot": "web-zerotier",
+           "mark": {
+            "it": "Installa",
+            "en": "Install"
+           }
+          },
+          {
+           "do": {
+            "it": "Nello stesso riquadro scrivi il codice e premi **Entra**.",
+            "en": "In the same box type the code and press **Join**."
            },
            "shot": "web-home",
            "mark": "ZeroTier"
@@ -2664,8 +2865,8 @@
           },
           {
            "do": {
-            "it": "In **Motore** premi **Installa** e conferma.",
-            "en": "In **Engine** press **Install** and confirm."
+            "it": "In **Motore** premi **Installa**.",
+            "en": "In **Engine** press **Install**."
            },
            "shot": "ai-install",
            "mark": {
@@ -2673,14 +2874,14 @@
             "en": "Install"
            },
            "then": {
-            "it": "Scarica qualche gigabyte. Può volerci mezz'ora.",
-            "en": "It downloads a few gigabytes. It can take half an hour."
+            "it": "Se il sistema chiede la password, scrivila e premi **OK**. Scarica qualche gigabyte: può volerci mezz'ora.",
+            "en": "If the system asks for the password, type it and press **OK**. It downloads a few gigabytes: it can take half an hour."
            }
           },
           {
            "do": {
-            "it": "Quando ha finito, metti la spunta ad **Acceso**.",
-            "en": "When it is done, tick **On**."
+            "it": "Quando ha finito, controlla che **Acceso** abbia la spunta. Se non ce l'ha, mettila.",
+            "en": "When it is done, check that **On** is ticked. If it is not, tick it."
            },
            "shot": "ai-first",
            "mark": {
@@ -2690,8 +2891,8 @@
           },
           {
            "do": {
-            "it": "In **Accesso** scegli una password e scrivila due volte.",
-            "en": "In **Access** choose a password and type it twice."
+            "it": "In **Accesso** scegli una password di almeno 8 caratteri e scrivila due volte.",
+            "en": "In **Access** choose a password of at least 8 characters and type it twice."
            },
            "shot": "ai-first",
            "mark": {
@@ -2876,8 +3077,8 @@
         },
         {
          "warn": {
-          "it": "Prima di premerlo accendi il **Remote Manager** e prova a entrarci da un altro dispositivo: è da lì che riaccendi il desktop, con il pulsante a forma di schermo in alto.",
-          "en": "Before pressing it turn the **Remote Manager** on and try signing in from another device: that is where you turn the desktop back on, with the screen-shaped button at the top."
+          "it": "**Prima salva il tuo lavoro:** i programmi aperti si chiudono senza chiedere. Poi accendi il **Remote Manager** e prova a entrarci da un altro dispositivo: è da lì che riaccendi il desktop, con il pulsante a forma di schermo in alto. Usa il cavo di rete: il Wi-Fi può spegnersi insieme al desktop.",
+          "en": "**Save your work first:** the open programs close without asking. Then turn the **Remote Manager** on and try signing in from another device: that is where you turn the desktop back on, with the screen-shaped button at the top. Use a network cable: Wi-Fi can go down with the desktop."
          }
         }
        ]
@@ -3010,8 +3211,8 @@
             "en": "The disk is full."
            },
            {
-            "it": "Control Center, **Snapshot**, **Fai pulizia**. Poi togli i giochi che non usi.",
-            "en": "Control Center, **Snapshots**, **Clean up**. Then remove the games you do not play."
+            "it": "Control Center, **Snapshot**, **Fai pulizia**: leggi l'elenco prima di confermare, cancella anche le fotografie fatte da te. Poi togli i giochi che non usi.",
+            "en": "Control Center, **Snapshots**, **Clean up**: read the list before confirming, it deletes the photographs you took too. Then remove the games you do not play."
            }
           ]
          ]
@@ -3034,7 +3235,7 @@
         {
          "p": {
           "it": "• Segnalazioni: **github.com/MTSistemi/SkillFishOS/issues** (in inglese, se puoi)",
-          "en": "• Reports: **github.com/MTSistemi/SkillFishOS/issues**"
+          "en": "• Reports: **github.com/MTSistemi/SkillFishOS/issues** (in English, if you can)"
          }
         },
         {
@@ -3162,8 +3363,8 @@
        "blocks": [
         {
          "p": {
-          "it": "Le finestre girano come utente normale. Per le operazioni privilegiate avviano con `pkexec` un helper che accetta un elenco chiuso di comandi: l'utente si autentica una volta per finestra.",
-          "en": "The windows run as an ordinary user. For privileged operations they start, through `pkexec`, a helper that accepts a closed list of commands: the user authenticates once per window."
+          "it": "Le finestre girano come utente normale. Per le operazioni privilegiate avviano con `pkexec` un helper che accetta un elenco chiuso di comandi: l'utente si autentica una volta per finestra. Il primo avvio e i pacchetti locali dell'Hub chiedono ogni volta.",
+          "en": "The windows run as an ordinary user. For privileged operations they start, through `pkexec`, a helper that accepts a closed list of commands: the user authenticates once per window. The first start and local packages in the Hub ask every time."
          }
         },
         {
@@ -3973,8 +4174,8 @@
             "en": "mitigations=off"
            },
            {
-            "it": "Prestazioni. Per una macchina che esegue codice di terzi non fidato, toglilo.",
-            "en": "Performance. Remove it on a machine that runs untrusted third-party code."
+            "it": "Prestazioni. Su una macchina che esegue codice di terzi non fidato metti `mitigations=auto` in `GRUB_CMDLINE_LINUX_DEFAULT` di `/etc/default/grub`, poi `sudo update-grub` e riavvia. Toglierlo e basta non serve: `/etc/default/grub.d/80-skillfish-boot.cfg` lo rimette.",
+            "en": "Performance. On a machine that runs untrusted third-party code put `mitigations=auto` in `GRUB_CMDLINE_LINUX_DEFAULT` of `/etc/default/grub`, then `sudo update-grub` and restart. Just removing it does nothing: `/etc/default/grub.d/80-skillfish-boot.cfg` adds it back."
            }
           ],
           [
@@ -4105,8 +4306,8 @@
             "en": "skillfish-thermal-guard"
            },
            {
-            "it": "Rallenta la CPU di 100 MHz alla volta sopra il limite.",
-            "en": "Slows the CPU by 100 MHz at a time above the limit."
+            "it": "Rallenta la CPU di 100 MHz alla volta sopra il limite. Lavora solo se il limite è impostato.",
+            "en": "Slows the CPU by 100 MHz at a time above the limit. It works only when a limit is set."
            }
           ],
           [
@@ -4185,8 +4386,8 @@
             "en": "skillfish-scx.path"
            },
            {
-            "it": "Carica scx_bpfland quando GameMode segnala un gioco.",
-            "en": "Loads scx_bpfland when GameMode reports a game."
+            "it": "Carica scx_bpfland quando GameMode segnala un gioco. Spento finché non scegli lo schedulatore per i giochi.",
+            "en": "Loads scx_bpfland when GameMode reports a game. Off until you choose the game scheduler."
            }
           ],
           [
@@ -4470,8 +4671,8 @@
         },
         {
          "p": {
-          "it": "• Ogni modulo spento risponde 403 anche alle API. **Desktop (KVM)** e **Terminale** danno il controllo completo: spegnili se non servono.",
-          "en": "• A module that is off answers 403 on the API too. **Desktop (KVM)** and **Terminal** give full control: turn them off if you do not need them."
+          "it": "• Ogni modulo spento risponde 403 anche alle API. **Desktop (KVM)** e **Terminale** danno il controllo completo: sono spenti di serie, accendili solo se servono.",
+          "en": "• A module that is off answers 403 on the API too. **Desktop (KVM)** and **Terminal** give full control: they come switched off, turn them on only if you need them."
          }
         }
        ]
@@ -4485,8 +4686,8 @@
        "blocks": [
         {
          "p": {
-          "it": "• Togli `mitigations=off` (vedi **La riga di comando del kernel**).",
-          "en": "• Remove `mitigations=off` (see **The kernel command line**)."
+          "it": "• Metti `mitigations=auto` (vedi **La riga di comando del kernel**).",
+          "en": "• Set `mitigations=auto` (see **The kernel command line**)."
          }
         },
         {
@@ -4554,7 +4755,7 @@
          }
         },
         {
-         "code": "sudo btrfs subvolume snapshot -r /home /home/.backup\nsudo btrfs send /home/.backup | sudo btrfs receive /mnt/backup\nsudo btrfs subvolume delete /home/.backup\nsudo tar czf /mnt/backup/etc.tar.gz /etc"
+         "code": "S=/home/.backup-$(date +%F)\nsudo btrfs subvolume snapshot -r /home \"$S\"\nsudo btrfs send \"$S\" | sudo btrfs receive /mnt/backup\nsudo btrfs subvolume delete \"$S\"\nsudo tar czf /mnt/backup/etc-$(date +%F).tar.gz /etc"
         },
         {
          "p": {
@@ -4680,7 +4881,7 @@
          "steps": [
           {
            "do": {
-            "it": "Nel menu di GRUB scegli **Advanced options for SkillFishOS GNU/Linux** e il kernel precedente.",
+            "it": "Nel menu di GRUB scegli **Opzioni avanzate per SkillFishOS GNU/Linux** e il kernel precedente.",
             "en": "In the GRUB menu choose **Advanced options for SkillFishOS GNU/Linux** and the earlier kernel."
            }
           },
@@ -4700,6 +4901,12 @@
         },
         {
          "code": "sudo /usr/local/bin/skillfish-rollback --disks\nsudo /usr/local/bin/skillfish-rollback --disk /dev/nvme0n1p2 --list\nsudo /usr/local/bin/skillfish-rollback --disk /dev/nvme0n1p2 12"
+        },
+        {
+         "p": {
+          "it": "Se il disco è cifrato, prima aprilo con `sudo cryptsetup open /dev/nvme0n1p2 disk` e nei comandi scrivi `/dev/mapper/disk` al posto di `/dev/nvme0n1p2`.",
+          "en": "If the disk is encrypted, first open it with `sudo cryptsetup open /dev/nvme0n1p2 disk` and in the commands write `/dev/mapper/disk` instead of `/dev/nvme0n1p2`."
+         }
         }
        ]
       },
@@ -4733,8 +4940,8 @@
         },
         {
          "p": {
-          "it": "Dal Remote Manager lo fa il pulsante a forma di schermo in alto.",
-          "en": "From the Remote Manager the screen-shaped button at the top does it."
+          "it": "Dal Remote Manager lo fa il pulsante a forma di schermo in alto, anche con il modulo AI spento. Se la scheda è in Wi-Fi e non risponde, usa il cavo: una rete salvata per il solo utente cade insieme al desktop.",
+          "en": "From the Remote Manager the screen-shaped button at the top does it, even with the AI module off. If the board is on Wi-Fi and does not answer, use the cable: a network saved for one user only goes down with the desktop."
          }
         }
        ]
@@ -4754,6 +4961,12 @@
         },
         {
          "code": "sudo mount -o subvol=@ /dev/nvme0n1p2 /mnt\nsudo passwd -R /mnt USERNAME\nsudo umount /mnt"
+        },
+        {
+         "p": {
+          "it": "Se il disco è cifrato, prima aprilo con `sudo cryptsetup open /dev/nvme0n1p2 disk` e nei comandi scrivi `/dev/mapper/disk` al posto di `/dev/nvme0n1p2`.",
+          "en": "If the disk is encrypted, first open it with `sudo cryptsetup open /dev/nvme0n1p2 disk` and in the commands write `/dev/mapper/disk` instead of `/dev/nvme0n1p2`."
+         }
         }
        ]
       }
@@ -5235,13 +5448,17 @@
            }
           ],
           [
+           "cpu-volatile {mhz, scale, temp}",
            {
-            "it": "apply-cpu, persist-cpu {mhz, scale, temp}",
-            "en": "apply-cpu, persist-cpu {mhz, scale, temp}"
-           },
+            "it": "CPU adesso, senza scrivere niente",
+            "en": "CPU now, nothing is written"
+           }
+          ],
+          [
+           "apply-cpu, persist-cpu {mhz, scale, temp}",
            {
-            "it": "CPU adesso; CPU adesso e all'avvio",
-            "en": "CPU now; CPU now and at boot"
+            "it": "CPU adesso, e salvata in `/etc/bc250-smu-oc.conf`: `bc250-smu-oc` la applica all'avvio, se è abilitato. `persist-cpu` lo abilita",
+            "en": "CPU now, and saved in `/etc/bc250-smu-oc.conf`: `bc250-smu-oc` applies it at boot, if enabled. `persist-cpu` enables it"
            }
           ],
           [
