@@ -109,7 +109,7 @@ sys.path.insert(0, "/usr/share/skillfish")
 try:
     import hwmon
 except ImportError:
-    sys.stderr.write("manca /usr/share/skillfish/hwmon.py\n")
+    sys.stderr.write("fand: /usr/share/skillfish/hwmon.py is missing\n")
     raise SystemExit(1)
 
 CONF = "/etc/skillfish/ventola.json"

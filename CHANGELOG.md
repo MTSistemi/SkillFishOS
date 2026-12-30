@@ -28,6 +28,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 ### Fixed
 - ROCm no longer takes the BC-250 down (kernel patch 0325, with 7.4.1).
 - `sudo skillfish-rollback`, `skillfish-cu` and the other commands of the guides answered *command not found* since Debian shortened the path of `sudo`.
+- Remote Manager: AI-Ops answers in the language of the page, not always in Italian, and so does the note of the heat rule.
 - A fan sensor that stops answering means full speed, and the fan is taken back after a sleep.
 - An update no longer turns Unsloth back on, nor replaces settings changed by hand.
 - Adding a repository or a key never replaces one that is already there.

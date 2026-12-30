@@ -559,7 +559,7 @@ def vesti_tendina(c):
         # Non e' fatale: la tendina funziona lo stesso, solo con le voci meno
         # rifinite. Ma se succede vogliamo saperlo, perche' vuol dire che lo
         # stile non si applica e sembrera' che il foglio di stile sia rotto.
-        print("hub: delegato della tendina non applicato (%s)" % e, file=sys.stderr)
+        print("hub: the drop-down list keeps its plain look (%s)" % e, file=sys.stderr)
     v = c.view()
     if v is not None:
         v.setSpacing(1)
