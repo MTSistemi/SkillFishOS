@@ -2000,12 +2000,8 @@ def cc_profilo_applica(chiave):
                                         "temp": int(p.get("temp", temp))}], timeout=90)))
     curva = CC_PRESET_VENTOLA.get(p.get("ventola")) or p.get("curva")
     if curva:
-        c = ventola_conf() or {}
-        if c.get("pwm") and c.get("sorgente"):
-            c.update(curva=curva, preset=p["ventola"], attivo=True)
-            done.append(("Fan", ventola_scrivi(c)))
-        else:
-            done.append(("Fan", {"ok": False, "error": "Set it up once from its own page first."}))
+        # on a new system the helper fills in the output and the temperatures
+        done.append(("Fan", ventola_scrivi(dict(ventola_conf() or {}, curva=curva, preset=p["ventola"], attivo=True))))
     if "scx" in p:
         r = tuner_cmd([{"cmd": "scx-set", "on": bool(p["scx"])}], timeout=60)
         if p["scx"]:
@@ -3597,6 +3593,44 @@ def aiops_diagnose(question, lang="en"):
 
 # ---------------- ZeroTier (remote access from anywhere) ----------------
 _ZT_CMDS = {"info", "listnetworks", "join", "leave"}
+# Debian does not carry it: it comes from its makers' archive, checked against
+# the key we ship. They have no "sid", and the package for trixie is the same.
+ZT_KEY = "/usr/share/skillfish/zerotier.asc"
+ZT_KEYRING = "/etc/apt/keyrings/zerotier.asc"       # ours could be removed, and apt would stop there
+ZT_SOURCE = "/etc/apt/sources.list.d/zerotier.sources"
+ZT_REPO = """Types: deb
+URIs: https://download.zerotier.com/debian/trixie
+Suites: trixie
+Components: main
+Include: zerotier-one
+Signed-By: %s
+"""
+
+
+def zt_known(folder="/etc/apt"):
+    """True when an archive of theirs is already among the sources."""
+    for path in glob.glob(folder + "/sources.list") + glob.glob(folder + "/sources.list.d/*"):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                if any("download.zerotier.com" in ln and not ln.lstrip().startswith("#") for ln in f):
+                    return True
+        except OSError:
+            continue            # a folder, or a file gone meanwhile
+    return False
+
+
+def zt_install():
+    if job_state("hub", 0)["running"]:
+        return {"ok": False, "error": "Another operation is already running."}
+    try:
+        if not zt_known():
+            with open(ZT_KEY, encoding="utf-8") as f:
+                write_atomic(ZT_KEYRING, f.read(), 0o644)
+            write_atomic(ZT_SOURCE, ZT_REPO % ZT_KEYRING, 0o644)
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    return job_start("hub", "ZeroTier", [_APT + ["update"], _APT_Y + ["install", "zerotier-one"],
+                                         ["systemctl", "enable", "--now", "zerotier-one.service"]])
 
 
 def _zt(args):
@@ -3614,6 +3648,11 @@ def _zt(args):
 
 
 def zt_status():
+    if not shutil.which("zerotier-cli"):
+        j = job_state("hub", 1)
+        ours = j["title"] == "ZeroTier"
+        return {"ok": True, "installed": False, "installing": ours and j["running"], "address": "", "online": False,
+                "networks": [], "error": j["log"] if ours and j["done"] and j["rc"] else ""}
     info = _zt(["info"])
     parts = info.split()
     address = parts[2] if len(parts) > 2 else ""
@@ -3624,7 +3663,7 @@ def zt_status():
         if len(p) >= 8 and p[1] == "listnetworks" and p[2] != "<nwid>":
             ip = p[8] if len(p) > 8 else "-"
             nets.append({"nwid": p[2], "name": p[3], "status": p[5], "ip": ip})
-    return {"ok": True, "address": address, "online": "ONLINE" in info, "networks": nets}
+    return {"ok": True, "installed": True, "address": address, "online": "ONLINE" in info, "networks": nets}
 
 
 def zt_join(nwid):
@@ -4298,7 +4337,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return self._json(200, cluster_stato())
         if path == "/api/ai/mode":
-            if not self._guard("ai"):
+            # Always, even with the AI card off: the button that brings the desktop back needs it.
+            if not self._guard(None):
                 return
             return self._json(200, ai_mode("stato"))
         if path == "/api/ai/conf":
@@ -4691,6 +4731,10 @@ class Handler(BaseHTTPRequestHandler):
             if not self._guard("zerotier"):
                 return None
             return self._json(200, zt_join(data.get("nwid")))
+        if path == "/api/zerotier/install":
+            if not self._guard("zerotier"):
+                return None
+            return self._json(200, zt_install())
         if path == "/api/zerotier/leave":
             if not self._guard("zerotier"):
                 return None
@@ -4735,12 +4779,12 @@ class Handler(BaseHTTPRequestHandler):
                                               data.get("contesto"), data.get("code"),
                                               data.get("remember")))
         if path == "/api/ai/mode":
-            if not self._guard("ai"):
+            # ⚠️ This is the way back to the desktop. With AI mode on the Control
+            # Center is gone, and this is the only road that is not ssh. The AI
+            # card is off on a new system: it stops who turns the mode on, never
+            # who turns it off.
+            if not self._guard("ai" if data.get("azione") == "on" else None):
                 return None
-            # ⚠️ THIS IS THE WAY BACK TO THE DESKTOP. With the mode on the
-            # Control Center no longer exists: this is the only way that does
-            # not go through ssh, and the dashboard daemon never stops for
-            # exactly this reason.
             return self._json(200, ai_mode(data.get("azione", "stato")))
         if path == "/api/ai/conf":
             if not self._guard("ai"):

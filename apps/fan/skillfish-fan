@@ -1948,29 +1948,13 @@ class Finestra(QMainWindow):
             QMessageBox.critical(self, L("Non riesco a salvare", "Could not save"), msg)
 
     def _scegli_pwm(self):
-        u"""The output to drive, if not already chosen.
-
-        Take the one already in manual mode on the same chip as the fan being
-        read: on the BC-250 it is pwm2, the only one not driven by the chip.
-        It is not a guess — it is the only consistent configuration possible
-        when there is a single real fan."""
-        sensori = (self.stato or {}).get("sensori") or []
-        ventole = [x for x in sensori if x.get("type") == "fan" and x.get("value")]
-        chip = ventole[0]["key"].split(":")[0] if ventole else ""
+        """The output to drive, when none was chosen: see hwmon.suggested()."""
+        sys.path.insert(0, "/usr/share/skillfish")
         try:
-            sys.path.insert(0, "/usr/share/skillfish")
             import hwmon
-            _, pwm = hwmon.elenca()
-        except Exception:
+        except ImportError:
             return ""
-        candidate = [p for p in pwm if p.modo is not None and p.modo >= 0]
-        if chip:
-            stesso = [p for p in candidate if p.chiave.split(":")[0] == chip]
-            candidate = stesso or candidate
-        for p in candidate:
-            if p.modo == 1:
-                return p.chiave
-        return candidate[0].chiave if candidate else ""
+        return hwmon.suggested(*hwmon.elenca())[0]
 
     @staticmethod
     def _helper(azione, dati):

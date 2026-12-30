@@ -374,7 +374,7 @@ put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-fan.svg usr/s
 # without which the daemon exits on the first round. Better that apt knows.
 # ⚠️ The AppStream page: without it, the Hub shows for this application only the
 # control line, no screenshot and no news.
-ctrl $P "python3, python3-pyqt6, skillfish-base, polkitd | policykit-1, skillfish-control-center" "SkillFishOS Fan Control - fan curve with anticipation" \
+ctrl $P "python3, python3-pyqt6, skillfish-base (>= $VER), polkitd | policykit-1, skillfish-control-center" "SkillFishOS Fan Control - fan curve with anticipation" \
   "The fan curve, applied every second by a controller that runs with or without
 the window. It watches how fast the temperature climbs, and the watts on the
 BC-250, to start early. The emergency threshold cannot be switched off."
@@ -1490,6 +1490,8 @@ P=skillfish-dashboard
 put $P 0755 apps/dashboard/skillfish-dashboardd      usr/local/bin/skillfish-dashboardd
 put $P 0755 apps/dashboard/skillfish-remote-manager  usr/local/bin/skillfish-remote-manager
 put $P 0755 apps/dashboard/skillfish-remote-ctl      usr/local/bin/skillfish-remote-ctl
+# the public key of ZeroTier's archive, for who installs it from the panel
+put $P 0644 system/usr/share/skillfish/zerotier.asc  usr/share/skillfish/zerotier.asc
 typed $P skillfish-remote-ctl
 put $P 0755 system/usr/local/bin/skillfish-dashboard-stop usr/local/bin/skillfish-dashboard-stop
 put $P 0755 apps/dashboard/skillfish-hub-catalog     usr/local/bin/skillfish-hub-catalog

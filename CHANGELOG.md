@@ -10,6 +10,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - **AI mode**: how much text the model keeps in mind, a faster mode for editing code, and, if asked, what the engine has already read kept on the SSD across restarts.
 - **GE-Proton 11-20**: *Fix Direct3D 12* makes a corrected copy of this release too.
 - The colours of every window, of the Remote Manager pages and of the Hub follow the theme of the desktop.
+- Remote Manager: the ZeroTier card installs ZeroTier, which Debian does not have.
 - The Hub shows what else a removal takes along, and the reviews of Flatpak applications.
 - The first-start window and the Status page say that the GPU governor is off on a new BC-250, and open the Tuner.
 
@@ -28,6 +29,10 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - ROCm no longer takes the BC-250 down (kernel patch 0325, with 7.4.1).
 - `sudo skillfish-rollback`, `skillfish-cu` and the other commands of the guides answered *command not found* since Debian shortened the path of `sudo`.
 - Remote Manager: AI-Ops answers in the language of the page, not always in Italian, and so does the note of the heat rule.
+- **Fan control on a new BC-250** drove an output with nothing attached, so the curve had no effect. The output is now the one of the fan that turns, also for who has the wrong one saved, and processor and GPU are the temperatures to start from.
+- Profiles set the fan without opening its page first.
+- ISO: the installer asks once more before it starts writing on the disk.
+- In AI mode the button that brings the desktop back is always in the Remote Manager, even with the AI card off.
 - A fan sensor that stops answering means full speed, and the fan is taken back after a sleep.
 - An update no longer turns Unsloth back on, nor replaces settings changed by hand.
 - Adding a repository or a key never replaces one that is already there.
