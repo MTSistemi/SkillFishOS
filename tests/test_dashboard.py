@@ -292,6 +292,24 @@ def test_the_language_comes_from_the_page(server, dash, monkeypatch):
     assert said(Cookie=cookie, **{"Accept-Language": "it-IT,en"}) == "Preset sconosciuto."
 
 
+@pytest.mark.parametrize("lang, preset, speaks", [
+    ("it", "Preset «Stock» applicato", "Italian"), ("de", "Vorgabe «Stock» angewendet", "German"),
+    ("en", "Preset «Stock» applied", "English"), ("ja", "Preset «Stock» applied", "English")])
+def test_the_heat_rule_and_the_diagnosis_speak_the_language_of_the_page(server, dash, monkeypatch, lang, preset, speaks):
+    monkeypatch.setitem(dash.CONFIG, "modules", {"rules": True, "aiops": True})
+    monkeypatch.setitem(dash._RULES, "last_action", "12:00:00 — 91°C ≥ 90°C")
+    monkeypatch.setattr(dash, "_studio_up", lambda: True)
+    monkeypatch.setattr(dash, "read_all", dict)
+    asked = []
+    monkeypatch.setattr(dash, "ai_chat", lambda model, messages: asked.append(messages) or {"ok": True, "message": "ok"})
+    monkeypatch.setattr(dash, "I18N_DIR", str(ROOT / "system/usr/share/skillfish/i18n"))
+    cookie = "sfdash=%s; sflang=%s" % (dash.make_token(ME), lang)
+    code, body, _ = ask(server, "GET", "/api/rules", Cookie=cookie)
+    assert code == 200 and json.loads(body)["last_action"] == "12:00:00 — 91°C ≥ 90°C → " + preset
+    code, body, _ = ask(server, "POST", "/api/aiops/diagnose", b"{}", Cookie=cookie)
+    assert code == 200 and "Answer in %s," % speaks in asked[0][0]["content"]
+
+
 def test_logging_out_closes_the_session(server, dash):
     cookie = "sfdash=" + dash.make_token(ME)
     assert ask(server, "GET", "/api/me", Cookie=cookie)[0] == 200
