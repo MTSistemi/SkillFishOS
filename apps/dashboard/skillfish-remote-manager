@@ -2,7 +2,7 @@
 # SkillFishOS Remote Manager - native control panel for the SkillFish Remote dashboard.
 # Master toggle (persistent via systemd) + per-module checkboxes + access URL.
 # Reads status unprivileged; privileged changes go through `pkexec skillfish-remote-ctl`.
-import sys, os, json, subprocess, threading, webbrowser
+import sys, os, json, subprocess, threading, webbrowser, traceback
 from PyQt6.QtCore import QEventLoop, Qt, QTimer
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -297,6 +297,11 @@ class Manager(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFishOS Remote Manager")
+    try:
+        from last_resort import install
+        install("SkillFishOS Remote Manager")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = lambda *e: traceback.print_exception(*e)
     if qt_palette:
         app.setPalette(qt_palette())
     app.setDesktopFileName("os.skillfish.remote-manager")

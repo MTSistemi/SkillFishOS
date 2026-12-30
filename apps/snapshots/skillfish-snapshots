@@ -27,6 +27,7 @@
 import os
 import subprocess
 import sys
+import traceback
 from datetime import datetime, timezone
 
 from PyQt6.QtCore import Qt, QLocale, QDateTime, QTime, QPoint
@@ -1150,6 +1151,11 @@ class Snapshots(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFishOS Snapshots")
+    try:
+        from last_resort import install
+        install("SkillFishOS Snapshots")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = lambda *e: traceback.print_exception(*e)
     app.setDesktopFileName("os.skillfish.snapshots")
     app.setWindowIcon(QIcon(ICON))
     w = Snapshots()

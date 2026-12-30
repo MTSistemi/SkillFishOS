@@ -3,7 +3,7 @@
 # kernel (permanent default / boot-once), and COMPLETELY uninstall kernels so
 # they don't pile up. KDE-native PyQt6, brass/steampunk themed.
 # Four languages: it / en / pl / uk, English being the fallback.
-import sys, os, glob, subprocess
+import sys, os, glob, subprocess, traceback
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -391,6 +391,11 @@ class KernelManager(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFishOS Kernel Manager")
+    try:
+        from last_resort import install
+        install("SkillFishOS Kernel Manager")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = lambda *e: traceback.print_exception(*e)
     app.setDesktopFileName("os.skillfish.kernel")
     app.setWindowIcon(QIcon(ICON))
     w = KernelManager()
