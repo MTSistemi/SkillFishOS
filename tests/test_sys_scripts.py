@@ -413,6 +413,7 @@ def test_a_held_kernel_is_purged_not_deleted_by_hand(box, status):
 
 # --------------------------------------------------- the /games subvolume --
 def games(box, mount_ok=True, fstab="UUID=x / btrfs defaults 0 0\n"):
+    box.fake("find")                                  # not the /games of this machine
     etc = box.tmp / "fstab"
     etc.write_text(fstab)
     box.fake("findmnt", 'case "$*" in *SOURCE*) echo "/dev/sda2[/@]";; *FSTYPE*) echo btrfs;; '
