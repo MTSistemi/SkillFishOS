@@ -1502,6 +1502,8 @@ P=skillfish-dashboard
 put $P 0755 apps/dashboard/skillfish-dashboardd      usr/local/bin/skillfish-dashboardd
 put $P 0755 apps/dashboard/skillfish-remote-manager  usr/local/bin/skillfish-remote-manager
 put $P 0755 apps/dashboard/skillfish-remote-ctl      usr/local/bin/skillfish-remote-ctl
+# the public key of ZeroTier's archive, for who installs it from the panel
+put $P 0644 system/usr/share/skillfish/zerotier.asc  usr/share/skillfish/zerotier.asc
 typed $P skillfish-remote-ctl
 put $P 0755 system/usr/local/bin/skillfish-dashboard-stop usr/local/bin/skillfish-dashboard-stop
 put $P 0755 apps/dashboard/skillfish-hub-catalog     usr/local/bin/skillfish-hub-catalog
