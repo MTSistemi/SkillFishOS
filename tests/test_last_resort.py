@@ -37,7 +37,10 @@ def run(body, lang="C"):
 
 
 def test_without_it_the_program_ends():
-    r = run("QTimer.singleShot(0, broken)")
+    r = run("""
+        import ctypes
+        ctypes.CDLL(None).prctl(4, 0)       # PR_SET_DUMPABLE: it falls on purpose, no crash report
+        QTimer.singleShot(0, broken)""")
     assert r.returncode != 0 and "STILL HERE" not in r.stdout
 
 
@@ -93,3 +96,11 @@ def test_every_window_has_it(window):
 
 def test_the_windows_are_all_found():
     assert len(WINDOWS) == 9
+
+
+def test_on_an_older_base_the_window_stays_open_too():
+    r = run("""
+        import traceback
+        sys.excepthook = traceback.print_exception
+        QTimer.singleShot(0, broken)""")
+    assert r.returncode == 0 and "STILL HERE" in r.stdout and "OSError" in r.stderr

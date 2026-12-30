@@ -1995,7 +1995,7 @@ def main():
         from last_resort import install
         install("SkillFishOS Fan Control")
     except Exception:                       # an older skillfish-base: no message, but it stays open
-        sys.excepthook = lambda *e: traceback.print_exception(*e)
+        sys.excepthook = traceback.print_exception
     # ⚠️ WITHOUT THIS LINE the task bar says «python3».
     # KDE ties the window to the .desktop file through this name, and without
     # the link it falls back to the executable name — which for a Python
