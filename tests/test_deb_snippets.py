@@ -9,6 +9,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import time
 
 import pytest
 
@@ -266,7 +267,7 @@ def ask(kernel, img=SHA, hdr=SHA, there=False):
 @pytest.fixture()
 def fetching(kernel, monkeypatch):
     monkeypatch.setenv("SKILLFISH_KERNEL_WAIT", "0")
-    kernel.fake("curl", 'printf x > "$4"')          # curl -fsSL URL -o FILE
+    kernel.fake("curl", 'for f; do :; done; printf x > "$f"')       # curl ... -o FILE
     return kernel
 
 
@@ -275,9 +276,25 @@ def test_a_kernel_that_did_not_arrive_is_fetched_later(fetching):
     fetching.fake("curl", "exit 6")
     assert fetching.go() == 1 and (fetching.cache / "pending").exists()      # next start again
     assert not (fetching.cache / "attempts").exists(), "no network is not a failed install"
-    fetching.fake("curl", 'printf x > "$4"')
+    fetching.fake("curl", 'for f; do :; done; printf x > "$f"')
     assert fetching.go() == 0 and not list(fetching.cache.iterdir())
     assert "https://example.test/r/linux-image-7.4.1-skillfishos_7.4.1-1_amd64.deb" in fetching.log.read_text()
+
+
+@pytest.mark.parametrize("while_it", ["downloads", "installs"])
+def test_a_shutdown_waits_for_the_installation_and_not_for_the_download(fetching, monkeypatch, while_it):
+    ask(fetching, there=while_it == "installs")
+    monkeypatch.setenv("SKILLFISH_KERNEL_WAIT", "20")
+    fetching.fake("curl", "exit 6")
+    fetching.fake("apt-get", "sleep 2")
+    env = dict(os.environ, PATH="%s:%s" % (fetching.bin, os.environ["PATH"]), SKILLFISH_KERNEL_CACHE=str(fetching.cache))
+    p = subprocess.Popen(["sh", str(ROOT / "kernel-build/pending/install-pending")], env=env)
+    time.sleep(1)
+    p.terminate()                       # what KillMode=mixed does: to the script alone
+    if while_it == "installs":
+        assert p.wait(20) == 0 and not (fetching.cache / "pending").exists()
+    else:
+        assert p.wait(5) != 0 and (fetching.cache / "pending").exists()
 
 
 def test_a_kernel_that_is_not_ours_is_never_installed(fetching):
