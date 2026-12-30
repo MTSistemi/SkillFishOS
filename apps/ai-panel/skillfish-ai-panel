@@ -754,7 +754,7 @@ def main():
         from last_resort import install
         install("SkillFish AI")
     except Exception:                       # an older skillfish-base: no message, but it stays open
-        sys.excepthook = lambda *e: traceback.print_exception(*e)
+        sys.excepthook = traceback.print_exception
     app.setDesktopFileName("os.skillfish.ai")
     app.setWindowIcon(QIcon(ICON))
     # First run: wizard (only if the stack/model isn't set up yet).

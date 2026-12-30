@@ -53,7 +53,7 @@ def main():
             L("Errore imprevisto: %s. I dettagli sono nel registro di sistema.",
               "Unexpected error: %s. The details are in the system log.") % what, 10))
     except Exception:                       # an older skillfish-base: no message, but it stays open
-        sys.excepthook = lambda *e: traceback.print_exception(*e)
+        sys.excepthook = traceback.print_exception
     w.show()
     w.raise_()
     w.activateWindow()
