@@ -117,7 +117,7 @@ class Guide:
             if "shot" in s:
                 image = urllib.parse.quote(s["shot"] + ("|" + self.t(s["mark"]) if "mark" in s else ""))
                 if wide < 2 * STEP_WIDTH:       # narrow window: the picture goes under the text
-                    text += '<p><img src="%s"></p>' % image
+                    text += '<p><img src="%s" width="%d"></p>' % (image, min(STEP_WIDTH, max(120, wide - 80)))
                 else:
                     cell = '<td width="%d" %s><img src="%s"></td>' % (STEP_WIDTH, line, image)
             out.append('<tr><td width="26" %s><p style="color:%s;font-size:18px"><b>%d</b></p></td><td %s %s>%s</td>%s</tr>' % (
