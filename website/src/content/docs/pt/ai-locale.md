@@ -28,18 +28,18 @@ O que muda na prática:
 
 - **Um serviço em vez de um conjunto de Docker.** Antes eram três contêineres (Ollama, OpenWebUI, Dockge) mais uma imagem própria de uns 6,5 GB; agora é só o `skillfish-unsloth.service`.
 - **Os modelos vêm do Hugging Face.** O Unsloth baixa arquivos **GGUF** direto do catálogo completo do Hugging Face, e não de um registro selecionado, então a variedade de modelos e quantizações é muito maior — incluindo as compilações que a própria equipe do Unsloth publica.
-- **Por si só responde apenas à própria máquina.** De fora chega-se a ele pelo Remote Manager, que autentica por PAM. Se quiseres que responda também aos outros dispositivos de casa, a secção IA tem um interruptor que o abre à rede local, com o seu próprio utilizador e palavra-passe.
+- **Por si só responde apenas à própria máquina.** De fora chega-se a ele pelo Remote Manager, que autentica por PAM. Se quiseres que responda também aos outros dispositivos de casa, a secção IA tem um interruptor que o abre à rede local, com o seu próprio usuário e palavra-passe.
 
 
 ## Os modelos
 
-Os modelos são ficheiros **GGUF** do catálogo da Hugging Face, e chegam de dois sítios: a secção **IA** do [Control Center](/pt/docs/control-center), onde escreves o nome do repositório (por exemplo `unsloth/Qwen3-4B-GGUF`) e escolhes a variante da lista, com os tamanhos; ou o Hub dentro do Unsloth Studio, que tem a pesquisa e as fichas completas.
+Os modelos são arquivos **GGUF** do catálogo da Hugging Face, e chegam de dois sítios: a secção **IA** do [Control Center](/pt/docs/control-center), onde escreves o nome do repositório (por exemplo `unsloth/Qwen3-4B-GGUF`) e escolhes a variante da lista, com os tamanhos; ou o Hub dentro do Unsloth Studio, que tem a pesquisa e as fichas completas.
 
 Regra prática nesta placa: os 16 GB de GDDR6 são partilhados entre sistema e GPU, por isso convém ficar abaixo dos ~11 GB de pesos para deixar espaço ao resto.
 
 ## Ligar, atualizar e a chave
 
-A secção **IA** do [Control Center](/pt/docs/control-center) liga e desliga o motor, ativa-o no arranque e mostra a versão com a atualização num clique. O mesmo está no [Remote Manager](/pt/docs/controllo-remoto), pelo navegador.
+A secção **IA** do [Control Center](/pt/docs/control-center) liga e desliga o motor, ativa-o na inicialização e mostra a versão com a atualização num clique. O mesmo está no [Remote Manager](/pt/docs/controllo-remoto), pelo navegador.
 
 O Unsloth gera uma senha ao acaso quando se instala, e **desliga-se sozinho ao fim de uma hora** se essa senha não for mudada. Esse passo é feito pela secção IA: escolhes a senha do Studio e a chave API é criada com ela. A chave é como a janela e o Remote Manager falam com o motor; os modelos em disco, a memória (VRAM, GTT, RAM, swap) e um teste de chat com os tokens por segundo medidos ficam ao lado.
 
@@ -50,7 +50,7 @@ Tem em conta que:
 
 ## Dar mais memória ao modelo
 
-O ambiente de trabalho ocupa memória que o modelo poderia usar. Na secção IA desliga-se, e escolhe-se também quanto desligar: **Studio ligado**, ou seja só o ambiente de trabalho; **só o motor, com página web**; **só o motor, só API**, que deixa o llama-server sozinho na porta 8888, com a mesma API e a mesma chave de antes. Medido numa placa com um modelo carregado: 567 MB de memória de sistema passam a 115.
+O área de trabalho ocupa memória que o modelo poderia usar. Na secção IA desliga-se, e escolhe-se também quanto desligar: **Studio ligado**, ou seja só a área de trabalho; **só o motor, com página web**; **só o motor, só API**, que deixa o llama-server sozinho na porta 8888, com a mesma API e a mesma chave de antes. Medido numa placa com um modelo carregado: 567 MB de memória de sistema passam a 115.
 
 Daí em diante a máquina comanda-se pelo Remote Manager de outro computador, ou por ssh. O modelo do motor nu escolhe-se antes, no mesmo cartão.
 

@@ -5,7 +5,7 @@ group: Uso
 order: 1
 ---
 
-O SkillFishOS nasceu para jogar. Todo o conjunto de jogos já vem configurado; no primeiro arranque uma janela pergunta quais programas você quer (Steam e Heroic já vêm marcados), e você acrescenta **seus** jogos e **suas** ROMs.
+O SkillFishOS nasceu para jogar. Todo o conjunto de jogos já vem configurado; na primeira inicialização uma janela pergunta quais programas você quer (Steam e Heroic já vêm marcados), e você acrescenta **seus** jogos e **suas** ROMs.
 
 ## A nossa Mesa (driver Vulkan)
 

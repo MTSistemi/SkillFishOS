@@ -55,7 +55,7 @@ Os termos que se repetem por toda a documentação, cada um explicado em uma lin
 
 **Debian sid** — o ramo *unstable* do Debian, sempre atualizado mas sujeito a regressões: a base do SkillFishOS (veja [Atualizações](/pt/docs/aggiornamenti)).
 
-**KDE Plasma 6** — o ambiente de trabalho usado, vestido com o visual steampunk.
+**KDE Plasma 6** — a área de trabalho usada, vestida com o visual steampunk.
 
 **linux-tkg** — a receita de compilação do kernel (Frogging-Family) em que se baseia o kernel sob medida do SkillFishOS.
 

@@ -35,7 +35,7 @@ A tensão tem um limite: desde a 26.12.7 o governador não passa de **1075 mV**.
 
 ## Overclock e undervolt da CPU
 
-A CPU tem **6 núcleos / 12 threads** Zen 2 “Oberon” do jeito que a placa se apresenta, e **8 / 16** depois de Control Center → Tuner → **Núcleos** → **Desbloquear os 8 núcleos** (**Antes do arranque (EFI)** faz isso sem a reinicialização extra). Ela roda na frequência de fábrica até você clicar em **Salvar no boot** no painel da CPU: isso grava o `/etc/bc250-smu-oc.conf` e ativa o serviço de uma passada só **`bc250-smu-oc.service`**, que aplica os valores a cada boot pelo projeto [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc). Depois de aplicar ele aparece como *inactive* — é normal (é de uma passada só).
+A CPU tem **6 núcleos / 12 threads** Zen 2 “Oberon” do jeito que a placa se apresenta, e **8 / 16** depois de Control Center → Tuner → **Núcleos** → **Desbloquear os 8 núcleos** (**Antes da inicialização (EFI)** faz isso sem a reinicialização extra). Ela roda na frequência de fábrica até você clicar em **Salvar no boot** no painel da CPU: isso grava o `/etc/bc250-smu-oc.conf` e ativa o serviço de uma passada só **`bc250-smu-oc.service`**, que aplica os valores a cada boot pelo projeto [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc). Depois de aplicar ele aparece como *inactive* — é normal (é de uma passada só).
 
 O que medimos forçando a **nossa** placa:
 
@@ -52,7 +52,7 @@ CPU e GPU dividem o **mesmo chip** e o **mesmo orçamento de energia**. Sob carg
 
 ## As 40 unidades de computação, em tempo real
 
-A BC-250 tem **40 CU** (20 pares), mas o driver habilita **24** por padrão. O SkillFishOS as leva a 40 **na inicialização, sem passo extra**; pelo [Tuner](/pt/docs/control-center) você ajusta o número **ao vivo**, de 8 a 40, escrevendo a quantidade desejada ou clicando nos 20 quadradinhos pareados. Qualquer par pode ser desligado, inclusive um dos primeiros 24. **Manter no arranque** conserva a sua escolha depois de reiniciar.
+A BC-250 tem **40 CU** (20 pares), mas o driver habilita **24** por padrão. O SkillFishOS as leva a 40 **na inicialização, sem passo extra**; pelo [Tuner](/pt/docs/control-center) você ajusta o número **ao vivo**, de 8 a 40, escrevendo a quantidade desejada ou clicando nos 20 quadradinhos pareados. Qualquer par pode ser desligado, inclusive um dos primeiros 24. **Manter na inicialização** conserva a sua escolha depois de reiniciar.
 
 Com as 40 CU a GPU marca **11385 GFLOPS** FP32 (vkpeak) a frio, contra cerca de **6141** com as 24 de partida: **+85%**. Sob esforço contínuo (a quente) fica em torno de **10214 GFLOPS**. A banda de memória medida (clpeak) é de **~350–367 GB/s**.
 

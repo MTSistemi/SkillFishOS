@@ -171,11 +171,34 @@ def test_the_fan_of_a_graphics_card_is_left_to_it(hwmon, tmp_path):
     assert hwmon.suggested(*board(hwmon, tmp_path, chip="amdgpu", key="amdgpu.0"))[0] == ""
 
 
-def test_the_wrong_output_saved_by_older_releases_is_corrected(hwmon, tmp_path):
-    right = lambda chosen, **k: hwmon.right_output(chosen, *board(hwmon, tmp_path, **k))
+def test_the_wrong_output_saved_by_older_releases_is_corrected(hwmon, tmp_path, monkeypatch):
+    monkeypatch.setattr(hwmon, "is_bc250", lambda: True)
+    right = lambda chosen, seen=(), **k: hwmon.right_output(chosen, *board(hwmon, tmp_path, **k), seen)
     assert right("nct6687.2592:pwm6") == "nct6687.2592:pwm2"
     assert right("nct6687.2592:pwm6", turning=6) == "nct6687.2592:pwm6"     # a real fan there
     assert right("nct6687.2592:pwm6", turning=0) == "nct6687.2592:pwm6"     # nothing better
     assert right("nct6687.2592:pwm3") == "nct6687.2592:pwm3"                # chosen by hand
     assert right("nct6779.656:pwm6") == "nct6779.656:pwm6"                  # another board
     assert right("") == ""
+    # a fan that turned before and now reads zero is still the one that was chosen
+    assert right("nct6687.2592:pwm6", seen={"nct6687.2592:fan6"}) == "nct6687.2592:pwm6"
+    # a PC with the same chip: pwm6 may be a real fan without the speed wire, and pwm2
+    # the one of the processor
+    monkeypatch.setattr(hwmon, "is_bc250", lambda: False)
+    assert right("nct6687.2592:pwm6") == "nct6687.2592:pwm6"
+
+
+def test_the_board_is_known_by_its_processor(hwmon, tmp_path):
+    cpuinfo = tmp_path / "cpuinfo"
+    cpuinfo.write_text("processor\t: 0\nmodel name\t: AMD BC-250\n")
+    assert hwmon.is_bc250(str(cpuinfo))
+    cpuinfo.write_text("processor\t: 0\nmodel name\t: AMD Ryzen 7 5800X\n")
+    assert not hwmon.is_bc250(str(cpuinfo)) and not hwmon.is_bc250(str(tmp_path / "missing"))
+
+
+def test_the_fan_watched_in_the_test_belongs_to_the_output(hwmon):
+    turning = ["0000:03:00.0:fan1", "nct6775.656:fan1", "nct6775.656:fan2"]
+    assert hwmon.fan_of("nct6775.656:pwm2", turning) == "nct6775.656:fan2"
+    assert hwmon.fan_of("nct6775.656:pwm5", turning) == "nct6775.656:fan1"
+    assert hwmon.fan_of("it87.2624:pwm1", turning) == ""        # not the graphics card's
+    assert hwmon.fan_of("", turning) == ""

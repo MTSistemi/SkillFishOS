@@ -634,6 +634,7 @@ class Demone(object):
         # the channels that have read something other than zero at least
         # once since the machine was switched on (see pubblica)
         self.mai_vivi = set()
+        self.proposed = False       # the temperatures in use are ours, nobody chose them
         # the history for the chart: key -> [[second, value], ...]
         self.storia = {}
 
@@ -792,6 +793,7 @@ class Demone(object):
         if m != self.conf_mtime:
             self.conf_mtime = m
             self.conf = carica_conf()
+            self.proposed = False
             self.giochi.conf = self.conf
             self.ultimo_duty = None
             # the source or the output may have changed
@@ -802,12 +804,14 @@ class Demone(object):
     def giro(self, canali, pwm):
         # The corrected output stays until the settings are read again: a fan that
         # stops turning must not send us back to the wrong one.
-        self.conf["pwm"] = hwmon.right_output(self.conf["pwm"], canali.values(), (pwm or {}).values())
+        self.conf["pwm"] = hwmon.right_output(self.conf["pwm"], canali.values(), (pwm or {}).values(), self.mai_vivi)
         if self.uscita is not None and self.uscita.chiave != self.conf["pwm"]:
             self.uscita.rilascia()
             self.uscita = None
-        if not self.conf["sorgente"] and not self.conf.get("attivo"):
-            # nothing chosen yet: these are only shown, and proposed by the windows
+        if (self.proposed or not self.conf["sorgente"]) and not self.conf.get("attivo"):
+            # Nothing chosen yet: these are only shown, and proposed by the windows.
+            # Every time, because the graphics driver may arrive after the first round.
+            self.proposed = True
             self.conf["sorgente"] = hwmon.suggested(canali.values(), (pwm or {}).values())[1]
         adesso = time.monotonic()
         t = self.temperatura(canali)
