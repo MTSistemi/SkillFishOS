@@ -74,7 +74,8 @@ fi
 # disk it still cannot, and "once" would mean every time. We got here, so the note has
 # been read, unless it was written after this start (this service restarted by hand).
 ENV=/boot/grub/grubenv
-if [ -f "$ENV" ] && [ "$ENV" -ot /proc/1 ] && command -v grub-editenv >/dev/null 2>&1; then
+STARTED=$(awk '/^btime / {print $2}' /proc/stat)
+if [ -f "$ENV" ] && [ "$(stat -c %Y "$ENV")" -lt "${STARTED:-0}" ] && command -v grub-editenv >/dev/null 2>&1; then
   NOTE=$(grub-editenv - list 2>/dev/null)
   case "$NOTE" in
     *env_block=*) ;;

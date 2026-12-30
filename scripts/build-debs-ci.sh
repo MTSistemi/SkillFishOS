@@ -480,7 +480,7 @@ put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-ai.svg usr/sh
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-ai.png usr/share/icons/hicolor/48x48/apps/skillfish-ai.png
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-ai.png usr/share/icons/hicolor/128x128/apps/skillfish-ai.png
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-ai.png usr/share/icons/hicolor/256x256/apps/skillfish-ai.png
-ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-control-center" "SkillFish AI - on-device LLM control panel" \
+ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-base (>= $VER), skillfish-control-center" "SkillFish AI - on-device LLM control panel" \
   "Downloads a language model and runs it on the integrated GPU, about five times
 faster than on the processor. Questions and answers stay on this machine."
 # The engine's unit is switched on at the FIRST install only. $2 is the version
@@ -1639,8 +1639,11 @@ if [ -d /run/systemd/system ]; then
   # firmware forgets the other entries. The installer writes it once, and an update of
   # GRUB renews the modules in /boot/grub but not that copy, unless it is told to: an
   # old core with new modules stops at "grub rescue>". Only where that file is a GRUB
-  # already: on a PC with Windows it may be the one of Windows.
-  if grep -qsa 'grub' /boot/efi/EFI/BOOT/BOOTX64.EFI && command -v debconf-set-selections >/dev/null 2>&1; then
+  # already: on a PC with Windows it may be the one of Windows. And only where nobody
+  # else has a folder of its own there: with a second Linux it may be the one of that.
+  _altri=$(ls /boot/efi/EFI 2>/dev/null | grep -vicx 'BOOT' || true)
+  if { [ "$_altri" = 1 ] || /usr/local/bin/skillfish-is-bc250 2>/dev/null; } &&
+     grep -qsa 'grub' /boot/efi/EFI/BOOT/BOOTX64.EFI && command -v debconf-set-selections >/dev/null 2>&1; then
     echo "grub-efi-amd64 grub2/force_efi_extra_removable boolean true" |
       timeout 20 debconf-set-selections >/dev/null 2>&1 || true
   fi

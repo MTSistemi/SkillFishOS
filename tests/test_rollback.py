@@ -149,3 +149,20 @@ def test_a_kernel_waiting_does_not_enter_the_restored_system(disk, tmp_path):
     assert not (cache / "pending").exists()
     assert run(TOOL, "--annulla").returncode == 0
     assert (cache / "pending").exists(), "going back brings back what was waiting"
+
+
+@pytest.mark.parametrize("then, waits", [("7.4.1-1", True), ("7.4.0-1", False)])
+def test_a_kernel_the_restored_system_asked_for_too_still_comes(disk, tmp_path, then, waits):
+    cache = disk / "@cache" / "skillfishos-kernel"
+    cache.mkdir(parents=True)
+    (cache / "pending").write_text("KVER=x\n")
+    status = "Package: base-files\nVersion: 14\n\nPackage: skillfishos-kernel\nStatus: install ok installed\nVersion: %s\n"
+    for root, version in (("@", "7.4.1-1"), ("@/.snapshots/4/snapshot", then)):
+        (disk / root / "var/lib/dpkg").mkdir(parents=True)
+        (disk / root / "var/lib/dpkg/status").write_text(status % version)
+    (disk / "@/.snapshots/4").mkdir(exist_ok=True)
+    btrfs = tmp_path / "bin" / "btrfs"
+    btrfs.write_text('#!/bin/bash\n[ "$2" = snapshot ] && cp -a "$3" "$4"\n')
+    r = run(TOOL, "4", "--yes")
+    assert r.returncode == 0, r.stderr
+    assert (cache / "pending").exists() is waits
