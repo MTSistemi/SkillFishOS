@@ -566,8 +566,8 @@ def test_a_profile_sets_the_fan_on_a_new_system_too(dash, monkeypatch):
     monkeypatch.setattr(dash, "ventola_conf", lambda: {})
     monkeypatch.setattr(dash, "ventola_scrivi", lambda c: sent.append(c) or {"ok": True})
     monkeypatch.setattr(dash, "tuner_cmd", lambda *a, **k: {"ok": True})
-    name = next(k for k, p in dash.cc_profili()["profili"].items() if p.get("ventola") in dash.CC_PRESET_VENTOLA)
-    assert dash.cc_profilo_applica(name)["ok"]
+    monkeypatch.setattr(dash, "cc_profili", lambda: {"profili": {"quiet": {"ventola": "mine", "curva": [[40, 30], [80, 100]]}}})
+    assert dash.cc_profilo_applica("quiet")["ok"]
     assert sent[0]["attivo"] and len(sent[0]["curva"]) > 1
 
 
