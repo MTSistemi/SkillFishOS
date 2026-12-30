@@ -5,7 +5,7 @@
 #   set <module> <0|1>           -> toggle a module in the config + restart if active (root)
 #   port <n>                     -> set the listen port + restart if active (root)
 # Reads are unprivileged; writes are meant to be run via pkexec.
-import sys, json, os, subprocess
+import sys, json, os, pwd, subprocess
 
 CONF = "/etc/skillfish/dashboard.json"
 SVC = "skillfish-dashboard.service"
@@ -34,6 +34,20 @@ def save(c):
         pass
 
 
+def login_name(c):
+    """The account to log in with. The configuration we ship says "skillfish", and on
+    most machines the account has another name: then it is who is asking."""
+    named = str(c.get("user") or "")
+    caller = os.environ.get("PKEXEC_UID", "")
+    for find in (lambda: pwd.getpwnam(named),
+                 lambda: pwd.getpwuid(int(caller) if caller.isdigit() else os.getuid())):
+        try:
+            return find().pw_name
+        except KeyError:
+            continue
+    return named or "skillfish"
+
+
 def sysctl(*args):
     return subprocess.run(["systemctl", *args], capture_output=True, text=True).stdout.strip()
 
@@ -53,7 +67,7 @@ def main():
         ip = subprocess.run(["hostname", "-I"], capture_output=True, text=True).stdout.split()
         host = subprocess.run(["hostname"], capture_output=True, text=True).stdout.strip()
         print(json.dumps({"active": sysctl("is-active", SVC), "enabled": sysctl("is-enabled", SVC),
-                          "port": c.get("port", 8443), "user": c.get("user", "skillfish"),
+                          "port": c.get("port", 8443), "user": login_name(c),
                           "host": host, "ip": ip[0] if ip else "", "modules": c.get("modules", {})}))
     elif cmd == "enable":
         subprocess.run(["systemctl", "enable", "--now", SVC]); print("ok")

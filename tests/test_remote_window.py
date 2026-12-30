@@ -44,3 +44,18 @@ def test_the_state_at_boot_is_in_words(window, monkeypatch, state, said):
     assert w.state_lbl.text().endswith(": " + said)
     assert w.checks["giochi"].isChecked() and not w.checks["profili"].isChecked()
     w.deleteLater()
+
+
+def test_the_account_it_names_exists(tmp_path, monkeypatch):
+    """The file we ship says "skillfish": on most machines nobody is called that."""
+    pwd = pytest.importorskip("pwd")
+    loader = importlib.machinery.SourceFileLoader("remote_ctl", str(ROOT / "apps/dashboard/skillfish-remote-ctl"))
+    ctl = importlib.util.module_from_spec(importlib.util.spec_from_loader("remote_ctl", loader))
+    loader.exec_module(ctl)
+    monkeypatch.delenv("PKEXEC_UID", raising=False)
+    me = pwd.getpwuid(os.getuid()).pw_name
+    assert ctl.login_name({"user": "nobody-is-called-this"}) == me
+    assert ctl.login_name({}) == me
+    assert ctl.login_name({"user": "root"}) == "root"
+    monkeypatch.setenv("PKEXEC_UID", "0")
+    assert ctl.login_name({"user": "nobody-is-called-this"}) == "root"

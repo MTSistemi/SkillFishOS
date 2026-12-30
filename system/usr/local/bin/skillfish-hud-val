@@ -103,19 +103,19 @@ get(){
               [ -z "$v" ] && v=$(cpu_temp_generico)
               [ -n "$v" ] && echo "$v" | awk '{printf "%.0f",$1/1000}' ;;
     gpu_freq) f=$(cat /run/skillfish-gpu-freq 2>/dev/null)   # current_gfxclk, published by the sampler
-              if [ -n "$f" ]; then echo "${f}Mhz"
+              if [ -n "$f" ]; then echo "${f} MHz"
               else
                 # AMD: il livello attivo e' quello segnato con l'asterisco
-                v=$(awk '/\*/{print $2}' /sys/class/drm/card0/device/pp_dpm_sclk 2>/dev/null)
+                v=$(awk '/\*/{sub(/Mhz/," MHz",$2); print $2}' /sys/class/drm/card0/device/pp_dpm_sclk 2>/dev/null)
                 # Intel: i915 e xe pubblicano la frequenza reale in MHz, in due
                 # posti diversi a seconda della generazione.
                 if [ -z "$v" ]; then
                   for g in /sys/class/drm/card[0-9]/gt_act_freq_mhz                            /sys/class/drm/card[0-9]/gt/gt0/rps_act_freq_mhz; do
-                    [ -r "$g" ] && { v="$(cat "$g" 2>/dev/null)Mhz"; break; }
+                    [ -r "$g" ] && { v="$(cat "$g" 2>/dev/null) MHz"; break; }
                   done
                 fi
                 # Un hwmon di scheda video che espone freq1_input, in Hz
-                [ -z "$v" ] && { g=$(drm_any freq1_input); [ -n "$g" ] && v=$(awk '{printf "%dMhz",$1/1000000}' "$g"); }
+                [ -z "$v" ] && { g=$(drm_any freq1_input); [ -n "$g" ] && v=$(awk '{printf "%d MHz",$1/1000000}' "$g"); }
                 # nouveau: la frequenza sta in debugfs, non in sysfs, e serve root.
                 # ⚠️ Sulle schede dalla Maxwell in poi (qui una GP107) il file c'e'
                 # ma risponde ENODEV: nouveau non implementa il controllo dei
@@ -123,7 +123,7 @@ get(){
                 # dove non risponde, la voce resta vuota e la riga non compare.
                 if [ -z "$v" ]; then
                   p=$(cat /sys/kernel/debug/dri/0/pstate 2>/dev/null | sed -n 's/.*AC: core \([0-9]\{1,\}\).*//p' | head -1)
-                  [ -n "$p" ] && v="${p}Mhz"
+                  [ -n "$p" ] && v="${p} MHz"
                 fi
                 [ -n "$v" ] && echo "$v"
               fi ;;
