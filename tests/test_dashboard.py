@@ -603,3 +603,19 @@ def test_without_zerotier_the_card_says_so_and_why_the_installation_failed(dash,
     assert dash.zt_status()["installed"] is False and dash.zt_status()["installing"]
     job.update(running=False, done=True, rc=100, log="E: no network")
     assert dash.zt_status()["error"] == "E: no network"
+
+
+def test_the_fan_page_says_that_the_service_is_off(server, dash, monkeypatch):
+    monkeypatch.setitem(dash.CONFIG, "modules", {"ventola": True})
+    monkeypatch.setattr(dash, "ventola_stato", lambda: {})
+    monkeypatch.setattr(dash, "ventola_demone", lambda: False)
+    answer = json.loads(ask(server, "GET", "/api/ventola", Cookie="sfdash=" + dash.make_token(ME) + "; sflang=en")[1])
+    assert answer["ok"] is False and "service is off" in answer["error"]
+
+
+def test_no_preset_and_no_default_goes_over_the_limit_of_the_gpu(dash):
+    presets = json.loads((ROOT / "system/usr/share/skillfish/tuner-presets.json").read_text(encoding="utf-8"))["presets"]
+    assert max(p["gpu"]["max_mhz"] for p in presets) <= 2100
+    # an empty request to these moved the GPU to 2200 MHz, and no page of ours used them
+    source = (ROOT / "apps/dashboard/skillfish-dashboardd").read_text(encoding="utf-8")
+    assert '"/api/tuner/gpu"' not in source and '"/api/tuner/test-gpu"' not in source

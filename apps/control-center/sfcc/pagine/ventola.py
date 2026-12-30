@@ -60,6 +60,11 @@ def nominale(etichetta):
     return RAIL_FISSE.get(e)
 
 
+def preset_of(conf):
+    """The name of the curve on the page: with none saved yet it is the balanced one."""
+    return conf.get("preset") if conf.get("curva") else "equilibrato"
+
+
 class Prova(QThread):
     finita = pyqtSignal(object)         # the reply of the helper
 
@@ -163,7 +168,7 @@ class Pagina(PaginaBase):
             self.gruppo.addButton(r)
             pr.addWidget(r)
             pr.addWidget(Aiuto(aiuto_preset(k), nome_preset(k)))
-            if self.conf.get("preset") == k:
+            if preset_of(self.conf) == k:
                 r.setChecked(True)
         self.gruppo.buttonClicked.connect(self._prova_preset)
         pr.addStretch(1)
@@ -228,7 +233,7 @@ class Pagina(PaginaBase):
         self.curva.imposta(c.get("curva") or PRESET["equilibrato"])
         self.gruppo.setExclusive(False)
         for b in self.gruppo.buttons():
-            b.setChecked(b.chiave == c.get("preset"))
+            b.setChecked(b.chiave == preset_of(c))
         self.gruppo.setExclusive(True)
         self.interruttore.setChecked(bool(c.get("attivo")))
         self.minimo.setValue(int(c.get("minimo", 30)))
