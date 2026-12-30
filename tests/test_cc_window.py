@@ -229,6 +229,20 @@ def test_a_fan_test_that_did_not_run_says_nothing_about_the_fan(window):
     assert "firmware" in p.et_prova.text()
 
 
+def test_on_a_new_system_the_fan_page_names_the_curve_it_shows(window, monkeypatch, tmp_path):
+    ventola = module("ventola")
+    monkeypatch.setattr(ventola, "VENTOLA_CONF", str(tmp_path / "not-there.json"))
+    monkeypatch.setattr(ventola, "ventola_viva", lambda: {"pwm": "chip.0:pwm2", "sorgente": ["cpu.0:temp1"], "sensori": []})
+    w = window("ventola")
+    p = w.pagine["ventola"]
+    p.aggiorna()
+    assert p._preset_scelto() == "equilibrato"
+    p.interruttore.setChecked(True)
+    p.salva()
+    sent = [a for a in w.demone.asked if a["cmd"] == "ventola"][-1]["dati"]
+    assert sent["pwm"] == "chip.0:pwm2" and sent["sorgente"] == ["cpu.0:temp1"] and sent["attivo"]
+
+
 def test_the_fan_page_follows_the_file_too(window, monkeypatch, tmp_path):
     ventola = module("ventola")
     conf = tmp_path / "ventola.json"

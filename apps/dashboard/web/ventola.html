@@ -532,7 +532,7 @@ function rifaiPreset(){
   const box=$("#preset"); box.innerHTML="";
   for(const k of ["silenzioso","equilibrato","prestazioni","massimo"]){
     const l=document.createElement("label");
-    l.innerHTML='<input type="radio" name="pset" value="'+k+'"'+(CONF.preset===k?" checked":"")+'/> '+
+    l.innerHTML='<input type="radio" name="pset" value="'+k+'"'+((CONF.curva?CONF.preset:"equilibrato")===k?" checked":"")+'/> '+
                 (sfT("v_p_"+k)||k);
     l.querySelector("input").onchange=()=>{
       // ⚠️ La curva si ridisegna SUBITO: il nome da solo non dice quanto sale la
