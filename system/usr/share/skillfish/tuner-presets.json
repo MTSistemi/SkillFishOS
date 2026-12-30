@@ -4,9 +4,9 @@
       "name": "Efficient",
       "name_it": "Efficiente",
       "name_en": "Efficient",
-      "desc": "The sweet spot with 40 CUs: nearly the same FPS as 2200 MHz for 10 °C and 18 W less. Measured: at 2200 the GPU throttles back to ~1859 MHz anyway.",
-      "desc_it": "Il punto dolce con 40 CU: quasi gli stessi FPS di 2200 MHz ma 10 °C e 18 W in meno. Misurato: a 2200 la GPU throttla comunque a ~1859 MHz.",
-      "desc_en": "The sweet spot with 40 CUs: nearly the same FPS as 2200 MHz for 10 °C and 18 W less. Measured: at 2200 the GPU throttles back to ~1859 MHz anyway.",
+      "desc": "The sweet spot with 40 CUs: nearly the FPS of the highest clock, with 10 °C and 18 W less.",
+      "desc_it": "Il punto dolce con 40 CU: quasi gli FPS della frequenza più alta, con 10 °C e 18 W in meno.",
+      "desc_en": "The sweet spot with 40 CUs: nearly the FPS of the highest clock, with 10 °C and 18 W less.",
       "cpu": {
         "frequency": 3500,
         "scale": 0,
@@ -24,9 +24,9 @@
       },
       "thermal_guard": 95,
       "name_pl": "Wydajny",
-      "desc_pl": "Złoty środek przy 40 CU: niemal ten sam FPS co przy 2200 MHz, ale o 10 °C i 18 W mniej. Zmierzone: przy 2200 GPU i tak schodzi do ~1859 MHz.",
+      "desc_pl": "Złoty środek przy 40 CU: niemal tyle FPS co przy najwyższym taktowaniu, ale o 10 °C i 18 W mniej.",
       "name_uk": "Ефективний",
-      "desc_uk": "Золота середина на 40 CU: майже той самий FPS, що й на 2200 МГц, але на 10 °C і 18 Вт менше. Виміряно: на 2200 ГП усе однознижується до ~1859 МГц."
+      "desc_uk": "Золота середина на 40 CU: майже стільки ж FPS, як на найвищій частоті, але на 10 °C і 18 Вт менше."
     },
     {
       "name": "Stock",
@@ -88,9 +88,9 @@
       "name": "Turbo",
       "name_it": "Turbo",
       "name_en": "Turbo",
-      "desc": "High boost. CPU 3900 MHz ~1199 mV (undervolt), GPU 2200 MHz.",
-      "desc_it": "Spinta alta. CPU 3900 MHz ~1199 mV (undervolt), GPU 2200 MHz.",
-      "desc_en": "High boost. CPU 3900 MHz ~1199 mV (undervolt), GPU 2200 MHz.",
+      "desc": "High boost. CPU 3900 MHz ~1199 mV (undervolt), GPU 2100 MHz.",
+      "desc_it": "Spinta alta. CPU 3900 MHz ~1199 mV (undervolt), GPU 2100 MHz.",
+      "desc_en": "High boost. CPU 3900 MHz ~1199 mV (undervolt), GPU 2100 MHz.",
       "cpu": {
         "frequency": 3900,
         "scale": -24,
@@ -99,7 +99,7 @@
       "gpu": {
         "min_mhz": 350,
         "min_mv": 700,
-        "max_mhz": 2200,
+        "max_mhz": 2100,
         "max_mv": 1000
       },
       "fan": {
@@ -108,17 +108,17 @@
       },
       "thermal_guard": 95,
       "name_pl": "Turbo",
-      "desc_pl": "Mocne podkręcenie. CPU 3900 MHz ~1199 mV (undervolt), GPU 2200 MHz.",
+      "desc_pl": "Mocne podkręcenie. CPU 3900 MHz ~1199 mV (undervolt), GPU 2100 MHz.",
       "name_uk": "Турбо",
-      "desc_uk": "Сильний розгін. ЦП 3900 МГц ~1199 мВ (зниження напруги), ГП 2200 МГц."
+      "desc_uk": "Сильний розгін. ЦП 3900 МГц ~1199 мВ (зниження напруги), ГП 2100 МГц."
     },
     {
       "name": "Crazy",
       "name_it": "Crazy",
       "name_en": "Crazy",
-      "desc": "Validated maximum. CPU 4.0 GHz ~1224 mV (undervolt), GPU 2200 MHz.",
-      "desc_it": "Massimo validato. CPU 4.0 GHz ~1224 mV (undervolt), GPU 2200 MHz.",
-      "desc_en": "Validated maximum. CPU 4.0 GHz ~1224 mV (undervolt), GPU 2200 MHz.",
+      "desc": "Validated maximum. CPU 4.0 GHz ~1224 mV (undervolt), GPU 2100 MHz.",
+      "desc_it": "Massimo validato. CPU 4.0 GHz ~1224 mV (undervolt), GPU 2100 MHz.",
+      "desc_en": "Validated maximum. CPU 4.0 GHz ~1224 mV (undervolt), GPU 2100 MHz.",
       "cpu": {
         "frequency": 4000,
         "scale": -36,
@@ -127,7 +127,7 @@
       "gpu": {
         "min_mhz": 350,
         "min_mv": 700,
-        "max_mhz": 2200,
+        "max_mhz": 2100,
         "max_mv": 1000
       },
       "fan": {
@@ -136,9 +136,9 @@
       },
       "thermal_guard": 95,
       "name_pl": "Szalony",
-      "desc_pl": "Zwalidowane maksimum. CPU 4,0 GHz ~1224 mV (undervolt), GPU 2200 MHz.",
+      "desc_pl": "Zwalidowane maksimum. CPU 4,0 GHz ~1224 mV (undervolt), GPU 2100 MHz.",
       "name_uk": "Екстремальний",
-      "desc_uk": "Перевірений максимум. ЦП 4,0 ГГц ~1224 мВ (зниження напруги), ГП 2200 МГц."
+      "desc_uk": "Перевірений максимум. ЦП 4,0 ГГц ~1224 мВ (зниження напруги), ГП 2100 МГц."
     }
   ]
 }

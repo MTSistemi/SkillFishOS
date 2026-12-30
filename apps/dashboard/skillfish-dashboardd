@@ -4324,6 +4324,7 @@ class Handler(BaseHTTPRequestHandler):
             s = ventola_stato()
             return self._json(200, {
                 "ok": bool(s),
+                "error": "" if s else "The fan service is off: without it there are no sensors to read.",
                 "demone": ventola_demone(),
                 "stato": s,
                 "conf": ventola_conf(),
@@ -4560,14 +4561,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, tuner_cmd([{"cmd": cmd, "mhz": int(data.get("mhz", 3700)),
                                                "scale": int(data.get("scale", 0)),
                                                "temp": int(data.get("temp", 85))}]))
-        if path == "/api/tuner/gpu":
-            if not self._guard("tuner"):
-                return None
-            return self._json(200, tuner_cmd([{"cmd": "apply-gpu",
-                                               "minmhz": int(data.get("minmhz", 350)),
-                                               "minmv": int(data.get("minmv", 700)),
-                                               "maxmhz": int(data.get("maxmhz", 2200)),
-                                               "maxmv": int(data.get("maxmv", 1000))}]))
         if path == "/api/tuner/cu":
             if not self._guard("tuner"):
                 return None
@@ -4603,14 +4596,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, tuner_cmd([{"cmd": "test-cpu", "mhz": int(data.get("mhz", 3700)),
                                                "scale": int(data.get("scale", 0)),
                                                "temp": int(data.get("temp", 85))}], timeout=150))
-        if path == "/api/tuner/test-gpu":
-            if not self._guard("tuner"):
-                return None
-            return self._json(200, tuner_cmd([{"cmd": "test-gpu",
-                                               "minmhz": int(data.get("minmhz", 350)),
-                                               "minmv": int(data.get("minmv", 700)),
-                                               "maxmhz": int(data.get("maxmhz", 2200)),
-                                               "maxmv": int(data.get("maxmv", 1000))}], timeout=150))
         if path == "/api/tuner/suggest-uv":
             if not self._guard("tuner"):
                 return None
