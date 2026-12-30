@@ -38,6 +38,7 @@ GRUBDEF=/etc/default/grub
 ACTION="${1:-enable}"
 
 L() { printf '%s' "$2"; }
+Lf() { shift; _f="$1"; shift; printf "$_f" "$@"; }
 [ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
 need_root() { [ "$(id -u)" = 0 ] || { echo "$(L 'serve root' 'this needs root')" >&2; exit 1; }; }
 
@@ -87,14 +88,14 @@ case "$ACTION" in
       echo "$(L "non è una BC-250: non tocco l'ACPI (usa --force se sai cosa stai facendo)." "not a BC-250: the ACPI is left alone (--force if you know what you are doing).")"
       exit 0
     fi
-    [ -f "$AML" ] || { echo "$(L "manca $AML" "$AML is missing")" >&2; exit 1; }
+    [ -f "$AML" ] || { echo "$(Lf "manca %s" "%s is missing" "$AML")" >&2; exit 1; }
     # the kernel looks for the tables at this exact path inside the early cpio
     tmp=$(mktemp -d)
     mkdir -p "$tmp/kernel/firmware/acpi"
     cp "$AMLDIR"/SSDT-*.aml "$tmp/kernel/firmware/acpi/"
     # beside it and then in its place: a table cut short by a full disk would be loaded
     (cd "$tmp" && find kernel | cpio -H newc --create --quiet) > "$CPIO.new" && sync "$CPIO.new" ||
-      { rm -rf "$tmp" "$CPIO.new"; echo "$(L "non riesco a scrivere $CPIO" "cannot write $CPIO")" >&2; exit 1; }
+      { rm -rf "$tmp" "$CPIO.new"; echo "$(Lf "non riesco a scrivere %s" "cannot write %s" "$CPIO")" >&2; exit 1; }
     mv -f "$CPIO.new" "$CPIO"
     rm -rf "$tmp"
     sed -i '/^GRUB_EARLY_INITRD_LINUX_CUSTOM=/d' "$GRUBDEF"

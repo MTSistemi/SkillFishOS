@@ -15,6 +15,7 @@
 # kernel has started.
 set -e
 L() { printf '%s' "$2"; }
+Lf() { shift; _f="$1"; shift; printf "$_f" "$@"; }
 [ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
 
 ESP=/boot/efi
@@ -72,7 +73,7 @@ case "${1:-stato}" in
   installa|install)
     rifiuta_fuori_dalla_bc250
     rifiuta_con_secure_boot
-    [ -d "$ESP/EFI" ] || { echo "$(L "ESP non montata in $ESP" "ESP not mounted on $ESP")" >&2; exit 1; }
+    [ -d "$ESP/EFI" ] || { echo "$(Lf "ESP non montata in %s" "ESP not mounted on %s" "$ESP")" >&2; exit 1; }
     install -D -m 0644 "$SORG" "$DEST"
     n=$(voce)
     set -- $(disco)
@@ -84,19 +85,19 @@ case "${1:-stato}" in
     num=${n#Boot}
     resto=$(efibootmgr | grep BootOrder | cut -d' ' -f2 | tr ',' '\n' | grep -v "^$num$" | paste -sd, -)
     efibootmgr -q --bootorder "$num${resto:+,$resto}"
-    echo "$(L "installato: $n per primo, poi $resto" "installed: $n first, then $resto")"
+    echo "$(Lf "installato: %s per primo, poi %s" "installed: %s first, then %s" "$n" "$resto")"
     ;;
   togli|remove)
     n=$(voce)
     [ -n "$n" ] && efibootmgr -q --bootnum "${n#Boot}" --delete-bootnum
-    echo "$(L "voce tolta${n:+ ($n)}; il file resta in $DEST" "entry removed${n:+ ($n)}; the file stays in $DEST")"
+    echo "$(Lf "voce tolta%s; il file resta in %s" "entry removed%s; the file stays in %s" "${n:+ ($n)}" "$DEST")"
     ;;
   prova|try)
     rifiuta_fuori_dalla_bc250
     rifiuta_con_secure_boot
     # one boot only, through BootNext: BootOrder is untouched, so if the
     # program hangs the following power cycle boots the normal way
-    [ -d "$ESP/EFI" ] || { echo "$(L "ESP non montata in $ESP" "ESP not mounted on $ESP")" >&2; exit 1; }
+    [ -d "$ESP/EFI" ] || { echo "$(Lf "ESP non montata in %s" "ESP not mounted on %s" "$ESP")" >&2; exit 1; }
     install -D -m 0644 "$SORG" "$DEST"
     n=$(voce)
     if [ -z "$n" ]; then
@@ -110,7 +111,7 @@ case "${1:-stato}" in
     fi
     efibootmgr -q --bootnext "${n#Boot}"
     o=$(efibootmgr | grep BootOrder | cut -d' ' -f2)
-    echo "$(L "al prossimo avvio parte $n una volta sola; poi l'ordine resta $o" "$n runs at the next start, once; after that the order is still $o")"
+    echo "$(Lf "al prossimo avvio parte %s una volta sola; poi l'ordine resta %s" "%s runs at the next start, once; after that the order is still %s" "$n" "$o")"
     ;;
   *) echo "$(L uso usage): $0 status|install|try|remove" >&2; exit 2 ;;
 esac
