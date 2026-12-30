@@ -547,3 +547,25 @@ def test_the_descriptions_of_the_programs_lose_everything_but_text():
     assert "setAttribute" not in page.split("function sanitize", 1)[1].split("async function", 1)[0]
     card = (WEB / "app.js").read_text(encoding="utf-8")
     assert "esc(ver)" in card and "esc(s.backend" in card
+
+
+def test_the_way_back_from_ai_mode_works_with_the_ai_card_off(server, dash, monkeypatch):
+    asked = []
+    monkeypatch.setattr(dash, "ai_mode", lambda action: asked.append(action) or {"ok": True})
+    cookie = "sfdash=" + dash.make_token(ME)
+    assert ask(server, "GET", "/api/ai/mode", Cookie=cookie)[0] == 200
+    assert ask(server, "POST", "/api/ai/mode", '{"azione": "off"}', Cookie=cookie)[0] == 200
+    assert ask(server, "POST", "/api/ai/mode", '{"azione": "on"}', Cookie=cookie)[0] == 403
+    assert asked == ["stato", "off"]
+    assert ask(server, "POST", "/api/ai/mode", '{"azione": "off"}')[0] == 401
+
+
+def test_a_profile_sets_the_fan_on_a_new_system_too(dash, monkeypatch):
+    sent = []
+    monkeypatch.setattr(dash, "e_bc250", lambda: False)
+    monkeypatch.setattr(dash, "ventola_conf", lambda: {})
+    monkeypatch.setattr(dash, "ventola_scrivi", lambda c: sent.append(c) or {"ok": True})
+    monkeypatch.setattr(dash, "tuner_cmd", lambda *a, **k: {"ok": True})
+    name = next(k for k, p in dash.cc_profili()["profili"].items() if p.get("ventola") in dash.CC_PRESET_VENTOLA)
+    assert dash.cc_profilo_applica(name)["ok"]
+    assert sent[0]["attivo"] and len(sent[0]["curva"]) > 1

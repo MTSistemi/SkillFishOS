@@ -806,6 +806,12 @@ class Demone(object):
                 self.uscita = None
 
     def giro(self, canali, pwm):
+        # The corrected output stays until the settings are read again: a fan that
+        # stops turning must not send us back to the wrong one.
+        self.conf["pwm"] = hwmon.right_output(self.conf["pwm"], canali.values(), (pwm or {}).values())
+        if self.uscita is not None and self.uscita.chiave != self.conf["pwm"]:
+            self.uscita.rilascia()
+            self.uscita = None
         adesso = time.monotonic()
         t = self.temperatura(canali)
         w = self.watt(canali)
@@ -839,10 +845,10 @@ class Demone(object):
             self.uscita = None
             self.ultimo_duty = None
 
-        self.pubblica(canali, t, w, duty, prelancio)
+        self.pubblica(canali, t, w, duty, prelancio, pwm)
         return t, duty
 
-    def pubblica(self, canali, t, w, duty, prelancio):
+    def pubblica(self, canali, t, w, duty, prelancio, pwm=None):
         u"""Lo stato per la finestra, che gira da utente e non puo' leggere tutto.
 
         ⚠️ NON SI PUBBLICA CIO' CHE NON E' MAI STATO VIVO. Sulla BC-250 il chip
@@ -893,8 +899,15 @@ class Demone(object):
         if t is not None:
             self._segna("__temperatura__", adesso, round(t, 2))
 
+        output, sources = self.conf["pwm"], self.conf["sorgente"]
+        if not output or not sources:
+            first = hwmon.suggested(canali.values(), (pwm or {}).values())
+            output, sources = output or first[0], sources or first[1]
         _scrivi_json(STATO, {
             "aggiornato": adesso,
+            # in use, or what the windows propose when nothing was chosen yet
+            "pwm": output,
+            "sorgente": sources,
             "attivo": bool(self.conf.get("attivo")),
             "in_controllo": bool(self.uscita and self.uscita.preso),
             # ⚠️ Vero quando il registro PWM non accetta cio' che ci scriviamo:

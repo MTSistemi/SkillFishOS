@@ -239,7 +239,7 @@ class Pagina(PaginaBase):
         self.guadagno.setValue(float(p.get("guadagno", 2.5)))
         self.finestra_s.setValue(int(p.get("finestra", 6)))
         self.preraffredda.setValue(int(p.get("preraffredda", 55)))
-        scelte = set(c.get("sorgente") or [])
+        scelte = set(self._sources())
         for k, casella in self.caselle_sorgente.items():
             casella.setChecked(k in scelte)
         self.et_salva.setText("")
@@ -383,7 +383,7 @@ class Pagina(PaginaBase):
     def _prova_uscita(self):
         sensori = (self.stato or {}).get("sensori") or []
         ventole = [x for x in sensori if x.get("type") == "fan" and x.get("value")]
-        pwm = self.conf.get("pwm") or self._scegli_pwm()
+        pwm = self._pwm()
         if not ventole or not pwm:
             QMessageBox.information(self, L("Non si può provare", "Cannot test"), L(
                 "Serve un'uscita PWM e una ventola che dia i giri.", "This needs a PWM output and a fan that reports its speed."))
@@ -513,7 +513,7 @@ class Pagina(PaginaBase):
                         if w:
                             w.deleteLater()
             self.caselle_sorgente = {}
-            scelte = set(self.conf.get("sorgente") or [])
+            scelte = set(self._sources())
             for x in temp:
                 c = QCheckBox(x["label"])
                 c.setChecked(x["key"] in scelte)
@@ -592,27 +592,17 @@ class Pagina(PaginaBase):
         p.mostra()
 
     # ---- save -------------------------------------------------------------------
-    def _scegli_pwm(self):
-        sensori = (self.stato or {}).get("sensori") or []
-        ventole = [x for x in sensori if x.get("type") == "fan" and x.get("value")]
-        chip = ventole[0]["key"].split(":")[0] if ventole else ""
-        try:
-            import hwmon
-            _, pwm = hwmon.elenca()
-        except Exception:
-            return ""
-        candidate = [p for p in pwm if p.modo is not None and p.modo >= 0]
-        if chip:
-            stesso = [p for p in candidate if p.chiave.split(":")[0] == chip]
-            candidate = stesso or candidate
-        for p in candidate:
-            if p.modo == 1:
-                return p.chiave
-        return candidate[0].chiave if candidate else ""
+    def _pwm(self):
+        """The output in use, or the one the service proposes: it knows which fan turns."""
+        return (self.stato or {}).get("pwm") or self.conf.get("pwm") or ""
+
+    def _sources(self):
+        """The temperatures chosen; on a new system the processor and the GPU."""
+        return list(self.conf.get("sorgente") or (self.stato or {}).get("sorgente") or [])
 
     def salva(self):
-        sorgenti = [k for k, c in self.caselle_sorgente.items() if c.isChecked()] or list(self.conf.get("sorgente") or [])
-        pwm = self.conf.get("pwm") or self._scegli_pwm()
+        sorgenti = [k for k, c in self.caselle_sorgente.items() if c.isChecked()] or self._sources()
+        pwm = self._pwm()
         if self.interruttore.isChecked() and not sorgenti:
             QMessageBox.warning(self, L("Manca la sorgente", "No source chosen"),
                                 L("Scegli almeno una temperatura (pannello Sorgente).", "Pick at least one temperature (Source panel)."))

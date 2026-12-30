@@ -488,7 +488,7 @@ $("#ov").onclick=e=>{ if(e.target.id==="ov") chiudi(); };
 
 $("#bsorg").onclick=()=>{
   const t=(S.stato&&S.stato.sensori||[]).filter(x=>x.type==="temp");
-  const sel=new Set(CONF.sorgente||[]);
+  const st=S.stato||{}, sel=new Set((CONF.sorgente||[]).length?CONF.sorgente:st.sorgente);  // a new system: what the service proposes
   apri(sfT("v_source")||"Sorgente",
     '<p style="color:var(--muted);font-size:.85rem;margin-bottom:8px">'+
     (sfT("v_source_h")||"La curva si legge su una temperatura sola. Sceglendone piu' d'una, comanda la piu' alta.")+'</p>'+
@@ -517,9 +517,10 @@ $("#bsic").onclick=()=>{
 };
 async function provaPwm(){
   const f=(S.stato&&S.stato.sensori||[]).find(x=>x.type==="fan"&&x.value);
-  if(!f||!CONF.pwm){ toast(sfT("v_pwm_cant")||"serve un'uscita PWM e una ventola che dia i giri"); return; }
+  const pwm=(S.stato||{}).pwm||CONF.pwm;
+  if(!f||!pwm){ toast(sfT("v_pwm_cant")||"serve un'uscita PWM e una ventola che dia i giri"); return; }
   $("#pwmres").textContent=sfT("v_pwm_run")||"prova in corso, una trentina di secondi…";
-  const r=await api("/api/ventola/prova",{pwm:CONF.pwm,fan:f.key});
+  const r=await api("/api/ventola/prova",{pwm,fan:f.key});
   const ok=r.ok&&r.esito&&r.esito.risponde;
   $("#pwmres").style.color=ok?"var(--good)":"var(--warn)";
   $("#pwmres").textContent=ok?(sfT("v_pwm_ok")||"la ventola risponde ai comandi")

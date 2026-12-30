@@ -2003,12 +2003,8 @@ def cc_profilo_applica(chiave):
                                         "temp": int(p.get("temp", temp))}], timeout=90)))
     curva = CC_PRESET_VENTOLA.get(p.get("ventola")) or p.get("curva")
     if curva:
-        c = ventola_conf() or {}
-        if c.get("pwm") and c.get("sorgente"):
-            c.update(curva=curva, preset=p["ventola"], attivo=True)
-            done.append(("Fan", ventola_scrivi(c)))
-        else:
-            done.append(("Fan", {"ok": False, "error": "Set it up once from its own page first."}))
+        # on a new system the helper fills in the output and the temperatures
+        done.append(("Fan", ventola_scrivi(dict(ventola_conf() or {}, curva=curva, preset=p["ventola"], attivo=True))))
     if "scx" in p:
         r = tuner_cmd([{"cmd": "scx-set", "on": bool(p["scx"])}], timeout=60)
         if p["scx"]:
@@ -4308,7 +4304,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return self._json(200, cluster_stato())
         if path == "/api/ai/mode":
-            if not self._guard("ai"):
+            # Always, even with the AI card off: the button that brings the desktop back needs it.
+            if not self._guard(None):
                 return
             return self._json(200, ai_mode("stato"))
         if path == "/api/ai/conf":
@@ -4745,12 +4742,12 @@ class Handler(BaseHTTPRequestHandler):
                                               data.get("contesto"), data.get("code"),
                                               data.get("remember")))
         if path == "/api/ai/mode":
-            if not self._guard("ai"):
+            # ⚠️ This is the way back to the desktop. With AI mode on the Control
+            # Center is gone, and this is the only road that is not ssh. The AI
+            # card is off on a new system: it stops who turns the mode on, never
+            # who turns it off.
+            if not self._guard("ai" if data.get("azione") == "on" else None):
                 return None
-            # ⚠️ E' QUI CHE SI TORNA AL DESKTOP. Con la modalita' accesa il
-            # Control Center non esiste piu': questa e' l'unica strada che non
-            # passa da ssh, e il demone della dashboard non si ferma mai
-            # proprio per questo.
             return self._json(200, ai_mode(data.get("azione", "stato")))
         if path == "/api/ai/conf":
             if not self._guard("ai"):
