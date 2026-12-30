@@ -102,18 +102,18 @@ sudo snapper create -d "before X"    # manual snapshot
 sudo btrfs subvolume list /          # subvolumes (@, @home, @log, @cache, @games)
 
 # go back to a snapshot, for real (takes effect at the next reboot)
-sudo skillfish-rollback --list       # which snapshots are available
-sudo skillfish-rollback 12           # make snapshot 12 the running system
-sudo skillfish-rollback --undo       # changed your mind: put the old one back
-sudo skillfish-rollback --clean      # drop the systems set aside by past rollbacks
+sudo /usr/local/bin/skillfish-rollback --list       # which snapshots are available
+sudo /usr/local/bin/skillfish-rollback 12           # make snapshot 12 the running system
+sudo /usr/local/bin/skillfish-rollback --undo       # changed your mind: put the old one back
+sudo /usr/local/bin/skillfish-rollback --clean      # drop the systems set aside by past rollbacks
 
 # from the GRUB menu → "SkillFishOS snapshots" you get the same snapshot
 # READ-ONLY: good to look around and rescue files, then run the command above
 
 # the system does not start: from a live USB stick
-sudo skillfish-rollback --disks                    # the installed systems it finds
-sudo skillfish-rollback --disk /dev/sdX2 --list    # their snapshots
-sudo skillfish-rollback --disk /dev/sdX2 12        # put snapshot 12 back
+sudo /usr/local/bin/skillfish-rollback --disks                    # the installed systems it finds
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # their snapshots
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # put snapshot 12 back
 ```
 
 ## Updates and repository

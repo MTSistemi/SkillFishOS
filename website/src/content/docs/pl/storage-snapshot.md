@@ -54,11 +54,11 @@ samo w sobie niczego nie zmienia, a `snapper rollback` tu nie pomoże: podmienia
 domyślny podwolumin, podczas gdy nasz wpis w GRUB-ie przypina `subvol=@` i wygrywa.
 
 ```bash
-sudo skillfish-rollback --list    # które migawki są dostępne
-sudo skillfish-rollback 12        # migawka 12 staje się systemem, od następnego uruchomienia
+sudo /usr/local/bin/skillfish-rollback --list    # które migawki są dostępne
+sudo /usr/local/bin/skillfish-rollback 12        # migawka 12 staje się systemem, od następnego uruchomienia
 ```
 
-Odsuwa ono bieżący system na bok — nie kasuje go, tylko zmienia w `@-rotto-<data>` — i buduje z wybranej migawki nowy, zapisywalny `@`, przenosząc razem z nim całą historię migawek. Jeśli starszy stan też okaże się nie tym, `sudo skillfish-rollback --undo` przywraca wszystko z powrotem, a `--clean` zwalnia miejsce, gdy już masz pewność.
+Odsuwa ono bieżący system na bok — nie kasuje go, tylko zmienia w `@-rotto-<data>` — i buduje z wybranej migawki nowy, zapisywalny `@`, przenosząc razem z nim całą historię migawek. Jeśli starszy stan też okaże się nie tym, `sudo /usr/local/bin/skillfish-rollback --undo` przywraca wszystko z powrotem, a `--clean` zwalnia miejsce, gdy już masz pewność.
 
 Działa i z normalnego systemu, i z wnętrza migawki uruchomionej tylko do odczytu.
 
@@ -75,9 +75,9 @@ instalowałeś:
 Z terminala to to samo narzędzie:
 
 ```bash
-sudo skillfish-rollback --disks                    # zainstalowane systemy, które znajdzie
-sudo skillfish-rollback --disk /dev/sdX2 --list    # ich migawki
-sudo skillfish-rollback --disk /dev/sdX2 12        # przywraca migawkę 12
+sudo /usr/local/bin/skillfish-rollback --disks                    # zainstalowane systemy, które znajdzie
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # ich migawki
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # przywraca migawkę 12
 ```
 
 > **Katalog domowy nie jest nigdy ruszany.** `@home` to osobny podwolumin: system cofa się w czasie, twoje pliki zostają takie, jakie są. Dobrze o tym wiedzieć — i pamiętać, zanim policzysz na cofnięcie, że przywróci skasowany dokument. Nie przywróci.

@@ -65,15 +65,15 @@ un instantané ne change rien en soi, et `snapper rollback` n'aide pas ici : il
 et l'emporte.
 
 ```bash
-sudo skillfish-rollback --list    # quels instantanés sont disponibles
-sudo skillfish-rollback 12        # l'instantané 12 devient le système, dès le prochain démarrage
+sudo /usr/local/bin/skillfish-rollback --list    # quels instantanés sont disponibles
+sudo /usr/local/bin/skillfish-rollback 12        # l'instantané 12 devient le système, dès le prochain démarrage
 ```
 
 Elle met le système actuel de côté — il n'est pas effacé, il devient
 `@-rotto-<date>` — et construit un nouveau `@` inscriptible à partir de
 l'instantané choisi, en emportant avec lui toute l'histoire des instantanés. Si
 l'état plus ancien n'est pas la réponse non plus,
-`sudo skillfish-rollback --undo` remet tout en place, et `--clean` libère la
+`sudo /usr/local/bin/skillfish-rollback --undo` remet tout en place, et `--clean` libère la
 place quand vous êtes sûr.
 
 Elle marche depuis le système normal comme depuis un instantané démarré en lecture seule.
@@ -91,9 +91,9 @@ laquelle vous avez installé :
 Depuis un terminal, c'est le même outil :
 
 ```bash
-sudo skillfish-rollback --disks                    # les systèmes installés qu'il trouve
-sudo skillfish-rollback --disk /dev/sdX2 --list    # leurs instantanés
-sudo skillfish-rollback --disk /dev/sdX2 12        # remettre l'instantané 12
+sudo /usr/local/bin/skillfish-rollback --disks                    # les systèmes installés qu'il trouve
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # leurs instantanés
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # remettre l'instantané 12
 ```
 
 > **Votre dossier personnel n'est jamais touché.** `@home` est un sous-volume à

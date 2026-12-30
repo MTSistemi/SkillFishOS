@@ -102,18 +102,18 @@ sudo snapper create -d "prima di X"  # snapshot manuale
 sudo btrfs subvolume list /          # sottovolumi (@, @home, @log, @cache, @games)
 
 # tornare a uno snapshot davvero (ha effetto al riavvio successivo)
-sudo skillfish-rollback --elenco     # quali snapshot ci sono
-sudo skillfish-rollback 12           # fai diventare lo snapshot 12 il sistema
-sudo skillfish-rollback --annulla    # ci hai ripensato: rimetti quello di prima
-sudo skillfish-rollback --pulisci    # butta i sistemi messi da parte dai ripristini
+sudo /usr/local/bin/skillfish-rollback --elenco     # quali snapshot ci sono
+sudo /usr/local/bin/skillfish-rollback 12           # fai diventare lo snapshot 12 il sistema
+sudo /usr/local/bin/skillfish-rollback --annulla    # ci hai ripensato: rimetti quello di prima
+sudo /usr/local/bin/skillfish-rollback --pulisci    # butta i sistemi messi da parte dai ripristini
 
 # dal menu GRUB → "SkillFishOS snapshots" entri nello stesso snapshot ma in
 # SOLA LETTURA: serve a guardare e recuperare file, poi usi il comando qui sopra
 
 # il sistema non parte: da una chiavetta live
-sudo skillfish-rollback --dischi                    # i sistemi installati che trova
-sudo skillfish-rollback --disco /dev/sdX2 --elenco  # i loro snapshot
-sudo skillfish-rollback --disco /dev/sdX2 12        # rimette lo snapshot 12
+sudo /usr/local/bin/skillfish-rollback --dischi                    # i sistemi installati che trova
+sudo /usr/local/bin/skillfish-rollback --disco /dev/sdX2 --elenco  # i loro snapshot
+sudo /usr/local/bin/skillfish-rollback --disco /dev/sdX2 12        # rimette lo snapshot 12
 ```
 
 ## Aggiornamenti e repository

@@ -56,12 +56,12 @@ BC-250 здатна **жорстко зависнути** (повне блоку
 Кожна операція з пакунками робить знімок до і після. Знімки з меню **GRUB → «SkillFishOS snapshots»** завантажуються **лише для читання**: щоб подивитися й забрати файли, а не працювати далі. Щоб справді повернутися, у терміналі або текстовій консолі (Ctrl+Alt+F3):
 
 ```
-sudo skillfish-rollback --list
-sudo skillfish-rollback <number>
+sudo /usr/local/bin/skillfish-rollback --list
+sudo /usr/local/bin/skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` — знімок «pre» просто перед невдалим оновленням; `sudo skillfish-rollback --undo` скасовує повернення. Домашня тека не зачіпається. Якщо стільниця ще працює, те саме робить Control Center → **Знімки** → **Повернутися до цього**. Див. [Диски та знімки](/uk/docs/storage-snapshot).
+`<number>` — знімок «pre» просто перед невдалим оновленням; `sudo /usr/local/bin/skillfish-rollback --undo` скасовує повернення. Домашня тека не зачіпається. Якщо стільниця ще працює, те саме робить Control Center → **Знімки** → **Повернутися до цього**. Див. [Диски та знімки](/uk/docs/storage-snapshot).
 
 Якщо система взагалі не запускається, візьміть **завантажувальну флешку (live USB)**: див. [Відновлення системи, що не запускається](/uk/docs/storage-snapshot).
 

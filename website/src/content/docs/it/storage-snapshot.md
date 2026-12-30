@@ -60,14 +60,14 @@ niente da solo, e qui `snapper rollback` non serve: cambia il sottovolume
 predefinito, mentre la voce di GRUB fissa `subvol=@` e vince lei.
 
 ```bash
-sudo skillfish-rollback --elenco   # quali snapshot ci sono
-sudo skillfish-rollback 12         # lo snapshot 12 diventa il sistema, dal prossimo avvio
+sudo /usr/local/bin/skillfish-rollback --elenco   # quali snapshot ci sono
+sudo /usr/local/bin/skillfish-rollback 12         # lo snapshot 12 diventa il sistema, dal prossimo avvio
 ```
 
 Sposta da parte il sistema attuale — non lo cancella, diventa
 `@-rotto-<data>` — e costruisce un `@` nuovo e scrivibile dallo snapshot scelto,
 portandosi dietro tutta la cronologia degli snapshot. Se anche lo stato
-precedente non era la risposta, `sudo skillfish-rollback --annulla` rimette
+precedente non era la risposta, `sudo /usr/local/bin/skillfish-rollback --annulla` rimette
 tutto com'era, e `--pulisci` libera lo spazio quando sei sicuro.
 
 Funziona sia dal sistema normale sia da dentro uno snapshot avviato in sola
@@ -86,9 +86,9 @@ installato:
 Da terminale è lo stesso strumento:
 
 ```bash
-sudo skillfish-rollback --dischi                    # i sistemi installati che trova
-sudo skillfish-rollback --disco /dev/sdX2 --elenco  # i loro snapshot
-sudo skillfish-rollback --disco /dev/sdX2 12        # rimette lo snapshot 12
+sudo /usr/local/bin/skillfish-rollback --dischi                    # i sistemi installati che trova
+sudo /usr/local/bin/skillfish-rollback --disco /dev/sdX2 --elenco  # i loro snapshot
+sudo /usr/local/bin/skillfish-rollback --disco /dev/sdX2 12        # rimette lo snapshot 12
 ```
 
 > **La cartella personale non viene mai toccata.** `/home` è un sottovolume a
