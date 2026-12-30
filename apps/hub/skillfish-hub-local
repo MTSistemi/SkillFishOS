@@ -18,7 +18,7 @@ case "$AZIONE" in
     SOTTO="${1:-}"
     case "$SOTTO" in
       deb|flatpakref|flatpakrepo|flatpakbundle) ;;
-      *) echo "questa azione non passa da qui: usa skillfish-hub-helper" >&2; exit 2 ;;
+      *) echo "this action goes through skillfish-hub-helper" >&2; exit 2 ;;
     esac
     tx_start "$@"
     ;;

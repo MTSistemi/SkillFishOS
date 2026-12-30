@@ -559,7 +559,7 @@ def vesti_tendina(c):
         # Not fatal: the drop-down works anyway, only with less polished entries.
         # But we want to know, because it means the style is not applied and it
         # will look as if the style sheet were broken.
-        print("hub: delegato della tendina non applicato (%s)" % e, file=sys.stderr)
+        print("hub: the drop-down list keeps its plain look (%s)" % e, file=sys.stderr)
     v = c.view()
     if v is not None:
         v.setSpacing(1)

@@ -1345,7 +1345,7 @@ def unsloth_password_reset(scelta=""):
         chiave, _ = _studio_nuova_chiave(nuova)
         if chiave:
             unsloth_key_set(chiave)
-        _log("unsloth: password ruotata, ma il cambio a quella scelta non è riuscito")
+        _log("unsloth: new password set, but not the chosen one")
         it, en, valori = err
         return {**_no(it, en, *valori, campo="errore"), "ok": True, "password": nuova, "scelta": False,
                 "chiave": chiave}
