@@ -223,7 +223,7 @@ CC_COMMANDS = {
     "ping": "read", "get": "read", "gov-get": "read", "gov-mode": "read", "cpu-limits": "read",
     "cpu-cores": "read", "core-unlock": "read", "coreunlock-efi": "read", "thermal-guard-get": "read",
     "cu-get": "read", "cpu-gov": "read", "scx": "read", "mesa-sistema": "read", "unsloth-conf": "read",
-    "cluster": "read", "ai-mode": "read",
+    "cluster": "read", "ai-mode": "read", "sorveglia-prove": "read",
     "gov-set": "write", "gov-prova": "write", "gov-conferma": "write", "gov-annulla": "write",
     "gov-attiva": "write", "apply-gpu": "write", "apply-cpu": "write", "persist-cpu": "write",
     "cpu-volatile": "write", "cpu-cores-set": "write", "cpu-smt": "write", "thermal-guard": "write",

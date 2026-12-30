@@ -37,7 +37,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - **Restore points**: the ones of an update are kept for five updates, those of a new kernel on a count of their own, and starting the machine no longer pushes them out. The boot menu does not offer the ones already deleted.
 - Going back after a restore leaves a system that starts, also when the boot menu was written in between; a restored system is not reported as hung, and a kernel still waiting to be installed does not enter it.
 - BC-250: the storage heartbeat restarts the board when the disk hangs, and only then. A broken Python would have restarted it for ever.
-- **Kernel**: the packages downloaded from GitHub are checked against the sums in our signed archive; a download that drops is taken up again by itself; a kernel that cannot be installed is tried three times, not at every start.
+- **Kernel**: the packages downloaded from GitHub are checked against the sums in our signed archive; a download that drops is taken up again by itself; a kernel that cannot be installed is tried three times, not at every start. The machine switches off at once also while a kernel is being downloaded.
 - Turning the CPU P-states off with a full /boot no longer leaves a system that does not start.
 - Turning the 8-core unlock off turns off the one before GRUB too.
 - The spare copy of GRUB, the one many BC-250 boards start from, is renewed together with GRUB.

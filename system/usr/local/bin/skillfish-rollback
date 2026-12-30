@@ -235,6 +235,12 @@ segna_spento_bene() {
 # A kernel downloaded and not installed yet waits in /var/cache, which is a subvolume of
 # its own and does not go back: at the next start it would go into the system just
 # restored, and if it was the one that broke things, break them again.
+# Unless the system restored asked for that very kernel too: then it is still waiting for
+# it, and nothing else would ever bring it.
+versione_kernel() { # versione_kernel <root>: the version of our kernel package there
+    awk '/^Package: /{p = $2} p == "skillfishos-kernel" && /^Version: /{print $2; exit}' \
+        "$1/var/lib/dpkg/status" 2>/dev/null
+}
 kernel_in_attesa() { # kernel_in_attesa <from> <to>
     for p in "$CIMA/@cache/skillfishos-kernel" "$RADICE/var/cache/skillfishos-kernel" \
              ${IN_USO:+/var/cache/skillfishos-kernel}; do
@@ -364,7 +370,10 @@ if [ -d "$DAPARTE/.snapshots" ]; then
         || echo "$PROG: $(L "attenzione, non ho potuto spostare la cronologia degli snapshot" "warning, the history of the snapshots could not be moved")" >&2
 fi
 segna_spento_bene "$RADICE"
-kernel_in_attesa pending pending.aside
+CHIESTO=$(versione_kernel "$RADICE")
+if [ -z "$CHIESTO" ] || [ "$CHIESTO" != "$(versione_kernel "$DAPARTE")" ]; then
+    kernel_in_attesa pending pending.aside
+fi
 
 echo
 echo "$(L "Fatto. Al prossimo riavvio parte il sistema dello snapshot $NUM." "Done. The system of snapshot $NUM starts at the next restart.")"

@@ -8,11 +8,11 @@ After=local-fs.target network-online.target
 Wants=network-online.target
 
 [Service]
-Type=oneshot
+# exec and not oneshot: the start of the system does not wait for a download.
+Type=exec
 ExecStart=/usr/lib/skillfishos-kernel/install-pending
-TimeoutStartSec=infinity
-# At shutdown the signal goes to the script alone, which ignores it, and systemd
-# waits: dpkg killed half way through a kernel is a machine that may not start.
+# At shutdown the signal goes to the script alone. While it downloads it stops at once;
+# while it installs it ignores the signal, and systemd waits: dpkg killed half way through a kernel is a machine that may not start.
 KillMode=mixed
 TimeoutStopSec=15min
 

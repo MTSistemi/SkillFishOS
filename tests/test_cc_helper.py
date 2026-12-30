@@ -6,6 +6,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import stat
 import subprocess
 import sys
@@ -291,3 +292,13 @@ def test_turning_the_core_unlock_off_reaches_the_firmware(helper, monkeypatch, t
     assert helper.coreunlock_efi_set(True)["ok"] and not (tmp_path / "CORE_EFI_NO").exists()
     rc.returncode, rc.stderr = 1, "no efivars"
     assert helper.core_unlock_set(False) == {"ok": False, "err": "no efivars"}
+
+
+def test_the_release_check_knows_every_command():
+    """Without an entry there the check fails on the board, on the day of the release."""
+    src = (ROOT / "apps/control-center/skillfish-cc-helper").read_text(encoding="utf-8")
+    known = (ROOT / "tests/release/suite/coverage.py").read_text(encoding="utf-8")
+    table = known[known.index("CC_COMMANDS = {"):]
+    table = table[:table.index("\n}\n")]
+    commands = set(re.findall(r'^\s+if c == "([a-z0-9-]+)":', src, re.M))
+    assert commands and not [c for c in commands if '"%s":' % c not in table]

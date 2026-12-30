@@ -14,8 +14,6 @@
 CACHE="${SKILLFISH_KERNEL_CACHE:-/var/cache/skillfishos-kernel}"
 WAIT="${SKILLFISH_KERNEL_WAIT:-30}"
 export DEBIAN_FRONTEND=noninteractive
-# a shutdown waits for dpkg to finish (KillMode=mixed in the unit)
-trap '' TERM
 
 [ -r "$CACHE/pending" ] || exit 0
 KVER=$(sed -n 's/^KVER=\([A-Za-z0-9._+-]*\)$/\1/p' "$CACHE/pending")
@@ -31,8 +29,8 @@ whole() { # whole <file> <sha256 or nothing>: a package, and the one we built
     [ -z "$2" ] || echo "$2  $1" | sha256sum -c --status 2>/dev/null
 }
 get() { # get <file>: 0 it is there, 1 it did not arrive
-    if command -v curl >/dev/null 2>&1; then curl -fsSL "$BASE/${1##*/}" -o "$1.part"
-    else wget -q -O "$1.part" "$BASE/${1##*/}"; fi && mv -f "$1.part" "$1" && return 0
+    if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 20 --speed-limit 1000 --speed-time 60 "$BASE/${1##*/}" -o "$1.part"
+    else wget -q --tries=1 --timeout=60 -O "$1.part" "$BASE/${1##*/}"; fi && mv -f "$1.part" "$1" && return 0
     rm -f "$1.part"
     return 1
 }
@@ -71,6 +69,10 @@ case "$N" in ''|*[!0-9]*) N=0 ;; esac
 [ "$N" -lt 3 ] || give_up "${KVER} could not be installed in three attempts. See: journalctl -u skillfishos-kernel-install"
 echo $((N + 1)) > "$CACHE/attempts"
 
+# From here on a shutdown waits for dpkg to finish (KillMode=mixed in the unit). Not
+# before: a download can be left at any moment, and waiting for one that does not move
+# kept the machine from switching off for minutes.
+trap '' TERM
 # The machine may have gone down in the middle of the first attempt.
 dpkg --configure -a || true
 # apt-get waits for the lock: a long upgrade may still be running.
