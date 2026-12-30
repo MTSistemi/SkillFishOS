@@ -3083,7 +3083,7 @@ def main():
         from last_resort import install
         install("SkillFishOS Hub")
     except Exception:                       # an older skillfish-base: no message, but it stays open
-        sys.excepthook = lambda *e: traceback.print_exception(*e)
+        sys.excepthook = traceback.print_exception
     app.setApplicationName("SkillFishOS Hub"); app.setDesktopFileName("os.skillfish.hub"); app.setWindowIcon(QIcon(ICON_APP))
     # Kvantum draws a frame around bare QLabels; keep our text boxes flat.
     if qt_palette:

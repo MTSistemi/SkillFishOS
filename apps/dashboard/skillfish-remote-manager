@@ -301,7 +301,7 @@ def main():
         from last_resort import install
         install("SkillFishOS Remote Manager")
     except Exception:                       # an older skillfish-base: no message, but it stays open
-        sys.excepthook = lambda *e: traceback.print_exception(*e)
+        sys.excepthook = traceback.print_exception
     if qt_palette:
         app.setPalette(qt_palette())
     app.setDesktopFileName("os.skillfish.remote-manager")

@@ -708,7 +708,7 @@ def main():
         from last_resort import install
         install("SkillFishOS HUD")
     except Exception:                       # an older skillfish-base: no message, but it stays open
-        sys.excepthook = lambda *e: traceback.print_exception(*e)
+        sys.excepthook = traceback.print_exception
     if qt_palette:
         app.setPalette(qt_palette())
     # ⚠️ Senza questa riga la barra delle applicazioni scrive «python3»: KDE lega
