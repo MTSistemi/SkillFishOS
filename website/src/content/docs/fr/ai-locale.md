@@ -33,7 +33,7 @@ Ce qui change en pratique :
 
 ## Les modèles
 
-Les modèles sont des fichiers **GGUF** du catalogue Hugging Face, et ils arrivent de deux endroits : la section **IA** du [Control Center](/fr/docs/control-center), où tu écris le nom du dépôt (par exemple `unsloth/Qwen3-4B-GGUF`) et choisis la variante dans la liste, tailles comprises ; ou le Hub dans Unsloth Studio, qui a la recherche et les fiches complètes.
+Les modèles sont des fichiers **GGUF** du catalogue Hugging Face, et ils arrivent de deux endroits : la section **IA** du [Control Center](/fr/docs/control-center), où vous écrivez le nom du dépôt (par exemple `unsloth/Qwen3-4B-GGUF`) et choisissez la variante dans la liste, tailles comprises ; ou le Hub dans Unsloth Studio, qui a la recherche et les fiches complètes.
 
 Règle pratique sur cette carte : les 16 Go de GDDR6 sont partagés entre le système et le GPU, donc mieux vaut rester sous ~11 Go de poids pour laisser de l'air au reste.
 
@@ -41,7 +41,7 @@ Règle pratique sur cette carte : les 16 Go de GDDR6 sont partagés entre le sys
 
 La section **IA** du [Control Center](/fr/docs/control-center) allume et éteint le moteur, l'active au démarrage et affiche la version avec la mise à jour en un clic. La même chose se trouve dans le [Remote Manager](/fr/docs/controllo-remoto), depuis le navigateur.
 
-Unsloth génère un mot de passe au hasard à l'installation, et **s'éteint tout seul au bout d'une heure** s'il n'est pas changé. Cette étape, la section IA la fait : tu choisis le mot de passe de Studio et la clé API est créée en même temps. La clé est le moyen pour la fenêtre et le Remote Manager de parler au moteur ; les modèles sur le disque, la mémoire (VRAM, GTT, RAM, swap) et un essai de chat avec les tokens par seconde mesurés sont juste à côté.
+Unsloth génère un mot de passe au hasard à l'installation, et **s'éteint tout seul au bout d'une heure** s'il n'est pas changé. Cette étape, la section IA la fait : vous choisissez le mot de passe de Studio et la clé API est créée en même temps. La clé est le moyen pour la fenêtre et le Remote Manager de parler au moteur ; les modèles sur le disque, la mémoire (VRAM, GTT, RAM, swap) et un essai de chat avec les tokens par seconde mesurés sont juste à côté.
 
 Garde en tête que :
 

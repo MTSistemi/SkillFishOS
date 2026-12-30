@@ -24,7 +24,7 @@ A memória é **unificada**: a GDDR6 é dividida entre o sistema e os gráficos.
 
 A placa se apresenta como **6 núcleos / 12 threads**, mas os núcleos físicos são **oito**: os dois que faltam não estão com defeito, estão desligados por configuração do produto. Quem entrega isso é a máscara de presença dos núcleos — em praticamente todas as placas ela vale `0x77`, um valor **simétrico**: quatro núcleos por complexo, com o quarto desativado nos dois. Um descarte real de fabricação deixaria um padrão assimétrico, porque defeitos não se distribuem com tanta arrumação.
 
-O SkillFishOS pode reescrever essa máscara pelo **SMU**, e a placa volta como **8 núcleos / 16 threads**. Sem BIOS modificada e sem ferro de solda. É você quem pede: Control Center → Tuner → **Núcleos** → **Desbloquear os 8 núcleos**. A partir daí isso acontece a cada boot, com uma reinicialização extra; **Antes do arranque (EFI)** faz isso com um programa EFI e evita essa reinicialização.
+O SkillFishOS pode reescrever essa máscara pelo **SMU**, e a placa volta como **8 núcleos / 16 threads**. Sem BIOS modificada e sem ferro de solda. É você quem pede: Control Center → Tuner → **Núcleos** → **Desbloquear os 8 núcleos**. A partir daí isso acontece a cada boot, com uma reinicialização extra; **Antes da inicialização (EFI)** faz isso com um programa EFI e evita essa reinicialização.
 
 O serviço traz duas salvaguardas: se a máscara **não** for `0x77`, ele não mexe em nada, porque um padrão diferente pode significar que os núcleos foram mesmo desativados de fábrica; e o reinício a quente só acontece **depois** de a escrita ter sido relida e confirmada, então não há como entrar num laço de reinícios.
 
