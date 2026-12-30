@@ -184,6 +184,44 @@ class Pwm(object):
         return "<Pwm %s>" % self.chiave
 
 
+# ------------------------------------------------- what a fan starts from
+GRAPHICS = ("amdgpu", "radeon", "nouveau", "nvidia")     # they look after their own fan
+PROCESSORS = ("k10temp", "zenpower", "coretemp", "amdgpu")
+
+
+def suggested(canali, pwm):
+    """(output, sources) for who has not chosen yet; "" when it cannot be told.
+
+    The output is the one with the same number as a fan that is turning. Not the
+    one already in manual mode: on the BC-250 that is pwm6, with nothing attached,
+    while the only fan is fan2 on pwm2. The sources are the processor and the GPU."""
+    canali = list(canali)
+    outputs = {}
+    for p in pwm:
+        if p.chip not in GRAPHICS and p.modo is not None:
+            outputs.setdefault(p.chiave_chip, []).append(p.chiave)
+    output = ""
+    for c in canali:
+        if c.tipo != "fan" or c.chiave_chip not in outputs or not c.leggi():
+            continue
+        same, mine = "%s:pwm%d" % (c.chiave_chip, c.indice), outputs[c.chiave_chip]
+        if same in mine or len(mine) == 1:
+            output = same if same in mine else mine[0]
+            break
+    sources = [c.chiave for c in canali if c.tipo == "temp" and c.indice == 1 and c.chip in PROCESSORS]
+    return output, sources
+
+
+def right_output(chosen, canali, pwm):
+    """The output to drive. Up to 26.12.7 the window chose pwm6 on the BC-250 and
+    saved it: whoever has that one there gets the output of the fan that turns."""
+    if chosen.startswith("nct6687.") and chosen.endswith(":pwm6"):
+        canali = list(canali)
+        if not any(c.leggi() for c in canali if c.chiave == chosen.replace(":pwm", ":fan")):
+            return suggested(canali, pwm)[0] or chosen
+    return chosen
+
+
 def _chiave_chip(cartella, nome):
     d = os.path.join(cartella, "device")
     if os.path.islink(d):

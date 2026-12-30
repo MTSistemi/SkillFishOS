@@ -375,7 +375,7 @@ put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-fan.svg usr/s
 # senza il quale il demone esce al primo giro. Meglio che lo sappia apt.
 # ⚠️ La scheda AppStream: senza, nell'Hub questa applicazione mostra solo la
 # riga del control, nessuno screenshot e nessuna novita'.
-ctrl $P "python3, python3-pyqt6, skillfish-base, polkitd | policykit-1, skillfish-control-center" "SkillFishOS Fan Control - fan curve with anticipation" \
+ctrl $P "python3, python3-pyqt6, skillfish-base (>= $VER), polkitd | policykit-1, skillfish-control-center" "SkillFishOS Fan Control - fan curve with anticipation" \
   "The fan curve, applied every second by a controller that runs with or without
 the window. It watches how fast the temperature climbs, and the watts on the
 BC-250, to start early. The emergency threshold cannot be switched off."
