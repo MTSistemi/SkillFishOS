@@ -595,7 +595,7 @@ def test_a_short_session_does_not_make_a_game_light(fand, monkeypatch):
 # ---- the output of older releases, and what the windows propose ----
 
 class Channel(Sensor):
-    modo = 2
+    modo, valore = 2, 127
 
     def __init__(self, chip, key, kind, index, value):
         Sensor.__init__(self, value)
@@ -613,6 +613,8 @@ def test_the_daemon_moves_from_pwm6_to_the_fan_that_turns_and_stays_there(fand, 
     d.giro(canali, pwm)
     state = json.loads(pathlib.Path(fand.STATO).read_text())
     assert state["pwm"] == key + ":pwm2" and state["sorgente"] == ["k10temp.0:temp1"]
+    # the board drives the fan: its value and the temperature, not "no temperature, 100 %"
+    assert state["temperatura"] == 45.0 and state["duty"] == 49.8 and not state["in_controllo"]
     fans[0].v = 0                          # it stops: not a reason to go back
     d.giro(canali, pwm)
     assert d.conf["pwm"] == key + ":pwm2"
