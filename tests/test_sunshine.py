@@ -75,20 +75,21 @@ def install(box, monkeypatch):  # noqa: F811
     monkeypatch.setenv("LC_ALL", "C")
     good = "sha256:" + hashlib.sha256(b"sunshine").hexdigest()
 
-    def go(names, digest=good, needs="libc6, libminiupnpc18 (>= 2.2.8)", installs=False, lib="library"):
+    def go(names, digest=good, needs="libc6, libminiupnpc18 (>= 2.2.8)", installs=False, gone=("libminiupnpc18",), trixie=True):
         release = box.tmp / "release"
         release.write_text(json.dumps({"assets": [
             {"name": n, "browser_download_url": "https://x/" + n, "digest": digest} for n in names]}))
         box.fake("id", "echo 0")
         box.fake("curl", 'while [ "$1" != -o ]; do shift; done\n'
-                 'case "$3" in *releases/latest) cat "%s" > "$2";; *miniupnpc*) printf %s > "$2";; '
-                 '*) printf sunshine > "$2";; esac' % (release, lib))
-        box.fake("apt-get", 'case "$*" in "install -s"*) exit %d;; esac' % (0 if installs else 100))
+                 'case "$3" in *releases/latest) cat "%s" > "$2";; *) printf sunshine > "$2";; esac' % release)
+        box.fake("apt-get", 'case "$*" in "install -s"*) exit %d;; *" download "*) ;; *) exit 0;; esac\n'
+                 'while [ "$1" != download ]; do shift; done; shift\n'
+                 'for p; do : > "$p.deb"; done; exit %d' % (0 if installs else 100, 0 if trixie else 100))
+        box.fake("apt-cache", 'case "$*" in\n"showpkg libcurl4") printf "Provides: \\nReverse Provides: \\nlibcurl4t64 8\\n";;\n'
+                 'showpkg*) printf "Provides: \\nReverse Provides: \\n";;\n%s) echo "  Candidate: (none)";;\n'
+                 '*) echo "  Candidate: 1";;\nesac' % "|".join('"policy %s"' % g for g in gone))
         box.fake("dpkg-deb", "echo '%s'" % needs)
-        text = INSTALLER.read_text(encoding="utf-8")
-        sha = text.split("LIB_SHA=")[1].split()[0]
-        s = box.script(INSTALLER, **{sha: hashlib.sha256(b"library").hexdigest()})
-        r = box.run("bash", s)
+        r = box.run("bash", box.script(INSTALLER))
         return r, [c for c in box.called("apt-get install -y")]
     return go
 
@@ -97,24 +98,32 @@ NAMES = ["sunshine-ubuntu26.10_amd64.deb", "sunshine-debiantrixie_arm64.deb", "s
          "sunshine-debiantrixie_amd64.deb", "sunshine.AppImage"]
 
 
-def test_the_trixie_package_with_the_library_sid_lost(install, box):  # noqa: F811
-    r, done = install(NAMES)
+def test_the_trixie_package_with_the_libraries_sid_lost(install, box):  # noqa: F811
+    r, done = install(NAMES, needs="openssl | libssl3, libcurl4, libminiupnpc18 (>= 2.2.8), libssl3t64:amd64 (>= 3.0.0), libc6",
+                      gone=("libminiupnpc18", "libssl3", "libssl3t64", "libcurl4"))
     assert r.returncode == 0, r.stderr
+    asked = [c for c in box.called("apt-get") if " download " in c]
+    assert len(asked) == 1 and asked[0].endswith(" download libminiupnpc18 libssl3t64")    # openssl is still there
+    assert "SourceParts=/dev/null" in asked[0]          # trixie never enters the lists of the system
     assert box.called("curl")[1].endswith("https://x/sunshine-debiantrixie_amd64.deb")
-    assert len(done) == 1 and "sunshine.deb" in done[0] and "libminiupnpc18.deb" in done[0]
+    assert len(done) == 1 and "sunshine.deb" in done[0] and "libminiupnpc18.deb" in done[0] and "libssl3t64.deb" in done[0]
     assert "https://localhost:47990" in r.stdout
 
 
-@pytest.mark.parametrize("case", [{"installs": True}, {"needs": "libc6, libminiupnpc21"}])
+@pytest.mark.parametrize("case", [{"installs": True}, {"gone": ("libnothing",)}])
 def test_the_library_is_added_only_when_missing(install, case):
     r, done = install(NAMES, **case)
     assert r.returncode == 0 and "libminiupnpc18" not in done[0]
 
 
-@pytest.mark.parametrize("case", [{"digest": "sha256:" + "0" * 64}, {"lib": "changed"}])
-def test_a_file_that_is_not_the_published_one_is_refused(install, case):
-    r, done = install(NAMES, **case)
+def test_a_file_that_is_not_the_published_one_is_refused(install):
+    r, done = install(NAMES, digest="sha256:" + "0" * 64)
     assert r.returncode == 1 and not done and "not the published one" in r.stderr
+
+
+def test_without_trixie_nothing_is_installed(install):
+    r, done = install(NAMES, trixie=False)
+    assert r.returncode == 1 and not done and "check the network" in r.stderr
 
 
 def test_a_release_without_a_package_for_us(install):
