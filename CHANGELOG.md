@@ -19,6 +19,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The corrected GE-Proton copies are at the top of the Proton list.
 - The Hub in the browser lists our service packages by name, each with its icon, and no longer shows an entry called *conky*.
 - On a phone, the buttons at the top of the Remote Manager fit the screen.
+- AI page: without the engine, *Install* is the button in evidence and the ones that need it are off.
 - In the Hub and in the Control Center, names are no longer boxed or cut, and dates are written the short way.
 - The Remote Manager window switches the Games, Profiles and Snapshots pages too.
 - Command line tools and notices follow the language of the system, and speak English where they used to speak Italian only.

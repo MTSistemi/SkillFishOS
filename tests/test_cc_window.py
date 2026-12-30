@@ -981,3 +981,16 @@ def test_the_processor_is_not_reported_as_a_graphics_driver():
     assert "Mesa" not in said(soft) and said(soft)
     assert "26.3.3" in said(soft + radv % 1) and "26.3.3" in said(radv % 0 + soft.replace("GPU0", "GPU1"))
     assert said("") == ""
+
+
+def test_without_the_ai_engine_the_button_to_press_is_install(window, monkeypatch):
+    page = window("ai").pagine["ai"]
+    ai = module("ai")
+    monkeypatch.setattr(ai, "sh", lambda cmd, *a, **k: (3, "inactive\ndisabled\n", ""))
+    for there, name in ((False, "primario"), (True, "")):
+        monkeypatch.setattr(ai, "UNSLOTH_BIN", sys.executable if there else "/nonexistent")
+        monkeypatch.setattr(ai, "BIN_UTENTE", sys.executable)
+        page.aggiorna()
+        assert page.b_aggiorna.objectName() == name
+        assert not page.b_apri.isEnabled()
+        assert page.b_reset.isHidden() is not there
