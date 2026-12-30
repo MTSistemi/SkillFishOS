@@ -595,6 +595,19 @@ def test_an_archive_of_zerotier_already_there_is_left_alone(dash, tmp_path):
     assert dash.zt_known(str(tmp_path))
 
 
+def test_an_archive_of_zerotier_that_apt_does_not_read_does_not_count(dash, tmp_path):
+    """The button would have said "installing" and failed for ever."""
+    (tmp_path / "sources.list.d").mkdir()
+    line = "deb https://download.zerotier.com/debian/bookworm bookworm main\n"
+    (tmp_path / "sources.list.d/zerotier.list.save").write_text(line)
+    assert not dash.zt_known(str(tmp_path))
+    ours = tmp_path / "sources.list.d/zerotier.sources"
+    ours.write_text(dash.ZT_REPO % "/k.asc" + "Enabled: no\n")
+    assert not dash.zt_known(str(tmp_path))
+    ours.write_text(dash.ZT_REPO % "/k.asc" + "Enabled: yes\n\nTypes: deb\nURIs: https://example.org/x\nEnabled: no\n")
+    assert dash.zt_known(str(tmp_path))
+
+
 def test_without_zerotier_the_card_says_so_and_why_the_installation_failed(dash, monkeypatch):
     monkeypatch.setattr(dash.shutil, "which", lambda name: None)
     job = {"running": True, "title": "ZeroTier", "done": False, "rc": None, "log": ""}

@@ -516,8 +516,11 @@ $("#bsic").onclick=()=>{
     '</span></div>');
 };
 async function provaPwm(){
-  const f=(S.stato&&S.stato.sensori||[]).find(x=>x.type==="fan"&&x.value);
-  const pwm=(S.stato||{}).pwm||CONF.pwm;
+  const pwm=(S.stato||{}).pwm||CONF.pwm||"";
+  // The fan of that output, or one of the same chip: one of another chip would not
+  // move, and the test would blame the output.
+  const mine=(S.stato&&S.stato.sensori||[]).filter(x=>x.type==="fan"&&x.value&&x.key.startsWith(pwm.replace(/[^:]*$/,"")));
+  const f=mine.find(x=>x.key===pwm.replace(":pwm",":fan"))||mine[0];
   if(!f||!pwm){ toast(sfT("v_pwm_cant")||"serve un'uscita PWM e una ventola che dia i giri"); return; }
   $("#pwmres").textContent=sfT("v_pwm_run")||"prova in corso, una trentina di secondi…";
   const r=await api("/api/ventola/prova",{pwm,fan:f.key});

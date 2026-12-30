@@ -30,7 +30,9 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - `sudo skillfish-rollback`, `skillfish-cu` and the other commands of the guides answered *command not found* since Debian shortened the path of `sudo`.
 - Remote Manager: AI-Ops answers in the language of the page, not always in Italian, and so does the note of the heat rule.
 - **Fan control on a new BC-250** drove an output with nothing attached, so the curve had no effect. The output is now the one of the fan that turns, also for who has the wrong one saved, and processor and GPU are the temperatures to start from.
-- Profiles set the fan without opening its page first.
+- *Test PWM* watches the fan of the output being tested, not the first one that turns.
+- A ZeroTier source that is switched off no longer counts as one: the button adds the working one.
+- German, French and Brazilian Portuguese speak to the reader in one way only, in the applications, in the Remote Manager and on the website.- Profiles set the fan without opening its page first.
 - ISO: the installer asks once more before it starts writing on the disk.
 - In AI mode the button that brings the desktop back is always in the Remote Manager, even with the AI card off.
 - Remote Manager: the *Turbo* and *Crazy* presets named a GPU clock, 2200 MHz, over the 2100 they set; two addresses of the API that no page used, and that moved the GPU to 2200 MHz, are gone.

@@ -1677,8 +1677,10 @@ class Finestra(QMainWindow):
 
     def _prova_uscita(self):
         sensori = (self.stato or {}).get("sensori") or []
-        ventole = [x for x in sensori if x.get("type") == "fan" and x.get("value")]
         pwm = self.conf.get("pwm") or self._scegli_pwm()
+        chip = pwm.rsplit(":", 1)[0] + ":"      # a fan of another chip would not move
+        ventole = [x for x in sensori if x.get("type") == "fan" and x.get("value") and x["key"].startswith(chip)]
+        ventole.sort(key=lambda x: x["key"] != pwm.replace(":pwm", ":fan"))
         if not ventole or not pwm:
             QMessageBox.information(self, L("Non si puo' provare", "Cannot test"), L(
                 "Serve un'uscita PWM e una ventola che dia i giri. Su questa macchina "
