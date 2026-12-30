@@ -847,7 +847,8 @@ class Pagina(PaginaBase):
 
     def _leggi_studio(self):
         k = self.chiave
-        out = {"agg": studio("/api/studio/update-status", key=k, t=6) if k else None,
+        out = {"chiave": k,
+               "agg": studio("/api/studio/update-status", key=k, t=6) if k else None,
                "backend": studio("/api/llama/backend", key=k, t=6) if k else None,
                "v1": studio("/v1/models", key=k, t=6) if k else None,
                "cache": studio("/api/hub/cached-gguf", key=k, t=8) if k else None}
@@ -857,6 +858,10 @@ class Pagina(PaginaBase):
         return out
 
     def _studio_letto(self, r):
+        # The four reads take up to 26 seconds: a key set or removed meanwhile makes this
+        # answer an old one. A late 401 about the old key used to wipe the new one.
+        if r.get("chiave", self.chiave) != self.chiave:
+            return
         agg = r.get("agg") or {}
         if agg.get("current_version"):
             v = agg["current_version"]
