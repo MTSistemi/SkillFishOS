@@ -532,7 +532,7 @@ def telemetria(accesa):
         try:
             os.unlink(STATO_PUB)
         except OSError:
-            pass
+            pass    # it was not there: nothing was publishing
 
 
 def aggiungi(ip, utente, password):
