@@ -827,6 +827,8 @@ put $P 0644 system/usr/share/skillfish/aiuto.py                      usr/share/s
 # The colours of every window, read from the desktop theme in use, and the
 # small pictures (tick, arrows) the style sheets draw with.
 put $P 0644 system/usr/share/skillfish/palette.py                    usr/share/skillfish/palette.py
+# What every window does with an error nobody caught: it says so and stays open.
+put $P 0644 system/usr/share/skillfish/last_resort.py                usr/share/skillfish/last_resort.py
 # Whose Unsloth Studio is it: asked by the service, the engine and both panels.
 put $P 0644 system/usr/share/skillfish/studio_user.py                usr/share/skillfish/studio_user.py
 for _u in system/usr/share/skillfish/ui/*.svg; do
@@ -2231,6 +2233,7 @@ check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n.py '__ma
 check skillfish-base_${VER}_all.deb          ./usr/local/lib/skillfish/lang.sh 'SF_LANG'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/aiuto.py 'class Aiuto'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/palette.py 'def restyle'
+check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/last_resort.py 'def install'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/ui/check-dark.svg '<svg'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/hwmon.py 'def scopri'
 # The fan. The daemon must contain its brakes: the emergency that does not go

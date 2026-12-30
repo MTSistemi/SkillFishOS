@@ -25,21 +25,6 @@ from sfcc.demone import lavori_in_corso                # noqa: E402
 from sfcc.finestra import Finestra                   # noqa: E402
 
 
-def guasto(finestra, tipo, errore, traccia):
-    """An error nobody caught. PyQt would abort the whole program: say what
-    happened, leave the trace in the journal, keep the window open."""
-    traceback.print_exception(tipo, errore, traccia)
-    if issubclass(tipo, KeyboardInterrupt):
-        return
-    try:
-        finestra.toast(L("Errore imprevisto: %s. I dettagli sono nel registro di sistema.",
-                         "Unexpected error: %s. The details are in the system log.")
-                       % ("%s: %s" % (tipo.__name__, errore)), 10)
-    except Exception:
-        # the window itself is what broke: the trace is already printed
-        pass
-
-
 def main():
     pagina = "stato"
     file_sfmon = None
@@ -62,7 +47,13 @@ def main():
         app.setWindowIcon(QIcon(ICONA))
     stile.applica(app)
     w = Finestra(pagina, file_sfmon)
-    sys.excepthook = lambda *e: guasto(w, *e)
+    try:
+        from last_resort import install
+        install("SkillFishOS Control Center", lambda what: w.toast(
+            L("Errore imprevisto: %s. I dettagli sono nel registro di sistema.",
+              "Unexpected error: %s. The details are in the system log.") % what, 10))
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = lambda *e: traceback.print_exception(*e)
     w.show()
     w.raise_()
     w.activateWindow()

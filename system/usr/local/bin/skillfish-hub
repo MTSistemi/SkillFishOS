@@ -3,7 +3,7 @@
 # Categories (incl. Flatpak & Snap), search, app pages with remote screenshots,
 # ODRS ratings & reviews, rich metadata, sort/filter, full system updates,
 # repository/source management and per-backend on/off switches. PyQt6, brass.
-import sys, os, re, json, time, subprocess, threading, html, hashlib, urllib.request, urllib.parse, urllib.error
+import sys, os, re, json, time, subprocess, threading, html, hashlib, urllib.request, urllib.parse, urllib.error, traceback
 
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize, QTimer, QRect, QPoint, QRectF
@@ -3051,42 +3051,6 @@ class Hub(QMainWindow):
         self._ew.start()
 
 
-def _non_morire(tipo, valore, traccia):
-    u"""An unexpected error is shown, it does not kill the program.
-
-    ⚠️ PyQt6 calls qFatal() when a Python exception escapes a slot, and qFatal
-    aborts: that is why issue #73 arrived as a 9.8 MB core dump instead of a
-    message. With this hook the traceback still goes to stderr - so the journal
-    keeps what it kept before - and the person at the screen reads a sentence
-    instead of watching the window vanish.
-    """
-    import traceback
-    # The traceback ALWAYS goes to the log: that is where this report came from,
-    # the journal of the person who saw it.
-    traceback.print_exception(tipo, valore, traccia)
-    if issubclass(tipo, (KeyboardInterrupt, SystemExit)):
-        return
-    # ⚠️ ONE window only. If the error comes from something that repeats (a
-    # redraw, a timer, a signal that fires again) the modals pile up and the user
-    # presses OK twenty times to get the program back: the crash would have been
-    # kinder. From the second one on there is only the log.
-    if getattr(_non_morire, "_gia_detto", False):
-        return
-    _non_morire._gia_detto = True
-    try:
-        if QApplication.instance():
-            QMessageBox.warning(None, "SkillFishOS Hub",
-                                L("Qualcosa è andato storto:\n\n%s\n\nLa finestra resta aperta.",
-                                  "Something went wrong:\n\n%s\n\nThe window stays open.")
-                                % ("%s: %s" % (tipo.__name__, valore)))
-    except Exception:
-        # The dialog itself failed. This is the excepthook, the last place an
-        # error can be reported from, so there is nowhere left to report to and
-        # raising here would swap one lost error for another. The window stays
-        # open, which was the whole point of catching it.
-        pass
-
-
 def _new_theme(app, window, colours):
     """The desktop took another theme: the open window follows it. Every sheet
     is written again from its brass original, so nothing on the page is lost."""
@@ -3104,8 +3068,13 @@ def _new_theme(app, window, colours):
 
 
 def main():
-    sys.excepthook = _non_morire
-    app = QApplication(sys.argv); app.setApplicationName("SkillFishOS Hub"); app.setDesktopFileName("os.skillfish.hub"); app.setWindowIcon(QIcon(ICON_APP))
+    app = QApplication(sys.argv)
+    try:
+        from last_resort import install
+        install("SkillFishOS Hub")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = lambda *e: traceback.print_exception(*e)
+    app.setApplicationName("SkillFishOS Hub"); app.setDesktopFileName("os.skillfish.hub"); app.setWindowIcon(QIcon(ICON_APP))
     # Kvantum draws a frame around bare QLabels; keep our text boxes flat.
     if qt_palette:
         app.setPalette(qt_palette())

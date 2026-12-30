@@ -118,8 +118,10 @@ def dati():
         pass
     d["gpu_util_c_e"] = c_e_util()
     d["rete"] = "0,0 ↓  0,0 ↑" if os.path.isdir("/sys/class/net") else ""
-    d["bluetooth"] = bool(os.path.isdir("/sys/class/bluetooth")
-                          and os.listdir("/sys/class/bluetooth"))
+    try:
+        d["bluetooth"] = bool(os.listdir("/sys/class/bluetooth"))
+    except OSError:                          # no adapter, or just unplugged
+        d["bluetooth"] = False
     return d
 
 
