@@ -35,6 +35,9 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - In AI mode the button that brings the desktop back is always in the Remote Manager, even with the AI card off.
 - Remote Manager: the *Turbo* and *Crazy* presets named a GPU clock, 2200 MHz, over the 2100 they set; two addresses of the API that no page used, and that moved the GPU to 2200 MHz, are gone.
 - Remote Manager: the fan page says when its service is off, instead of *The change was refused*.
+- With the fan control off, the daemon says what the board does with the fan, not a curve that is not in charge, and the fan page starts on *Balanced*.
+- The Remote Manager window names the account that really exists, not always *skillfish*, and installing Unsloth from the browser works for that account too.
+- *System information* speaks all nine languages.
 - A fan sensor that stops answering means full speed, and the fan is taken back after a sleep.
 - An update no longer turns Unsloth back on, nor replaces settings changed by hand.
 - Adding a repository or a key never replaces one that is already there.
