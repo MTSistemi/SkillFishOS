@@ -1323,6 +1323,7 @@
  "nodes started on %d boards": "nodi accesi su %d schede",
  "nodes stopped on %d boards": "nodi spenti su %d schede",
  "none": "nessuno",
+ "none: the processor draws": "nessuno: disegna il processore",
  "not a valid governor": "governor non valido",
  "not a valid request": "richiesta non valida",
  "not answering: %s": "non risponde: %s",

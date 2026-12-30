@@ -1446,6 +1446,7 @@
  "nodes started on %d boards": "nodos encendidos en %d placas",
  "nodes stopped on %d boards": "nodos apagados en %d placas",
  "none": "ninguno",
+ "none: the processor draws": "ninguno: dibuja el procesador",
  "not a valid governor": "governor no válido",
  "not a valid request": "petición no válida",
  "not allowed": "no permitido",

@@ -1444,6 +1444,7 @@
  "nodes started on %d boards": "węzły uruchomione na %d płytach",
  "nodes stopped on %d boards": "węzły zatrzymane na %d płytach",
  "none": "brak",
+ "none: the processor draws": "brak: rysuje procesor",
  "not a valid governor": "nieprawidłowy governor",
  "not a valid request": "nieprawidłowe żądanie",
  "not allowed": "niedozwolone",

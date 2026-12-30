@@ -1446,6 +1446,7 @@
  "nodes started on %d boards": "nós ligados em %d placas",
  "nodes stopped on %d boards": "nós desligados em %d placas",
  "none": "nenhum",
+ "none: the processor draws": "nenhum: o processador desenha",
  "not a valid governor": "governor inválido",
  "not a valid request": "pedido inválido",
  "not allowed": "não permitido",

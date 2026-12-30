@@ -1444,6 +1444,7 @@
  "nodes started on %d boards": "вузли запущено на платах: %d",
  "nodes stopped on %d boards": "вузли зупинено на платах: %d",
  "none": "немає",
+ "none: the processor draws": "немає: малює процесор",
  "not a valid governor": "недопустимий governor",
  "not a valid request": "недопустимий запит",
  "not allowed": "не дозволено",

@@ -950,3 +950,27 @@ def test_a_late_no_about_the_old_key_does_not_wipe_the_new_one(window, monkeypat
     assert page.chiave == "sk-new" and written == []
     page._studio_letto({"chiave": "sk-new", "v1": {"_errore": 401}})
     assert page.chiave == "" and written == [""]
+
+
+def test_a_name_repeated_in_the_legend_is_said_once():
+    from sfcc.grafico_unita import GraficoUnita
+    from PyQt6.QtGui import QFontMetrics
+    names = ["CPU avg", "CPU min", "CPU max", "GPU", "GPU ceiling"]
+    g = GraficoUnita("Clocks", "MHz", [("k%d" % i, n, "#ffffff") for i, n in enumerate(names)])
+    metrics = QFontMetrics(g.font())
+    full = sum(metrics.horizontalAdvance("%s —" % n) + 22 for n in names) - 6
+    said = [e[3].rpartition(" ")[0] for e in g._voci(metrics, full - 1, 0)]
+    assert said == ["CPU avg", "min", "max", "GPU", "ceiling"]
+    # shorter still: every line keeps a name, as long as three letters fit
+    room = sum(metrics.horizontalAdvance("WWW… —") + 22 for _ in names)
+    assert all(e[3].rpartition(" ")[0] for e in g._voci(metrics, room, 0))
+
+
+def test_the_processor_is_not_reported_as_a_graphics_driver():
+    stato = module("stato")
+    soft = "Devices:\n========\nGPU0:\n\tdriverName = llvmpipe\n\tdriverInfo = Mesa 26.3.2-2 (LLVM 22.1.8)\n"
+    radv = "GPU%d:\n\tdriverName = radv\n\tdriverInfo = Mesa 26.3.3 (git-fdf425f624)\n"
+    said = stato.Pagina._driver_grafico
+    assert "Mesa" not in said(soft) and said(soft)
+    assert "26.3.3" in said(soft + radv % 1) and "26.3.3" in said(radv % 0 + soft.replace("GPU0", "GPU1"))
+    assert said("") == ""

@@ -30,6 +30,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - A GPU calibration cut short never leaves the voltage it was trying behind.
 - An unexpected error no longer closes the window it happens in: every application says what went wrong and stays open.
 - In AI mode, with no desktop running, a program that crashes no longer leaves the system marked as degraded.
+- Monitor: the lines of a chart keep their names when the window is narrow. The Status page no longer shows the processor as if it were the graphics driver.
 - Without OpenCL the GPU calibration says so, instead of reporting a hung GPU and raising the voltage to the limit. The program that checks the GPU speaks English.
 - **Remote Manager, security**: the description of a program in the web Hub cannot run code in the page; only the pages of the panel give it orders; the password of the remote desktop is no longer on a command line; a program that takes the place of Unsloth Studio is not sent its key; a guest login does not clear the count of failed attempts; changing the panel from its window asks for the password.
 - Remote Manager: a GPU curve on trial ends by itself when the page is closed, and stopping the service puts the values being tried back.

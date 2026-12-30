@@ -1446,6 +1446,7 @@
  "nodes started on %d boards": "Knoten auf %d Karten gestartet",
  "nodes stopped on %d boards": "Knoten auf %d Karten gestoppt",
  "none": "keiner",
+ "none: the processor draws": "keiner: der Prozessor zeichnet",
  "not a valid governor": "ungültiger Governor",
  "not a valid request": "ungültige Anfrage",
  "not allowed": "nicht erlaubt",
