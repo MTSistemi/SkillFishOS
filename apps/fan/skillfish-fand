@@ -812,6 +812,9 @@ class Demone(object):
         if self.uscita is not None and self.uscita.chiave != self.conf["pwm"]:
             self.uscita.rilascia()
             self.uscita = None
+        if not self.conf["sorgente"] and not self.conf.get("attivo"):
+            # nothing chosen yet: these are only shown, and proposed by the windows
+            self.conf["sorgente"] = hwmon.suggested(canali.values(), (pwm or {}).values())[1]
         adesso = time.monotonic()
         t = self.temperatura(canali)
         w = self.watt(canali)
@@ -893,23 +896,26 @@ class Demone(object):
             if v is not None:
                 self._segna(k, adesso, v)
 
+        output = self.conf["pwm"] or hwmon.suggested(canali.values(), (pwm or {}).values())[0]
+        in_control = bool(self.uscita and self.uscita.preso)
+        if not in_control and output in (pwm or {}):
+            # The board drives the fan: its own value, not the one of a curve that is off.
+            now_at = pwm[output].valore
+            duty = 100.0 * now_at / 255 if now_at is not None else duty
+
         # le due grandezze che non sono sensori ma si guardano come tali
         if duty is not None:
             self._segna("__ventola__", adesso, round(duty, 1))
         if t is not None:
             self._segna("__temperatura__", adesso, round(t, 2))
 
-        output, sources = self.conf["pwm"], self.conf["sorgente"]
-        if not output or not sources:
-            first = hwmon.suggested(canali.values(), (pwm or {}).values())
-            output, sources = output or first[0], sources or first[1]
         _scrivi_json(STATO, {
             "aggiornato": adesso,
             # in use, or what the windows propose when nothing was chosen yet
             "pwm": output,
-            "sorgente": sources,
+            "sorgente": self.conf["sorgente"],
             "attivo": bool(self.conf.get("attivo")),
-            "in_controllo": bool(self.uscita and self.uscita.preso),
+            "in_controllo": in_control,
             # ⚠️ Vero quando il registro PWM non accetta cio' che ci scriviamo:
             # su quelle macchine la ventola la governa il firmware e la curva
             # non tocca niente. Misurato sul Fujitsu PRIMERGY: scritto 255,
