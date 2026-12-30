@@ -547,3 +547,58 @@ def test_the_descriptions_of_the_programs_lose_everything_but_text():
     assert "setAttribute" not in page.split("function sanitize", 1)[1].split("async function", 1)[0]
     card = (WEB / "app.js").read_text(encoding="utf-8")
     assert "esc(ver)" in card and "esc(s.backend" in card
+
+
+def test_the_way_back_from_ai_mode_works_with_the_ai_card_off(server, dash, monkeypatch):
+    asked = []
+    monkeypatch.setattr(dash, "ai_mode", lambda action: asked.append(action) or {"ok": True})
+    cookie = "sfdash=" + dash.make_token(ME)
+    assert ask(server, "GET", "/api/ai/mode", Cookie=cookie)[0] == 200
+    assert ask(server, "POST", "/api/ai/mode", '{"azione": "off"}', Cookie=cookie)[0] == 200
+    assert ask(server, "POST", "/api/ai/mode", '{"azione": "on"}', Cookie=cookie)[0] == 403
+    assert asked == ["stato", "off"]
+    assert ask(server, "POST", "/api/ai/mode", '{"azione": "off"}')[0] == 401
+
+
+def test_a_profile_sets_the_fan_on_a_new_system_too(dash, monkeypatch):
+    sent = []
+    monkeypatch.setattr(dash, "e_bc250", lambda: False)
+    monkeypatch.setattr(dash, "ventola_conf", lambda: {})
+    monkeypatch.setattr(dash, "ventola_scrivi", lambda c: sent.append(c) or {"ok": True})
+    monkeypatch.setattr(dash, "tuner_cmd", lambda *a, **k: {"ok": True})
+    monkeypatch.setattr(dash, "cc_profili", lambda: {"profili": {"quiet": {"ventola": "mine", "curva": [[40, 30], [80, 100]]}}})
+    assert dash.cc_profilo_applica("quiet")["ok"]
+    assert sent[0]["attivo"] and len(sent[0]["curva"]) > 1
+
+
+def test_zerotier_is_installed_from_its_own_archive_with_the_key_we_ship(dash, monkeypatch, tmp_path):
+    started = []
+    monkeypatch.setattr(dash, "job_state", lambda name, lines=0: {"running": False, "title": "", "done": True, "rc": None, "log": ""})
+    monkeypatch.setattr(dash, "job_start", lambda name, title, cmds: started.append((name, title, cmds)) or {"ok": True})
+    monkeypatch.setattr(dash, "ZT_KEY", str(ROOT / "system/usr/share/skillfish/zerotier.asc"))
+    monkeypatch.setattr(dash, "ZT_KEYRING", str(tmp_path / "keyrings/zerotier.asc"))
+    monkeypatch.setattr(dash, "ZT_SOURCE", str(tmp_path / "zerotier.sources"))
+    monkeypatch.setattr(dash, "zt_known", lambda: False)
+    assert dash.zt_install()["ok"]
+    source = (tmp_path / "zerotier.sources").read_text()
+    assert "https://download.zerotier.com/debian/trixie" in source and "Signed-By: " + dash.ZT_KEYRING in source
+    assert "BEGIN PGP PUBLIC KEY BLOCK" in (tmp_path / "keyrings/zerotier.asc").read_text()
+    assert started[0][:2] == ("hub", "ZeroTier") and started[0][2][1][-1] == "zerotier-one"
+
+
+def test_an_archive_of_zerotier_already_there_is_left_alone(dash, tmp_path):
+    (tmp_path / "sources.list.d").mkdir()
+    old = tmp_path / "sources.list.d/zerotier.list"
+    old.write_text("# deb https://download.zerotier.com/debian/bookworm bookworm main\n")
+    assert not dash.zt_known(str(tmp_path))
+    old.write_text("deb [signed-by=/x.gpg] https://download.zerotier.com/debian/bookworm bookworm main\n")
+    assert dash.zt_known(str(tmp_path))
+
+
+def test_without_zerotier_the_card_says_so_and_why_the_installation_failed(dash, monkeypatch):
+    monkeypatch.setattr(dash.shutil, "which", lambda name: None)
+    job = {"running": True, "title": "ZeroTier", "done": False, "rc": None, "log": ""}
+    monkeypatch.setattr(dash, "job_state", lambda name, lines=0: job)
+    assert dash.zt_status()["installed"] is False and dash.zt_status()["installing"]
+    job.update(running=False, done=True, rc=100, log="E: no network")
+    assert dash.zt_status()["error"] == "E: no network"

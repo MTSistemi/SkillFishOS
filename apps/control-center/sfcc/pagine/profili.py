@@ -195,16 +195,11 @@ class Pagina(PaginaBase):
                 errori.append("CPU: " + r.get("err", "?"))
         curva = curva_ventola(p)
         if curva:
-            f = dict(leggi_json(VENTOLA_CONF, {}))
-            if f.get("pwm") and f.get("sorgente"):
-                f["curva"] = curva
-                f["preset"] = p["ventola"]
-                f["attivo"] = True
-                r = self._manda(cmd="ventola", azione="scrivi", dati=f)
-                if not r.get("ok"):
-                    errori.append(L("ventola", "fan") + ": " + r.get("err", "?"))
-            else:
-                errori.append(L("ventola: configurala prima una volta dalla sua pagina", "fan: set it up once from its page first"))
+            # on a new system the helper fills in the output and the temperatures
+            f = dict(leggi_json(VENTOLA_CONF, {}), curva=curva, preset=p["ventola"], attivo=True)
+            r = self._manda(cmd="ventola", azione="scrivi", dati=f)
+            if not r.get("ok"):
+                errori.append(L("ventola", "fan") + ": " + r.get("err", "?"))
         elif p.get("ventola") == "personalizzata":
             errori.append(L("ventola: il profilo è stato salvato senza la sua curva, salvalo di nuovo",
                             "fan: the profile was saved without its curve, save it again"))

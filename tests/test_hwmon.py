@@ -131,3 +131,51 @@ def test_label_never_falls_back_to_nothing(hwmon):
     named = hwmon.Canale("nct6686", "nct6687.2592", "in", 2, "/dev/null", "+3.3V")
     assert named.etichetta({}) == "+3.3V"
     assert named.etichetta({"nct6687.2592:in2": "Rail 3V3"}) == "Rail 3V3"
+
+
+# ---- the fan of who has not chosen yet ----
+
+def board(hwmon, tmp_path, turning=2, chip="nct6686", key="nct6687.2592", outputs=range(1, 9)):
+    """The BC-250 as it leaves the factory: pwm6 to pwm8 in manual mode, with nothing
+    attached; the only fan is number 2."""
+    def write(name, value):
+        (tmp_path / name).write_text("%s\n" % value)
+        return str(tmp_path / name)
+    channels = [hwmon.Canale(c, k, "temp", 1, write("temp-" + c, 40000), "") for c, k in
+                (("k10temp", "k10temp.0"), ("amdgpu", "amdgpu.0"), ("nvme", "nvme.0"))]
+    channels += [hwmon.Canale(chip, key, "fan", i, write("fan%d" % i, 1300 if i == turning else 0), "") for i in range(1, 9)]
+    pwm = []
+    for i in outputs:
+        write("pwm%d_enable" % i, 1 if i > 5 else 2)
+        pwm.append(hwmon.Pwm(chip, key, i, write("pwm%d" % i, 0 if i > 5 else 127)))
+    return channels, pwm
+
+
+def test_the_output_proposed_is_the_one_of_the_fan_that_turns(hwmon, tmp_path):
+    output, sources = hwmon.suggested(*board(hwmon, tmp_path))
+    assert output == "nct6687.2592:pwm2"
+    assert sources == ["k10temp.0:temp1", "amdgpu.0:temp1"]
+
+
+def test_with_no_fan_turning_nothing_is_guessed(hwmon, tmp_path):
+    assert hwmon.suggested(*board(hwmon, tmp_path, turning=0))[0] == ""
+
+
+def test_a_single_output_drives_whatever_fan_there_is(hwmon, tmp_path):
+    assert hwmon.suggested(*board(hwmon, tmp_path, turning=3, outputs=[1]))[0] == "nct6687.2592:pwm1"
+    # two outputs, and neither has the number of the fan: no guess
+    assert hwmon.suggested(*board(hwmon, tmp_path, turning=3, outputs=[1, 2]))[0] == ""
+
+
+def test_the_fan_of_a_graphics_card_is_left_to_it(hwmon, tmp_path):
+    assert hwmon.suggested(*board(hwmon, tmp_path, chip="amdgpu", key="amdgpu.0"))[0] == ""
+
+
+def test_the_wrong_output_saved_by_older_releases_is_corrected(hwmon, tmp_path):
+    right = lambda chosen, **k: hwmon.right_output(chosen, *board(hwmon, tmp_path, **k))
+    assert right("nct6687.2592:pwm6") == "nct6687.2592:pwm2"
+    assert right("nct6687.2592:pwm6", turning=6) == "nct6687.2592:pwm6"     # a real fan there
+    assert right("nct6687.2592:pwm6", turning=0) == "nct6687.2592:pwm6"     # nothing better
+    assert right("nct6687.2592:pwm3") == "nct6687.2592:pwm3"                # chosen by hand
+    assert right("nct6779.656:pwm6") == "nct6779.656:pwm6"                  # another board
+    assert right("") == ""
