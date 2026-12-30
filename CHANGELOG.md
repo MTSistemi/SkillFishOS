@@ -10,6 +10,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - **AI mode**: how much text the model keeps in mind, a faster mode for editing code, and, if asked, what the engine has already read kept on the SSD across restarts.
 - **GE-Proton 11-20**: *Fix Direct3D 12* makes a corrected copy of this release too.
 - The colours of every window, of the Remote Manager pages and of the Hub follow the theme of the desktop.
+- Remote Manager: the ZeroTier card installs ZeroTier, which Debian does not have.
 - The Hub shows what else a removal takes along, and the reviews of Flatpak applications.
 - The first-start window and the Status page say that the GPU governor is off on a new BC-250, and open the Tuner.
 

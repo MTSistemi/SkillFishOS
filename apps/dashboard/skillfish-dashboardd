@@ -3600,6 +3600,44 @@ def aiops_diagnose(question, lang="en"):
 
 # ---------------- ZeroTier (remote access from anywhere) ----------------
 _ZT_CMDS = {"info", "listnetworks", "join", "leave"}
+# Debian does not carry it: it comes from its makers' archive, checked against
+# the key we ship. They have no "sid", and the package for trixie is the same.
+ZT_KEY = "/usr/share/skillfish/zerotier.asc"
+ZT_KEYRING = "/etc/apt/keyrings/zerotier.asc"       # ours could be removed, and apt would stop there
+ZT_SOURCE = "/etc/apt/sources.list.d/zerotier.sources"
+ZT_REPO = """Types: deb
+URIs: https://download.zerotier.com/debian/trixie
+Suites: trixie
+Components: main
+Include: zerotier-one
+Signed-By: %s
+"""
+
+
+def zt_known(folder="/etc/apt"):
+    """True when an archive of theirs is already among the sources."""
+    for path in glob.glob(folder + "/sources.list") + glob.glob(folder + "/sources.list.d/*"):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                if any("download.zerotier.com" in ln and not ln.lstrip().startswith("#") for ln in f):
+                    return True
+        except OSError:
+            continue            # a folder, or a file gone meanwhile
+    return False
+
+
+def zt_install():
+    if job_state("hub", 0)["running"]:
+        return {"ok": False, "error": "Another operation is already running."}
+    try:
+        if not zt_known():
+            with open(ZT_KEY, encoding="utf-8") as f:
+                write_atomic(ZT_KEYRING, f.read(), 0o644)
+            write_atomic(ZT_SOURCE, ZT_REPO % ZT_KEYRING, 0o644)
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    return job_start("hub", "ZeroTier", [_APT + ["update"], _APT_Y + ["install", "zerotier-one"],
+                                         ["systemctl", "enable", "--now", "zerotier-one.service"]])
 
 
 def _zt(args):
@@ -3617,6 +3655,11 @@ def _zt(args):
 
 
 def zt_status():
+    if not shutil.which("zerotier-cli"):
+        j = job_state("hub", 1)
+        ours = j["title"] == "ZeroTier"
+        return {"ok": True, "installed": False, "installing": ours and j["running"], "address": "", "online": False,
+                "networks": [], "error": j["log"] if ours and j["done"] and j["rc"] else ""}
     info = _zt(["info"])
     parts = info.split()
     address = parts[2] if len(parts) > 2 else ""
@@ -3627,7 +3670,7 @@ def zt_status():
         if len(p) >= 8 and p[1] == "listnetworks" and p[2] != "<nwid>":
             ip = p[8] if len(p) > 8 else "-"
             nets.append({"nwid": p[2], "name": p[3], "status": p[5], "ip": ip})
-    return {"ok": True, "address": address, "online": "ONLINE" in info, "networks": nets}
+    return {"ok": True, "installed": True, "address": address, "online": "ONLINE" in info, "networks": nets}
 
 
 def zt_join(nwid):
@@ -4698,6 +4741,10 @@ class Handler(BaseHTTPRequestHandler):
             if not self._guard("zerotier"):
                 return None
             return self._json(200, zt_join(data.get("nwid")))
+        if path == "/api/zerotier/install":
+            if not self._guard("zerotier"):
+                return None
+            return self._json(200, zt_install())
         if path == "/api/zerotier/leave":
             if not self._guard("zerotier"):
                 return None

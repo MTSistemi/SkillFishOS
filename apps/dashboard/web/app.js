@@ -60,6 +60,15 @@ const STR = {
               uk: "Після «Приєднатися» авторизуйте вузол на my.zerotier.com. Далі відкривайте панель звідусіль: https://&lt;IP ZeroTier&gt;:8443",
               ru: "После «Присоединиться» разрешите узел на my.zerotier.com. Дальше панель открывается откуда угодно: https://&lt;IP ZeroTier&gt;:8443", es: "Tras «Unirse», autoriza el nodo en my.zerotier.com. Luego abre el panel desde cualquier sitio: https://&lt;IP de ZeroTier&gt;:8443", pt: "Depois de “Entrar”, autorize o nó em my.zerotier.com. Aí abra o painel de qualquer lugar: https://&lt;IP do ZeroTier&gt;:8443", de: "Nach „Beitreten“ den Knoten auf my.zerotier.com freigeben. Danach erreichst du die Leiste von überall: https://&lt;ZeroTier-IP&gt;:8443",
               fr: "Après « Rejoindre », autorisez le nœud sur my.zerotier.com. Ensuite le panneau s'ouvre de n'importe où : https://&lt;IP ZeroTier&gt;:8443" },
+  x_ztno: { it: "ZeroTier non è installato. «Installa» lo scarica dal sito di chi lo fa e aggiunge quel sito alle sorgenti degli aggiornamenti.",
+            en: "ZeroTier is not installed. Install downloads it from its makers' site and adds that site to the sources of the updates.",
+            pl: "ZeroTier nie jest zainstalowany. „Zainstaluj” pobiera go ze strony producenta i dodaje ją do źródeł aktualizacji.",
+            uk: "ZeroTier не встановлено. «Встановити» завантажує його із сайту розробників і додає цей сайт до джерел оновлень.",
+            ru: "ZeroTier не установлен. «Установить» загружает его с сайта разработчиков и добавляет этот сайт в источники обновлений.",
+            es: "ZeroTier no está instalado. «Instalar» lo descarga del sitio de sus creadores y añade ese sitio a las fuentes de actualizaciones.",
+            pt: "O ZeroTier não está instalado. “Instalar” baixa-o do site de quem o faz e adiciona esse site às fontes de atualização.",
+            de: "ZeroTier ist nicht installiert. „Installieren“ lädt es von der Seite des Herstellers und nimmt diese in die Quellen der Aktualisierungen auf.",
+            fr: "ZeroTier n'est pas installé. « Installer » le télécharge depuis le site de ses auteurs et ajoute ce site aux sources des mises à jour." },
   x_ztsent: { it: "Richiesta inviata — autorizza su my.zerotier.com",
               en: "Request sent — authorize on my.zerotier.com",
               pl: "Wysłano prośbę — autoryzuj na my.zerotier.com",
@@ -962,6 +971,12 @@ const RENDER = {
     const refresh = async (now) => {
       let s; try { s = await (await api("/api/zerotier")).json(); } catch (e) { return; }
       if (now === "tick" && busy(card)) return;
+      if (!s.installed) {
+        $("#zt", card).innerHTML = '<div class="stub">' + (s.installing ? T("ai_dl_running") : (s.error ? T("err") + esc(s.error) + "<br>" : "") + T("x_ztno")) +
+          '</div><div class="brow" style="margin-top:8px"><button class="dbtn" id="zti"' + (s.installing ? " disabled" : "") + '>' + T("ai_install") + '</button></div>';
+        $("#zti", card).onclick = async () => { await action("/api/zerotier/install", {}, T("ai_dl_running")); setTimeout(refresh, 800); };
+        return;
+      }
       const nets = (s.networks || []).map(n => {
         const ip = (n.ip && n.ip !== "-") ? copyable(n.ip.split(",")[0]) : "—";
         const ok = n.status === "OK";
