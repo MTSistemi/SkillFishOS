@@ -12,7 +12,7 @@
 # shutil and urllib.request were only needed by the old Ollama stack (finding docker,
 # asking its API on 11434). With that gone the imports were orphans, and ruff (rule F,
 # blocking in CI) made the build fail.
-import sys, os, json, subprocess
+import sys, os, json, subprocess, traceback
 from PyQt6.QtCore import Qt, QTimer, QThread, pyqtSignal
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -750,6 +750,11 @@ class Panel(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFish AI")
+    try:
+        from last_resort import install
+        install("SkillFish AI")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = lambda *e: traceback.print_exception(*e)
     app.setDesktopFileName("os.skillfish.ai")
     app.setWindowIcon(QIcon(ICON))
     # First run: wizard (only if the stack/model isn't set up yet).

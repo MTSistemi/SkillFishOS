@@ -28,6 +28,7 @@ import json
 import os
 import subprocess
 import sys
+import traceback
 
 from PyQt6.QtCore import Qt, QTimer, QRect, QPointF, QThread, pyqtSignal
 from PyQt6.QtGui import (QIcon, QPainter, QColor, QPen, QBrush, QFont,
@@ -1990,6 +1991,11 @@ class Finestra(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFishOS Fan Control")
+    try:
+        from last_resort import install
+        install("SkillFishOS Fan Control")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = lambda *e: traceback.print_exception(*e)
     # ⚠️ WITHOUT THIS LINE the task bar says «python3».
     # KDE ties the window to the .desktop file through this name, and without
     # the link it falls back to the executable name — which for a Python

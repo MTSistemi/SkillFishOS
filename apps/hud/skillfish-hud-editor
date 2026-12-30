@@ -25,6 +25,7 @@ import json
 import os
 import subprocess
 import sys
+import traceback
 import time
 
 from PyQt6.QtCore import Qt, QTimer, QRect
@@ -701,6 +702,11 @@ class Finestra(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFishOS HUD")
+    try:
+        from last_resort import install
+        install("SkillFishOS HUD")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = lambda *e: traceback.print_exception(*e)
     if qt_palette:
         app.setPalette(qt_palette())
     # ⚠️ Without this line the task bar says «python3»: KDE ties the window to the
