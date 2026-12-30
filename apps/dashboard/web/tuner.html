@@ -246,7 +246,8 @@ function disegnaVF(){
   x.fillStyle=SF.c("#8a6a2a"); x.fillText("MHz",a.r-24,a.b+13); x.fillText("mV",4,a.t+8);
   for(const mv of [MV_MIN,MV_MAX]){ const p=pxVF(a,X0,mv)[1]; x.strokeStyle=SF.c("rgba(216,90,90,.5)"); x.setLineDash([4,4]); x.beginPath(); x.moveTo(a.l,p); x.lineTo(a.r,p); x.stroke(); x.setLineDash([]); }
   const tx=pxVF(a,TETTO,Y0)[0]; x.strokeStyle=SF.c("#d8a849"); x.setLineDash([5,4]); x.lineWidth=1.5; x.beginPath(); x.moveTo(tx,a.t); x.lineTo(tx,a.b); x.stroke(); x.setLineDash([]); x.lineWidth=1;
-  x.fillStyle=SF.c("#d8a849"); x.font="bold 10px system-ui"; x.fillText(C("ceiling %d").replace("%d",TETTO),tx+4,a.t+10); x.font="10px system-ui";
+  x.fillStyle=SF.c("#d8a849"); x.font="bold 10px system-ui"; const ct=C("ceiling %d").replace("%d",TETTO), cw=x.measureText(ct).width;
+  x.fillText(ct, tx+4+cw<=c.width-2 ? tx+4 : tx-4-cw, a.t+10); x.font="10px system-ui";
   if(!PUNTI.length) return;
   x.beginPath(); x.moveTo(a.l,pxVF(a,PUNTI[0][0],PUNTI[0][1])[1]);
   for(const [m,v] of PUNTI){ const q=pxVF(a,m,v); x.lineTo(q[0],q[1]); }

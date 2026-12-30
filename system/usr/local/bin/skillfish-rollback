@@ -31,6 +31,7 @@ CIMA=$(mktemp -d /tmp/skillfish-rollback.XXXXXX)
 FATTO_MOUNT=0
 
 L() { printf '%s' "$2"; }
+Lf() { shift; _f="$1"; shift; printf "$_f" "$@"; }
 [ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
 
 pulisci() {
@@ -125,14 +126,14 @@ if [ "${1:-}" = "--dischi" ] || [ "${1:-}" = "--disks" ]; then
 fi
 
 if [ -n "$BERSAGLIO" ]; then
-    [ -b "$BERSAGLIO" ] || errore "$(L "«$BERSAGLIO» non e' una partizione" "«$BERSAGLIO» is not a partition")"
+    [ -b "$BERSAGLIO" ] || errore "$(Lf "«%s» non e' una partizione" "«%s» is not a partition" "$BERSAGLIO")"
     [ "$(blkid -o value -s TYPE "$BERSAGLIO" 2>/dev/null)" = "btrfs" ] \
-        || errore "$(L "«$BERSAGLIO» non e' formattata btrfs" "«$BERSAGLIO» is not a btrfs partition")"
+        || errore "$(Lf "«%s» non e' formattata btrfs" "«%s» is not a btrfs partition" "$BERSAGLIO")"
     VIVO=$(findmnt -no SOURCE / 2>/dev/null | sed 's/\[.*//')
     # ⚠️ Lavorare sul disco da cui si e' avviati vorrebbe dire spostare da parte
     # il sottovolume che si sta usando in quel momento.
     [ "$BERSAGLIO" != "$VIVO" ] \
-        || errore "$(L "«$BERSAGLIO» e' il disco da cui sta girando questo sistema: usa il comando senza --disco" "«$BERSAGLIO» is the disk this system is running from: use the command without --disk")"
+        || errore "$(Lf "«%s» e' il disco da cui sta girando questo sistema: usa il comando senza --disco" "«%s» is the disk this system is running from: use the command without --disk" "$BERSAGLIO")"
     DISPOSITIVO="$BERSAGLIO"
 else
     DISPOSITIVO=$(findmnt -no SOURCE / | sed 's/\[.*//')
@@ -183,10 +184,10 @@ fi
 # meglio fermarsi che lavorare sul sottovolume sbagliato.
 case "$SOTTOVOL" in
     *-rotto-*|*-annullato-*)
-        errore "$(L "il sottovolume di sistema risulta «$SOTTOVOL», che e' un sistema messo da parte: mi fermo" "the system subvolume appears to be «$SOTTOVOL», which is a system set aside: stopping here")" ;;
+        errore "$(Lf "il sottovolume di sistema risulta «%s», che e' un sistema messo da parte: mi fermo" "the system subvolume appears to be «%s», which is a system set aside: stopping here" "$SOTTOVOL")" ;;
 esac
 
-mount -o subvolid=5 "$DISPOSITIVO" "$CIMA" 2>/dev/null || errore "$(L "non riesco a montare il livello superiore di $DISPOSITIVO" "cannot mount the top level of $DISPOSITIVO")"
+mount -o subvolid=5 "$DISPOSITIVO" "$CIMA" 2>/dev/null || errore "$(Lf "non riesco a montare il livello superiore di %s" "cannot mount the top level of %s" "$DISPOSITIVO")"
 FATTO_MOUNT=1
 
 # Col bersaglio esplicito il nome si ricava solo adesso, guardando dentro: si
@@ -200,13 +201,25 @@ if [ -z "$SOTTOVOL" ]; then
         break
     done
     [ -n "$SOTTOVOL" ] \
-        || errore "$(L "su $DISPOSITIVO non trovo un sistema installato (nessun sottovolume con etc/fstab)" "no installed system on $DISPOSITIVO (no subvolume with etc/fstab)")"
-    echo "$(L "sistema trovato su $DISPOSITIVO, sottovolume «$SOTTOVOL»" "system found on $DISPOSITIVO, subvolume «$SOTTOVOL»")"
+        || errore "$(Lf "su %s non trovo un sistema installato (nessun sottovolume con etc/fstab)" "no installed system on %s (no subvolume with etc/fstab)" "$DISPOSITIVO")"
+    echo "$(Lf "sistema trovato su %s, sottovolume «%s»" "system found on %s, subvolume «%s»" "$DISPOSITIVO" "$SOTTOVOL")"
 fi
 
 RADICE="$CIMA/$SOTTOVOL"
-[ -d "$RADICE" ] || errore "$(L "non trovo il sottovolume «$SOTTOVOL» su $DISPOSITIVO" "there is no subvolume «$SOTTOVOL» on $DISPOSITIVO")"
+[ -d "$RADICE" ] || errore "$(Lf "non trovo il sottovolume «%s» su %s" "there is no subvolume «%s» on %s" "$SOTTOVOL" "$DISPOSITIVO")"
 CARTELLA_SNAP="$RADICE/.snapshots"
+
+# snapper writes the date in UTC; the windows show the hour of the clock on the wall,
+# and so does this list, or the wrong snapshot is one line away. The time zone is the
+# one of the system being restored: a live USB stick has its own.
+ZONE=$(readlink "$RADICE/etc/localtime" 2>/dev/null)
+ZONE=${ZONE##*/zoneinfo/}
+snapshot_date() {
+    _d=$(sed -n 's:.*<date>\(.*\)</date>.*:\1:p' "$1" 2>/dev/null)
+    [ -n "$_d" ] || return 0
+    if [ -n "$ZONE" ]; then TZ="$ZONE" date -d "$_d UTC" '+%F %T' 2>/dev/null
+    else date -d "$_d UTC" '+%F %T' 2>/dev/null; fi || echo "$_d"
+}
 
 elenco() {
     [ -d "$CARTELLA_SNAP" ] || errore "$(L "non ci sono snapshot" "there are no snapshots")"
@@ -216,7 +229,7 @@ elenco() {
         d="$CARTELLA_SNAP/$n"
         [ -d "$d/snapshot" ] || continue
         info="$d/info.xml"
-        data=$(sed -n 's:.*<date>\(.*\)</date>.*:\1:p' "$info" 2>/dev/null)
+        data=$(snapshot_date "$info")
         tipo=$(sed -n 's:.*<type>\(.*\)</type>.*:\1:p' "$info" 2>/dev/null)
         desc=$(sed -n 's:.*<description>\(.*\)</description>.*:\1:p' "$info" 2>/dev/null)
         printf '  %-5s %-20s %-8s %s\n' "$n" "${data:-—}" "${tipo:-—}" "${desc:-—}"
@@ -258,7 +271,7 @@ IN_USO=""
 
 case "${1:-}" in
     --elenco|--list)
-        echo "$(L "sottovolume di sistema: $SOTTOVOL   su $DISPOSITIVO" "system subvolume: $SOTTOVOL   on $DISPOSITIVO")"
+        echo "$(Lf "sottovolume di sistema: %s   su %s" "system subvolume: %s   on %s" "$SOTTOVOL" "$DISPOSITIVO")"
         echo "$(L "snapshot disponibili:" "snapshots:")"
         elenco
         echo
@@ -280,7 +293,7 @@ case "${1:-}" in
             # without this the disk would be left with no system to boot
             [ -d "$RIMESSO/.snapshots" ] || mv "$ULTIMO/.snapshots" "$RIMESSO/.snapshots" 2>/dev/null
             mv "$RIMESSO" "$RADICE"
-            errore "$(L "non riesco a rimettere al suo posto $ULTIMO: il sistema resta com'era" "cannot put $ULTIMO back in its place: the system stays as it was")"
+            errore "$(Lf "non riesco a rimettere al suo posto %s: il sistema resta com'era" "cannot put %s back in its place: the system stays as it was" "$ULTIMO")"
         fi
         # Between a restore and the restart the running system is this one, under the name
         # it had aside: an update-grub in that time wrote that name in its menu, and with
@@ -324,16 +337,16 @@ esac
 
 NUM="$1"
 case "$NUM" in
-    ''|*[!0-9]*) errore "$(L "«$NUM» non e' un numero di snapshot. Prova: $PROG --elenco" "«$NUM» is not the number of a snapshot. Try: $PROG --list")" ;;
+    ''|*[!0-9]*) errore "$(Lf "«%s» non e' un numero di snapshot. Prova: %s --elenco" "«%s» is not the number of a snapshot. Try: %s --list" "$NUM" "$PROG")" ;;
 esac
 
 ORIGINE="$CARTELLA_SNAP/$NUM/snapshot"
-[ -d "$ORIGINE" ] || errore "$(L "lo snapshot $NUM non esiste. Prova: $PROG --elenco" "there is no snapshot $NUM. Try: $PROG --list")"
+[ -d "$ORIGINE" ] || errore "$(Lf "lo snapshot %s non esiste. Prova: %s --elenco" "there is no snapshot %s. Try: %s --list" "$NUM" "$PROG")"
 
 DESC=$(sed -n 's:.*<description>\(.*\)</description>.*:\1:p' "$CARTELLA_SNAP/$NUM/info.xml" 2>/dev/null)
-DATA=$(sed -n 's:.*<date>\(.*\)</date>.*:\1:p' "$CARTELLA_SNAP/$NUM/info.xml" 2>/dev/null)
+DATA=$(snapshot_date "$CARTELLA_SNAP/$NUM/info.xml")
 
-echo "$(L "Sto per riportare il sistema allo snapshot $NUM" "About to take the system back to snapshot $NUM")"
+echo "$(Lf "Sto per riportare il sistema allo snapshot %s" "About to take the system back to snapshot %s" "$NUM")"
 echo "   $(L 'data:       ' 'date:       ') ${DATA:-$(L sconosciuta unknown)}"
 echo "   $(L descrizione: description:) ${DESC:-$(L nessuna none)}"
 echo
@@ -349,14 +362,14 @@ fi
 
 DAPARTE="$CIMA/${SOTTOVOL}-rotto-$(date +%Y%m%d-%H%M%S)"
 
-mv "$RADICE" "$DAPARTE" || errore "$(L "non riesco a spostare «$SOTTOVOL» da parte" "cannot set «$SOTTOVOL» aside")"
+mv "$RADICE" "$DAPARTE" || errore "$(Lf "non riesco a spostare «%s» da parte" "cannot set «%s» aside" "$SOTTOVOL")"
 # Da qui in poi il sistema NON e' avviabile finche' non ricreiamo il sottovolume:
 # se qualcosa fallisce, rimettiamo tutto com'era prima di uscire.
 ripara() { mv "$DAPARTE" "$RADICE" 2>/dev/null; }
 
 if ! btrfs subvolume snapshot "$DAPARTE/.snapshots/$NUM/snapshot" "$RADICE" >/dev/null 2>&1; then
     ripara
-    errore "$(L "non riesco a creare il nuovo «$SOTTOVOL» dallo snapshot $NUM" "cannot make the new «$SOTTOVOL» from snapshot $NUM")"
+    errore "$(Lf "non riesco a creare il nuovo «%s» dallo snapshot %s" "cannot make the new «%s» from snapshot %s" "$SOTTOVOL" "$NUM")"
 fi
 
 # La trappola numero uno: il .snapshots dentro il sottovolume nuovo e' solo una
@@ -376,8 +389,8 @@ if [ -z "$CHIESTO" ] || [ "$CHIESTO" != "$(versione_kernel "$DAPARTE")" ]; then
 fi
 
 echo
-echo "$(L "Fatto. Al prossimo riavvio parte il sistema dello snapshot $NUM." "Done. The system of snapshot $NUM starts at the next restart.")"
+echo "$(Lf "Fatto. Al prossimo riavvio parte il sistema dello snapshot %s." "Done. The system of snapshot %s starts at the next restart." "$NUM")"
 echo "$(L "Il sistema di prima e' da parte come" 'The earlier system is set aside as') $(basename "$DAPARTE"):"
-echo "$(L "   per tornare indietro:  $PROG --annulla" "   to go back to it:  $PROG --undo")"
-echo "$(L "   per cancellarlo:       $PROG --pulisci" "   to delete it:      $PROG --clean")"
+echo "$(Lf "   per tornare indietro:  %s --annulla" "   to go back to it:  %s --undo" "$PROG")"
+echo "$(Lf "   per cancellarlo:       %s --pulisci" "   to delete it:      %s --clean" "$PROG")"
 exit 0
