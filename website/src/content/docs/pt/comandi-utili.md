@@ -52,7 +52,7 @@ cat /run/skillfish/cu_active # “40/40” (o HUD lê o mesmo)
 vulkaninfo | grep -i "deviceName\|driverName"   # a GPU como o Vulkan a vê (RADV)
 ```
 
-As CU são mais bem manejadas pela **grade** do [Tuner](/pt/docs/control-center) (clique e perfis, com o “Testar CU”): de 8 a 40, e qualquer par pode ser desligado. **Manter no arranque** conserva a sua escolha depois de reiniciar.
+As CU são mais bem manejadas pela **grade** do [Tuner](/pt/docs/control-center) (clique e perfis, com o “Testar CU”): de 8 a 40, e qualquer par pode ser desligado. **Manter na inicialização** conserva a sua escolha depois de reiniciar.
 
 Medições rápidas:
 

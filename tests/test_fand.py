@@ -605,6 +605,7 @@ class Channel(Sensor):
 
 def test_the_daemon_moves_from_pwm6_to_the_fan_that_turns_and_stays_there(fand, monkeypatch):
     import json
+    monkeypatch.setattr(hwmon, "is_bc250", lambda: True)
     key = "nct6687.2592"
     fans = [Channel("nct6686", key, "fan", i, 1300 if i == 2 else 0) for i in (2, 6)]
     canali = {c.chiave: c for c in fans + [Channel("k10temp", "k10temp.0", "temp", 1, 45.0)]}
@@ -618,6 +619,23 @@ def test_the_daemon_moves_from_pwm6_to_the_fan_that_turns_and_stays_there(fand, 
     fans[0].v = 0                          # it stops: not a reason to go back
     d.giro(canali, pwm)
     assert d.conf["pwm"] == key + ":pwm2"
+    # the graphics driver arrives later: it is proposed too
+    canali["amdgpu.0:temp1"] = Channel("amdgpu", "amdgpu.0", "temp", 1, 50.0)
+    d.giro(canali, pwm)
+    assert d.conf["sorgente"] == ["k10temp.0:temp1", "amdgpu.0:temp1"]
+
+
+def test_a_fan_that_stops_for_a_moment_keeps_its_output(fand, monkeypatch):
+    monkeypatch.setattr(hwmon, "is_bc250", lambda: True)
+    key = "nct6687.2592"
+    fans = [Channel("nct6686", key, "fan", i, 1300) for i in (2, 6)]
+    canali = {c.chiave: c for c in fans + [Channel("k10temp", "k10temp.0", "temp", 1, 45.0)]}
+    pwm = {p.chiave: p for p in (Channel("nct6686", key, "pwm", i, 0) for i in (2, 6))}
+    d = demone(fand, attivo=False, pwm=key + ":pwm6", sorgente=[])
+    d.giro(canali, pwm)
+    fans[1].v = 0
+    d.giro(canali, pwm)
+    assert d.conf["pwm"] == key + ":pwm6"
 
 
 def test_the_helper_fills_in_what_a_new_system_has_not_chosen(monkeypatch):

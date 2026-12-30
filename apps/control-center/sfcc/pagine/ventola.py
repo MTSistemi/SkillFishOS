@@ -6,6 +6,7 @@ publishes what it reads in /run/skillfish/ventola.json; this page draws that
 and writes the curve through the helper. The split is deliberate: cooling
 must not depend on a window being open.
 """
+import hwmon
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFrame,
                              QHBoxLayout, QInputDialog, QLabel, QMessageBox, QPushButton,
@@ -387,15 +388,15 @@ class Pagina(PaginaBase):
 
     def _prova_uscita(self):
         sensori = (self.stato or {}).get("sensori") or []
-        ventole = [x for x in sensori if x.get("type") == "fan" and x.get("value")]
         pwm = self._pwm()
-        if not ventole or not pwm:
+        fan = hwmon.fan_of(pwm, [x["key"] for x in sensori if x.get("type") == "fan" and x.get("value")])
+        if not fan:
             QMessageBox.information(self, L("Non si può provare", "Cannot test"), L(
                 "Serve un'uscita PWM e una ventola che dia i giri.", "This needs a PWM output and a fan that reports its speed."))
             return
         self.bottone_prova.setEnabled(False)
         self.et_prova.setText(L("Prova in corso, una trentina di secondi.", "Testing, about thirty seconds."))
-        self._filo = Prova(self.demone, pwm, ventole[0]["key"], self)
+        self._filo = Prova(self.demone, pwm, fan, self)
         self._filo.finita.connect(self._prova_finita)
         self._filo.start()
 

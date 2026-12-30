@@ -5,7 +5,7 @@ group: Sistema
 order: 4
 ---
 
-O SkillFishOS usa o **[KDE Plasma 6](https://kde.org/plasma-desktop/)** como ambiente de trabalho, vestido com um visual steampunk coerente e um conjunto de ajustes próprios da BC-250.
+O SkillFishOS usa o **[KDE Plasma 6](https://kde.org/plasma-desktop/)** como área de trabalho, vestido com um visual steampunk coerente e um conjunto de ajustes próprios da BC-250.
 
 ## Sessões
 
@@ -58,7 +58,7 @@ A área de trabalho é acessada pelo navegador de outro computador, através do 
 
 - **Rede**: a conexão por cabo é cuidada pelo **NetworkManager**, então aparece e se configura pelas janelas do Plasma.
 - **Áudio**: um conjunto completo de **[PipeWire](https://pipewire.org/)** (com suporte a Bluetooth). Atenção: adaptadores DP→HDMI *ativos* podem quebrar o áudio — veja [Solução de problemas](/pt/docs/risoluzione-problemi).
-- **Aplicativos básicos**: gerenciador de arquivos Dolphin, terminal Konsole, leitor de PDF Okular, visualizador de imagens Gwenview, compactador Ark, capturas Spectacle. O navegador, a suíte de escritório e os lançadores são escolhidos na janela que se abre no primeiro arranque; todo o resto vem do **SkillFishOS Hub**.
+- **Aplicativos básicos**: gerenciador de arquivos Dolphin, terminal Konsole, leitor de PDF Okular, visualizador de imagens Gwenview, compactador Ark, capturas Spectacle. O navegador, a suíte de escritório e os lançadores são escolhidos na janela que se abre na primeira inicialização; todo o resto vem do **SkillFishOS Hub**.
 - **Aplicativos próprios do SkillFishOS** (reunidos no menu **“SkillFishOS”**, instaláveis e atualizáveis como `.deb` pelo repositório assinado): o **[Control Center](/pt/docs/control-center)** reúne numa janela só o Tuner (controle de overclock, undervolt, ventoinha e CU da BC-250), Ventoinha, Monitor (gráficos ao vivo de temperatura, frequência, tensão e ventoinha), Jogos, Perfis, Kernel (escolher o kernel de boot e desinstalar os antigos), Snapshots, AI (modelo de linguagem local na GPU integrada, quando você quiser), Emuladores, Console (a sessão “Big Picture” no estilo SteamOS, também pela tela de acesso) e ISO; o **Hub** continua à parte como central de programas no estilo Discover (APT + Flatpak + Snap) com páginas de aplicativo, carrossel de capturas e gestão das fontes; o **Base** é o vigia por hardware e detector de travamentos com aviso na área de trabalho, sempre ativo em segundo plano.
 - **Vídeo**: um serviço (`skillfish-dp-hotswap`) cuida da detecção do monitor, necessário porque o HPD do DisplayPort é defeituoso.
 
