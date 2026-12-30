@@ -28,7 +28,8 @@ def hub():
 def state(hub, tmp_path, monkeypatch):
     f = tmp_path / "tx.json"
     monkeypatch.setattr(hub, "TX_JSON", str(f))
-    monkeypatch.setattr(hub.os.path, "isdir", lambda p: True)
+    real = os.path.isdir                         # os.path is everybody's: only this path is made up
+    monkeypatch.setattr(hub.os.path, "isdir", lambda p: p == "/run/systemd/system" or real(p))
 
     def write(age, unit, **more):
         f.write_text(json.dumps(dict({"stato": "in-corso", "rc": None, "azione": "aggiorna",
