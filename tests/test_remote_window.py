@@ -46,12 +46,36 @@ def test_the_state_at_boot_is_in_words(window, monkeypatch, state, said):
     w.deleteLater()
 
 
-def test_the_account_it_names_exists(tmp_path, monkeypatch):
+@pytest.fixture()
+def ctl():
+    loader = importlib.machinery.SourceFileLoader("remote_ctl", str(ROOT / "apps/dashboard/skillfish-remote-ctl"))
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader("remote_ctl", loader))
+    loader.exec_module(m)
+    return m
+
+
+def test_the_configuration_is_whole_and_everybody_can_read_it(ctl, tmp_path, monkeypatch):
+    conf = tmp_path / "dashboard.json"
+    conf.write_text("{}")
+    conf.chmod(0o600)               # as an old release left it: the window drew every box empty
+    monkeypatch.setattr(ctl, "CONF", str(conf))
+    monkeypatch.setattr(ctl.os, "makedirs", lambda *a, **k: None)
+    before = os.umask(0o077)
+    try:
+        ctl.save({"port": 9000})
+    finally:
+        os.umask(before)
+    assert json.loads(conf.read_text()) == {"port": 9000} and conf.stat().st_mode & 0o777 == 0o644
+    assert os.listdir(tmp_path) == ["dashboard.json"]
+    # what cannot be written leaves the old one as it was
+    with pytest.raises(TypeError):
+        ctl.save({"port": object()})
+    assert json.loads(conf.read_text()) == {"port": 9000}
+
+
+def test_the_account_it_names_exists(ctl, monkeypatch):
     """The file we ship says "skillfish": on most machines nobody is called that."""
     pwd = pytest.importorskip("pwd")
-    loader = importlib.machinery.SourceFileLoader("remote_ctl", str(ROOT / "apps/dashboard/skillfish-remote-ctl"))
-    ctl = importlib.util.module_from_spec(importlib.util.spec_from_loader("remote_ctl", loader))
-    loader.exec_module(ctl)
     monkeypatch.delenv("PKEXEC_UID", raising=False)
     me = pwd.getpwuid(os.getuid()).pw_name
     assert ctl.login_name({"user": "nobody-is-called-this"}) == me
