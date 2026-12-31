@@ -3620,7 +3620,7 @@ def zt_known(folder="/etc/apt"):
         except OSError:
             continue            # a folder, or a file gone meanwhile
         for block in re.split(r"\n[ \t]*\n", "".join(lines)):
-            if "download.zerotier.com" in block and not re.search(r"(?im)^enabled:\s*(no|false|0)\b", block):
+            if re.search(r"https?://download\.zerotier\.com(/|\s|$)", block) and not re.search(r"(?im)^enabled:\s*(no|false|0)\b", block):
                 return True
     return False
 
