@@ -502,6 +502,37 @@ def test_a_card_asleep_and_a_disk_taken_out_do_not_raise_the_fan(fand, monkeypat
     assert d.temperatura(seen) is None
 
 
+def test_a_card_asleep_stays_known_when_the_sensors_are_listed_again(fand, monkeypatch, tmp_path):
+    # the whole way, from the files of the kernel: the list is made again every ten
+    # seconds, and a card that refuses to be read must not drop out of it
+    now = [100.0]
+    monkeypatch.setattr(fand.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(fand.hwmon, "BASE", str(tmp_path))
+    for n, chip, value in ((0, "k10temp", "50000"), (1, "amdgpu", "60000")):
+        d = tmp_path / ("hwmon%d" % n)
+        (d / "device" / "power").mkdir(parents=True)
+        (d / "name").write_text(chip)
+        (d / "temp1_input").write_text(value)
+        (d / "device" / "power" / "runtime_status").write_text("active")
+    d = fand.Demone()
+    canali, _ = d._canali()
+    d.conf["sorgente"] = sorted(canali)
+    assert len(canali) == 2 and d.temperatura(canali) == 60.0
+    card = tmp_path / "hwmon1"
+    (card / "temp1_input").write_text("")            # as a read that fails: no number
+    (card / "device" / "power" / "runtime_status").write_text("suspended")
+    for _ in range(3):
+        now[0] += 10
+        assert d.temperatura(d._canali()[0]) == 50.0
+    assert d.silent == []
+    # awake and still without an answer: that one is a fault
+    (card / "device" / "power" / "runtime_status").write_text("active")
+    for _ in range(3):
+        now[0] += 10
+        t = d.temperatura(d._canali()[0])
+    assert t is None
+
+
 def test_a_sensor_lost_before_a_restart_is_still_lost_after(fand, monkeypatch):
     now = [100.0]
     monkeypatch.setattr(fand.time, "monotonic", lambda: now[0])

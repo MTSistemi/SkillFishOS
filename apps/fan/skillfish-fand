@@ -641,7 +641,11 @@ class Demone(object):
     # -- the sensors -------------------------------------------------------
     def _canali(self):
         veri, scartati, fermi, pwm = hwmon.scopri(durata=0.0, campioni=1)
-        return {c.chiave: c for c in veri + fermi}, {p.chiave: p for p in pwm}
+        # a source that refuses to be read stays in the list: temperatura() has to see
+        # the card behind it to know that it is asleep, and not a sensor that is gone
+        mine = self.conf.get("sorgente") or []
+        refusing = [c for c in scartati if not c.campioni and c.chiave in mine]
+        return {c.chiave: c for c in veri + fermi + refusing}, {p.chiave: p for p in pwm}
 
     def temperatura(self, canali):
         u"""The highest of the chosen sources.
