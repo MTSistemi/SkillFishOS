@@ -21,17 +21,19 @@ def load():
 
 def save(c):
     os.makedirs("/etc/skillfish", exist_ok=True)
-    with open(CONF, "w") as f:
+    # ⚠️ EVERYBODY HAS TO BE ABLE TO READ IT. The window of the user reads here which
+    # modules are on: when the file was 0600 root its load() fell back on the defaults
+    # and every box was drawn empty, as if they could not be ticked. The secret, the
+    # Unsloth key, is in a file of its own at 0600.
+    # A new file in the place of the old one: never half of it after a power cut, and
+    # with the ordinary permissions whatever the old one had.
+    os.umask(0o022)
+    new = "%s.%d" % (CONF, os.getpid())
+    with open(new, "w") as f:
         json.dump(c, f, indent=2)
-    # ⚠️ READABLE BY EVERYONE, AND IT MUST BE. The user's application reads from
-    # here which modules are on. When the file was 0600 root it could not, its
-    # load() fell back to the defaults and drew ALL the boxes empty: from
-    # outside they looked like checkboxes that cannot be ticked. The secret
-    # (the Unsloth key) is in its own file at 0600.
-    try:
-        os.chmod(CONF, 0o644)
-    except OSError:
-        pass
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(new, CONF)
 
 
 def login_name(c):
