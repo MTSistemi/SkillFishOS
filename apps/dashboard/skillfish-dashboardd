@@ -3350,7 +3350,7 @@ def power_schedule(action, minutes):
 # ---------------- auto rules + screen snapshot ----------------
 import urllib.request
 RULES_DEFAULT = {"enabled": True, "temp_limit": 92, "samples": 6}
-_RULES = {"hot": 0, "last_action": "", "armed": True}
+_RULES = {"hot": 0, "last_action": "", "refused": None, "armed": True}
 # Degrees the board has to come down below temp_limit before the rule may act
 # again. See rules_loop.
 RULES_REARM_DEG = 5
@@ -3553,7 +3553,9 @@ def rules_loop():
                 if t >= c["temp_limit"]:
                     _RULES["hot"] += 1
                     if _RULES["hot"] >= c["samples"] and _RULES["armed"]:
-                        apply_preset("Stock", gpu=not vf_governor_attivo())
+                        got = apply_preset("Stock", gpu=not vf_governor_attivo())
+                        # a computer that is not a BC-250 has nothing to apply: say so
+                        _RULES["refused"] = None if got.get("ok") else got
                         _RULES["hot"] = 0
                         _RULES["armed"] = False
                         _RULES["last_action"] = "%s — %d°C ≥ %d°C" % (
@@ -4382,9 +4384,13 @@ class Handler(BaseHTTPRequestHandler):
                 return
             c = rules_cfg()
             if _RULES["last_action"]:
-                done = "Preset «%s» applied"
-                c["last_action"] = "%s → %s" % (_RULES["last_action"],
-                                                i18n_voci(self._lang()).get(done, done) % "Stock")
+                lang, no = self._lang(), _RULES["refused"]
+                words = i18n_voci(lang)
+                if no:
+                    done = "Stock: %s — %s" % (words.get("not applied", "not applied"), _error_of(localized(no, lang)) or "?")
+                else:
+                    done = words.get("Preset «%s» applied", "Preset «%s» applied") % "Stock"
+                c["last_action"] = "%s → %s" % (_RULES["last_action"], done)
             return self._json(200, c)
         if path == "/api/zerotier":
             if not self._guard("zerotier"):

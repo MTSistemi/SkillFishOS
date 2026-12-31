@@ -498,6 +498,11 @@ def cmd_restore(args):
                    "e' rovinato, non lo scrivo",
                    "skillfish-memcfg: the checksum of the file does not match (declared 0x%04X, computed 0x%04X): "
                    "it is damaged, not written") % (cfg["checksum_dichiarato"], cfg["checksum_calcolato"]))
+    # As in cmd_set: the firmware acts on the block only when it carries the request.
+    # A copy taken after a normal start holds the answer of the firmware instead, and
+    # written back as it is would change nothing. The checksum does not cover these bytes.
+    base = cfg["base"] - AREA[0]
+    dati = dati[:base] + FIRMA_RICHIESTA + dati[base + len(FIRMA_RICHIESTA):]
     cmos = Cmos(sola_lettura=False)
     attuale = cmos.blocco(*AREA)
     print(L("copia di sicurezza: %s",
