@@ -306,6 +306,10 @@ def test_the_heat_rule_and_the_diagnosis_speak_the_language_of_the_page(server, 
     cookie = "sfdash=%s; sflang=%s" % (dash.make_token(ME), lang)
     code, body, _ = ask(server, "GET", "/api/rules", Cookie=cookie)
     assert code == 200 and json.loads(body)["last_action"] == "12:00:00 — 91°C ≥ 90°C → " + preset
+    # not a BC-250, or a helper that says no: the page does not claim it was applied
+    monkeypatch.setitem(dash._RULES, "refused", dash._all_done([("CPU", {"ok": False, "error": "no smu"})]))
+    said = json.loads(ask(server, "GET", "/api/rules", Cookie=cookie)[1])["last_action"]
+    assert preset not in said and "Stock" in said and said.endswith("CPU: no smu")
     code, body, _ = ask(server, "POST", "/api/aiops/diagnose", b"{}", Cookie=cookie)
     assert code == 200 and "Answer in %s," % speaks in asked[0][0]["content"]
 
@@ -331,6 +335,27 @@ def test_the_heat_rule_reads_the_chips_itself(dash, tmp_path):
         (d / "temp1_input").write_text(value)
     assert dash.hottest(str(tmp_path)) == 72.0
     assert dash.hottest(str(tmp_path / "none")) == 0
+
+
+def test_the_heat_rule_remembers_a_refusal(dash, monkeypatch):
+    class Enough(Exception):
+        pass
+
+    def one_round(s):
+        raise Enough
+    monkeypatch.setitem(dash.CONFIG, "modules", {"rules": True})
+    monkeypatch.setattr(dash, "_RULES", {"hot": 5, "last_action": "", "refused": None, "armed": True})
+    monkeypatch.setattr(dash, "rules_cfg", lambda: {"enabled": True, "temp_limit": 90, "samples": 1})
+    monkeypatch.setattr(dash, "hottest", lambda: 95.0)
+    monkeypatch.setattr(dash, "vf_governor_attivo", lambda: False)
+    monkeypatch.setattr(dash.time, "sleep", one_round)
+    for answer in ({"ok": False, "error": "no smu"}, {"ok": True}):
+        monkeypatch.setattr(dash, "apply_preset", lambda name, gpu: answer)
+        dash._RULES.update(armed=True, hot=5)
+        with pytest.raises(Enough):
+            dash.rules_loop()
+        assert dash._RULES["last_action"] and not dash._RULES["armed"]
+        assert dash._RULES["refused"] == (None if answer["ok"] else answer)
 
 
 def test_the_pages_say_why_something_was_refused():

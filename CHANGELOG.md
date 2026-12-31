@@ -47,6 +47,8 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - An update no longer turns Unsloth back on, nor replaces settings changed by hand.
 - Adding a repository or a key never replaces one that is already there.
 - A graphics card asleep or a disk taken out no longer keeps the fan at full speed.
+- Remote Manager: the heat rule no longer says that the *Stock* preset was applied when it was refused, as on a computer that is not a BC-250.
+- `skillfish-memcfg restore` asks the firmware to use the settings it writes back, as `set` does.
 - The programs chosen at the first start wait for the network, and try again when a download drops.
 - The first-start window stays alive while the password is asked, without a time limit, and a click anywhere on an application ticks it.
 - The Console starts at the resolution chosen in the Control Center from the login screen too.
