@@ -290,6 +290,12 @@ on)
     # The screen may still be on another tty: bring it to the front.
     chvt 1 2>/dev/null || true
 
+    # A program still open when the desktop closed may have crashed with it, as
+    # Heroic does. KDE then hands the crash to a desktop that is no longer there:
+    # that service waits for five minutes, fails, and the system says "degraded".
+    # The crash itself stays in coredumpctl.
+    systemctl stop "drkonqi-coredump-processor@*.service" 2>/dev/null
+
     # The caches: this is not memory "freed" (Linux would give it back by itself),
     # but it lets the model find contiguous pages right away instead of waiting
     # for the kernel to reclaim them during the first load.
