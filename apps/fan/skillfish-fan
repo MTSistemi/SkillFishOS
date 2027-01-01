@@ -674,8 +674,10 @@ class Grafico(QWidget):
             p.drawLine(int(x), a.top(), int(x), a.bottom())
             p.setPen(QPen(OTTONE_SCURO, 1))
             sec = int(self.FINESTRA * (5 - i) / 5.0)
-            p.drawText(int(x) - (16 if sec else 22), a.bottom() + 16,
-                       L("adesso", "now") if sec == 0 else "-%d s" % sec)
+            say = "-%d s" % sec if sec else L("adesso", "now")
+            # "maintenant" is long: the last word stays inside the chart
+            p.drawText(min(int(x) - 16, a.right() + 10 - p.fontMetrics().horizontalAdvance(say)),
+                       a.bottom() + 16, say)
 
         serie = self._visibili()
         if not serie:
@@ -862,8 +864,10 @@ class GraficoSingolo(QWidget):
             p.drawLine(int(x), a.top(), int(x), a.bottom())
             p.setPen(QPen(OTTONE_SCURO, 1))
             sec = int(self.grafico.FINESTRA * (5 - i) / 5.0)
-            p.drawText(int(x) - (16 if sec else 22), a.bottom() + 18,
-                       L("adesso", "now") if sec == 0 else "-%d s" % sec)
+            say = "-%d s" % sec if sec else L("adesso", "now")
+            # "maintenant" is long: the last word stays inside the chart
+            p.drawText(min(int(x) - 16, a.right() + 10 - p.fontMetrics().horizontalAdvance(say)),
+                       a.bottom() + 18, say)
         # ⚠️ The unit is at the bottom left, under the corner of the axes, and
         # large: it says what all the other numbers in the box are, and small
         # in a top corner nobody read it.
