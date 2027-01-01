@@ -8,7 +8,7 @@ must not depend on a window being open.
 """
 import hwmon
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
-from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFrame,
+from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QGridLayout,
                              QHBoxLayout, QInputDialog, QLabel, QMessageBox, QPushButton,
                              QRadioButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
 
@@ -160,31 +160,32 @@ class Pagina(PaginaBase):
         gc = QVBoxLayout()
         gc.setSpacing(2)
         gc.addWidget(QLabel("<b>%s</b>" % L("Curva", "Curve")))
-        pr = QHBoxLayout()
-        pr.setSpacing(4)
+        # two rows of two: on one row the longer languages were cut in a small window
+        pr = QGridLayout()
+        pr.setHorizontalSpacing(4)
+        pr.setVerticalSpacing(2)
         self.gruppo = QButtonGroup(self)
-        for k in ("silenzioso", "equilibrato", "prestazioni", "massimo"):
+        for i, k in enumerate(("silenzioso", "equilibrato", "prestazioni", "massimo")):
             r = QRadioButton(nome_preset(k))
             r.chiave = k
             self.gruppo.addButton(r)
-            pr.addWidget(r)
-            pr.addWidget(Aiuto(aiuto_preset(k), nome_preset(k)))
+            pr.addWidget(r, i // 2, i % 2 * 2)
+            pr.addWidget(Aiuto(aiuto_preset(k), nome_preset(k)), i // 2, i % 2 * 2 + 1)
             if preset_of(self.conf) == k:
                 r.setChecked(True)
         self.gruppo.buttonClicked.connect(self._prova_preset)
-        pr.addStretch(1)
         gc.addLayout(pr)
         basso.addLayout(gc)
 
-        pulsanti = QHBoxLayout()
+        pulsanti = QGridLayout()
         pulsanti.setSpacing(6)
-        for nome, titolo, costruisci in (("sorgente", L("Sorgente", "Source"), self._sez_sorgente),
+        for i, (nome, titolo, costruisci) in enumerate((("sorgente", L("Sorgente", "Source"), self._sez_sorgente),
                                          ("anticipo", L("Anticipo", "Lead"), self._sez_anticipo),
-                                         ("sicurezza", L("Sicurezza", "Safety"), self._sez_sicurezza)):
+                                         ("sicurezza", L("Sicurezza", "Safety"), self._sez_sicurezza))):
             self.pannelli[nome] = Pannello(titolo, costruisci(), self)
             b = QPushButton(titolo)
             b.clicked.connect(lambda _c=False, k=nome: self.pannelli[k].mostra())
-            pulsanti.addWidget(b)
+            pulsanti.addWidget(b, i // 2, i % 2, 1, 2 if i == 2 else 1)
         basso.addLayout(pulsanti)
         basso.addStretch(1)
 

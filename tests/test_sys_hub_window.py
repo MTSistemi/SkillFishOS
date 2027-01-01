@@ -335,3 +335,66 @@ def test_a_repository_never_takes_the_place_of_another(hub, window, monkeypatch)
     monkeypatch.setattr(hub.QDialog, "exec", fill)
     window.add_repo_dialog()
     assert window.said[-1][0] == "warning" and not ran
+
+
+LONG = "Vulkan/OpenGL overlay for monitoring FPS, temperatures, CPU/GPU load and much more than that"
+
+
+@pytest.mark.parametrize("lines", [1, 2])
+def test_a_long_summary_ends_with_an_ellipsis(hub, lines):
+    """It was cut in the middle of a letter."""
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    label = hub.Brief(LONG, "font-size:13px;", lines)
+    label.resize(200, 60)
+    label.show()
+    app.processEvents()
+    assert label.text().endswith("…") and LONG.startswith(label.text()[:20])
+    assert label.toolTip() == LONG
+    per_line = label.fontMetrics().horizontalAdvance(label.text()) / lines
+    assert per_line <= label.contentsRect().width()
+    label.resize(2000, 60)                   # the window was made larger: the words come back
+    app.processEvents()
+    assert label.text() == LONG and label.toolTip() == ""
+    label.close()
+
+
+def test_a_summary_is_never_html(hub):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    label = hub.Brief("<img src=x> & " + "word " * 40, "font-size:13px;")
+    label.resize(100, 30)
+    label.show()
+    app.processEvents()
+    assert label.textFormat() == Qt.TextFormat.PlainText and label.text().startswith("<img")
+    assert label.toolTip().startswith("&lt;img")
+    label.close()
+
+
+def test_the_showcase_opens_with_what_you_can_open(hub):
+    """The keyring and the base of the system came first."""
+    def app(name, pkg, cats=(), backend="apt", appid=None):
+        return hub.App(backend, appid or "os.skillfish." + pkg, "skillfishos-" + pkg, name, cats=list(cats))
+    apps = [app("SkillFishOS archive keyring", "archive-keyring"), app("SkillFishOS base", "base"),
+            app("SkillFishOS Snapshots", "snapshots", ["System"]), app("SkillFishOS Control Center", "control-center", ["System"]),
+            hub.App("apt", "org.kde.kate", "kate", "Kate", cats=["Utility"]),
+            app("SkillFishOS zzz", "zzz", ["Game"], backend="flatpak")]
+    first, parts = hub.showcase(apps)
+    assert [a.name for a in first] == ["SkillFishOS Control Center", "SkillFishOS Snapshots"]
+    assert [a.name for a in parts] == ["SkillFishOS archive keyring", "SkillFishOS base"]
+
+
+def test_every_package_of_ours_has_a_name_and_a_card(hub):
+    """The Control Center did not say its package: the Hub showed «skillfish-control-center»."""
+    import re
+    recipe = (ROOT / "scripts/build-debs-ci.sh").read_text(encoding="utf-8")
+    packages = set(re.findall(r"^\s*P=(skillfish[\w-]*)$", recipe, re.M)) | {
+        "skillfish-mesa-gfx1013", "skillfish-vaapi-encoder", "skillfish-vf-governor", "skillfish-vkpeak"}
+    assert len(packages) > 20
+    described = set()
+    for f in ROOT.glob("**/os.skillfish.*.metainfo.xml"):
+        name = re.search(r"<pkgname>([^<]+)</pkgname>", f.read_text(encoding="utf-8"))
+        assert name, "%s does not say which package it belongs to" % f.name
+        described.add(name.group(1))
+    assert not packages - described - set(hub.PARTS)

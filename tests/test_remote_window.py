@@ -11,6 +11,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PyQt6")
+from PyQt6.QtGui import QImageReader                            # noqa: E402
 from PyQt6.QtWidgets import QApplication                        # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -83,3 +84,27 @@ def test_the_account_it_names_exists(ctl, monkeypatch):
     assert ctl.login_name({"user": "root"}) == "root"
     monkeypatch.setenv("PKEXEC_UID", "0")
     assert ctl.login_name({"user": "nobody-is-called-this"}) == "root"
+
+
+def test_the_modules_wear_the_drawings_of_the_web_pages(window, monkeypatch):
+    """Emoji look different on every system and follow no theme."""
+    icons = str(ROOT / "apps/dashboard/web/icons.js")
+    pictures = window.drawings(icons)
+    assert not [icon for _mid, icon, _name, _ready in window.MODULES if icon.replace("\ufe0f", "") not in pictures]
+    monkeypatch.setattr(window, "DRAWINGS", icons)
+    monkeypatch.setattr(window, "ctl", lambda args, privileged=False: (False, ""))
+    w = window.Manager()
+    for mid, _icon, name, _ready in window.MODULES:
+        assert w.checks[mid].text() == name.replace("&", "&&")
+        if b"svg" in QImageReader.supportedImageFormats():     # a part of Qt that Plasma brings along
+            assert not w.checks[mid].icon().isNull()
+    w.deleteLater()
+
+
+def test_it_opens_without_the_drawings_and_on_a_small_screen(window, monkeypatch, tmp_path):
+    monkeypatch.setattr(window, "DRAWINGS", str(tmp_path / "missing.js"))
+    monkeypatch.setattr(window, "ctl", lambda args, privileged=False: (False, ""))
+    w = window.Manager()
+    assert w.checks["ventola"].icon().isNull()
+    assert w.minimumSizeHint().height() < 400           # the rest scrolls
+    w.deleteLater()

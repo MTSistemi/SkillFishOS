@@ -7,7 +7,7 @@ import sys, os, re, json, time, subprocess, threading, html, hashlib, urllib.req
 
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize, QTimer, QRect, QPoint, QRectF
-from PyQt6.QtGui import QIcon, QPixmap, QPainter, QColor
+from PyQt6.QtGui import QIcon, QPixmap, QPainter, QColor, QTextLayout
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                              QGridLayout, QLabel, QPushButton, QLineEdit, QScrollArea,
                              QStackedWidget, QFrame, QToolButton, QButtonGroup, QMessageBox,
@@ -590,6 +590,44 @@ class App:
         return "%s:%s" % (self.backend, self.appid)
 
 
+# Our packages that have no AppStream card of their own, with what they do in plain
+# words. Without this they were shown with the name of the package, in English only.
+PARTS = {
+    "skillfish-ai-panel": ("SkillFishOS AI", L("I modelli che girano sulla tua macchina", "The models that run on your machine")),
+    "skillfish-audio-dolby": ("SkillFishOS Dolby Digital", L("Dolby Digital 5.1 dal vivo su HDMI e DisplayPort", "Live Dolby Digital 5.1 over HDMI and DisplayPort")),
+    "skillfish-boot": ("SkillFishOS boot", L("L'aspetto dell'avvio e le opzioni del kernel", "The look of the boot and the options of the kernel")),
+    "skillfish-desktop-guard": ("SkillFishOS desktop guard", L("Impedisce agli aggiornamenti di togliere KDE Plasma", "Keeps updates from removing KDE Plasma")),
+    "skillfish-fan": ("SkillFishOS Fan", L("La curva della ventola, che si muove in anticipo", "The fan curve, which moves ahead of the heat")),
+    "skillfish-gddr6": ("SkillFishOS memory temperature", L("La temperatura degli otto chip di memoria", "The temperature of the eight memory chips")),
+    "skillfish-kernel-manager": ("SkillFishOS Kernel Manager", L("Installa i kernel e sceglie quale parte", "Installs the kernels and chooses which one starts")),
+    "skillfish-mesa-gfx1013": ("SkillFishOS Mesa", L("Il driver grafico compilato per la BC-250", "The graphics driver built for the BC-250")),
+    "skillfish-monitor": ("SkillFishOS Monitor", L("I grafici dei sensori e le prove registrate", "The charts of the sensors and the recorded tests")),
+    "skillfish-primo-avvio": ("SkillFishOS first boot", L("Al primo avvio chiede quali programmi installare", "Asks which programs to install, at the first boot")),
+    "skillfish-scx": ("SkillFishOS scheduler", L("Un altro scheduler del processore mentre giochi", "Another processor scheduler while a game runs")),
+    "skillfish-smu-oc": ("SkillFishOS CPU clock", L("Frequenza e tensione del processore della BC-250", "Clock and voltage of the processor of the BC-250")),
+    "skillfish-snapshots": ("SkillFishOS Snapshots", L("Istantanee del sistema, per tornare indietro", "Snapshots of the system, to go back")),
+    "skillfish-vf-governor": ("SkillFishOS GPU governor", L("Frequenza e tensione della GPU della BC-250", "Clock and voltage of the GPU of the BC-250")),
+    "skillfish-vkpeak": ("vkpeak", L("Misura la potenza di calcolo con Vulkan", "Measures the computing power with Vulkan")),
+}
+
+
+def showcase(apps):
+    """(what you open, the parts of the system), our own packages only.
+
+    ⚠️ Recognised by the package NAME, not by the origin: our applications
+    installed from a local .deb have no origin, and the showcase was left
+    without the Tuner, the Hub, the Fan app and the others.
+
+    The parts (keyring, base, theme) have a description as well, but no category:
+    that is what tells them from the applications."""
+    ours = [a for a in apps if a.backend == "apt" and (
+        a.origin == AETHERIUM
+        or (a.pkgid or "").startswith(("skillfish-", "skillfishos-"))
+        or (a.appid or "").startswith("os.skillfish."))]
+    ours.sort(key=lambda a: a.name.lower())
+    return [a for a in ours if a.cats], [a for a in ours if not a.cats]
+
+
 # ============================ CATALOG ============================
 class Catalog:
     def __init__(self):
@@ -680,8 +718,9 @@ class Catalog:
                             nm = line[9:].strip()
                             if nm in have_ids or nm not in cache: continue
                             p = cache[nm]; cand = p.candidate
-                            a = App("apt", "skf:" + nm, nm, nm,
-                                    summary=(cand.summary if cand else "") or "",
+                            name, what = PARTS.get(nm, (nm, ""))
+                            a = App("apt", "skf:" + nm, nm, name,
+                                    summary=what or (cand.summary if cand else "") or "",
                                     description=(cand.description if cand else "") or "",
                                     installed=p.is_installed, ver=cand.version if cand else "",
                                     ver_inst=p.installed.version if p.installed else "", origin="aetherium",
@@ -1373,20 +1412,59 @@ def _lazy_icon(card, app):
         card._il.start()
 
 
+def shortened(text, font, metrics, width, lines):
+    """The text as it fits in so many lines, ending with an ellipsis when it is longer."""
+    text = " ".join(text.split())
+    layout, last = QTextLayout(text, font), 0
+    layout.beginLayout()
+    for _ in range(lines):
+        line = layout.createLine()
+        if not line.isValid():
+            break
+        line.setLineWidth(width)
+        last, end = line.textStart(), line.textStart() + line.textLength()
+    layout.endLayout()
+    if end >= len(text):
+        return text
+    return text[:last] + metrics.elidedText(text[last:], Qt.TextElideMode.ElideRight, int(width))
+
+
+class Brief(QLabel):
+    """A name or a summary of the catalogue in the room there is, whole in the tooltip.
+
+    It is text written by others: shown as it is, never as HTML."""
+    def __init__(self, text, sheet, lines=1):
+        super().__init__()
+        self.whole, self.lines = (text or "").strip(), lines
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setWordWrap(lines > 1)
+        self.setStyleSheet(sheet)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setText(self.whole)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        metrics = self.fontMetrics()
+        self.setMaximumHeight(metrics.lineSpacing() * self.lines + 4)
+        short = shortened(self.whole, self.font(), metrics, max(1, self.contentsRect().width() - 2), self.lines)
+        if short != self.text():
+            self.setText(short)
+        self.setToolTip("" if short == " ".join(self.whole.split()) else html.escape(self.whole))
+
+
 class GridCard(QFrame):
     """Compact tile for the home grid (icon + name + summary + rating)."""
     def __init__(self, app, on_open, on_install=None):
         super().__init__(); self.app = app; self.on_open = on_open
-        self.setFixedHeight(98); self.setMinimumWidth(300); self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedHeight(106); self.setMinimumWidth(300); self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet("QFrame{background:#171206;border:1px solid rgba(216,168,73,0.16);border-radius:14px;}"
                            "QFrame:hover{border-color:rgba(216,168,73,0.55);background:#1d1609;}"
                            "QLabel{background:transparent;border:none;}")
         h = QHBoxLayout(self); h.setContentsMargins(14, 12, 14, 12); h.setSpacing(12)
         self.ic = QLabel(); self.ic.setStyleSheet("background:transparent;"); self.ic.setPixmap(pixmap_for(app, 56)); self.ic.setFixedSize(56, 56); h.addWidget(self.ic)
         col = QVBoxLayout(); col.setSpacing(2)
-        nm = QLabel(app.name); nm.setStyleSheet("font-weight:700;color:#f1e3c6;font-size:15px;background:transparent;"); col.addWidget(nm)
-        sm = QLabel((app.summary or "").strip()); sm.setStyleSheet("color:#a8966f;font-size:12px;background:transparent;"); sm.setWordWrap(True); sm.setMaximumHeight(34)
-        sm.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred); col.addWidget(sm)
+        col.addWidget(Brief(app.name, "font-weight:700;color:#f1e3c6;font-size:15px;background:transparent;"))
+        col.addWidget(Brief(app.summary, "color:#a8966f;font-size:12px;background:transparent;", 2))
         bot = QHBoxLayout(); bot.setSpacing(6)
         if app.rating_n: bot.addWidget(star_widget(app.rating, app.rating_n, 12))
         bot.addStretch(1); bot.addWidget(badge(src_label(app))); col.addLayout(bot)
@@ -1448,7 +1526,7 @@ class ListCard(QFrame):
                            "QLabel{background:transparent;border:none;}")
         h = QHBoxLayout(self); h.setContentsMargins(16, 10, 14, 10); h.setSpacing(13)
         self.ic = QLabel(); self.ic.setStyleSheet("background:transparent;"); self.ic.setPixmap(pixmap_for(app, 56)); self.ic.setFixedSize(56, 56); h.addWidget(self.ic)
-        col = QVBoxLayout(); col.setSpacing(2)
+        col = QVBoxLayout(); col.setSpacing(4); col.addStretch(1)
         r1 = QHBoxLayout(); r1.setSpacing(8)
         nm = QLabel(app.name); nm.setStyleSheet("font-weight:700;color:#f1e3c6;font-size:15px;background:transparent;"); r1.addWidget(nm)
         r1.addWidget(badge(src_label(app)))
@@ -1458,9 +1536,8 @@ class ListCard(QFrame):
             st = QLabel(("★" * full + "☆" * (5 - full)) + "  %d" % app.rating_n)
             st.setStyleSheet("color:#e8c878;font-size:12px;background:transparent;"); r1.addWidget(st)
         col.addLayout(r1)
-        sm = QLabel((app.summary or "").strip()); sm.setStyleSheet("color:#9b8a63;font-size:13px;background:transparent;")
-        sm.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)  # don't let long text widen the card
-        col.addWidget(sm)
+        col.addWidget(Brief(app.summary, "color:#9b8a63;font-size:13px;background:transparent;"))
+        col.addStretch(1)
         h.addLayout(col, 1)
         if app.installed and on_remove is not None:
             h.addWidget(remove_btn(app, on_remove), 0, Qt.AlignmentFlag.AlignVCenter)
@@ -1729,6 +1806,7 @@ class Hub(QMainWindow):
         nv.addWidget(self.catbox); nv.addStretch(1)
         self.catbtns = {}; self.subbtns = {}
         navsc.setWidget(navhost); sv.addWidget(navsc, 1); outer.addWidget(side)
+        self.side, self.navhost = side, navhost
         self._build_categories()
         # right
         right = QVBoxLayout(); right.setContentsMargins(0, 0, 0, 0); right.setSpacing(0)
@@ -1806,6 +1884,8 @@ class Hub(QMainWindow):
         if active:
             if self._subcat and self._subcat in self.subbtns: self.subbtns[self._subcat].setChecked(True)
             elif "__all__" in self.subbtns: self.subbtns["__all__"].setChecked(True)
+        # wide enough for the longest name in this language, and it never jumps back
+        self.side.setFixedWidth(min(330, max(self.side.width(), self.navhost.sizeHint().width() + 12)))
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -2095,22 +2175,7 @@ class Hub(QMainWindow):
 
     def show_home(self):
         self.title.setText(""); self._clear()
-        # ⚠️ Recognised by the package NAME, not by the origin: our applications
-        # installed from a local .deb have no origin, and the showcase was left
-        # without the Tuner, the Hub, the Fan app and the others.
-        def e_nostro(a):
-            if a.backend != "apt":
-                return False
-            return (a.origin == AETHERIUM
-                    or (a.pkgid or "").startswith(("skillfish-", "skillfishos-"))
-                    or (a.appid or "").startswith("os.skillfish."))
-        # applications first, then the service packages: the showcase holds what
-        # you open, not the base of the system.
-        nostri = [a for a in list(self.cat.apps.values()) if e_nostro(a)]
-        ours = (sorted([a for a in nostri if a.appid.startswith("os.skillfish.")],
-                       key=lambda a: a.name.lower())
-                + sorted([a for a in nostri if not a.appid.startswith("os.skillfish.")],
-                         key=lambda a: a.name.lower()))
+        ours, parts = showcase(list(self.cat.apps.values()))
         if ours:
             self.p_lay.addWidget(self._section_title(L("In evidenza · SkillFishOS", "Featured · SkillFishOS")))
             self.p_lay.addWidget(self._tile_grid(ours))
@@ -2124,6 +2189,9 @@ class Hub(QMainWindow):
         if best:
             self.p_lay.addWidget(self._section_title(L("Scelta della redazione", "Editor's choice")))
             self.p_lay.addWidget(self._tile_grid(best))
+        if parts:
+            self.p_lay.addWidget(self._section_title(L("Parti del sistema · SkillFishOS", "Parts of the system · SkillFishOS")))
+            self.p_lay.addWidget(self._tile_grid(parts))
         self.p_lay.addStretch(1); self.stack.setCurrentWidget(self.p_scroll)
 
     def show_categories(self):

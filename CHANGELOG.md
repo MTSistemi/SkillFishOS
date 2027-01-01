@@ -53,6 +53,10 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Hub on the web: reviews are shown in the language of the page, for Flatpak apps that are not installed too, as in the window.
 - Hub on the web: removing a package says first which others go away with it; the Flatpak apps installed by a user (the emulators, for one) are shown as installed, updated and removed; an app just installed is shown as such at once.
 - Status page: the scheduler of our kernel is shown as BORE, not EEVDF.
+- Hub: the Control Center appears with its name, its description and its pictures, not as "skillfish-control-center"; our other packages have a name and a line in your language too. The first page opens with the programs you can open, and the parts of the system are at the end.
+- Hub: a long summary ends with an ellipsis, whole in the tooltip, instead of being cut in the middle of a letter; the menu on the left is as wide as the language needs.
+- Remote Manager window: the same drawn icons as the web pages instead of emoji, and it scrolls on a small screen.
+- Control Center: the buttons of the Fan page are no longer cut in the longer languages.
 - Web Tuner: without an answer from the board it says so instead of showing stock values, a
   CPU test already going can be followed and stopped after the page is opened again, the
   test of the compute units answers in words, and the curves are sharp on a phone.

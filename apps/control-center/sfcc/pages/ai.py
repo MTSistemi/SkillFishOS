@@ -612,8 +612,7 @@ class Pagina(PaginaBase):
         r = QHBoxLayout()
         self.cerca_txt = QLineEdit()
         self.cerca_txt.setPlaceholderText(
-            L("cerca su Hugging Face: qwen, llama, gemma, coder...",
-              "search Hugging Face: qwen, llama, gemma, coder..."))
+            L("cerca su Hugging Face: qwen…", "search Hugging Face: qwen…"))
         self.cerca_txt.returnPressed.connect(self._cerca_hf)
         r.addWidget(self.cerca_txt, 2)
         b = QPushButton(L("Cerca modelli", "Search models"))

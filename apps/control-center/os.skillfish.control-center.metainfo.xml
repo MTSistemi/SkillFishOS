@@ -51,6 +51,7 @@
   </keywords>
   <url type="homepage">https://skillfishos.com</url>
   <url type="bugtracker">https://github.com/MTSistemi/SkillFishOS/issues</url>
+  <pkgname>skillfish-control-center</pkgname>
   <screenshots>
     <screenshot type="default">
       <caption>The Tuner: the V/F curve inside the chart, the ceiling, the trial countdown</caption>

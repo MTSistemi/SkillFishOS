@@ -2,11 +2,11 @@
 # SkillFishOS Remote Manager - native control panel for the SkillFish Remote dashboard.
 # Master toggle (persistent via systemd) + per-module checkboxes + access URL.
 # Reads status unprivileged; privileged changes go through `pkexec skillfish-remote-ctl`.
-import sys, os, json, subprocess, threading, webbrowser, traceback
-from PyQt6.QtCore import QEventLoop, Qt, QTimer
-from PyQt6.QtGui import QIcon
+import sys, os, re, json, subprocess, threading, webbrowser, traceback
+from PyQt6.QtCore import QEventLoop, QSize, Qt, QTimer
+from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-                             QGridLayout, QLabel, QPushButton, QCheckBox, QFrame, QMessageBox)
+                             QGridLayout, QLabel, QPushButton, QCheckBox, QFrame, QMessageBox, QScrollArea)
 
 ICON = "/usr/share/icons/hicolor/256x256/apps/skillfish-remote.png"
 CTL = "/usr/local/bin/skillfish-remote-ctl"
@@ -159,14 +159,41 @@ QPushButton#master[on="0"]{background:rgba(207,138,106,.30);border-color:#e0553c
 QCheckBox{padding:5px}
 QCheckBox::indicator{width:16px;height:16px;border:1px solid #7a6034;border-radius:5px;background:#100c06}
 QCheckBox::indicator:checked{background:#d8a849;border-color:#d8a849;image:url(/usr/share/skillfish/ui/check-dark.svg)}
+QScrollBar:vertical{background:transparent;width:10px;margin:0}
+QScrollBar::handle:vertical{background:#7a6034;border-radius:5px;min-height:30px}
+QScrollBar::add-line,QScrollBar::sub-line{height:0}
 QLabel#url{color:#e8c878;font-family:'DejaVu Sans Mono';font-weight:700}
 """
+ACCENT = "#d8a849"
 # In the colours of the desktop theme, when skillfish-base has them.
 try:
     from palette import qt_palette, restyle
     CSS = restyle(CSS)
+    ACCENT = restyle(ACCENT)
 except Exception:
     qt_palette = None
+
+# The web pages draw their icons from these lines: the window uses the same ones.
+DRAWINGS = "/usr/share/skillfish/dashboard/icons.js"
+
+
+def drawings(path=None):
+    """{emoji: svg path} of the drawings of the web pages, nothing if they are missing."""
+    try:
+        with open(path or DRAWINGS, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return {}
+    lines = dict(re.findall(r'^\s+(\w+): "([^"]+)"', text, re.M))
+    return {emoji: lines[name] for emoji, name in re.findall(r'"([^"\s]+)": "(\w+)"', text) if name in lines}
+
+
+def drawn_icon(path, colour):
+    """One drawing as an icon, sharp on a dense screen too."""
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="54" height="54" viewBox="0 0 24 24"><path d="%s" fill="none" '
+           'stroke="%s" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' % (path, colour))
+    picture = QPixmap()
+    return QIcon(picture) if picture.loadFromData(svg.encode(), "SVG") else QIcon()
 
 
 def ctl(args, privileged=False):
@@ -187,8 +214,10 @@ class Manager(QMainWindow):
         self.setWindowTitle(L("SkillFishOS — Remote Manager", "SkillFishOS — Remote Manager"))
         self.setWindowIcon(QIcon(ICON))
         self.setStyleSheet(CSS)
-        self.resize(560, 640)
-        w = QWidget(); self.setCentralWidget(w)
+        w = QWidget()
+        # the list of the modules is long: on a small screen it scrolls
+        page = QScrollArea(); page.setWidgetResizable(True); page.setFrameShape(QFrame.Shape.NoFrame)
+        page.setWidget(w); self.setCentralWidget(page)
         v = QVBoxLayout(w); v.setContentsMargins(20, 18, 20, 18); v.setSpacing(14)
 
         head = QVBoxLayout()
@@ -219,8 +248,12 @@ class Manager(QMainWindow):
         modc = QFrame(); modc.setProperty("class", "card"); mvl = QVBoxLayout(modc); mvl.setContentsMargins(16, 12, 16, 14)
         gl2 = QLabel(L("MODULI ESPOSTI", "EXPOSED MODULES")); gl2.setProperty("class", "gl"); mvl.addWidget(gl2)
         grid = QGridLayout(); grid.setHorizontalSpacing(18); self.checks = {}
+        pictures = drawings()
         for i, (mid, icon, name, ready) in enumerate(MODULES):
-            cb = QCheckBox("%s %s%s" % (icon, name.replace("&", "&&"), "" if ready else L("  (in arrivo)", "  (coming)")))
+            cb = QCheckBox("%s%s" % (name.replace("&", "&&"), "" if ready else L("  (in arrivo)", "  (coming)")))
+            picture = pictures.get(icon.replace("\ufe0f", ""))
+            if picture:
+                cb.setIcon(drawn_icon(picture, ACCENT)); cb.setIconSize(QSize(18, 18))
             cb.setEnabled(ready)
             cb.toggled.connect(lambda on, m=mid: self._set_module(m, on))
             self.checks[mid] = cb
@@ -231,6 +264,10 @@ class Manager(QMainWindow):
 
         self._loading = False
         self.refresh()
+        need, screen = w.sizeHint(), self.screen() or QApplication.primaryScreen()
+        room = screen.availableGeometry() if screen else need
+        self.setMinimumWidth(min(need.width() + 16, room.width()))
+        self.resize(max(560, need.width() + 16), min(need.height() + 4, room.height() - 60))
 
     def _privileged(self, args):
         """A change that asks for the password. Done aside, so the window goes on
