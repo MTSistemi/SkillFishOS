@@ -26,6 +26,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Command line tools and notices follow the language of the system, and speak English where there is no translation. All nine languages are there, `skillfish-rollback` included.
 
 ### Fixed
+- A video in the browser, or any steady movement on the desktop, held the GPU of the BC-250 at 2100 MHz: 84 W instead of 34. Games and AI models run as fast as before.
 - ROCm no longer takes the BC-250 down (kernel patch 0325, with 7.4.1).
 - `sudo skillfish-rollback`, `skillfish-cu` and the other commands of the guides answered *command not found* since Debian shortened the path of `sudo`.
 - Remote Manager: AI-Ops answers in the language of the page, not always in Italian, and so does the note of the heat rule.
