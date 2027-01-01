@@ -47,6 +47,8 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - On the BC-250 with the kernel of Debian the GPU has another number: the HUD, the clock sampler, the monitor swap and the cluster did not find it.
 - `skillfish-memcfg set` tries again a memory size that the firmware refused; it used to answer that it was already so.
 - The GPU clock of NVIDIA cards with the nouveau driver was never read.
+- Kernel section: with a plain and an *-x64* kernel of the same version, both could be marked as the default, and removing one could reset the choice of the other. Versions are sorted by number, and a default kept by GRUB itself is recognised.
+- Status page: the scheduler of our kernel is shown as BORE, not EEVDF.
 - Starting the HUD when it was already on drew a second panel over the first.
 - Turning AI mode on with Heroic open left the system marked *degraded* five minutes later.
 - `sudo skillfish-rollback`, `skillfish-cu` and the other commands of the guides answered *command not found* since Debian shortened the path of `sudo`.

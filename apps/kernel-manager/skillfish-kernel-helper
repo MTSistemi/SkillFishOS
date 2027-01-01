@@ -62,7 +62,9 @@ case "$ACTION" in
     [ -e "/boot/vmlinuz-${KV}" ] || { echo "no such kernel: ${KV}"; exit 2; }
 
     # If it is the current GRUB default, move the default to the running kernel first.
-    if grep -qE "^GRUB_DEFAULT=.*${KV}" "$G" 2>/dev/null; then
+    # By its entry, not by its name alone: 7.4.0-skillfishos is also the beginning of
+    # 7.4.0-skillfishos-x64, and removing one changed the default of the other.
+    if grep "^GRUB_DEFAULT=" "$G" 2>/dev/null | grep -qF "gnulinux-${KV}-advanced-"; then
       RK="$(uname -r)"; RT=$(grub_target "$RK" || echo "0")
       cp -f "$G" "${G}.skf-kernel.bak"
       sed -i "s|^GRUB_DEFAULT=.*|GRUB_DEFAULT=\"${RT}\"|" "$G"

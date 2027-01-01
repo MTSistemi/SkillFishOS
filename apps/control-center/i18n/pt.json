@@ -394,7 +394,7 @@
  "Steps of 6.25 mV taken off the CPU: less heat, same clock, as far as it holds.": "Degraus de 6,25 mV tirados à CPU: menos calor, mesma frequência, até onde aguentar.",
  "Steps the CPU up, 3600 → 4000 MHz with progressive undervolt, a minute of load per step, and stops at the first that does not hold.\n\nThe last step can hang some boards: the watchdog then reboots and the last good value is back at boot. Proceed?": "Sobe a CPU por degraus, 3600 → 4000 MHz com undervolt progressivo, um minuto de carga por degrau, e para no primeiro que não aguenta.\n\nO último degrau pode bloquear algumas placas: o watchdog reinicia e no arranque volta o último valor bom. Continuar?",
  "stock": "de série",
- "stock (EEVDF)": "de série (EEVDF)",
+ "stock (%s)": "de série (%s)",
  "Stop the nodes": "Desligar os nós",
  "stopped": "parada",
  "Stopped. Previous values are back.": "Parado. Os valores anteriores voltaram.",

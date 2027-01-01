@@ -494,6 +494,23 @@ def test_a_held_kernel_is_purged_not_deleted_by_hand(box, status):
     assert (boot / "vmlinuz-1.0-old").exists()        # apt's job, not rm's
 
 
+def test_removing_a_kernel_leaves_the_default_of_another(box):
+    boot, grub = box.tmp / "boot", box.tmp / "grub"
+    boot.mkdir()
+    for v in ("1.0-sf", "1.0-sf-x64"):
+        (boot / ("vmlinuz-" + v)).write_text("")
+    line = 'GRUB_DEFAULT="gnulinux-advanced-a>gnulinux-1.0-sf-x64-advanced-a"\n'
+    grub.write_text(line)
+    box.fake("uname", "echo 1.0-sf-x64")
+    box.fake("dpkg-query")
+    for c in ("apt-get", "apt-mark", "update-grub", "grub-mkconfig"):
+        box.fake(c)
+    s = box.script(BIN / "skillfish-kernel-helper", **{"/boot": boot, "G=/etc/default/grub": "G=%s" % grub,
+                                                       "/usr/lib/modules": box.tmp, "/lib/modules": box.tmp})
+    assert box.run("bash", s, "uninstall", "1.0-sf").returncode == 0
+    assert grub.read_text() == line and not (boot / "vmlinuz-1.0-sf").exists()
+
+
 # --------------------------------------------------- the /games subvolume --
 def games(box, mount_ok=True, fstab="UUID=x / btrfs defaults 0 0\n"):
     box.fake("find")                                  # not the /games of this machine

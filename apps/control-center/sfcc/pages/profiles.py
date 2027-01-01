@@ -236,7 +236,7 @@ class Pagina(PaginaBase):
 
     def _elimina(self, k):
         d = leggi_json(PROFILI_UTENTE, {}) or {}
-        if k in d and QMessageBox.question(self, L("Eliminare?", "Delete?"), L("Tolgo il profilo «%s»?", "Remove profile «%s»?") % k) == QMessageBox.StandardButton.Yes:
+        if k in d and QMessageBox.question(self, L("Eliminare?", "Delete?"), L("Tolgo il profilo «%s»?", "Remove profile «%s»?") % nome_profilo(k, d[k])) == QMessageBox.StandardButton.Yes:
             del d[k]
             scrivi_json(PROFILI_UTENTE, d)
             self._rifai()

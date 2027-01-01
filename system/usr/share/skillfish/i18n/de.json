@@ -1672,7 +1672,7 @@
  "state unknown": "Zustand unbekannt",
  "still holds": "enthält noch",
  "stock": "Standard",
- "stock (EEVDF)": "Serie (EEVDF)",
+ "stock (%s)": "Serie (%s)",
  "stopped": "gestoppt",
  "subvolume": "Subvolume",
  "suitable": "geeignet",

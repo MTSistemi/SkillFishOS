@@ -394,7 +394,7 @@
  "Steps of 6.25 mV taken off the CPU: less heat, same clock, as far as it holds.": "Paliers de 6,25 mV retirés au CPU : moins de chaleur, même fréquence, tant que ça tient.",
  "Steps the CPU up, 3600 → 4000 MHz with progressive undervolt, a minute of load per step, and stops at the first that does not hold.\n\nThe last step can hang some boards: the watchdog then reboots and the last good value is back at boot. Proceed?": "Monte le CPU par crans, 3600 → 4000 MHz avec undervolt progressif, une minute de charge par cran, et s'arrête au premier qui ne tient pas.\n\nLe dernier cran peut bloquer certaines cartes : le watchdog redémarre alors et la dernière bonne valeur revient au démarrage. Continuer ?",
  "stock": "d'origine",
- "stock (EEVDF)": "d'origine (EEVDF)",
+ "stock (%s)": "d'origine (%s)",
  "Stop the nodes": "Arrêter les nœuds",
  "stopped": "arrêtée",
  "Stopped. Previous values are back.": "Arrêté. Les valeurs précédentes sont revenues.",
