@@ -43,6 +43,18 @@ def have(x):
     return any(os.access(os.path.join(d, x), os.X_OK) for d in os.environ.get("PATH", "/usr/bin:/bin").split(":"))
 
 
+def flatpak_users():
+    """Who has Flatpaks of their own: [(name, home)]."""
+    import pwd
+    out = []
+    for d in sorted(glob.glob("/home/*/.local/share/flatpak/app")):
+        try:
+            out.append((pwd.getpwuid(os.stat(d).st_uid).pw_name, d[:-len("/.local/share/flatpak/app")]))
+        except (OSError, KeyError):
+            continue
+    return out
+
+
 def snapd_get(path):
     if not os.path.exists(SNAP_SOCK):
         return {}
@@ -312,12 +324,17 @@ def build():
                 continue
         # mark installed flatpaks
         if have("flatpak"):
-            rc, out, _ = run(["flatpak", "list", "--app", "--columns=application,version"], 25)
             inst = {}
-            for ln in out.splitlines():
-                f = ln.split("\t")
-                if f and f[0]:
-                    inst[f[0].strip()] = (f[1].strip() if len(f) > 1 else "")
+            # those of the system, and those in the home of each user: root does not see
+            # them by itself (see flatpak_users in skillfish-dashboardd)
+            for cmd in [["flatpak"]] + [
+                    ["runuser", "-u", u, "--", "env", "-u", "XDG_RUNTIME_DIR", "HOME=" + h, "flatpak", "--user"]
+                    for u, h in flatpak_users()]:
+                rc, out, _ = run(cmd + ["list", "--app", "--columns=application,version"], 25)
+                for ln in out.splitlines():
+                    f = ln.split("\t")
+                    if f and f[0] and f[0] != "Application ID":
+                        inst.setdefault(f[0].strip(), f[1].strip() if len(f) > 1 else "")
             for a in apps.values():
                 if a["backend"] == "flatpak" and a["pkgid"] in inst:
                     a["installed"] = True

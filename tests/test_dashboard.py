@@ -10,6 +10,7 @@ import re
 import sys
 import threading
 import time
+import types
 from http.server import ThreadingHTTPServer
 
 import pytest
@@ -684,3 +685,60 @@ def test_a_page_left_open_during_an_update_still_finds_the_renamed_ones(server, 
     for old, new in dash.OLD_PAGES.items():
         code, body, _r = ask(server, "GET", "/static/" + old)
         assert code == 200 and body == (WEB / new).read_bytes(), old
+
+
+# ---- the Hub page: what the window already did ----
+
+def test_what_goes_away_with_a_package_is_said_before(dash, monkeypatch):
+    said = {}
+    monkeypatch.setattr(dash.subprocess, "run", lambda argv, **k: types.SimpleNamespace(**said))
+    said.update(returncode=0, stderr="", stdout="Purg kate [1]\nPurg kde-standard [5]\nRemv konsole [2]\n")
+    assert dash.hub_removal("kate") == {"ok": True, "allowed": True, "others": ["kde-standard", "konsole"]}
+    said.update(returncode=100, stdout="WARNING: The following essential packages will be removed.\n")
+    assert dash.hub_removal("dpkg")["allowed"] is False
+    said.update(returncode=100, stdout="")                       # no answer: apt itself will say why
+    assert dash.hub_removal("kate") == {"ok": True, "allowed": True, "others": []}
+    assert dash.hub_removal("-o=x")["ok"] is False
+
+
+def test_the_flatpaks_of_a_user_are_seen_updated_and_removed_as_that_user(dash, monkeypatch):
+    emu = "/home/gamer/.local/share/flatpak/app"
+    monkeypatch.setattr(dash, "flatpak_users", lambda: [("gamer", "/home/gamer")])
+    monkeypatch.setattr(dash, "_names", lambda d: {"/var/lib/flatpak/app": ["org.kde.kate"], emu: ["org.ryujinx"]}[d])
+    monkeypatch.setattr(dash.shutil, "which", lambda x: "/usr/bin/" + x if x == "flatpak" else None)
+    monkeypatch.setattr(dash, "job_start", lambda name, title, cmds, **k: {"ok": True, "cmds": cmds})
+    user = ["runuser", "-u", "gamer", "--", "env", "-u", "XDG_RUNTIME_DIR", "HOME=/home/gamer", "flatpak", "--user"]
+    assert user + ["update", "-y", "--noninteractive"] in dash.hub_op("upgrade", "", "")["cmds"]
+    assert dash.hub_op("remove", "flatpak", "org.ryujinx")["cmds"] == [
+        user + ["uninstall", "-y", "--noninteractive", "org.ryujinx"]]
+    assert dash.hub_op("remove", "flatpak", "org.kde.kate")["cmds"] == [
+        ["flatpak", "uninstall", "--system", "-y", "--noninteractive", "org.kde.kate"]]
+
+    def run(argv, **k):
+        out = "org.ryujinx\t1.3\n" if "--user" in argv else "Application ID\tVersion\norg.kde.kate\t26\n"
+        return types.SimpleNamespace(returncode=0, stderr="", stdout=out if "remote-ls" in argv else "")
+    monkeypatch.setattr(dash.subprocess, "run", run)
+    assert [u["pkg"] for u in dash.hub_updates()["updates"]] == ["org.kde.kate", "org.ryujinx"]
+
+
+def test_an_app_just_installed_is_shown_as_such_at_once(dash, monkeypatch):
+    app = {"key": "apt:kate", "installed": False}
+    monkeypatch.setattr(dash, "HUBCAT", dict(dash.HUBCAT, by_key={"apt:kate": app}))
+    monkeypatch.setattr(dash, "_HUB_SEEN", {})
+    monkeypatch.setattr(dash, "cat_build_async", lambda: None)
+    monkeypatch.setattr(dash, "job_start", lambda *a, **k: {"ok": True})
+    end = {"running": False, "done": True, "title": "install kate", "log": "", "rc": 1}
+    monkeypatch.setattr(dash, "job_state", lambda name, lines=300: dict(end))
+    dash.hub_op("install", "apt", "kate")
+    dash.hub_job()
+    assert app["installed"] is False, "it did not go well"
+    end.update(log="again", rc=0)
+    dash.hub_op("install", "apt", "kate")
+    dash.hub_job()
+    assert app["installed"] is True
+    # another operation is running: nothing of what was asked now is to be believed
+    monkeypatch.setattr(dash, "job_start", lambda *a, **k: {"ok": False, "error": "busy"})
+    dash.hub_op("remove", "apt", "kate")
+    end.update(log="third")
+    dash.hub_job()
+    assert app["installed"] is True

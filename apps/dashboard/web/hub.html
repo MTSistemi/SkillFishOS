@@ -239,8 +239,20 @@ async function openApp(key){
   if((a.reviews||[]).length)h+='<div class="sec"><h3>'+C("Reviews")+'</h3>'+a.reviews.map(rv=>'<div class="rev"><div class="rh"><span class="stars">'+stars(Math.round((rv.rating||0)/20))+'</span><span class="ru">'+esc(rv.user)+'</span></div><div style="font-weight:600">'+esc(rv.summary)+'</div><div class="desc">'+esc(rv.description)+'</div></div>').join("")+'</div>';
   m.innerHTML=h;
   $("#back").onclick=render;
-  $("#act").onclick=()=>{const inst=a.installed;
-    if(inst&&!confirm(sfT("p_removeq").replace("{x}",a.name)))return;
+  $("#act").onclick=async()=>{const inst=a.installed;
+    if(inst){
+      let q=sfT("p_removeq").replace("{x}",a.name);
+      if(a.backend==="apt"){
+        // a package may take others along: what goes away is said before, not after
+        $("#act").disabled=true;
+        const w=await api("/api/hub/removal?pkg="+encodeURIComponent(a.pkgid));if(!on())return;
+        $("#act").disabled=false;
+        if(w.allowed===false){alert(C("%s cannot be removed: parts the system needs would go away with it.").replace("%s",a.name));return;}
+        const o=w.others||[];
+        if(o.length)q+="\n\n"+C("These packages go away too (%d):").replace("%d",o.length)+"\n"+o.slice(0,20).join(", ")+(o.length>20?"…":"");
+      }
+      if(!confirm(q))return;
+    }
     doOp(inst?"remove":"install",a.backend,a.pkgid,C(inst?"Removing %s":"Installing %s").replace("%s",a.name));};
 }
 // The description of a program is written by whoever publishes it. Only these tags are
