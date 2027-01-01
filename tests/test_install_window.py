@@ -139,7 +139,8 @@ def test_it_does_not_close_half_way(make, monkeypatch):
     monkeypatch.setattr(QMessageBox, "information", lambda *a: told.append(a[2]))
     w.show()
     w.busy = True
-    assert not w.close() and told and w.isVisible()
+    closed = w.close()
+    assert not closed and told and w.isVisible()
 
 
 def test_polkit_tells_looking_from_working():

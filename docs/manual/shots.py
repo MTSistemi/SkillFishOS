@@ -49,12 +49,12 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [HERE, ROOT + "/apps/control-center", ROOT + "/system/usr/share/skillfish"]
 
 import demo                                                                       # noqa: E402
-import i18n                     # of this tree, before a program puts the installed one in front  # noqa: E402, F401
-import palette                                                                    # noqa: E402, F401
 from PyQt6.QtCore import QPoint                                                   # noqa: E402
 from PyQt6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QLabel,  # noqa: E402
                              QLineEdit, QTabBar, QWidget)
 
+for module in ("i18n", "palette"):      # the ones of this tree, before a program puts the installed ones in front
+    importlib.import_module(module)
 app = QApplication(["manual"])
 
 
