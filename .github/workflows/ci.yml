@@ -56,10 +56,10 @@ jobs:
             system/usr/local/bin/skillfish-freeze-notify.sh scripts/build-debs-ci.sh || true
 
       - name: apps/ vs system/ mirror drift check
-        # La lista non si scrive a mano: quella di prima era ferma a sette nomi
-        # e skillfish-ai-panel non ci era mai entrato, cosi' le sue due copie
-        # sono rimaste diverse per giorni senza che nulla lo dicesse. Ogni file
-        # che esiste in tutti e due i posti va confrontato, punto.
+        # Do not write the list by hand: the old one was stuck at seven names
+        # and skillfish-ai-panel had never been added, so its two copies
+        # stayed different for days with nothing saying so. Every file that
+        # exists in both places gets compared, period.
         run: |
           set -e
           rotti=0

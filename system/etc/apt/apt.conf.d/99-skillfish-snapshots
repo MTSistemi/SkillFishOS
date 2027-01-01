@@ -1,13 +1,13 @@
-// SkillFishOS: dopo ogni transazione apt riuscita, rimetti in pari le voci di
-// ripristino nel menu di avvio.
+// SkillFishOS: after every successful apt transaction, bring the restore entries
+// of the boot menu up to date.
 //
-// Non e' ridondante rispetto a grub-btrfsd: quel demone, misurato, non
-// rigenera il menu (durante apt fallisce, a riposo non reagisce). Senza questa
-// riga lo snapshot creato PRIMA dell'aggiornamento non compare fra le voci di
-// avvio, cioe' proprio quello che serve se l'aggiornamento rompe qualcosa.
+// Not redundant with grub-btrfsd: measured, that daemon does not regenerate the
+// menu (during apt it fails, at rest it does not react). Without this line the
+// snapshot made BEFORE the update is missing from the boot entries, which is
+// exactly the one needed if the update breaks something.
 //
-// Lo script esce subito se non c'e' niente di cambiato, quindi il costo reale
-// e' quasi sempre zero.
+// The script exits at once if nothing has changed, so the real cost is almost
+// always zero.
 //
 // And before that, the snapshots of an update of kernel, systemd or GRUB are marked as
 // important: snapper keeps those on a count of their own.

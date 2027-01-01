@@ -1,13 +1,13 @@
 #!/bin/bash
-# Carica una versione di SkillFishOS su Internet Archive.
+# Uploads a SkillFishOS version to Internet Archive.
 #
-# Perche' da qui e non dalla scheda: sono quasi 10 GB dalla linea di casa, e la
-# BC-250 e' la console con cui giocano i bambini. Questo container e' sempre
-# acceso e non serve a nessun altro.
+# Why from here and not from the board: it is almost 10 GB over the home line,
+# and the BC-250 is the console the kids play on. This container is always on and
+# nobody else needs it.
 #
-# Il motivo vero del caricamento non e' avere un posto in piu': l'URL diretto di
-# archive.org diventa un webseed per i nostri torrent, cioe' una seconda fonte
-# sempre viva accanto al seeder di casa, che da solo non basta.
+# The real reason for the upload is not having one more place: the direct
+# archive.org URL becomes a webseed for our torrents, that is a second source
+# that is always alive next to the home seeder, which alone is not enough.
 set -u
 export LC_ALL=C
 
@@ -19,7 +19,7 @@ LOG=/var/log/skillfish-archivia.log
 . /root/.skillfishos/archive.env
 export IA_ACCESS_KEY IA_SECRET_KEY
 
-# lo strumento vuole le chiavi in un suo file
+# the tool wants the keys in a file of its own
 mkdir -p /root/.config/internetarchive
 cat > /root/.config/internetarchive/ia.ini <<FINE
 [s3]

@@ -1,27 +1,25 @@
 #!/bin/sh
 set -e
-# Prepara la sessione live: accesso automatico, niente blocco schermo, icona
-# per installare sulla scrivania.
+# Prepares the live session: autologin, no screen lock, install icon on the
+# desktop.
 #
-# PERCHE' UN SERVIZIO E NON DEI FILE
-# Tutto quello che si scrive qui dentro finisce nel quadrato che diventa il
-# sistema installato: unpackfs copia l'immagine cosi' com'e'. Un file in
-# /etc/skel o in /etc con queste impostazioni arriverebbe anche sul computer
-# dell'utente, e spegnere il blocco schermo su un sistema installato sarebbe
-# un regalo a chiunque passi davanti alla macchina. Quindi si fa a tempo di
-# avvio, e SOLO se si sta girando da live.
+# WHY A SERVICE AND NOT FILES
+# Everything written here ends up in the squashfs that becomes the installed
+# system: unpackfs copies the image as it is. A file in /etc/skel or /etc with
+# these settings would reach the user's computer too, and turning off the screen
+# lock on an installed system would be a gift to anyone walking past the
+# machine. So it is done at boot time, and ONLY when running live.
 #
-# COSA HA INSEGNATO LA PROVA DEL 15/08/2026
-# 1. L'utente live NON si chiama "live". Con live-build il predefinito di
-#    live-config e' "user"; era eggs a usare "live". La nostra impostazione
-#    di accesso automatico nominava un utente inesistente, quindi non valeva
-#    niente e vinceva quella scritta da live-config, che avvia Plasma in
-#    WAYLAND. Da qui in poi il nome si legge da /etc/passwd invece di
-#    indovinarlo.
-# 2. Il salvaschermo di KDE si accendeva dopo cinque minuti e chiedeva una
-#    password che nessuno puo' sapere: la live restava murata.
-# 3. Nel menu c'era la voce per installare, ma sulla scrivania non c'era
-#    niente, e la scrivania e' il primo posto dove uno guarda.
+# WHAT THE TEST OF 15/08/2026 TAUGHT US
+# 1. The live user is NOT called "live". With live-build the live-config default
+#    is "user"; it was eggs that used "live". Our autologin setting named a
+#    nonexistent user, so it was worth nothing and the one written by
+#    live-config won, which starts Plasma in WAYLAND. From now on the name is
+#    read from /etc/passwd instead of guessed.
+# 2. The KDE screen locker kicked in after five minutes and asked for a password
+#    nobody can know: the live session stayed walled in.
+# 3. The menu had the install entry, but there was nothing on the desktop, and
+#    the desktop is the first place one looks.
 
 cat > /etc/systemd/system/skillfish-live-session.service <<'UNIT'
 [Unit]
@@ -41,23 +39,23 @@ UNIT
 
 cat > /usr/local/bin/skillfish-prepara-live <<'SCR'
 #!/bin/sh
-# Vale solo da live. La condizione c'e' gia' nel servizio, ma un secondo
-# controllo qui costa nulla e protegge chi lancia lo script a mano.
+# Only applies in the live session. The service already has the condition, but a
+# second check here costs nothing and protects whoever runs the script by hand.
 set -e
 grep -qw 'boot=live' /proc/cmdline || exit 0
 
-# --- chi e' l'utente live -----------------------------------------------------
-# Lo crea live-config e il nome dipende dalla configurazione: "user" con
-# live-build, "live" con eggs, o quello passato con username= sulla riga di
-# avvio. Si prende il primo utente vero, cioe' il 1000.
+# --- who the live user is ----------------------------------------------------
+# live-config creates it and the name depends on the configuration: "user" with
+# live-build, "live" with eggs, or the one passed with username= on the boot
+# line. Take the first real user, that is 1000.
 UTENTE=$(awk -F: '$3 == 1000 { print $1; exit }' /etc/passwd)
 [ -n "$UTENTE" ] || exit 0
 CASA=$(awk -F: -v u="$UTENTE" '$1 == u { print $6 }' /etc/passwd)
 [ -d "$CASA" ] || exit 0
 
-# --- accesso automatico su Plasma X11 ----------------------------------------
-# X11 e non Wayland: e' quello che gira davvero sulla BC-250, la console di
-# gioco parte in X11 e con Wayland quella GPU ha dato grattacapi.
+# --- autologin on Plasma X11 -------------------------------------------------
+# X11 and not Wayland: it is what really runs on the BC-250, the game console
+# starts in X11 and with Wayland that GPU has given trouble.
 SESSIONE=plasmax11
 [ -f /usr/share/xsessions/plasmax11.desktop ] || SESSIONE=plasma
 
@@ -69,16 +67,16 @@ Session=$SESSIONE
 Relogin=false
 CONF
 
-# live-config scrive anche /etc/sddm.conf, e su questo SDDM quel file ha avuto
-# la meglio sulla cartella conf.d: se c'e', gli si mette dentro la stessa cosa.
+# live-config also writes /etc/sddm.conf, and on this SDDM that file has won
+# over the conf.d folder: if it exists, put the same thing in it.
 if [ -f /etc/sddm.conf ] && grep -q '^\[Autologin\]' /etc/sddm.conf; then
     sed -i -e "s/^User=.*/User=$UTENTE/" \
            -e "s/^Session=.*/Session=$SESSIONE/" /etc/sddm.conf
 fi
 
-# --- niente blocco schermo in una live ---------------------------------------
-# Il predefinito di KDE blocca dopo cinque minuti e chiede la password
-# dell'utente live, che nessuno conosce: la sessione diventa irrecuperabile.
+# --- no screen lock in a live session ----------------------------------------
+# The KDE default locks after five minutes and asks for the live user's
+# password, which nobody knows: the session cannot be recovered.
 mkdir -p "$CASA/.config"
 cat > "$CASA/.config/kscreenlockerrc" <<'CONF'
 [Daemon]
@@ -86,12 +84,12 @@ Autolock=false
 LockOnResume=false
 CONF
 
-# E nemmeno lo schermo che si spegne da solo mentre si legge una guida.
+# And the screen must not turn off by itself either while reading a guide.
 #
-# ⚠️ NON idleTime=0. Per powerdevil quello vuol dire "SUBITO", non "mai": con
-# lo zero lo schermo si spegne appena la sessione resta ferma, e dopo un
-# xset dpms force on si rispegne all'istante. Misurato in macchina virtuale il
-# 19/08/2026 sul ramo eggs, dove avevo copiato lo stesso valore da qui.
+# ⚠️ NOT idleTime=0. For powerdevil that means "NOW", not "never": with zero
+# the screen turns off as soon as the session sits idle, and after an
+# xset dpms force on it turns off again at once. Measured in a virtual machine
+# on 19/08/2026 on the eggs branch, where I had copied the same value from here.
 cat > "$CASA/.config/powermanagementprofilesrc" <<'CONF'
 [AC][DPMSControl]
 idleTime=86400
@@ -105,10 +103,10 @@ idleTime=86400
 suspendType=0
 CONF
 
-# --- l'icona per installare, sulla scrivania ---------------------------------
-# Nel menu c'era gia'; sulla scrivania e' il primo posto dove uno guarda.
-# KDE esegue un .desktop sulla scrivania solo se ha il permesso di esecuzione,
-# altrimenti chiede conferma con un avviso che spaventa.
+# --- the install icon, on the desktop ----------------------------------------
+# The menu already had it; the desktop is the first place one looks.
+# KDE runs a .desktop on the desktop only if it has execute permission,
+# otherwise it asks for confirmation with a scary warning.
 if [ -f /usr/share/applications/calamares.desktop ]; then
     mkdir -p "$CASA/Desktop"
     cp /usr/share/applications/calamares.desktop "$CASA/Desktop/"

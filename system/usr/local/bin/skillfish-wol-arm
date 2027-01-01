@@ -1,17 +1,16 @@
 #!/bin/sh
-# Arma il Wake-on-LAN (magic packet) sulla scheda di rete predefinita.
+# Arms Wake-on-LAN (magic packet) on the default network card.
 #
-# Perche' uno script e non una riga dentro la unit: systemd interpreta le
-# sequenze di escape nei campi Exec*, e si mangiava \K e \S della vecchia
-# ExecStart
+# Why a script and not a line inside the unit: systemd interprets escape
+# sequences in Exec* fields, and it ate \K and \S of the old ExecStart
 #     n=$(ip -o route get 1.1.1.1 | grep -oP "dev \K\S+")
-# lasciando nel journal "Ignoring unknown escape sequences". Il comando che
-# arrivava a sh non era piu' quello scritto.
+# leaving "Ignoring unknown escape sequences" in the journal. The command that
+# reached sh was no longer the one written.
 #
-# Secondo motivo: non tutte le schede sanno fare il Wake-on-LAN (le VM quasi
-# mai). Prima il fallimento lasciava skillfish-wol.service in stato failed, cioe'
-# una riga rossa in `systemctl --failed` su un'installazione appena fatta. Qui
-# usciamo sempre con 0: il Wake-on-LAN e' una comodita', non un requisito.
+# Second reason: not all cards can do Wake-on-LAN (VMs almost never). Before, the
+# failure left skillfish-wol.service in failed state, that is, a red line in
+# `systemctl --failed` on a fresh installation. Here we always exit with 0:
+# Wake-on-LAN is a convenience, not a requirement.
 set -u
 
 n=$(ip -o route get 1.1.1.1 2>/dev/null | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -1)
@@ -25,7 +24,7 @@ if ! command -v ethtool >/dev/null 2>&1; then
     exit 0
 fi
 
-# "Supports Wake-on: <lettere>" - la 'g' e' il magic packet, l'unica che ci serve
+# "Supports Wake-on: <letters>" - 'g' is the magic packet, the only one we need
 if ! ethtool "$n" 2>/dev/null | sed -n 's/.*Supports Wake-on: *//p' | grep -q g; then
     echo "$n does not list the magic packet among its modes: skipped"
     exit 0
@@ -34,7 +33,7 @@ fi
 if out=$(ethtool -s "$n" wol g 2>&1); then
     echo "Wake-on-LAN armed on $n"
 else
-    # succede sulle schede virtuali: dichiarano il supporto e poi rifiutano
+    # happens on virtual cards: they declare support and then refuse
     echo "cannot arm Wake-on-LAN on $n: ${out:-unknown error} (passed over)"
 fi
 exit 0

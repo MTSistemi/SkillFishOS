@@ -27,8 +27,8 @@ Comment[es]=Instala emuladores sueltos desde Flathub, sin EmuDeck: solo los que 
 Comment[pt]=Instala emuladores avulsos do Flathub, sem EmuDeck: só os que você quiser
 Comment[de]=Richtet einzelne Emulatoren aus Flathub ein, ohne EmuDeck: nur die, die du willst
 Comment[fr]=Installe des émulateurs un par un depuis Flathub, sans EmuDeck : seulement ceux que vous voulez
-# Terminal=true: lo script mostra l'elenco e aspetta che l'utente scriva quali
-# emulatori vuole.
+# Terminal=true: the script shows the list and waits for the user to type which
+# emulators they want.
 Exec=/usr/local/share/skillfish/install-emulators.sh
 Terminal=true
 Icon=skillfish-emulators

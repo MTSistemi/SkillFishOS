@@ -1,37 +1,36 @@
 # -*- coding: utf-8 -*-
-u"""I testi dicono ancora la verita'? Confronto con quello che l'archivio serve.
+u"""Do the texts still tell the truth? Compare with what the archive serves.
 
-PERCHE' ESISTE. Il 23/08/2026 Mattia ha sfogliato GitHub e ha trovato la wiki
-ferma a due mesi e mezzo prima: kernel 7.0.11 quando ne spedivamo 7.2.0, il
-motore AI ancora Ollama, quattro applicazioni non nominate. Nessuno l'aveva
-notato perche' la wiki, lavorando, non la apre nessuno. La regola «GitHub va
-tenuto aggiornato» e' giusta ma vive nella testa di qualcuno; qui vive su una
-macchina.
+WHY IT EXISTS. On 23/08/2026 Mattia browsed GitHub and found the wiki stuck two
+and a half months back: kernel 7.0.11 when we shipped 7.2.0, the AI engine still
+Ollama, four applications not mentioned. Nobody had noticed because nobody opens
+the wiki while working. The rule «GitHub must be kept up to date» is right but
+lives in someone's head; here it lives on a machine.
 
-COSA CONTROLLA, e perche' proprio questo
-Non tutti i numeri: solo quelli che, se sbagliati, dicono una bugia a chi legge.
-  1. la versione del kernel citata nei testi contro quella pubblicata;
-  2. i link alle release del kernel: puntano a un tag che esiste?
-  3. la tabella delle versioni supportate in SECURITY.md contro l'archivio;
-  4. i nomi di pezzi che non spediamo piu' (Ollama, OpenWebUI, Docker), fuori
-     dai punti dove sono scritti apposta come «superato»;
-  5. l'elenco delle applicazioni nella wiki contro quello che l'archivio serve;
-  6. dove portano davvero i pulsanti di download del sito, contro l'ultima
-     immagine pubblicata su SourceForge.
+WHAT IT CHECKS, and why exactly this
+Not every number: only those that, if wrong, tell the reader a lie.
+  1. the kernel version quoted in the texts against the published one;
+  2. the links to the kernel releases: do they point to an existing tag?
+  3. the supported versions table in SECURITY.md against the archive;
+  4. names of pieces we no longer ship (Ollama, OpenWebUI, Docker), outside the
+     places where they are deliberately written as «superato»;
+  5. the list of applications in the wiki against what the archive serves;
+  6. where the site's download buttons really lead, against the last image
+     published on SourceForge.
 
-⚠️ Il punto 6 e' nato il 15/09/2026, quando il sito ha annunciato la 26.06.5 e
-consegnato la 26.06.4 per tre giorni. I testi erano stati aggiornati tutti; il
-passaggio dei download no. Cercare il numero nei sorgenti risponde a «lo
-diciamo?», non a «lo consegniamo?»: quel giorno le due risposte erano diverse,
-e solo la seconda si prova con una richiesta.
+⚠️ Point 6 was born on 15/09/2026, when the site announced 26.06.5 and delivered
+26.06.4 for three days. The texts had all been updated; the download step had
+not. Searching the sources for the number answers «do we say it?», not «do we
+deliver it?»: that day the two answers differed, and only the second is proven
+with a request.
 
-⚠️ NON FALLISCE PER RUMORE. Un CHANGELOG deve nominare le versioni vecchie, e
-una sezione «superseded» deve nominare Ollama: quei posti sono esclusi apposta.
-Un controllo che grida sempre viene spento dopo tre giorni.
+⚠️ IT DOES NOT FAIL ON NOISE. A CHANGELOG must name old versions, and a
+«superseded» section must name Ollama: those places are excluded on purpose.
+A check that always shouts is switched off after three days.
 
-Uso:
-    python3 scripts/controlla-invecchiamento.py            # solo guarda
-    python3 scripts/controlla-invecchiamento.py --rapporto # scrive rapporto.md
+Usage:
+    python3 scripts/controlla-invecchiamento.py            # just look
+    python3 scripts/controlla-invecchiamento.py --rapporto # write rapporto.md
 """
 from __future__ import unicode_literals, print_function
 
@@ -42,21 +41,21 @@ import sys
 import urllib.error
 import urllib.request
 
-# ⚠️ OVH non serve piu' l'archivio dal 13/09/2026: si guarda Pages.
+# ⚠️ OVH no longer serves the archive since 13/09/2026: look at Pages.
 ARCHIVIO = "https://mtsistemi.github.io/SkillFishOS"
 WIKI = "https://raw.githubusercontent.com/wiki/MTSistemi/SkillFishOS"
 SITO = "https://skillfishos.com"
 SORGENTE_IMMAGINI = "https://sourceforge.net/projects/skillfishos/rss?path=/"
 
-# I pulsanti della pagina di download. Sono scritti per esteso perche' sono
-# esattamente quelli che go.php conosce: se un giorno ne aggiungiamo uno e qui
-# non compare, il controllo lo ignora invece di sbagliare da solo.
+# The buttons of the download page. They are written out in full because they are
+# exactly those go.php knows: if one day we add one and it is missing here, the
+# check ignores it instead of getting it wrong on its own.
 PULSANTI = ["bc250", "generic", "sha-bc250", "sha-generic",
             "note", "tutti", "tor-bc250", "tor-generic"]
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# I file dove un numero sbagliato inganna chi legge. Il CHANGELOG NO: la' le
-# versioni vecchie ci vanno, e' il suo mestiere.
+# The files where a wrong number misleads the reader. NOT the CHANGELOG: old
+# versions belong there, that is its job.
 TESTI = ["README.md", "SECURITY.md", "CONTRIBUTING.md",
          "docs/AI.md", "docs/BUILD.md", "docs/DESKTOP.md",
          "docs/GAMING.md", "docs/OPTIMIZATIONS.md"]
@@ -65,25 +64,24 @@ PAGINE_WIKI = ["Home", "Installation", "Kernel", "Apps", "APT-Repository",
                "On-device-AI", "SkillFishOS-Control-Center", "SkillFishOS-Hub",
                "Building-from-Source", "Troubleshooting"]
 
-# ⚠️ NON basta cercare parole-scusa riga per riga: al primo giro questo
-# controllo ha dato dodici segnalazioni di cui UNA vera. Quello che conta e'
-# DOVE sta la riga.
+# ⚠️ Looking for excuse words line by line is NOT enough: on the first run this
+# check gave twelve reports of which ONE was real. What matters is WHERE the
+# line is.
 #
-# 1. Un titolo che parla del passato vale per tutta la sua sezione, fino al
-#    titolo successivo: dentro «## Superseded: the Ollama stack» ogni riga puo'
-#    nominare Ollama, e infatti lo fa.
+# 1. A heading about the past covers its whole section, up to the next heading:
+#    inside «## Superseded: the Ollama stack» every line may name Ollama, and
+#    indeed it does.
 TITOLI_STORICI = re.compile(r"superseded|history|no longer|used to be|"
                             r"what changed|previously", re.I)
-# 2. Una MISURA si riferisce a quello con cui e' stata fatta. Riscriverla per
-#    farla combaciare con l'ultima versione sarebbe falsificarla.
+# 2. A MEASUREMENT refers to what it was taken with. Rewriting it to match the
+#    latest version would be falsifying it.
 MISURE = re.compile(r"measured|benchmark|tested on|as measured", re.I)
-# 3. Una riga di tabella che porta un verdetto sta facendo il suo mestiere: la
-#    tabella delle versioni supportate DEVE nominare le vecchie, se no non dice
-#    fino a dove arriviamo.
+# 3. A table row carrying a verdict is doing its job: the supported versions
+#    table MUST name the old ones, or it does not say how far back we go.
 VERDETTI = re.compile(r"previous series|best effort|\|\s*no\s*\||superseded|"
                       r"upgrade to|pre-release", re.I)
-# 4. E una riga che descrive il contenuto di un'immagine gia' pubblicata dice
-#    cosa c'e' dentro quella, non cosa spediamo oggi.
+# 4. And a line describing the contents of an already published image says what
+#    is in that one, not what we ship today.
 IMMAGINI = re.compile(r"\.iso|/files/|download", re.I)
 
 SCUSANTI = re.compile(r"used to be|was here until|earlier releases|"
@@ -91,10 +89,10 @@ SCUSANTI = re.compile(r"used to be|was here until|earlier releases|"
 
 
 def righe_da_guardare(testo):
-    u"""Le righe su cui ha senso pretendere che sia tutto attuale.
+    u"""The lines where it makes sense to require everything to be current.
 
-    Salta le sezioni storiche per intero, le misure, i verdetti di tabella e le
-    righe che descrivono un'immagine gia' pubblicata.
+    Skips historical sections entirely, measurements, table verdicts and lines
+    describing an already published image.
     """
     dentro_storia = False
     for n_, riga in enumerate(testo.split("\n"), 1):
@@ -119,7 +117,7 @@ def scarica(url):
 
 
 def versioni_pubblicate():
-    u"""Cosa serve l'archivio adesso: {pacchetto: versione}."""
+    u"""What the archive serves now: {package: version}."""
     t = scarica(ARCHIVIO + "/dists/aetherium/main/binary-amd64/Packages")
     if t is None:
         return None
@@ -133,11 +131,11 @@ def versioni_pubblicate():
 
 
 def immagine_pubblicata():
-    u"""L'ultima release che su SourceForge ha davvero una immagine BC-250.
+    u"""The last release that really has a BC-250 image on SourceForge.
 
-    ⚠️ Non basta guardare l'ultima cartella: 26.06.1, .2 e .3 esistono ancora
-    con dentro le sole note di rilascio. Una cartella non e' una release
-    scaricabile, e il confronto va fatto con quello che uno puo' scaricare.
+    ⚠️ Looking at the last folder is not enough: 26.06.1, .2 and .3 still exist
+    with only the release notes inside. A folder is not a downloadable release,
+    and the comparison must be with what one can download.
     """
     t = scarica(SORGENTE_IMMAGINI)
     if t is None:
@@ -151,10 +149,10 @@ def immagine_pubblicata():
 
 
 def dove_porta(percorso):
-    u"""Dove manda il sito, senza seguire il rimando.
+    u"""Where the site sends you, without following the redirect.
 
-    Il Location e' la risposta: seguirlo vorrebbe dire scaricare tre gigabyte
-    per sapere una cosa che sta in una intestazione.
+    The Location is the answer: following it would mean downloading three
+    gigabytes to learn something that is in a header.
     """
     class NonSeguire(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *a, **k):
@@ -202,7 +200,7 @@ def controlla():
 
     tutti = list(testi_locali()) + list(testi_wiki())
 
-    # 1 e 2: versioni del kernel e link alle release
+    # 1 and 2: kernel versions and links to the releases
     for nome, t in tutti:
         for n_, riga in righe_da_guardare(t):
             for m in re.finditer(r"\b(\d+\.\d+\.\d+)-skillfishos", riga):
@@ -216,7 +214,7 @@ def controlla():
                                 "which is not the current one (`%s`)."
                                 % (nome, n_, m.group(1), kern_corto))
 
-    # 3: la tabella delle versioni supportate
+    # 3: the supported versions table
     p = os.path.join(RADICE, "SECURITY.md")
     if os.path.isfile(p) and app_ultima:
         t = io.open(p, encoding="utf-8").read()
@@ -231,7 +229,7 @@ def controlla():
             guai.append("**SECURITY.md** claims apps `%s` are supported, "
                         "but the latest published is `%s`." % (m.group(1), app_ultima))
 
-    # 4: pezzi che non spediamo piu'
+    # 4: pieces we no longer ship
     morti = ["Ollama", "OpenWebUI", "open-webui", "Dockge"]
     for nome, t in tutti:
         for n_, riga in righe_da_guardare(t):
@@ -241,20 +239,19 @@ def controlla():
                                 "and the line does not present it as history."
                                 % (nome, n_, d))
 
-    # 5: applicazioni pubblicate ma non nominate nella wiki
+    # 5: applications published but not named in the wiki
     apps_wiki = scarica(WIKI + "/Apps.md")
     if apps_wiki:
         for pacchetto in sorted(k for k in pub if k.startswith("skillfish-")):
             if pacchetto in ("skillfish-menu", "skillfish-theme"):
-                continue          # infrastruttura, non hanno una voce loro
+                continue          # infrastructure, no entry of their own
             if pacchetto not in apps_wiki:
                 guai.append("**wiki/Apps** does not mention `%s`, which we publish." % pacchetto)
 
-    # 6: i pulsanti consegnano davvero l'ultima immagine?
-    # ⚠️ Se il sito o SourceForge non rispondono si SALTA. Un controllo che
-    # grida per un problema di rete viene spento, e allora non protegge piu'
-    # niente: e' la stessa ragione per cui le regole qui sopra hanno le loro
-    # eccezioni.
+    # 6: do the buttons really deliver the latest image?
+    # ⚠️ If the site or SourceForge do not answer, SKIP. A check that shouts
+    # because of a network problem gets switched off, and then it protects
+    # nothing: the same reason the rules above have their exceptions.
     iso = immagine_pubblicata()
     if iso:
         sbagliati, muti = [], False
@@ -267,8 +264,8 @@ def controlla():
                 sbagliati.append("`%s` answers %s instead of a redirect" % (chiave, codice))
             elif iso not in dove:
                 sbagliati.append("`%s` -> %s" % (chiave, dove))
-        # Una sola segnalazione, non otto: e' un guasto solo, e otto righe
-        # identiche in una issue si leggono come rumore.
+        # A single report, not eight: it is one fault, and eight identical lines
+        # in an issue read as noise.
         if not muti and sbagliati:
             guai.append("**The download buttons do not hand over `%s`**, which is "
                         "the newest image on SourceForge. The page can say the new "

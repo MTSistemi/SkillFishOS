@@ -1,23 +1,24 @@
 #!/bin/sh
-# SkillFishOS - guardia termica della CPU.
+# SkillFishOS - CPU thermal guard.
 #
-# COSA FA. Guarda la temperatura del processore. Se supera il limite, toglie
-# 100 MHz all'overclock; quando la scheda torna fredda, li rimette.
+# WHAT IT DOES. Watches the processor temperature. If it exceeds the limit, it
+# takes 100 MHz off the overclock; when the board is cold again, it puts them
+# back.
 #
-# ⚠️ LA PARTE CHE RIMETTE E' NUOVA, E MANCAVA. Fino al 27/08/2026 questa guardia
-# sapeva solo scalare: una volta scesa da 3700 a 3500 non risaliva mai piu', e
-# siccome riscrive /etc/bc250-smu-oc.conf col valore nuovo, dopo mezz'ora di
-# gioco il file diceva 3500 come se l'avesse scelto l'utente. Nessuno se ne
-# accorgeva. Misurato col banco di prova: 1,2% di fotogrammi in meno, per sempre,
-# su ogni macchina che avesse giocato una volta con la ventola in affanno.
+# ⚠️ THE PART THAT PUTS THEM BACK IS NEW, AND IT WAS MISSING. Until 27/08/2026
+# this guard could only step down: once lowered from 3700 to 3500 it never went
+# back up, and since it rewrites /etc/bc250-smu-oc.conf with the new value, after
+# half an hour of gaming the file said 3500 as if the user had chosen it. Nobody
+# noticed. Measured with the benchmark: 1.2% fewer frames, forever, on every
+# machine that had gamed once with a struggling fan.
 #
-# ⚠️ E NON DEVE RIALZARE QUELLO CHE HA ABBASSATO L'UTENTE. Se rialzasse a
-# occhi chiusi fino a un valore ricordato, disferebbe la scelta di chi ha messo
-# 3400 apposta perche' a 3700 la sua scheda si pianta. Percio' si tiene il conto
-# dell'ultimo valore scritto DA NOI: se il file e' diverso da quello, l'ha
-# cambiato qualcun altro, e quel valore diventa il nuovo obiettivo.
+# ⚠️ AND IT MUST NOT RAISE WHAT THE USER LOWERED. If it blindly raised back to a
+# remembered value, it would undo the choice of someone who set 3400 on purpose
+# because their board crashes at 3700. So it keeps track of the last value written
+# BY US: if the file differs from that, someone else changed it, and that value
+# becomes the new target.
 #
-# La temperatura si legge da k10temp, che e' il sensore del processore.
+# The temperature is read from k10temp, the processor sensor.
 
 CONF=/etc/skillfish/thermal-guard.conf
 OC=/etc/bc250-smu-oc.conf
@@ -25,12 +26,12 @@ STATO=/var/lib/skillfish/thermal-guard
 APPLY=/opt/bc250_smu_oc/bc250_apply.py
 [ -f "$APPLY" ] || APPLY=/root/bc250_smu_oc/bc250_apply.py
 
-# valori di riserva, se la configurazione non c'e' o e' incompleta
-LIMITE=95          # sopra questa temperatura si scala
-PASSO=100          # di quanto si scala o si risale, in MHz
-MINIMO=3500        # sotto non si scende: e' la frequenza di serie
-MARGINE=15         # quanti gradi sotto il limite serve per risalire
-ATTESA=6           # letture consecutive fredde prima di risalire (10s l'una)
+# fallback values, if the configuration is missing or incomplete
+LIMITE=95          # above this temperature we step down
+PASSO=100          # step size down or up, in MHz
+MINIMO=3500        # never go below: it is the stock frequency
+MARGINE=15         # degrees below the limit needed to step up
+ATTESA=6           # consecutive cold readings before stepping up (10s each)
 
 [ -r "$CONF" ] && . "$CONF" 2>/dev/null
 RIPRISTINO=$((LIMITE - MARGINE))
@@ -91,9 +92,9 @@ while true; do
     cur=$(frequenza_attuale)
 
     if [ -n "$cur" ] && [ -n "$t" ]; then
-        # Se il file non contiene il valore che avevamo scritto noi, vuol dire
-        # che l'ha cambiato l'utente o il Tuner: quello diventa l'obiettivo, e
-        # da li' in poi non si risale mai piu' in alto.
+        # If the file does not contain the value we had written, the user or the
+        # Tuner changed it: that becomes the target, and from then on we never
+        # go higher.
         if [ -z "$obiettivo" ] || [ "$cur" != "$nostro" ]; then
             obiettivo=$cur
             nostro=$cur
@@ -107,10 +108,10 @@ while true; do
             applica "$nuova"
             freddi=0
         elif [ "$t" -lt "$RIPRISTINO" ] && [ "$cur" -lt "$obiettivo" ]; then
-            # ⚠️ Non si risale alla prima lettura fredda: fra un fotogramma e
-            # l'altro la temperatura oscilla di parecchi gradi, e una guardia
-            # che sale e scende in continuazione riprogramma la SMU ogni dieci
-            # secondi durante una partita. Servono ATTESA letture di fila.
+            # ⚠️ Do not step up at the first cold reading: between one frame and
+            # the next the temperature swings by several degrees, and a guard
+            # going up and down continuously reprograms the SMU every ten
+            # seconds during a game. ATTESA readings in a row are needed.
             freddi=$((freddi + 1))
             if [ "$freddi" -ge "$ATTESA" ]; then
                 nuova=$((cur + PASSO))

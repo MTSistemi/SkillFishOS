@@ -1,56 +1,55 @@
 #!/bin/bash
-# Cerca credenziali nei file che stanno per uscire di casa.
+# Looks for credentials in the files about to leave the house.
 #
-# PERCHE' ESISTE
-# Il 16/08/2026 la password di root del container e' finita su GitHub, che e'
-# un repository PUBBLICO, dentro a scripts/sincronizza-ghpages.py. Ci e' restata
-# quattro giorni. Non l'ha vista nessuno perche' non guardava nessuno: CodeQL
-# cerca difetti nel codice, e il rilevamento automatico di GitHub riconosce i
-# FORMATI noti dei token (ghp_, chiavi AWS) — una password qualunque no.
+# WHY IT EXISTS
+# On 16/08/2026 the container's root password ended up on GitHub, which is a
+# PUBLIC repository, inside scripts/sincronizza-ghpages.py. It stayed there four
+# days. Nobody saw it because nobody was looking: CodeQL looks for defects in
+# code, and GitHub's automatic detection recognizes the known FORMATS of tokens
+# (ghp_, AWS keys) — not just any password.
 #
-# ⚠️ QUESTO FILE NON CONTIENE NESSUN SEGRETO, e non deve mai contenerne.
-# Il rilevatore che c'era in slim-iso.sh cercava la password vera, quindi la
-# conteneva: era lui stesso una fuga, e per giunta non avrebbe trovato uno
-# script con una password DIVERSA. Qui si cerca la FORMA di una credenziale.
+# ⚠️ THIS FILE CONTAINS NO SECRET, and must never contain one.
+# The detector in slim-iso.sh searched for the real password, so it contained
+# it: it was a leak itself, and on top of that would not have found a script
+# with a DIFFERENT password. Here we look for the SHAPE of a credential.
 #
-#   uso:  scripts/controlla-segreti.sh            tutto l'albero tracciato
-#         scripts/controlla-segreti.sh --da-spedire   solo cio' che non e' su origin
+#   usage:  scripts/controlla-segreti.sh            the whole tracked tree
+#           scripts/controlla-segreti.sh --da-spedire   only what is not on origin
 set -u
 cd "$(dirname "$0")/.."
 
-# Le forme. Niente valori, solo strutture.
-#   password="…"            una password scritta a mano (con le virgolette:
-#                           password=VARIABILE non ha virgolette e va bene)
-#                           ⚠️ nell'esempio qui sopra i puntini sono UN carattere
-#                           apposta: la forma vuole almeno sei caratteri fra le
-#                           virgolette, quindi questa riga non segnala se stessa.
-#                           Con «qualcosa» al posto dei puntini, l'hook bloccava
-#                           il push per colpa della propria documentazione.
-#   sshpass                 il modo classico di passare una password a ssh
-#   BEGIN ... PRIVATE KEY   una chiave privata
-#   ghp_ / github_pat_      i token di GitHub
-#   AKIA...                 le chiavi AWS
-# ⚠️ Il valore deve essere un LETTERALE: subito dopo l'uguale una virgoletta,
-# poi caratteri che NON sono ne' $ (una variabile) ne' / (un percorso) ne' <
-# (un segnaposto). `password=VARIABILE` non ha virgolette e va benissimo — e'
-# esattamente cio' che vogliamo che il codice faccia.
+# The shapes. No values, only structures.
+#   password="…"            a hand-written password (with quotes:
+#                           password=VARIABILE has no quotes and is fine)
+#                           ⚠️ in the example above the dots are ONE character on
+#                           purpose: the shape wants at least six characters
+#                           between the quotes, so this line does not flag itself.
+#                           With «qualcosa» instead of the dots, the hook blocked
+#                           the push because of its own documentation.
+#   sshpass                 the classic way to pass a password to ssh
+#   BEGIN ... PRIVATE KEY   a private key
+#   ghp_ / github_pat_      GitHub tokens
+#   AKIA...                 AWS keys
+# ⚠️ The value must be a LITERAL: a quote right after the equals sign, then
+# characters that are NOT $ (a variable), / (a path) or < (a placeholder).
+# `password=VARIABILE` has no quotes and is perfectly fine — it is exactly what
+# we want the code to do.
 FORME='(password|passwd|passphrase)[[:space:]]*=[[:space:]]*["'"'"'][^"'"'"'$/<][^"'"'"']{5,}["'"'"']|sshpass[[:space:]]+-p|BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}'
 
-# Cosa NON e' un segreto anche se ci assomiglia: i segnaposto nei messaggi di
-# aiuto, e gli esempi nella documentazione.
-# Cosa NON e' un segreto anche se ci assomiglia:
-#   - i segnaposto nei messaggi di aiuto
-#   - le righe che CERCANO le password (questo file, e il filtro di slim-iso):
-#     un rilevatore che segnala gli altri rilevatori non serve a niente
-#   - /etc/passwd, che e' un file
-#   - le stringhe CONCATENATE: `"...&password=" + variabile` costruisce un URL,
-#     e il valore non e' nel file. Si riconoscono dal + attaccato a una
-#     virgoletta (visto in apps/dashboard/web/app.js, che compone l'indirizzo
-#     del KVM).
+# What is NOT a secret even if it looks like one: placeholders in help messages,
+# and examples in the documentation.
+# What is NOT a secret even if it looks like one:
+#   - placeholders in help messages
+#   - lines that SEARCH for passwords (this file, and the slim-iso filter):
+#     a detector that flags the other detectors is useless
+#   - /etc/passwd, which is a file
+#   - CONCATENATED strings: `"...&password=" + variabile` builds a URL, and the
+#     value is not in the file. They are recognized by the + next to a quote
+#     (seen in apps/dashboard/web/app.js, which composes the KVM address).
 INNOCUI='<la password|<password>|LA-TUA-PASSWORD|esempio|example|xxxxx|\*\*\*\*|grep|etc/passwd|FORME=|INNOCUI=|"[[:space:]]*\+|\+[[:space:]]*"'
 
-# ⚠️ iso/chroot e iso/cache sono copie del sistema costruito, non roba nostra:
-# contengono migliaia di file di terze parti e non finiscono nel repository.
+# ⚠️ iso/chroot and iso/cache are copies of the built system, not our stuff:
+# they hold thousands of third-party files and do not end up in the repository.
 ESCLUSI=(':!iso/chroot' ':!iso/cache' ':!*.iso' ':!*.deb' ':!*.png' ':!*.jpg' ':!*.woff2')
 
 if [ "${1:-}" = "--da-spedire" ]; then

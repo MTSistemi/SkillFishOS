@@ -1,52 +1,52 @@
 # Desktop: KDE Plasma 6.
 #
-# PERCHE' la lista e' rifatta da capo.
-# La versione precedente nasceva da "apt-mark showmanual" sulla BC-250, ed e' un
-# metodo sbagliato: showmanual riporta solo cio' che qualcuno ha installato a
-# mano, mentre sulla scheda meta' del desktop e' entrata da sola come Recommends
-# di kde-plasma-desktop e di plasma-workspace. In auto/config c'e'
-# "--apt-recommends false", quindi in una ISO quei pacchetti non rientrano da
-# nessuna parte e il desktop arriva monco senza che nessuno se ne accorga in
-# fase di build.
+# WHY the list is redone from scratch.
+# The previous version came from "apt-mark showmanual" on the BC-250, and that is
+# the wrong method: showmanual reports only what someone installed by hand, while
+# on the board half of the desktop came in by itself as Recommends of
+# kde-plasma-desktop and plasma-workspace. auto/config has
+# "--apt-recommends false", so in an ISO those packages do not come in from
+# anywhere and the desktop arrives crippled without anyone noticing at build
+# time.
 #
-# Questa lista e' costruita al contrario: si parte dai pacchetti davvero
-# installati sulla scheda (dpkg -l, stato ii) e si sottrae la chiusura dei soli
-# Depends dei metapacchetti. Resta scritto qui solo cio' che senza Recommends
-# non arriverebbe in nessun altro modo. Tutto verificato su 192.168.5.40
+# This list is built the other way round: start from the packages really
+# installed on the board (dpkg -l, state ii) and subtract the closure of the
+# Depends only of the metapackages. Only what would not arrive in any other way
+# without Recommends is written here. All verified on 192.168.5.40
 # (SkillFishOS 26.06.3, Debian sid, Plasma 6.7.4, kernel 7.1.7-skillfishos).
 
-# --- Il metapacchetto ---
-# I suoi Depends portano gia' dentro plasma-desktop, plasma-workspace,
+# --- The metapackage ---
+# Its Depends already bring in plasma-desktop, plasma-workspace,
 # kwin-wayland, kwin-common, dolphin, kdialog, drkonqi, plasma-integration,
 # plasma-desktoptheme, polkitd, polkit-kde-agent-1, kwallet6, qt6-wayland,
-# hicolor-icon-theme, upower e udisks2. Ripeterli qui sarebbe solo rumore:
-# erano nella vecchia lista e li ho tolti.
+# hicolor-icon-theme, upower and udisks2. Repeating them here would be just
+# noise: they were in the old list and I removed them.
 kde-plasma-desktop
 
-# --- Schermata di accesso e sessione X11 ---
-# Di kde-plasma-desktop questi sono solo Recommends (sddm, kwin-x11,
-# xserver-xorg), quindi senza Recommends sparirebbero tutti e tre.
-# kwin-x11 e' il punto piu' delicato: la sessione predefinita e' plasmax11
-# (la scrive l'hook 0110-sddm-config e la conferma 0112), e senza kwin-x11
-# quella sessione parte senza alcun gestore finestre - finestre senza bordi,
-# niente alt-tab, niente pannello utilizzabile.
-# sddm-theme-breeze serve perche' l'hook 0110 imposta [Theme] Current=breeze:
-# il tema skillfish-brass che usa la scheda arriva dal pacchetto skillfish-theme
-# del repository aetherium, che in questa ISO non e' configurato.
+# --- Login screen and X11 session ---
+# For kde-plasma-desktop these are only Recommends (sddm, kwin-x11,
+# xserver-xorg), so without Recommends all three would disappear.
+# kwin-x11 is the most delicate point: the default session is plasmax11 (hook
+# 0110-sddm-config writes it and 0112 confirms it), and without kwin-x11 that
+# session starts with no window manager at all - windows without borders, no
+# alt-tab, no usable panel.
+# sddm-theme-breeze is needed because hook 0110 sets [Theme] Current=breeze:
+# the skillfish-brass theme the board uses comes from the skillfish-theme
+# package of the aetherium repository, which is not configured in this ISO.
 sddm
 sddm-theme-breeze
 xserver-xorg
 kwin-x11
 kwin-style-aurorae
 
-# --- Pezzi di Plasma che plasma-workspace si limita a raccomandare ---
-# Recommends dichiarati da plasma-workspace: kde-cli-tools, kio-extras,
+# --- Pieces of Plasma that plasma-workspace merely recommends ---
+# Recommends declared by plasma-workspace: kde-cli-tools, kio-extras,
 # kio-fuse, ksystemstats, plasma-workspace-doc, powerdevil, systemsettings.
-# kde-cli-tools arriva comunque come Depends, la documentazione non ci serve,
-# il resto va scritto a mano o non c'e'.
-# Senza systemsettings non esistono le Impostazioni di sistema; senza powerdevil
-# non c'e' gestione dell'energia ne' luminosita'; senza kscreen non si configura
-# il monitor; senza ksystemstats i sensori del pannello restano vuoti.
+# kde-cli-tools comes anyway as a Depends, we do not need the documentation,
+# the rest has to be written by hand or it is not there.
+# Without systemsettings there is no System Settings; without powerdevil there
+# is no power or brightness management; without kscreen you cannot configure
+# the monitor; without ksystemstats the panel sensors stay empty.
 systemsettings
 powerdevil
 kscreen
@@ -55,41 +55,41 @@ kinfocenter
 kmenuedit
 kwrited
 kde-config-screenlocker
-# La tastiera virtuale della schermata di blocco. Il pulsante c'e' comunque:
-# senza questo modulo non apre niente e non spiega perche' (visto
-# sull'installazione di prova del 13/09/2026).
+# The virtual keyboard of the lock screen. The button is there anyway: without
+# this module it opens nothing and does not say why (seen on the test
+# installation of 13/09/2026).
 qml6-module-qtquick-virtualkeyboard
 kde-config-sddm
 
-# --- KIO: senza questi Dolphin perde meta' dei protocolli ---
-# kio-extras porta sftp://, smb://, mtp://, fish://; kio-fuse fa vedere quelle
-# posizioni anche alle applicazioni non KDE (per esempio i Flatpak).
+# --- KIO: without these Dolphin loses half of its protocols ---
+# kio-extras brings sftp://, smb://, mtp://, fish://; kio-fuse shows those
+# locations to non KDE applications too (Flatpaks, for example).
 kio-extras
 kio-fuse
 
-# --- Portali XDG ---
-# xdg-desktop-portal-kde e' quello che dava le finestre di dialogo native ai
-# Flatpak e alla condivisione schermo: mancava del tutto, quindi Steam e le
-# altre applicazioni Flatpak ricadevano sul portale GTK.
+# --- XDG portals ---
+# xdg-desktop-portal-kde is what gives native dialogs to Flatpaks and to screen
+# sharing: it was missing altogether, so Steam and the other Flatpak
+# applications fell back to the GTK portal.
 xdg-desktop-portal-kde
 xdg-desktop-portal-gtk
 xdg-user-dirs
 xdg-utils
 
-# --- Applet del pannello ---
-# bluedevil e' il Bluetooth di KDE ed e' Recommends: mancava. Per questo in
-# 00-base ho tolto blueman, che e' l'equivalente GTK e in una ISO solo KDE
-# avrebbe messo una seconda icona nel vassoio a fare la stessa cosa.
+# --- Panel applets ---
+# bluedevil is KDE's Bluetooth and is a Recommends: it was missing. That is why
+# I removed blueman from 00-base, the GTK equivalent, which in a KDE only ISO
+# would have put a second tray icon doing the same thing.
 plasma-nm
 plasma-pa
 bluedevil
 plasma-systemmonitor
 
-# --- Applicazioni KDE ---
-# konsole, kfind, keditbookmarks e kwrite sono Recommends di kde-baseapps:
-# di quel gruppo tengo konsole (il terminale predefinito di Plasma), kfind e
-# keditbookmarks. Come editor prendo kate, che sulla scheda c'e' ed e' un
-# soprainsieme di kwrite.
+# --- KDE applications ---
+# konsole, kfind, keditbookmarks and kwrite are Recommends of kde-baseapps: from
+# that group I keep konsole (Plasma's default terminal), kfind and
+# keditbookmarks. As editor I take kate, which is on the board and is a superset
+# of kwrite.
 konsole
 kate
 ark
@@ -100,31 +100,31 @@ kde-spectacle
 kfind
 keditbookmarks
 
-# --- Portachiavi: KWallet, non gnome-keyring ---
-# plasma-workspace dipende gia' da kwallet6, quindi il portachiavi c'e'.
-# gnome-keyring e libpam-gnome-keyring erano nella vecchia lista ma sulla
-# scheda risultano "un", cioe' mai installati: due portachiavi in parallelo
-# si litigano le richieste di sblocco. Qui resta solo l'interfaccia grafica.
+# --- Keyring: KWallet, not gnome-keyring ---
+# plasma-workspace already depends on kwallet6, so the keyring is there.
+# gnome-keyring and libpam-gnome-keyring were in the old list but on the board
+# they show as "un", never installed: two keyrings in parallel fight over the
+# unlock requests. Only the graphical front end stays here.
 kwalletmanager
 ksshaskpass
 
-# --- Estensioni di Dolphin ---
-# Anteprime di video e PDF e le voci di menu per Git/Btrfs: tutti Recommends.
+# --- Dolphin extensions ---
+# Video and PDF thumbnails and the Git/Btrfs menu entries: all Recommends.
 dolphin-plugins
 ffmpegthumbs
 kdegraphics-thumbnailers
 
-# --- Aspetto: il tema steampunk e' Qt/Kvantum ---
-# breeze-gtk-theme e' Recommends: senza, kde-config-gtk-style non ha nulla da
-# applicare e le applicazioni GTK restano col tema Adwaita chiaro in mezzo a un
-# desktop scuro.
+# --- Look: the steampunk theme is Qt/Kvantum ---
+# breeze-gtk-theme is a Recommends: without it kde-config-gtk-style has nothing to
+# apply and GTK applications keep the light Adwaita theme in the middle of a
+# dark desktop.
 qt6-style-kvantum
 qt6-image-formats-plugins
 qt6-xdgdesktopportal-platformtheme
 kde-config-gtk-style
 breeze-gtk-theme
 
-# --- Terminale alternativo (lo usa la nostra console di gioco) ---
+# --- Alternative terminal (used by our game console) ---
 alacritty
 
 # --- Archivi ---
@@ -139,32 +139,32 @@ fonts-liberation
 fonts-dejavu
 fonts-font-awesome
 
-# --- Icone ---
-# adwaita-icon-theme resta come ripiego per le applicazioni GTK; il tema di
-# sistema hicolor-icon-theme arriva gia' come Depends di kde-plasma-desktop.
+# --- Icons ---
+# adwaita-icon-theme stays as a fallback for GTK applications; the system theme
+# hicolor-icon-theme already comes in as a Depends of kde-plasma-desktop.
 papirus-icon-theme
 adwaita-icon-theme
 
-# --- Centro software ---
-# Discover non c'e': il centro software e' SkillFishOS Hub, che gestisce
-# apt, Flatpak, Snap e il firmware. Qui c'era plasma-discover-backend-flatpak,
-# che si portava dietro plasma-discover come Depends.
-# ⚠️ Non basta toglierlo da questa lista: plasma-desktop CONSIGLIA
-# plasma-discover e apt i consigli li installa. A tenerlo fuori e' il blocco
-# in /etc/apt/preferences.d/skillfish-no-discover.pref, che spedisce
+# --- Software center ---
+# No Discover: the software center is SkillFishOS Hub, which handles
+# apt, Flatpak, Snap and firmware. plasma-discover-backend-flatpak used to be
+# here, and it pulled in plasma-discover as a Depends.
+# ⚠️ Removing it from this list is not enough: plasma-desktop RECOMMENDS
+# plasma-discover and apt installs recommends. What keeps it out is the pin
+# in /etc/apt/preferences.d/skillfish-no-discover.pref, shipped by
 # skillfish-hub.
-# Il nostro Hub parla con Flatpak dalla riga di comando: il backend di
-# Discover non gli serve.
+# Our Hub talks to Flatpak through the command line: it does not need the
+# Discover backend.
 
 # --- Dischi ---
 gparted
 
-# L'avvio grafico. Senza questi tre l'utente vede scorrere i messaggi di
-# systemd, che e' quello che faceva l'immagine fino alla 26.06.5 compresa.
-# ⚠️ plymouth-label non e' un di piu': il nostro tema disegna i pallini della
-# password con Image.Text, e senza quel pacchetto la richiesta della
-# passphrase su disco cifrato resta invisibile.
-# Il tema skillfish-brass arriva con skillfish-theme.
+# Graphical boot. Without these three the user sees systemd messages scrolling
+# by, which is what the image did up to and including 26.06.5.
+# ⚠️ plymouth-label is not an extra: our theme draws the password dots with
+# Image.Text, and without that package the passphrase prompt on an encrypted
+# disk stays invisible.
+# The skillfish-brass theme comes with skillfish-theme.
 plymouth
 plymouth-label
 plymouth-themes

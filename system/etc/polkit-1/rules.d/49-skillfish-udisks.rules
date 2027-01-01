@@ -1,5 +1,5 @@
-// SkillFishOS: consenti agli utenti admin (gruppo sudo) di montare immagini disco
-// (loop-setup + mount/unmount) via udisks2 senza prompt, in qualsiasi contesto.
+// SkillFishOS: let admin users (sudo group) mount disk images
+// (loop-setup + mount/unmount) through udisks2 without a prompt, in any context.
 polkit.addRule(function(action, subject) {
     if ((action.id == "org.freedesktop.udisks2.loop-setup" ||
          action.id == "org.freedesktop.udisks2.loop-delete" ||

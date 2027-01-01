@@ -1,17 +1,17 @@
-SkillFish Steampunk — tema Kvantum (app Qt/KDE)
-===============================================
-Base: KvDarkRed di Tsu Jan (Kvantum), ricolorata in ottone/rame.
+SkillFish Steampunk - Kvantum theme (Qt/KDE apps)
+=================================================
+Base: KvDarkRed by Tsu Jan (Kvantum), recoloured in brass and copper.
 
 INSTALL:
   mkdir -p ~/.config/Kvantum
   cp -r SkillFishSteampunk ~/.config/Kvantum/
-  kvantummanager --set SkillFishSteampunk      # oppure scegli il tema in Kvantum Manager
+  kvantummanager --set SkillFishSteampunk      # or pick the theme in Kvantum Manager
 
-FAR USARE KVANTUM ALLE APP QT (importante su Wayland/Wayfire):
-  - installa il motore: pacchetto "kvantum" (es. kvantum-qt5 / kvantum-qt6)
-  - imposta la variabile (in ~/.config/wayfire.ini [env] o nel profilo di sessione):
+MAKE QT APPS USE KVANTUM (it matters on Wayland/Wayfire):
+  - install the engine: package "kvantum" (e.g. kvantum-qt5 / kvantum-qt6)
+  - set the variable (in ~/.config/wayfire.ini [env] or in the session profile):
         QT_QPA_PLATFORMTHEME=kvantum
-    in alternativa usa qt5ct/qt6ct e lì seleziona lo stile "kvantum".
+    or use qt5ct/qt6ct and pick the "kvantum" style there.
 
-Richiede Kvantum installato. Tutti gli id dei widget sono originali: solo i colori
-sono stati cambiati, quindi resta pienamente compatibile.
+Kvantum must be installed. All the widget ids are the original ones: only the
+colours were changed, so the theme stays fully compatible.

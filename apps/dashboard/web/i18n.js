@@ -1,20 +1,20 @@
-// Traduzione delle pagine della dashboard che NON caricano app.js.
+// Translation of the dashboard pages that do NOT load app.js.
 //
-// PERCHE' ESISTE
-// index.html carica app.js e prende i testi dal dizionario STR. Le altre tre
-// pagine — tuner.html, hub.html, aichat.html — hanno script propri e non
-// vedevano quel dizionario: il loro testo era scritto direttamente nell'HTML,
-// in ITALIANO. Non era "manca il polacco": lo vedeva in italiano anche chi
-// usava l'inglese. tuner.html da solo aveva 49 stringhe cosi'.
+// WHY IT EXISTS
+// index.html loads app.js and takes its texts from the STR dictionary. The other
+// three pages — tuner.html, hub.html, aichat.html — have their own scripts and
+// did not see that dictionary: their text was written straight into the HTML,
+// in ITALIAN. It was not "Polish is missing": English users saw it in Italian
+// too. tuner.html alone had 49 such strings.
 //
-// COME FUNZIONA
-// Ogni elemento con data-i18n="chiave" riceve il testo dalla lingua scelta.
-// Se una chiave manca in una lingua si ricade sull'inglese, mai sull'italiano.
-// I nomi propri (SkillFishOS, VRAM, GPU, CU) restano come sono: non si
-// traducono.
+// HOW IT WORKS
+// Every element with data-i18n="chiave" gets the text of the chosen language.
+// If a key is missing in a language we fall back to English, never to Italian.
+// Proper names (SkillFishOS, VRAM, GPU, CU) stay as they are: they are not
+// translated.
 
-// Stessa scelta della lingua di app.js, e stessa chiave in localStorage, cosi'
-// il selettore di index.html vale anche qui.
+// Same language choice as app.js, and same localStorage key, so the selector of
+// index.html applies here too.
 var SFLANG = localStorage.getItem("sflang") || (function () {
   var n = (navigator.language || "en").toLowerCase();
   if (n.startsWith("it")) return "it";
@@ -22,8 +22,8 @@ var SFLANG = localStorage.getItem("sflang") || (function () {
   if (n.startsWith("uk") || n.startsWith("ua")) return "uk";
   if (n.startsWith("ru")) return "ru";
   if (n.startsWith("es")) return "es";
-  // il portoghese e' scritto per il Brasile e vale anche per pt-PT: meglio
-  // del ripiego inglese.
+  // the Portuguese is written for Brazil and serves pt-PT too: better than the
+  // English fallback.
   if (n.startsWith("pt")) return "pt";
   if (n.startsWith("de")) return "de";
   if (n.startsWith("fr")) return "fr";
@@ -32,10 +32,9 @@ var SFLANG = localStorage.getItem("sflang") || (function () {
 
 var SFSTR = {
 
-  // --- Snapshot (modulo del Remote Manager) ---
-  // ⚠️ Nove lingue per ogni chiave: qui una chiave mancante non ricade
-  // sull'inglese, sfT() restituisce il NOME della chiave e a schermo si
-  // legge «s_back».
+  // --- Snapshot (Remote Manager module) ---
+  // ⚠️ Nine languages for every key: here a missing key does not fall back to
+  // English, sfT() returns the NAME of the key and the screen shows «s_back».
   s_mod: { it: "Snapshot", en: "Snapshots", pl: "Migawki", uk: "Знімки", ru: "Снимки", es: "Instantáneas", pt: "Snapshots", de: "Schnappschüsse", fr: "Instantanés" },
   s_mod_d: { it: "Le fotografie del sistema: guardarle, farne una, tornare indietro", en: "Pictures of the system: look at them, take one, go back", pl: "Zdjęcia systemu: obejrzeć, zrobić nowe, cofnąć się", uk: "Знімки системи: подивитися, зробити новий, повернутися назад", ru: "Снимки системы: посмотреть, сделать новый, вернуться назад", es: "Fotos del sistema: mirarlas, hacer una, volver atrás", pt: "Fotos do sistema: ver, tirar uma, voltar atrás", de: "Aufnahmen des Systems: ansehen, eine machen, zurückgehen", fr: "Des photos du système : les voir, en prendre une, revenir en arrière" },
   s_what: { it: "Uno snapshot è una fotografia del sistema: se un aggiornamento rompe qualcosa, si torna a prima.", en: "A snapshot is a picture of the system: if an update breaks something, you go back to before.", pl: "Migawka to zdjęcie systemu: jeśli aktualizacja coś zepsuje, wracasz do stanu sprzed.", uk: "Знімок — це фотографія системи: якщо оновлення щось зламає, ви повертаєтеся до попереднього стану.", ru: "Снимок — это фотография системы: если обновление что-то сломает, вы вернётесь к прежнему состоянию.", es: "Una instantánea es una foto del sistema: si una actualización rompe algo, vuelves a como estaba.", pt: "Um snapshot é uma foto do sistema: se uma atualização quebrar algo, você volta ao estado anterior.", de: "Ein Schnappschuss ist eine Aufnahme des Systems: Wenn ein Update etwas kaputt macht, gehst du zurück.", fr: "Un instantané est une photo du système : si une mise à jour casse quelque chose, vous revenez en arrière." },
@@ -62,10 +61,10 @@ var SFSTR = {
   s_askdel: { it: "Cancello questo snapshot?", en: "Delete this snapshot?", pl: "Usunąć tę migawkę?", uk: "Видалити цей знімок?", ru: "Удалить этот снимок?", es: "¿Borrar esta instantánea?", pt: "Apagar este snapshot?", de: "Diesen Schnappschuss löschen?", fr: "Supprimer cet instantané ?" },
   s_askback: { it: "Riporto il sistema a questo snapshot? Ha effetto al prossimo riavvio, e i file personali non si toccano.", en: "Put the system back to this snapshot? It takes effect on the next restart, and personal files are not touched.", pl: "Przywrócić system do tej migawki? Zadziała przy następnym uruchomieniu, pliki osobiste zostają nietknięte.", uk: "Повернути систему до цього знімка? Подіє при наступному запуску, особисті файли не змінюються.", ru: "Вернуть систему к этому снимку? Подействует при следующем запуске, личные файлы не трогаются.", es: "¿Devolver el sistema a esta instantánea? Tiene efecto en el próximo arranque, y los archivos personales no se tocan.", pt: "Voltar o sistema para este snapshot? Vale na próxima inicialização, e os arquivos pessoais não são tocados.", de: "Das System auf diesen Schnappschuss zurücksetzen? Wirkt beim nächsten Start, persönliche Dateien bleiben unberührt.", fr: "Ramener le système à cet instantané ? Effectif au prochain démarrage, vos fichiers personnels ne sont pas touchés." },
   s_askclean: { it: "Butto via i sistemi messi da parte?", en: "Discard the systems set aside?", pl: "Wyrzucić odłożone systemy?", uk: "Викинути відкладені системи?", ru: "Выбросить отложенные системы?", es: "¿Tirar los sistemas apartados?", pt: "Descartar os sistemas postos de lado?", de: "Die beiseitegelegten Systeme verwerfen?", fr: "Jeter les systèmes mis de côté ?" },
-  // --- Ventola (modulo del Remote Manager) ---
-  // ⚠️ Le chiavi mancanti NON ricadono sull'italiano: sfT() restituirebbe il
-  // nome della chiave, e a schermo si leggerebbe "v_now". Quindi ci sono tutte
-  // e nove le lingue, anche dove la parola e' corta.
+  // --- Fan (Remote Manager module) ---
+  // ⚠️ Missing keys do NOT fall back to Italian: sfT() would return the key
+  // name, and the screen would read "v_now". So all nine languages are there,
+  // even where the word is short.
   v_fanmod: { it: "Ventola", en: "Fan", pl: "Wentylator", uk: "Вентилятор",
               ru: "Вентилятор", es: "Ventilador", pt: "Ventoinha",
               de: "Lüfter", fr: "Ventilateur" },
@@ -565,8 +564,8 @@ var SFSTR = {
                 ru: "Спросите что-нибудь у локальной модели. Она работает на видеоядре BC-250, без облака.", es: "Pregúntale algo al modelo local. Corre en la GPU de la BC-250, sin nube.", pt: "Pergunte algo ao modelo local. Ele roda na GPU da BC-250, sem nuvem.", de: "Frag das örtliche Modell etwas. Es läuft auf der GPU der BC-250, ohne Cloud.",
              fr: "Posez une question au modèle local. Il tourne sur le GPU de la BC-250, sans nuage." },
 
-  // --- messaggi che erano cablati in italiano dentro le
-  // pagine: li vedeva cosi' anche chi usava l'inglese ---
+  // --- messages that were hardcoded in Italian inside the
+  // pages: English users saw them that way too ---
   p_maxstable: { it: "🏁 Massimo stabile: ", en: "🏁 Stable maximum: ", pl: "🏁 Stabilne maksimum: ", uk: "🏁 Стійкий максимум: ", ru: "🏁 Устойчивый максимум: ", es: "🏁 Máximo estable: ", pt: "🏁 Máximo estável: ", de: "🏁 Stabiles Maximum: ",
                  fr: "🏁 Maximum stable : " },
   p_presetapp: { it: "Preset {x} applicato", en: "Preset {x} applied", pl: "Zastosowano profil {x}", uk: "Профіль {x} застосовано", ru: "Набор {x} применён", es: "Perfil {x} aplicado", pt: "Perfil {x} aplicado", de: "Vorgabe {x} angewendet",
@@ -682,18 +681,18 @@ var SFSTR = {
                fr: "Aucun modèle installé. Téléchargez-en un depuis le module d'IA." },
 };
 
-// --- il dizionario condiviso con le app native -------------------------------
-// /usr/share/skillfish/i18n/<lingua>.json, servito dal server su /api/i18n.
+// --- the dictionary shared with the native apps ------------------------------
+// /usr/share/skillfish/i18n/<language>.json, served by the server on /api/i18n.
 //
-// PERCHE' NON UN ALTRO DIZIONARIO QUI DENTRO
-// I nomi delle categorie dell'Hub erano scritti in italiano dentro hub.html.
-// Tradurli qui avrebbe fatto il TERZO dizionario del progetto — quello delle
-// app, quello di queste pagine, e un altro — con gli stessi nomi ricopiati in
-// tre posti, che prima o poi divergono. Quei nomi ci sono gia' tradotti nel
-// dizionario delle app: si legge quello.
+// WHY NOT ANOTHER DICTIONARY IN HERE
+// The Hub category names were written in Italian inside hub.html. Translating
+// them here would have made the THIRD dictionary of the project — the apps',
+// these pages', and another — with the same names copied in three places, which
+// sooner or later diverge. Those names are already translated in the apps'
+// dictionary: we read that one.
 //
-// Le chiavi sono le stringhe INGLESI, non le chiavi corte di SFSTR: per questo
-// sfC() e' una funzione a parte e non un ripiego dentro sfT().
+// The keys are the ENGLISH strings, not the short SFSTR keys: that is why sfC()
+// is a separate function and not a fallback inside sfT().
 var SFVOCI = null;
 
 function sfCarica() {
@@ -701,8 +700,8 @@ function sfCarica() {
   return fetch("/api/i18n?lang=" + encodeURIComponent(SFLANG))
     .then(function (r) { return r.ok ? r.json() : { voci: {} }; })
     .then(function (j) { SFVOCI = (j && j.voci) || {}; return SFVOCI; })
-    // Se il server non risponde si va avanti in inglese. Una traduzione che
-    // manca e' un fastidio, una pagina che non si disegna e' un guasto.
+    // If the server does not answer we carry on in English. A missing
+    // translation is a nuisance, a page that does not draw is a fault.
     .catch(function () { SFVOCI = {}; return SFVOCI; });
 }
 
@@ -716,20 +715,20 @@ function sfT(k) {
   return e[SFLANG] !== undefined ? e[SFLANG] : e.en;
 }
 
-// Riempie ogni elemento con data-i18n. Da chiamare a pagina caricata.
+// Fills every element with data-i18n. To be called once the page is loaded.
 function sfApply(root) {
   (root || document).querySelectorAll("[data-i18n]").forEach(function (el) {
     var k = el.getAttribute("data-i18n");
     var t = sfT(k);
     if (t !== k) el.textContent = t;
   });
-  // e i suggerimenti dei bottoni, che erano scritti in italiano nell'HTML
+  // and the button tooltips, which were written in Italian in the HTML
   (root || document).querySelectorAll("[data-i18n-title]").forEach(function (el) {
     var k = el.getAttribute("data-i18n-title");
     var t = sfT(k);
     if (t !== k) el.title = t;
   });
-  // anche i segnaposto dei campi di testo
+  // the placeholders of the text fields too
   (root || document).querySelectorAll("[data-i18n-ph]").forEach(function (el) {
     var k = el.getAttribute("data-i18n-ph");
     var t = sfT(k);

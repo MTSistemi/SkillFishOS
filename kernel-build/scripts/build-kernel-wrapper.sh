@@ -4,30 +4,30 @@
 #   e.g. build_wrapper.sh 7.2.0-skillfishos 7.2.0-1 kernel-7.2.0-skillfishos
 #        build_wrapper.sh 7.2.0-skillfishos 7.2.0-1 kernel-7.2.0-skillfishos 7.2.0-3 7.2.0-skillfishos-x64
 #
-# ⚠️ DEBVER e WRAPVER sono due cose diverse, e prima erano la stessa.
-# DEBVER e' la versione dei .deb del KERNEL, e finisce dentro i nomi dei file
-# del rilascio GitHub. WRAPVER e' la versione di QUESTO pacchetto. Tenendole
-# unite, per pubblicare un wrapper corretto bisognava ricostruire e
-# ripubblicare anche 155 MB di kernel, o il download sarebbe andato a cercare
-# un file che non esiste. Senza il quarto argomento, WRAPVER vale DEBVER e
-# tutto si comporta come prima.
+# ⚠️ DEBVER and WRAPVER are two different things, and they used to be the same.
+# DEBVER is the version of the KERNEL .debs, and ends up in the file names of the
+# GitHub release. WRAPVER is the version of THIS package. With the two tied
+# together, publishing a fixed wrapper meant also rebuilding and republishing
+# 155 MB of kernel, or the download would look for a file that does not exist.
+# Without the fourth argument, WRAPVER equals DEBVER and everything behaves as
+# before.
 #
-# ⚠️ IL QUINTO ARGOMENTO, e perche' esiste (23/08/2026).
-# Questo pacchetto si chiama skillfishos-kernel su OGNI macchina, ma fino a oggi
-# scaricava sempre e solo il kernel della BC-250. Su un PC normale quel kernel
-# e' tarato znver2 e non parte: l'utente vede GRUB caricare e poi niente. E'
-# successo davvero, ed e' la issue #53. Adesso il postinst guarda l'hardware con
-# /usr/local/bin/skillfish-is-bc250 — lo stesso controllo che gia' fa da guardia
-# ai servizi della scheda — e scarica il flavour giusto. Senza quinto argomento
-# non c'e' nessuna alternativa x64 e si comporta come prima.
+# ⚠️ THE FIFTH ARGUMENT, and why it exists (23/08/2026).
+# This package is called skillfishos-kernel on EVERY machine, but until today it
+# always downloaded only the BC-250 kernel. On a normal PC that kernel is tuned
+# for znver2 and does not boot: the user sees GRUB load and then nothing. It
+# really happened, and it is issue #53. Now the postinst checks the hardware with
+# /usr/local/bin/skillfish-is-bc250 (the same check that already guards the board
+# services) and downloads the right flavour. Without the fifth argument there is
+# no x64 alternative and it behaves as before.
 #
-# ⚠️ IL POSTINST SI SCRIVE CON I SEGNAPOSTO, non con un heredoc che espande.
-# Prima era un <<EOF non quotato, quindi ogni variabile di ESECUZIONE andava
-# scritta \$COSI. Con due flavour e una scelta a tempo di installazione le
-# variabili di esecuzione diventano tante, e una barra dimenticata non da'
-# errore: da' un postinst che fa la cosa sbagliata in silenzio. Qui l'heredoc e'
-# quotato — dentro non si espande NIENTE — e i tre valori noti a tempo di
-# costruzione entrano dopo, con una sed su segnaposto @COSI@.
+# ⚠️ THE POSTINST IS WRITTEN WITH PLACEHOLDERS, not with an expanding heredoc.
+# It used to be an unquoted <<EOF, so every RUNTIME variable had to be written
+# \$LIKE_THIS. With two flavours and a choice made at install time there are many
+# runtime variables, and a forgotten backslash gives no error: it gives a
+# postinst that silently does the wrong thing. Here the heredoc is quoted
+# (NOTHING expands inside) and the three values known at build time go in
+# afterwards, with a sed on @LIKE_THIS@ placeholders.
 #
 # ⚠️ DEB_DIR IS NEEDED: the folder with the .deb files of this kernel, the very ones
 # published in the release (searched below it too). Their SHA256 goes into this package,
@@ -74,22 +74,22 @@ Description: ${DESCR}
 ${DESCR2}
 EOF
 
-# Heredoc QUOTATO: qui dentro non si espande niente, ne' a tempo di costruzione
-# ne' per sbaglio. I valori entrano subito sotto con una sed sui segnaposto.
+# QUOTED heredoc: nothing expands in here, neither at build time nor by mistake.
+# The values go in right below with a sed on the placeholders.
 cat > "$OUT/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
 set -e
 BASE="https://github.com/MTSistemi/SkillFishOS/releases/download/@RELTAG@"
 DEBVER="@DEBVER@"
 
-# ⚠️ QUALE KERNEL. Il pacchetto e' uno solo ma i kernel sono due, e prendere
-# quello sbagliato vuol dire una macchina che non riparte (issue #53). Il
-# controllo e' lo stesso che fa da ExecCondition ai servizi della scheda:
-# /usr/local/bin/skillfish-is-bc250, spedito da skillfish-base, esce 0 solo su
-# una BC-250 vera (CPU e device PCI 0x13fe).
-# Se il controllo non c'e' — installazione vecchia, o skillfish-base non ancora
-# aggiornato — si ricade sul kernel della BC-250, che e' il comportamento di
-# prima: non peggioriamo la situazione di nessuno.
+# ⚠️ WHICH KERNEL. There is one package but two kernels, and taking the wrong one
+# means a machine that does not boot again (issue #53). The check is the same one
+# used as ExecCondition by the board services:
+# /usr/local/bin/skillfish-is-bc250, shipped by skillfish-base, exits 0 only on a
+# real BC-250 (CPU and PCI device 0x13fe).
+# If the check is not there (old install, or skillfish-base not yet updated) we
+# fall back to the BC-250 kernel, which is the previous behaviour: we make nobody
+# worse off.
 KVER="@KVER@"; SHA_IMG="@SHA_IMG@"; SHA_HDR="@SHA_HDR@"
 INSTALL_JOB=""
 if [ -n "@KVER_X64@" ]; then
@@ -108,8 +108,8 @@ fi
 
 IMG="linux-image-${KVER}_${DEBVER}_amd64.deb"
 HDR="linux-headers-${KVER}_${DEBVER}_amd64.deb"
-# La cache non e' temporanea apposta: i due .deb devono sopravvivere alla fine
-# del postinst, perche' a installarli sara' un lavoro che parte dopo.
+# The cache is not temporary on purpose: the two .debs must survive the end of the
+# postinst, because a job that starts later installs them.
 CACHE=/var/cache/skillfishos-kernel
 dl(){ if command -v curl >/dev/null 2>&1; then curl -fSL "$1" -o "$2"; else wget -O "$2" "$1"; fi && echo "$3  $2" | sha256sum -c --status; }
 # " ok installed", not "install ok installed": this package holds the kernel,
@@ -138,11 +138,11 @@ else
     echo "skillfishos-kernel: the download did not get through, it is tried again in the background."
     rm -f "$CACHE/$IMG" "$CACHE/$HDR"
   fi
-  # ⚠️ QUI NON SI INSTALLA. Un dpkg -i dentro un postinst non puo' prendere il
-  # lock del database, perche' ce l'ha dpkg che sta eseguendo questo script.
-  # Prima ci provava lo stesso: usciva 100, il pacchetto restava in iF e da quel
-  # momento ogni comando apt della macchina falliva, «apt -f install» compreso.
-  # Riprodotto in un container pulito il 23/08/2026.
+  # ⚠️ NOTHING IS INSTALLED HERE. A dpkg -i inside a postinst cannot take the
+  # database lock, because the dpkg running this script holds it. It used to try
+  # anyway: it exited 100, the package stayed in iF and from then on every apt
+  # command on the machine failed, "apt -f install" included.
+  # Reproduced in a clean container on 23/08/2026.
   #
   # ⚠️ WAIT FOR APT, NOT FOR A CLOCK. Until 7.2.9-1 the job ran `dpkg -i` 20 s
   # later. In a long upgrade (742 packages on the home board, 07/10/2026) apt
@@ -170,14 +170,14 @@ else
   fi
 fi
 deb-systemd-helper enable skillfishos-kernel-install.service >/dev/null 2>&1 || true
-# ⚠️ IL BLOCCO, e perche' prima non c'era mai.
-# Sta fuori dal ramo perche' non dipende dall'aver scaricato: se il kernel era
-# gia' li' — messo a mano dal rilascio GitHub, o perche' e' la macchina su cui
-# l'abbiamo costruito — restava senza.
-# E soprattutto: `apt-mark hold` scrive le selezioni di dpkg e vuole il lock del
-# frontend, che dentro un postinst ce l'ha dpkg stesso. Esce 100 e non fa
-# niente. Con `2>/dev/null || true` davanti non se ne accorgeva nessuno, e la
-# riga «il kernel e' trattenuto» nella documentazione era falsa da mesi.
+# ⚠️ THE HOLD, and why it was never there before.
+# It is outside the branch because it does not depend on having downloaded: if
+# the kernel was already there (put by hand from the GitHub release, or because
+# this is the machine we built it on) it was left without one.
+# Above all: `apt-mark hold` writes the dpkg selections and needs the frontend
+# lock, which inside a postinst is held by dpkg itself. It exits 100 and does
+# nothing. With `2>/dev/null || true` around it nobody noticed, and the line
+# «the kernel is held» in the documentation had been false for months.
 # It is tried at once (outside a transaction it works); if that fails, a job
 # retries every 10 s for up to an hour, until apt lets go of the lock. A single
 # retry after 15 s, as until 7.2.9-1, lost the race to any long upgrade.
@@ -188,13 +188,13 @@ if [ -z "$INSTALL_JOB" ] && ! apt-mark hold "linux-image-${KVER}" "linux-headers
       /bin/sh -c "for i in \$(seq 1 360); do apt-mark hold linux-image-${KVER} linux-headers-${KVER} >/dev/null 2>&1 && exit 0; sleep 10; done; exit 1" >/dev/null 2>&1 || true
   fi
 fi
-# update-grub lo fa il lavoro programmato, dopo aver messo il kernel: farlo qui
-# rigenererebbe il menu prima che il kernel esista.
+# update-grub is run by the scheduled job, after installing the kernel: doing it
+# here would regenerate the menu before the kernel exists.
 exit 0
 POSTINST
 
-# I valori noti a tempo di costruzione entrano adesso. Il separatore e' | perche'
-# tag e versioni contengono trattini e punti, mai una barra verticale.
+# The values known at build time go in now. The separator is | because tags and
+# versions contain dashes and dots, never a vertical bar.
 sed -i \
   -e "s|@RELTAG@|${RELTAG}|g" \
   -e "s|@DEBVER@|${DEBVER}|g" \
@@ -203,10 +203,10 @@ sed -i \
   -e "s|@SHA_IMG@|${SHA_IMG}|g" -e "s|@SHA_HDR@|${SHA_HDR}|g" \
   -e "s|@SHA_IMG_X64@|${SHA_IMG_X64}|g" -e "s|@SHA_HDR_X64@|${SHA_HDR_X64}|g" \
   "$OUT/DEBIAN/postinst"
-# I due segnaposto non si pestano i piedi: la chiusura e' una @ su entrambi, e
-# «@KVER_X64@» non contiene «@KVER@». Il controllo qui sotto e' la rete: se un
-# giorno se ne aggiunge uno che collide, il pacchetto non si costruisce invece
-# di uscire con una riga sbagliata dentro.
+# The two placeholders do not clash: both end with an @, and «@KVER_X64@» does not
+# contain «@KVER@». The check below is the safety net: if one day a colliding one
+# is added, the package fails to build instead of coming out with a wrong line
+# inside.
 if grep -q '@[A-Z0-9_]*@' "$OUT/DEBIAN/postinst"; then
   echo "ERRORE: segnaposto non sostituiti nel postinst:" >&2
   grep -o '@[A-Z0-9_]*@' "$OUT/DEBIAN/postinst" | sort -u >&2
@@ -265,14 +265,14 @@ for M in nvidia-current nvidia-current-open; do
   echo "/etc/dkms/$M-550.163.01.conf" >> "$OUT/DEBIAN/conffiles"
 done
 sh -n "$OUT/usr/lib/skillfishos-kernel/nvidia-dkms-fix" || { echo "ERROR: nvidia-dkms-fix is not valid sh" >&2; exit 1; }
-# Un postinst che non e' sh valido rompe l'installazione a casa dell'utente, non
-# qui: si controlla adesso.
+# A postinst that is not valid sh breaks the install at the user's home, not
+# here: check it now.
 sh -n "$OUT/DEBIAN/postinst" || { echo "ERRORE: il postinst non e' sh valido" >&2; exit 1; }
 
-# ⚠️ LA SCHEDA E L'ICONA VANNO QUI, non in scripts/build-debs-ci.sh.
-# Questo .deb lo scrive questo file, e per questo era l'unico nostro pacchetto
-# che nell'Hub restava senza descrizione tradotta, senza icona e senza note.
-SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"   # la radice del repo, presa da dove sta questo script
+# ⚠️ THE STORE PAGE AND THE ICON GO HERE, not in scripts/build-debs-ci.sh.
+# This file writes this .deb, which is why it was the only package of ours left
+# in the Hub without a translated description, an icon and release notes.
+SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"   # the repo root, taken from where this script is
 install -Dm644 "$SRC/kernel-build/os.skillfish.kernel-image.metainfo.xml" "$OUT/usr/share/metainfo/os.skillfish.kernel-image.metainfo.xml"
 install -Dm644 "$SRC/system/usr/share/icons/hicolor/scalable/apps/skillfishos-kernel.svg" "$OUT/usr/share/icons/hicolor/scalable/apps/skillfishos-kernel.svg"
 for M in 48 128 256; do

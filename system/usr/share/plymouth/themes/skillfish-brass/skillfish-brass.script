@@ -40,23 +40,23 @@ fun progress_cb(duration, progress) {
 }
 Plymouth.SetBootProgressFunction(progress_cb);
 
-// LA RICHIESTA DELLA PASSWORD, quando il disco e' cifrato.
+// THE PASSWORD REQUEST, when the disk is encrypted.
 //
-// ⚠️ DEVE VEDERSI. La versione precedente disegnava soltanto i pallini, e con
-// zero caratteri digitati i pallini non esistono: fra la richiesta e il primo
-// tasto lo schermo restava fermo sullo splash, e chi ha installato con LUKS
-// credeva che l'avvio si fosse piantato. Provato in macchina virtuale il
-// 13/09/2026: scrivendo la password alla cieca l'avvio proseguiva.
+// ⚠️ IT MUST BE VISIBLE. The previous version only drew the dots, and with zero
+// characters typed there are no dots: between the request and the first key the
+// screen stayed still on the splash, and whoever had installed with LUKS thought the
+// boot had hung. Tried in a virtual machine on 13/09/2026: typing the password blind,
+// the boot went on.
 //
-// ⚠️ Image.Text vuole il modulo label di Plymouth. Sta nell'initramfs
-// (label-pango.so): se un giorno non ci fosse piu', queste due immagini
-// tornerebbero vuote e si tornerebbe allo schermo muto.
+// ⚠️ Image.Text needs the label module of Plymouth. It is in the initramfs
+// (label-pango.so): if one day it were gone, these two images would come back empty
+// and the screen would be mute again.
 pw.y = bar.y + 40;
 
 fun display_password_cb(prompt, bullets) {
-    // Il testo lo manda cryptsetup ed e' in inglese: va bene, e' quello che
-    // dice anche il resto del mondo. Se arriva vuoto ne mettiamo uno nostro,
-    // perche' uno schermo senza parole e' il problema che stiamo togliendo.
+    // cryptsetup sends the text and it is in English: fine, it is what the rest of
+    // the world says too. If it arrives empty we put one of ours, because a screen
+    // without words is the problem we are removing.
     testo = prompt;
     if (testo == "")
         testo = "Encrypted disk: type the password and press Enter";
@@ -65,9 +65,9 @@ fun display_password_cb(prompt, bullets) {
     pw.testo.sprite.SetPosition(screen_w / 2 - pw.testo.image.GetWidth() / 2,
                                 pw.y, 7);
 
-    // Un pallino per carattere. ⚠️ Si parte da uno spazio: con la stringa
-    // vuota Image.Text non restituisce un'immagine e GetWidth() fallisce,
-    // e un errore qui dentro lascia di nuovo lo schermo muto.
+    // One dot per character. ⚠️ Start from a space: with the empty string
+    // Image.Text does not return an image and GetWidth() fails, and an error in
+    // here leaves the screen mute again.
     punti = " ";
     i = 0;
     while (i < bullets) {
@@ -81,7 +81,7 @@ fun display_password_cb(prompt, bullets) {
 }
 Plymouth.SetDisplayPasswordFunction(display_password_cb);
 
-// Password accettata: la richiesta sparisce e resta lo splash.
+// Password accepted: the request goes away and the splash stays.
 fun display_normal_cb() {
     pw.testo.sprite = NULL;
     pw.punti.sprite = NULL;

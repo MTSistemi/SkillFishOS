@@ -1,21 +1,21 @@
 #!/bin/bash
 # Build the website, and refuse to hand over a broken one.
 #
-#     costruisci-sito.sh            costruisce e conta cosa e' uscito
-#     pubblica-sito.sh              lo manda su OVH (stessa TMPDIR, vedi sotto)
+#     costruisci-sito.sh            builds and counts what came out
+#     pubblica-sito.sh              sends it to OVH (same TMPDIR, see below)
 #
-# ⚠️ PERCHE' CONTA I FILE. Una build che finisce con "Complete!" puo' lasciare
-# un sito senza un solo foglio di stile: e' successo costruendo dalla copia
-# Dropbox, dove i fine riga erano stati riscritti. Il numero di CSS e di
-# immagini e' il controllo piu' economico che distingue un sito vero da uno
-# monco, e sta qui e non nella testa di chi pubblica.
+# ⚠️ WHY IT COUNTS FILES. A build ending with "Complete!" can leave a site
+# without a single stylesheet: it happened building from the Dropbox copy, where
+# line endings had been rewritten. The number of CSS files and images is the
+# cheapest check that tells a real site from a maimed one, and it lives here and
+# not in the head of whoever publishes.
 #
-# ⚠️ TMPDIR NON E' UN DETTAGLIO. astro.config.mjs scrive in
-# os.tmpdir()/skillfishos-website-dist. Sulla VM /tmp e' tmpfs, cioe' un altro
-# filesystem rispetto a /home: Astro a fine build sposta i file con rename() e
-# fra due filesystem rename() non funziona ("EXDEV: cross-device link not
-# permitted"). Quindi qui TMPDIR viene portato dentro la home, e chi pubblica
-# deve usare la stessa: lo fa pubblica-sito.sh, che sta accanto a questo.
+# ⚠️ TMPDIR IS NOT A DETAIL. astro.config.mjs writes into
+# os.tmpdir()/skillfishos-website-dist. On the VM /tmp is tmpfs, a different
+# filesystem from /home: at the end of the build Astro moves files with rename()
+# and rename() does not work across filesystems ("EXDEV: cross-device link not
+# permitted"). So here TMPDIR is moved inside home, and whoever publishes must
+# use the same one: pubblica-sito.sh, which sits next to this, does.
 set -u
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export TMPDIR="${SKILLFISH_TMPDIR:-$HOME/tmp}"

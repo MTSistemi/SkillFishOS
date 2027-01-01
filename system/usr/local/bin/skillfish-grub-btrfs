@@ -1,35 +1,34 @@
 #!/bin/bash
-# Spegne e riaccende il rilevatore di snapshot di grub-btrfs, per la sola durata
-# dell'installazione.
+# Turns grub-btrfs's snapshot detector off and on again, only for the duration of
+# the installation.
 #
-#   skillfish-grub-btrfs spegni    [radice]   prima che Calamares chiami grub-mkconfig
-#   skillfish-grub-btrfs riaccendi [radice]   dopo, insieme a update-grub
+#   skillfish-grub-btrfs spegni    [radice]   before Calamares calls grub-mkconfig
+#   skillfish-grub-btrfs riaccendi [radice]   afterwards, together with update-grub
 #   skillfish-grub-btrfs stato     [radice]
 #
-# IL PROBLEMA (segnalato da Cyryl Sochacki, riprodotto il 19/08/2026)
-# Durante l'installazione, `grub-mkconfig` esegue /etc/grub.d/41_snapshots-btrfs.
-# Se sul bersaglio ci sono gia' degli snapshot, quel gancio prova a montarli per
-# UUID; dentro il chroot dell'installatore /dev/disk/by-uuid NON e' popolato e il
-# mount fallisce:
+# THE PROBLEM (reported by Cyryl Sochacki, reproduced on 19/08/2026)
+# During installation, `grub-mkconfig` runs /etc/grub.d/41_snapshots-btrfs. If the
+# target already has snapshots, that hook tries to mount them by UUID; inside the
+# installer's chroot /dev/disk/by-uuid is NOT populated and the mount fails:
 #
 #   Detecting snapshots ...
 #   mount: /tmp/grub-btrfs.XXXX: special device /dev/disk/by-uuid/<uuid> does not exist.
 #
-# Il 32 che si legge nel registro e' il codice di uscita di mount, che risale e
-# fa fallire l'INTERO lavoro di grub-mkconfig, e con esso l'installazione.
+# The 32 you read in the log is mount's exit code, which propagates up and makes
+# the WHOLE grub-mkconfig job fail, and the installation with it.
 #
-# PERCHE' NON SI VEDE SU UN DISCO CANCELLATO
-# Su un filesystem appena creato non c'e' nessuno snapshot: il gancio non trova
-# niente da montare e tira dritto. Il guasto compare solo quando il bersaglio ha
-# gia' degli snapshot, cioe' REINSTALLANDO sopra un SkillFishOS esistente - che
-# e' esattamente cio' che fa chi sta riprovando. Non e' un caso di laboratorio.
+# WHY IT DOES NOT SHOW ON A WIPED DISK
+# A freshly created filesystem has no snapshot: the hook finds nothing to mount and
+# goes on. The fault appears only when the target already has snapshots, that is
+# when REINSTALLING over an existing SkillFishOS - which is exactly what someone who
+# is trying again does. Not a lab case.
 #
-# PERCHE' SI SPEGNE INVECE DI MONTARE /dev/disk/by-uuid NEL CHROOT
-# Perche' il menu degli snapshot durante l'installazione non serve a niente: lo
-# rigenera comunque `update-grub` subito dopo, con questo stesso strumento che
-# lo riaccende, e in ogni caso il nostro hook di apt lo rifa' a ogni
-# aggiornamento. Montare /dev/disk/by-uuid dipenderebbe invece da come Calamares
-# prepara il chroot, che nel ramo eggs viene rigenerato e non e' cosa nostra.
+# WHY IT IS TURNED OFF INSTEAD OF MOUNTING /dev/disk/by-uuid IN THE CHROOT
+# Because the snapshot menu is of no use during installation: `update-grub` rebuilds
+# it right after anyway, with this same tool turning it back on, and in any case our
+# apt hook redoes it at every update. Mounting /dev/disk/by-uuid would instead
+# depend on how Calamares prepares the chroot, which in the eggs branch is
+# regenerated and is not ours.
 set -u
 export LC_ALL=C
 

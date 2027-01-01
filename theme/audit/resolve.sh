@@ -1,5 +1,5 @@
 #!/bin/sh
-# Per ogni icona candidata stampa da quale tema viene risolta (ordine di inheritance reale).
+# For each candidate icon, prints which theme resolves it (real inheritance order).
 export LANG=C
 THEMES="SkillFishSteampunk breeze-dark breeze Adwaita hicolor"
 while IFS= read -r n; do

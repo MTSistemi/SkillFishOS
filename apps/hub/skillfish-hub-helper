@@ -1,14 +1,14 @@
 #!/bin/bash
-# skillfish-hub-helper — quello che viene dai NOSTRI repository.
+# skillfish-hub-helper — what comes from OUR repositories.
 #
-# Chiede la password una volta per sessione (os.skillfish.hub.helper), perché
-# quello che passa da qui è firmato dalla nostra chiave: aggiornamenti,
-# installazioni e rimozioni dai repository configurati, firmware, conteggio.
+# Asks for the password once per session (os.skillfish.hub.helper), because what
+# goes through here is signed with our key: updates, installs and removals from
+# the configured repositories, firmware, counting.
 #
-# ⚠️ QUI NON SI INSTALLA NIENTE PRESO DA FUORI e non si aggiungono sorgenti.
-# Quelle cose stanno in skillfish-hub-local, che la password la chiede sempre.
-# Se un domani qualcuno aggiungesse qui l'azione «deb», la differenza fra le due
-# porte sparirebbe e resterebbe solo la comodità.
+# ⚠️ NOTHING TAKEN FROM OUTSIDE IS INSTALLED HERE and no sources are added.
+# Those are in skillfish-hub-local, which always asks for the password.
+# If someone ever added the «deb» action here, the difference between the two
+# doors would vanish and only the convenience would remain.
 #
 #   tx-start aggiorna|installa|rimuovi|elenchi|firmware [argomenti...]
 #   conta | fw-refresh | fw-list

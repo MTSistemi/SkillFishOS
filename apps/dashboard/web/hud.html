@@ -4,23 +4,24 @@
 <link rel="icon" href="/static/badge.png" type="image/png">
 <title>SkillFishOS HUD</title>
 <!--
-  Il configuratore del HUD, dal web.
+  The HUD configurator, on the web.
 
-  ⚠️ QUESTA PAGINA NON DISEGNA IL HUD. Il pannello lo disegna conky sulla
-  macchina e la configurazione la scrive skillfish-hud-config, che e' l'unico
-  posto che sa quali dati la scheda ha davvero e come diventano righe di conky.
-  Qui si sceglie e basta — esattamente come fa la finestra sulla scrivania.
+  ⚠️ THIS PAGE DOES NOT DRAW THE HUD. conky draws the panel on the machine, and
+  skillfish-hud-config writes the configuration: it is the only place that knows
+  which readings the board really has and how they become conky lines. Here you
+  only choose, exactly as in the desktop window.
 
-  ⚠️ E NON HA UN DIZIONARIO SUO. I testi sono gli stessi della finestra e stanno
-  gia' tradotti nel dizionario condiviso delle app: si leggono con sfC(), che
-  cerca per stringa INGLESE. Riscriverli qui sarebbe il terzo dizionario del
-  progetto, con le stesse frasi in tre posti che prima o poi divergono.
+  ⚠️ AND IT HAS NO DICTIONARY OF ITS OWN. The texts are the same as the window's
+  and are already translated in the shared dictionary of the apps: they are read
+  with sfC(), which looks them up by ENGLISH string. Writing them again here would
+  be the project's third dictionary, with the same sentences in three places that
+  sooner or later diverge.
 
-  La disposizione e' quella della finestra, e non per gusto: chi impara una delle
-  due sa gia' usare l'altra.
-    a sinistra   le voci, con la spunta e trascinabili;
-    a destra     l'anteprima con i valori veri;
-    in basso     aspetto, interruttore e Applica.
+  The layout is the window's, and not as a matter of taste: whoever learns one of
+  the two can already use the other.
+    left      the entries, with a tick, to be dragged;
+    right     the preview with the real values;
+    bottom    appearance, switch and Apply.
 -->
 <link rel="stylesheet" href="/static/theme.css"/>
 <script src="/api/theme.js"></script>
@@ -42,8 +43,8 @@
   .btn:hover{filter:brightness(1.06)} .btn:disabled{opacity:.5;cursor:default}
   .btn.sec{background:var(--btn2);color:var(--gold-lt);border:1px solid var(--line)}
   main{flex:1;display:flex;gap:10px;padding:10px;min-height:0}
-  /* ⚠️ Scorre ma la barra non si vede: e' la scelta gia' fatta per la ventola,
-     e due moduli che scorrono in modo diverso si notano subito. */
+  /* ⚠️ It scrolls but the bar is hidden: the choice already made for the fan,
+     and two modules that scroll in different ways are noticed at once. */
   .nobar{scrollbar-width:none;-ms-overflow-style:none}
   .nobar::-webkit-scrollbar{display:none;width:0;height:0}
   .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;
@@ -57,7 +58,7 @@
   .voce.drag{opacity:.4}
   .anteprima{flex:1;display:flex;align-items:center;justify-content:center;background:var(--fondo);
              border-radius:10px;overflow:hidden}
-  /* il riquadro finto: stesse proporzioni del HUD vero, non gli stessi pixel */
+  /* the mock box: same proportions as the real HUD, not the same pixels */
   #hud{background:var(--glass);border:1px solid var(--line);border-radius:8px;padding:10px 12px;
        font-family:'DejaVu Sans Mono',monospace;line-height:1.45;color:var(--cream)}
   #hud .nome{color:var(--gold-lt);font-weight:800}
@@ -117,11 +118,11 @@
 
 <script src="/static/i18n.js"></script>
 <script>
-// Le etichette delle voci: chiave del generatore -> stringa inglese, che e' la
-// chiave del dizionario condiviso. ⚠️ Le stesse della finestra, parola per
-// parola: se qui si scrivesse "CPU: frequency..." invece di "CPU: clock,
-// temperature, load" la traduzione non verrebbe trovata e uscirebbe l'inglese,
-// senza che niente segnali l'errore.
+// The item labels: generator key -> English string, which is the key of the
+// shared dictionary. ⚠️ The same as in the window, word for word: writing
+// "CPU: frequency..." here instead of "CPU: clock, temperature, load" would
+// miss the translation and English would come out, with nothing flagging the
+// error.
 const NOMI = {
   titolo: "Name and clock", kernel: "Kernel version",
   cpu: "CPU: clock, temperature, load", barre: "Thread bars",
@@ -146,7 +147,7 @@ const AIUTO = {
 };
 
 const $ = (s) => document.querySelector(s);
-let S = {};          // lo stato che arriva dal server
+let S = {};          // the state coming from the server
 let ordine = [];     // le chiavi, nell'ordine scelto
 let scelte = new Set();
 
@@ -210,9 +211,8 @@ function anteprima() {
     else if (k === "gpu") out.push(riga("GPU", (d.gpu_freq || "—") + "  " +
         (d.gpu_temp || "—") + "°C  " + (d.gpu_util || "0") + "%"));
     else if (k === "gpubar") out.push('<div class="barre">' + "▬".repeat(10) + "</div>");
-    // ⚠️ apu_power: sull'HUD serve il consumo di tutta la scheda. Da quando i
-    // due sono separati gpu_power e' la sola grafica, quattro watt invece di
-    // trenta.
+    // ⚠️ apu_power: the HUD needs the draw of the whole board. Since the two were
+    // separated, gpu_power is the graphics alone, four watts instead of thirty.
     else if (k === "volt") out.push(riga("VDD", (d.gpu_mv || "—") + " mV   " +
         (d.apu_power || "—") + " W"));
     else if (k === "vram") out.push(riga("VRAM", (d.vram || "—") + " / " + (d.vram_tot || "—")));
@@ -223,9 +223,9 @@ function anteprima() {
     else if (k === "uptime") out.push(riga("UP", d.uptime || "—"));
     else if (k === "bluetooth") out.push('<div style="color:var(--gold)">— Bluetooth —</div>');
   });
-  // ⚠️ Con tutto spento resta comunque il nome: e' cosi' anche nel HUD vero,
-  // perche' una finestra senza testo conky non riesce a misurarla e la riduce a
-  // un puntino in un angolo.
+  // ⚠️ With everything off the name still stays: the real HUD does this too,
+  // because conky cannot measure a window with no text and shrinks it to a dot
+  // in a corner.
   h.innerHTML = out.length ? out.join("")
     : '<div class="nome">SkillFish<span style="color:var(--cream)">OS</span></div>';
 }

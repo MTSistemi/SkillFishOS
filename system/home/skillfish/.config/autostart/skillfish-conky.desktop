@@ -6,18 +6,18 @@ Comment=Translucent desktop overlay with live sensors
 Comment[it]=Pannello traslucido con i sensori in tempo reale
 Comment[pl]=Przezroczysta nakladka pulpitu z czujnikami na zywo
 Comment[uk]=Напівпрозорий шар робочого столу з датчиками наживо
-# -p 8: conky aspetta 8 secondi prima di fare qualsiasi cosa.
+# -p 8: conky waits 8 seconds before doing anything.
 #
-# Senza, all'avvio della sessione muore e basta. Dal log di systemd:
+# Without it, it just dies at session start. From the systemd log:
 #   app-skillfish-conky@autostart.service: Main process exited,
 #   code=exited, status=1/FAILURE
-# KDE lo avviava regolarmente: era conky a uscire con errore perche' il
-# desktop non era ancora pronto e non trovava la finestra su cui disegnare.
-# Lanciato a mano a sessione avviata ha sempre funzionato, ed e' per questo
-# che sembrava un problema di autostart quando invece era di tempismo.
+# KDE was starting it properly: conky itself exited with an error because the
+# desktop was not ready yet and it could not find the window to draw on.
+# Launched by hand once the session was up it always worked, which is why it
+# looked like an autostart problem when it was a timing one.
 #
-# X-KDE-autostart-phase=2 da solo non basta: garantisce l'ordine rispetto
-# agli altri servizi, non che Plasma abbia finito di creare il desktop.
+# X-KDE-autostart-phase=2 alone is not enough: it guarantees the order relative
+# to the other services, not that Plasma has finished creating the desktop.
 Exec=sh -c 'env LANG=C.UTF-8 conky -p 8 -c "$HOME/.config/conky/skillfish.conf"'
 X-KDE-autostart-phase=2
 NoDisplay=true

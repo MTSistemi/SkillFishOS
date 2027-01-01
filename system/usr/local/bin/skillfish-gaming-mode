@@ -4,17 +4,18 @@
 # returns to the login screen.
 # NOTE: Debian installs gamescope in /usr/games, which is NOT on the PATH of
 # SDDM-launched sessions — the absolute path here is load-bearing.
-# /usr/games nel PATH, non solo il percorso assoluto di gamescope.
+# /usr/games in PATH, not just the absolute path of gamescope.
 #
-# Avevamo gia' corretto il percorso dell'eseguibile, ma non bastava: gamescope
-# avvia i propri aiutanti chiamandoli PER NOME, e li cerca nel PATH. Lanciato
-# dalla dashboard, che ha un ambiente minimo senza /usr/games, moriva con
+# We had already fixed the path of the executable, but it was not enough: gamescope
+# starts its helpers calling them BY NAME, and looks for them in PATH. Launched
+# from the dashboard, which has a minimal environment without /usr/games, it died
+# with
 #
 #   Failed to start process "gamescopereaper": No such file or directory
 #   Primary child shut down!
 #
-# gamescopereaper e' installato regolarmente in /usr/games: mancava solo la
-# strada per arrivarci.
+# gamescopereaper is properly installed in /usr/games: only the way to get there
+# was missing.
 PATH="/usr/games:$PATH"; export PATH
 
 GS=/usr/games/gamescope

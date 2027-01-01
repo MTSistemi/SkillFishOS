@@ -1,9 +1,9 @@
 [Unit]
 Description=SkillFishOS AI mode console on tty1
 Documentation=https://skillfishos.com/docs/control-center
-# ⚠️ Solo quando la modalita' AI e' davvero accesa: il segno lo scrive
-# skillfish-ai-mode. Senza questa condizione l'unita' si prenderebbe la tty1
-# anche a desktop acceso e ruberebbe il posto a sddm.
+# ⚠️ Only when AI mode is really on: skillfish-ai-mode writes the mark. Without
+# this condition the unit would take tty1 with the desktop running too, and
+# steal sddm's place.
 ConditionPathExists=/var/lib/skillfish/ai-mode
 Conflicts=getty@tty1.service
 After=skillfish-dashboard.service
@@ -14,7 +14,7 @@ ExecStart=/usr/local/bin/skillfish-ai-console
 RuntimeDirectory=skillfish-ai-console
 # nvtop answers a stop with 1, and a failed unit marks the whole system degraded.
 SuccessExitStatus=1
-# La console e' la tty1: si prende in mano tutta, come fa un getty.
+# The console is tty1: it takes the whole of it, as a getty does.
 StandardInput=tty
 StandardOutput=tty
 TTYPath=/dev/tty1

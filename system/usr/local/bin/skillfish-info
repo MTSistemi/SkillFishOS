@@ -1,21 +1,22 @@
 #!/bin/sh
-# Mostra le informazioni di sistema (fastfetch) in un terminale che resta
-# aperto finche' l'utente non preme Invio.
+# Shows the system information (fastfetch) in a terminal that stays open until
+# the user presses Enter.
 #
-# PERCHE' ESISTE QUESTO SCRIPT
-# Prima tutto questo stava dentro il campo Exec del .desktop:
+# WHY THIS SCRIPT EXISTS
+# All of this used to be in the Exec field of the .desktop:
 #
 #   Exec=alacritty -e sh -c "fastfetch; echo; printf '%s\n' \"$(gettext -s '...')\"; read x"
 #
-# e desktop-file-validate lo rifiutava con due errori veri:
-#   - "%s" nel campo Exec e' un CODICE DI SOSTITUZIONE riservato: la specifica
-#     ammette solo %f %F %u %U %i %c %k, e %s non esiste. Funzionava per pura
-#     tolleranza di KDE.
-#   - il "$" dentro le virgolette va raddoppiato ("\\$"), altrimenti il
-#     significato dipende da chi legge la riga.
+# and desktop-file-validate rejected it with two real errors:
+#   - "%s" in the Exec field is a reserved FIELD CODE: the specification only
+#     allows %f %F %u %U %i %c %k, and %s does not exist. It worked out of sheer
+#     tolerance by KDE.
+#   - the "$" inside the quotes must be doubled ("\\$"), otherwise the meaning
+#     depends on who reads the line.
 #
-# E' lo stesso errore del HUD: quoting di shell dentro un .desktop. Qui la
-# shell la fa la shell, e il .desktop chiama un percorso assoluto e basta.
+# It is the same mistake as the HUD: shell quoting inside a .desktop. Here the
+# shell work is done by the shell, and the .desktop calls an absolute path and
+# that is it.
 set -u
 
 L() { printf '%s' "$2"; }

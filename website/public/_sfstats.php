@@ -50,7 +50,7 @@ if (!defined('SFSTATS_LIB')) {
         $db->exec('CREATE INDEX IF NOT EXISTS idx_day ON hits(day)');
         $db->exec('CREATE INDEX IF NOT EXISTS idx_vis ON hits(vis)');
 
-        // ---- doppioni: si tolgono una volta, e poi non tornano piu' --------
+        // ---- duplicates: removed once, and they do not come back --------
         // Nel database c'erano 29 visite e 5 clic registrati DUE VOLTE: stesso
         // secondo, stessa pagina, stesso visitatore. Non e' una persona che
         // ricarica - quella cade in un altro secondo - e' lo stesso evento

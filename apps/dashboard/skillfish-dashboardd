@@ -13,22 +13,22 @@ SECRET_F = os.path.join(STATE, "dashboard.secret")
 CERT_F = os.path.join(STATE, "dashboard-cert.pem")
 KEY_F = os.path.join(STATE, "dashboard-key.pem")
 WEB = "/usr/share/skillfish/dashboard"
-I18N_DIR = "/usr/share/skillfish/i18n"   # il dizionario condiviso con le app
+I18N_DIR = "/usr/share/skillfish/i18n"   # the dictionary shared with the apps
 HUD = "/usr/local/bin/skillfish-hud-val"
 SESSION_TTL = 8 * 3600
 
-# Cosa e' acceso appena installato. Cinque restano spenti apposta, e per lo
-# stesso motivo di fondo: fanno qualcosa che si sceglie, non che si subisce.
-#   power schedule -> spegne e accende la macchina da solo;
-#   game streaming -> e' ancora «in arrivo» nell'applicazione stessa;
-#   AI-Ops         -> fa agire un modello sul sistema;
-#   log            -> mette il giornale di sistema su una pagina web, e li'
-#                     dentro passano nomi di file, indirizzi, pezzi di comandi.
-#   HUD            -> disegna un pannello sopra al desktop di chi e' seduto
-#                     davanti alla macchina: acceso da remoto senza che
-#                     nessuno l'abbia chiesto e' invadente.
-# Tutto il resto e' acceso: una dashboard che si presenta quasi vuota non fa
-# capire cosa sa fare, ed era il difetto di prima (accesi solo due moduli).
+# What is on right after installation. Five stay off on purpose, all for the
+# same basic reason: they do something you choose, not something done to you.
+#   power schedule -> turns the machine off and on by itself;
+#   game streaming -> still "coming soon" in the application itself;
+#   AI-Ops         -> lets a model act on the system;
+#   log            -> puts the system journal on a web page, and file names,
+#                     addresses and bits of commands go through it.
+#   HUD            -> draws a panel over the desktop of whoever sits in front of
+#                     the machine: turned on remotely without anyone asking, it
+#                     is intrusive.
+# Everything else is on: a dashboard that shows up almost empty does not tell
+# what it can do, and that was the earlier flaw (only two modules on).
 MODULI_PREDEFINITI = {
     "telemetry": True,
     "status": True,
@@ -189,27 +189,27 @@ except Exception:
     _PAM_OK = False
 
 
-# --- dizionario condiviso ----------------------------------------------------
-# Le pagine web leggono le stesse traduzioni delle app native. Tenerlo in
-# memoria evita di rileggere il file a ogni richiesta; il controllo del mtime
-# fa vedere un aggiornamento del pacchetto senza riavviare il servizio.
-_i18n_cache = {}          # lingua -> (mtime, voci)
+# --- shared dictionary -------------------------------------------------------
+# The web pages read the same translations as the native apps. Keeping it in
+# memory avoids re-reading the file on every request; the mtime check picks up
+# a package update without restarting the service.
+_i18n_cache = {}          # language -> (mtime, entries)
 _i18n_lock = threading.Lock()
 
 
 def i18n_voci(lang):
-    """Le voci della lingua chiesta, o {} se non c'è o non si legge.
+    """The entries of the requested language, or {} if missing or unreadable.
 
-    Non solleva mai: una traduzione assente e' un fastidio, una pagina che non
-    si apre e' un guasto. Stessa regola di /usr/share/skillfish/i18n.py.
+    Never raises: a missing translation is a nuisance, a page that does not
+    open is a fault. Same rule as /usr/share/skillfish/i18n.py.
     """
     if not (isinstance(lang, str) and len(lang) == 2
             and lang.isascii() and lang.isalpha() and lang.islower()):
         return {}
-    # Il nome arriva dalla richiesta web e non viene usato per COMPORRE il
-    # percorso: si guarda cosa c'e' nella cartella e lo si confronta. Cosi' un
-    # file fuori di li' non e' vietato da un controllo che qualcuno domani puo'
-    # indebolire — e' che non c'e' modo di nominarlo.
+    # The name comes from the web request and is not used to BUILD the path:
+    # look at what is in the folder and compare. So a file outside it is not
+    # blocked by a check someone may weaken tomorrow — there is simply no way
+    # to name it.
     p = None
     try:
         for nome in os.listdir(I18N_DIR):
@@ -412,11 +412,11 @@ def cpu_load(state):
 
 
 def interfacce_utente():
-    u"""Le schede di rete che interessano a chi guarda, con tipo e indirizzo.
+    u"""The network cards of interest to the viewer, with type and address.
 
-    ⚠️ Il tipo NON si indovina dal nome: «eth0» ed «enp3s0» sono convenzioni e
-    una scheda si puo' rinominare. Si guarda /sys/class/net/<x>/wireless, che
-    esiste solo se la scheda e' radio.
+    ⚠️ The type is NOT guessed from the name: «eth0» and «enp3s0» are
+    conventions and a card can be renamed. Look at /sys/class/net/<x>/wireless,
+    which exists only if the card is a radio.
     """
     fuori = []
     try:
@@ -424,20 +424,20 @@ def interfacce_utente():
         for nome in sorted(os.listdir(base)):
             if nome == "lo":
                 continue
-            # ⚠️ Si tengono solo le interfacce appoggiate a un dispositivo
-            # vero: /sys/class/net/<x>/device esiste per PCI e USB e NON esiste
-            # per ponti, veth, tun e tap. Prima si scartavano per prefisso del
-            # nome — docker, veth, br-, virbr, tun, tap — e bastava un ponte
-            # chiamato altrimenti per passare: `lxcbr0`, che arriva con Waydroid,
-            # stava in fila con la scheda di rete come se fosse una di quelle.
-            # Allungare l'elenco avrebbe solo rimandato il problema al prossimo
-            # nome nuovo. E la funzione qui sopra dichiara gia' di non voler
-            # indovinare dal nome: questo lo rispetta anche qui.
+            # ⚠️ Keep only the interfaces backed by a real device:
+            # /sys/class/net/<x>/device exists for PCI and USB and does NOT exist
+            # for bridges, veth, tun and tap. They used to be discarded by name
+            # prefix — docker, veth, br-, virbr, tun, tap — and a bridge named
+            # otherwise was enough to get through: `lxcbr0`, which comes with
+            # Waydroid, sat next to the network card as if it were one.
+            # Extending the list would only have postponed the problem to the
+            # next new name. And the function above already states it does not
+            # guess from the name: this respects that too.
             #
-            # ⚠️ ZeroTier e' l'eccezione, ed e' voluta: e' una tun e il metro la
-            # scarterebbe, ma e' una rete che l'utente ha scelto e su cui lo
-            # raggiungiamo. Il Wi-Fi USB invece passa da solo, perche' un
-            # dispositivo ce l'ha.
+            # ⚠️ ZeroTier is the exception, on purpose: it is a tun and this rule
+            # would discard it, but it is a network the user chose and through
+            # which we reach the machine. USB Wi-Fi passes on its own, since it
+            # does have a device.
             fisica = os.path.exists(os.path.join(base, nome, "device"))
             if not fisica and not nome.startswith("zt"):
                 continue
@@ -457,14 +457,13 @@ def interfacce_utente():
                     if len(campi) >= 4:
                         ind.append(campi[3])
             except Exception:
-                # Una riga di `ip` che non si lascia leggere: quell'indirizzo
-                # non entra nell'elenco, l'interfaccia si', con quello che si e'
-                # capito.
+                # An `ip` line that cannot be parsed: that address does not enter
+                # the list, the interface does, with whatever was understood.
                 pass
             fuori.append({"nome": nome, "tipo": tipo, "su": su, "indirizzi": ind})
     except OSError:
-        # Nessuna rete da elencare: si risponde con l'elenco vuoto invece di far
-        # cadere la pagina.
+        # No network to list: answer with an empty list instead of bringing the
+        # page down.
         pass
     return fuori
 
@@ -543,8 +542,8 @@ def psp_sicurezza():
                 with open(os.path.join(base, chiave)) as fh:
                     fuori[chiave] = fh.read().strip() == "1"
             except OSError:
-                # Una chiave di sicurezza che questo firmware non espone: manca
-                # dal quadro e le altre si mostrano lo stesso.
+                # A security key this firmware does not expose: it is missing
+                # from the picture and the others are shown anyway.
                 pass
         if not fuori:
             continue
@@ -589,9 +588,9 @@ def sysinfo():
     if len(du) >= 5:
         info["disk_used"] = du[2]; info["disk_total"] = du[1]; info["disk_pct"] = du[4]
     info["cu"] = sh("cat /run/skillfish/cu_active 2>/dev/null")
-    # ⚠️ Non solo quante, anche QUANDO l'ultima. Un conteggio da solo non si
-    # puo' interpretare: quattro piantate di luglio, lette a dicembre, sembrano
-    # un guasto di adesso. La riga del registro comincia con la data ISO.
+    # ⚠️ Not only how many, also WHEN the last one was. A bare count cannot be
+    # interpreted: four hangs from July, read in December, look like a current
+    # fault. The log line starts with the ISO date.
     try:
         with open("/var/log/skillfish-freeze.log") as f:
             righe = [r for r in f.read().splitlines() if r.strip()]
@@ -797,32 +796,31 @@ def cu_profile_op(action, name, rows):
 
 # ---- temperature -> fan% curve (#3) ----
 #
-# ⚠️ DUE CONTROLLORI SULLO STESSO PWM: e' successo davvero, e si vedeva.
-# Da qui girava un ciclo che scriveva la ventola ogni tre secondi; dal
-# 21/08/2026 c'e' anche skillfish-fand, che la scrive ogni secondo con la sua
-# curva, il suo anticipo e la sua emergenza. Misurato sulla scheda con le due
-# curve diverse: il registro stava a 65 e ogni tre secondi saltava a 74 per un
-# istante, poi tornava. Vinceva il demone perche' scrive piu' spesso, ma la
-# ventola prendeva un calcio a ogni giro dell'altro.
+# ⚠️ TWO CONTROLLERS ON THE SAME PWM: it really happened, and it showed.
+# A loop here wrote the fan every three seconds; since 21/08/2026 there is also
+# skillfish-fand, which writes it every second with its own curve, lead and
+# emergency. Measured on the board with the two different curves: the register
+# sat at 65 and every three seconds jumped to 74 for an instant, then went
+# back. The daemon won because it writes more often, but the fan got a kick at
+# every turn of the other one.
 #
-# La regola adesso e' una sola: SE C'E' skillfish-fand, COMANDA LUI. Questo
-# modulo diventa un telecomando — legge e scrive la SUA configurazione, e non
-# tocca piu' nessun PWM. Cosi' dal web si ottiene lo stesso comportamento della
-# finestra, anticipo ed emergenza compresi, invece di una seconda copia piu'
-# debole.
+# The rule is now a single one: IF skillfish-fand IS THERE, IT IS IN CHARGE.
+# This module becomes a remote control — it reads and writes ITS configuration,
+# and touches no PWM anymore. So the web gets the same behaviour as the window,
+# lead and emergency included, instead of a second, weaker copy.
 #
 # The old loop is gone: it sent a command the helper no longer knows, so without
 # skillfish-fand it did nothing at all, every three seconds.
-# ---------- taratura automatica della curva GPU ----------
-# Il lavoro vero lo fa skillfish-gpu-calibrate, fuori dal cruscotto: dura una
-# mezz'ora, deve andare avanti anche se si chiude il browser, e deve poter
-# essere lanciato anche da terminale su una macchina senza desktop.
+# ---------- automatic calibration of the GPU curve ----------
+# The real work is done by skillfish-gpu-calibrate, outside the dashboard: it
+# takes about half an hour, must carry on even if the browser is closed, and
+# must be launchable from a terminal on a machine without a desktop.
 #
-# ⚠️ «In corso» NON si decide dal processo che abbiamo avviato noi. Se il
-# cruscotto viene riavviato durante una taratura quel riferimento sparisce, e la
-# pagina direbbe «ferma» mentre la GPU e' sotto carico da venti minuti. Si guarda
-# invece il segnaposto che scrive il programma stesso, che sopravvive a tutto —
-# ed e' lo stesso file su cui si regge il recupero all'avvio.
+# ⚠️ "Running" is NOT decided from the process we started. If the dashboard is
+# restarted during a calibration that reference is gone, and the page would say
+# "stopped" while the GPU has been under load for twenty minutes. Look instead
+# at the marker the program itself writes, which survives everything — and is
+# the same file that recovery at boot relies on.
 CALIBRA = "/usr/local/bin/skillfish-gpu-calibrate"
 CALIBRA_LOG = "/var/lib/skillfish/gpu-calibrazione.log"
 CALIBRA_SEGNO = "/var/lib/skillfish/gpu-calibrazione-in-corso"
@@ -883,9 +881,9 @@ def calibra_avvia():
 
 
 def calibra_ferma():
-    # ⚠️ Fermare non basta: si resta con applicata la curva che si stava
-    # PROVANDO, che e' quella che potrebbe non reggere. `ripristina` rimette
-    # quella di partenza e toglie il segnaposto.
+    # ⚠️ Stopping is not enough: the curve being TESTED stays applied, and that
+    # is the one that may not hold. `ripristina` puts back the starting one and
+    # removes the marker.
     try:
         subprocess.run(["pkill", "-f", "skillfish-gpu-calibrate (taratura|calibrate)"], timeout=10)
         subprocess.run([CALIBRA, "ripristina"], timeout=60,
@@ -911,16 +909,16 @@ SNAP_ERRORI = {
 
 
 def snapshots_leggi():
-    u"""Gli snapshot del sistema che sta girando, letti dallo stesso programma
-    che usa la finestra.
+    u"""The snapshots of the running system, read by the same program the window
+    uses.
 
-    ⚠️ Si riusa `skillfish-snapshots-read` invece di rileggere /.snapshots qui:
-    il formato di info.xml, la data in UTC e l'ordine numerico sono gia' risolti
-    la', e due letture diverse della stessa cosa finiscono sempre per divergere.
+    ⚠️ Reuse `skillfish-snapshots-read` instead of re-reading /.snapshots here:
+    the info.xml format, the UTC date and the numeric order are already solved
+    there, and two different reads of the same thing always end up diverging.
 
-    ⚠️ Le righe BERSAGLIO/SNAPB (i sistemi installati visti da una sessione
-    live) qui si IGNORANO: da remoto non si ripara un altro disco, vedi la nota
-    in cima al modulo.
+    ⚠️ The BERSAGLIO/SNAPB lines (installed systems seen from a live session)
+    are IGNORED here: another disk is not repaired remotely, see the note at
+    the top of the module.
     """
     try:
         r = subprocess.run([SNAP_LEGGI], capture_output=True, text=True, timeout=60)
@@ -943,7 +941,7 @@ def snapshots_leggi():
             daparte.append(p[1])
             # between a restore and the reboot, the system set aside is the running one
             in_uso = in_uso or p[2] == "in-uso"
-    # i piu' recenti in cima, come nella finestra
+    # newest on top, as in the window
     try:
         snap.sort(key=lambda s: int(s["num"]), reverse=True)
     except (KeyError, ValueError):
@@ -953,14 +951,14 @@ def snapshots_leggi():
 
 
 def snapshots_azione(azione, numero=None, nota=None):
-    u"""Crea, cancella, ripristina, annulla o fa pulizia.
+    u"""Creates, deletes, restores, undoes or cleans up.
 
-    ⚠️ L'azione si controlla QUI contro un elenco chiuso, anche se l'aiutante la
-    ricontrolla: questo e' il punto in cui arriva roba dalla rete, e la regola
-    del progetto e' che un argomento da fuori si guarda prima di metterlo in un
-    comando, non dopo.
+    ⚠️ The action is checked HERE against a closed list, even though the helper
+    checks it again: this is where stuff from the network comes in, and the
+    project rule is that an argument from outside is checked before putting it
+    into a command, not after.
 
-    ⚠️ Niente --disco: da remoto si lavora solo sul sistema che sta girando.
+    ⚠️ No --disco: remotely you only work on the running system.
     """
     if azione not in ("crea", "cancella", "ripristina", "annulla", "pulisci"):
         return {"ok": False, "errore": "Unknown action."}
@@ -998,7 +996,7 @@ def ventola_demone():
 
 
 def ventola_stato():
-    u"""Quello che il demone pubblica: letture, storia, motivo."""
+    u"""What the daemon publishes: readings, history, reason."""
     try:
         with open(VENTOLA_STATO) as f:
             return json.load(f)
@@ -1015,13 +1013,13 @@ def ventola_conf():
 
 
 def ventola_scrivi(conf):
-    u"""La configurazione passa SEMPRE dall'helper, mai scritta a mano.
+    u"""The configuration ALWAYS goes through the helper, never written by hand.
 
-    L'helper rifa' ogni campo da zero e fa rispettare i limiti — il minimo che
-    non scende sotto la soglia, la curva che non puo' scendere mentre la
-    temperatura sale. Scrivere il file da qui vorrebbe dire avere due posti in
-    cui si controllano gli stessi numeri, e prima o poi uno dei due si scorda
-    un controllo."""
+    The helper rebuilds every field from scratch and enforces the limits — the
+    minimum that does not go below the threshold, the curve that cannot go
+    down while the temperature goes up. Writing the file from here would mean
+    two places checking the same numbers, and sooner or later one of them
+    forgets a check."""
     if not os.path.exists(VENTOLA_HELPER):
         return _no("%s is not installed.", "skillfish-fan")
     try:
@@ -1057,12 +1055,11 @@ VENTOLA_PROVA = "/etc/skillfish/ventola-prova.json"
 
 
 def ventola_prova_esito():
-    u"""L'esito dell'ultima prova del PWM, se e' mai stata fatta.
+    u"""The outcome of the last PWM test, if one was ever run.
 
-    Su molte schede — server e portatili soprattutto — scrivere il PWM viene
-    accettato e non muove niente. E' l'informazione che distingue un pannello
-    che funziona da un pannello che sembra funzionare, quindi il web la mostra
-    come la mostra la finestra."""
+    On many boards — servers and laptops above all — writing the PWM is
+    accepted and moves nothing. This is what tells a panel that works from a
+    panel that seems to work, so the web shows it the way the window does."""
     try:
         with open(VENTOLA_PROVA) as f:
             return json.load(f)
@@ -1071,7 +1068,7 @@ def ventola_prova_esito():
 
 
 def ventola_etichette(d):
-    u"""I nomi che l'utente ha dato ai sensori, scritti dall'helper."""
+    u"""The names the user gave to the sensors, written by the helper."""
     if not os.path.exists(VENTOLA_HELPER):
         return _no("%s is not installed.", "skillfish-fan")
     try:
@@ -1084,12 +1081,12 @@ def ventola_etichette(d):
 
 
 def ventola_prova(pwm, fan):
-    u"""La prova che dice se quel PWM muove davvero quella ventola.
+    u"""The test that tells whether that PWM really moves that fan.
 
-    ⚠️ Dura una trentina di secondi e ferma il controllo mentre misura. Da qui
-    si lancia con un tempo massimo generoso: se scadesse a meta', l'helper
-    rimette comunque tutto com'era nel suo `finally`, ma il web resterebbe senza
-    risposta e l'utente non saprebbe com'è finita."""
+    ⚠️ It takes about thirty seconds and stops the control while measuring.
+    From here it is run with a generous timeout: if it expired halfway, the
+    helper would still put everything back in its `finally`, but the web would
+    get no answer and the user would not know how it ended."""
     if not os.path.exists(VENTOLA_HELPER):
         return _no("%s is not installed.", "skillfish-fan")
     try:
@@ -1483,19 +1480,19 @@ def _cc_proton_nome_interno(dove, n):
     and a name Steam does not know means the game starts with no Proton at all.
     """
     import re as _re
-    # il nome arriva anche dalla rete: qui si pretende che sia un nome di
-    # cartella e nient'altro, cosi' nessun ".." puo' uscire da tools.d
-    # il nome arriva anche dalla rete. Non basta guardarne la forma: si accetta
-    # solo se e' una delle cartelle che esistono davvero li' dentro, cosi' non
-    # c'e' percorso che possa uscire da tools.d
+    # the name also comes from the network: require it to be a folder name and
+    # nothing else, so no ".." can get out of tools.d
+    # the name also comes from the network. Checking its shape is not enough:
+    # accept it only if it is one of the folders that really exist in there, so
+    # no path can get out of tools.d
     base = os.path.realpath(_cc_proton_dir(dove))
     try:
         if n not in os.listdir(base):
             return n
     except OSError:
         return n
-    # e comunque si guarda dove si e' finiti: il percorso deve stare dentro la
-    # cartella degli strumenti, altrimenti non lo si apre
+    # and in any case check where we ended up: the path must be inside the tools
+    # folder, otherwise it is not opened
     dentro = os.path.realpath(os.path.join(base, n, "compatibilitytool.vdf"))
     if not dentro.startswith(base + os.sep):
         return n
@@ -2574,10 +2571,9 @@ def terminal_stop():
 # GPU-accelerated path on the BC-250 (gfx1013 has no ROCm). It serves both its own
 # chat UI and an OpenAI-compatible API on one port.
 #
-# Qui c'era anche il vecchio stack Ollama + Open WebUI su Docker, pilotato con
-# `docker compose`. Docker e' stato rimosso dal sistema (non serviva piu' a
-# niente: girava un solo container, dockge, che gestiva zero stack), quindi
-# quelle strade erano diventate impercorribili.
+# The old Ollama + Open WebUI stack on Docker, driven with `docker compose`, was here
+# too. Docker was removed from the system (it only ran one container, dockge, managing
+# no stacks), so those paths led nowhere.
 UNSLOTH_PORT = 8888
 UNSLOTH_SVC = "skillfish-unsloth.service"
 
@@ -2627,10 +2623,10 @@ def _unsloth_installed():
 
 
 def ai_engine():
-    """Il motore AI di SkillFishOS: uno solo, Unsloth Studio.
+    """The SkillFishOS AI engine: just one, Unsloth Studio.
 
-    Resta una funzione invece di una costante perche' il frontend legge il campo
-    "engine" e domani il motore potrebbe cambiare ancora.
+    It stays a function rather than a constant because the frontend reads the
+    "engine" field and the engine may change again.
     """
     return "unsloth"
 
@@ -2639,21 +2635,20 @@ UNSLOTH_BOOTSTRAP = "/root/.unsloth/studio/auth/.bootstrap_password"
 
 
 def _unsloth_first_login():
-    """Utente e password iniziali di Unsloth, finche' non li ha cambiati.
+    """Initial Unsloth username and password, until they have been changed.
 
-    Unsloth NON ha una password predefinita da pubblicare: ne genera una a caso
-    a ogni installazione e la scrive in un file leggibile dal solo root,
-    annunciandola una volta sola in un log che nessuno legge. Chi apre Studio si
-    trova davanti a una richiesta di accesso e finisce a cercare su internet una
-    risposta che non esiste.
+    Unsloth has NO default password to publish: it generates a random one at
+    every installation and writes it to a root-only file, announcing it once
+    in a log nobody reads. Whoever opens Studio faces a login prompt and ends
+    up searching the internet for an answer that does not exist.
 
-    E c'è una scadenza: se la password non viene cambiata, Unsloth si spegne da
-    solo dopo un'ora. Chi non sa nemmeno di doverla cambiare vede il motore AI
-    morire senza motivo apparente.
+    And there is a deadline: if the password is not changed, Unsloth shuts
+    itself down after an hour. Someone who does not even know they must change
+    it sees the AI engine die for no apparent reason.
 
-    Quindi la mostriamo qui, dietro il login PAM della dashboard, e sparisce da
-    sola nel momento in cui l'utente la cambia: `requires_password_change`
-    diventa falso e non abbiamo piu' niente da dire.
+    So we show it here, behind the dashboard's PAM login, and it disappears by
+    itself the moment the user changes it: `requires_password_change` becomes
+    false and we have nothing more to say.
     """
     try:
         req = urllib.request.Request("http://127.0.0.1:%d/api/auth/status" % UNSLOTH_PORT)
@@ -2672,16 +2667,16 @@ def _unsloth_first_login():
 
 
 def _unsloth_models():
-    """I modelli che Unsloth ha caricato, chiesti alla sua API.
+    """The models Unsloth has loaded, asked to its API.
 
-    Prima restituivamo sempre una lista vuota, con la motivazione che i modelli
-    stanno dietro l'autenticazione di Unsloth. Vero, ma la conseguenza era un
-    menu a tendina vuoto nella chat: l'utente non poteva scegliere niente.
-    Ora che la chiave API si imposta dalla dashboard, quell'autenticazione ce
-    l'abbiamo e possiamo semplicemente chiedere.
+    We used to return an empty list always, on the grounds that the models sit
+    behind Unsloth's authentication. True, but the result was an empty
+    drop-down in the chat: the user could not choose anything. Now that the
+    API key is set from the dashboard, we have that authentication and can
+    simply ask.
 
-    Senza chiave restituisce comunque una lista vuota, che e' corretto: non
-    sapremmo nemmeno se il motore ha dei modelli.
+    Without a key it still returns an empty list, which is correct: we would
+    not even know whether the engine has any models.
     """
     key = _unsloth_key()
     if not key or not _studio_up():
@@ -2795,17 +2790,17 @@ def _unsloth_conf_read():
 
 
 def _ip_locale():
-    """L'indirizzo della scheda sulla rete di casa.
+    """The address of the board on the home network.
 
-    ⚠️ Si apre un socket UDP verso un indirizzo qualsiasi e si guarda da quale
-    interfaccia sarebbe uscito: non si manda niente e non serve che quel
-    destinatario esista. Leggere `hostname -I` darebbe anche gli indirizzi di
-    docker e di ZeroTier, e non si saprebbe quale scegliere.
+    ⚠️ Open a UDP socket towards any address and see which interface it would
+    have left from: nothing is sent and that destination need not exist.
+    Reading `hostname -I` would also give the docker and ZeroTier addresses,
+    with no way to know which one to pick.
     """
     import socket
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        s.connect(("192.0.2.1", 9))          # TEST-NET-1: non esiste apposta
+        s.connect(("192.0.2.1", 9))          # TEST-NET-1: does not exist, on purpose
         return s.getsockname()[0]
     except OSError:
         return "127.0.0.1"
@@ -2817,24 +2812,24 @@ CLUSTER_STATO = "/run/skillfish/cluster.json"
 
 
 def cluster_stato():
-    """Lo stato del cluster, letto dal file che scrive il servizio.
+    """The cluster state, read from the file the service writes.
 
-    ⚠️ Si legge e basta: niente ssh, niente root. La raccolta la fa
-    skillfish-cluster.service, che e' l'unico che ha la chiave delle altre
-    schede.
+    ⚠️ Read only: no ssh, no root. The collection is done by
+    skillfish-cluster.service, which is the only one holding the key to the
+    other boards.
     """
     try:
         with open(CLUSTER_STATO, encoding="utf-8") as f:
             d = json.load(f)
     except (OSError, ValueError):
-        # Il servizio puo' essere spento: si risponde "nessuna scheda" invece
-        # di un errore, perche' per chi guarda e' la stessa cosa.
+        # The service may be off: answer "no boards" instead of an error,
+        # because to the viewer it is the same thing.
         return {"ok": True, "schede": [], "memoria_totale": 0,
                 "memoria_usata": 0, "watt_totali": 0, "servizio": False}
     d["ok"] = True
     d["servizio"] = True
-    # ⚠️ Il file sopravvive al servizio che lo scrive: se e' vecchio si dice,
-    # invece di servire l'ultima fotografia come se fosse adesso.
+    # ⚠️ The file outlives the service that writes it: if it is old, say so,
+    # instead of serving the last snapshot as if it were now.
     ag = d.get("aggiornato") or 0
     d["eta"] = max(0, int(time.time() - ag)) if ag else 0
     d["fermo"] = d["eta"] > 30
@@ -2845,7 +2840,7 @@ LLAMA = "/usr/local/bin/skillfish-llama"
 
 
 def ai_llama():
-    """Il livello scelto e i modelli sul disco, per la tendina della pagina."""
+    """The chosen level and the models on disk, for the page's drop-down."""
     if not os.path.exists(LLAMA):
         return {}
     try:
@@ -2864,21 +2859,21 @@ def ai_llama():
             "modelli": m.get("modelli") or []}
 
 
-# I tre livelli della modalita' AI, scritti una volta sola: chi arriva da fuori
-# non aggiunge niente a questo elenco, al massimo ne indica uno.
+# The three levels of AI mode, written once: whoever comes from outside adds
+# nothing to this list, at most picks one of them.
 LIVELLI_AI = ("studio", "motore", "motore-api")
 
 
 def ai_livello(livello="", modello="", contesto=None, code=None, remember=None):
-    """Cambia la scelta. ⚠️ Non accende e non spegne niente: accendere e'
-    un'altra rotta, con la sua domanda."""
-    # ⚠️ I DUE VALORI ARRIVANO DAL BROWSER E NON ENTRANO NELLA RIGA DI COMANDO.
-    # Servono soltanto a scegliere: il livello fra i tre che conosciamo, il
-    # modello fra i file che skillfish-llama ha trovato sul disco. Quello che
-    # passiamo e' sempre l'elemento preso da quegli elenchi, cioe' roba nostra.
-    # Confrontare e poi passare comunque la stringa di chi chiama sembrava
-    # equivalente: non lo e', perche' basta allentare il confronto un giorno e
-    # il percorso torna ad arrivare da fuori.
+    """Changes the choice. ⚠️ It turns nothing on or off: turning on is another
+    route, with its own question."""
+    # ⚠️ THE TWO VALUES COME FROM THE BROWSER AND DO NOT GO INTO THE COMMAND LINE.
+    # They only serve to choose: the level among the three we know, the model
+    # among the files skillfish-llama found on disk. What we pass is always the
+    # element taken from those lists, i.e. our own stuff. Comparing and then
+    # passing the caller's string anyway looked equivalent: it is not, because
+    # loosening the comparison one day is enough for the path to come from
+    # outside again.
     cmd = [LLAMA, "imposta"]
     if livello:
         scelto = ""
@@ -2917,11 +2912,11 @@ def ai_livello(livello="", modello="", contesto=None, code=None, remember=None):
 
 
 def ai_mode(azione):
-    """La modalita' AI, vista da remoto.
+    """AI mode, seen remotely.
 
-    ⚠️ E' QUI CHE SI TORNA INDIETRO. Con il desktop spento il Control Center
-    non esiste, quindi questa rotta e' l'unica strada che non passa da ssh: il
-    demone della dashboard non si ferma mai, proprio per questo.
+    ⚠️ THIS IS THE WAY BACK. With the desktop off the Control Center does not
+    exist, so this route is the only way that does not go through ssh: the
+    dashboard daemon never stops, for exactly this reason.
     """
     if azione not in ("on", "off", "stato"):
         return {"ok": False, "errore": "Unknown action."}
@@ -2938,10 +2933,10 @@ def ai_mode(azione):
 
 def ai_conf():
     conf = _unsloth_conf_read()
-    # L'indirizzo da incollare in un editor o in opencode. Lo diciamo noi
-    # perche' il browser vede l'indirizzo da cui ha aperto la pagina, che puo'
-    # essere un nome, ZeroTier o un inoltro di porta: quello che serve e'
-    # l'indirizzo della SCHEDA sulla rete di casa.
+    # The address to paste into an editor or into opencode. We state it because
+    # the browser sees the address it opened the page from, which may be a name,
+    # ZeroTier or a port forward: what is needed is the address of the BOARD on
+    # the home network.
     conf["indirizzo"] = "http://%s:%d" % (
         _ip_locale() if conf.get("lan") else "127.0.0.1", conf.get("porta", 8888))
     return {"ok": True, **conf}
@@ -3038,9 +3033,9 @@ def ai_variants(repo):
     key = _unsloth_key()
     if not key or not repo or "/" not in repo:
         return {"ok": False, "error": "The key or the repository is missing."}
-    # un repository di Hugging Face e' utente/nome: due pezzi, niente altro.
-    # Il valore arriva dal browser e finisce dentro un indirizzo: si controlla
-    # la forma prima, non ci si affida a quote()
+    # a Hugging Face repository is user/name: two pieces, nothing else.
+    # The value comes from the browser and ends up inside a URL: check its shape
+    # first, do not rely on quote()
     if not re.match(r"^[A-Za-z0-9._-]{1,80}/[A-Za-z0-9._-]{1,120}$", repo):
         return {"ok": False, "error": "Invalid repository name."}
     r = _studio("/api/hub/gguf-variants?repo_id=" + urllib.parse.quote(repo, safe=""), key=key, t=40)
@@ -3098,15 +3093,15 @@ def ai_status():
     return {"ok": True, "engine": "unsloth", "running": running,
             "webui": running, "port": UNSLOTH_PORT,
             "first_login": _unsloth_first_login() if running else {},
-            # solo se c'e' o non c'e': la chiave non esce MAI da qui
+            # only whether it is there or not: the key NEVER leaves from here
             "has_key": bool(_unsloth_key()),
             "models": _unsloth_models(),
             "catalog": _unsloth_cached() if running else [],
             "installed": _unsloth_installed() and bool(_unsloth_home()),
             "conf": _unsloth_conf_read(),
             "update_running": job_state("unsloth", 0)["running"],
-            # ⚠️ Il segno lo scrive skillfish-ai-mode: si guarda quello e non
-            # si lancia un comando a ogni giro del riquadro.
+            # ⚠️ skillfish-ai-mode writes the marker: look at that instead of
+            # running a command every time the box refreshes.
             "ai_mode": os.path.exists("/var/lib/skillfish/ai-mode"),
             **ai_llama(),
             **(_unsloth_version() if running else {})}
@@ -3125,10 +3120,9 @@ def ai_stop():
 
 
 def ai_pull(model):
-    # Con Ollama il modello lo scaricava la dashboard. Unsloth Studio ha il
-    # proprio catalogo dietro la propria autenticazione: da qui non possiamo
-    # scaricarlo per conto dell'utente, e fingere di poterlo fare sarebbe peggio
-    # che dirglielo.
+    # With Ollama the dashboard downloaded the model. Unsloth Studio has its own
+    # catalogue behind its own authentication: from here we cannot download it
+    # for the user, and pretending we can would be worse than saying so.
     return {"ok": False,
             "error": "Models are downloaded inside Unsloth Studio."}
 
@@ -3161,12 +3155,12 @@ def _ram_mb():
 
 
 def _gtt_cap_mb():
-    """Il tetto del GTT che comanda davvero, in MB.
+    """The GTT ceiling really in force, in MB.
 
-    Stessa regola del driver: amdgpu.gttsize se c'è e non e' -1 (deprecato dal
-    kernel 7.x), altrimenti ttm.pages_limit, che sono pagine da 4 KiB. Prima si
-    leggeva solo il primo, quindi su un sistema aggiornato la dashboard diceva
-    che il GTT non era configurato mentre invece lo era.
+    Same rule as the driver: amdgpu.gttsize if present and not -1 (deprecated
+    since kernel 7.x), otherwise ttm.pages_limit, which is in 4 KiB pages. Only
+    the former used to be read, so on an updated system the dashboard said the
+    GTT was not configured when it was.
     """
     v = _cmdline_param("amdgpu.gttsize")
     if (v or "").isdigit():
@@ -3186,20 +3180,20 @@ def ai_tune_status():
             swap_mb = int(m.group(1)) // 1024 if m else 0
     except Exception:
         pass
-    # KV-cache e lunghezza del contesto erano variabili del compose di Ollama.
-    # In Unsloth quei parametri stanno dentro Studio e non li tocchiamo da qui:
-    # restano le leve di sistema, il cap della GTT e lo swap. I campi vuoti li
-    # teniamo perche' il frontend li legge.
-    # Si consiglia di alzare il GTT solo se c'e' davvero margine da guadagnare:
-    # sotto il mezzo giga non vale un riavvio. Prima lo si consigliava sempre,
-    # anche quando il tetto era gia' al massimo che la RAM consente.
+    # KV-cache and context length were variables of the Ollama compose file.
+    # In Unsloth those parameters live inside Studio and we do not touch them
+    # from here: what remains are the system knobs, the GTT cap and swap. The
+    # empty fields stay because the frontend reads them.
+    # Raising the GTT is suggested only if there is really room to gain: under
+    # half a gigabyte it is not worth a reboot. It used to be suggested always,
+    # even when the ceiling was already at the maximum the RAM allows.
     ram = _ram_mb()
     margine = (ram - 1024 - gtt_cap) if (ram and gtt_cap) else 0
     recs = ["gtt_unlock"] if margine >= 512 else []
     return {"ok": True, "engine": "unsloth",
             "gtt_cap_mb": gtt_cap,
             "swap_mb": swap_mb, "kv_cache": "", "context": "",
-            # Con Unsloth la GPU la usa llama.cpp col backend Vulkan.
+            # With Unsloth the GPU is used by llama.cpp with the Vulkan backend.
             "vulkan": True, "flash_attention": None,
             "recommend": recs}
 
@@ -3215,12 +3209,12 @@ def ai_tune_apply(action):
         if action == "context":
             return {"ok": False, "error": "This is set inside Unsloth Studio."}
         if action in ("gtt_unlock", "gtt_restore"):
-            # ⚠️ Prima "unlock" toglieva amdgpu.gttsize e basta. Con
-            # ttm.pages_limit=4194304 in riga di avvio quel gesto non liberava
-            # niente: portava il tetto del GTT a 16 GB su una scheda che di RAM
-            # ne ha 7,5, cioe' toglieva la rete invece di dare memoria. Adesso
-            # si passa da skillfish-gtt, che scrive una leva sola, si rifiuta di
-            # superare la RAM e rimette la riga di prima se non torna.
+            # ⚠️ "unlock" used to just remove amdgpu.gttsize. With
+            # ttm.pages_limit=4194304 on the boot line that freed nothing: it
+            # raised the GTT ceiling to 16 GB on a board with 7,5 GB of RAM,
+            # i.e. it removed the safety net instead of giving memory. Now it
+            # goes through skillfish-gtt, which writes a single knob, refuses to
+            # exceed the RAM and puts the previous line back if it does not fit.
             ram = _ram_mb()
             mb = (ram - 1024) if action == "gtt_unlock" else GTT_PREDEFINITO_MB
             if mb < 512:
@@ -3243,11 +3237,11 @@ def _unsloth_key():
     Unsloth Studio issues keys from its own UI (it has its own accounts), so we can
     only use one the user pasted into the dashboard config — we never mint it here.
     """
-    # NOTA: qui c'era load_cfg(), che in questo file non esiste — si chiama
-    # load_conf(). Chiunque avesse impostato la chiave avrebbe preso un
-    # NameError invece della chiave, quindi la chat non poteva funzionare in
-    # nessun caso. CONFIG e' il dizionario gia' in memoria, aggiornato da
-    # save_conf(): non serve rileggere il file.
+    # NOTE: there was load_cfg() here, which does not exist in this file — it is
+    # called load_conf(). Anyone who had set the key would have got a NameError
+    # instead of the key, so the chat could not work in any case. CONFIG is the
+    # dictionary already in memory, updated by save_conf(): no need to re-read
+    # the file.
     return (chiave_unsloth() or os.environ.get("UNSLOTH_API_KEY") or "").strip()
 
 
@@ -3277,10 +3271,10 @@ def ai_chat(model, messages):
         except Exception as e:
             return {"ok": False, "error": "Unsloth: %s" % e}
 
-    # ai_engine() oggi risponde sempre «unsloth», ma e' rimasta una funzione
-    # apposta perche' domani il motore puo' cambiare. Il giorno in cui risponde
-    # altro, senza questa riga si tornava None: chi chiama fa r.get("ok") e si
-    # prende un AttributeError, cioe' un errore 500 al posto di una frase.
+    # ai_engine() today always answers «unsloth», but it stayed a function on
+    # purpose because the engine may change. The day it answers something else,
+    # without this line None was returned: the caller does r.get("ok") and gets
+    # an AttributeError, i.e. a 500 error instead of a sentence.
     return {"ok": False, "error": "Invalid request."}
 
 
@@ -3357,17 +3351,16 @@ RULES_REARM_DEG = 5
 
 
 def save_conf():
-    u"""Scrive la configurazione. Non solleva, ma non tace piu'.
+    u"""Writes the configuration. Does not raise, but no longer stays silent.
 
-    Un salvataggio fallito in silenzio si presenta all'utente come un'opzione
-    che si rimette da sola al riavvio: il posto peggiore dove cercare la causa.
+    A save that fails silently reaches the user as an option that resets
+    itself on restart: the worst place to look for the cause.
     """
     try:
-        # ⚠️ 0644, e non e' una svista. Questo file lo legge anche
-        # skillfish-remote-ctl lanciato dall'utente, che e' come
-        # l'applicazione sa quali moduli sono accesi. Quando era 0600 root non
-        # ci riusciva e disegnava tutte le caselle vuote. Il segreto sta in
-        # unsloth.key, che resta 0600.
+        # ⚠️ 0644, and it is not an oversight. skillfish-remote-ctl run by the
+        # user reads this file too, which is how the application knows which
+        # modules are on. When it was 0600 root it could not and drew all the
+        # boxes empty. The secret is in unsloth.key, which stays 0600.
         testo = json.dumps(CONFIG, indent=2)
         write_atomic(CONF, testo, 0o644)
         # the copy load_conf() falls back on when the first is damaged by hand
@@ -3379,23 +3372,23 @@ def save_conf():
         return False
 
 
-# ---------------- chi puo' entrare ----------------
-# ⚠️ NON ci si lega a un indirizzo: un socket si lega a UNO solo, e le reti da
-# servire sono almeno due (la LAN e la ZeroTier), con la seconda che puo'
-# comparire dopo l'avvio. Quindi si ascolta ovunque e si filtra chi bussa.
-# ⚠️ NON chiamarlo KEY_F: quel nome e' gia' preso dalla chiave TLS del
-# servizio, in cima al file. Chiamandolo cosi' la generazione del certificato
-# ha scritto la chiave privata TLS dentro unsloth.key, senza un errore.
+# ---------------- who may come in ----------------
+# ⚠️ Do NOT bind to one address: a socket binds to ONE only, and there are at
+# least two networks to serve (the LAN and ZeroTier), the second of which may
+# appear after startup. So listen everywhere and filter who knocks.
+# ⚠️ Do NOT call it KEY_F: that name is already taken by the service's TLS key,
+# at the top of the file. Naming it so, certificate generation wrote the TLS
+# private key into unsloth.key, without any error.
 UNSLOTH_KEY_F = os.path.join(STATE, "unsloth.key")
 _RETI = {"quando": 0.0, "liste": []}
 
 
 def reti_locali():
-    u"""Le reti a cui questa macchina e' attaccata, come stringhe CIDR.
+    u"""The networks this machine is attached to, as CIDR strings.
 
-    Sono esattamente quelle che l'utente considera «casa»: la LAN, e la ZeroTier
-    se c'è (e' un'interfaccia come le altre, quindi entra da sola). Il loopback
-    lo aggiunge chi chiama.
+    They are exactly the ones the user considers «home»: the LAN, and ZeroTier
+    if present (it is an interface like the others, so it gets in by itself).
+    The caller adds loopback.
     """
     fuori = []
     try:
@@ -3415,8 +3408,8 @@ def reti_locali():
 
 
 def reti_ammesse():
-    u"""Le reti da cui accettiamo, con la cache: `ip addr` a ogni richiesta
-    sarebbe un processo per clic."""
+    u"""The networks we accept from, cached: `ip addr` on every request would be
+    one process per click."""
     ora = time.time()
     if ora - _RETI["quando"] < 60 and _RETI["liste"]:
         return _RETI["liste"]
@@ -3444,12 +3437,12 @@ def puo_entrare(indirizzo):
 
 
 def chiave_unsloth():
-    u"""La chiave API sta in un file suo, 0600.
+    u"""The API key lives in its own file, 0600.
 
-    ⚠️ Stava dentro dashboard.json, e per proteggerla il file era 0600 root. Ma
-    quel file lo deve leggere anche l'applicazione dell'utente, per sapere quali
-    moduli sono accesi: non potendo, disegnava tutte le caselle vuote. Un
-    segreto e una configurazione pubblica non stanno nello stesso file.
+    ⚠️ It used to be inside dashboard.json, and to protect it the file was 0600
+    root. But the user's application must read that file too, to know which
+    modules are on: unable to, it drew all the boxes empty. A secret and a
+    public configuration do not belong in the same file.
     """
     try:
         with open(UNSLOTH_KEY_F) as f:
@@ -3481,11 +3474,11 @@ def salva_chiave_unsloth(valore):
 
 
 def migra_chiave():
-    u"""Chi aggiorna ha ancora la chiave dentro dashboard.json: si sposta una
-    volta sola, e il file torna leggibile."""
-    # I moduli nati dopo la configurazione dell'utente: mancando, valevano
-    # «spento» per sempre. Si aggiunge solo cio' che MANCA, cosi' chi ha spento
-    # qualcosa apposta se lo ritrova spento. E si buttano le chiavi morte.
+    u"""Those upgrading still have the key inside dashboard.json: it is moved
+    once, and the file becomes readable again."""
+    # Modules born after the user's configuration: being missing, they counted
+    # as «off» forever. Only what is MISSING is added, so whoever turned
+    # something off on purpose finds it off. And dead keys are thrown away.
     mod = CONFIG.setdefault("modules", {})
     for k, v in MODULI_PREDEFINITI.items():
         mod.setdefault(k, v)
@@ -3720,20 +3713,19 @@ def login_ok(ip):
     with _LOGIN_LOCK:
         _login_fails.pop(ip, None)
 
-# ============================ IL HUD ============================
-# Il configuratore del pannello sulla scrivania, servito da qui.
+# ============================ THE HUD ============================
+# The configurator of the desktop panel, served from here.
 #
-# ⚠️ IL HUD E' DELL'UTENTE, NON DI ROOT.
-# Le preferenze stanno in ~/.config/skillfish/hud.json e conky gira dentro alla
-# sessione grafica. Questo demone gira da root e una sessione grafica non ce
-# l'ha: scrivere nella home di root vorrebbe dire salvare in un posto che non
-# guarda nessuno, e il pannello non cambierebbe mai. Percio' qui si cerca chi ha
-# davvero il desktop, si scrive nella SUA home lasciandogli i file, e conky lo si
-# riavvia nel SUO ambiente.
+# ⚠️ THE HUD BELONGS TO THE USER, NOT TO ROOT.
+# The preferences are in ~/.config/skillfish/hud.json and conky runs inside the
+# graphical session. This daemon runs as root and has no graphical session:
+# writing to root's home would mean saving where nobody looks, and the panel
+# would never change. So we look for who really has the desktop, write into
+# THEIR home leaving them the files, and restart conky in THEIR environment.
 sys.path.insert(0, "/usr/share/skillfish")
 try:
     import hud_dati
-except ImportError:      # senza il modulo la pagina si spegne, il resto vive
+except ImportError:      # without the module the page is off, the rest lives
     hud_dati = None
 
 HUD_GEN = "/usr/local/bin/skillfish-hud-config"
@@ -3741,12 +3733,12 @@ HUD_AVVIO = "/usr/local/bin/skillfish-hud"
 
 
 def hud_utente():
-    u"""Chi ha il desktop su questa macchina.
+    u"""Who has the desktop on this machine.
 
-    Tre tentativi, dal piu' attendibile al piu' probabile: la sessione grafica
-    secondo systemd, chi fa girare conky adesso, e infine il primo utente vero.
-    ⚠️ Nessuno di questi e' root: se il risultato fosse root avremmo scritto in
-    una home senza schermo davanti.
+    Three attempts, from the most reliable to the most likely: the graphical
+    session according to systemd, who is running conky now, and finally the
+    first real user. ⚠️ None of these is root: if the result were root we would
+    have written into a home with no screen in front of it.
     """
     try:
         p = subprocess.run(["loginctl", "list-sessions", "--no-legend"],
@@ -3777,13 +3769,12 @@ def hud_utente():
 
 
 def hud_ambiente(utente):
-    u"""DISPLAY e bus della sessione, presi da un processo che ci gira dentro.
+    u"""DISPLAY and session bus, taken from a process running inside it.
 
-    ⚠️ Non si inventano: DISPLAY=:0 e' vero quasi sempre e «quasi» qui non basta
-    (Wayland, un secondo schermo, un utente entrato due volte). Si legge
-    l'ambiente di un processo della sessione, che quei valori li ha per forza
-    giusti — e se non c'è nessun processo, non c'è nessuna sessione da
-    aggiornare.
+    ⚠️ They are not made up: DISPLAY=:0 is almost always right and «almost» is
+    not enough here (Wayland, a second screen, a user logged in twice). Read the
+    environment of a session process, which necessarily has those values right
+    — and if there is no process, there is no session to update.
     """
     fuori = {}
     try:
@@ -3810,13 +3801,12 @@ def hud_ambiente(utente):
 
 
 def hud_come_utente(utente, argv, ambiente=None, aspetta=True):
-    u"""Esegue qualcosa come l'utente del desktop, nel suo ambiente.
+    u"""Runs something as the desktop user, in their environment.
 
-    ⚠️ `aspetta=False` per cio' che NON finisce. Il HUD e' conky, e conky
-    resta li' finche' non lo si spegne: aspettarlo voleva dire restare
-    appesi fino al tempo massimo e poi ucciderlo. Il risultato era un
-    pannello che spariva e non tornava piu', dopo aver risposto che era
-    andato tutto bene.
+    ⚠️ `aspetta=False` for what does NOT finish. The HUD is conky, and conky
+    stays there until it is turned off: waiting for it meant hanging until the
+    timeout and then killing it. The result was a panel that disappeared and
+    never came back, after replying that everything had gone well.
     """
     import pwd as _pwd
     try:
@@ -3853,7 +3843,7 @@ def hud_come_utente(utente, argv, ambiente=None, aspetta=True):
 
 
 def hud_stato():
-    u"""Tutto quello che serve alla pagina: scelte, disponibilità, valori."""
+    u"""Everything the page needs: choices, availability, values."""
     if hud_dati is None:
         return _no("%s is not installed.", "skillfish-hud", field="errore")
     utente = hud_utente()
@@ -3894,11 +3884,11 @@ def hud_stato():
 
 
 def hud_accendi(utente, home, acceso):
-    u"""Scrive l'avvio automatico e fa partire o fermare conky ADESSO.
+    u"""Writes the autostart and starts or stops conky NOW.
 
-    ⚠️ Sono due cose separate. Spegnere senza fermarlo lascia il HUD a schermo
-    fino al riavvio; fermarlo senza scrivere lo fa tornare da solo domani. Farne
-    una sola e' sbagliato in tutti e due i modi.
+    ⚠️ They are two separate things. Turning off without stopping it leaves the
+    HUD on screen until reboot; stopping it without writing brings it back by
+    itself tomorrow. Making them one is wrong both ways.
     """
     auto = hud_dati.percorso_autostart(home)
     skel = "/etc/skel/.config/autostart/skillfish-conky.desktop"
@@ -3906,10 +3896,10 @@ def hud_accendi(utente, home, acceso):
     if not os.path.isdir(cartella):
         hud_come_utente(utente, ["mkdir", "-p", cartella])
     if not os.path.exists(auto) and os.path.exists(skel):
-        # ⚠️ Si ricopia da /etc/skel invece di riscriverlo: quel file ha dentro
-        # una lezione (il percorso assoluto senza virgolette, perche' KDE
-        # trasforma l'avvio automatico in un servizio systemd e li' $HOME resta
-        # letterale) e riscriverlo a mano la perderebbe.
+        # ⚠️ Copied from /etc/skel instead of rewriting it: that file holds a
+        # lesson (the absolute path without quotes, because KDE turns the
+        # autostart into a systemd service and there $HOME stays literal) and
+        # rewriting it by hand would lose it.
         hud_come_utente(utente, ["cp", skel, auto])
     try:
         righe = [r for r in user_read(utente, auto).split("\n")
@@ -3932,7 +3922,7 @@ def hud_accendi(utente, home, acceso):
 
 
 def hud_scrivi(pref_in):
-    u"""Salva le scelte, rigenera la configurazione, riavvia il pannello."""
+    u"""Saves the choices, regenerates the configuration, restarts the panel."""
     if hud_dati is None:
         return _no("%s is not installed.", "skillfish-hud", field="errore")
     utente = hud_utente()
@@ -3951,8 +3941,8 @@ def hud_scrivi(pref_in):
                    json.dumps(pref, indent=2, ensure_ascii=False, sort_keys=True))
     except OSError as e:
         return {"ok": False, "errore": str(e)}
-    # la configurazione la scrive skillfish-hud-config, che e' l'unico posto che
-    # sa quali dati la macchina ha davvero e come diventano righe di conky
+    # the configuration is written by skillfish-hud-config, the only place that
+    # knows which data the machine really has and how they become conky lines
     rc, uscita = hud_come_utente(utente, [HUD_GEN])
     if rc != 0:
         return {"ok": False, "errore": uscita[:400] or "The HUD settings could not be written."}
@@ -3996,18 +3986,18 @@ class Handler(BaseHTTPRequestHandler):
     timeout = 75
 
     def handle_one_request(self):
-        # ⚠️ Il filtro sta QUI e non nei singoli percorsi: dimenticarlo in uno
-        # solo vorrebbe dire lasciare una porta aperta senza accorgersene.
+        # ⚠️ The filter is HERE and not in the single paths: forgetting it in
+        # just one would mean leaving a door open without noticing.
         chi = self.client_address[0] if self.client_address else ""
         if not puo_entrare(chi):
             sys.stderr.write("dashboard: refused, %s is in no allowed network\n" % chi)
             try:
                 self.rfile.readline(65537)
-                # ⚠️ Niente send_response() qui: si appoggia a requestline,
-                # command e request_version, che non abbiamo fatto analizzare.
-                # E il buffer va SVUOTATO prima di chiudere, se no il client
-                # vede una connessione caduta invece di un rifiuto, e va a
-                # cercare il guasto nella rete invece che nelle regole.
+                # ⚠️ No send_response() here: it relies on requestline, command
+                # and request_version, which we have not had parsed. And the
+                # buffer must be FLUSHED before closing, otherwise the client
+                # sees a dropped connection instead of a refusal, and goes
+                # looking for the fault in the network instead of the rules.
                 corpo = b"Not on an allowed network.\n"
                 self.wfile.write(b"HTTP/1.1 403 Forbidden\r\n"
                                  b"Content-Type: text/plain; charset=utf-8\r\n"
@@ -4018,8 +4008,8 @@ class Handler(BaseHTTPRequestHandler):
                 pass
             self.close_connection = True
             return
-        # senza «return»: il metodo di base restituisce sempre None e il
-        # valore non lo guarda nessuno
+        # no «return»: the base method always returns None and nobody looks at
+        # the value
         BaseHTTPRequestHandler.handle_one_request(self)
 
     server_version = "SkillFishRemote/1.0"
@@ -4224,8 +4214,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, theme_script(), "application/javascript",
                               [("Cache-Control", "no-cache")])
         if path == "/api/i18n":
-            # Il dizionario condiviso, per le pagine web. Senza autenticazione
-            # come /static/: sono gli stessi file che stanno nei pacchetti.
+            # The shared dictionary, for the web pages. No authentication, like
+            # /static/: they are the same files that are in the packages.
             lang = urllib.parse.parse_qs(
                 urllib.parse.urlparse(self.path).query).get("lang", [""])[0]
             return self._json(200, {"lang": lang, "voci": i18n_voci(lang)})
@@ -4524,9 +4514,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/hud/mostra":
             if not self._guard("hud"):
                 return None
-            # ⚠️ Il solo interruttore non tocca le scelte: chi spegne il HUD
-            # vuole ritrovare le sue voci quando lo riaccende, non un HUD
-            # vuoto o quello di serie.
+            # ⚠️ The switch alone does not touch the choices: whoever turns the
+            # HUD off wants to find their items when turning it back on, not an
+            # empty or default HUD.
             s = hud_stato()
             if not s.get("ok"):
                 return self._json(200, s)
@@ -4544,9 +4534,9 @@ class Handler(BaseHTTPRequestHandler):
             if not self._guard("ventola"):
                 return None
             c = ventola_conf()
-            # ⚠️ Si aggiorna solo cio' che e' arrivato: il web manda un pezzo
-            # per volta (la curva, oppure il minimo) e non deve poter azzerare
-            # i campi che non ha nominato.
+            # ⚠️ Update only what arrived: the web sends one piece at a time (the
+            # curve, or the minimum) and must not be able to zero the fields it
+            # did not name.
             for chiave in ("attivo", "pwm", "sorgente", "curva", "minimo",
                            "isteresi", "emergenza", "preset", "predittivo"):
                 if chiave in data:
@@ -4757,11 +4747,11 @@ class Handler(BaseHTTPRequestHandler):
                 return None
             return self._json(200, ai_pull(data.get("model")))
         if path == "/api/ai/key":
-            # Salvare la chiave API di Unsloth dalla dashboard invece che a mano
-            # in /etc/skillfish/dashboard.json via SSH. Senza chiave, Chat e
-            # AI-Ops prendono 401 da Unsloth e all'utente sembrano due pulsanti
-            # rotti: il messaggio d'errore diceva gia' cosa fare, ma nessuno
-            # arrivava a leggerlo.
+            # Save the Unsloth API key from the dashboard instead of by hand in
+            # /etc/skillfish/dashboard.json over SSH. Without a key, Chat and
+            # AI-Ops get 401 from Unsloth and to the user they look like two
+            # broken buttons: the error message already said what to do, but
+            # nobody got as far as reading it.
             if not self._guard("ai"):
                 return None
             k = (data.get("key") or "").strip()
@@ -4929,9 +4919,9 @@ def ensure_cert():
          "-subj", "/CN=%s" % host,
          "-addext", "subjectAltName=DNS:%s,DNS:%s.local,DNS:localhost" % (host, host)],
         check=False)
-    # Questa e' la chiave privata del certificato con cui la dashboard si
-    # presenta. Se il permesso non si riesce a stringere, il difetto non e' che
-    # il chmod fallisce: e' che la chiave resta leggibile e nessuno lo sa.
+    # This is the private key of the certificate the dashboard presents itself
+    # with. If the permission cannot be tightened, the problem is not that the
+    # chmod fails: it is that the key stays readable and nobody knows.
     try:
         os.chmod(KEY_F, 0o600)
     except OSError as e:

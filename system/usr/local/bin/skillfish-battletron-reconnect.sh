@@ -1,15 +1,15 @@
 #!/bin/bash
-# SkillFishOS - riconnessione automatica del "Battletron Nero" (clone Switch Pro
-# Controller, hid_nintendo). Il clone non ripagina l'host da idle e l'init di
-# hid_nintendo e' lento/instabile. Strategia PAZIENTE (come la riconnessione
-# manuale): UN solo connect per volta, poi attendere che l'init hid si completi
-# prima di ritentare -> non si interrompe l'handshake a meta'.
-# ⚠️ Il MAC era scritto qui dentro, cioe' lo script serviva a una sola
-# scrivania. Adesso si mette in /etc/skillfish/battletron.conf:
+# SkillFishOS - automatic reconnection of the "Battletron Nero" (Switch Pro
+# Controller clone, hid_nintendo). The clone does not page the host again from idle
+# and the hid_nintendo init is slow/unstable. PATIENT strategy (like reconnecting
+# by hand): ONE connect at a time, then wait for the hid init to complete before
+# retrying -> the handshake is not interrupted halfway.
+# ⚠️ The MAC used to be written in here, so the script served a single desk. Now
+# it goes in /etc/skillfish/battletron.conf:
 #
 #     MAC=AA:BB:CC:DD:EE:FF
 #
-# oppure lo si passa da fuori:  MAC=AA:BB:... skillfish-battletron-reconnect.sh
+# or it is passed from outside:  MAC=AA:BB:... skillfish-battletron-reconnect.sh
 [ -r /etc/skillfish/battletron.conf ] && . /etc/skillfish/battletron.conf
 MAC="${MAC:-}"
 if [ -z "$MAC" ]; then
@@ -30,17 +30,17 @@ while true; do
   if have_input; then
     sleep 6; continue                              # gia' funziona: controllo blando
   fi
-  # UN tentativo di connessione e ASPETTA l'esito (bluetoothctl connect blocca)
+  # ONE connection attempt, and WAIT for the result (bluetoothctl connect blocks)
   timeout 20 bluetoothctl connect "$MAC" >/dev/null 2>&1
-  # lascia che hid_nintendo completi l'handshake (clone lento)
-  for _ in 1 2 3 4 5 6; do have_input && break; sleep 2; done   # fino a ~12s
+  # let hid_nintendo finish the handshake (slow clone)
+  for _ in 1 2 3 4 5 6; do have_input && break; sleep 2; done   # up to ~12s
   if have_input; then
     continue                                       # riuscito
   fi
-  # connesso ma init fallito -> ripulisci per il prossimo giro
+  # connected but init failed -> clean up for the next round
   if is_connected; then
     bluetoothctl disconnect "$MAC" >/dev/null 2>&1
     sleep 3
   fi
-  sleep 8                                           # pausa gentile prima di ritentare
+  sleep 8                                           # gentle pause before retrying
 done

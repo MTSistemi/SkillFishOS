@@ -1,33 +1,32 @@
 #!/bin/bash
-# Prepara /games: un sottovolume btrfs SENZA copy-on-write, per i giochi.
+# Prepares /games: a btrfs subvolume WITHOUT copy-on-write, for games.
 #
-#   skillfish-games-subvolume prepara [radice]   dopo l'installazione (lo chiama Calamares)
-#   skillfish-games-subvolume crea               su un sistema gia' installato
+#   skillfish-games-subvolume prepara [radice]   after installation (Calamares calls it)
+#   skillfish-games-subvolume crea               on an already installed system
 #   skillfish-games-subvolume stato
 #
-# PERCHE' NON UNA PARTIZIONE XFS SEPARATA
-# XFS sui giochi si sente poco: caricare un gioco e' lettura sequenziale, e li'
-# la differenza fra i due filesystem e' piccola. Dove btrfs costa davvero e' nel
-# COPY-ON-WRITE sulle scritture sparse - cache degli shader, salvataggi,
-# aggiornamenti - e negli snapshot, che su una cartella di giochi diventano
-# enormi e non servono a nessuno.
+# WHY NOT A SEPARATE XFS PARTITION
+# XFS makes little difference for games: loading a game is sequential reading, and
+# there the two filesystems are close. Where btrfs really costs is COPY-ON-WRITE on
+# scattered writes - shader caches, save files, updates - and snapshots, which on a
+# games folder become huge and are of no use to anyone.
 #
-# Quei due costi si tolgono senza un secondo filesystem: un sottovolume a se',
-# con chattr +C (niente copy-on-write) e fuori dagli snapshot. Si prende quasi
-# tutto il beneficio di XFS restando su un filesystem solo, e soprattutto lo
-# SPAZIO RESTA IN COMUNE. Con una partizione separata la dimensione la si decide
-# in installazione: chi sbaglia si ritrova la partizione dei giochi piena e
-# duecento giga liberi su root, e per una distro che si installa su dischi di
-# ogni taglia quello e' il problema vero, non qualche punto percentuale.
+# Those two costs go away without a second filesystem: a separate subvolume, with
+# chattr +C (no copy-on-write) and outside the snapshots. You get almost all the
+# benefit of XFS while staying on one filesystem, and above all the SPACE REMAINS
+# SHARED. With a separate partition the size is decided at installation: get it
+# wrong and you end up with a full games partition and two hundred gigs free on
+# root, and for a distro installed on disks of every size that is the real problem,
+# not a few percentage points.
 #
-# ⚠️ chattr +C VA MESSO QUANDO LA CARTELLA E' VUOTA. Su btrfs il flag non
-# converte i file che ci sono gia': vale solo per quelli scritti dopo. Il momento
-# giusto e' appena dopo l'installazione, ed e' per questo che questo script lo
-# chiama Calamares invece di lasciarlo all'utente.
+# ⚠️ chattr +C MUST BE SET WHEN THE FOLDER IS EMPTY. On btrfs the flag does not
+# convert the files already there: it only applies to those written afterwards. The
+# right moment is just after installation, which is why Calamares calls this script
+# instead of leaving it to the user.
 #
-# ⚠️ FUORI DAGLI SNAPSHOT PER COSTRUZIONE. @games e' un sottovolume di primo
-# livello come @home, @cache e @log: snapper fotografa @ e non scende dentro gli
-# altri. Nessuna esclusione da mantenere, nessuna dimenticanza possibile.
+# ⚠️ OUTSIDE THE SNAPSHOTS BY CONSTRUCTION. @games is a top-level subvolume like
+# @home, @cache and @log: snapper snapshots @ and does not descend into the others.
+# No exclusion to maintain, nothing that can be forgotten.
 set -u
 export LC_ALL=C
 
@@ -38,20 +37,19 @@ SOTTO="@games"
 
 msg() { echo "skillfish: $*"; }
 
-# Chi e' il padrone di /games.
+# Who owns /games.
 #
-# ⚠️ NON "il primo con uid >= 1000". Durante l'installazione, per un tratto,
-# gli utenti sono DUE: quello della live (uid 1000, che viene dall'immagine) e
-# quello appena creato dall'installatore (uid 1001). Prendendo il primo si
-# intestava /games alla live; poco dopo il modulo removeuser la cancellava e
-# /games restava di un uid orfano, con l'utente vero che non ci poteva
-# scrivere. Visto in VM il 19/08/2026: /games con uid=1000 e in /etc/passwd
-# solo provag, uid 1001.
+# ⚠️ NOT "the first with uid >= 1000". During installation, for a while, there are
+# TWO users: the live one (uid 1000, which comes from the image) and the one just
+# created by the installer (uid 1001). Taking the first gave /games to the live
+# user; shortly after, the removeuser module deleted it and /games was left to an
+# orphaned uid, with the real user unable to write there. Seen in a VM on
+# 19/08/2026: /games with uid=1000 and only provag, uid 1001, in /etc/passwd.
 #
-# La cura vera e' l'ordine - adesso questo script gira DOPO removeuser - ma il
-# criterio resta piu' solido lo stesso: fra i candidati si preferisce chi ha
-# una password vera, perche' l'utente della live non ne ha nessuna, e a parita'
-# si prende l'uid piu' alto, cioe' l'ultimo creato.
+# The real cure is the order - this script now runs AFTER removeuser - but the
+# criterion is still sturdier: among the candidates we prefer one with a real
+# password, because the live user has none, and on a tie we take the highest uid,
+# that is the last one created.
 primo_utente() {
     local passwd="$RADICE/etc/passwd" shadow="$RADICE/etc/shadow"
     local scelto="" scelto_uid=-1 nome uid cifra
@@ -68,8 +66,8 @@ primo_utente() {
         fi
     done < "$passwd"
     if [ -z "$scelto" ]; then
-        # nessuno ha una password (puo' succedere in prove particolari):
-        # si ripiega sul primo, com'era prima.
+        # nobody has a password (can happen in special tests):
+        # fall back to the first, as before.
         scelto=$(awk -F: '$3 >= 1000 && $3 < 60000 {print $1; exit}' "$passwd" 2>/dev/null)
     fi
     [ -n "$scelto" ] && echo "$scelto"
@@ -84,9 +82,9 @@ ha_padrone() {
     awk -F: -v u="$uid" '$3 == u { ok = 1 } END { exit !ok }' "$RADICE/etc/passwd" 2>/dev/null
 }
 
-# I flatpak dei giochi devono poterci scrivere. Si usa `flatpak override`, che
-# AGGIUNGE la cartella lasciando stare il resto della configurazione: riscrivere
-# quei file a mano cancellerebbe le condivisioni gia' impostate dall'utente.
+# The game flatpaks must be able to write there. We use `flatpak override`, which
+# ADDS the folder and leaves the rest of the configuration alone: rewriting those
+# files by hand would wipe the shares the user has already set up.
 apri_ai_flatpak() {
     command -v flatpak >/dev/null 2>&1 || return 0
     local app
@@ -103,8 +101,8 @@ prepara() {
         msg "no /games on this system, nothing to do"
         return 0
     fi
-    # ⚠️ Solo se e' VUOTA. Su una cartella con dentro dei giochi il flag non
-    # converte niente e lascia credere il contrario.
+    # ⚠️ Only if it is EMPTY. On a folder with games in it the flag converts
+    # nothing and lets you believe otherwise.
     if [ -z "$(ls -A "$PUNTO" 2>/dev/null)" ]; then
         if chattr +C "$PUNTO" 2>/dev/null; then
             msg "/games without copy-on-write (chattr +C)"

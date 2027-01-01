@@ -1,37 +1,37 @@
 # branding.desc - SkillFishOS
 #
-# PERCHE' E' STATO RIALLINEATO
-# Questo file era rimasto alla fase di prototipo: prodotto "SkillFish OS" con lo
-# spazio, numero di versione da prototipo e indirizzi che puntavano a bc250.info,
-# che non e' il sito del progetto. Soprattutto dichiarava come immagine di
-# benvenuto languages.png, un segnaposto 360x200 con la sola scritta bianca su
-# fondo scuro: al posto del logo l'utente si trovava un rettangolo vuoto.
-# Il contenuto qui sotto e' quello che gira davvero sulla BC-250 di sviluppo, in
-# /etc/calamares/branding/skillfish/branding.desc, cioe' la macchina che viene
-# clonata per produrre le immagini: cosi' la ISO di live-build e quella di eggs
-# mostrano la stessa installazione, non due prodotti diversi.
+# WHY IT WAS REALIGNED
+# This file had stayed at the prototype stage: product "SkillFish OS" with the
+# space, a prototype version number and addresses pointing to bc250.info, which
+# is not the project's site. Above all it declared languages.png as welcome
+# image, a 360x200 placeholder with just white text on a dark background:
+# instead of the logo the user got an empty rectangle.
+# The content below is what really runs on the development BC-250, in
+# /etc/calamares/branding/skillfish/branding.desc, the machine that is cloned to
+# produce the images: so the live-build ISO and the eggs one show the same
+# installation, not two different products.
 #
-# ATTENZIONE ALLE VERSIONI
-# version/shortVersion si vedono nel titolo della finestra e nella schermata
-# finale: vanno tenute in passo con VERSION_ID di /etc/os-release. Sulla board le
-# riscrive scripts/set-release-branding.sh; qui vanno cambiate a mano a ogni
-# rilascio. Il numero di versione sta SOLO nelle chiavi qui sotto, mai nei
-# commenti: quello script cerca il numero in tutto il file e segnala come
-# incoerente qualunque occorrenza diversa da quella del rilascio in corso.
+# MIND THE VERSIONS
+# version/shortVersion show in the window title and on the final screen: keep
+# them in step with VERSION_ID in /etc/os-release. On the board they are
+# rewritten by scripts/set-release-branding.sh; here they must be changed by
+# hand at every release. The version number is ONLY in the keys below, never in
+# the comments: that script looks for the number in the whole file and reports
+# as inconsistent any occurrence different from that of the current release.
 ---
 componentName: skillfish
 
 images:
   productIcon: logo.png
   productLogo: logo.png
-  # il pesce steampunk a piena risoluzione, non piu' il segnaposto languages.png
+  # the steampunk fish at full resolution, no longer the languages.png placeholder
   productWelcome: welcome.png
 
 slideshow: show.qml
-# API 2: la presentazione e' un componente vivo e Calamares le chiama
-# onActivate(), che e' il punto in cui show.qml rilegge la lingua scelta.
-# Con l'API 1 quella funzione non verrebbe mai invocata e le diapositive
-# resterebbero in inglese.
+# API 2: the slideshow is a live component and Calamares calls its
+# onActivate(), which is where show.qml rereads the chosen language.
+# With API 1 that function would never be called and the slides would stay in
+# English.
 slideshowAPI: 2
 
 strings:
@@ -47,9 +47,9 @@ strings:
   version: '26.06.5'
   versionedName: SkillFishOS 26.06.5 Aetherium
 
-# Le chiavi dello stile sono ripetute con e senza maiuscola perche' Calamares ha
-# cambiato convenzione fra la 3.2 e la 3.3: tenendole entrambe la barra laterale
-# resta ottone su bruno con qualunque delle due versioni finisca nell'immagine.
+# The style keys are repeated with and without capitals because Calamares
+# changed convention between 3.2 and 3.3: keeping both, the sidebar stays brass
+# on brown whichever of the two versions ends up in the image.
 style:
   SidebarBackground: '#16100a'
   sidebarBackground: '#16100a'

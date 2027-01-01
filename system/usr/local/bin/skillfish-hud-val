@@ -18,44 +18,44 @@ hw(){ for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = "$
 # carries the fan tacho, so pick by the node we actually need, not by first match.
 hw_with(){ for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = "$1" ] && [ -e "$h/$2" ] && { echo "$h"; return; }; done; }
 
-# --- i tre consumi, letti da chi li pubblica ---------------------------------
-# ⚠️ QUESTO FILE NON LEGGE PIU' gpu_metrics, E NON DEVE TORNARE A FARLO. Ogni
-# lettura di quel file e' un messaggio alla SMU. Il 20/09/2026 questa funzione
-# lo leggeva tre volte a ogni chiamata, e a chiamare skillfish-hud-val ci sono
-# conky ogni 2 s, il campionatore della dashboard e il Monitor: traffico verso
-# la SMU raddoppiato, e la scheda si e' riavviata da sola TRE VOLTE in mezz'ora.
-# La SMU smette di rispondere, le letture hwmon si piantano nel kernel, fand
-# sfonda il suo watchdog e il watchdog hardware resetta la macchina.
+# --- the three power figures, read from whoever publishes them ---------------
+# ⚠️ THIS FILE NO LONGER READS gpu_metrics, AND MUST NOT GO BACK TO IT. Every read
+# of that file is a message to the SMU. On 20/09/2026 this function read it three
+# times per call, and skillfish-hud-val is called by conky every 2 s, by the
+# dashboard sampler and by the Monitor: traffic to the SMU doubled, and the board
+# rebooted by itself THREE TIMES in half an hour.
+# The SMU stops answering, hwmon reads hang in the kernel, fand blows through its
+# watchdog and the hardware watchdog resets the machine.
 #
 # Exactly one program reads the table, skillfish-gpu-freq-sampler, every two
 # seconds, and publishes the three numbers in /run/skillfish-potenze. Here we
 # just `cut`, which costs nothing and talks to nobody.
 #
-# ⚠️ E si guarda quanto e' vecchio il file: se il campionatore non gira, un
-# numero fermo da un'ora e' peggio di nessun numero.
+# ⚠️ And we look at how old the file is: if the sampler is not running, a number
+# frozen for an hour is worse than no number.
 POTENZE=/run/skillfish-potenze
-# ⚠️ `find -mmin -0.17` NON VA: GNU find vuole un intero, e con 2>/dev/null
-# l'errore spariva e la funzione falliva in silenzio - i tre valori tornavano
-# tutti dal ripiego, cioe' dal pacchetto, cioe' di nuovo l'etichetta sbagliata.
-# Un confronto di secondi con stat non ha sottigliezze.
+# ⚠️ `find -mmin -0.17` DOES NOT WORK: GNU find wants an integer, and with
+# 2>/dev/null the error vanished and the function failed silently - all three values
+# came from the fallback, that is from the package, that is the wrong label again.
+# Comparing seconds with stat has no subtleties.
 pot(){ # $1: 1 = APU, 2 = CPU, 3 = GPU
        mt=$(stat -c %Y "$POTENZE" 2>/dev/null) || return 1
        [ $(( $(date +%s) - mt )) -le 10 ] || return 1
        v=$(cut -d" " -f"$1" "$POTENZE" 2>/dev/null)
        [ -n "$v" ] && [ "$v" != "-" ] && echo "$v"; }
 
-# --- ripieghi generici -------------------------------------------------------
-# Il primo hwmon che espone il nodo chiesto, qualunque sia il chip. Serve alle
-# macchine che non hanno i chip della BC-250: un portatile Intel ha coretemp, un
-# server ha una PCH, una scheda NVIDIA con nouveau espone temperatura e PWM.
+# --- generic fallbacks -------------------------------------------------------
+# The first hwmon that exposes the requested node, whatever the chip. For machines
+# without the BC-250 chips: an Intel laptop has coretemp, a server has a PCH, an
+# NVIDIA card with nouveau exposes temperature and PWM.
 hw_any(){ for h in /sys/class/hwmon/hwmon*; do [ -e "$h/$1" ] && { echo "$h/$1"; return; }; done; }
-# La prima scheda video che espone il nodo chiesto: card0 puo' essere una scheda
-# che non ha quel dato mentre card1 ce l'ha.
+# The first graphics card that exposes the requested node: card0 may be a card
+# without that data while card1 has it.
 drm_any(){ for d in /sys/class/drm/card[0-9]/device; do
              for f in "$d"/$1 "$d"/hwmon/hwmon*/$1; do [ -e "$f" ] && { echo "$f"; return; }; done
            done; }
-# Temperatura CPU su una macchina qualsiasi: si preferisce l'etichetta del
-# package, se non c'e' si prende il primo sensore di un chip noto per la CPU.
+# CPU temperature on any machine: the package label is preferred, otherwise the
+# first sensor of a chip known to be for the CPU is taken.
 cpu_temp_generico(){
   for h in /sys/class/hwmon/hwmon*; do
     n=$(cat "$h/name" 2>/dev/null)
@@ -69,20 +69,20 @@ cpu_temp_generico(){
       [ -e "$h/temp1_input" ] && { cat "$h/temp1_input"; return; } ;;
     esac
   done
-  # ultimo ripiego: la zona termica del sistema
+  # last fallback: the system thermal zone
   cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null
 }
 primo(){ [ -n "${1:-}" ] && [ -e "$1" ] && cat "$1" 2>/dev/null; }
 
-# Le ventole della SCHEDA MADRE, in ordine di hwmon. Si escludono quelle che
-# stanno sotto una scheda video (quelle le riporta fan_gpu) e quelle ferme: un
-# connettore senza ventola attaccata legge 0, e stampare "0 rpm" fa credere a un
-# guasto invece che a un connettore libero.
+# The MOTHERBOARD fans, in hwmon order. Those under a graphics card are excluded
+# (fan_gpu reports them) and so are the stopped ones: a connector with no fan
+# attached reads 0, and printing "0 rpm" suggests a fault rather than a free
+# connector.
 #
-# ⚠️ Niente etichette da inventare. Sul Fujitsu di sviluppo il driver nct6792
-# non fornisce fanN_label, quindi non c'e' modo ONESTO di sapere quale sia la
-# ventola del processore e quale quella del case: si mostrano i valori nell'
-# ordine in cui il chip li espone, che almeno resta stabile fra un avvio e l'altro.
+# ⚠️ No made-up labels. On the development Fujitsu the nct6792 driver provides no
+# fanN_label, so there is no HONEST way to know which is the processor fan and which
+# the case one: the values are shown in the order the chip exposes them, which at
+# least stays stable from one boot to the next.
 fan_scheda(){
   for f in /sys/class/hwmon/hwmon*/fan[0-9]_input; do
     [ -e "$f" ] || continue
@@ -105,22 +105,22 @@ get(){
     gpu_freq) f=$(cat /run/skillfish-gpu-freq 2>/dev/null)   # current_gfxclk, published by the sampler
               if [ -n "$f" ]; then echo "${f} MHz"
               else
-                # AMD: il livello attivo e' quello segnato con l'asterisco
+                # AMD: the active level is the one marked with the asterisk
                 v=$(awk '/\*/{sub(/Mhz/," MHz",$2); print $2}' /sys/class/drm/card0/device/pp_dpm_sclk 2>/dev/null)
-                # Intel: i915 e xe pubblicano la frequenza reale in MHz, in due
-                # posti diversi a seconda della generazione.
+                # Intel: i915 and xe publish the real frequency in MHz, in two
+                # different places depending on the generation.
                 if [ -z "$v" ]; then
                   for g in /sys/class/drm/card[0-9]/gt_act_freq_mhz                            /sys/class/drm/card[0-9]/gt/gt0/rps_act_freq_mhz; do
                     [ -r "$g" ] && { v="$(cat "$g" 2>/dev/null) MHz"; break; }
                   done
                 fi
-                # Un hwmon di scheda video che espone freq1_input, in Hz
+                # A graphics card hwmon that exposes freq1_input, in Hz
                 [ -z "$v" ] && { g=$(drm_any freq1_input); [ -n "$g" ] && v=$(awk '{printf "%d MHz",$1/1000000}' "$g"); }
-                # nouveau: la frequenza sta in debugfs, non in sysfs, e serve root.
-                # ⚠️ Sulle schede dalla Maxwell in poi (qui una GP107) il file c'e'
-                # ma risponde ENODEV: nouveau non implementa il controllo dei
-                # clock su quelle GPU. Non e' un nostro difetto e non si aggira:
-                # dove non risponde, la voce resta vuota e la riga non compare.
+                # nouveau: the frequency is in debugfs, not sysfs, and needs root.
+                # ⚠️ On Maxwell and later cards (here a GP107) the file is there
+                # but answers ENODEV: nouveau does not implement clock control on
+                # those GPUs. Not our defect and there is no way round it: where it
+                # does not answer, the entry stays empty and the line does not show.
                 if [ -z "$v" ]; then
                   p=$(cat /sys/kernel/debug/dri/0/pstate 2>/dev/null | sed -n 's/.*AC: core \([0-9]\{1,\}\).*//p' | head -1)
                   [ -n "$p" ] && v="${p} MHz"
@@ -133,13 +133,13 @@ get(){
     gpu_temp) v=$(cat "$GHW/temp1_input" 2>/dev/null)
               [ -z "$v" ] && v=$(primo "$(drm_any temp1_input)")
               [ -n "$v" ] && echo "$v" | awk '{printf "%.0f",$1/1000}' ;;
-    # La GPU per davvero. Fuori dalla BC-250 non c'e' nessun campionatore e
-    # power1_average e' la potenza della scheda video: li' il ripiego e' giusto.
-    # ⚠️ IL RIPIEGO VALE SOLO DOVE NON C'E' LA TABELLA. Su una scheda video vera
-    # power1_average E' la potenza della GPU e il ripiego e' giusto; su una
-    # BC-250 e' il pacchetto intero, e darlo per "GPU" sarebbe tornare
-    # all'etichetta sbagliata di prima. Se qui la tabella c'e' ma il
-    # campionatore non pubblica, la risposta onesta e' nessuna risposta.
+    # The GPU for real. Outside the BC-250 there is no sampler and power1_average
+    # is the graphics card power: there the fallback is right.
+    # ⚠️ THE FALLBACK ONLY APPLIES WHERE THERE IS NO TABLE. On a real graphics card
+    # power1_average IS the GPU power and the fallback is right; on a BC-250 it is
+    # the whole package, and passing it off as "GPU" would mean going back to the
+    # previous wrong label. If the table is there but the sampler does not
+    # publish, the honest answer is no answer.
     gpu_power) v=$(pot 3)
                if [ -n "$v" ]; then echo "$v"
                elif [ ! -e /sys/class/drm/card0/device/gpu_metrics ]; then
@@ -163,9 +163,9 @@ get(){
     fan) v=$(cat "$(hw_with nct6686 fan2_input)/fan2_input" 2>/dev/null)
          [ -z "$v" ] && v=$(primo "$(hw_any fan1_input)")
          [ -n "$v" ] && echo "$v" ;;
-    # Sulla BC-250 il conto lo tiene skillfish-cu; altrove lo dichiara Vulkan
-    # (unita' di calcolo su AMD, CUDA core su NVIDIA) e lo deposita
-    # skillfish-sensori all'avvio. Dove nessuno dei due sa rispondere si tace.
+    # On the BC-250 skillfish-cu keeps the count; elsewhere Vulkan declares it
+    # (compute units on AMD, CUDA cores on NVIDIA) and skillfish-sensori stores it
+    # at boot. Where neither can answer we stay silent.
     cu) v=$(cat /run/skillfish/cu_active 2>/dev/null)
         [ -z "$v" ] && v=$(primo /run/skillfish/gpu_cores)
         [ -n "$v" ] && echo "$v" ;;
@@ -176,23 +176,23 @@ get(){
               [ -z "$v" ] && v=$(primo "$(drm_any mem_info_vram_total)")
               if [ -n "$v" ]; then echo "$v" | awk '{printf "%.0f",$1/1048576}'
               else primo /run/skillfish/vram_total; fi ;;   # ripiego: dichiarata da Vulkan
-    # ⚠️ Si mostra SOLO se il driver espone piu' di uno stato. Sulla BC-250
-    # pp_dpm_mclk contiene una riga sola, "0: 450Mhz *", identica a pp_dpm_fclk:
-    # e' un valore fisso che non cambia mai, non la velocita' della memoria. La
-    # scheda e' una APU e la sua GDDR6 gira a 1750 MT/s, che e' il numero gia'
-    # mostrato sulla riga RAM. Scrivere "@450" accanto a VRAM faceva sembrare
-    # quella memoria piu' lenta di una DDR vecchia: il contrario del vero.
-    # Dove il driver espone una vera tabella di stati il valore serve, e resta.
+    # ⚠️ Shown ONLY if the driver exposes more than one state. On the BC-250
+    # pp_dpm_mclk holds a single line, "0: 450Mhz *", identical to pp_dpm_fclk: a
+    # fixed value that never changes, not the speed of the memory. The board is an
+    # APU and its GDDR6 runs at 1750 MT/s, the number already shown on the RAM
+    # line. Writing "@450" next to VRAM made that memory look slower than an old
+    # DDR: the opposite of the truth.
+    # Where the driver exposes a real table of states the value is useful, and stays.
     vram_mhz) f=/sys/class/drm/card0/device/pp_dpm_mclk
               [ -r "$f" ] || f=$(drm_any pp_dpm_mclk)
               if [ -n "${f:-}" ] && [ -r "$f" ] && [ "$(grep -c . "$f")" -gt 1 ]; then
                 awk '/\*/{gsub(/[Mm]hz/,"",$2); print $2; exit}' "$f" 2>/dev/null
               fi ;;
-    # I giri delle ventole della scheda madre, separati da un punto centrale.
+    # The rpm of the motherboard fans, separated by a middle dot.
     fan_all) fan_scheda | awk '{s = s (s ? " · " : "") $1} END{if (s) print s}' ;;
-    # La ventola della scheda video. Molte schede non hanno un contagiri e
-    # dichiarano solo il PWM: in quel caso si mostra la percentuale, che e' un
-    # dato vero, invece di tacere o di spacciare il PWM per giri al minuto.
+    # The graphics card fan. Many cards have no tachometer and only declare the
+    # PWM: in that case the percentage is shown, which is a real figure, instead of
+    # staying silent or passing PWM off as revolutions per minute.
     fan_gpu) v=$(primo "$(drm_any fan1_input)")
              if [ -n "$v" ] && [ "$v" -gt 0 ] 2>/dev/null; then echo "${v} rpm"
              else p=$(primo "$(drm_any pwm1)")

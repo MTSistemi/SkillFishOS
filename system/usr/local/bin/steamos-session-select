@@ -1,36 +1,35 @@
 #!/bin/sh
-# steamos-session-select — il comando che mancava per uscire dalla console.
+# steamos-session-select — the command that was missing to leave the console.
 #
-# IL PROBLEMA
-# La modalita' console lancia Steam con -steamos3, cioe' gli fa credere di
-# girare su SteamOS. Con quel flag il menu di spegnimento offre "Torna al
-# desktop", e premendolo Steam esegue:
+# THE PROBLEM
+# Console mode launches Steam with -steamos3, that is, it makes Steam believe it
+# runs on SteamOS. With that flag the power menu offers "Switch to desktop"
+# ("Torna al desktop"), and pressing it Steam runs:
 #
 #     steamos-session-select desktop
 #
-# Su SteamOS quel comando cambia sessione. Da noi non esisteva, quindi Steam
-# restava per sempre su "passaggio al desktop in corso". Dal log di Steam:
+# On SteamOS that command switches session. We did not have it, so Steam stayed
+# forever on "switching to desktop". From the Steam log:
 #
 #     sh: riga 1: steamos-session-select: comando non trovato
 #
-# LA DIFFERENZA CON SteamOS
-# Li' il desktop e' una sessione che va avviata. Qui non se n'e' mai andato:
-# KDE resta acceso su :0 sotto gamescope, che gli sta sopra a schermo intero.
-# Quindi non c'e' nessuna sessione da selezionare — basta chiudere gamescope e
-# il desktop ricompare com'era, con le finestre aperte al loro posto.
+# THE DIFFERENCE FROM SteamOS
+# There the desktop is a session that has to be started. Here it never went away:
+# KDE stays on :0 under gamescope, which sits on top of it full screen.
+# So there is no session to select — just close gamescope and the desktop comes
+# back as it was, with the open windows in their place.
 #
-# DOVE GIRA
-# Steam e' un flatpak, quindi questo script viene eseguito DENTRO il sandbox,
-# dove i processi dell'host non si vedono. Per agire fuori serve
-# flatpak-spawn --host, che a sua volta richiede il permesso di parlare con
-# org.freedesktop.Flatpak: lo concede l'override installato accanto a questo
-# file. Lo stesso script funziona anche lanciato dall'host, dove flatpak-spawn
-# non serve e i comandi si eseguono diretti.
+# WHERE IT RUNS
+# Steam is a flatpak, so this script runs INSIDE the sandbox, where the host's
+# processes are not visible. To act outside it needs flatpak-spawn --host, which
+# in turn requires permission to talk to org.freedesktop.Flatpak: the override
+# installed next to this file grants it. The same script also works when launched
+# from the host, where flatpak-spawn is not needed and commands run directly.
 set -u
 
 target="${1:-desktop}"
 
-# dentro il sandbox passa dall'host, fuori esegui e basta
+# inside the sandbox go through the host, outside just run it
 run() {
     if [ -n "${FLATPAK_ID:-}" ] && [ -x /usr/bin/flatpak-spawn ]; then
         flatpak-spawn --host "$@"
@@ -41,8 +40,8 @@ run() {
 
 case "$target" in
     desktop | plasma | "")
-        # Chiudere gamescope fa tornare KDE, che non e' mai stato chiuso.
-        # Prima lo script, poi gamescope: cosi' non viene rilanciato.
+        # Closing gamescope brings back KDE, which was never closed.
+        # The script first, then gamescope: so it is not relaunched.
         run pkill -f skillfish-gaming-mode 2>/dev/null || true
         run pkill -x 'gamescope(-wl)?' 2>/dev/null || true    # recent ones rename themselves
         run pkill -x gamescopereaper 2>/dev/null || true
@@ -51,8 +50,8 @@ case "$target" in
         run /usr/local/bin/skillfish-gaming-mode >/dev/null 2>&1 &
         ;;
     *)
-        # Un target che non conosciamo: meglio non fare niente che fare la cosa
-        # sbagliata, ma non fallire, o Steam resta appeso ad aspettare.
+        # A target we do not know: better to do nothing than the wrong thing,
+        # but do not fail, or Steam stays hanging waiting.
         echo "steamos-session-select: unknown target '$target'" >&2
         ;;
 esac

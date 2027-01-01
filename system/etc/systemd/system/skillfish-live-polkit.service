@@ -1,9 +1,9 @@
 [Unit]
 Description=SkillFishOS: snapshot permissions for the live session
 Documentation=man:polkit(8)
-# Prima che parta il gestore della sessione grafica: la regola dev'essere gia'
-# al suo posto quando l'utente apre la prima finestra, se no la prima volta si
-# vede comunque la richiesta di password.
+# Before the graphical session manager starts: the rule must already be in place
+# when the user opens the first window, otherwise the password prompt still
+# shows the first time.
 Before=display-manager.service
 After=local-fs.target
 ConditionPathExists=/usr/local/bin/skillfish-live-polkit

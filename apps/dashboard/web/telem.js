@@ -1,12 +1,12 @@
-// I pezzi della telemetria che servono a due pagine: la dashboard e la
-// telemetria a schermo intero. Stavano dentro app.js, e per la pagina nuova la
-// strada corta sarebbe stata copiarli: due copie dello stesso grafico che
-// divergono al primo ritocco.
+// The telemetry pieces needed by two pages: the dashboard and the full-screen
+// telemetry. They were inside app.js, and for the new page the short way would
+// have been copying them: two copies of the same chart that diverge at the
+// first touch-up.
 //
-// ⚠️ Qui NON si definisce `$`: app.js lo dichiara con `const`, e una seconda
-// dichiarazione nello stesso ambito globale rompe la pagina prima che parta.
-// Chi carica questo file deve avere gia' il suo.
-// ⚠️ Va caricato PRIMA di app.js, che usa TELEM.
+// ⚠️ `$` is NOT defined here: app.js declares it with `const`, and a second
+// declaration in the same global scope breaks the page before it starts.
+// Whoever loads this file must already have its own.
+// ⚠️ It must be loaded BEFORE app.js, which uses TELEM.
 
 // ---------------- charts ----------------
 // Round the axis to human numbers (0/1000/2000, not -160/1394/2948). Two rules

@@ -1,23 +1,23 @@
 # -*- coding: utf-8 -*-
-u"""Pubblica su TUTTI i mirror con un comando solo, e verifica che siano pari.
+u"""Publishes to ALL mirrors with a single command, and checks they match.
 
-PERCHE' ESISTE. I mirror erano due e si pubblicavano con due comandi diversi:
-`skillfish-rilascio --pubblica` sul container per OVH, e
-`scripts/sincronizza-ghpages.py` da Windows per GitHub Pages. Finche' i client
-usavano un mirror solo, dimenticarne uno era disordine. Da quando apt prova
-tutti i mirror a turno, la divergenza diventa un ERRORE IN FACCIA ALL'UTENTE:
-se un mirror serve un Release piu' vecchio di quello gia' in cache, apt lo
-rifiuta e l'aggiornamento si pianta.
+WHY IT EXISTS. There were two mirrors, published with two different commands:
+`skillfish-rilascio --pubblica` on the container for OVH, and
+`scripts/sincronizza-ghpages.py` from Windows for GitHub Pages. While clients
+used a single mirror, forgetting one was just untidy. Since apt tries all the
+mirrors in turn, divergence becomes an ERROR IN THE USER'S FACE: if a mirror
+serves a Release older than the one already cached, apt rejects it and the
+update gets stuck.
 
-PERCHE' GIRA DA WINDOWS E NON SUL CONTAINER. Il container ha la chiave di firma
-dell'archivio; il token di GitHub ce l'ha solo questa macchina. Mettere il token
-anche sul container vorrebbe dire una credenziale in piu' da custodire, per non
-guadagnare niente: da qui si raggiungono tutti e due i pezzi.
+WHY IT RUNS FROM WINDOWS AND NOT ON THE CONTAINER. The container has the
+archive signing key; only this machine has the GitHub token. Putting the token
+on the container too would mean one more credential to guard, for no gain: from
+here both pieces are reachable.
 
-⚠️ NON DICE «FATTO» SENZA AVER GUARDATO. Alla fine scarica il Release da tutti i
-mirror e confronta l'impronta. Se non combaciano lo dice e esce male: un
-comando che dichiara successo senza verificare e' esattamente come ci siamo
-ritrovati con due mirror disallineati.
+⚠️ IT DOES NOT SAY «FATTO» WITHOUT HAVING LOOKED. At the end it downloads the
+Release from all mirrors and compares the checksum. If they do not match it says
+so and exits with an error: a command that declares success without checking is
+exactly how we ended up with two mirrors out of step.
 """
 from __future__ import unicode_literals, print_function
 import hashlib
@@ -32,10 +32,10 @@ IMPRONTA = "SHA256:+jpokXzLD6d6Stn/FPyuStdtZWOrcS3gS3XkpEWvqA4"
 PW = "47yk2d8r6c"
 QUI = os.path.dirname(os.path.abspath(__file__))
 
-# ⚠️ L'ORDINE E' QUELLO CHE VEDONO I CLIENT: OVH per primo, che e' nostro.
-# ⚠️ OVH non e' piu' un mirror apt (13/09/2026): lo spazio web e' piccolo e
-# l'archivio lo riempiva, con il bel risultato che a spazio pieno le scritture
-# non falliscono, creano file vuoti - e il primo a rompersi e' stato il sito.
+# ⚠️ THE ORDER IS THE ONE CLIENTS SEE: OVH first, which is ours.
+# ⚠️ OVH is no longer an apt mirror (13/09/2026): the web space is small and the
+# archive filled it, with the fine result that on a full disk writes do not fail,
+# they create empty files - and the first thing to break was the site.
 MIRROR = [
     ("GitHub Pages", "https://mtsistemi.github.io/SkillFishOS"),
     ("casa", "https://deb.skillfishos.com"),
@@ -49,7 +49,7 @@ def sul_container(comando):
 
 
 def impronta_release(base):
-    u"""Il Release di un mirror, in impronta. None se non risponde."""
+    u"""A mirror's Release, as a checksum. None if it does not answer."""
     try:
         with urllib.request.urlopen(base + "/dists/aetherium/Release", timeout=25) as f:
             return hashlib.sha256(f.read()).hexdigest()
@@ -84,8 +84,8 @@ def main():
 
     print()
     print("=== 3. sono davvero pari? ===")
-    # Pages ci mette un momento a servire il commit nuovo: si aspetta, ma non
-    # all'infinito. Meglio dire «non combaciano» che dire «fatto» sperandoci.
+    # Pages takes a moment to serve the new commit: we wait, but not forever.
+    # Better to say «non combaciano» than to say «fatto» and hope.
     for tentativo in range(6):
         if tentativo:
             time.sleep(20)

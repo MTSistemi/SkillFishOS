@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-u"""SkillFishOS Hub — l'avviso che ci sono aggiornamenti.
+u"""SkillFishOS Hub — the notice that there are updates.
 
-PERCHE' ESISTE
-E' l'ultima cosa che Discover faceva e noi no. L'Hub gli aggiornamenti li vede
-benissimo — ma solo quando lo apri, e nessuno apre un centro software per
-scoprire se ha qualcosa da fare. Senza questo, togliere Discover avrebbe voluto
-dire togliere l'unica cosa che avvisa l'utente.
+WHY IT EXISTS
+It is the last thing Discover did and we did not. The Hub sees updates perfectly
+well — but only when you open it, and nobody opens a software centre to find out
+whether there is something to do. Without this, removing Discover would have
+meant removing the only thing that warns the user.
 
-COME
-Non conta niente da solo: legge il numero che il timer di sistema ha gia'
-scritto in /var/lib/skillfish/hub/updates.json. Contare qui vorrebbe dire
-lanciare apt da dentro la sessione dell'utente ogni volta, e apt il lock lo
-vuole tutto per se'.
+HOW
+It counts nothing by itself: it reads the number the system timer has already
+written to /var/lib/skillfish/hub/updates.json. Counting here would mean running
+apt from inside the user session every time, and apt wants the lock all for
+itself.
 
-⚠️ NON RIPETE. Lo stesso identico gruppo di aggiornamenti si annuncia UNA volta:
-un avviso che ricompare ogni sei ore per la stessa cosa e' la via piu' rapida
-perche' l'utente disattivi gli avvisi — e allora non serve piu' a niente. Se
-pero' passa una settimana e sono ancora li', si torna a dirlo una volta sola.
+⚠️ IT DOES NOT REPEAT. The very same set of updates is announced ONCE: a notice
+coming back every six hours for the same thing is the quickest way to make the
+user turn notices off — and then it is useless. But if a week goes by and they
+are still there, it says so once again.
 """
 from __future__ import unicode_literals
 
@@ -32,10 +32,10 @@ CONTEGGIO = "/var/lib/skillfish/hub/updates.json"
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")),
                      "skillfish-hub")
 VISTO = os.path.join(CACHE, "avvisato.json")
-RICORDA = 7 * 24 * 3600     # dopo una settimana si torna a dirlo
+RICORDA = 7 * 24 * 3600     # after a week it is said again
 
 
-# ---------- le lingue ----------
+# ---------- the languages ----------
 def _lingua():
     val = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
            or os.environ.get("LANG") or os.environ.get("LANGUAGE") or "")
@@ -77,7 +77,7 @@ def scrivi(percorso, dati):
         with io.open(percorso, "w", encoding="utf-8") as f:
             f.write(json.dumps(dati))
     except (IOError, OSError):
-        pass   # non poter ricordare l'avviso non e' un buon motivo per non darlo
+        pass   # not being able to remember the notice is no reason not to give it
 
 
 def apri_hub():
@@ -97,12 +97,12 @@ def apri_hub():
 
 
 def avvisa(titolo, corpo):
-    u"""Manda la notifica, col pulsante per aprire l'Hub se libnotify lo sa fare.
+    u"""Send the notification, with a button to open the Hub if libnotify can.
 
-    ⚠️ Con `-A` notify-send RESTA IN ATTESA finche' l'utente non risponde o la
-    notifica non scade: senza un tempo massimo questo servizio resterebbe
-    appeso. Se il pulsante non e' supportato si manda la notifica semplice —
-    meglio un avviso senza pulsante che nessun avviso.
+    ⚠️ With `-A` notify-send KEEPS WAITING until the user answers or the
+    notification expires: without a timeout this service would stay hung. If the
+    button is not supported the plain notification is sent — better a notice
+    without a button than no notice.
     """
     base = ["notify-send", "-a", "SkillFishOS Hub", "-i", "skillfish-hub",
             "-u", "normal", "-t", "20000"]
@@ -124,7 +124,7 @@ def avvisa(titolo, corpo):
     try:
         subprocess.call(base + [titolo, corpo])
     except OSError:
-        pass   # niente notify-send: non c'e' altro da fare, e non e' un guasto
+        pass   # no notify-send: nothing else to do, and it is not a fault
 
 
 def main():
@@ -134,7 +134,7 @@ def main():
     pacchetti = int(conto.get("apt", 0)) + int(conto.get("flatpak", 0)) + int(conto.get("snap", 0))
     firmware = int(conto.get("firmware", 0))
     if pacchetti + firmware == 0:
-        scrivi(VISTO, {})      # tutto aggiornato: si riparte puliti
+        scrivi(VISTO, {})      # all up to date: start again clean
         return 0
 
     impronta = "%s/%s/%s/%s" % (conto.get("apt", 0), conto.get("flatpak", 0),

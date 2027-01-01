@@ -1,22 +1,22 @@
-# Variante .chroot: vale mentre live-build popola il chroot, cioe' quando
-# installa 70-skillfish.list.chroot. A fine costruzione live-build la toglie
-# da sola, per questo accanto c'e' anche la variante .binary.
+# .chroot variant: it applies while live-build populates the chroot, that is
+# when it installs 70-skillfish.list.chroot. At the end of the build live-build
+# removes it by itself, so there is also the .binary variant next to it.
 
-# Archivio APT di SkillFishOS - suite "aetherium", componente "main".
+# SkillFishOS APT archive - suite "aetherium", component "main".
 #
-# Senza questa riga la ISO che esce da qui e' un Debian sid con KDE: il
-# prodotto (tema, sblocco degli 8 core, Monitor, Tuner, Hub, Dashboard,
-# console di gioco, strumenti degli snapshot, traduzioni) vive tutto nei
-# nostri .deb firmati, non nell'albero live-build.
+# Without this line the resulting ISO is a Debian sid with KDE: the product
+# (theme, 8 core unlock, Monitor, Tuner, Hub, Dashboard, game console,
+# snapshot tools, translations) lives entirely in our signed .debs, not in the
+# live-build tree.
 #
-# La riga e' copiata parola per parola dalla BC-250 di sviluppo
-# (/etc/apt/sources.list.d/skillfishos.sources: URIs, Suites, Components),
-# cioe' dalla macchina che cloniamo per fare la release.
+# The line is copied word for word from the development BC-250
+# (/etc/apt/sources.list.d/skillfishos.sources: URIs, Suites, Components), the
+# machine we clone to make the release.
 #
-# Niente [arch=...]: l'archivio pubblica sia binary-amd64 sia binary-i386, e
-# l'hook 0008 abilita i386 per le librerie a 32 bit di Steam. Restringendo
-# l'architettura apt smetterebbe di vedere meta' dell'archivio.
+# No [arch=...]: the archive publishes both binary-amd64 and binary-i386, and
+# hook 0008 enables i386 for Steam's 32 bit libraries. Restricting the
+# architecture, apt would stop seeing half of the archive.
 #
-# Deve restare https: mtsistemi.github.io e' GitHub Pages, che su http
-# risponde solo con un redirect.
+# It must stay https: mtsistemi.github.io is GitHub Pages, which over http only
+# answers with a redirect.
 deb https://mtsistemi.github.io/SkillFishOS/ aetherium main

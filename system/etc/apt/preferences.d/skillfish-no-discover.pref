@@ -1,17 +1,17 @@
-# Discover non si installa: al suo posto c'è SkillFishOS Hub.
+# Discover is not installed: SkillFishOS Hub takes its place.
 #
-# PERCHÉ SERVE UN BLOCCO E NON BASTA TOGLIERLO DALLA LISTA
-# plasma-desktop CONSIGLIA plasma-discover (Recommends), e apt di serie i
-# consigli li installa. Senza questo file, il primo aggiornamento di Plasma se
-# lo riporta in casa e l'utente si ritrova due centri software: due elenchi di
-# aggiornamenti che non sanno l'uno dell'altro, e due posti da cui installare.
+# WHY A BLOCK IS NEEDED AND REMOVING IT FROM THE LIST IS NOT ENOUGH
+# plasma-desktop RECOMMENDS plasma-discover, and apt installs recommendations by
+# default. Without this file the first Plasma update brings it back and the user
+# ends up with two software centres: two update lists that know nothing about
+# each other, and two places to install from.
 #
-# ⚠️ Priorità -1 vuol dire "mai": apt non lo installerà nemmeno se glielo chiedi
-# per nome. Chi lo rivuole toglie questo file e reinstalla, ed è una riga sola.
+# ⚠️ Priority -1 means "never": apt will not install it even if asked for by
+# name. Whoever wants it back removes this file and reinstalls, a single line.
 #
-# ⚠️ Se un giorno plasma-desktop passasse da Recommends a Depends, questo blocco
-# impedirebbe l'aggiornamento del desktop. In quel caso va tolto: il segnale è
-# apt che dice di non poter installare plasma-desktop.
+# ⚠️ If one day plasma-desktop moved from Recommends to Depends, this block would
+# prevent the desktop from updating. In that case it must go: the sign is apt
+# saying it cannot install plasma-desktop.
 Package: plasma-discover plasma-discover-common plasma-discover-backend-*
 Pin: release *
 Pin-Priority: -1

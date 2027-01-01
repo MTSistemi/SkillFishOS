@@ -3,15 +3,15 @@
 # publish, without going through anybody's laptop.
 #
 #     pubblica-apt.sh <file.deb> [altri.deb ...]
-#     pubblica-apt.sh --solo-locale <file.deb ...>   mette in archivio e si ferma
+#     pubblica-apt.sh --solo-locale <file.deb ...>   add to the archive and stop
 #
-# ⚠️ LE DUE META' SONO SEPARATE APPOSTA. `skillfish-rilascio <deb>` firma e
-# indicizza ma tiene tutto nel container; `--pubblica` e' il gesto che lo manda
-# fuori, su skillfishos.com e sul mirror. Chi vuole guardare prima di spedire
-# usa --solo-locale.
+# ⚠️ THE TWO HALVES ARE SEPARATE ON PURPOSE. `skillfish-rilascio <deb>` signs
+# and indexes but keeps everything in the container; `--pubblica` is the action
+# that sends it out, to skillfishos.com and the mirror. Whoever wants to look
+# before shipping uses --solo-locale.
 #
-# ⚠️ E GITHUB PAGES NON LO AGGIORNA QUESTO. Le ISO e i sistemi installati
-# scaricano da mtsistemi.github.io: dopo questo si lancia
+# ⚠️ AND THIS DOES NOT UPDATE GITHUB PAGES. ISOs and installed systems download
+# from mtsistemi.github.io: after this, run
 # scripts/sincronizza-ghpages.py <versione>.
 set -u
 CONTAINER="${SKILLFISH_APT:-root@192.168.5.210}"
@@ -33,7 +33,7 @@ fi
 echo ">>> copio $# pacchetti in /srv/incoming"
 scp -q -o StrictHostKeyChecking=accept-new "$@" "$CONTAINER:/srv/incoming/" || exit 1
 
-# il confronto delle impronte: un pacchetto che arriva mezzo non deve entrare
+# compare the checksums: a package that arrives half must not get in
 IMPRONTE=$(md5sum "$@" | sed 's|[^ ]*/||')
 REMOTI=$(ssh -o StrictHostKeyChecking=accept-new "$CONTAINER" "cd /srv/incoming && md5sum $(for f in "$@"; do printf '%q ' "$(basename "$f")"; done)")
 if [ "$(printf '%s\n' "$IMPRONTE" | sort)" != "$(printf '%s\n' "$REMOTI" | sort)" ]; then

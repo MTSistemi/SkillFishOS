@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-u"""SkillFishOS — Secure Boot: registra la nostra chiave nel firmware.
+u"""SkillFishOS — Secure Boot: enrolls our key in the firmware.
 
-A COSA SERVE. Con Secure Boot acceso, il firmware avvia solo codice firmato da
-qualcuno di cui si fida: di serie, Microsoft e poco altro. Il kernel di
-SkillFishOS lo compiliamo noi, quindi viene rifiutato e la macchina non parte —
-si vede GRUB e poi niente. E' la segnalazione #53.
+WHAT IT IS FOR. With Secure Boot on, the firmware boots only code signed by
+someone it trusts: by default, Microsoft and little else. We build the SkillFishOS
+kernel ourselves, so it is rejected and the machine does not start — you see GRUB
+and then nothing. It is report #53.
 
-Firmiamo kernel e bootloader con una chiave nostra. Questo attrezzo la fa
-registrare nel firmware della macchina: una volta sola, e da li' in poi
-SkillFishOS parte con Secure Boot acceso come qualunque altro sistema.
+We sign kernel and bootloader with a key of our own. This tool gets it enrolled in
+the machine's firmware: only once, and from then on SkillFishOS boots with Secure
+Boot on like any other system.
 
-⚠️ NON FIRMA NIENTE E NON TOCCA IL FIRMWARE DA SOLO. Mette in coda una richiesta
-con mokutil; a registrarla e' MokManager, la schermata blu che compare al
-riavvio successivo, dove decide l'utente. Non si puo' fare in altro modo, ed e'
-giusto cosi': una macchina che si fida di chiavi nuove senza chiedere non
-sarebbe protetta da niente.
+⚠️ IT SIGNS NOTHING AND DOES NOT TOUCH THE FIRMWARE BY ITSELF. It queues a request
+with mokutil; MokManager, the blue screen that appears at the next reboot, does
+the enrolling, and there the user decides. It cannot be done any other way, and
+rightly so: a machine that trusts new keys without asking would not be protected
+from anything.
 
-⚠️ PERCHE' NON C'E' UNA PAGINA NEL REMOTE MANAGER, contro la regola solita.
-La parte che conta succede al riavvio, su una schermata del firmware, dove
-bisogna essere davanti alla macchina e premere dei tasti. Una pagina web
-potrebbe avviare la richiesta e poi lasciare l'utente lontano con un computer
-che aspetta una risposta che nessuno dara': meglio non offrirla.
+⚠️ WHY THERE IS NO PAGE IN THE REMOTE MANAGER, against the usual rule.
+The part that matters happens at reboot, on a firmware screen, where you have to
+be in front of the machine and press keys. A web page could start the request and
+then leave the user far away with a computer waiting for an answer nobody will
+give: better not to offer it.
 """
 from __future__ import unicode_literals, print_function
 import os
@@ -31,13 +31,13 @@ import sys
 
 CERT = "/usr/share/skillfishos/SkillFishOS-SB.cer"
 
-# ⚠️ NEL SUGGERIMENTO CI VA IL PERCORSO INTERO, non il solo nome.
-# Su SkillFishOS `secure_path` di sudo e' "/usr/sbin:/usr/bin:/sbin:/bin" e NON
-# contiene /usr/local/bin, che e' dove stanno i nostri attrezzi. Quindi
+# ⚠️ THE HINT USES THE FULL PATH, not just the name.
+# On SkillFishOS sudo's `secure_path` is "/usr/sbin:/usr/bin:/sbin:/bin" and does
+# NOT contain /usr/local/bin, which is where our tools live. So
 #     sudo skillfish-secureboot --registra
-# risponde «command not found», e l'utente si ferma li' seguendo un consiglio
-# che gli abbiamo dato noi. Con il percorso intero funziona sempre.
-# ⚠️ Vale per QUALUNQUE nostro attrezzo in /usr/local/bin, non solo per questo.
+# answers «command not found», and the user stops there following advice we gave
+# them. With the full path it always works.
+# ⚠️ This applies to ANY of our tools in /usr/local/bin, not just this one.
 def _percorso():
     p = sys.argv[0]
     if os.path.sep not in p:
@@ -50,7 +50,7 @@ def _percorso():
 NOME = _percorso()
 
 
-# --- lingua -----------------------------------------------------------------
+# --- language ---------------------------------------------------------------
 def _lingua():
     for v in (os.environ.get("LC_ALL"), os.environ.get("LC_MESSAGES"),
               os.environ.get("LANG")):
@@ -66,9 +66,9 @@ def _lingua():
 
 LANG = _lingua()
 
-# ⚠️ Il dizionario condiviso non deve MAI impedire all'attrezzo di partire: se
-# manca o e' rotto si resta all'inglese. Una traduzione assente e' un fastidio,
-# un attrezzo che non si apre e' un guasto.
+# ⚠️ The shared dictionary must NEVER stop the tool from starting: if it is
+# missing or broken we stay in English. A missing translation is a nuisance,
+# a tool that does not open is a fault.
 try:
     sys.path.insert(0, "/usr/share/skillfish")
     from i18n import traduttore as _traduttore
@@ -131,11 +131,11 @@ UK = {
 
 
 def L(it, en):
-    u"""it, pl, uk o quello che dice il dizionario condiviso.
+    u"""it, pl, uk or whatever the shared dictionary says.
 
-    ⚠️ Le due stringhe devono essere COSTANTI. Se il testo viene formattato
-    prima, la chiave cercata contiene gia' il valore e non la si trova mai: il
-    segnaposto si lascia dentro e si riempie dopo.
+    ⚠️ The two strings must be CONSTANTS. If the text is formatted first, the key
+    looked up already contains the value and is never found: leave the
+    placeholder in and fill it afterwards.
     """
     if LANG == "it":
         return it
@@ -154,9 +154,9 @@ def sh(cmd):
         return 1, str(e)
 
 
-# --- come sta la macchina ---------------------------------------------------
+# --- how the machine is doing -----------------------------------------------
 def stato_secureboot():
-    u"""'on', 'off' oppure None quando la macchina non usa Secure Boot."""
+    u"""'on', 'off' or None when the machine does not use Secure Boot."""
     rc, out = sh(["mokutil", "--sb-state"])
     t = out.lower()
     if "enabled" in t:
@@ -167,23 +167,23 @@ def stato_secureboot():
 
 
 def chiave_registrata():
-    u"""⚠️ Si cerca il NOSTRO nome, non una riga qualsiasi: nella lista c'e'
-    sempre anche la chiave di Debian, e cercare «Subject» direbbe di si' su
-    qualunque macchina."""
+    u"""⚠️ We search for OUR name, not just any line: the list always contains
+    Debian's key too, and searching for «Subject» would say yes on any
+    machine."""
     rc, out = sh(["mokutil", "--list-enrolled"])
     return "SkillFishOS Secure Boot" in out
 
 
 def richiesta_in_coda():
-    u"""⚠️ `mokutil --list-new` NON DICE NIENTE se non si e' root: la variabile
-    del firmware che tiene la richiesta si legge solo da amministratore, e da
-    utente normale l'uscita e' vuota. Quindi da utente questa funzione dice
-    sempre «no», e lo stato mostra il comando per registrare invece di dire che
-    una richiesta c'e' gia'.
+    u"""⚠️ `mokutil --list-new` SAYS NOTHING if you are not root: the firmware
+    variable holding the request can only be read by an administrator, and as a
+    normal user the output is empty. So as a user this function always says
+    «no», and the status shows the command to enroll instead of saying that a
+    request already exists.
 
-    Non e' un guaio: rilanciare la registrazione con una richiesta gia' in coda
-    la sostituisce e basta. Da root l'informazione c'e' tutta. Preferisco questo
-    a una riga di avvertenza su ogni singola esecuzione.
+    It is not a problem: running the enrollment again with a request already
+    queued just replaces it. As root all the information is there. I prefer this
+    to a warning line on every single run.
     """
     rc, out = sh(["mokutil", "--list-new"])
     return "SkillFishOS Secure Boot" in out
@@ -269,13 +269,13 @@ def registra():
     print("   " + L("Scegli una password. Te la chiederà una volta sola, al prossimo avvio, e mai più.",
                     "Choose a password. You will be asked for it once, at the next start, and never again."))
     print()
-    # ⚠️ SI SVUOTA IL BUFFER PRIMA. mokutil scrive sul terminale per conto suo,
-    # mentre le nostre print restano nel buffer finche' non si riempie: senza
-    # questo flush l'utente legge «input password:» PRIMA della riga che gli
-    # spiega che password sta scegliendo. Visto succedere davvero.
+    # ⚠️ THE BUFFER IS FLUSHED FIRST. mokutil writes to the terminal on its own,
+    # while our prints stay in the buffer until it fills: without this flush the
+    # user reads «input password:» BEFORE the line explaining which password
+    # they are choosing. Seen happening for real.
     sys.stdout.flush()
-    # ⚠️ La password la chiede mokutil, non noi: cosi' non passa mai da qui e non
-    # finisce in nessun registro nostro.
+    # ⚠️ mokutil asks for the password, not us: so it never passes through here
+    # and does not end up in any log of ours.
     rc = subprocess.call(["mokutil", "--import", CERT])
     if rc != 0:
         print("   " + L("Non sono riuscito a mettere in coda la richiesta.",

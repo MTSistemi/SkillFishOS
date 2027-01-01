@@ -3,26 +3,25 @@
  "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
 <!--
-  Il Tuner chiede la password.
+  The Tuner asks for the password.
 
-  Fino al 22/08/2026 qui c'era "yes" su tutte e tre le righe: chiunque poteva
-  far girare l'helper senza autenticarsi, e non solo dalla sessione davanti allo
-  schermo. allow_any copre anche le sessioni remote, allow_inactive quelle non
-  attive: un utente collegato in SSH poteva alzare le frequenze della scheda
-  senza che nessuno gli chiedesse niente.
+  Until 22/08/2026 there was "yes" on all three lines here: anyone could run the
+  helper without authenticating, and not only from the session in front of the screen.
+  allow_any also covers remote sessions, allow_inactive those that are not active: a
+  user connected over SSH could raise the clocks of the board without being asked
+  anything.
 
-  Adesso:
-    allow_active         auth_admin_keep  la password una volta per sessione
-    allow_inactive       auth_admin       ogni volta
-    allow_any            auth_admin       ogni volta
+  Now:
+    allow_active         auth_admin_keep  the password once per session
+    allow_inactive       auth_admin       every time
+    allow_any            auth_admin       every time
 
-  ⚠️ auth_admin_keep e non auth_admin sulla sessione attiva perche' il Tuner
-  scrive piu' impostazioni di fila: con la richiesta a ogni comando si finirebbe
-  per digitare la password cinque volte per applicare un preset.
+  ⚠️ auth_admin_keep and not auth_admin on the active session because the Tuner writes
+  several settings in a row: asking at every command would mean typing the password
+  five times to apply one preset.
 
-  ⚠️ polkit lega l'autorizzazione al PERCORSO dell'eseguibile. Se un giorno
-  l'helper si sposta, va cambiato anche qui, o pkexec ricade sul comportamento
-  predefinito.
+  ⚠️ polkit ties the authorization to the PATH of the executable. If the helper ever
+  moves, it has to be changed here too, or pkexec falls back to the default behaviour.
 -->
 <policyconfig>
   <vendor>SkillFishOS</vendor>

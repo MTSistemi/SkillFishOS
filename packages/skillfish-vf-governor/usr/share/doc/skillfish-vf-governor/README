@@ -128,8 +128,8 @@ whose margin was truncated has not tested the margin.
 
 The trail on disk
 -----------------
-    skillfish-vf-traccia            the run happening now
-    skillfish-vf-traccia --prima    the run before it -- the one that ended badly
+    skillfish-vf-traccia               the run happening now
+    skillfish-vf-traccia --previous    the run before it -- the one that ended badly
 
 Both processes write one fsynced line a second to /var/lib/skillfish-vf-governor,
 plus a line for every ceiling move, park, signal and exit. The previous run is

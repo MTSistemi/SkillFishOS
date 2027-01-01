@@ -1,17 +1,17 @@
 #!/bin/bash
-# Scrive le scelte del primo avvio e fa partire il servizio che installa.
+# Writes the first boot choices and starts the service that installs.
 #
 #     skillfish-primo-avvio-helper installa [id ...]
 #
-# Gira da root attraverso pkexec. La finestra che lo chiama e' un programma
-# dell'utente e non deve poter installare niente da sola: qui si controlla
-# quello che arriva e si avvia il servizio, punto.
+# Runs as root through pkexec. The window that calls it is a user program and
+# must not be able to install anything by itself: here we check what arrives and
+# start the service, nothing else.
 #
-# ⚠️ GLI ID SI CONTROLLANO, NON SI FIDA.
-# Quello che arriva finisce in un file che poi un servizio di root da' in pasto
-# a `flatpak install`. Un id con dentro uno spazio, un punto e virgola o un
-# apice sarebbe un modo per far eseguire altro: si accettano solo i nomi che
-# Flathub puo' davvero avere, e solo quelli che stanno nel nostro catalogo.
+# ⚠️ THE IDS ARE CHECKED, NOT TRUSTED.
+# What arrives ends up in a file that a root service then feeds to
+# `flatpak install`. An id containing a space, a semicolon or a quote would be a
+# way to get something else executed: only names that Flathub can really have are
+# accepted, and only those in our catalog.
 set -u
 
 CATALOGO=/usr/share/skillfish/primo-avvio-catalogo.json
@@ -27,12 +27,12 @@ install -d -m 755 /var/lib/skillfish
 
 : > "$SCELTE.nuovo"
 for id in "$@"; do
-    # forma di un id flatpak: lettere, numeri, punti, trattini e trattini bassi
+    # shape of a flatpak id: letters, numbers, dots, hyphens and underscores
     if ! printf '%s' "$id" | grep -qE '^[A-Za-z][A-Za-z0-9_.-]{2,127}$'; then
         echo "id refused, not well formed: $id" >&2
         continue
     fi
-    # e deve stare nel catalogo che spediamo noi
+    # and it must be in the catalog we ship
     if ! grep -qF "\"$id\"" "$CATALOGO" 2>/dev/null; then
         echo "id refused, not in the catalogue: $id" >&2
         continue
@@ -43,8 +43,8 @@ mv -f "$SCELTE.nuovo" "$SCELTE"
 chmod 644 "$SCELTE"
 
 if [ ! -s "$SCELTE" ]; then
-    # L'utente non vuole niente. Si segna il lavoro come concluso, altrimenti
-    # il servizio ci riprova a ogni avvio e la finestra torna a farsi viva.
+    # The user wants nothing. The job is marked as finished, otherwise the
+    # service retries at every boot and the window shows up again.
     touch "$SEGNA"
     echo "nothing chosen: nothing to install"
     exit 0
@@ -56,7 +56,7 @@ echo "chosen: $(tr '\n' ' ' < "$SCELTE")"
 rm -f /var/lib/skillfish/flatpaks-stato.json
 # A new choice starts from nothing: what is asked for now is wanted now.
 rm -f /var/lib/skillfish/primo-avvio-fatte.txt /var/lib/skillfish/primo-avvio-giri
-# --no-block: la finestra deve poter mostrare l'avanzamento mentre il servizio
-# lavora, non restare ferma ad aspettare che finisca.
+# --no-block: the window must be able to show progress while the service works,
+# not sit waiting for it to finish.
 systemctl start --no-block "$SERVIZIO"
 exit 0

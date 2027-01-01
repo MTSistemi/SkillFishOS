@@ -1,11 +1,10 @@
 #!/bin/bash
-# Carica DAVVERO le pagine della dashboard in un browser e cattura gli errori
-# della console.
+# REALLY loads the dashboard pages in a browser and captures console errors.
 #
-# `node --check` verifica solo la sintassi: una chiamata a una funzione che non
-# esiste e' sintatticamente perfetta ed esplode solo a runtime. E' cosi' che ho
-# scritto S("chiave") 52 volte al posto di T() e ho lasciato la dashboard con la
-# pagina vuota, dicendo pure "JavaScript valido".
+# `node --check` only checks syntax: a call to a function that does not exist is
+# syntactically perfect and blows up only at runtime. That is how I wrote
+# S("chiave") 52 times instead of T() and left the dashboard with an empty page,
+# even saying "JavaScript valido".
 set -u
 W=/usr/share/skillfish/dashboard
 OUT=/tmp/prova-pagina

@@ -27,9 +27,9 @@ Comment[es]=Descarga EmuDeck, que instala y configura emuladores, carpetas de RO
 Comment[pt]=Baixa o EmuDeck, que instala e configura emuladores, pastas de ROM e controles
 Comment[de]=Holt EmuDeck, das Emulatoren, ROM-Ordner und die Steuerung einrichtet
 Comment[fr]=Télécharge EmuDeck, qui installe et configure les émulateurs, les dossiers de ROM et les manettes
-# Terminal=true perche' lo script fa domande (dove tenere le ROM, quanto spazio
-# serve) e mostra l'avanzamento di uno scaricamento da 107 MB. Senza terminale
-# l'utente vedrebbe partire niente e non saprebbe cosa sta succedendo.
+# Terminal=true because the script asks questions (where to keep the ROMs, how
+# much space is needed) and shows the progress of a 107 MB download. Without a
+# terminal the user would see nothing start and would not know what is going on.
 Exec=/usr/local/share/skillfish/install-emudeck.sh
 Terminal=true
 Icon=skillfish-emudeck

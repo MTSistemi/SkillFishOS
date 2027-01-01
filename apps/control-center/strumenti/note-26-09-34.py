@@ -81,7 +81,7 @@ else:
     print("hub metainfo: +%s (%d lingue)" % (VER, len(NOTE)))
 
 
-# --- sito --------------------------------------------------------------------
+# --- website -----------------------------------------------------------------
 def riga(d):
     return ", ".join('%s: "%s"' % (k, d[k].replace('"', '\\"')) for k in ORDINE)
 

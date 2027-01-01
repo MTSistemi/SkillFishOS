@@ -16,9 +16,9 @@ Name=Install SkillFishOS
 GenericName=System Installer
 Comment=Install SkillFishOS to disk
 Exec=pkexec calamares
-# ⚠️ NON `calamares`: quella e' la freccia viola del progetto a monte, ed era
-# la prima icona che vedeva chi provava il sistema. L'immagine arriva con
-# skillfish-theme, che sta nella lista 70.
+# ⚠️ NOT `calamares`: that is the purple arrow of the upstream project, and it
+# was the first icon seen by whoever tried the system. The image comes with
+# skillfish-theme, which is in list 70.
 Icon=skillfish-installer
 Terminal=false
 Categories=System;

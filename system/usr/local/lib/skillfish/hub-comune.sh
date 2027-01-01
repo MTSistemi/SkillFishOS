@@ -1,22 +1,22 @@
 # -*- mode: sh -*-
-# Il motore dell'Hub: quello che fa il lavoro, senza decidere chi può chiederlo.
+# The Hub's engine: what does the work, without deciding who may ask for it.
 #
-# PERCHÉ ESISTE QUESTO FILE
-# Le operazioni privilegiate dell'Hub passano da due programmi diversi, non da
-# uno: skillfish-hub-helper per quello che viene dai nostri repository,
-# skillfish-hub-local per i file presi da fuori e per l'aggiunta di sorgenti.
-# polkit lega l'autorizzazione al PERCORSO del programma, quindi due programmi
-# vogliono dire due regole: il primo chiede la password una volta per sessione,
-# il secondo la chiede sempre. La differenza è la firma: quello che arriva dai
-# nostri repository è firmato dalla nostra chiave, un .deb scaricato non lo è.
+# WHY THIS FILE EXISTS
+# The Hub's privileged operations go through two different programs, not one:
+# skillfish-hub-helper for what comes from our repositories,
+# skillfish-hub-local for files taken from outside and for adding sources.
+# polkit ties the authorization to the PATH of the program, so two programs mean
+# two rules: the first asks for the password once per session, the second always
+# asks. The difference is the signature: what comes from our repositories is
+# signed with our key, a downloaded .deb is not.
 #
-# ⚠️ Il codice però è uno solo, qui dentro. Se fosse copiato nei due programmi,
-# fra sei mesi una correzione finirebbe in uno e non nell'altro.
+# ⚠️ The code, though, is only one, in here. If it were copied into the two
+# programs, in six months a fix would end up in one and not the other.
 #
-# ⚠️ Nessuno dei due programmi delega all'altro. Se l'helper "comodo" sapesse
-# fare anche le azioni dell'altro, basterebbe chiamarlo con l'azione giusta per
-# installare un .deb qualsiasi pagando la password una volta sola: cioè il
-# contrario di quello che stiamo facendo.
+# ⚠️ Neither program delegates to the other. If the "convenient" helper could also
+# do the other's actions, calling it with the right action would be enough to
+# install any .deb paying the password only once: the opposite of what we are
+# doing.
 set -uo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
@@ -31,19 +31,19 @@ ESECUTORE=/usr/local/lib/skillfish/hub-run
 
 mkdir -p "$STATO"; chmod 0755 /var/lib/skillfish "$STATO" 2>/dev/null || true
 
-# ⚠️ Le opzioni di apt qui sotto non sono decorazione:
-#   noninteractive + force-conf*  un apt che si ferma a chiedere di un file di
-#                                 configurazione, senza nessuno che risponda,
-#                                 resta lì per sempre e blocca il lock di dpkg.
-#   Dpkg::Use-Pty=0               senza terminale l'uscita esce a blocchi e il
-#                                 registro si vede a scatti.
-#   DPkg::Lock::Timeout           apt-daily.timer e' acceso di serie in Debian e
-#                                 fa il suo apt-get update quando gli pare. Se
-#                                 capita mentre il Hub sta lavorando, il lock e'
-#                                 suo e la nostra transazione muore con rc 100 e
-#                                 un errore che l'utente non puo' capire ne'
-#                                 evitare. Visto: 22/08/2026. Con questo apt
-#                                 aspetta due minuti che l'altro finisca.
+# ⚠️ The apt options below are not decoration:
+#   noninteractive + force-conf*  an apt that stops to ask about a configuration
+#                                 file, with nobody to answer, stays there
+#                                 forever and holds the dpkg lock.
+#   Dpkg::Use-Pty=0               without a terminal the output comes in blocks
+#                                 and the log is seen in jerks.
+#   DPkg::Lock::Timeout           apt-daily.timer is on by default in Debian and
+#                                 runs its apt-get update whenever it likes. If
+#                                 it happens while the Hub is working, the lock
+#                                 is its own and our transaction dies with rc 100
+#                                 and an error the user can neither understand
+#                                 nor avoid. Seen: 22/08/2026. With this apt
+#                                 waits two minutes for the other to finish.
 ATTESA=(-o DPkg::Lock::Timeout=120)
 APTOPT=(-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
         -o Dpkg::Use-Pty=0 "${ATTESA[@]}")
@@ -68,9 +68,9 @@ id_dispositivi() {
 
 safe_name() { case "$1" in (''|*/*|*..*) echo "not a valid name" >&2; exit 2;; esac; }
 
-# ⚠️ Un percorso che arriva da fuori, e qui siamo root: deve essere assoluto e
-# deve essere un FILE. Una cartella, un dispositivo o un percorso che non esiste
-# non devono nemmeno arrivare ad apt.
+# ⚠️ A path coming from outside, and here we are root: it must be absolute and it
+# must be a FILE. A folder, a device or a path that does not exist must not even
+# reach apt.
 percorso_sicuro() {
   case "$1" in (/*) ;; (*) echo "not an absolute path: $1" >&2; return 1;; esac
   [ -f "$1" ] || { echo "not a file: $1" >&2; return 1; }
@@ -90,40 +90,39 @@ scrivi_stato() {   # scrivi_stato <stato> <rc> <azione...>
   mv -f "$TXJSON.nuovo" "$TXJSON"
 }
 
-# ⚠️ L'AGGIORNAMENTO NON DEVE MORIRE CON LA FINESTRA.
-# Prima l'apt era un processo figlio della finestra, con la sua uscita in una
-# pipe: bastava che la finestra morisse — e muore facile, visto che
-# l'aggiornamento sostituisce sotto di lei le librerie Qt — perché la pipe si
-# chiudesse e l'apt se ne andasse a metà strada, lasciando dpkg in mezzo al
-# guado. Qui il lavoro parte in un'unità systemd transitoria, che non è figlia
-# di nessuno: la finestra lo GUARDA leggendo il registro.
+# ⚠️ THE UPGRADE MUST NOT DIE WITH THE WINDOW.
+# apt used to be a child process of the window, with its output in a pipe: it was
+# enough for the window to die — and it dies easily, since the upgrade replaces
+# the Qt libraries under it — for the pipe to close and apt to quit halfway,
+# leaving dpkg in the middle of the ford. Here the work starts in a transient
+# systemd unit, which is nobody's child: the window WATCHES it by reading the log.
 tx_start() {   # tx_start <azione> [argomenti...]
   [ $# -ge 1 ] || { echo "no action given"; exit 2; }
   if tx_attiva; then echo "a transaction is already running"; exit 3; fi
   : > "$REGISTRO"; chmod 0644 "$REGISTRO"
   scrivi_stato in-corso null "$@"
   if command -v systemd-run >/dev/null 2>&1; then
-    # --collect: se l'unità di ieri è rimasta lì fallita, systemd la raccoglie
-    # invece di rifiutarsi di riusare il nome.
+    # --collect: if yesterday's unit was left there failed, systemd collects it
+    # instead of refusing to reuse the name.
     systemd-run --quiet --collect --unit="$UNITA" --service-type=exec \
       --property=StandardOutput=append:"$REGISTRO" \
       --property=StandardError=append:"$REGISTRO" \
       "$ESECUTORE" "$@" \
       || { scrivi_stato finita 1 "$@"; echo "systemd-run refused"; exit 1; }
   else
-    # Ripiego per un sistema senza systemd: setsid stacca comunque il processo
-    # dalla sessione, che è l'unica cosa che conta qui.
+    # Fallback for a system without systemd: setsid still detaches the process
+    # from the session, which is the only thing that matters here.
     setsid nohup "$ESECUTORE" "$@" >> "$REGISTRO" 2>&1 < /dev/null &
   fi
   echo "started: $*"
 }
 
-# ⚠️ LE INSTALLAZIONI FLATPAK SONO DUE, e questa transazione gira da root.
-# Quella di sistema sta in /var/lib/flatpak; ogni utente puo' averne una sua in
-# ~/.local/share/flatpak, ed e' li' che finiscono gli emulatori installati dai
-# nostri script. Da root quella non si vede: `flatpak update` dice «Nothing to
-# update» e le stesse righe restano nell'elenco per sempre. Quindi si fa il giro
-# degli utenti che ne hanno una e si aggiorna la loro, come loro.
+# ⚠️ THERE ARE TWO FLATPAK INSTALLATIONS, and this transaction runs as root.
+# The system one is in /var/lib/flatpak; each user may have their own in
+# ~/.local/share/flatpak, and that is where the emulators installed by our scripts
+# end up. Root does not see it: `flatpak update` says «Nothing to update» and the
+# same lines stay in the list forever. So we go through the users who have one
+# and update theirs, as them.
 per_ogni_flatpak_utente() {   # per_ogni_flatpak_utente <comando flatpak...>
   local d u h rc=0
   for d in /home/*/.local/share/flatpak; do
@@ -131,14 +130,14 @@ per_ogni_flatpak_utente() {   # per_ogni_flatpak_utente <comando flatpak...>
     h=${d%/.local/share/flatpak}
     u=$(stat -c %U "$d" 2>/dev/null) || continue
     id "$u" >/dev/null 2>&1 || continue
-    # ⚠️ XDG_RUNTIME_DIR via: da root punta a /run/user/0, che l'utente non
-    # puo' scrivere, e dconf riempie il registro di CRITICAL a ogni giro.
+    # ⚠️ XDG_RUNTIME_DIR removed: from root it points to /run/user/0, which the
+    # user cannot write, and dconf fills the log with CRITICAL every time.
     runuser -u "$u" -- env -u XDG_RUNTIME_DIR HOME="$h" "$@" || rc=$?
   done
   return $rc
 }
 
-# Il lavoro vero. Lo chiama systemd (o il ripiego qui sopra), mai l'utente.
+# The real work. Called by systemd (or the fallback above), never by the user.
 esegui_azione() {
   local AZIONE="${1:-}"; shift || true
   local RC=0
@@ -158,17 +157,17 @@ esegui_azione() {
       apt-get "${APTOPT[@]}" full-upgrade || RC=$?
       if command -v flatpak >/dev/null 2>&1; then
         flatpak update -y --noninteractive || RC=$?
-        # ⚠️ E POI SI TOGLIE QUELLO CHE NON SERVE PIU' A NESSUNO. Un runtime
-        # abbandonato da chi lo usava non si aggiorna e non se ne va: resta
-        # nell'elenco degli aggiornamenti a ogni giro, e da fuori sembra un
-        # pacchetto che non riesce ad aggiornarsi. flatpak toglie solo cio' da
-        # cui non dipende piu' niente, quindi qui non si perde nulla di vivo.
+        # ⚠️ AND THEN REMOVE WHAT NOBODY NEEDS ANY MORE. A runtime abandoned by
+        # whoever used it does not update and does not go away: it stays in the
+        # update list every time, and from outside it looks like a package that
+        # fails to update. flatpak removes only what nothing depends on any more,
+        # so nothing alive is lost here.
         flatpak uninstall --unused -y --noninteractive || true
         per_ogni_flatpak_utente flatpak --user update -y --noninteractive || RC=$?
         per_ogni_flatpak_utente flatpak --user uninstall --unused -y --noninteractive
       fi
       if command -v snap >/dev/null 2>&1; then
-        snap refresh || true   # snap dice "no updates" con uscita diversa da 0
+        snap refresh || true   # snap says "no updates" with an exit code other than 0
       fi
       ;;
     installa)
@@ -184,8 +183,9 @@ esegui_azione() {
       apt-get "${APTOPT[@]}" autoremove || true
       ;;
     firmware)
-      # ⚠️ Il firmware si aggiorna UNO alla volta e solo se richiesto per id.
-      # Non è un pacchetto: se va storto non si reinstalla, si cambia scheda.
+      # ⚠️ Firmware is updated ONE at a time and only if requested by id.
+      # It is not a package: if it goes wrong you do not reinstall, you replace
+      # the board.
       [ $# -ge 1 ] || { echo "no device given"; exit 2; }
       id_dispositivi "$@" || exit 2
       for d in "$@"; do
@@ -193,9 +193,9 @@ esegui_azione() {
       done
       ;;
     deb)
-      # Un pacchetto scaricato a mano. ⚠️ Non viene dai nostri repository e
-      # nessuna delle nostre chiavi lo ha firmato: per questo ci si arriva da
-      # skillfish-hub-local, che la password la chiede sempre.
+      # A package downloaded by hand. ⚠️ It does not come from our repositories
+      # and none of our keys signed it: that is why you get here from
+      # skillfish-hub-local, which always asks for the password.
       [ $# -ge 1 ] || { echo "no file given"; exit 2; }
       percorso_sicuro "$1" || exit 2
       apt-get "${APTOPT[@]}" install "$1" || RC=$?
@@ -209,8 +209,8 @@ esegui_azione() {
       [ $# -ge 1 ] || { echo "no file given"; exit 2; }
       percorso_sicuro "$1" || exit 2
       NOME=$(basename "$1"); NOME="${NOME%.flatpakrepo}"
-      # ⚠️ Il nome del remote viene dal nome del file: si tiene solo ciò che è
-      # innocuo, perché finisce in un percorso sotto /var/lib.
+      # ⚠️ The remote name comes from the file name: only what is harmless is
+      # kept, because it ends up in a path under /var/lib.
       NOME=$(printf '%s' "$NOME" | tr -cd 'A-Za-z0-9_-')
       [ -n "$NOME" ] || NOME=repo
       flatpak remote-add --if-not-exists --system --from "$NOME" "$1" || RC=$?
@@ -222,24 +222,25 @@ esegui_azione() {
       ;;
     *) echo "azione sconosciuta: $AZIONE"; exit 2 ;;
   esac
-  # Il conteggio si rifà SEMPRE a fine transazione, così il numero accanto ad
-  # «Aggiornamenti» è vero appena finito invece che vecchio di un giorno.
+  # The count is ALWAYS redone at the end of a transaction, so the number next to
+  # «Aggiornamenti» is true right after instead of a day old.
   #
-  # ⚠️ Si chiama la funzione, e con «dentro». Prima qui si lanciava
-  # skillfish-hub-helper conta, che si tira dietro il controllo «c'è una
-  # transazione in corso? allora non conto» — e la transazione in corso è
-  # QUESTA. Il conteggio si tirava indietro ogni volta e il numero restava
-  # quello del giorno prima, senza che niente segnalasse l'errore.
+  # ⚠️ The function is called, and with «dentro». It used to run
+  # skillfish-hub-helper conta here, which brings along the check «is a
+  # transaction running? then I do not count» — and the running transaction is
+  # THIS one. The count backed out every time and the number stayed that of the
+  # day before, with nothing reporting the error.
   conta_aggiornamenti dentro >/dev/null 2>&1 || true
   scrivi_stato finita "$RC" "$AZIONE" "$@"
   exit "$RC"
 }
 
 conta_aggiornamenti() {   # conta_aggiornamenti [dentro]
-  # ⚠️ Se una transazione sta girando NON si tocca apt: il lock è suo, e
-  # aspettarlo qui vorrebbe dire un timer appeso per mezz'ora. L'eccezione è la
-  # chiamata che arriva dalla fine della transazione stessa, quando apt ha già
-  # finito e il lock è libero: lì il conteggio è proprio quello che serve.
+  # ⚠️ If a transaction is running apt is NOT touched: the lock is its own, and
+  # waiting for it here would mean a timer hanging for half an hour. The exception
+  # is the call coming from the end of the transaction itself, when apt has
+  # already finished and the lock is free: there the count is exactly what is
+  # needed.
   if [ "${1:-}" != dentro ] && tx_attiva; then
     echo "a transaction is running: not counting"; exit 0
   fi
@@ -247,13 +248,13 @@ conta_aggiornamenti() {   # conta_aggiornamenti [dentro]
   APT=$(apt-get -s full-upgrade 2>/dev/null | grep -c '^Inst ')
   FLAT=0; SNAP=0; FW=0
   if command -v flatpak >/dev/null 2>&1; then
-    # ⚠️ PRIMA SI RINFRESCA LA COPIA LOCALE. `remote-ls --updates` risponde
-    # dalla cache appstream: se e' vecchia elenca aggiornamenti che non
-    # esistono piu', `flatpak update` giustamente non li tocca, e l'utente vede
-    # righe che non se ne vanno mai.
+    # ⚠️ THE LOCAL COPY IS REFRESHED FIRST. `remote-ls --updates` answers from the
+    # appstream cache: if it is old it lists updates that no longer exist,
+    # `flatpak update` rightly does not touch them, and the user sees lines that
+    # never go away.
     flatpak update --appstream -y >/dev/null 2>&1 || true
     FLAT=$(flatpak --system remote-ls --updates --columns=application 2>/dev/null | grep -cv '^Application ID$')
-    # ⚠️ e quelle dell'utente, che da root non si contano da sole
+    # ⚠️ and the user's ones, which root does not count by itself
     for _d in /home/*/.local/share/flatpak; do
       [ -d "$_d/app" ] || continue
       _h=${_d%/.local/share/flatpak}
@@ -276,7 +277,7 @@ conta_aggiornamenti() {   # conta_aggiornamenti [dentro]
   cat "$CONTEGGIO"
 }
 
-repo_aggiungi() {   # repo_aggiungi <nome> <base64 del file .sources>
+repo_aggiungi() {   # repo_aggiungi <name> <base64 of the .sources file>
   local NAME="${1:-}" B64="${2:-}"
   safe_name "$NAME"
   local F="${SRCDIR}/${NAME}.sources" RC=0
@@ -296,7 +297,7 @@ repo_aggiungi() {   # repo_aggiungi <nome> <base64 del file .sources>
   echo "OK repo-add ${NAME}"
 }
 
-repo_togli() {   # repo_togli <nome>
+repo_togli() {   # repo_togli <name>
   local NAME="${1:-}"
   safe_name "$NAME"
   rm -f "${SRCDIR}/${NAME}.sources" "${SRCDIR}/${NAME}.list"
@@ -304,7 +305,7 @@ repo_togli() {   # repo_togli <nome>
   echo "OK repo-remove ${NAME}"
 }
 
-repo_accendi() {   # repo_accendi <nome> <0|1>
+repo_accendi() {   # repo_accendi <name> <0|1>
   local NAME="${1:-}" EN="${2:-1}" F
   safe_name "$NAME"
   F="${SRCDIR}/${NAME}.sources"
@@ -324,7 +325,7 @@ repo_accendi() {   # repo_accendi <nome> <0|1>
   echo "OK repo-enable ${NAME}=${EN}"
 }
 
-chiave_aggiungi() {   # chiave_aggiungi <nome> <base64 della chiave armored>
+chiave_aggiungi() {   # chiave_aggiungi <name> <base64 of the armored key>
   local NAME="${1:-}" B64="${2:-}"
   safe_name "$NAME"
   local F="${KEYDIR}/${NAME}.gpg"

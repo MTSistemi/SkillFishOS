@@ -85,8 +85,8 @@ async function carica(){
   S=await api("/api/giochi"); if(!S||!S.ok){ toast(S.error); return; }
   const m=S.mesa||{}, ms=S.mesa_sistema||{};
   $("#m_steam").checked=!!m.steam; $("#m_heroic").checked=!!m.heroic; $("#m_sys").checked=!!ms.attivo;
-  // con il driver di sistema acceso i lanciatori lo prendono da li':
-  // le due caselle non decidono piu' niente e non devono sembrare una scelta.
+  // with the system driver on, the launchers take it from there:
+  // the two boxes no longer decide anything and must not look like a choice.
   $("#m_steam").disabled=$("#m_heroic").disabled=!!ms.attivo||!ms.installata;
   $("#mesanota").textContent=ms.attivo?C("With the system driver on, the launchers take it from there."):"";
   $("#m_sys").disabled=!ms.installata;

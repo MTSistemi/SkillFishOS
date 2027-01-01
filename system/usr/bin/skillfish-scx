@@ -3,15 +3,15 @@
 #
 #     skillfish-scx esegui|stato|azzera
 #
-# `esegui` non torna: e' il processo principale del servizio. Resta acceso
-# finche' esiste la bandierina /run/skillfish/gamemode/attivo (la scrive il
-# gancio di GameMode); se la bandierina non c'e' proprio all'avvio, vuol dire
-# che qualcuno lo ha acceso a mano e allora si resta su finche' non lo fermano.
+# `esegui` does not return: it is the main process of the service. It stays up as long
+# as the flag /run/skillfish/gamemode/attivo exists (written by the GameMode hook);
+# if the flag is not there at startup, someone turned it on by hand, and then it
+# stays up until it is stopped.
 #
-# ⚠️ Se il kernel caccia lo scheduler ("runnable task stall", la malattia di
-# lavd su questa scheda) il contatore sale e dopo due volte questo servizio si
-# rifiuta di partire: meglio senza scheduler che con il desktop che si pianta
-# ogni quaranta secondi. `skillfish-scx azzera` per ricominciare.
+# ⚠️ If the kernel kicks the scheduler out ("runnable task stall", what lavd suffers
+# from on this board) the counter goes up, and after two times this service refuses
+# to start: better no scheduler than a desktop that freezes every forty seconds.
+# `skillfish-scx azzera` to start over.
 set -u
 L() { printf '%s' "$2"; }
 [ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
@@ -40,8 +40,8 @@ if [ "$N" -ge "$MAX" ]; then
     exit 0
 fi
 [ -x "$BIN" ] || { echo "$(date +%F' '%T) $BIN is missing" >> "$LOG"; exit 0; }
-# ⚠️ nessuna bandierina, nessuno scheduler: se il gioco e' gia' finito (o era
-# solo il test di gamemoded) non c'e' niente da accendere
+# ⚠️ no flag, no scheduler: if the game is already over (or it was only the
+# gamemoded test) there is nothing to turn on
 if [ ! -e "$BANDIERINA" ]; then
     echo "$(date +%F' '%T) no flag: not starting" >> "$LOG"
     exit 0
@@ -52,7 +52,7 @@ echo "$(date +%F' '%T) starting $(basename "$BIN")" >> "$LOG"
 PID=$!
 trap 'kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null; exit 0' TERM INT
 
-# la bandierina comanda: quando sparisce si spegne, punto
+# the flag is in charge: when it disappears we stop, period
 while kill -0 "$PID" 2>/dev/null; do
     if [ ! -e "$BANDIERINA" ]; then
         echo "$(date +%F' '%T) flag gone: stopping" >> "$LOG"

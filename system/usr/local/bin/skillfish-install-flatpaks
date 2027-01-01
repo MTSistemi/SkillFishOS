@@ -1,22 +1,22 @@
 #!/bin/bash
-# Installa le applicazioni che l'utente ha scelto al primo avvio, scrivendo
-# lo stato dove una finestra puo' leggerlo.
+# Installs the applications the user picked at first boot, writing the state
+# where a window can read it.
 #
-# PERCHE' NON STANNO DENTRO L'IMMAGINE
-# Sono circa sei gigabyte: Steam, Heroic, gli emulatori, un browser, i runtime
-# freedesktop. Le vecchie immagini li avevano solo perche' eggs clonava la
-# scheda intera, ed e' il motivo per cui pesavano 4,7 GB contro i 3,0 di adesso.
-# Metterli dentro vuol dire un'immagine che uno scarica in mezz'ora in piu' e
-# che invecchia al primo aggiornamento di Steam.
+# WHY THEY ARE NOT INSIDE THE IMAGE
+# It is about six gigabytes: Steam, Heroic, the emulators, a browser, the
+# freedesktop runtimes. The old images had them only because eggs cloned the whole
+# board, which is why they weighed 4.7 GB against 3.0 now.
+# Putting them inside means an image that takes half an hour longer to download
+# and that is out of date at the first Steam update.
 #
-# ⚠️ E NON SI DECIDE PIU' NOI QUALI. Fino alla 26.06.5 l'elenco era scritto qui
-# dentro e tutti si ritrovavano Chrome, volenti o nolenti. Adesso l'elenco lo
-# scrive la finestra di primo avvio in primo-avvio-scelte.txt.
+# ⚠️ AND WE NO LONGER DECIDE WHICH ONES. Up to 26.06.5 the list was written in
+# here and everyone ended up with Chrome, like it or not. Now the list is written
+# by the first boot window in primo-avvio-scelte.txt.
 #
-# ⚠️ E SE L'UTENTE RIAVVIA A META'?
-# Non si perde niente: il segnaposto si scrive SOLO quando sono andate a buon
-# fine tutte, quindi al riavvio il servizio riparte, e flatpak riprende gli
-# scaricamenti da dove erano arrivati (ostree tiene i pezzi gia' presi).
+# ⚠️ AND IF THE USER REBOOTS HALFWAY?
+# Nothing is lost: the marker is written ONLY when all of them have succeeded, so
+# after the reboot the service starts again, and flatpak resumes the downloads
+# from where they were (ostree keeps the pieces it already has).
 set -u
 
 SEGNA=/var/lib/skillfish/.flatpaks-installed
@@ -41,18 +41,18 @@ if grep -qw 'boot=live' /proc/cmdline 2>/dev/null; then
     exit 0
 fi
 
-# ⚠️ Senza scelte NON si installa niente. Prima qui c'era una lista fissa e il
-# servizio partiva da solo al primo avvio: adesso aspetta che qualcuno abbia
-# detto cosa vuole. Se il file non c'e', il servizio esce e la finestra di
-# primo avvio fara' la domanda al prossimo accesso.
+# ⚠️ Without choices NOTHING is installed. There used to be a fixed list here and
+# the service started by itself at first boot: now it waits for someone to say
+# what they want. If the file is missing, the service exits and the first boot
+# window will ask at the next login.
 if [ ! -s "$SCELTE" ]; then
     log "no choice yet: waiting for the user to say what they want"
     exit 0
 fi
 
-# --- che nome ha, questa cosa -----------------------------------------------
-# Nel catalogo, accanto a ogni id, c'e' il nome da mostrare. Serve alla
-# finestra: "com.heroicgameslauncher.hgl" non lo legge nessuno.
+# --- what this thing is called ----------------------------------------------
+# In the catalog, next to each id, there is the name to show. The window needs it:
+# nobody reads "com.heroicgameslauncher.hgl".
 nome_di() {
     python3 - "$CATALOGO" "$1" <<'PY' 2>/dev/null || echo "$1"
 import json, sys
@@ -76,12 +76,12 @@ log "to install: ${IDS[*]}"
 mkdir -p "$(dirname "$STATO")"
 declare -A ERRORI=()
 
-# --- il file di stato -------------------------------------------------------
-# Lo scrive questo script e lo legge la finestra. Niente D-Bus, niente socket:
-# un file che si puo' guardare con cat quando qualcosa non torna.
+# --- the state file ---------------------------------------------------------
+# This script writes it and the window reads it. No D-Bus, no sockets:
+# a file you can look at with cat when something does not add up.
 #
-# ⚠️ Si scrive di fianco e poi si sposta: la finestra lo rilegge ogni secondo e
-# senza questo prenderebbe un JSON scritto a meta'.
+# ⚠️ It is written to the side and then moved: the window rereads it every second
+# and without this it would get a half-written JSON.
 scrivi_stato() { # scrivi_stato <indice-corrente> <percentuale> <fase>
     local corrente="$1" perc="$2" fase="$3" i st p
     {
@@ -119,14 +119,14 @@ wait_for_network() { # wait_for_network <current index>
     return 1
 }
 
-# --- quanto e' arrivato -----------------------------------------------------
-# ⚠️ NON si legge la percentuale dall'output di flatpak: la scrive con i
-# ritorni a capo del terminale e cambia da una versione all'altra. Si guarda
-# invece quanto e' cresciuto il repository ostree rispetto a quanto pesa la
-# roba da scaricare, che e' un numero che flatpak stesso ci dice.
+# --- how much has arrived ---------------------------------------------------
+# ⚠️ The percentage is NOT read from the flatpak output: it is written with
+# terminal carriage returns and changes from one version to another. Instead we
+# look at how much the ostree repository has grown compared with the size of
+# what has to be downloaded, a number flatpak itself tells us.
 kb_repo() { du -sk "$REPO" 2>/dev/null | cut -f1; }
 
-peso_atteso() { # peso_atteso <id> -> KB, 0 se non si sa
+peso_atteso() { # peso_atteso <id> -> KB, 0 if unknown
     local r
     r=$(flatpak remote-info --system --cached flathub "$1" 2>/dev/null \
         || flatpak remote-info --system flathub "$1" 2>/dev/null)
@@ -189,7 +189,7 @@ for i in "${!IDS[@]}"; do
                 [ "$P" -gt 99 ] && P=99
                 [ "$P" -lt 0 ] && P=0
             else
-                P=-1   # non si sa: la finestra mostra una barra indeterminata
+                P=-1   # unknown: the window shows an indeterminate bar
             fi
             scrivi_stato "$i" "$P" "scarico"
             sleep 2
@@ -212,29 +212,29 @@ for i in "${!IDS[@]}"; do
     scrivi_stato $((i + 1)) 0 "scarico"
 done
 
-# --- i permessi e la cartella dei giochi ------------------------------------
-# Si fa adesso, non prima: un override di flatpak si scrive solo per una
-# applicazione che esiste.
+# --- permissions and the games folder ---------------------------------------
+# Done now, not earlier: a flatpak override can only be written for an
+# application that exists.
 if [ -x /usr/local/bin/skillfish-giochi-cartella ]; then
     /usr/local/bin/skillfish-giochi-cartella >> /var/log/skillfish-flatpaks.log 2>&1 \
         || log "WARNING: the games folder was not set up"
 fi
 
-# --- il menu si accorge delle applicazioni nuove ----------------------------
-# ⚠️ SENZA QUESTO ESCONO CON L'ICONA SBAGLIATA. I flatpak arrivano mentre la
-# sessione e' gia' aperta, e KDE tiene in cache elenco e icone: le voci nuove
-# restano con un'icona generica finche' la cache non si ricostruisce.
+# --- the menu notices the new applications ----------------------------------
+# ⚠️ WITHOUT THIS THEY SHOW UP WITH THE WRONG ICON. The flatpaks arrive while the
+# session is already open, and KDE caches the list and the icons: the new entries
+# keep a generic icon until the cache is rebuilt.
 #
-# ⚠️ E kbuildsycoca6 va lanciato DENTRO la sessione, con il suo ambiente. Da
-# root, senza quelle variabili, ricostruisce una cache che non e' quella
-# dell'utente e sullo schermo non cambia niente. Le variabili si prendono da
-# plasmashell, che nella sessione c'e' per definizione.
+# ⚠️ And kbuildsycoca6 has to be run INSIDE the session, with its environment.
+# As root, without those variables, it rebuilds a cache that is not the user's and
+# nothing changes on screen. The variables are taken from plasmashell, which is in
+# the session by definition.
 UT=$(awk -F: '$3 >= 1000 && $3 < 65000 { print $1; exit }' /etc/passwd)
 PL=""
 [ -n "$UT" ] && PL=$(pgrep -u "$UT" -x plasmashell 2>/dev/null | head -1)
 if [ -n "$PL" ] && [ -r "/proc/$PL/environ" ]; then
-    # una variabile alla volta, non una riga sola da spezzare: un valore con
-    # uno spazio dentro rompe tutto in silenzio.
+    # one variable at a time, not a single line to split: a value with
+    # a space inside breaks everything silently.
     var_di() { tr '\0' '\n' < "/proc/$PL/environ" | sed -n "s/^$1=//p" | head -1; }
     runuser -u "$UT" -- env \
         DISPLAY="$(var_di DISPLAY)" \
@@ -247,10 +247,10 @@ if [ -n "$PL" ] && [ -r "/proc/$PL/environ" ]; then
         || log "menu not updated: it sorts itself out at the next login"
 fi
 
-# Il segnaposto lo scrive lo script, non systemd con un ExecStartPost.
-# Prima veniva scritto SEMPRE, anche quando tutti gli scaricamenti erano
-# falliti: il registro prometteva "riprovo al prossimo avvio" e invece il
-# servizio non ripartiva mai piu'. Adesso si segna fatto solo se e' vero.
+# The marker is written by the script, not by systemd with an ExecStartPost.
+# It used to be written ALWAYS, even when every download had failed: the log
+# promised "I will retry at the next boot" and instead the service never ran
+# again. Now it is marked as done only if that is true.
 MANCATE=${#ERRORI[@]}
 if [ "$MANCATE" -eq 0 ]; then
     mkdir -p "$(dirname "$SEGNA")"

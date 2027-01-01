@@ -6,25 +6,24 @@ Comment=Translucent desktop overlay with live sensors
 Comment[it]=Pannello traslucido con i sensori in tempo reale
 Comment[pl]=Przezroczysta nakladka pulpitu z czujnikami na zywo
 Comment[uk]=Напівпрозорий шар робочого столу з датчиками наживо
-# Exec chiama un percorso assoluto, senza argomenti e senza virgolette, e NON
-# e' una questione di eleganza. Qui c'era:
+# Exec calls an absolute path, with no arguments and no quotes, and it is NOT a
+# matter of elegance. It used to be:
 #
 #   Exec=sh -c 'env LANG=C.UTF-8 conky -p 8 -c "$HOME/.config/conky/skillfish.conf"'
 #
-# che al login non ha mai funzionato. KDE non esegue questo file direttamente:
-# lo converte in un servizio systemd, e in quel passaggio le virgolette vengono
-# lette con le regole dei .desktop invece che con quelle della shell. Nel
-# journal si vedeva:
+# which never worked at login. KDE does not run this file directly: it converts
+# it into a systemd service, and in that step the quotes are read with the
+# .desktop rules instead of the shell's. The journal showed:
 #
 #   Ignoring unknown escape sequences: "env LANG=C.UTF-8 conky -p 8 -c "$HOME/..."
 #   conky: cannot open $HOME/.config/conky/skillfish.conf: No such file or directory
 #
-# cioe' $HOME arrivava a conky come stringa letterale. Lanciato a mano andava,
-# perche' li' le virgolette le interpreta la shell: e' per questo che sembrava
-# un problema di finestra o di tempi di avvio.
+# that is, $HOME reached conky as a literal string. Launched by hand it worked,
+# because there the shell interprets the quotes: that is why it looked like a
+# window or startup timing problem.
 #
-# Il ritardo (-p 8) e la variabile LANG ora stanno dentro lo script, che e'
-# l'unico posto dove nessuno puo' piu' rimaneggiare il quoting.
+# The delay (-p 8) and the LANG variable now live inside the script, which is
+# the only place where nobody can mangle the quoting any more.
 Exec=/usr/local/bin/skillfish-hud
 X-KDE-autostart-phase=2
 NoDisplay=true

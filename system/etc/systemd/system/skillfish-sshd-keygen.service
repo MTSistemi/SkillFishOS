@@ -1,22 +1,22 @@
 [Unit]
-# Genera le chiavi host di SSH al primo avvio.
+# Generates the SSH host keys at first boot.
 #
-# PERCHE' SERVE
-# L'immagine non contiene le chiavi host, ed e' giusto cosi': spedirle
-# significherebbe dare a tutte le installazioni la stessa identita', cioe' un
-# buco di sicurezza. Il problema e' che nella 26.06.3-rc2 nessuno le
-# rigenerava, quindi su un'installazione fresca ssh.service falliva:
+# WHY IT IS NEEDED
+# The image contains no host keys, and rightly so: shipping them would give all
+# installations the same identity, that is a security hole. The problem is that
+# in 26.06.3-rc2 nobody regenerated them, so on a fresh install ssh.service
+# failed:
 #
 #   Job for ssh.service failed because the control process exited with error
 #   ssh.service: Start request repeated too quickly
 #   ssh.service: Failed with result 'start-limit-hit'
 #
-# Verificato in VM: bastava `ssh-keygen -A` per farlo partire. Debian ha gia'
-# un sshd-keygen.service collegato via .wants, ma sull'immagine prodotta da
-# eggs non entra in funzione; questa unita' e' esplicita e non dipende da
-# quell'aggancio.
+# Verified in a VM: `ssh-keygen -A` was enough to get it started. Debian already
+# has an sshd-keygen.service linked via .wants, but on the image produced by
+# eggs it does not come into play; this unit is explicit and does not depend on
+# that hook.
 #
-# ConditionPathExists negato: se la chiave c'e' gia', l'unita' viene saltata.
+# Negated ConditionPathExists: if the key is already there, the unit is skipped.
 Description=SkillFishOS - genera le chiavi host SSH al primo avvio
 Documentation=man:ssh-keygen(1)
 ConditionPathExists=!/etc/ssh/ssh_host_ed25519_key

@@ -1,12 +1,12 @@
-SkillFish Steampunk — palette unificata + colori terminale
+SkillFish Steampunk - one palette and the terminal colours
 ==========================================================
-PALETTE.md  -> tutti i codici colore (ottone, rame, scuri, accenti, testo)
-              da riusare in GTK, Kvantum, barra, menu, ecc.
+PALETTE.md  -> all the colour codes (brass, copper, darks, accents, text)
+              to reuse in GTK, Kvantum, panel, menu and so on.
 
-TERMINALI:
-  foot     ->  unisci la sezione di  foot.ini  nel tuo ~/.config/foot/foot.ini
-  kitty    ->  copia  skillfish-steampunk.conf  in ~/.config/kitty/ e in kitty.conf:
+TERMINALS:
+  foot     ->  merge the section of  foot.ini  into your ~/.config/foot/foot.ini
+  kitty    ->  copy  skillfish-steampunk.conf  to ~/.config/kitty/ and in kitty.conf:
                  include skillfish-steampunk.conf
-  alacritty->  copia  skillfish-steampunk.toml  in ~/.config/alacritty/ e in alacritty.toml:
+  alacritty->  copy  skillfish-steampunk.toml  to ~/.config/alacritty/ and in alacritty.toml:
                  [general]
                  import = ["~/.config/alacritty/skillfish-steampunk.toml"]

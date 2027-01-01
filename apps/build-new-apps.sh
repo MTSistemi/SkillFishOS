@@ -32,25 +32,25 @@ EOF
 build skillfish-kernel-switch "python3, python3-pyqt6, polkitd | policykit-1, grub2-common" \
   "SkillFishOS Kernel Switch - choose the boot kernel (GRUB default / boot-once)" \
   /usr/local/bin/skillfish-kernel-manager /usr/local/bin/skillfish-kernel-helper /usr/share/applications/os.skillfish.kernel.desktop
-# I due file si chiamavano skillfish-kernel-switch e skillfish-grub-helper, sono
-# stati rinominati e questo script non era stato aggiornato: la build si fermava
-# qui. Il NOME DEL PACCHETTO resta skillfish-kernel-switch di proposito, perche'
-# cambiarlo obbligherebbe chi lo ha gia' installato a reinstallarlo a mano.
+# The two files were called skillfish-kernel-switch and skillfish-grub-helper,
+# they were renamed and this script had not been updated: the build stopped
+# here. The PACKAGE NAME stays skillfish-kernel-switch on purpose, because
+# changing it would force whoever has it installed to reinstall it by hand.
 
 build skillfish-monitor "python3, python3-pyqt6, skillfish-tuner" \
   "SkillFishOS Monitor - live temperature/frequency/voltage/fan charts" \
   /usr/local/bin/skillfish-monitor /usr/share/applications/os.skillfish.monitor.desktop
 
-# L'icona e' la borsa steampunk del NOSTRO tema — quella che SkillFishSteampunk
-# usa per Discover, di cui l'Hub prende il posto nella barra — copiata come
-# skillfish-hub invece di puntare al nome "plasmadiscover". Quel nome appartiene
-# a plasma-discover-common: se un domani togliamo Discover dalla ISO l'Hub
-# resterebbe con un quadrato vuoto.
-# Sta in due temi apposta: in SkillFishSteampunk, che e' quello attivo, e in
-# hicolor, che e' il ripiego per chi cambia tema — senza la copia in hicolor
-# ricadrebbe sulla borsa blu di KDE, che col nostro ottone non c'entra niente.
-# I PNG servono perche' nel codice l'icona della finestra e' un PERCORSO passato
-# a QPixmap, non un nome di tema.
+# The icon is the steampunk bag of OUR theme — the one SkillFishSteampunk uses
+# for Discover, whose place in the panel the Hub takes — copied as
+# skillfish-hub instead of pointing to the name "plasmadiscover". That name
+# belongs to plasma-discover-common: if one day we remove Discover from the ISO
+# the Hub would be left with an empty square.
+# It goes into two themes on purpose: SkillFishSteampunk, the active one, and
+# hicolor, the fallback for whoever changes theme — without the hicolor copy it
+# would fall back to KDE's blue bag, which has nothing to do with our brass.
+# The PNGs are needed because in the code the window icon is a PATH passed to
+# QPixmap, not a theme name.
 build skillfish-hub "python3, python3-pyqt6, polkitd | policykit-1" \
   "SkillFishOS Hub - install and update SkillFishOS software from our repo" \
   /usr/local/bin/skillfish-hub /usr/share/applications/os.skillfish.hub.desktop \
@@ -60,13 +60,13 @@ build skillfish-hub "python3, python3-pyqt6, polkitd | policykit-1" \
   /usr/share/icons/hicolor/scalable/apps/skillfish-hub.svg \
   /usr/share/icons/SkillFishSteampunk/scalable/apps/skillfish-hub.svg
 
-# Gli emulatori NON possono stare nella ISO: EmuDeck installa tutto nella home
-# dell'utente (flatpak --user e AppImage in ~/Applications), e la ISO replica
-# /etc/skel, non la home di chi ha costruito il sistema. Quindi vanno reinstallati
-# su ogni macchina, e servono due voci nel menu Giochi — che e' esattamente dove
-# la gente va a cercarli e non trova niente.
-# Pacchetto separato e non dentro un altro perche' non c'entra con nessuna delle
-# nostre app: sono due script e due voci di menu, pochi KB.
+# The emulators can NOT be in the ISO: EmuDeck installs everything in the
+# user's home (flatpak --user and AppImage in ~/Applications), and the ISO
+# replicates /etc/skel, not the home of whoever built the system. So they have
+# to be reinstalled on every machine, and two entries are needed in the Games
+# menu — which is exactly where people go looking and find nothing.
+# A separate package rather than inside another because it has nothing to do
+# with any of our apps: two scripts and two menu entries, a few KB.
 build skillfish-emulators "flatpak, curl" \
   "SkillFishOS Emulators - install emulators after the installation (EmuDeck or one by one)" \
   /usr/local/share/skillfish/install-emudeck.sh \

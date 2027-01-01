@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# SkillFishOS Fan Control — la curva della ventola in una finestra.
+# SkillFishOS Fan Control — the fan curve in a window.
 #
-# COSA FA E COSA NON FA QUESTA FINESTRA
-# Non muove niente. La ventola la muove skillfish-fand, che gira sempre; qui si
-# disegna la curva, si scelgono i sensori e si guarda cosa sta succedendo. E'
-# una divisione voluta: il raffreddamento non puo' dipendere da una finestra
-# aperta, e una finestra non ha bisogno di essere root per mostrare un grafico.
+# WHAT THIS WINDOW DOES AND DOES NOT DO
+# It moves nothing. The fan is driven by skillfish-fand, which always runs; here
+# you draw the curve, choose the sensors and watch what is happening. The split
+# is deliberate: cooling cannot depend on an open window, and a window does not
+# need to be root to show a chart.
 #
-# PERCHE' NON COOLERCONTROL
-# CoolerControl e' un ottimo programma e fa molto piu' di questo. Ma elenca
-# tutto quello che il chip dichiara, e sulle nostre due macchine la maggior
-# parte di quei canali e' finta: sulla BC-250 il chip dichiara otto ventole e ne
-# esiste una, dichiara quattordici tensioni e ne legge tre, e le due che
-# contano davvero — +12V e +5V — danno zero fisso. Sul Fujitsu di sviluppo un
-# ingresso dichiara 127,5 gradi mentre la CPU ne fa 47.
-# Il punto non e' l'ordine: se qualcuno aggancia una curva a un canale che e'
-# una costante, la ventola non salira' mai. Qui si mostra solo cio' che la
-# macchina legge davvero, e cio' che e' sospetto viene detto (vedi hwmon.py).
+# WHY NOT COOLERCONTROL
+# CoolerControl is an excellent program and does much more than this. But it
+# lists everything the chip declares, and on our two machines most of those
+# channels are fake: on the BC-250 the chip declares eight fans and one exists,
+# declares fourteen voltages and reads three, and the two that really matter
+# — +12V and +5V — give a constant zero. On the development Fujitsu one input
+# declares 127,5 degrees while the CPU is at 47.
+# The point is not tidiness: if someone hooks a curve to a channel that is a
+# constant, the fan will never speed up. Here we show only what the machine
+# really reads, and what is suspect is flagged (see hwmon.py).
 #
-# ⚠️ LE ETICHETTE LE SCRIVE CHI USA IL PROGRAMMA. Sul Fujitsu le tensioni non
-# hanno nome nemmeno per il driver: si chiamano in0, in2, in6, perche' il
-# driver non sa come sono cablate su quella scheda. Nessun programma puo'
-# saperlo. Chi ha la macchina davanti si'.
+# ⚠️ THE LABELS ARE WRITTEN BY WHOEVER USES THE PROGRAM. On the Fujitsu the
+# voltages have no name even for the driver: they are called in0, in2, in6,
+# because the driver does not know how they are wired on that board. No program
+# can know that. Whoever has the machine in front of them does.
 import io
 import json
 import os
@@ -40,10 +40,10 @@ from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                              QToolButton, QComboBox, QInputDialog, QDialog,
                              QSizePolicy, QFrame)
 
-# ⚠️ Il nome dell'icona deve esistere ESATTAMENTE cosi' nel tema, anche in png:
-# se manca, KDE taglia dopo l'ultimo trattino e ripiega su «skillfish», che nel
-# tema c'e', e sullo schermo esce il pesce di sistema senza un errore da
-# nessuna parte. Successo col Tuner.
+# ⚠️ The icon name must exist EXACTLY like this in the theme, png included: if
+# missing, KDE cuts after the last dash and falls back to «skillfish», which is
+# in the theme, and the system fish shows on screen with no error anywhere.
+# Happened with the Tuner.
 ICON = "/usr/share/icons/hicolor/256x256/apps/skillfish-fan.png"
 HELPER = "/usr/local/bin/skillfish-fan-helper"
 CONF = "/etc/skillfish/ventola.json"
@@ -51,25 +51,24 @@ STATO = "/run/skillfish/ventola.json"
 ETICHETTE = "/etc/skillfish/sensori.json"
 PROVA = "/etc/skillfish/ventola-prova.json"
 
-# Quanto e' larga la colonna dei comandi. Fissa e non elastica: sotto i
-# quattrocento pixel i cursori e le caselle si schiacciano, e sopra i
-# cinquecento la colonna comincia a rubare spazio al grafico, che e' la
-# cosa che si guarda.
+# How wide the controls column is. Fixed and not elastic: under four hundred
+# pixels the sliders and boxes get squashed, and above five hundred the column
+# starts stealing space from the chart, which is what you look at.
 LARGHEZZA_COLONNA = 250
-# La colonna delle tessere a destra del grafico.
+# The column of tiles to the right of the chart.
 LARGHEZZA_TESSERE = 168
 
 
 # ---------- i18n ----------
 def _detect_lang():
-    # Ordine standard dei locale: LC_ALL batte LC_MESSAGES batte LANG.
+    # Standard order of the locale: LC_ALL beats LC_MESSAGES beats LANG.
     val = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
            or os.environ.get("LANG") or os.environ.get("LANGUAGE") or "")
     v = val.lower()
     if v.startswith("it"):
         return "it"
-    # "uk" e' il codice della lingua ucraina; "ua" e' quello del PAESE e non
-    # dovrebbe comparire, ma nei locale scritti a mano capita.
+    # "uk" is the code of the Ukrainian language; "ua" is the COUNTRY's and should
+    # not show up, but in hand-written locales it happens.
     if v.startswith("ua"):
         return "uk"
     codice = v.replace("-", "_").split(".")[0].split("@")[0].split("_")[0].strip()
@@ -80,7 +79,7 @@ def _detect_lang():
 
 LANG = _detect_lang()
 
-# ⚠️ Il dizionario condiviso non deve mai impedire alla finestra di aprirsi.
+# ⚠️ The shared dictionary must never stop the window from opening.
 try:
     sys.path.insert(0, "/usr/share/skillfish")
     from i18n import traduttore as _traduttore
@@ -91,21 +90,20 @@ except Exception:
 
 
 def L(it, en):
-    u"""La stringa in italiano o quella tradotta dal dizionario condiviso.
+    u"""The Italian string or the one translated by the shared dictionary.
 
-    ⚠️ TUTTO CIO' CHE CHIAMA L() DEVE STARE SOTTO QUESTA RIGA. Nel pannello AI
-    una costante che chiamava L() era finita venti righe piu' in su della sua
-    definizione: il corpo del modulo si esegue dall'alto in basso, quindi la
-    chiamata avveniva prima che la funzione esistesse e la finestra non si
-    apriva affatto. py_compile passava, perche' e' un errore di esecuzione, non
-    di sintassi."""
+    ⚠️ EVERYTHING THAT CALLS L() MUST BE BELOW THIS LINE. In the AI panel a
+    constant calling L() had ended up twenty lines above its definition: the
+    module body runs top to bottom, so the call happened before the function
+    existed and the window did not open at all. py_compile passed, because it
+    is a runtime error, not a syntax one."""
     return it if LANG == "it" else _TR(en)
 
 
-# Il pallino con il punto interrogativo, condiviso con le altre applicazioni.
-# ⚠️ L'import sta dentro a un try: base e le app sono pacchetti diversi, e su
-# una macchina aggiornata a meta' un import secco chiuderebbe la finestra
-# invece di togliere un bottoncino.
+# The dot with the question mark, shared with the other applications.
+# ⚠️ The import is inside a try: base and the apps are different packages, and on
+# a half-updated machine a plain import would close the window instead of just
+# dropping a little button.
 try:
     from aiuto import Aiuto
 except Exception:
@@ -121,10 +119,10 @@ except Exception:
             QMessageBox.information(self.window(), self._ti or L("Aiuto", "Help"), self._t)
 
 
-# ---------- i preset ----------
-# ⚠️ I numeri non sono inventati: vengono dalla risposta MISURATA della ventola
-# della BC-250, che a PWM 20 fa 567 giri, a 90 ne fa 1244 e a 255 ne fa 3100,
-# in modo lineare, e che non si e' mai fermata nemmeno all'8%.
+# ---------- the presets ----------
+# ⚠️ The numbers are not made up: they come from the MEASURED response of the
+# BC-250 fan, which at PWM 20 does 567 rpm, at 90 does 1244 and at 255 does
+# 3100, linearly, and never stopped even at 8%.
 PRESET = {
     "silenzioso": [[45, 20], [60, 30], [70, 45], [80, 70], [88, 100]],
     "equilibrato": [[40, 30], [55, 40], [65, 60], [75, 85], [85, 100]],
@@ -435,7 +433,7 @@ def _aiuto(chiave, parent=None):
     return Aiuto(corpo, titolo, parent)
 
 
-# ---------- il grafico ----------
+# ---------- the chart ----------
 OTTONE = QColor("#d8a849")
 OTTONE_SCURO = QColor("#8a6a2a")
 FONDO = QColor("#1b1713")
@@ -444,22 +442,20 @@ VIVO = QColor("#7fd4ff")
 
 
 class Grafico(QWidget):
-    u"""L'unico grafico: gli ultimi minuti che scorrono.
+    u"""The only chart: the last few minutes scrolling by.
 
-    Orizzontale = il tempo. Verticale = 0-100. Ci finisce dentro tutto quello
-    che la macchina legge davvero: temperature, la ventola in percento, i giri,
-    i watt, le tensioni.
+    Horizontal = time. Vertical = 0-100. Everything the machine really reads
+    goes into it: temperatures, the fan in percent, rpm, watts, voltages.
 
-    ⚠️ UN GRAFICO SOLO, ed e' il motivo per cui questa applicazione esiste: con
-    uno solo si tiene d'occhio tutto insieme; con due o tre si passa dall'uno
-    all'altro di continuo e le cose da confrontare finiscono su schermate
-    diverse.
+    ⚠️ ONE CHART ONLY, and it is the reason this application exists: with one
+    you keep an eye on everything together; with two or three you keep jumping
+    between them and the things to compare end up on different screens.
 
-    ⚠️ CI SONO CINQUE UNITA' DI MISURA MESSE INSIEME. Non esiste un asse
-    verticale solo che vada bene per gradi, percento, giri, watt e volt, quindi
-    ogni serie viene portata su una scala 0-100 sua. Il valore vero si legge in
-    tre modi: nella tessera, passandoci sopra col puntatore, e aprendo la serie
-    da sola — che e' l'unico posto dove gli assi portano i numeri veri.
+    ⚠️ THERE ARE FIVE UNITS OF MEASURE PUT TOGETHER. No single vertical axis
+    suits degrees, percent, rpm, watts and volts, so each series is brought to
+    its own 0-100 scale. The real value is read in three ways: in the tile, by
+    hovering over it with the pointer, and by opening the series on its own —
+    the only place where the axes carry the real numbers.
     """
 
     FINESTRA = 300            # secondi di storia tenuti
@@ -476,14 +472,14 @@ class Grafico(QWidget):
         self.serie = {}
         self.ordine = []
         self.nuova_serie = None
-        self.apri_serie = None     # richiamo: apri questa serie da sola
-        self.cursore = None        # posizione del puntatore
-        self.sotto = None          # la linea che ha sotto: e' l'unica che legge
+        self.apri_serie = None     # callback: open this series on its own
+        self.cursore = None        # position of the pointer
+        self.sotto = None          # the line under it: the only one it reads
         self._inizio = self._fine = 0.0
-        # ⚠️ LA CURVA STA DENTRO AL GRAFICO, nell'angolo in basso a sinistra.
-        # Copre un pezzo — non c'e' modo di evitarlo — ma quell'angolo e' il
-        # meno frequentato: sotto al venti per cento ci passano solo le linee di
-        # una macchina che sta ferma davvero. Si richiude col triangolino.
+        # ⚠️ THE CURVE SITS INSIDE THE CHART, in the bottom-left corner. It covers
+        # a piece — there is no way around it — but that corner is the least
+        # busy one: below twenty percent only the lines of a really idle machine
+        # pass. It folds away with the little triangle.
         self.inserto = CurvaEditor(self)
         self.bottone_inserto = QToolButton(self)
         self.bottone_inserto.setText("▾")
@@ -491,7 +487,7 @@ class Grafico(QWidget):
         self.bottone_inserto.clicked.connect(self._apri_chiudi)
         self._inserto_aperto = True
         self._inserto_pos = None      # None = appoggiata all'origine
-        self._inserto_dim = None      # None = la misura di partenza
+        self._inserto_dim = None      # None = the starting size
         self.inserto.spostata = self._sposta_inserto
         self.inserto.ridimensionata = self._ridimensiona_inserto
         self.setMinimumHeight(240)
@@ -499,9 +495,9 @@ class Grafico(QWidget):
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
-    # Quanto e' grande l'inserto della curva quando non lo si e' ancora toccato,
-    # e sotto quale misura non lo si puo' stringere: piu' piccolo di cosi' i
-    # punti si sovrappongono e trascinarne uno diventa un terno al lotto.
+    # How big the curve inset is before it has been touched, and below what size
+    # it cannot be squeezed: any smaller and the points overlap and dragging one
+    # becomes a lottery.
     INS_L, INS_H = 340, 224
     INS_MIN_L, INS_MIN_H = 230, 150
 
@@ -519,18 +515,18 @@ class Grafico(QWidget):
         self._posiziona_inserto()
 
     def _posiziona_inserto(self):
-        u"""Dove sta il riquadro della curva.
+        u"""Where the curve box is.
 
-        Di serie l'angolo in basso a sinistra coincide con l'ORIGINE DEGLI ASSI
-        del grafico: appoggiato esattamente dove si incontrano lo zero per cento
-        e il bordo sinistro, non a caso dentro all'area.
+        By default the bottom-left corner coincides with the ORIGIN OF THE AXES
+        of the chart: resting exactly where zero percent meets the left edge,
+        not somewhere inside the area.
 
-        Se lo si e' spostato si tiene la sua posizione, ma sempre riportata
-        dentro ai bordi: rimpicciolendo la finestra, un riquadro lasciato in
-        basso a destra finirebbe fuori e non lo si riprenderebbe piu'."""
+        If it has been moved its position is kept, but always brought back
+        inside the edges: when the window shrinks, a box left at the bottom
+        right would end up outside and could not be grabbed again."""
         a = self._area()
-        # la misura: quella di partenza, o quella a cui e' stata tirata, e mai
-        # piu' grande dell'area del grafico
+        # the size: the starting one, or the one it was dragged to, and never
+        # larger than the chart area
         l, h = self._inserto_dim or (self.INS_L, self.INS_H)
         l = max(self.INS_MIN_L, min(a.width(), l))
         h = max(self.INS_MIN_H, min(a.height(), h))
@@ -545,10 +541,10 @@ class Grafico(QWidget):
             QRect(int(x) + int(l) - 21, int(y) + 1, 19, 15))
 
     def _ridimensiona_inserto(self, l, h):
-        u"""⚠️ Tirando l'angolo si sposta il bordo in basso a destra, e quello in
-        alto a sinistra resta fermo: se la posizione non e' ancora stata scelta
-        a mano bisogna fissarla adesso, o il riquadro «appoggiato all'origine»
-        scivolerebbe verso l'alto man mano che lo si allunga."""
+        u"""⚠️ Dragging the corner moves the bottom-right edge, and the top-left
+        one stays put: if the position has not been chosen by hand yet it must
+        be fixed now, or the box «resting on the origin» would slide upwards as
+        it is stretched."""
         if self._inserto_pos is None:
             g = self.inserto.geometry()
             self._inserto_pos = (g.x(), g.y())
@@ -580,15 +576,15 @@ class Grafico(QWidget):
                        "W": self.COL_WATT, "V": self.COL_VOLT}.get(unita, "#999999"))
 
     def carica(self, storia, meta):
-        u"""I campioni li ha presi il demone: qui si disegnano e basta.
+        u"""The daemon took the samples: here they are just drawn.
 
-        ⚠️ Prima la finestra si costruiva la sua storia accodando un punto a
-        ogni aggiornamento. Reggeva finche' si aggiornava ogni secondo, ma
-        bastava rallentare per avere un grafico piu' povero — un grafico che
-        peggiora perche' lo si guarda meno spesso, che e' il contrario di quello
-        che deve succedere. E riaprendo la finestra si ripartiva da zero.
+        ⚠️ The window used to build its own history by appending a point at
+        every update. It held up as long as it updated every second, but slowing
+        down was enough to get a poorer chart — a chart that gets worse because
+        you look at it less often, the opposite of what should happen. And
+        reopening the window started from zero.
 
-        `meta` da' nome e unita' di ogni chiave; la storia da' i punti.
+        `meta` gives name and unit of each key; the history gives the points.
         """
         nuove = False
         for chiave, punti in (storia or {}).items():
@@ -596,18 +592,18 @@ class Grafico(QWidget):
             s = self.serie.get(chiave)
             if s is None:
                 s = {"etichetta": etichetta, "unita": unita, "punti": [],
-                     # ⚠️ Di serie si accendono temperature, ventola, giri e watt
-                     # — i quattro numeri della colonna piu' le temperature.
-                     # Accendere anche le tensioni farebbe partire il grafico
-                     # con dodici linee sovrapposte.
+                     # ⚠️ Temperatures, fan, RPM and watts are on by default
+                     # — the four numbers of the column plus the temperatures.
+                     # Turning the voltages on too would start the chart
+                     # with twelve overlapping lines.
                      "visibile": unita in ("C", "%", "rpm", "W"), "colore": None}
                 self.serie[chiave] = s
                 self.ordine.append(chiave)
                 s["colore"] = self._colore(unita)
                 nuove = True
             s["etichetta"] = etichetta
-            # {"t0": primo secondo, "v": [valori]}: il tempo si ricava
-            # dall'indice, e i buchi (null) si saltano.
+            # {"t0": first second, "v": [values]}: the time comes from
+            # the index, and gaps (null) are skipped.
             t0 = punti.get("t0") or 0
             s["punti"] = [(t0 + i, v) for i, v in enumerate(punti.get("v") or [])
                           if v is not None]
@@ -617,10 +613,10 @@ class Grafico(QWidget):
 
     @staticmethod
     def _scala(unita, valori):
-        u"""⚠️ Le tensioni si disegnano attorno alla LORO mediana con un piu' o
-        meno dieci per cento: su una scala 0-14 volt starebbero tutte
-        appiccicate e un calo del cinque per cento — che e' il sintomo che
-        interessa — sarebbe invisibile."""
+        u"""⚠️ Voltages are drawn around THEIR OWN median, plus or minus
+        ten per cent: on a 0-14 volt scale they would all be stuck together
+        and a five per cent drop — the symptom that matters — would be
+        invisible."""
         if unita == "C":
             return 20.0, 100.0
         if unita == "%":
@@ -645,11 +641,11 @@ class Grafico(QWidget):
 
     @staticmethod
     def valore_a(s, quando):
-        u"""Il valore della serie al momento indicato: il campione piu' vicino.
+        u"""The value of the series at the given moment: the nearest sample.
 
-        Non si interpola fra due campioni: a un secondo di distanza
-        l'interpolazione inventerebbe un numero che la macchina non ha mai
-        letto, e questo e' il posto dove si va a leggere il valore vero."""
+        No interpolation between two samples: one second apart, it would make
+        up a number the machine never read, and this is the place where people
+        go to read the real value."""
         if not s["punti"]:
             return None
         migliore, dist = None, None
@@ -659,7 +655,7 @@ class Grafico(QWidget):
                 migliore, dist = v, d
         return migliore
 
-    # ------------------------------------------------------------- disegno
+    # ------------------------------------------------------------- drawing
     def paintEvent(self, ev):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -713,13 +709,12 @@ class Grafico(QWidget):
         self._disegna_cursore(p, serie)
 
     def _disegna_cursore(self, p, serie):
-        u"""Il puntatore legge UNA linea: quella che ha sotto.
+        u"""The pointer reads ONE line: the one under it.
 
-        ⚠️ Prima il riquadro elencava tutte le serie accese. Con dodici linee
-        diventava un muro di righe piccole proprio sopra al grafico, e per
-        leggere il numero che interessava bisognava cercarlo nell'elenco. Chi
-        avvicina il puntatore a una linea sta chiedendo quella: si risponde con
-        quella, grande, e basta.
+        ⚠️ The box used to list every enabled series. With twelve lines it became
+        a wall of small rows right on top of the chart, and you had to search the
+        list for the number you wanted. Whoever moves the pointer to a line is
+        asking for that one: answer with that one, large, and nothing else.
         """
         if self.cursore is None or self.sotto is None:
             return
@@ -756,8 +751,8 @@ class Grafico(QWidget):
         lp = fmp.horizontalAdvance(piccolo)
         larg = max(lg, lp) + 22
         alt = fmg.height() + fmp.height() + 18
-        # il riquadro sta dall'altra parte quando starebbe per uscire: verso il
-        # bordo destro c'e' proprio il pezzo che interessa di piu'.
+        # the box goes to the other side when it would stick out: near the right
+        # edge is exactly the part that matters most.
         bx = x + 16 if x + 16 + larg < a.right() else x - 16 - larg
         by = max(a.top() + 2, min(a.bottom() - alt - 2, y - alt / 2.0))
         p.setBrush(QBrush(QColor(21, 17, 13, 240)))
@@ -784,7 +779,7 @@ class Grafico(QWidget):
         self.update()
 
     def _serie_vicina(self, pos):
-        u"""Quale linea e' stata cliccata: la piu' vicina al punto, in pixel."""
+        u"""Which line was clicked: the nearest to the point, in pixels."""
         a = self._area()
         if not a.contains(pos.toPoint()):
             return None
@@ -809,16 +804,16 @@ class Grafico(QWidget):
 
 
 class GraficoSingolo(QWidget):
-    u"""Una serie sola, con i numeri veri sugli assi.
+    u"""A single series, with real numbers on the axes.
 
-    Nel grafico grande convivono cinque unita' di misura e nessuna puo' avere
-    l'asse verticale con i suoi numeri: si legge tutto in proporzione. Qui la
-    serie e' una sola, quindi l'asse verticale porta i VOLT, i WATT o i GRADI
-    che sono, e l'orizzontale i secondi.
+    The big chart holds five different units and none can have a vertical axis
+    with its own numbers: everything is read in proportion. Here there is one
+    series, so the vertical axis carries the actual VOLTS, WATTS or DEGREES,
+    and the horizontal one the seconds.
 
-    La scala verticale si prende dai dati con un margine del dieci per cento
-    sopra e sotto — qui e' giusto che insegua, perche' e' il posto dove si va a
-    guardare una cosa da vicino.
+    The vertical scale comes from the data with a ten per cent margin above and
+    below — here it is right for it to follow the data, because this is where
+    you go to look at something closely.
     """
 
     def __init__(self, grafico, chiave, parent=None):
@@ -869,9 +864,9 @@ class GraficoSingolo(QWidget):
             sec = int(self.grafico.FINESTRA * (5 - i) / 5.0)
             p.drawText(int(x) - (16 if sec else 22), a.bottom() + 18,
                        L("adesso", "now") if sec == 0 else "-%d s" % sec)
-        # ⚠️ L'unita' sta in basso a sinistra, sotto all'angolo degli assi, e
-        # grande: e' l'informazione che dice cosa sono tutti gli altri numeri
-        # del riquadro, e in piccolo in un angolo in alto non la leggeva nessuno.
+        # ⚠️ The unit is at the bottom left, under the corner of the axes, and
+        # large: it says what all the other numbers in the box are, and small
+        # in a top corner nobody read it.
         p.setPen(QPen(OTTONE, 1))
         p.setFont(QFont(self.font().family(), 13, QFont.Weight.Bold))
         p.drawText(6, self.height() - 8, s["unita"])
@@ -922,36 +917,35 @@ class GraficoSingolo(QWidget):
 
 
 class CurvaEditor(QWidget):
-    u"""La curva: gradi in orizzontale, percento in verticale, punti trascinabili.
+    u"""The curve: degrees horizontally, per cent vertically, draggable points.
 
-    Sta DENTRO al grafico grande, in un angolo. Copre un pezzo — non c'e' modo
-    di evitarlo — ma e' anche l'unica cosa che si MODIFICA invece di guardarla,
-    e tenerla dove si guarda ha senso.
+    It sits INSIDE the big chart, in a corner. It covers part of it — there is
+    no way around that — but it is also the only thing you EDIT rather than
+    look at, and it makes sense to keep it where you look.
 
-    ⚠️ SI PUO' SPOSTARE. Qualunque angolo si scelga, un giorno ci passa sotto la
-    linea che interessa: invece di indovinare l'angolo giusto per tutti, la si
-    prende per la barretta in alto e la si mette dove serve. La posizione viene
-    tenuta anche quando la finestra cambia dimensione, e resta comunque dentro
-    ai bordi del grafico.
+    ⚠️ IT CAN BE MOVED. Whatever corner is chosen, one day the line you care
+    about will pass under it: instead of guessing the right corner for everyone,
+    you grab it by the bar at the top and put it where you need. The position is
+    kept when the window is resized, and it stays inside the chart borders.
 
-    ⚠️ GLI ASSI SONO FISSI, 20-100 gradi e 0-100%. Una scala che si adatta ai
-    dati fa sembrare identiche due curve completamente diverse.
+    ⚠️ THE AXES ARE FIXED, 20-100 degrees and 0-100%. A scale that adapts to the
+    data makes two completely different curves look identical.
     """
 
     T_MIN, T_MAX = 20.0, 100.0
     RAGGIO = 5
-    MANIGLIA = 17          # l'altezza della barretta per spostarla
-    ANGOLO = 15            # il quadratino in basso a destra per ridimensionarla
+    MANIGLIA = 17          # height of the bar used to move it
+    ANGOLO = 15            # the small square at the bottom right to resize it
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.punti = [list(p) for p in PRESET["equilibrato"]]
         self.vivo = None
         self.cambiata = None
-        self.spostata = None       # richiamo verso il grafico che la contiene
+        self.spostata = None       # reference to the chart that contains it
         self._trascinato = -1
-        self._presa = None         # da dove si sta spostando il riquadro
-        self._tira = None          # da dove si sta ridimensionando
+        self._presa = None         # where the box is being moved from
+        self._tira = None          # the side it is being resized from
         self.ridimensionata = None
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -975,13 +969,13 @@ class CurvaEditor(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         a = self._area()
-        # ⚠️ Fondo pieno e bordo: sta SOPRA al grafico grande, e senza uno stacco
-        # netto le linee che ci passano dietro sembrerebbero parte della curva.
+        # ⚠️ Solid background and border: it sits ON TOP of the big chart, and
+        # without a clear break the lines behind it would look like part of the curve.
         p.fillRect(self.rect(), QColor("#15110d"))
         p.setPen(QPen(OTTONE_SCURO, 1))
         p.drawRect(0, 0, self.width() - 1, self.height() - 1)
 
-        # la barretta per spostarla, con i solchi che si vedono nelle maniglie
+        # the bar to move it, with the grooves you see on handles
         p.fillRect(QRect(1, 1, self.width() - 2, self.MANIGLIA), QColor("#241f19"))
         p.setPen(QPen(OTTONE, 1))
         p.setFont(QFont(self.font().family(), 8, QFont.Weight.Bold))
@@ -991,7 +985,7 @@ class CurvaEditor(QWidget):
         for i in range(-3, 4):
             p.drawLine(cx + i * 4, 5, cx + i * 4, self.MANIGLIA - 5)
 
-        # il quadratino per tirarla: tre trattini in diagonale, come si usa
+        # the small square to drag it: three diagonal dashes, as usual
         p.setPen(QPen(OTTONE_SCURO, 1))
         for i in range(3):
             d = 4 + i * 4
@@ -1006,9 +1000,9 @@ class CurvaEditor(QWidget):
             if t % 20 == 0:
                 p.setPen(QPen(OTTONE_SCURO, 1))
                 p.drawText(int(x) - 8, a.bottom() + 13, "%d°" % t)
-        # ⚠️ Le percentuali ogni dieci, non ogni cinquanta: e' l'asse su cui si
-        # decide quanto gira la ventola, e con tre sole tacche si trascinava un
-        # punto senza sapere se lo si stava mettendo al 55 o al 70.
+        # ⚠️ Percentages every ten, not every fifty: this is the axis that decides
+        # how fast the fan spins, and with only three ticks you dragged a point
+        # without knowing if you were putting it at 55 or 70.
         for y in range(0, 101, 10):
             yy = self._px(self.T_MIN, y).y()
             p.setPen(QPen(GRIGLIA if y % 20 else QColor("#4a4036"), 1))
@@ -1040,8 +1034,8 @@ class CurvaEditor(QWidget):
             p.setPen(QPen(QColor("#2b241c"), 2))
             p.setBrush(QBrush(OTTONE))
             p.drawEllipse(c, self.RAGGIO, self.RAGGIO)
-            # il valore accanto al punto: trascinandolo si vede dove si sta
-            # mettendo, senza doverlo leggere sulla griglia
+            # the value next to the point: while dragging you see where you are
+            # putting it, without reading it off the grid
             p.setPen(QPen(QColor("#c9b184"), 1))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawText(int(c.x()) + 7, int(c.y()) - 6, "%d%%" % round(y))
@@ -1071,7 +1065,7 @@ class CurvaEditor(QWidget):
             return
         i = self._vicino(ev.position())
         if ev.button() == Qt.MouseButton.RightButton:
-            # ⚠️ mai sotto due punti: con uno solo la curva non e' piu' una curva
+            # ⚠️ never below two points: with one the curve is no longer a curve
             if i >= 0 and len(self.punti) > 2:
                 del self.punti[i]
                 self._fatto()
@@ -1107,7 +1101,7 @@ class CurvaEditor(QWidget):
             return
         t, y = self._val(ev.position())
         i = self._trascinato
-        # non si scavalca il vicino: l'ordine dei punti non cambia trascinando
+        # no jumping over the neighbour: dragging does not change the point order
         if i > 0:
             t = max(t, self.punti[i - 1][0] + 0.5)
         if i < len(self.punti) - 1:
@@ -1124,9 +1118,9 @@ class CurvaEditor(QWidget):
 
     def _fatto(self):
         self.punti.sort()
-        # non decrescente: un punto trascinato sotto il precedente e' quasi
-        # sempre uno scivolone del mouse, e vorrebbe dire raffreddare di meno
-        # mentre ci si scalda.
+        # non-decreasing: a point dragged below the previous one is almost
+        # always a mouse slip, and would mean cooling less while
+        # heating up.
         for i in range(1, len(self.punti)):
             if self.punti[i][1] < self.punti[i - 1][1]:
                 self.punti[i][1] = self.punti[i - 1][1]
@@ -1144,11 +1138,11 @@ class CurvaEditor(QWidget):
 
 
 class Tessera(QFrame):
-    u"""Un valore: pallino del colore della linea, nome, numero con l'unita'.
+    u"""One value: dot in the line colour, name, number with its unit.
 
-    Cliccandola si accende e si spegne la linea nel grafico; con un doppio clic
-    si riscrive il nome. Le tessere SONO la legenda: tenerne una copia altrove
-    vorrebbe dire due elenchi degli stessi numeri.
+    Clicking it shows and hides the line in the chart; double-click to rename
+    it. The tiles ARE the legend: keeping a copy elsewhere would mean two lists
+    of the same numbers.
     """
     premuta = pyqtSignal(str)
     rinominata = pyqtSignal(str)
@@ -1192,7 +1186,7 @@ class Tessera(QFrame):
         self.rinominata.emit(self.chiave)
 
 
-# ---------- utilita' ----------
+# ---------- utilities ----------
 def leggi_json(percorso, ripiego):
     try:
         with io.open(percorso, encoding="utf-8") as f:
@@ -1202,37 +1196,36 @@ def leggi_json(percorso, ripiego):
         return ripiego
 
 
-# Le linee FISSE: quelle che devono stare ferme sul loro valore, e su cui un
-# allarme ha senso. Sono le uscite dell'alimentatore e i riferimenti del chip.
+# The FIXED lines: those that should stay put at their value, and where an
+# alarm makes sense. They are the PSU outputs and the chip references.
 RAIL_FISSE = {"+12v": 12.0, "+5v": 5.0, "+3.3v": 3.3, "3vcc": 3.3,
               "avcc": 3.3, "avcc3": 3.3, "avsb": 3.3, "vcc": 3.3}
 
-# ⚠️ QUESTE NON SI SORVEGLIANO, e non e' una dimenticanza.
+# ⚠️ THESE ARE NOT WATCHED, and it is not an oversight.
 #
-# vddgfx e vddnb sono le tensioni interne dell'APU: SI MUOVONO PER PROGETTO,
-# perche' il silicio le alza e le abbassa insieme alla frequenza. La prima
-# versione le trattava come le altre e sullo schermo compariva
-# «vddnb: 0.743 V invece di 1.09 V» a macchina ferma e sana. Un allarme che si
-# accende quando va tutto bene e' peggio di nessun allarme: si impara a
-# ignorarlo, e il giorno che ha ragione non lo guarda nessuno.
+# vddgfx and vddnb are the APU internal voltages: THEY MOVE BY DESIGN, because
+# the silicon raises and lowers them along with the clock. The first version
+# treated them like the others and the screen showed
+# «vddnb: 0.743 V invece di 1.09 V» on an idle, healthy machine. An alarm that
+# goes off when everything is fine is worse than none: people learn to ignore
+# it, and the day it is right nobody looks.
 #
-# VBat e' il caso opposto: fermo davvero, ma il chip lo legge attraverso un
-# partitore suo e su questa scheda dichiara 2,03 V per una pila da 3 V. Il
-# valore «giusto» dipende dalla scheda e non lo sappiamo, quindi si mostra e
-# basta.
+# VBat is the opposite case: really steady, but the chip reads it through its
+# own divider and on this board reports 2.03 V for a 3 V cell. The "right"
+# value depends on the board and we do not know it, so it is only shown.
 #
-# Restano visibili tutte: mostrare senza allarmare e' diverso da nascondere.
+# All of them stay visible: showing without alarming is not the same as hiding.
 DINAMICHE = ("vddgfx", "vddnb", "vcore", "cpu vcore", "cpu soc", "cpu vddp",
              "cpu sa", "cpu 1p8", "dram", "chipset", "vbat", "vid", "vtt")
 
-# Quanti campioni prima di fidarsi del valore di riposo imparato. Uno solo
-# sarebbe un colpo di fortuna: se capita durante un picco, quello diventa il
-# riferimento e tutto il resto sembra sbagliato.
+# How many samples before trusting the learned resting value. A single one
+# would be luck: if it falls during a peak, that becomes the reference and
+# everything else looks wrong.
 CAMPIONI_RIPOSO = 20
 
 
 def nominale(etichetta):
-    u"""Il valore atteso di una linea, se e' una linea fissa che conosciamo."""
+    u"""The expected value of a line, if it is a fixed line we know."""
     e = (etichetta or "").strip().lower()
     if any(d in e for d in DINAMICHE):
         return "dinamica"
@@ -1240,11 +1233,11 @@ def nominale(etichetta):
 
 
 class Prova(QThread):
-    u"""La prova del PWM gira in un filo suo: dura mezzo minuto.
+    u"""The PWM test runs in its own thread: it takes half a minute.
 
-    Nella finestra principale bloccherebbe tutto — niente aggiornamento delle
-    temperature proprio mentre la ventola va al massimo, che e' l'unico momento
-    in cui uno vorrebbe guardarle."""
+    In the main window it would block everything — no temperature updates just
+    while the fan goes to full speed, which is the one moment you would want to
+    watch them."""
     finita = pyqtSignal(bool, str)
 
     def __init__(self, pwm, fan, parent=None):
@@ -1273,23 +1266,20 @@ class Prova(QThread):
 
 
 class Pannello(QDialog):
-    u"""Un riquadro che si apre quando serve, e per il resto non c'e'.
+    u"""A box that opens when needed, and otherwise is not there.
 
-    LO STANDARD DELLE NOSTRE APPLICAZIONI: la finestra principale mostra quello
-    che si guarda, e le regolazioni si aprono a richiesta. Qui la differenza e'
-    grossa — sorgente, anticipo e freni sono tre gruppi di comandi che si
-    toccano una volta e poi restano fermi per mesi, e tenerli sempre a schermo
-    voleva dire una colonna alta quanto la finestra accanto alla cosa che invece
-    si guarda davvero, cioe' il grafico.
+    THE STANDARD OF OUR APPLICATIONS: the main window shows what you look at,
+    and the settings open on request. Here the difference is big — source,
+    lead and brakes are three groups of controls that are touched once and then
+    left alone for months, and keeping them on screen meant a column as tall as
+    the window next to the thing you actually look at, the chart.
 
-    ⚠️ Non e' modale: si puo' regolare l'anticipo e intanto guardare il grafico
-    che risponde. Un pannello modale che copre il grafico mentre si regola il
-    grafico non serve a niente.
+    ⚠️ It is not modal: you can adjust the lead while watching the chart react.
+    A modal panel covering the chart while you tune the chart is useless.
 
-    ⚠️ Il contenuto NON si ricostruisce a ogni apertura: e' sempre lo stesso
-    widget, che vive anche a pannello chiuso. Cosi' i valori restano quelli che
-    si stavano scrivendo, e chi aggiorna le letture non deve sapere se qualcuno
-    sta guardando.
+    ⚠️ The content is NOT rebuilt on each opening: it is always the same widget,
+    alive even with the panel closed. So the values stay as you were typing
+    them, and whoever updates the readings need not know if anyone is looking.
     """
 
     def __init__(self, titolo, contenuto, parent=None):
@@ -1312,7 +1302,7 @@ class Pannello(QDialog):
         self.activateWindow()
 
 
-# ---------- la finestra ----------
+# ---------- the window ----------
 class Finestra(QMainWindow):
 
     def __init__(self):
@@ -1323,7 +1313,7 @@ class Finestra(QMainWindow):
         self.conf = leggi_json(CONF, {})
         self.stato = leggi_json(STATO, {})
         self.etichette = leggi_json(ETICHETTE, {})
-        self.riposo = {}          # tensione -> valore di riposo imparato
+        self.riposo = {}          # voltage -> idle value learned
         self.caselle_sorgente = {}
         self.tessere = {}
         self.pannelli_serie = {}
@@ -1334,15 +1324,14 @@ class Finestra(QMainWindow):
         fuori.setContentsMargins(10, 10, 10, 10)
         fuori.setSpacing(8)
 
-        # LA DISPOSIZIONE
-        #   a sinistra   le tessere: temperature, ventola, giri, watt, tensioni;
-        #   a destra     UN SOLO grafico, che scorre nel tempo;
-        #   in basso     la curva, i preset e i pulsanti.
+        # THE LAYOUT
+        #   on the left   the tiles: temperatures, fan, RPM, watts, voltages;
+        #   on the right  ONE chart only, scrolling over time;
+        #   at the bottom the curve, the presets and the buttons.
         #
-        # ⚠️ Le tessere SONO la legenda e sono anche i valori: si accendono e si
-        # spengono cliccandole, e con un doppio clic si riscrive il nome. Prima
-        # c'erano una legenda sotto al grafico E una sezione con gli stessi
-        # numeri: due elenchi delle stesse cose.
+        # ⚠️ The tiles ARE the legend and also the values: click them to show and
+        # hide, double-click to rename. There used to be a legend under the chart
+        # AND a section with the same numbers: two lists of the same things.
         corpo = QHBoxLayout()
         corpo.setSpacing(10)
         fuori.addLayout(corpo, 1)
@@ -1351,10 +1340,10 @@ class Finestra(QMainWindow):
         lato.setWidgetResizable(True)
         lato.setFrameShape(QFrame.Shape.NoFrame)
         lato.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        # ⚠️ Anche quella verticale sparisce: la rotellina continua a funzionare
-        # lo stesso, e una barra di scorrimento accanto ai numeri ruba spazio e
-        # attira l'occhio su niente. Stessa scelta della pagina web, cosi' le due
-        # si somigliano davvero invece che quasi.
+        # ⚠️ The vertical one goes away too: the wheel still works, and a scroll
+        # bar next to the numbers takes space and draws the eye to nothing.
+        # Same choice as the web page, so the two really look alike instead of
+        # almost.
         lato.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         lato.setFixedWidth(LARGHEZZA_TESSERE)
         gabbia = QWidget()
@@ -1378,10 +1367,10 @@ class Finestra(QMainWindow):
         cima.addStretch(1)
         cima.addWidget(QLabel(L("Aggiornamento", "Refresh")))
         self.intervallo = QComboBox()
-        # ⚠️ Rallentare non impoverisce piu' il grafico: i campioni li prende
-        # il demone, sempre una volta al secondo. Questo e' solo il ritmo con
-        # cui la finestra RIDISEGNA, e sopra i cinque secondi si sente: mentre
-        # giochi, ridisegnare dodici linee lo paghi sui fotogrammi.
+        # ⚠️ Slowing down no longer makes the chart poorer: the daemon takes the
+        # samples, always once a second. This is only how often the window
+        # REDRAWS, and above five seconds you notice it: while gaming, redrawing
+        # twelve lines costs you frames.
         for testo, ms in (("1 s", 1000), ("2 s", 2000), ("5 s", 5000),
                           ("10 s", 10000), ("15 s", 15000), ("30 s", 30000)):
             self.intervallo.addItem(testo, ms)
@@ -1405,8 +1394,8 @@ class Finestra(QMainWindow):
         basso.setSpacing(10)
         fuori.addLayout(basso, 0)
 
-        # ⚠️ La curva non e' qui: sta nell'angolo in basso a sinistra DENTRO al
-        # grafico. Qui restano i preset, che sono la cosa che la cambia.
+        # ⚠️ The curve is not here: it is in the bottom left corner INSIDE the
+        # chart. The presets stay here, as they are what changes it.
         self.curva = self.grafico.inserto
         self.curva.cambiata = self._curva_toccata
         self.curva.imposta(self.conf.get("curva") or PRESET["equilibrato"])
@@ -1422,9 +1411,9 @@ class Finestra(QMainWindow):
 
         pulsanti = QVBoxLayout()
         pulsanti.setSpacing(4)
-        # ⚠️ Sorgente, anticipo e freni si aprono a richiesta: sono comandi che
-        # si toccano una volta e poi restano fermi per mesi, e tenerli sempre a
-        # schermo ruba spazio alla cosa che invece si guarda.
+        # ⚠️ Source, lead and brakes open on request: controls that are touched
+        # once and then left alone for months, and keeping them on screen takes
+        # space from the thing you actually look at.
         self.pannelli = {}
         for nome, titolo, costruisci in (
                 ("sorgente", L("Sorgente", "Source"), self._sez_sorgente),
@@ -1445,10 +1434,10 @@ class Finestra(QMainWindow):
             "Se e' spento la ventola resta al firmware e la curva non ha effetto.",
             "With this off the fan stays with the firmware and the curve does nothing."))
         self.interruttore.setChecked(bool(self.conf.get("attivo")))
-        # ⚠️ Accorciare la voce a una parola l'ha resa ambigua: «Controllo» non
-        # dice che spegnendolo si perde anche l'emergenza termica. La parola
-        # resta corta e la spiegazione va dietro al «?», come nel resto delle
-        # nostre applicazioni.
+        # ⚠️ Shortening the label to one word made it ambiguous: «Controllo» does
+        # not say that turning it off also loses the thermal emergency. The word
+        # stays short and the explanation goes behind the «?», as in the rest of
+        # our applications.
         ri = QHBoxLayout()
         ri.setSpacing(4)
         ri.addWidget(self.interruttore)
@@ -1473,11 +1462,11 @@ class Finestra(QMainWindow):
         self.aggiorna()
 
     def _adatta_allo_schermo(self):
-        u"""Grande quanto ci sta.
+        u"""As large as it fits.
 
-        ⚠️ Qui non si stringe piu' sull'altezza del contenuto: adesso il
-        contenuto principale e' il grafico, che si allarga a riempire quello che
-        gli si da'. Stringere vorrebbe dire rimpicciolire la cosa che si guarda.
+        ⚠️ It no longer shrinks to the content height: the main content is now the
+        chart, which grows to fill what it is given. Shrinking would mean making
+        the thing you look at smaller.
         """
         sc = QApplication.primaryScreen()
         d = sc.availableGeometry() if sc else QRect(0, 0, 1280, 800)
@@ -1488,12 +1477,12 @@ class Finestra(QMainWindow):
                   d.top() + max(0, (d.height() - alt) // 2))
 
     def _aggiorna_grafico(self, s, t):
-        u"""Porta al grafico tutto quello che il demone ha appena pubblicato.
+        u"""Bring to the chart everything the daemon has just published.
 
-        Le letture arrivano gia' pronte in /run/skillfish/ventola.json: qui si
-        traducono in serie, una per canale, piu' la ventola in percento che il
-        demone non e' un sensore ma e' la cosa che si vuole confrontare con
-        tutto il resto.
+        The readings arrive ready in /run/skillfish/ventola.json: here they are
+        turned into series, one per channel, plus the fan in per cent, which for
+        the daemon is not a sensor but is what you want to compare with
+        everything else.
         """
         adesso = float(s.get("aggiornato") or 0) or 0.0
         if not adesso:
@@ -1511,7 +1500,7 @@ class Finestra(QMainWindow):
         self.legenda.aggiorna_valori()
         self.grafico.aggiorna_vivo(t, float(duty or 0))
 
-    # -- le sezioni ---------------------------------------------------------
+    # -- the sections -------------------------------------------------------
     @staticmethod
     def _box(titolo, chiave_aiuto=None):
         g = QGroupBox()
@@ -1526,14 +1515,14 @@ class Finestra(QMainWindow):
         return g, v
 
     def _preset(self):
-        u"""I preset, e la curva che cambia SUBITO quando ne scegli uno.
+        u"""The presets, and the curve that changes AT ONCE when you pick one.
 
-        ⚠️ Prima bisognava premere «Usa» per vedere che forma avesse il preset:
-        si sceglieva alla cieca, e il nome da solo non dice quanto sale la
-        ventola ne' a che temperatura. Adesso la curva nel riquadro accanto si
-        ridisegna nell'istante in cui si spunta il pallino — si guarda, e se non
-        piace se ne spunta un altro. Sulla ventola non cambia niente finche' non
-        si preme Applica, che e' l'unico pulsante che tocca la macchina.
+        ⚠️ You used to have to press «Usa» to see the shape of a preset: a blind
+        choice, and the name alone says neither how far the fan goes up nor at
+        what temperature. Now the curve in the box next to it is redrawn as soon
+        as the radio button is ticked — look, and if you do not like it tick
+        another. Nothing changes on the fan until Applica is pressed, the only
+        button that touches the machine.
         """
         v = QVBoxLayout()
         v.setSpacing(2)
@@ -1703,9 +1692,9 @@ class Finestra(QMainWindow):
             self.et_prova.setText(self.et_prova.text() + chr(10) + dettaglio)
 
     def _curva_toccata(self):
-        u"""Trascinare un punto vuol dire «personalizzata»: nessun preset e'
-        piu' quello scelto, e dirlo subito evita che si prema Usa credendo di
-        confermare la curva che si ha davanti."""
+        u"""Dragging a point means «personalizzata»: no preset is the chosen one
+        any more, and saying so at once avoids pressing Usa thinking it confirms
+        the curve in front of you."""
         for b in self.gruppo.buttons():
             self.gruppo.setExclusive(False)
             b.setChecked(False)
@@ -1730,29 +1719,29 @@ class Finestra(QMainWindow):
 
     # -- vita ---------------------------------------------------------------
     def _cambia_intervallo(self):
-        u"""Ogni quanto la finestra rilegge e ridisegna.
+        u"""How often the window re-reads and redraws.
 
-        ⚠️ Il demone campiona una volta al secondo e non cambia ritmo: questo e'
-        il ritmo della FINESTRA. Sotto il secondo non ci sarebbe niente di nuovo
-        da mostrare, quindi la scelta parte da un secondo. Rallentare serve su
-        una macchina carica: ridisegnare un grafico con dodici linee costa, e
-        mentre si gioca quel costo lo si paga sui fotogrammi."""
-        # ⚠️ currentIndexChanged scatta gia' aggiungendo la prima voce, mentre
-        # la finestra si sta ancora costruendo e l'orologio non c'e'. L'errore
-        # sarebbe finito dentro a uno slot Qt: scritto su stderr e ingoiato.
+        ⚠️ The daemon samples once a second and does not change pace: this is the
+        pace of the WINDOW. Below one second there would be nothing new to show,
+        so the choices start at one second. Slowing down helps on a loaded
+        machine: redrawing a chart with twelve lines has a cost, and while
+        gaming you pay it in frames."""
+        # ⚠️ currentIndexChanged fires already when the first item is added, while
+        # the window is still being built and the timer does not exist. The error
+        # would end up inside a Qt slot: written to stderr and swallowed.
         if not hasattr(self, "orologio"):
             return
         self.orologio.setInterval(self.intervallo.currentData() or 1000)
 
     def _apri_serie(self, chiave):
-        u"""Un clic sul grafico apre quella linea da sola.
+        u"""A click on the chart opens that line on its own.
 
-        Nel grafico grande le unita' convivono in proporzione e l'asse verticale
-        non puo' portare i numeri di nessuna. Qui la serie e' una sola, quindi
-        l'asse ha i suoi volt, i suoi watt o i suoi gradi.
+        In the big chart the units share the space in proportion and the vertical
+        axis cannot carry the numbers of any of them. Here there is one series,
+        so the axis has its volts, watts or degrees.
 
-        ⚠️ Un pannello per serie, e si riusa: cliccando due volte sulla stessa
-        linea non si aprono due finestre uguali."""
+        ⚠️ One panel per series, and it is reused: clicking twice on the same
+        line does not open two identical windows."""
         s = self.grafico.serie.get(chiave)
         if not s:
             return
@@ -1775,16 +1764,16 @@ class Finestra(QMainWindow):
         return t
 
     def _rifai_tessere(self):
-        u"""Le tessere: quattro sopra, il resto nella colonna a destra.
+        u"""The tiles: four on top, the rest in the column on the right.
 
-        Sopra vanno i quattro numeri che si guardano sempre — la temperatura che
-        comanda, la ventola, i giri, i watt — e sono grossi. Le altre stanno di
-        lato. Nessuna compare due volte: erano due elenchi degli stessi numeri e
-        il secondo non serviva a niente.
+        On top go the four numbers you always look at — the controlling
+        temperature, the fan, the RPM, the watts — and they are large. The others
+        sit at the side. None appears twice: there were two lists of the same
+        numbers and the second was useless.
         """
-        # ⚠️ In cima vanno i quattro numeri che si guardano sempre — la
-        # temperatura che comanda, la ventola, i giri, i watt — e poi tutti gli
-        # altri. Nessuno compare due volte.
+        # ⚠️ At the top go the four numbers you always look at — the controlling
+        # temperature, the fan, the RPM, the watts — and then all the others.
+        # None appears twice.
         elenco = self.grafico.elenco()
         primi = ["__temperatura__", "__ventola__"]
         for unita in ("rpm", "W"):
@@ -1873,7 +1862,7 @@ class Finestra(QMainWindow):
                                   % s["gioco"])
 
     def _allarmi(self, sensori):
-        u"""Le tensioni fuori posto, dette una volta sola e in un posto solo."""
+        u"""The out-of-place voltages, said only once and in one place."""
         allarmi = []
         for x in sensori:
             if x.get("type") != "in" or x.get("value") is None:
@@ -1881,7 +1870,7 @@ class Finestra(QMainWindow):
             v = x["value"]
             atteso = nominale(x.get("label"))
             if atteso == "dinamica":
-                continue           # si muove per progetto: si mostra, non si allarma
+                continue           # moves by design: shown, no alarm
             if atteso is None:
                 storia = self.riposo.setdefault(x["key"], [])
                 if len(storia) < CAMPIONI_RIPOSO:
@@ -1922,7 +1911,7 @@ class Finestra(QMainWindow):
             if c is not None and x.get("value") is not None:
                 c.valore.setText("%.1f °C" % x["value"])
 
-    # -- salvataggio --------------------------------------------------------
+    # -- saving -------------------------------------------------------------
     def salva(self):
         sorgenti = [k for k, c in self.caselle_sorgente.items() if c.isChecked()]
         pwm = self.conf.get("pwm") or self._scegli_pwm()
@@ -1993,12 +1982,12 @@ def main():
         install("SkillFishOS Fan Control")
     except Exception:                       # an older skillfish-base: no message, but it stays open
         sys.excepthook = traceback.print_exception
-    # ⚠️ SENZA QUESTA RIGA la barra delle applicazioni scrive «python3».
-    # KDE lega la finestra al file .desktop attraverso questo nome, e senza il
-    # legame ripiega sul nome dell'eseguibile — che per una applicazione Python
-    # e' l'interprete. Il suggerimento diceva «python3», e con lui se ne andava
-    # anche l'icona giusta. Le altre sette applicazioni ce l'avevano gia': era
-    # rimasta indietro solo questa.
+    # ⚠️ WITHOUT THIS LINE the task bar says «python3».
+    # KDE ties the window to the .desktop file through this name, and without
+    # the link it falls back to the executable name — which for a Python
+    # application is the interpreter. The tooltip said «python3», and the right
+    # icon went with it. The other seven applications already had it: only this
+    # one had been left behind.
     app.setDesktopFileName("os.skillfish.fan")
     if os.path.exists(ICON):
         app.setWindowIcon(QIcon(ICON))

@@ -10,20 +10,20 @@
     skillfish-llama pulisci     delete the conversations on the disk, unless they are to be kept
 
 WHY THIS EXISTS
-Misurato sulla .32 il 13/09/2026 con la modalita' AI accesa: tutto il sistema
-tiene 567 MB di memoria anonima, e **458 di quei 567 sono Unsloth Studio da
-fermo**. Tutto il resto messo insieme fa 109 MB. Studio e' Python con torch
-importato, e mentre il modello gira non fa altro che passare le richieste a
-llama-server, che lancia lui su una porta a caso.
+Measured on .32 on 13/09/2026 with AI mode on: the whole system holds 567 MB of
+anonymous memory, and **458 of those 567 are Unsloth Studio sitting idle**.
+Everything else put together is 109 MB. Studio is Python with torch imported, and
+while the model runs it does nothing but pass requests to llama-server, which it
+launches on a random port.
 
-Quindi per chi vuole tutta la memoria per il modello si toglie l'intermediario:
-llama-server sulla 8888, stessa API OpenAI, stessa chiave, e 458 MB in piu' al
-modello. Si perde quello che Studio fa in piu' (Hub, RAG, addestramento), ed e'
-per questo che e' una scelta e non il comportamento normale.
+So for those who want all the memory for the model the middleman is removed:
+llama-server on 8888, same OpenAI API, same key, and 458 MB more for the model.
+You lose what Studio does on top (Hub, RAG, training), and that is why it is a
+choice and not the normal behavior.
 
-⚠️ STESSA PORTA E STESSA CHIAVE DI STUDIO, di proposito: chi ha gia' collegato
-opencode o un editor non deve cambiare niente quando passa da un livello
-all'altro.
+⚠️ SAME PORT AND SAME KEY AS STUDIO, on purpose: whoever has already connected
+opencode or an editor must not change anything when moving from one level to the
+other.
 """
 import functools
 import glob
@@ -69,7 +69,7 @@ PROMPTS_DIR = ".cache/skillfish/ai-prompts"
 
 PREDEFINITI = {
     "livello": "studio",     # studio | motore | motore-api
-    "modello": "",           # percorso del .gguf, vuoto = il piu' grande che c'e'
+    "modello": "",           # path of the .gguf, empty = the largest one there is
     "contesto": 8192,
     "parallelo": 1,
     "code": False,           # guess ahead with the model's own MTP head
@@ -95,8 +95,8 @@ def conf():
         with open(CONF, encoding="utf-8") as f:
             d.update(json.load(f))
     except (OSError, ValueError):
-        # non c'e' ancora, o e' illeggibile: si parte dai predefiniti invece di
-        # fermarsi, cosi' una configurazione rotta non impedisce di accendere
+        # not there yet, or unreadable: start from the defaults instead of
+        # stopping, so a broken configuration does not prevent turning it on
         pass
     return d
 
@@ -404,11 +404,11 @@ def give_up(why):
 
 
 def nodi_rpc():
-    """Le altre schede del cluster, se i loro nodi rispondono davvero.
+    """The other boards of the cluster, if their nodes really answer.
 
-    ⚠️ Si prova la porta prima di scriverla nella riga di comando: llama-server
-    con un --rpc che non risponde non parte affatto, e il messaggio non dice
-    quale indirizzo sia il problema.
+    ⚠️ The port is tried before putting it on the command line: llama-server
+    with a --rpc that does not answer does not start at all, and the message does
+    not say which address is the problem.
     """
     try:
         with open(CLUSTER, encoding="utf-8") as f:
@@ -584,9 +584,9 @@ def main():
         if azione == "riga":
             print(" ".join(cmd))
             return 0
-        # ⚠️ Come l'utente di Unsloth, non come root: i modelli e la GPU sono
-        # suoi, e un llama-server di root lascerebbe in giro file che poi Studio
-        # non riesce piu' a leggere.
+        # ⚠️ As the Unsloth user, not as root: the models and the GPU are theirs,
+        # and a root llama-server would leave around files that Studio then
+        # cannot read any more.
         # The key goes in the environment, not in the command line: that one is
         # there to read for every user, and the AI mode screen shows it in nvtop.
         k = chiave()
@@ -598,7 +598,7 @@ def main():
         os.umask(0o077)
         cmd = as_user(u, cmd)
         os.execvp(cmd[0], cmd)
-        return 0  # ⚠️ non ci si arriva: execvp sostituisce il processo.
+        return 0  # ⚠️ never reached: execvp replaces the process.
 
     print("usage: %s [avvia|riga|controlla|modelli|conf|pulisci|imposta chiave=valore]" % sys.argv[0],
           file=sys.stderr)

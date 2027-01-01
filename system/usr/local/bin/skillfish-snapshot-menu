@@ -1,23 +1,23 @@
 #!/bin/bash
-# Rigenera le voci di ripristino nel menu di avvio, se sono cambiate.
+# Regenerates the rollback entries in the boot menu, if they have changed.
 #
-# PERCHE' ESISTE
-# Il demone grub-btrfsd dovrebbe farlo da solo, e non lo fa. Misurato sulla
-# 26.06.3 installata in macchina virtuale:
-#   - durante un `apt upgrade` ha scritto nel log
+# WHY IT EXISTS
+# The grub-btrfsd daemon should do it by itself, and does not. Measured on 26.06.3
+# installed in a virtual machine:
+#   - during an `apt upgrade` it wrote in the log
 #       [!] Error during grub menu creation (grub/ grub-btrfs error)
-#   - a riposo, creato uno snapshot e aspettati 90 secondi: niente.
-# Il risultato e' che lo snapshot PRE-aggiornamento non compare nel menu di
-# avvio, cioe' manca proprio nel momento in cui serve. Il generatore a mano
-# invece funziona benissimo: il problema e' solo chi lo chiama.
+#   - at rest, after creating a snapshot and waiting 90 seconds: nothing.
+# The result is that the PRE-upgrade snapshot does not show up in the boot menu,
+# that is, it is missing exactly when needed. The generator run by hand works
+# fine: the problem is only who calls it.
 #
-# Qui non ci fidiamo del demone: questo script viene richiamato da apt a fine
-# transazione (/etc/apt/apt.conf.d/99-skillfish-snapshots), quando le snapshot
-# pre e post esistono gia'.
+# Here we do not trust the daemon: this script is called by apt at the end of a
+# transaction (/etc/apt/apt.conf.d/99-skillfish-snapshots), when the pre and post
+# snapshots already exist.
 #
-# Costa una decina di secondi, quindi non lo si esegue a vuoto: si confronta lo
-# stato degli snapshot con un'impronta salvata, e si rigenera solo se e'
-# cambiato qualcosa.
+# It costs about ten seconds, so it is not run for nothing: the state of the
+# snapshots is compared with a saved fingerprint, and the menu is regenerated only
+# if something has changed.
 set -u
 
 # From the unit, not from apt: with dpkg at work a kernel may be writing the same
@@ -27,17 +27,17 @@ set -u
 MARCA=/var/lib/skillfish/.menu-snapshot
 GRUBCFG=/boot/grub/grub.cfg
 
-# niente da fare se non siamo su btrfs con gli snapshot configurati
+# nothing to do if we are not on btrfs with snapshots configured
 [ "$(findmnt -no FSTYPE / 2>/dev/null)" = "btrfs" ] || exit 0
 btrfs subvolume show /.snapshots >/dev/null 2>&1 || exit 0
 command -v grub-mkconfig >/dev/null 2>&1 || exit 0
 
-# ⚠️ Il generatore delle voci di ripristino puo' essere SPENTO: lo spegne
-# skillfish-grub-btrfs durante l'installazione (senza, grub-mkconfig fallisce
-# dentro il chroot di Calamares) e lo riaccende subito dopo. Se per qualunque
-# motivo resta spento, grub-mkconfig va a buon fine, salta il generatore e non
-# tocca grub-btrfs.cfg: senza questo controllo diremmo "menu aggiornato" mentre
-# il menu resta fermo a snapshot che non esistono piu'. Meglio dirlo.
+# ⚠️ The rollback entry generator may be OFF: skillfish-grub-btrfs turns it off
+# during installation (without that, grub-mkconfig fails inside the Calamares
+# chroot) and turns it back on right after. If for any reason it stays off,
+# grub-mkconfig succeeds, skips the generator and does not touch grub-btrfs.cfg:
+# without this check we would say "menu updated" while the menu stays stuck on
+# snapshots that no longer exist. Better to say so.
 CONF_BTRFS=/etc/default/grub-btrfs/config
 if [ -r "$CONF_BTRFS" ] && grep -qE '^[[:space:]]*GRUB_BTRFS_DISABLE="?true"?' "$CONF_BTRFS"; then
     echo "SkillFishOS: the snapshot boot menu is OFF, its entries are not being updated." >&2
@@ -46,7 +46,7 @@ if [ -r "$CONF_BTRFS" ] && grep -qE '^[[:space:]]*GRUB_BTRFS_DISABLE="?true"?' "
 fi
 [ -w "$(dirname "$GRUBCFG")" ] || exit 0     # sola lettura: siamo dentro uno snapshot
 
-# impronta: l'elenco degli snapshot presenti. Cambia quando ne nasce o ne muore uno.
+# fingerprint: the list of existing snapshots. Changes when one is born or dies.
 impronta=$(ls -1 /.snapshots 2>/dev/null | sort | tr '\n' ' ')
 vecchia=$(cat "$MARCA" 2>/dev/null || true)
 [ "$impronta" = "$vecchia" ] && exit 0

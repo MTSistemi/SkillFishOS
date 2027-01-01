@@ -2,20 +2,21 @@
 set -e
 cd "$(dirname "$0")"
 
-# ⚠️ QUALE EDIZIONE. Ne pubblichiamo due e finora questo file ne costruiva una
-# sola, con dentro anche i pacchetti dell'altra. L'edizione decide tre cose
-# INSIEME, e sbagliarne una sola da' un'immagine che sembra giusta e non parte:
+# ⚠️ WHICH EDITION. We publish two and so far this file built only one, with
+# the packages of the other inside too. The edition decides three things
+# TOGETHER, and getting just one wrong gives an image that looks right and does
+# not boot:
 #
-#   EDIZIONE=generic  kernel X.Y.Z-skillfishos-x64  lista 31, non la 30
-#   EDIZIONE=bc250    kernel X.Y.Z-skillfishos      lista 30, non la 31
+#   EDIZIONE=generic  kernel X.Y.Z-skillfishos-x64  list 31, not list 30
+#   EDIZIONE=bc250    kernel X.Y.Z-skillfishos      list 30, not list 31
 #
 # X.Y.Z is the one skillfishos-kernel brings (#103), read from our archive further
 # down. It was written here by hand, and every new kernel left it behind.
 #
-# ⚠️ live-build vive in /usr/sbin (debootstrap, mksquashfs, xorriso). Una shell
-# non interattiva, per esempio quella di una connessione ssh con un comando
-# solo, quel percorso non ce l'ha: la costruzione si fermava dicendo che manca
-# debootstrap, che invece e' installato da sempre.
+# ⚠️ live-build lives in /usr/sbin (debootstrap, mksquashfs, xorriso). A non
+# interactive shell, for example that of an ssh connection with a single
+# command, does not have that path: the build stopped saying debootstrap is
+# missing, although it has always been installed.
 case ":$PATH:" in *:/usr/sbin:*) ;; *) PATH="$PATH:/usr/sbin:/sbin" ;; esac
 export PATH
 
@@ -25,28 +26,28 @@ case "$EDIZIONE" in
     generic) CODA="-skillfishos-x64"; VARIANTE="x64";   DESCR="generic x86-64" ;;
     *) echo "EDIZIONE sconosciuta: $EDIZIONE (bc250 o generic)" >&2; exit 2 ;;
 esac
-# ⚠️ L'ambiente NON attraversa il chroot: live-build esegue gli hook dentro, e
-# li' SKILLFISH_KERNEL_VARIANT non arriva. La prima immagine "BC-250" e' uscita
-# col kernel x64 proprio cosi'. L'edizione si scrive in un file che entra
-# nell'immagine, e l'hook 0005 legge quello.
+# ⚠️ The environment does NOT cross the chroot: live-build runs the hooks
+# inside it, and SKILLFISH_KERNEL_VARIANT does not get there. The first "BC-250"
+# image came out with the x64 kernel exactly like that. The edition is written
+# to a file that goes into the image, and hook 0005 reads it.
 install -d config/includes.chroot/etc
-# ⚠️ live-build gira da root e lascia i suoi file dentro includes.chroot con
-# quel proprietario: alla seconda costruzione questo file non e' piu' nostro e
-# il `>` si ferma con "Permesso negato". Si toglie prima di riscriverlo.
+# ⚠️ live-build runs as root and leaves its files in includes.chroot with that
+# owner: at the second build this file is no longer ours and `>` stops with
+# "Permesso negato". Remove it before rewriting it.
 VAR_FILE=config/includes.chroot/etc/skillfish-kernel-variant
 [ -e "$VAR_FILE" ] && [ ! -w "$VAR_FILE" ] && sudo rm -f "$VAR_FILE"
 printf '%s\n' "$VARIANTE" > "$VAR_FILE"
 echo "    variante del kernel per gli hook: $VARIANTE"
 
-# ⚠️ IL NUMERO DI VERSIONE STA IN iso/VERSIONE, E VALE LA REGOLA DEL +1
-# SULL'ULTIMA PUBBLICATA SU SOURCEFORGE. Non sull'ultima costruita: due
-# immagini diverse con lo stesso numero sono il modo piu' veloce per non capire
-# piu' quale sta girando su una macchina.
+# ⚠️ THE VERSION NUMBER IS IN iso/VERSIONE, AND THE RULE IS +1 OVER THE LAST
+# ONE PUBLISHED ON SOURCEFORGE. Not over the last one built: two different
+# images with the same number are the quickest way to lose track of which one
+# is running on a machine.
 VERSIONE=$(tr -d ' \n' < VERSIONE 2>/dev/null)
 [ -n "$VERSIONE" ] || { echo "manca iso/VERSIONE" >&2; exit 2; }
 
-# ⚠️ E QUI SI CONTROLLA DAVVERO. Il commento qui sopra c'e' dal primo giorno e
-# non ha impedito due immagini 26.06.6 mentre su SourceForge c'era la 26.06.4.
+# ⚠️ AND HERE IT IS ACTUALLY CHECKED. The comment above has been there since
+# day one and did not prevent two 26.06.6 images while SourceForge had 26.06.4.
 ATTESA=$(bash "$(dirname "$0")/../scripts/versione-iso-attesa.sh" 2>/dev/null)
 if [ -z "$ATTESA" ]; then
     echo "FERMO: non riesco a chiedere a SourceForge qual e' l'ultima" >&2
@@ -71,8 +72,8 @@ echo "Edizione: $EDIZIONE | Kernel: linux-tkg $DESCR"
 echo "Distribution: Debian sid | Desktop: KDE Plasma 6"
 echo ""
 
-# La lista dell'hardware BC-250 entra solo nell'edizione della scheda: la
-# nostra Mesa e' il driver della gfx1013, su un PC normale non ha senso.
+# The BC-250 hardware list goes only into the board's edition: our Mesa is the
+# gfx1013 driver, on an ordinary PC it makes no sense.
 LISTA_BC=config/package-lists/30-hardware-bc250.list.chroot
 LISTA_PC=config/package-lists/31-hardware-pc.list.chroot
 if [ "$EDIZIONE" = "bc250" ]; then DENTRO=$LISTA_BC FUORI=$LISTA_PC; else DENTRO=$LISTA_PC FUORI=$LISTA_BC; fi
@@ -86,8 +87,8 @@ if [ -f "$FUORI" ]; then mv "$FUORI" "$FUORI.esclusa"; fi
 # be written here too, and the two could disagree.
 BRAND=config/includes.chroot/etc/calamares/branding/skillfish/branding.desc
 if [ -f "$BRAND" ]; then
-    # ⚠️ shortVersion c'e' perche' mancava: era rimasta a 26.06.3 dentro
-    # un'immagine 26.06.5, e si vede nel titolo della finestra.
+    # ⚠️ shortVersion is there because it was missing: it had stayed at 26.06.3
+    # inside a 26.06.5 image, and it shows in the window title.
     sed -i -E "s/^( *shortVersion:).*/\\1 '${VERSIONE}'/;
                s/^( *shortVersionedName:).*/\\1 SkillFishOS ${VERSIONE} Aetherium/;
                s/^( *versionedName:).*/\\1 SkillFishOS ${VERSIONE} Aetherium/;
@@ -103,25 +104,25 @@ for cmd in lb debootstrap git curl gpg dpkg-deb; do
 done
 
 # Run lb config (fetches keys, configures live-build)
-# ⚠️ I CINQUE FILE CHE lb config RIGENERA RESTANO DI ROOT.
-# live-build gira i suoi passi da root e questi cinque (bootstrap, binary,
-# chroot, common, source) rimangono con quel proprietario: alla costruzione
-# dopo `lb config` non riesce piu' a riscriverli e si ferma con "Permission
-# denied". Sono generati da lb config a ogni giro e stanno nel .gitignore:
-# toglierli non perde niente. ⚠️ Solo questi cinque nomi, mai config/ intero:
-# li' dentro ci sono le nostre liste, gli hook e includes.chroot.
+# ⚠️ THE FIVE FILES THAT lb config REGENERATES STAY OWNED BY ROOT.
+# live-build runs its steps as root and these five (bootstrap, binary, chroot,
+# common, source) keep that owner: at the next build `lb config` can no longer
+# rewrite them and stops with "Permission denied". lb config generates them at
+# every run and they are in .gitignore: removing them loses nothing.
+# ⚠️ Only these five names, never the whole config/: our lists, the hooks and
+# includes.chroot are in there.
 for f in bootstrap binary chroot common source; do
     if [ -e "config/$f" ] && [ ! -w "config/$f" ]; then sudo rm -f "config/$f"; fi
 done
-# Stessa storia per .build, il quaderno dove live-build segna i passi gia'
-# fatti: lo scrive da root e `lb clean` non lo tocca.
+# Same story for .build, the notebook where live-build marks the steps already
+# done: it writes it as root and `lb clean` does not touch it.
 if [ -d .build ] && [ ! -w .build ]; then sudo rm -rf .build; fi
 
-# ⚠️ IL CONTROLLO DELL'ARCHIVIO VA FATTO ADESSO, NON DOPO.
-# I nostri pacchetti si scaricano da GitHub Pages, che dopo un push ci mette
-# qualche minuto a mostrare i file nuovi. Se non ci sono, live-build se ne
-# accorge DOPO il bootstrap, con "Unable to locate package", e a quel punto il
-# chroot e' gia' da rifare da capo. Un HEAD adesso costa un secondo.
+# ⚠️ THE ARCHIVE CHECK HAS TO BE DONE NOW, NOT LATER.
+# Our packages are downloaded from GitHub Pages, which takes a few minutes after
+# a push to show the new files. If they are not there, live-build notices AFTER
+# the bootstrap, with "Unable to locate package", and by then the chroot has to
+# be redone from scratch. A HEAD now costs one second.
 ARCHIVIO=https://mtsistemi.github.io/SkillFishOS
 INDICE="$ARCHIVIO/dists/aetherium/main/binary-amd64/Packages"
 echo ">>> controllo dell'archivio ..."

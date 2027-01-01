@@ -26,11 +26,11 @@ Comment[es]=Muestra información del hardware y del sistema operativo
 Comment[pt]=Mostra informações do hardware e do sistema operacional
 Comment[de]=Angaben zur Hardware und zum Betriebssystem anzeigen
 Comment[fr]=Affiche les informations sur le matériel et le système d'exploitation
-# Qui c'era tutto il comando con dentro il quoting di shell, e
-# desktop-file-validate lo rifiutava: "%s" nel campo Exec e' un codice di
-# sostituzione riservato (validi solo %f %F %u %U %i %c %k) e il "$" andava
-# raddoppiato. Ora il comando sta in uno script e questo campo e' un semplice
-# percorso assoluto.
+# The whole command with its shell quoting used to be here, and
+# desktop-file-validate rejected it: "%s" in the Exec field is a reserved
+# substitution code (only %f %F %u %U %i %c %k are valid) and "$" had to be
+# doubled. Now the command is in a script and this field is a plain absolute
+# path.
 Exec=alacritty -e /usr/local/bin/skillfish-info
 Icon=skillfish-info
 Terminal=false
