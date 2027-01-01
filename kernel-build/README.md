@@ -27,12 +27,14 @@ Build host: AMD BC-250 (Debian). Tool: https://github.com/Frogging-Family/linux-
      extensible scheduler class, plus the BTF it needs.
      Install `dwarves` on the build host first (`pahole`), or the build fails
      late with a missing tool.
+   - `skillfish-hwmon.myfrag` — builds the sensors of the voltage regulators (0329).
+
 ### Which patch set to use
 
 `userpatches/` is not the only set in here, and picking the wrong one gives a
 kernel that boots and is not the one we ship. What each directory is:
 
-- **`userpatches-350/` — the current recipe.** 67 patches; this is what builds
+- **`userpatches-350/` — the current recipe.** 68 patches; this is what builds
   `7.4-skillfishos`. (It built the 7.2 series before; 7.3.4 needed 0207/0208
   rewritten and 0212 added; 7.3.7 needed 0131 rebased and gained 0133; 7.3.8 takes the same series unchanged; 7.4 needed 0113 and 0123 reworked and
   0203 regenerated, dropped 0133 and 0313, which are upstream, and gained 0134;
@@ -78,6 +80,12 @@ kernel that boots and is not the one we ship. What each directory is:
     clock, power and temperature of the single cores came from the wrong places.
     Only boards with that BIOS are read differently. Tried on made-up tables: we
     have no board with it.
+  - `0329` — ours, after bc250-vrm-dkms by Hexxeh: the sensor module `bc250_vrm`
+    reads the 12 V that come in and the voltage, current and temperature of the
+    CPU and GPU regulators, without touching the board. It only reads, and it does
+    not reserve its ports, so it can never keep the fan module from loading.
+    Turned on by `skillfish-hwmon.myfrag`. **Not tried on a board yet**: tried on
+    a made-up chip (`tests/test_vrm_driver.py`).
   - `0330` — ours: NVMe disks that read a request list 512 bytes at a time. On
     7.4, behind an IOMMU, they fault (`IO_PAGE_FAULT`), and one report ended with
     damaged files on btrfs (CachyOS#1263). Mainline lists the drives one by one;

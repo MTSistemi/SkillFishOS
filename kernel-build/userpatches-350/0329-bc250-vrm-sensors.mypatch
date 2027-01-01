@@ -1,0 +1,560 @@
+From: MT Sistemi <info@mtsistemi.it>
+Subject: [PATCH] hwmon: voltage regulators of the AMD BC-250
+
+The regulator of the board measures the 12 V that come in and the voltage,
+current and temperature of the CPU and GPU rails. It sits on an SMBus that
+only the embedded controller of the Super I/O chip reaches, so no I2C driver
+of the kernel sees it.
+
+The way through the embedded controller is the one of bc250-vrm-dkms by Liam
+McLoughlin. This driver only reads: the only register it writes on the
+regulator is the page one, which says what the next reading is about.
+
+Signed-off-by: MT Sistemi <info@mtsistemi.it>
+---
+--- /dev/null
++++ b/drivers/hwmon/bc250_vrm.c
+@@ -0,0 +1,513 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * bc250_vrm - what the voltage regulators of the AMD BC-250 measure
++ *
++ * The regulator of the board (ISL69247, PMBus address 0x60) is on an SMBus that only
++ * the Super I/O chip reaches. Its embedded controller has an SMBus master, and that is
++ * how the input voltage and the voltage, current and temperature of the CPU and GPU
++ * rails are read. No change to the board is needed.
++ *
++ * The way through the embedded controller and the scale of the readings come from
++ * bc250-vrm-dkms by Liam McLoughlin <hexxeh@hexxeh.net> (GPL-2.0-or-later). Checking
++ * the chip and putting the PMBus page back follow the work of renovys on the same
++ * driver. What is different here:
++ *
++ *  - no I2C adapter: a regulator takes orders too, and with an adapter on the system
++ *    any tool could send one. This driver can only write the page register, which says
++ *    what the next reading is about;
++ *  - all the sensors are read together at most once per second, however many programs
++ *    ask, and the others get the same numbers;
++ *  - it gives up when the chip stops answering, instead of insisting.
++ *
++ * The embedded controller has two windows of ports. This driver uses the first one,
++ * nct6687 (the fan) the second one, so neither has to wait for the other. The ports
++ * are not reserved on purpose: some versions of nct6687 reserve the first window while
++ * they use the second one, and would not load after this driver. Without these readings
++ * the board works as before, without its fan it does not.
++ */
++#define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
++
++#include <linux/acpi.h>
++#include <linux/delay.h>
++#include <linux/dmi.h>
++#include <linux/hwmon.h>
++#include <linux/io.h>
++#include <linux/ioport.h>
++#include <linux/jiffies.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/platform_device.h>
++
++#define DRVNAME			"bc250_vrm"
++
++/* Super I/O */
++#define SIO_PORT		0x2e
++#define SIO_LDN			0x07
++#define SIO_LDN_EC		0x0b
++#define SIO_DEVID		0x20
++#define SIO_ENABLE		0x30
++#define SIO_ADDR		0x60
++
++/* The first window of the embedded controller */
++#define EC_LEN			4
++#define EC_PAGE			0
++#define EC_INDEX		1
++#define EC_DATA			2
++#define EC_PAGE_SELECT		0xff
++
++/* Its SMBus master, on page 4 */
++#define BUS_PAGE		4
++#define BUS_STATUS		0x60
++#define BUS_CFG1		0x61
++#define BUS_CFG2		0x62
++#define BUS_PROTOCOL		0x63
++#define BUS_ADDR		0x65
++#define BUS_CMD			0x66
++#define BUS_IN0			0x70
++#define BUS_OUT0		0xb0
++#define BUS_OUT1		0xb1
++
++#define BUS_START		0xc0
++#define BUS_RESET		0x08
++#define BUS_BUSY		0x40
++#define BUS_DONE		0x80
++
++#define PROTO_WRITE_BYTE	0x02
++#define PROTO_READ_BYTE		0x82
++#define PROTO_READ_WORD		0x83
++
++#define CFG1_WANTED		0x00
++#define CFG2_WANTED		0x03
++
++/* PMBus */
++#define VRM_ADDR		0x60
++#define PMBUS_PAGE		0x00
++#define PMBUS_IOUT_OC_FAULT	0x46
++#define PMBUS_OT_FAULT		0x4f
++#define PMBUS_OT_WARN		0x51
++#define PMBUS_READ_VIN		0x88
++#define PMBUS_READ_VOUT		0x8b
++#define PMBUS_READ_IOUT		0x8c
++#define PMBUS_READ_TEMP		0x8d
++#define PMBUS_REVISION		0x98
++
++#define TEMP_MASK		0x07ff
++#define IOUT_MAX		2500	/* 250 A: beyond this it is not a reading */
++#define IOUT_MIN		(-50)	/* slightly below zero happens when idle */
++#define RAILS			2	/* PMBus page 0 is the CPU, page 1 the GPU */
++#define GIVE_UP			5
++
++struct vrm {
++	u16 base;
++	struct mutex lock;		/* the mailbox and everything below */
++	u8 cfg1, cfg2;			/* as the firmware left them */
++	unsigned long read_at;
++	bool valid;
++	int failures;
++	long vin;			/* mV */
++	long vout[RAILS];		/* mV */
++	long iout[RAILS];		/* mA */
++	long temp[RAILS];		/* thousandths of a degree */
++	long iout_crit[RAILS];
++	long temp_max[RAILS];
++	long temp_crit[RAILS];
++};
++
++static struct platform_device *vrm_pdev;
++static u16 vrm_base;
++
++static void win_write(struct vrm *v, u8 index, u8 value)
++{
++	outb(EC_PAGE_SELECT, v->base + EC_PAGE);
++	outb(BUS_PAGE, v->base + EC_PAGE);
++	outb(index, v->base + EC_INDEX);
++	outb(value, v->base + EC_DATA);
++	outb(EC_PAGE_SELECT, v->base + EC_PAGE);
++}
++
++static u8 win_read(struct vrm *v, u8 index)
++{
++	u8 value;
++
++	outb(EC_PAGE_SELECT, v->base + EC_PAGE);
++	outb(BUS_PAGE, v->base + EC_PAGE);
++	outb(index, v->base + EC_INDEX);
++	value = inb(v->base + EC_DATA);
++	outb(EC_PAGE_SELECT, v->base + EC_PAGE);
++	return value;
++}
++
++static int bus_idle(struct vrm *v, u8 *status)
++{
++	int i;
++
++	for (i = 0; i < 100; i++) {
++		*status = win_read(v, BUS_STATUS);
++		if (!(*status & BUS_BUSY))
++			return 0;
++		usleep_range(400, 600);
++	}
++	return -ETIMEDOUT;
++}
++
++/* One exchange with the regulator. The caller holds the lock. */
++static int bus_transfer(struct vrm *v, u8 protocol, u8 command, u16 *value)
++{
++	u8 status;
++	int ret, idle;
++
++	/* the firmware may be using the master: it is never interrupted */
++	ret = bus_idle(v, &status);
++	if (ret)
++		return -EBUSY;
++	if (win_read(v, BUS_CFG1) != CFG1_WANTED || win_read(v, BUS_CFG2) != CFG2_WANTED) {
++		win_write(v, BUS_CFG1, CFG1_WANTED);
++		win_write(v, BUS_CFG2, CFG2_WANTED);
++	}
++
++	win_write(v, BUS_ADDR, VRM_ADDR << 1);
++	win_write(v, BUS_CMD, command);
++	if (protocol == PROTO_WRITE_BYTE)
++		win_write(v, BUS_IN0, *value);
++	win_write(v, BUS_PROTOCOL, protocol);
++	win_write(v, BUS_STATUS, BUS_START);
++
++	usleep_range(400, 600);
++	ret = bus_idle(v, &status);
++	if (!ret && !(status & BUS_DONE))
++		ret = -ENXIO;
++	win_write(v, BUS_STATUS, BUS_RESET);
++	idle = bus_idle(v, &status);
++	if (ret || idle)
++		return ret ? ret : idle;
++
++	if (protocol == PROTO_READ_BYTE)
++		*value = win_read(v, BUS_OUT0);
++	else if (protocol == PROTO_READ_WORD)
++		*value = win_read(v, BUS_OUT0) | win_read(v, BUS_OUT1) << 8;
++	return 0;
++}
++
++/* The page register is the only thing this driver ever writes to the regulator. */
++static int vrm_select(struct vrm *v, u8 page)
++{
++	u16 value = page;
++	int ret = bus_transfer(v, PROTO_WRITE_BYTE, PMBUS_PAGE, &value);
++
++	if (!ret)
++		usleep_range(4000, 5000);
++	return ret;
++}
++
++static int vrm_word(struct vrm *v, u8 command, u16 *value)
++{
++	return bus_transfer(v, PROTO_READ_WORD, command, value);
++}
++
++static int vrm_read_rail(struct vrm *v, int rail)
++{
++	u16 vin = 0, vout, iout, temp;
++	int ret;
++
++	ret = vrm_select(v, rail);
++	if (!ret && rail == 0)
++		ret = vrm_word(v, PMBUS_READ_VIN, &vin);
++	if (!ret)
++		ret = vrm_word(v, PMBUS_READ_VOUT, &vout);
++	if (!ret)
++		ret = vrm_word(v, PMBUS_READ_IOUT, &iout);
++	if (!ret)
++		ret = vrm_word(v, PMBUS_READ_TEMP, &temp);
++	if (ret)
++		return ret;
++	if ((s16)iout > IOUT_MAX || (s16)iout < IOUT_MIN)
++		return -EIO;
++	if (rail == 0)
++		v->vin = (long)vin * 10;
++	v->vout[rail] = vout;
++	v->iout[rail] = (s16)iout < 0 ? 0 : (long)(s16)iout * 100;
++	v->temp[rail] = (long)(temp & TEMP_MASK) * 1000;
++	return 0;
++}
++
++static int vrm_refresh(struct vrm *v)
++{
++	int rail, ret = 0, back;
++
++	if (v->failures >= GIVE_UP)
++		return -EIO;
++	if (v->valid && time_before(jiffies, v->read_at + HZ))
++		return 0;
++
++	for (rail = 0; rail < RAILS && !ret; rail++)
++		ret = vrm_read_rail(v, rail);
++	/* the page is left where it was found: on the first rail */
++	back = vrm_select(v, 0);
++	if (!ret)
++		ret = back;
++
++	v->valid = !ret;
++	if (ret) {
++		if (++v->failures == GIVE_UP)
++			pr_warn("the regulator stopped answering (%d), no more readings until the module is loaded again\n",
++				ret);
++		return ret;
++	}
++	v->failures = 0;
++	v->read_at = jiffies;
++	return 0;
++}
++
++static int vrm_limits(struct vrm *v)
++{
++	u16 iout, warn, fault;
++	int rail, ret;
++
++	for (rail = RAILS - 1; rail >= 0; rail--) {	/* ends on the first rail */
++		ret = vrm_select(v, rail);
++		if (!ret)
++			ret = vrm_word(v, PMBUS_IOUT_OC_FAULT, &iout);
++		if (!ret)
++			ret = vrm_word(v, PMBUS_OT_WARN, &warn);
++		if (!ret)
++			ret = vrm_word(v, PMBUS_OT_FAULT, &fault);
++		if (ret)
++			return ret;
++		v->iout_crit[rail] = (long)iout * 100;
++		v->temp_max[rail] = (long)(warn & TEMP_MASK) * 1000;
++		v->temp_crit[rail] = (long)(fault & TEMP_MASK) * 1000;
++	}
++	return 0;
++}
++
++static const char * const in_labels[] = { "VIN (12V Input)", "CPU Voltage", "GPU Core Voltage" };
++static const char * const curr_labels[] = { "CPU Current", "GPU Current" };
++static const char * const temp_labels[] = { "CPU VRM Temp", "GPU VRM Temp" };
++static const char * const power_labels[] = { "CPU Power", "GPU Power" };
++
++static umode_t vrm_is_visible(const void *data, enum hwmon_sensor_types type, u32 attr, int channel)
++{
++	return 0444;
++}
++
++static int vrm_read(struct device *dev, enum hwmon_sensor_types type, u32 attr, int channel,
++		    long *val)
++{
++	struct vrm *v = dev_get_drvdata(dev);
++	int ret;
++
++	/* the limits do not move: they were read once */
++	if (type == hwmon_curr && attr == hwmon_curr_crit) {
++		*val = v->iout_crit[channel];
++		return 0;
++	}
++	if (type == hwmon_temp && attr != hwmon_temp_input) {
++		*val = attr == hwmon_temp_max ? v->temp_max[channel] : v->temp_crit[channel];
++		return 0;
++	}
++
++	mutex_lock(&v->lock);
++	ret = vrm_refresh(v);
++	if (!ret) {
++		switch (type) {
++		case hwmon_in:
++			*val = channel ? v->vout[channel - 1] : v->vin;
++			break;
++		case hwmon_curr:
++			*val = v->iout[channel];
++			break;
++		case hwmon_temp:
++			*val = v->temp[channel];
++			break;
++		case hwmon_power:	/* mV x mA is already in microwatts */
++			*val = v->vout[channel] * v->iout[channel];
++			break;
++		default:
++			ret = -EOPNOTSUPP;
++		}
++	}
++	mutex_unlock(&v->lock);
++	return ret;
++}
++
++static int vrm_read_string(struct device *dev, enum hwmon_sensor_types type, u32 attr, int channel,
++			   const char **str)
++{
++	switch (type) {
++	case hwmon_in:
++		*str = in_labels[channel];
++		return 0;
++	case hwmon_curr:
++		*str = curr_labels[channel];
++		return 0;
++	case hwmon_temp:
++		*str = temp_labels[channel];
++		return 0;
++	case hwmon_power:
++		*str = power_labels[channel];
++		return 0;
++	default:
++		return -EOPNOTSUPP;
++	}
++}
++
++static const struct hwmon_channel_info * const vrm_info[] = {
++	HWMON_CHANNEL_INFO(in, HWMON_I_INPUT | HWMON_I_LABEL, HWMON_I_INPUT | HWMON_I_LABEL,
++			   HWMON_I_INPUT | HWMON_I_LABEL),
++	HWMON_CHANNEL_INFO(curr, HWMON_C_INPUT | HWMON_C_LABEL | HWMON_C_CRIT,
++			   HWMON_C_INPUT | HWMON_C_LABEL | HWMON_C_CRIT),
++	HWMON_CHANNEL_INFO(temp, HWMON_T_INPUT | HWMON_T_LABEL | HWMON_T_MAX | HWMON_T_CRIT,
++			   HWMON_T_INPUT | HWMON_T_LABEL | HWMON_T_MAX | HWMON_T_CRIT),
++	HWMON_CHANNEL_INFO(power, HWMON_P_INPUT | HWMON_P_LABEL, HWMON_P_INPUT | HWMON_P_LABEL),
++	NULL
++};
++
++static const struct hwmon_ops vrm_ops = {
++	.is_visible = vrm_is_visible,
++	.read = vrm_read,
++	.read_string = vrm_read_string,
++};
++
++static const struct hwmon_chip_info vrm_chip = {
++	.ops = &vrm_ops,
++	.info = vrm_info,
++};
++
++static void vrm_put_back(void *data)
++{
++	struct vrm *v = data;
++	u8 status;
++
++	mutex_lock(&v->lock);
++	if (!bus_idle(v, &status)) {
++		win_write(v, BUS_CFG1, v->cfg1);
++		win_write(v, BUS_CFG2, v->cfg2);
++	}
++	mutex_unlock(&v->lock);
++}
++
++static int vrm_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev, *hwmon;
++	struct vrm *v;
++	u16 value;
++	u8 status;
++	int ret;
++
++	v = devm_kzalloc(dev, sizeof(*v), GFP_KERNEL);
++	if (!v)
++		return -ENOMEM;
++	v->base = vrm_base;
++	mutex_init(&v->lock);
++
++	ret = bus_idle(v, &status);
++	if (ret)
++		return -EBUSY;
++	v->cfg1 = win_read(v, BUS_CFG1);
++	v->cfg2 = win_read(v, BUS_CFG2);
++	ret = devm_add_action_or_reset(dev, vrm_put_back, v);
++	if (ret)
++		return ret;
++
++	mutex_lock(&v->lock);
++	ret = bus_transfer(v, PROTO_READ_BYTE, PMBUS_REVISION, &value);
++	if (ret)
++		ret = -ENODEV;			/* nobody at that address */
++	else
++		ret = vrm_limits(v);
++	mutex_unlock(&v->lock);
++	if (ret)
++		return ret;
++
++	hwmon = devm_hwmon_device_register_with_info(dev, DRVNAME, v, &vrm_chip, NULL);
++	return PTR_ERR_OR_ZERO(hwmon);
++}
++
++static struct platform_driver vrm_driver = {
++	.driver = { .name = DRVNAME },
++	.probe = vrm_probe,
++};
++
++static int __init sio_read(int reg)
++{
++	outb(reg, SIO_PORT);
++	return inb(SIO_PORT + 1);
++}
++
++/* Where the firmware put the embedded controller. Nothing is configured here. */
++static int __init vrm_find(u16 *base)
++{
++	int ret = -ENODEV;
++	u16 id, addr;
++
++	if (!request_muxed_region(SIO_PORT, 2, DRVNAME))
++		return -EBUSY;
++	outb(0x87, SIO_PORT);
++	outb(0x87, SIO_PORT);
++
++	id = sio_read(SIO_DEVID) << 8 | sio_read(SIO_DEVID + 1);
++	/* NCT6686D and NCT6687D */
++	if ((id & 0xfff0) != 0xd440 && (id & 0xfff0) != 0xd590)
++		goto out;
++	outb(SIO_LDN, SIO_PORT);
++	outb(SIO_LDN_EC, SIO_PORT + 1);
++	if (!(sio_read(SIO_ENABLE) & 0x01))
++		goto out;
++	addr = sio_read(SIO_ADDR) << 8 | sio_read(SIO_ADDR + 1);
++	addr &= 0xfff8;
++	if (addr < 0x100 || (addr & 0xf000))
++		goto out;
++	*base = addr;
++	ret = 0;
++out:
++	outb(0xaa, SIO_PORT);
++	release_region(SIO_PORT, 2);
++	return ret;
++}
++
++static const struct dmi_system_id vrm_boards[] __initconst = {
++	{ .matches = { DMI_MATCH(DMI_BOARD_NAME, "AMD BC-250") } },
++	{ }
++};
++MODULE_DEVICE_TABLE(dmi, vrm_boards);
++
++static int __init vrm_init(void)
++{
++	struct resource res = { .name = DRVNAME, .flags = IORESOURCE_IO };
++	int ret;
++
++	if (!dmi_check_system(vrm_boards))
++		return -ENODEV;
++	ret = vrm_find(&vrm_base);
++	if (ret)
++		return ret;
++	res.start = vrm_base;
++	res.end = vrm_base + EC_LEN - 1;
++	ret = acpi_check_resource_conflict(&res);
++	if (ret)
++		return ret;
++
++	ret = platform_driver_register(&vrm_driver);
++	if (ret)
++		return ret;
++	vrm_pdev = platform_device_register_simple(DRVNAME, -1, NULL, 0);
++	if (IS_ERR(vrm_pdev)) {
++		platform_driver_unregister(&vrm_driver);
++		return PTR_ERR(vrm_pdev);
++	}
++	return 0;
++}
++
++static void __exit vrm_exit(void)
++{
++	platform_device_unregister(vrm_pdev);
++	platform_driver_unregister(&vrm_driver);
++}
++
++module_init(vrm_init);
++module_exit(vrm_exit);
++
++MODULE_AUTHOR("Liam McLoughlin <hexxeh@hexxeh.net>");
++MODULE_AUTHOR("MT Sistemi <info@mtsistemi.it>");
++MODULE_DESCRIPTION("Voltage regulators of the AMD BC-250");
++MODULE_LICENSE("GPL");
+--- a/drivers/hwmon/Kconfig
++++ b/drivers/hwmon/Kconfig
+@@ -1804,6 +1804,17 @@
+ 	  This driver can also be built as a module. If so, the module
+ 	  will be called ntc_thermistor.
+ 
++config SENSORS_BC250_VRM
++	tristate "AMD BC-250 voltage regulators"
++	depends on X86 && DMI && HAS_IOPORT
++	help
++	  If you say yes here you get the input voltage and the voltage,
++	  current, power and temperature of the CPU and GPU regulators of
++	  the AMD BC-250 board, read through its Super I/O chip.
++
++	  This driver can also be built as a module. If so, the module
++	  will be called bc250_vrm. It loads on no other board.
++
+ config SENSORS_NCT6683
+ 	tristate "Nuvoton NCT6683D"
+ 	depends on HAS_IOPORT
+--- a/drivers/hwmon/Makefile
++++ b/drivers/hwmon/Makefile
+@@ -185,6 +185,7 @@
+ obj-$(CONFIG_SENSORS_MENF21BMC_HWMON) += menf21bmc_hwmon.o
+ obj-$(CONFIG_SENSORS_MINISFORUM_UM780XTX) += minisforum-um780xtx.o
+ obj-$(CONFIG_SENSORS_MR75203)	+= mr75203.o
++obj-$(CONFIG_SENSORS_BC250_VRM)	+= bc250_vrm.o
+ obj-$(CONFIG_SENSORS_NCT6683)	+= nct6683.o
+ obj-$(CONFIG_SENSORS_NCT6694)	+= nct6694-hwmon.o
+ obj-$(CONFIG_SENSORS_NCT6775_CORE) += nct6775-core.o
