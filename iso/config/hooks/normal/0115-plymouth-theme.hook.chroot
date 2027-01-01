@@ -10,13 +10,13 @@ set -e
 # get in, and the log says so clearly instead of failing the build.
 TEMA=/usr/share/plymouth/themes/skillfish-brass/skillfish-brass.plymouth
 if [ ! -f "$TEMA" ]; then
-    echo "[plymouth] ATTENZIONE: manca $TEMA, l'avvio restera' quello di serie"
+    echo "[plymouth] WARNING: $TEMA is missing, the boot screen stays the stock one"
     exit 0
 fi
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
     plymouth-set-default-theme skillfish-brass
-    echo "[plymouth] tema di avvio: $(plymouth-set-default-theme)"
+    echo "[plymouth] boot theme: $(plymouth-set-default-theme)"
 else
-    echo "[plymouth] plymouth non installato: niente splash"
+    echo "[plymouth] plymouth not installed: no splash"
 fi
 exit 0

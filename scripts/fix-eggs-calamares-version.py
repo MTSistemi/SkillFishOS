@@ -21,12 +21,12 @@ import shutil
 import sys
 
 if len(sys.argv) < 2:
-    sys.exit("uso: fix-eggs-calamares-version.py <versione>   (esempio: 26.06.5)")
+    sys.exit("usage: fix-eggs-calamares-version.py <version>   (example: 26.06.5)")
 VER = sys.argv[1]
 if not re.match(r"^\d+\.\d+(\.\d+)?$", VER):
-    sys.exit("versione non riconosciuta: %r (attesa tipo 26.06.5)" % VER)
+    sys.exit("unknown version: %r (expected something like 26.06.5)" % VER)
 NOME = "SkillFishOS %s Aetherium" % VER
-print("   versione da mostrare: %s" % NOME)
+print("   version to show: %s" % NOME)
 
 # --- 1. the eggs generator ----------------------------------------------------
 f = "/usr/lib/penguins-eggs/dist/classes/incubation/branding.js"
@@ -54,13 +54,13 @@ if os.path.exists(f):
         if a in s:
             s = s.replace(a, b)
         else:
-            print("   MANCA nel sorgente di eggs: %s" % a[:55])
+            print("   MISSING in the eggs source: %s" % a[:55])
             ok = False
     with open(f, "w", encoding="utf-8") as _f:
         _f.write(s)
-    print("   branding.js aggiornato (tutte le sostituzioni: %s)" % ok)
+    print("   branding.js updated (all replacements: %s)" % ok)
 else:
-    print("   ATTENZIONE: non trovo branding.js di eggs")
+    print("   WARNING: cannot find the eggs branding.js")
 
 # --- 2. the branding.desc files already generated -----------------------------
 # eggs writes them before this script runs, so they still hold the previous
@@ -92,5 +92,5 @@ for radice, _, files in os.walk("/etc/calamares/branding"):
             with open(p, "w", encoding="utf-8", newline="\n") as _f:
                 _f.write("\n".join(righe))
             tocchi += 1
-            print("   aggiornato %s" % p)
-print("   branding.desc aggiornati: %d" % tocchi)
+            print("   updated %s" % p)
+print("   branding.desc files updated: %d" % tocchi)

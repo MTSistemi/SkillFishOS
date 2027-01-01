@@ -26,7 +26,7 @@ ultima() {
 
 U=$(ultima)
 if [ -z "$U" ]; then
-    echo "non riesco a leggere le versioni pubblicate da $RSS" >&2
+    echo "cannot read the published versions from $RSS" >&2
     exit 1
 fi
 

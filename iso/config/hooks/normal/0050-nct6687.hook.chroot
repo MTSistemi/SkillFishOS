@@ -31,7 +31,7 @@ set +e
 KVER=$(ls /lib/modules 2>/dev/null | sort -V | tail -1)
 V=1.0
 SORGENTE="/usr/src/nct6687d-$V"
-echo "[nct6687] kernel di destinazione: ${KVER:-sconosciuto}"
+echo "[nct6687] target kernel: ${KVER:-unknown}"
 
 costruisci_e_verifica() {
     [ -n "$KVER" ] || return 1
@@ -43,9 +43,9 @@ costruisci_e_verifica() {
 }
 
 rinuncia() {
-    echo "[nct6687] ATTENZIONE: il modulo non si costruisce, lo tolgo da DKMS."
-    echo "[nct6687] Un modulo rotto nel registro farebbe fallire ogni futuro"
-    echo "[nct6687] aggiornamento del kernel sul computer dell'utente."
+    echo "[nct6687] WARNING: the module does not build, removing it from DKMS."
+    echo "[nct6687] A broken module left in the registry would make every future"
+    echo "[nct6687] kernel update fail on the user's computer."
     dkms remove -m nct6687d -v "$V" --all >/dev/null 2>&1
     sed -i '/^nct6687$/d' /etc/modules 2>/dev/null
 }
@@ -54,12 +54,12 @@ rinuncia() {
 # the first line of the Makefile itself, and there is no separate Kbuild.
 # Looking for Kbuild here produced an image without the module (12/09/2026).
 if [ ! -f "$SORGENTE/Makefile" ] || [ ! -f "$SORGENTE/dkms.conf" ]; then
-    echo "[nct6687] sorgente incompleto in $SORGENTE: niente da costruire"
+    echo "[nct6687] incomplete source in $SORGENTE: nothing to build"
     exit 0
 fi
 
 if costruisci_e_verifica; then
-    echo "[nct6687] modulo costruito e installato per $KVER"
+    echo "[nct6687] module built and installed for $KVER"
     # ⚠️ nct6687, NOT nct6683: the stock one accepts PWM commands and silently
     # does not carry them out. Ours must be loaded with force=1.
     grep -q '^nct6687$' /etc/modules 2>/dev/null || echo nct6687 >> /etc/modules

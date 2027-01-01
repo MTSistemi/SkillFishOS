@@ -1172,7 +1172,7 @@ class Traccia:
         quanto = "?" if carico is None else f"{carico:.0f}"
         self.riga(f"{mhz} MHz {mv} mV  ceiling {tetto}  "
                   f"{'?' if gradi_ is None else gradi_}C {watt_}W  "
-                  f"carico {quanto}%")
+                  f"load {quanto}%")
 
 
 class Governor:

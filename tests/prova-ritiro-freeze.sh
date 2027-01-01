@@ -32,40 +32,40 @@ esito() {  # esito <expected-in-the-log> <expected-aside> <name>
     a=$( { wc -l < "$T/freeze.log"; } 2>/dev/null | tr -d ' '); a=${a:-0}
     b=$( { wc -l < "$T/freeze.log.vecchio"; } 2>/dev/null | tr -d ' '); b=${b:-0}
     if [ "$a" = "$1" ] && [ "$b" = "$2" ]; then
-        echo "  OK   $3  (nel log $a, da parte $b)"
+        echo "  OK   $3  (in the log $a, set aside $b)"
     else
-        echo "  FAIL $3  (nel log $a atteso $1, da parte $b atteso $2)"
+        echo "  FAIL $3  (in the log $a expected $1, set aside $b expected $2)"
         ESITO=1
     fi
 }
 
 ESITO=0
 
-echo "1. solo righe vecchie: devono sparire tutte dal log"
+echo "1. only old lines: they must all leave the log"
 rm -f "$T"/freeze.log* "$T/marca"
 printf '%s\n%s\n' "$VECCHIA1" "$VECCHIA2" > "$T/freeze.log"
 ritira
-esito 0 2 "tutte e due spostate, log vuoto"
+esito 0 2 "both moved, log empty"
 
-echo "2. vecchie E una vera: la vera DEVE restare"
+echo "2. old ones AND a real one: the real one MUST stay"
 rm -f "$T"/freeze.log* "$T/marca"
 printf '%s\n%s\n%s\n' "$VECCHIA1" "$NUOVA" "$VECCHIA2" > "$T/freeze.log"
 ritira
-esito 1 2 "resta solo quella del rilevatore nuovo"
+esito 1 2 "only the one of the new detector stays"
 grep -q 'profile=bc250' "$T/freeze.log" \
-    && echo "  OK   la riga rimasta e' proprio quella vera" \
-    || { echo "  FAIL la riga rimasta non e' quella vera"; ESITO=1; }
+    && echo "  OK   the line that stayed is the real one" \
+    || { echo "  FAIL the line that stayed is not the real one"; ESITO=1; }
 
-echo "3. gia' fatto una volta: non si tocca piu' niente"
+echo "3. already done once: nothing is touched any more"
 rm -f "$T"/freeze.log* ; : > "$T/marca"
 printf '%s\n%s\n' "$VECCHIA1" "$VECCHIA2" > "$T/freeze.log"
 ritira
-esito 2 0 "il log resta com'era"
+esito 2 0 "the log stays as it was"
 
-echo "4. nessun registro: non deve dare errore"
+echo "4. no log: it must not give an error"
 rm -f "$T"/freeze.log* "$T/marca"
 ritira
-[ -e "$T/marca" ] && echo "  OK   segno scritto lo stesso, non si ritenta a ogni aggiornamento" \
-                  || { echo "  FAIL segno non scritto"; ESITO=1; }
+[ -e "$T/marca" ] && echo "  OK   mark written anyway, no retry at every update" \
+                  || { echo "  FAIL mark not written"; ESITO=1; }
 
 exit $ESITO

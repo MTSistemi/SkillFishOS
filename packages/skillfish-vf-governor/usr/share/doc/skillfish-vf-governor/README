@@ -168,7 +168,7 @@ The bracket at the end reports the PREVIOUS change: which steps completed (V for
 the rail, F for the frequency, the wait for each to actually arrive) and how long
 it took. It rides on the next line rather than getting one of its own, so
 confirming a change costs no extra fsync -- during a ramp the control loop must
-not be slowed down by the thing observing it. "[prec. INTERROTTO dopo ...]" means
+not be slowed down by the thing observing it. "[prev. BROKEN OFF after ...]" means
 an SMU write failed half way through.
 
 When the GPU stops answering

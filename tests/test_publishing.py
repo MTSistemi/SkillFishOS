@@ -54,7 +54,7 @@ def test_a_refused_package_leaves_the_old_one_and_nothing_goes_out(tmp_path):
     assert r.returncode == 0 and "demo 1.0" in listed, r.stdout + r.stderr
 
     r, listed = run(deb(tmp_path, "2.0", section=""), "--pubblica")      # reprepro wants a section
-    assert r.returncode == 1 and "ERRORE" in r.stdout, r.stdout
+    assert r.returncode == 1 and "ERROR" in r.stdout, r.stdout
     assert "demo 1.0" in listed, r.stdout
     assert not (tmp_path / "published").exists()
 

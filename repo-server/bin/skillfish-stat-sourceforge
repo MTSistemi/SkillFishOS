@@ -32,7 +32,7 @@ def rete(url, tentativi=3):
                 return r.read().decode("utf-8", "replace")
         except Exception as e:
             if n == tentativi - 1:
-                print("   non risponde: %s (%s)" % (url[:70], e))
+                print("   no answer: %s (%s)" % (url[:70], e))
                 return None
             time.sleep(3)
     return None
@@ -112,20 +112,20 @@ def carica_su_ovh(testo):
 
 
 def main():
-    print("== totale del progetto")
+    print("== project total")
     tutto = quanti()
     if not tutto:
-        sys.exit("SourceForge non risponde, non tocco niente")
+        sys.exit("SourceForge does not answer, not touching anything")
     totale = int(tutto.get("total") or 0)
     dal = ""
     for g in tutto.get("downloads") or []:
         if int(g[1]) > 0:
             dal = str(g[0])[:10]
             break
-    print("   %d download da sempre, dal %s" % (totale, dal or "?"))
+    print("   %d downloads all time, since %s" % (totale, dal or "?"))
 
     percorsi = elenco_file()
-    print("== dettaglio di %d file" % len(percorsi))
+    print("== details of %d files" % len(percorsi))
     voci = []
     for p in percorsi:
         d = quanti(p)
@@ -166,9 +166,9 @@ def main():
     with open(locale, "w", encoding="utf-8") as f:
         f.write(testo)
 
-    print("== carico su OVH")
+    print("== uploading to OVH")
     carica_su_ovh(testo)
-    print("   fatto: %d file, somma %d, totale progetto %d"
+    print("   done: %d files, sum %d, project total %d"
           % (len(voci), fuori["somma_file"], totale))
 
 

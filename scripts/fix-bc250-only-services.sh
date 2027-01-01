@@ -26,15 +26,15 @@ bc250-smu-oc.service
 "
 
 if [ ! -x "$GUARD" ]; then
-    echo "FATAL: manca $GUARD (lo spedisce skillfish-base)" >&2
+    echo "FATAL: $GUARD is missing (skillfish-base ships it)" >&2
     exit 1
 fi
 
-echo "guardia: $GUARD"
+echo "guard: $GUARD"
 if "$GUARD"; then
-    echo "  questa macchina E' una BC-250: i servizi partiranno normalmente"
+    echo "  this machine IS a BC-250: the services will start normally"
 else
-    echo "  questa macchina NON e' una BC-250: i servizi verranno saltati"
+    echo "  this machine is NOT a BC-250: the services will be skipped"
 fi
 echo
 
@@ -45,37 +45,37 @@ for u in $UNITS; do
         [ -f "$d/$u" ] && { f="$d/$u"; break; }
     done
     if [ -z "$f" ]; then
-        printf "  %-38s non presente, salto\n" "$u"
+        printf "  %-38s not there, skipping\n" "$u"
         continue
     fi
     if grep -q "ExecCondition=$GUARD" "$f"; then
-        printf "  %-38s guardia gia' presente\n" "$u"
+        printf "  %-38s guard already there\n" "$u"
         continue
     fi
     [ -f "$f.skfbak" ] || cp "$f" "$f.skfbak"
     # the line goes in the [Service] section, just before ExecStart
     if grep -q '^ExecStart=' "$f"; then
         sed -i "0,/^ExecStart=/s##ExecCondition=$GUARD\nExecStart=#" "$f"
-        printf "  %-38s guardia aggiunta\n" "$u"
+        printf "  %-38s guard added\n" "$u"
         changed=$((changed + 1))
     else
-        printf "  %-38s nessun ExecStart, salto\n" "$u"
+        printf "  %-38s no ExecStart, skipping\n" "$u"
     fi
 done
 
 echo
-echo "unita' modificate: $changed"
+echo "units changed: $changed"
 if [ "$changed" -gt 0 ] && [ -d /run/systemd/system ]; then
-    systemctl daemon-reload && echo "systemd ricaricato"
+    systemctl daemon-reload && echo "systemd reloaded"
 fi
 
 echo
-echo "verifica:"
+echo "check:"
 for u in $UNITS; do
     for d in /etc/systemd/system /usr/lib/systemd/system /lib/systemd/system; do
         [ -f "$d/$u" ] || continue
         printf "  %-38s %s\n" "$u" \
-            "$(grep -q "ExecCondition=$GUARD" "$d/$u" && echo protetta || echo SENZA GUARDIA)"
+            "$(grep -q "ExecCondition=$GUARD" "$d/$u" && echo protected || echo NOT GUARDED)"
         break
     done
 done

@@ -30,17 +30,17 @@ DIST = pathlib.Path(_TMP) / "skillfishos-website-dist"
 CRED = pathlib.Path(os.path.expanduser("~")) / ".skillfishos" / "deploy.env"
 
 if not DIST.is_dir():
-    sys.exit("non trovo la cartella costruita: %s\n"
-             "lancia prima scripts/build-site.sh (o C:\\sfweb\\build.ps1 da Windows)"
+    sys.exit("cannot find the built folder: %s\n"
+             "run scripts/build-site.sh first (or C:\\sfweb\\build.ps1 from Windows)"
              % DIST)
 
 # sanity check: without the CSS the build is truncated, and uploading it would
 # mean putting a site with no styling online.
 css = list((DIST / "_astro").glob("*.css")) if (DIST / "_astro").is_dir() else []
 html = list(DIST.rglob("*.html"))
-print("   da caricare: %d pagine, %d fogli di stile" % (len(html), len(css)))
+print("   to upload: %d pages, %d stylesheets" % (len(html), len(css)))
 if not css or len(html) < 50:
-    sys.exit("   costruzione incompleta: non pubblico")
+    sys.exit("   incomplete build: not publishing")
 
 dati = {}
 for riga in CRED.read_text(encoding="utf-8").splitlines():
@@ -54,7 +54,7 @@ base = dati.get("OVH_FTP_DIR", "www").rstrip("/")
 t = paramiko.Transport((host, 22))
 t.connect(username=dati["OVH_FTP_USER"], password=dati["OVH_FTP_PASS"])
 s = paramiko.SFTPClient.from_transport(t)
-print("   collegato a %s, cartella %s" % (host, base))
+print("   connected to %s, folder %s" % (host, base))
 
 fatte = set()
 
@@ -96,12 +96,12 @@ for p in sorted(DIST.rglob("*")):
     caricati += 1
     byte += dim
 
-print("   caricati %d file (%.1f MB), gia' aggiornati %d" % (caricati, byte / 1e6, saltati))
+print("   uploaded %d files (%.1f MB), already up to date %d" % (caricati, byte / 1e6, saltati))
 s.close()
 t.close()
 
 # --- and now what a visitor sees -------------------------------------------
-print("\n   controllo dal vivo:")
+print("\n   live check:")
 prove = ["https://skillfishos.com/",
          "https://skillfishos.com/news",
          "https://skillfishos.com/en/news",

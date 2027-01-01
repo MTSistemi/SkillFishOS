@@ -24,14 +24,14 @@ LAVORO=~/encoder-bc250
 ALBERO=$LAVORO/costruito
 
 [ -f "$ALBERO/bc250_drv_video.so" ] || {
-    echo "non trovo $ALBERO: prima build-encoder.sh" >&2; exit 1; }
-COMMIT=$(cat "$LAVORO/commit.txt" 2>/dev/null || echo sconosciuto)
+    echo "cannot find $ALBERO: run build-encoder.sh first" >&2; exit 1; }
+COMMIT=$(cat "$LAVORO/commit.txt" 2>/dev/null || echo unknown)
 
 # ⚠️ Check that the library really is ours, not an upstream v0.4.3: without the
 # fixes HEVC segfaults on the first frame, and a package that does that is worse
 # than no package.
 if ! strings "$ALBERO/bc250_drv_video.so" | grep -q 'BC250_HEVC_SLICES'; then
-    echo "questa libreria non conosce BC250_HEVC_SLICES: non e' il nostro ramo" >&2
+    echo "this library does not know BC250_HEVC_SLICES: it is not our branch" >&2
     exit 1
 fi
 
@@ -118,9 +118,9 @@ if [ "$1" = configure ]; then
     # ⚠️ The ldconfig cache is irrelevant: libva opens the driver by name, from
     # the dri/ folder. Here we only say that it is there, and to whom.
     if [ -x /usr/local/bin/skillfish-is-bc250 ] && /usr/local/bin/skillfish-is-bc250 >/dev/null 2>&1; then
-        echo "skillfish-vaapi-encoder: BC-250 riconosciuta, la codifica hardware si accende al prossimo accesso"
+        echo "skillfish-vaapi-encoder: BC-250 found, hardware encoding turns on at the next login"
     else
-        echo "skillfish-vaapi-encoder: non e' una BC-250, il driver resta installato ma spento"
+        echo "skillfish-vaapi-encoder: not a BC-250, the driver stays installed but off"
     fi
 fi
 exit 0
@@ -131,5 +131,5 @@ FUORI=~/skillfish-vaapi-encoder_${VER}_amd64.deb
 dpkg-deb --build --root-owner-group "$P" "$FUORI" >/dev/null
 echo ">>> $FUORI"
 dpkg-deb -I "$FUORI" | sed -n '2,12p'
-echo ">>> dentro:"
+echo ">>> contents:"
 dpkg-deb -c "$FUORI" | awk '{print "   "$6}' | head -20

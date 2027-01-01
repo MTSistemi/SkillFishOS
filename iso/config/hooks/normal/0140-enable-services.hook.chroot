@@ -66,7 +66,7 @@ for S in $SERVIZI; do
     # this image. Skip it and say so.
     if [ ! -f "/etc/systemd/system/$S" ] && [ ! -f "/lib/systemd/system/$S" ] \
        && [ ! -f "/usr/lib/systemd/system/$S" ]; then
-        echo "[servizi] $S non c'e' in questa immagine, salto"
+        echo "[services] $S is not in this image, skipping"
         continue
     fi
 
@@ -79,9 +79,9 @@ for S in $SERVIZI; do
         U=$(find /etc/systemd/system /lib/systemd/system /usr/lib/systemd/system \
                  -maxdepth 1 -name "$S" -type f 2>/dev/null | head -1)
         if ! grep -q 'ConditionKernelCommandLine=!boot=live' "$U" 2>/dev/null; then
-            echo "[servizi] $S NON abilitato: l'unita' nell'immagine e' anteriore"
-            echo "[servizi] alle guardie del 16/08 e riavvierebbe la scheda anche"
-            echo "[servizi] dalla live. Serve un skillfish-base ripubblicato."
+            echo "[services] $S NOT enabled: the unit in the image is older than"
+            echo "[services] the guards of 16/08 and would reboot the board from"
+            echo "[services] the live system too. Publish skillfish-base again."
             continue
         fi
     fi
@@ -92,17 +92,17 @@ for S in $SERVIZI; do
     # successfully without having created anything, and that is exactly what
     # happened in the postinst.
     if find /etc/systemd/system -name "$S" -type l 2>/dev/null | grep -q .; then
-        echo "[servizi] $S abilitato"
+        echo "[services] $S enabled"
     else
-        echo "[servizi] ERRORE: $S NON si e' abilitato" >&2
+        echo "[services] ERROR: $S did NOT get enabled" >&2
         mancanti=$((mancanti + 1))
     fi
 done
 
 if [ "$mancanti" -gt 0 ]; then
-    echo "[servizi] $mancanti servizi non abilitati: fermo la costruzione." >&2
-    echo "[servizi] Meglio nessuna ISO che una ISO con le funzioni spente." >&2
+    echo "[services] $mancanti services not enabled: stopping the build." >&2
+    echo "[services] Better no ISO than an ISO with features switched off." >&2
     exit 1
 fi
 
-echo "[servizi] tutti abilitati e verificati"
+echo "[services] all enabled and checked"

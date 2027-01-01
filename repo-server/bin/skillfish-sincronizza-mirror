@@ -15,16 +15,16 @@ MIRROR="${1:-192.168.5.211}"
 KEY=/root/.ssh/id_mirror
 
 if [ ! -f "$KEY" ]; then
-    echo "ATTENZIONE: manca $KEY: il mirror non e' configurato, salto" >&2
+    echo "WARNING: $KEY is missing: the mirror is not set up, skipping" >&2
     exit 0
 fi
 
 if rsync -a --delete --exclude=conf --exclude=db \
      -e "ssh -i $KEY -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new" \
      /srv/apt/ "root@$MIRROR:/"; then
-    echo "mirror $MIRROR allineato"
+    echo "mirror $MIRROR up to date"
 else
-    echo "ATTENZIONE: il mirror $MIRROR non ha ricevuto la copia." >&2
-    echo "            Si riallinea alla prossima pubblicazione." >&2
+    echo "WARNING: the mirror $MIRROR did not get the copy." >&2
+    echo "            It catches up at the next publication." >&2
 fi
 exit 0

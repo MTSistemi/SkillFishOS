@@ -124,7 +124,7 @@ opt/realesrgan/*
 opt/realesrgan
 EOF
 
-echo "=== quello che togliamo DAVVERO dall'immagine ==="
+echo "=== what we REALLY take out of the image ==="
 tot=0
 for p in /var/lib/systemd/coredump; do
     [ -e "$p" ] || continue
@@ -132,11 +132,11 @@ for p in /var/lib/systemd/coredump; do
     tot=$((tot + kb))
     printf "   %-38s %8s\n" "$p" "$(du -sxh "$p" 2>/dev/null | cut -f1)"
 done
-printf "   recuperato:                            %s\n" \
+printf "   recovered:                             %s\n" \
     "$(awk -v k=$tot 'BEGIN{printf "%.2f GB", k/1048576}')"
 
 echo
-echo "=== e quello che eggs escludeva gia' da solo (regole di scorta) ==="
+echo "=== and what eggs already excluded by itself (spare rules) ==="
 red=0
 for p in /root/.unsloth /root/models /root/.npm /root/.bun \
          /root/sfx-src /root/waydroid_script /root/skillfish-apt /root/cyan-skillfish-governor; do
@@ -145,12 +145,12 @@ for p in /root/.unsloth /root/models /root/.npm /root/.bun \
     printf "   %-38s %8s\n" "$p" "$(du -sxh "$p" 2>/dev/null | cut -f1)"
 done
 n=$(ls -1 /root/*.sh 2>/dev/null | wc -l)
-echo "   script di prova sotto /root:            $n file"
-printf "   gia' fuori dall'immagine:              %s (nessun guadagno, e' una rete)\n" \
+echo "   test scripts under /root:               $n files"
+printf "   already out of the image:              %s (no gain, it is a safety net)\n" \
     "$(awk -v k=$red 'BEGIN{printf "%.1f GB", k/1048576}')"
 
 echo
-echo "=== metto al riparo gli script che contengono credenziali ==="
+echo "=== putting away the scripts that hold credentials ==="
 # Moved, not deleted: they are things that might still be useful, and .attic is
 # excluded from the image anyway. Deleting is irreversible, moving is not.
 mkdir -p /root/.attic
@@ -171,12 +171,12 @@ for f in /root/*.sh; do
         moved=$((moved + 1))
     fi
 done
-[ "$moved" = 0 ] && echo "   nessuno (gia' fatto)"
+[ "$moved" = 0 ] && echo "   none (already done)"
 
 echo
-echo "=== aggiorno $EXCL ==="
+echo "=== updating $EXCL ==="
 if [ ! -f "$EXCL" ]; then
-    echo "FATAL: manca $EXCL - eggs non e' installato?" >&2
+    echo "FATAL: $EXCL is missing - is eggs installed?" >&2
     exit 1
 fi
 if [ "$DRY" = 1 ]; then
@@ -188,11 +188,11 @@ else
         sed -i "/$(printf '%s' "$MARK_A" | sed 's/[][\.*^$/]/\\&/g')/,/$(printf '%s' "$MARK_B" | sed 's/[][\.*^$/]/\\&/g')/d" "$EXCL"
     fi
     { echo "$MARK_A"; echo "$RULES"; echo "$MARK_B"; } >> "$EXCL"
-    echo "   scritte $(echo "$RULES" | wc -l) regole (backup in $EXCL.pre-slim)"
+    echo "   written $(echo "$RULES" | wc -l) rules (backup in $EXCL.pre-slim)"
 fi
 
 echo
-echo "=== compressione dell'immagine ==="
+echo "=== image compression ==="
 # CAUTION: the `compression:` key in eggs.yaml does NOT count.
 #
 # I fell for it: I had set it to "xz -Xbcj x86 -b 1M" and the command eggs
@@ -228,24 +228,24 @@ Y=/etc/penguins-eggs.d/eggs.yaml
 WANT='compression: xz -Xbcj x86 -b 1M'
 if [ -f "$Y" ]; then
     if grep -qF "$WANT" "$Y"; then
-        echo "   gia' impostata: $(grep '^compression:' "$Y")"
+        echo "   already set: $(grep '^compression:' "$Y")"
     elif [ "$DRY" = 1 ]; then
         echo "   [dry] $(grep '^compression:' "$Y")  ->  $WANT"
     else
         [ -f "$Y.pre-comp" ] || cp "$Y" "$Y.pre-comp"
         sed -i "s|^compression:.*|$WANT|" "$Y"
-        echo "   impostata: $(grep '^compression:' "$Y")"
+        echo "   set: $(grep '^compression:' "$Y")"
     fi
 else
-    echo "   ATTENZIONE: manca $Y"
+    echo "   WARNING: $Y is missing"
 fi
 
 echo
-echo "=== controllo che le cose che servono NON siano state escluse ==="
+echo "=== checking that the things we need have NOT been excluded ==="
 for keep in /root/bc250_smu_oc /root/bench; do
     if [ -e "$keep" ]; then
-        echo "   $keep resta nell'immagine (serve al Tuner)"
+        echo "   $keep stays in the image (the Tuner needs it)"
     else
-        echo "   ATTENZIONE: $keep non esiste - il Tuner non troverebbe i suoi strumenti"
+        echo "   WARNING: $keep does not exist - the Tuner would not find its tools"
     fi
 done

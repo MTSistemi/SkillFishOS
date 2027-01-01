@@ -43,7 +43,7 @@ jobs:
             local code
             code=$(curl -sSL -o "/tmp/$2.gz" -w '%{http_code}' --max-time 60 "$u" || echo 000)
             if [ "$code" != 200 ]; then
-              echo "::error::$2 non risponde: HTTP $code su $u"
+              echo "::error::$2 does not answer: HTTP $code on $u"
               return 1
             fi
             gzip -dc "/tmp/$2.gz" | awk '
@@ -55,7 +55,7 @@ jobs:
 
           if [ -n "$guasti" ]; then
             echo "differiscono=si" >> "$GITHUB_OUTPUT"
-            { echo "Un mirror non risponde:$guasti"; } > /tmp/rapporto.txt
+            { echo "A mirror does not answer:$guasti"; } > /tmp/rapporto.txt
             exit 0
           fi
 
@@ -64,19 +64,19 @@ jobs:
 
           if diff -q /tmp/v-specchio.txt /tmp/v-terzo.txt >/dev/null; then
             echo "differiscono=no" >> "$GITHUB_OUTPUT"
-            echo "Tutti e due i mirror servono le stesse versioni."
+            echo "Both mirrors serve the same versions."
           else
             echo "differiscono=si" >> "$GITHUB_OUTPUT"
             {
-              echo "I mirror apt NON servono tutti le stesse versioni."
+              echo "The apt mirrors do NOT all serve the same versions."
               echo
               echo '```diff'
               diff -u /tmp/v-specchio.txt /tmp/v-terzo.txt || true
               echo '```'
               echo
-              echo "A sinistra GitHub Pages, a destra deb.skillfishos.com."
-              echo "Le immagini installate puntano a **GitHub Pages**: se e' quello"
-              echo "indietro, gli utenti non ricevono le correzioni."
+              echo "GitHub Pages on the left, deb.skillfishos.com on the right."
+              echo "Installed images point to **GitHub Pages**: if that one is"
+              echo "behind, users do not get the fixes."
             } > /tmp/rapporto.txt
           fi
 
@@ -87,14 +87,14 @@ jobs:
           # An index can be in sync and point to a file that does not exist:
           # it happened with gh-pages emptied by a wrong tar.
           v=$(awk '$1=="skillfish-base"{print $2}' /tmp/v-specchio.txt)
-          [ -n "$v" ] || { echo "::error::skillfish-base non e' nell'indice"; exit 1; }
+          [ -n "$v" ] || { echo "::error::skillfish-base is not in the index"; exit 1; }
           for m in "https://mtsistemi.github.io/SkillFishOS" "https://deb.skillfishos.com"; do
             u="$m/pool/main/s/skillfish-base/skillfish-base_${v}_all.deb"
             code=$(curl -sSL -o /dev/null -w '%{http_code}' --max-time 120 "$u")
             echo "$m -> HTTP $code"
-            [ "$code" = 200 ] || { echo "::error::$u non si scarica ($code)"; exit 1; }
+            [ "$code" = 200 ] || { echo "::error::$u does not download ($code)"; exit 1; }
           done
-          echo "Tutti e due servono davvero skillfish-base $v."
+          echo "Both really serve skillfish-base $v."
 
       - name: Open an issue if they disagree
         if: steps.fetch.outputs.differiscono == 'si'

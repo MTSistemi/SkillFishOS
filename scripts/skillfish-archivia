@@ -25,7 +25,7 @@ VER="${1:-}"
 PROVA=0
 [ "${2:-}" = "--prova" ] && PROVA=1
 if [ -z "$VER" ]; then
-    echo "uso: $0 <versione> [--prova]   esempio: $0 26.06.5" >&2
+    echo "usage: $0 <version> [--prova]   example: $0 26.06.5" >&2
     exit 2
 fi
 
@@ -35,14 +35,14 @@ BC="SkillFishOS-${VER}-Aetherium-BC250-amd64.iso"
 GEN="SkillFishOS-${VER}-Aetherium-Generic-amd64.iso"
 NOTE="RELEASE-NOTES-${VER}.md"
 
-cd "$ISO" || { echo "non trovo $ISO" >&2; exit 1; }
+cd "$ISO" || { echo "cannot find $ISO" >&2; exit 1; }
 
 # --- 1. is everything needed there? -------------------------------------------
 # ⚠️ Checked FIRST. The old script ploughed on and noticed halfway through the
 # upload, leaving a truncated item on archive.org.
 manca=0
 for f in "$BC" "$GEN"; do
-    [ -f "$f" ] || { echo "MANCA: $f" >&2; manca=1; }
+    [ -f "$f" ] || { echo "MISSING: $f" >&2; manca=1; }
 done
 [ "$manca" = 0 ] || exit 1
 
@@ -51,15 +51,15 @@ done
 # release the image is not on SourceForge yet, so it never found them and the
 # item went out without. We copy the file from the repository ourselves.
 if [ ! -f "$NOTE" ]; then
-    echo "MANCA: $NOTE" >&2
-    echo "  copialo dal repository: RELEASE-NOTES-${VER}.md" >&2
+    echo "MISSING: $NOTE" >&2
+    echo "  copy it from the repository: RELEASE-NOTES-${VER}.md" >&2
     exit 1
 fi
 
 # --- 2. the checksums ---------------------------------------------------------
 # Computed if missing: downloaders need them, and meanwhile they tell us the
 # file arrived whole.
-echo "== impronte"
+echo "== checksums"
 for f in "$BC" "$GEN"; do
     [ -f "$f.sha256" ] || sha256sum "$f" > "$f.sha256"
     echo "   $(cat "$f.sha256")"
@@ -84,12 +84,12 @@ ${GEN} runs on ordinary Intel/AMD PCs and in virtual machines.
 Check the .sha256 file before writing the image to a USB stick. Home page: https://skillfishos.com - source: https://github.com/MTSistemi/SkillFishOS - GPL-3.0-or-later."
 
 echo
-echo "== caricherei su archive.org come $NOME"
+echo "== would upload to archive.org as $NOME"
 printf '   %s\n' "${FILE[@]}"
 
 if [ "$PROVA" = 1 ]; then
     echo
-    echo "(--prova: non ho caricato niente)"
+    echo "(--prova: nothing uploaded)"
     exit 0
 fi
 
@@ -105,7 +105,7 @@ FINE
 chmod 600 /root/.config/internetarchive/ia.ini
 
 echo
-echo "== carico"
+echo "== uploading"
 ia upload "$NOME" "${FILE[@]}" \
   --metadata="mediatype:software" \
   --metadata="collection:opensource" \
@@ -121,6 +121,6 @@ ia upload "$NOME" "${FILE[@]}" \
   2>&1 | sed 's/^/   /'
 
 echo
-echo "== fatto: https://archive.org/details/$NOME"
-echo "   ⚠️ i torrent col webseed si rifanno adesso, con questo indirizzo,"
-echo "      e si ricarica l'elemento per metterceli dentro."
+echo "== done: https://archive.org/details/$NOME"
+echo "   ⚠️ rebuild the webseed torrents now, with this address,"
+echo "      and upload the item again to put them in."

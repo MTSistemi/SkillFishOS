@@ -24,9 +24,9 @@ TEMA=boot/grub/live-theme/theme.txt
 
 if [ -f "$TEMA" ]; then
     sed -i 's|^title-text:.*|title-text: ""|' "$TEMA"
-    echo "[menu di avvio] titolo tolto: l'immagine parla da sola"
+    echo "[boot menu] title removed: the image speaks for itself"
 else
     # Not an error worth stopping everything: without a graphical theme GRUB
     # shows the text menu, which works just the same.
-    echo "[menu di avvio] nessun tema in $TEMA, non c'e' niente da togliere"
+    echo "[boot menu] no theme in $TEMA, nothing to remove"
 fi

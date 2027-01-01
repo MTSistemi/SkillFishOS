@@ -21,14 +21,14 @@ ALBERO=~/mesa-completa-$CORTO/opt/skillfish-gfx1013
 QUI=$(dirname "$0")
 
 [ -d "$ALBERO/lib/x86_64-linux-gnu" ] || {
-    echo "non trovo $ALBERO: prima build-mesa.sh $MESA" >&2; exit 1; }
+    echo "cannot find $ALBERO: run build-mesa.sh $MESA first" >&2; exit 1; }
 
 # ⚠️ Check that the libraries really report that version, instead of trusting the
 # folder name.
 for f in libvulkan_radeon.so libgallium-$MESA.so; do
-    [ -f "$ALBERO/lib/x86_64-linux-gnu/$f" ] || { echo "manca $f" >&2; exit 1; }
+    [ -f "$ALBERO/lib/x86_64-linux-gnu/$f" ] || { echo "$f is missing" >&2; exit 1; }
     DENTRO=$(strings "$ALBERO/lib/x86_64-linux-gnu/$f" | grep -oE 'Mesa [0-9]+\.[0-9]+\.[0-9]+' | head -1 | cut -d' ' -f2)
-    [ "$DENTRO" = "$MESA" ] || { echo "$f dice Mesa $DENTRO, non $MESA" >&2; exit 1; }
+    [ "$DENTRO" = "$MESA" ] || { echo "$f says Mesa $DENTRO, not $MESA" >&2; exit 1; }
 done
 
 # ⚠️ AND THAT RADV HAS NOT PULLED IN LLVM. With -Dllvm=enabled for radeonsi,
@@ -37,7 +37,7 @@ done
 # and the game starts with the runtime's driver. It only shows by measuring, so
 # check it here.
 if objdump -p "$ALBERO/lib/x86_64-linux-gnu/libvulkan_radeon.so" | grep -q LLVM; then
-    echo "RADV e' legata a libLLVM: ricompila con -Damd-use-llvm=false" >&2; exit 1
+    echo "RADV is linked to libLLVM: build again with -Damd-use-llvm=false" >&2; exit 1
 fi
 # The LLVM the libraries link against must be the one asked for: it decides
 # which libllvm the package depends on, and so which one apt keeps installed.
@@ -46,7 +46,7 @@ if ! objdump -p "$ALBERO/lib/x86_64-linux-gnu/libgallium-$MESA.so" | grep -q "NE
     objdump -p "$ALBERO/lib/x86_64-linux-gnu/libgallium-$MESA.so" | grep -i "NEEDED.*llvm" >&2
     exit 1
 fi
-echo "pacchetto $VER, Mesa $MESA su LLVM $LLVM (verificata dentro le librerie, RADV senza LLVM)"
+echo "package $VER, Mesa $MESA on LLVM $LLVM (checked inside the libraries, RADV without LLVM)"
 
 P=~/pkg-mesa
 rm -rf "$P"

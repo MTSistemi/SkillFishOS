@@ -23,7 +23,7 @@ for p in index.html tuner.html hub.html aichat.html; do
 
   err=$(grep -icE "Uncaught|is not defined|is not a function|SyntaxError|TypeError" "$log" 2>/dev/null || echo 0)
   dom=$(wc -c < "$OUT/$p.dom")
-  printf '  %-13s DOM %6s byte   errori JS: %s\n' "$p" "$dom" "$err"
+  printf '  %-13s DOM %6s bytes   JS errors: %s\n' "$p" "$dom" "$err"
   if [ "$err" != "0" ]; then
     grep -iE "Uncaught|is not defined|is not a function|SyntaxError|TypeError" "$log" \
       | sed 's/^.*CONSOLE/CONSOLE/' | head -4 | sed 's/^/      /'
@@ -31,10 +31,10 @@ for p in index.html tuner.html hub.html aichat.html; do
 done
 
 echo
-echo "=== il corpo della pagina viene popolato? ==="
+echo "=== does the page body get filled? ==="
 # se app.js muore, #app o simili restano vuoti
 grep -o 'id="app"[^>]*>' "$OUT/index.html.dom" 2>/dev/null | head -1 | sed 's/^/  /'
-printf '  parole nel corpo di index: %s\n' "$(sed 's/<[^>]*>/ /g' "$OUT/index.html.dom" 2>/dev/null | wc -w)"
+printf '  words in the body of index: %s\n' "$(sed 's/<[^>]*>/ /g' "$OUT/index.html.dom" 2>/dev/null | wc -w)"
 
 pkill -f "http.server 8901" 2>/dev/null
 exit 0

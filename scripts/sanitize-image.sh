@@ -127,7 +127,7 @@ igiene_flatpak() {
         grep -q '^filesystems=' "$f" 2>/dev/null || continue
         cp -a "$f" "$DEP/$(echo "$f" | tr / _)" 2>/dev/null
         sed -i '/^filesystems=/d' "$f"
-        echo "   tolte le cartelle condivise da $(basename "$f")"
+        echo "   shared folders removed from $(basename "$f")"
     done
 }
 
@@ -206,7 +206,7 @@ deposita() { # <percorso assoluto>
 }
 
 rimetti_tutto() {
-    [ -f "$REG" ] || { echo "   niente da rimettere"; return 0; }
+    [ -f "$REG" ] || { echo "   nothing to put back"; return 0; }
     local n=0
     while IFS= read -r p; do
         [ -n "$p" ] || continue
@@ -217,7 +217,7 @@ rimetti_tutto() {
         fi
     done < "$REG"
     rm -f "$REG"
-    echo "   rimessi al loro posto: $n"
+    echo "   put back in place: $n"
 }
 
 case "$AZIONE" in
@@ -243,7 +243,7 @@ applica)
             deposita "$f" && { tolti=$((tolti + 1)); peso=$((peso + k)); }
         fi
     done
-    echo "igiene: messi da parte $tolti fra file e cartelle ($((peso / 1024)) MB)"
+    echo "sanitizing: set aside $tolti files and folders ($((peso / 1024)) MB)"
 
     # --- throwaway files: moved too, so nothing is lost ---
     scarti=0
@@ -255,12 +255,12 @@ applica)
                      -o -name '*.dpkg-new' -o -name '*.dpkg-old' -o -name '*.dpkg-dist' \
                      -o -name '*.ucf-dist' -o -name '*.ucf-old' -o -name '*.pre-*' \
                      -o -name '*~' \) 2>/dev/null)
-    echo "igiene: messi da parte $scarti file di scarto"
+    echo "sanitizing: set aside $scarti leftover files"
 
     # --- __pycache__ under /usr/local: it regenerates, just delete it -------
     py=$(find /usr/local -type d -name '__pycache__' 2>/dev/null | wc -l)
     find /usr/local -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null
-    echo "igiene: cancellate $py cartelle __pycache__ (si rigenerano)"
+    echo "sanitizing: deleted $py __pycache__ folders (they are generated again)"
 
     # --- flatpak: personal folders out, our fixes stay -------
     igiene_flatpak
@@ -272,7 +272,7 @@ applica)
     if grep -q '^root:[^!*]' /etc/shadow; then
         cp -a /etc/shadow "$DEP/shadow.originale"
         sed -i 's|^root:[^:]*:|root:!:|' /etc/shadow
-        echo "igiene: root bloccato nell'immagine (l'hash della scheda e' al sicuro nel deposito)"
+        echo "sanitizing: root locked in the image (the board hash is safe in the stash)"
     fi
 
     # --- the default boot entry must not contain this disk's UUID
@@ -282,14 +282,14 @@ applica)
     if grep -q '^GRUB_DEFAULT="gnulinux' /etc/default/grub; then
         cp -a /etc/default/grub "$DEP/grub.originale"
         sed -i 's|^GRUB_DEFAULT=.*|GRUB_DEFAULT=0|' /etc/default/grub
-        echo "igiene: GRUB_DEFAULT=0 (l'id con l'UUID della scheda e' nel deposito)"
+        echo "sanitizing: GRUB_DEFAULT=0 (the id with the board UUID is in the stash)"
     fi
 
     # --- deb-src: sid source indexes that no user needs ---------------------
     if grep -q '^Types: deb deb-src' /etc/apt/sources.list.d/debian.sources 2>/dev/null; then
         cp -a /etc/apt/sources.list.d/debian.sources "$DEP/debian.sources.originale"
         sed -i 's/^Types: deb deb-src/Types: deb/' /etc/apt/sources.list.d/debian.sources
-        echo "igiene: deb-src spento nell'immagine"
+        echo "sanitizing: deb-src switched off in the image"
     fi
 
     # --- the dashboard configuration has to ship neutral --------------------
@@ -313,8 +313,8 @@ d["unsloth_api_key"] = ""
 d.pop("user", None)
 json.dump(d, open(p, "w"), indent=2)
 PY
-        echo "igiene: dashboard.json spedito senza chiave API; ascolta su tutte le
-              interfacce ma accetta solo dalle reti locali"
+        echo "sanitizing: dashboard.json shipped without an API key; it listens on all
+              interfaces but accepts only from the local networks"
         # ⚠️ MOVE it, do not delete it: it is this board's real key. `deposita`
         # puts it in the stash and records it, and `ripristina` puts it back at
         # the end of the build. There used to be an `rm` with "$RAD" here, a
@@ -366,30 +366,30 @@ ripristina)
         dst="/$(basename "$b" | sed 's/^_//' | tr '_' '/')"
         if [ -f "$dst" ]; then cp -f "$b" "$dst" && rm -f "$b" && rifl=$((rifl + 1)); fi
     done
-    [ "$rifl" -gt 0 ] && echo "   rimesse le cartelle condivise di $rifl flatpak"
+    [ "$rifl" -gt 0 ] && echo "   put back the shared folders of $rifl flatpaks"
     for coppia in "shadow.originale:/etc/shadow" \
                   "debian.sources.originale:/etc/apt/sources.list.d/debian.sources" \
                   "grub.originale:/etc/default/grub" \
                   "dashboard.json.originale:/etc/skillfish/dashboard.json"; do
         src="$DEP/${coppia%%:*}"; dst="${coppia##*:}"
-        [ -f "$src" ] && { cp -a "$src" "$dst" && rm -f "$src" && echo "   rimesso $dst"; }
+        [ -f "$src" ] && { cp -a "$src" "$dst" && rm -f "$src" && echo "   put back $dst"; }
     done
     rmdir "$DEP/albero" 2>/dev/null
     ;;
 
 controlla)
-    echo "cosa verrebbe messo da parte (niente viene toccato):"
+    echo "what would be set aside (nothing is touched):"
     for f in $IDENTITA_MACCHINA $STATO_SCHEDA $BANCO_DI_LAVORO $ACCESSO_DI_SVILUPPO $BANCO_DI_SVILUPPO $(casa_da_ripulire) $SERVIZI_DA_NON_SPEDIRE; do
         [ -e "$f" ] || [ -L "$f" ] && printf '   %-52s %s\n' "$f" \
             "$(du -sh --apparent-size "$f" 2>/dev/null | cut -f1)"
     done
-    echo "   file di scarto: $(find /etc /usr/local /boot -xdev \( -name '*.bak' -o -name '*.skfbak' -o -name '*.orig' -o -name '*.dpkg-*' -o -name '*.ucf-*' -o -name '*.pre-*' -o -name '*~' \) 2>/dev/null | wc -l)"
-    echo "   root ha una password: $(grep -q '^root:[^!*]' /etc/shadow && echo si || echo no)"
+    echo "   leftover files: $(find /etc /usr/local /boot -xdev \( -name '*.bak' -o -name '*.skfbak' -o -name '*.orig' -o -name '*.dpkg-*' -o -name '*.ucf-*' -o -name '*.pre-*' -o -name '*~' \) 2>/dev/null | wc -l)"
+    echo "   root has a password: $(grep -q '^root:[^!*]' /etc/shadow && echo yes || echo no)"
     echo "   GRUB_DEFAULT: $(grep '^GRUB_DEFAULT' /etc/default/grub)"
     ;;
 
 *)
-    echo "uso: $0 applica|ripristina|controlla" >&2
+    echo "usage: $0 applica|ripristina|controlla" >&2
     exit 2
     ;;
 esac

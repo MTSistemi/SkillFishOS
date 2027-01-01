@@ -55,10 +55,10 @@ ESCLUSI=(':!iso/chroot' ':!iso/cache' ':!*.iso' ':!*.deb' ':!*.png' ':!*.jpg' ':
 if [ "${1:-}" = "--da-spedire" ]; then
     BASE=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo "")
     if [ -z "$BASE" ]; then
-        echo "nessun ramo remoto: controllo tutto l'albero"
+        echo "no remote branch: checking the whole tree"
         TROVATE=$(git grep -nEI "$FORME" -- . "${ESCLUSI[@]}" 2>/dev/null || true)
     else
-        echo "controllo solo cio' che non e' ancora su $BASE"
+        echo "checking only what is not on $BASE yet"
         TROVATE=$(git diff -U0 "$BASE"..HEAD -- . "${ESCLUSI[@]}" 2>/dev/null \
                   | grep '^+' | grep -vE '^\+\+\+' | grep -nEI "$FORME" || true)
     fi
@@ -71,13 +71,13 @@ TROVATE=$(printf '%s\n' "$TROVATE" | grep -vEi "$INNOCUI" | grep -v '^$' || true
 
 if [ -n "$TROVATE" ]; then
     echo
-    echo "⚠️  CREDENZIALI TROVATE — non spedire:"
+    echo "⚠️  CREDENTIALS FOUND — do not push:"
     printf '%s\n' "$TROVATE" | cut -c1-140 | sed 's/^/   /'
     echo
-    echo "   Le credenziali vanno in ~/.skillfishos/deploy.env, che sta FUORI dal"
-    echo "   repository, e si leggono da li' (vedi scripts/sync-ghpages.py)."
+    echo "   Credentials go in ~/.skillfishos/deploy.env, which lives OUTSIDE the"
+    echo "   repository, and are read from there (see scripts/sync-ghpages.py)."
     exit 1
 fi
 
-echo "nessuna credenziale nei file: si puo' spedire"
+echo "no credentials in the files: fine to push"
 exit 0

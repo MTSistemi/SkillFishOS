@@ -3,7 +3,7 @@
 # The build script checks size, kernel and the absence of /root files; this one
 # looks at the real content of the filesystem the user ends up with.
 set -u
-ISO=${1:?serve il percorso della ISO}
+ISO=${1:?the path of the ISO is needed}
 M=/mnt/ispez-iso
 S=/mnt/ispez-squash
 PASS=0; FAIL=0
@@ -15,40 +15,40 @@ mkdir -p "$M" "$S"
 mount -o loop,ro "$ISO" "$M" || exit 1
 mount -o loop,ro "$M/live/filesystem.squashfs" "$S" || { umount "$M"; exit 1; }
 
-echo "=== identita' ==="
+echo "=== identity ==="
 grep -m1 PRETTY_NAME "$S/etc/os-release" | sed 's/^/  /'
 
 echo
-echo "=== le correzioni di oggi ==="
+echo "=== the fixes of today ==="
 q=$S/usr/share/sddm/themes/skillfish-brass/Main.qml
 grep -q 'root.tr(root.txtLogin)' "$q" 2>/dev/null \
-  && ok "SDDM: il testo di accesso passa dalla traduzione" || ko "SDDM: ancora cablato"
+  && ok "SDDM: the login text goes through the translation" || ko "SDDM: still hardcoded"
 for l in it pl uk; do
-  grep -q "\"$l\":" "$q" 2>/dev/null && ok "SDDM: lingua $l" || ko "SDDM: manca $l"
+  grep -q "\"$l\":" "$q" 2>/dev/null && ok "SDDM: language $l" || ko "SDDM: $l is missing"
 done
 
 grep -q 'os.skillfish.hub.desktop' "$S/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null \
-  && ok "barra: c'e' il nostro Hub" || ko "barra: manca l'Hub"
+  && ok "panel: our Hub is there" || ko "panel: the Hub is missing"
 grep -q 'discover' "$S/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null \
-  && ko "barra: c'e' ANCORA Discover" || ok "barra: nessun Discover"
+  && ko "panel: Discover is STILL there" || ok "panel: no Discover"
 
-[ -x "$S/usr/local/bin/skillfish-hud" ] && ok "HUD: lanciatore presente" || ko "HUD: lanciatore assente"
+[ -x "$S/usr/local/bin/skillfish-hud" ] && ok "HUD: launcher present" || ko "HUD: launcher missing"
 grep -q 'skillfish-is-bc250' "$S/usr/local/bin/skillfish-hud" 2>/dev/null \
-  && ok "HUD: protetto fuori dalla BC-250" || ko "HUD: senza guardia hardware"
+  && ok "HUD: guarded outside the BC-250" || ko "HUD: no hardware guard"
 grep -q '^Exec=/usr/local/bin/skillfish-hud' "$S/etc/skel/.config/autostart/skillfish-conky.desktop" 2>/dev/null \
-  && ok "HUD: autostart con percorso assoluto" || ko "HUD: autostart sbagliato"
+  && ok "HUD: autostart with an absolute path" || ko "HUD: wrong autostart"
 
 [ -e "$S/usr/share/icons/SkillFishSteampunk/icon-theme.cache" ] \
-  && ko "tema: c'e' la icon-theme.cache (icone della barra vuote!)" \
-  || ok "tema: nessuna icon-theme.cache"
+  && ko "theme: there is an icon-theme.cache (empty panel icons!)" \
+  || ok "theme: no icon-theme.cache"
 [ -f "$S/usr/share/icons/SkillFishSteampunk/scalable/apps/skillfish-hub.svg" ] \
-  && ok "icona Hub steampunk presente" || ko "icona Hub steampunk assente"
+  && ok "steampunk Hub icon present" || ko "steampunk Hub icon missing"
 
 for f in install-emudeck.sh install-emulators.sh; do
-  [ -x "$S/usr/local/share/skillfish/$f" ] && ok "emulatori: $f" || ko "emulatori: manca $f"
+  [ -x "$S/usr/local/share/skillfish/$f" ] && ok "emulators: $f" || ko "emulators: $f is missing"
 done
 grep -q 'emudeck-electron' "$S/usr/local/share/skillfish/install-emudeck.sh" 2>/dev/null \
-  && ok "emulatori: repository corretto" || ko "emulatori: repository sbagliato"
+  && ok "emulators: right repository" || ko "emulators: wrong repository"
 
 # THE WEB DASHBOARD INSIDE THE IMAGE.
 # Two ISOs carried it BROKEN: the translation scripts had written S("chiave")
@@ -58,24 +58,24 @@ grep -q 'emudeck-electron' "$S/usr/local/share/skillfish/install-emudeck.sh" 2>/
 D="$S/usr/share/skillfish/dashboard"
 if [ -f "$D/app.js" ]; then
     n=$(grep -cF 'S("' "$D/app.js" 2>/dev/null || true)
-    [ "${n:-0}" = "0" ] && ok "dashboard: nessuna chiamata a S() (si chiama T)" \
-                        || ko "dashboard: $n chiamate a S() — la pagina restera' VUOTA"
-    grep -qF 'pl:' "$D/app.js" && ok "dashboard: app.js tradotto" \
-                               || ko "dashboard: app.js senza polacco"
-    [ -f "$D/i18n.js" ] && ok "dashboard: i18n.js presente" \
-                        || ko "dashboard: i18n.js ASSENTE (404 sulle tre pagine)"
+    [ "${n:-0}" = "0" ] && ok "dashboard: no call to S() (it is called T)" \
+                        || ko "dashboard: $n calls to S() — the page will stay EMPTY"
+    grep -qF 'pl:' "$D/app.js" && ok "dashboard: app.js translated" \
+                               || ko "dashboard: app.js without Polish"
+    [ -f "$D/i18n.js" ] && ok "dashboard: i18n.js present" \
+                        || ko "dashboard: i18n.js MISSING (404 on the three pages)"
     grep -qF 'data-i18n' "$D/tuner.html" 2>/dev/null \
-        && ok "dashboard: tuner.html agganciato al dizionario" \
-        || ko "dashboard: tuner.html non tradotto"
+        && ok "dashboard: tuner.html uses the dictionary" \
+        || ko "dashboard: tuner.html not translated"
 else
-    ko "dashboard: app.js non trovato nell'immagine"
+    ko "dashboard: app.js not found in the image"
 fi
 
 grep -q 'Wydajność' "$S/usr/share/skillfish/tuner-presets.json" 2>/dev/null \
-  && ok "preset: diacritici polacchi" || ko "preset: diacritici persi"
+  && ok "presets: Polish diacritics" || ko "presets: diacritics lost"
 
 grep -q 'fastfetch' "$S/usr/local/bin/skillfish-info" 2>/dev/null \
-  && ok "skillfish-info presente" || ko "skillfish-info assente"
+  && ok "skillfish-info present" || ko "skillfish-info missing"
 
 # THE CALAMARES SLIDESHOW, INSIDE THE IMAGE.
 # This very check was missing, and it cost two ISOs. I was verifying show.qml on
@@ -85,16 +85,16 @@ grep -q 'fastfetch' "$S/usr/local/bin/skillfish-info" 2>/dev/null \
 BR=$(grep -m1 '^branding:' "$S/etc/calamares/settings.conf" | cut -d: -f2 | tr -d ' ')
 Q="$S/etc/calamares/branding/$BR/show.qml"
 if [ -f "$Q" ] && grep -q 'Qt.locale()' "$Q"; then
-  ok "presentazione Calamares multilingua (branding $BR)"
+  ok "multilingual Calamares slideshow (branding $BR)"
   for l in it pl uk en; do
-    grep -q "\"$l\":" "$Q" && ok "  presentazione: $l" || ko "  presentazione: manca $l"
+    grep -q "\"$l\":" "$Q" && ok "  slideshow: $l" || ko "  slideshow: $l is missing"
   done
 else
-  ko "presentazione Calamares A LINGUA FISSA: eggs l'ha rigenerata dai suoi addon"
+  ko "Calamares slideshow with a FIXED LANGUAGE: eggs generated it again from its addons"
 fi
 
 echo
-echo "=== servizi della BC-250: guardia hardware ==="
+echo "=== BC-250 services: hardware guard ==="
 # The list is explicit, named one by one. The loop used to fish with
 # skillfish-*.service and cyan-*.service, so bc250-smu-oc.service was not even
 # looked at: the check said "tutti i 7 servizi protetti" while the eighth
@@ -106,19 +106,19 @@ skillfish-thermal-guard.service skillfish-dp-hotswap.service bc250-smu-oc.servic
 n=0; g=0
 for u in $BC250_UNITS; do
   f="$S/etc/systemd/system/$u"
-  [ -f "$f" ] || { ko "servizio $u assente dall'immagine"; continue; }
+  [ -f "$f" ] || { ko "service $u missing from the image"; continue; }
   grep -q '^ExecStart=' "$f" || continue
   n=$((n+1))
   if grep -q 'ExecCondition=/usr/local/bin/skillfish-is-bc250' "$f"; then
     g=$((g+1))
   else
-    ko "  $u SENZA guardia hardware"
+    ko "  $u WITHOUT a hardware guard"
   fi
 done
-[ "$n" -gt 0 ] && { [ "$g" = "$n" ] && ok "tutti i $n servizi protetti" || ko "solo $g su $n protetti"; }
+[ "$n" -gt 0 ] && { [ "$g" = "$n" ] && ok "all $n services guarded" || ko "only $g of $n guarded"; }
 
 echo
-echo "=== presentazione Calamares: rilegge la lingua al momento giusto? ==="
+echo "=== Calamares slideshow: does it read the language at the right time? ==="
 # The real cause of it always coming out in English: `property string lang:
 # Qt.locale()...` is a binding computed only once, when the component is
 # created, that is before the user picks the language. The translations were
@@ -127,27 +127,27 @@ for q in "$S"/etc/calamares/branding/*/show.qml; do
   [ -f "$q" ] || continue
   b=$(basename "$(dirname "$q")")
   grep -q 'presentation.lang = ' "$q" \
-    && ok "  $b: rilegge la lingua in onActivate()" \
-    || ko "  $b: lingua letta una volta sola, restera' in inglese"
+    && ok "  $b: reads the language again in onActivate()" \
+    || ko "  $b: language read only once, it will stay in English"
   grep -q 'Qt.uiLanguage' "$q" \
-    && ok "  $b: usa Qt.uiLanguage (reattiva)" \
-    || ko "  $b: non usa Qt.uiLanguage"
+    && ok "  $b: uses Qt.uiLanguage (reactive)" \
+    || ko "  $b: does not use Qt.uiLanguage"
 done
 
 echo
-echo "=== snapshot Btrfs sul sistema installato ==="
+echo "=== Btrfs snapshots on the installed system ==="
 F="$S/usr/local/bin/skillfish-firstboot-snapshots.sh"
 U="$S/etc/systemd/system/skillfish-firstboot-snapshots.service"
-[ -f "$F" ] && ok "script del primo avvio presente" || ko "script del primo avvio ASSENTE"
+[ -f "$F" ] && ok "first boot script present" || ko "first boot script MISSING"
 grep -q 'btrfs subvolume show /.snapshots' "$F" 2>/dev/null \
-  && ok "decide guardando il filesystem, non il marcatore" \
-  || ko "si fida ancora del solo marcatore: gli snapshot non partiranno"
+  && ok "decides by looking at the filesystem, not at the marker" \
+  || ko "still trusts only the marker: snapshots will not start"
 grep -q 'ConditionPathExists=!/var/lib/skillfish/.snapshots-setup-done' "$U" 2>/dev/null \
-  && ko "la unit ha ancora la condizione sul marcatore: il servizio verra' SALTATO" \
-  || ok "unit senza condizione sul marcatore"
+  && ko "the unit still has the condition on the marker: the service will be SKIPPED" \
+  || ok "unit without a condition on the marker"
 
 echo
-echo "=== tabella ACPI della BC-250: solo nell'edizione giusta ==="
+echo "=== BC-250 ACPI table: only in the right edition ==="
 # The Generic image must have neither the cpio nor the line in
 # /etc/default/grub: the table hooks onto \_PR.P000..P00F, which do not exist on
 # an ordinary PC, and gives 32 ACPI errors at every boot.
@@ -158,14 +158,14 @@ echo "=== tabella ACPI della BC-250: solo nell'edizione giusta ==="
 gen=0
 # the kernel for PCs was called -generic, and is -x64 since 26.06.5
 ls "$M"/live/vmlinuz-*generic* "$M"/live/vmlinuz-*-x64* 2>/dev/null | grep -q . && gen=1
-[ "$gen" = 1 ] && echo "  (edizione riconosciuta: Generic)" || echo "  (edizione riconosciuta: BC-250)"
+[ "$gen" = 1 ] && echo "  (edition recognised: Generic)" || echo "  (edition recognised: BC-250)"
 if [ "$gen" = 1 ]; then
   [ -e "$S/boot/SkillFishOS-acpi.cpio" ] \
-    && ko "Generic: c'e' la tabella ACPI della BC-250 dentro l'immagine" \
-    || ok "Generic: nessuna tabella ACPI della BC-250"
+    && ko "Generic: the BC-250 ACPI table is inside the image" \
+    || ok "Generic: no BC-250 ACPI table"
   grep -q '^GRUB_EARLY_INITRD_LINUX_CUSTOM=' "$S/etc/default/grub" 2>/dev/null \
-    && ko "Generic: /etc/default/grub inietta ancora la tabella" \
-    || ok "Generic: grub non inietta nulla"
+    && ko "Generic: /etc/default/grub still injects the table" \
+    || ok "Generic: grub injects nothing"
 else
   # Not looked for in the image: built on a PC it cannot be there. The installer puts it
   # in on the board, and that is what is looked for.
@@ -174,47 +174,47 @@ else
     || ko "BC-250: nothing puts the ACPI table in: no P-states on the installed board"
 fi
 grep -q '^  auto)' "$S/usr/local/bin/skillfish-acpi-pstates" 2>/dev/null \
-  && ok "skillfish-acpi-pstates ha la modalita' auto" \
-  || ko "skillfish-acpi-pstates senza modalita' auto"
+  && ok "skillfish-acpi-pstates has the auto mode" \
+  || ko "skillfish-acpi-pstates without the auto mode"
 
 echo
-echo "=== file di scarto che non devono viaggiare ==="
+echo "=== leftover files that must not travel ==="
 n=$(find "$S/usr/local/bin" "$S/usr/share/skillfish" "$S/etc/calamares" "$S/etc/skillfish" \
      \( -name '*.bak' -o -name '*.bak.*' -o -name '*.bak-*' -o -name '*.skfbak' -o -name '*~' \) \
      2>/dev/null | wc -l)
 if [ "$n" = 0 ]; then
-  ok "nessun file di scarto nell'immagine"
+  ok "no leftover files in the image"
 else
-  ko "$n file di scarto dentro l'immagine:"
+  ko "$n leftover files inside the image:"
   find "$S/usr/local/bin" "$S/usr/share/skillfish" "$S/etc/calamares" "$S/etc/skillfish" \
      \( -name '*.bak' -o -name '*.bak.*' -o -name '*.bak-*' -o -name '*.skfbak' -o -name '*~' \) \
      2>/dev/null | sed "s|$S||" | head -12 | sed 's/^/       /'
 fi
 
 echo
-echo "=== voci di menu: una sola categoria principale ==="
+echo "=== menu entries: one main category only ==="
 for d in "$S"/usr/share/applications/os.skillfish.*.desktop; do
   [ -f "$d" ] || continue
   # the "Categories=" has to be removed, otherwise the FIRST category is never
   # counted: it said 0 for all, including those with three main categories
   cat=$(grep '^Categories=' "$d" | head -1 | sed 's/^Categories=//')
   n=$(echo "$cat" | tr ';' '\n' | grep -cE '^(AudioVideo|Audio|Video|Development|Education|Game|Graphics|Network|Office|Science|Settings|System|Utility)$')
-  [ "${n:-0}" -le 1 ] && ok "  $(basename "$d"): $n categoria principale" \
-                      || ko "  $(basename "$d"): $n categorie principali, comparira' piu' volte nel menu"
+  [ "${n:-0}" -le 1 ] && ok "  $(basename "$d"): $n main category" \
+                      || ko "  $(basename "$d"): $n main categories, it will show several times in the menu"
 done
 
 echo
-echo "=== spegnimento della dashboard ==="
+echo "=== stopping the dashboard ==="
 grep -q 'ExecStopPost=/usr/local/bin/skillfish-dashboard-stop' "$S/etc/systemd/system/skillfish-dashboard.service" 2>/dev/null \
-  && ok "spegnimento in uno script (niente pkill che si suicida)" \
-  || ko "ExecStopPost ancora dentro la unit: il servizio restera' in failed"
+  && ok "stop is in a script (no pkill killing itself)" \
+  || ko "ExecStopPost still inside the unit: the service will stay in failed"
 
 echo
 echo "=== Wake-on-LAN ==="
-[ -x "$S/usr/local/bin/skillfish-wol-arm" ] && ok "script wol-arm presente" || ko "script wol-arm assente"
+[ -x "$S/usr/local/bin/skillfish-wol-arm" ] && ok "wol-arm script present" || ko "wol-arm script missing"
 grep -q 'grep -oP' "$S/etc/systemd/system/skillfish-wol.service" 2>/dev/null \
-  && ko "la regex e' ancora dentro la unit: systemd si mangia \\K e \\S" \
-  || ok "niente regex dentro la unit"
+  && ko "the regex is still inside the unit: systemd eats \\K and \\S" \
+  || ok "no regex inside the unit"
 
 echo
 echo "=== what must not be in the image ==="
@@ -270,7 +270,7 @@ for u in skillfish-cu.service skillfish-fand.service skillfish-sensori.service \
 done
 
 echo
-echo "=== versioni dei nostri pacchetti nell'immagine ==="
+echo "=== versions of our packages in the image ==="
 chroot "$S" dpkg -l 'skillfish-*' 2>/dev/null | awk '/^ii/{printf "  %-26s %s\n", $2, $3}'
 
 # No package must be left behind. skillfish-iso-mount and skillfish-menu were
@@ -286,12 +286,12 @@ INDIETRO=$(chroot "$S" dpkg -l 'skillfish-*' 2>/dev/null \
                $2 ~ /^skillfish-(mesa-gfx1013|vaapi-encoder|vf-governor|vkpeak)$/ { next }
                /^ii/ && $3 != v {printf "%s(%s) ", $2, $3}')
 if [ -n "$INDIETRO" ]; then
-  ko "versioni disallineate rispetto a $COMUNE: $INDIETRO"
+  ko "versions out of line with $COMUNE: $INDIETRO"
 else
-  ok "tutti i pacchetti allineati a $COMUNE"
+  ok "all packages at $COMUNE"
 fi
 
 echo
-printf '  superati %d, falliti %d\n' "$PASS" "$FAIL"
+printf '  passed %d, failed %d\n' "$PASS" "$FAIL"
 umount "$S"; umount "$M"
 exit $([ "$FAIL" -eq 0 ] && echo 0 || echo 1)

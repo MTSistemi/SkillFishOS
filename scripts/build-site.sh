@@ -56,9 +56,9 @@ install -m 0644 "$SRC/system/usr/local/bin/skillfish-repair-desktop" "$DIST/repa
 HTML=$(find "$DIST" -name '*.html' | wc -l)
 CSS=$(find "$DIST" -name '*.css' | wc -l)
 IMG=$(find "$DIST" \( -name '*.png' -o -name '*.jpg' -o -name '*.svg' -o -name '*.webp' \) | wc -l)
-printf '[build-site] %s HTML, %s CSS, %s immagini in %s\n' "$HTML" "$CSS" "$IMG" "$DIST"
+printf '[build-site] %s HTML, %s CSS, %s images in %s\n' "$HTML" "$CSS" "$IMG" "$DIST"
 if [ "$HTML" -lt 50 ] || [ "$CSS" -lt 1 ] || [ "$IMG" -lt 1 ]; then
-    echo "[build-site] NON pubblicare: il sito e' monco" >&2
+    echo "[build-site] do NOT publish: the site is incomplete" >&2
     exit 1
 fi
-echo "[build-site] ok, si pubblica con scripts/publish-site.sh"
+echo "[build-site] ok, publish with scripts/publish-site.sh"

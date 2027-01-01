@@ -83,7 +83,7 @@ EDIZIONI = {
     "generic": ("for standard PCs",           "SkillFishOS - Generic PC edition"),
 }
 if EDIZIONE and EDIZIONE not in EDIZIONI:
-    sys.exit("edizione sconosciuta: %s (attese: %s)"
+    sys.exit("unknown edition: %s (expected: %s)"
              % (EDIZIONE, ", ".join(sorted(EDIZIONI))))
 
 
@@ -104,7 +104,7 @@ for p in glob.glob(BASE + "/*/theme/livecd/*grub.theme.cfg"):
     t = t.replace('text = "Linea de comando de GRUB"', 'text = "GRUB command line"')
     if t != o:
         salva(p, t)
-        fatti.append("tema: " + os.path.basename(p))
+        fatti.append("theme: " + os.path.basename(p))
 
 for p in glob.glob(BASE + "/*/theme/livecd/*isolinux.theme.cfg"):
     t = io.open(p, encoding="utf-8", errors="replace").read()
@@ -112,7 +112,7 @@ for p in glob.glob(BASE + "/*/theme/livecd/*isolinux.theme.cfg"):
     t = t.replace("gioca e impara Linux", "play and learn Linux")
     if t != o:
         salva(p, t)
-        fatti.append("tema: " + os.path.basename(p))
+        fatti.append("theme: " + os.path.basename(p))
 
 
 # --- 2. Safe Mode and Text Mode that actually do something --------------------
@@ -181,9 +181,9 @@ NUOVO = ("kp += `boot=live components locales=${process.env.LANG} cow_spacesize=
          "mitigations=off split_lock_detect=off`;")
 if VECCHIO in t:
     salva(D, t.replace(VECCHIO, NUOVO, 1))
-    fatti.append("riga di avvio della live allineata al sistema installato")
+    fatti.append("live boot line now matches the installed system")
 elif NUOVO.split("cow_spacesize=2G ")[1][:14] in t:
-    fatti.append("riga di avvio della live: gia' allineata")
+    fatti.append("live boot line: already matching")
 
 
 # --- 4. btrfs compression on SSDs too --------------------------------------
@@ -194,7 +194,7 @@ for p in ("/etc/calamares/modules/fstab.conf",
         if "btrfs: discard,compress=lzo" in t:
             salva(p, t.replace("btrfs: discard,compress=lzo",
                                "btrfs: discard=async,compress=zstd:1"))
-            fatti.append("fstab: sugli SSD btrfs usa zstd e discard asincrono")
+            fatti.append("fstab: on SSDs btrfs uses zstd and asynchronous discard")
 
 
 # --- 5. the menu says which machine the image is for --------------------------
@@ -223,27 +223,27 @@ if EDIZIONE:
                 salva(p, n)
                 n_file += 1
         if n_file:
-            fatti.append("%s (%d modelli)" % (cosa, n_file))
+            fatti.append("%s (%d templates)" % (cosa, n_file))
 
     # GRUB (UEFI boot): menuentry "{{{fullname}}} Live/Installation"
     R_GRUB = re.compile(r'(menuentry "\{\{\{fullname\}\}\} Live/Installation)'
                         r'(?: - [^"\n]*)?(")')
     per_tutti("/*/theme/livecd/*grub.main.cfg",
               lambda t: R_GRUB.sub(lambda m: m.group(1) + " - " + coda + m.group(2), t),
-              "menu UEFI: dice «%s»" % coda)
+              "UEFI menu: says «%s»" % coda)
 
     # isolinux (BIOS boot): menu label {{{fullname}}} Live/Installation Mode
     R_ISO = re.compile(r'(menu label \{\{\{fullname\}\}\} Live/Installation Mode)'
                        r'(?: - [^\n]*?)?(\s*\n)')
     per_tutti("/*/theme/livecd/*isolinux.main.cfg",
               lambda t: R_ISO.sub(lambda m: m.group(1) + " - " + coda + m.group(2), t),
-              "menu BIOS: dice «%s»" % coda)
+              "BIOS menu: says «%s»" % coda)
 
     # the title at the top of the screen: the largest text there is
     R_TIT = re.compile(r'title-text:\s*"[^"]*"')
     per_tutti("/*/theme/livecd/*grub.theme.cfg",
               lambda t: R_TIT.sub('title-text: "%s"' % titolo, t),
-              "titolo: «%s»" % titolo)
+              "title: «%s»" % titolo)
 
 # --- 6. if the kernel does not start, say why ---------------------------------
 # Must come AFTER 2 and 5: those look for the «linux ...» lines and the titles
@@ -312,25 +312,25 @@ for p in glob.glob(BASE + "/*/theme/livecd/*grub.main.cfg"):
         salva(p, n)
         n_file += 1
 if n_file:
-    fatti.append("menu UEFI: se il kernel non parte, dice che e' Secure Boot "
-                 "(%d modelli)" % n_file)
+    fatti.append("UEFI menu: if the kernel does not start, it says it is Secure Boot "
+                 "(%d templates)" % n_file)
 elif gia:
-    fatti.append("menu UEFI: la spiegazione su Secure Boot c'e' gia'")
+    fatti.append("UEFI menu: the Secure Boot explanation is already there")
 
 if not fatti:
-    print("   niente da fare, e' gia' tutto a posto")
+    print("   nothing to do, everything is already fine")
 for f in fatti:
     print("   " + f)
 
 
 # --- counter-check ----------------------------------------------------------
-print("\n   controprova:")
+print("\n   cross-check:")
 brutte = 0
 for p in glob.glob(BASE + "/*/theme/livecd/*.cfg"):
     t = io.open(p, encoding="utf-8", errors="replace").read()
     for frase in ("gioca e impara", "Linea de Comando"):
         if frase in t:
-            print("      ANCORA: %s in %s" % (frase, os.path.basename(p)))
+            print("      STILL: %s in %s" % (frase, os.path.basename(p)))
             brutte += 1
 for p in glob.glob(BASE + "/*/theme/livecd/grub.main.cfg"):
     t = io.open(p, encoding="utf-8", errors="replace").read()
@@ -340,10 +340,10 @@ for p in glob.glob(BASE + "/*/theme/livecd/grub.main.cfg"):
     righe = [r.strip() for r in t.splitlines()
              if r.strip().startswith("linux ") or r.strip().startswith("if linux ")]
     if not righe:
-        print("      ANCORA: in %s non trovo nessuna riga di avvio" % os.path.basename(p))
+        print("      STILL: no boot line found in %s" % os.path.basename(p))
         brutte += 1
     elif len(set(righe)) < len(righe):
-        print("      ANCORA: in %s ci sono voci di menu identiche" % os.path.basename(p))
+        print("      STILL: there are identical menu entries in %s" % os.path.basename(p))
         brutte += 1
 
 # The Secure Boot explanation is there, and every entry that loads a kernel has
@@ -353,11 +353,11 @@ for p in glob.glob(BASE + "/*/theme/livecd/*grub.main.cfg"):
     n_if = t.count("if linux {{{vmlinuz}}}")
     n_nudi = len([r for r in t.splitlines() if r.strip().startswith("linux {{{vmlinuz}}}")])
     if n_nudi:
-        print("      ANCORA: %s ha %d voci senza la spiegazione su Secure Boot"
+        print("      STILL: %s has %d entries without the Secure Boot explanation"
               % (os.path.basename(p), n_nudi))
         brutte += 1
     if n_if and "Security Policy Violation" not in t:
-        print("      ANCORA: %s avvolge l'avvio ma non spiega niente"
+        print("      STILL: %s wraps the boot but explains nothing"
               % os.path.basename(p))
         brutte += 1
 
@@ -371,16 +371,16 @@ if EDIZIONE:
               + glob.glob(BASE + "/*/theme/livecd/*isolinux.main.cfg")):
         t = io.open(p, encoding="utf-8", errors="replace").read()
         if t.count(coda) != 1:
-            print("      ANCORA: %s nomina l'edizione %d volte invece di 1"
+            print("      STILL: %s names the edition %d times instead of 1"
                   % (os.path.basename(p), t.count(coda)))
             brutte += 1
         for a in altre:
             if a in t:
-                print("      ANCORA: %s porta la scritta dell'altra edizione (%s)"
+                print("      STILL: %s carries the text of the other edition (%s)"
                       % (os.path.basename(p), a))
                 brutte += 1
-    print("      la voce di avvio dice: Live/Installation - %s" % coda)
+    print("      the boot entry says: Live/Installation - %s" % coda)
 else:
-    print("      nessuna edizione indicata: il menu resta generico")
-print("      testo in altre lingue o voci doppie rimaste: %d" % brutte)
+    print("      no edition given: the menu stays generic")
+print("      text in other languages or duplicate entries left: %d" % brutte)
 sys.exit(1 if brutte else 0)
