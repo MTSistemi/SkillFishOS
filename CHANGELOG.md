@@ -49,6 +49,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The GPU clock of NVIDIA cards with the nouveau driver was never read.
 - Kernel section: with a plain and an *-x64* kernel of the same version, both could be marked as the default, and removing one could reset the choice of the other. Versions are sorted by number, and a default kept by GRUB itself is recognised.
 - Status page: the scheduler of our kernel is shown as BORE, not EEVDF.
+- First start: after a reboot with something still to download, the window follows the new attempt instead of stopping on the result of the one before.
 - Tuner: changing a limit or a threshold of the GPU governor no longer restarts it. It reads the new values between two ticks, without letting go of the clock; only a new curve needs a restart.
 - Control Center: scrolling a page with the wheel changed the list or the number under the pointer; on the AI page the new level was saved at once. Click one first to use the wheel on it.
 - AI page: the window no longer stops for seconds while Studio loads a model.

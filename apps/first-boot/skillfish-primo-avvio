@@ -114,10 +114,9 @@ QPushButton#primario:hover { background: #e8bb63; }
 QCheckBox { color: %(testo)s; font-size: 14px; spacing: 8px; }
 QCheckBox::indicator { width: 17px; height: 17px; border-radius: 4px;
     border: 1px solid %(bordo)s; background: #0e0b08; }
-/* ⚠️ Il segno di spunta ci vuole: con la sola casella piena di ottone si
-   capisce, ma solo dopo averci pensato su, e questa e' la prima finestra che
-   vede chi ha appena installato. L'icona e' quella del nostro tema; se il tema
-   non ci fosse resta comunque la casella colorata. */
+/* ⚠️ The tick mark is needed: a box filled with brass is understood, but only
+   after a moment's thought, and this is the first window of a new system. The
+   icon comes from our theme; without the theme the coloured box is still there. */
 QCheckBox::indicator:checked {
     background: %(ottone)s; border: 1px solid %(ottone)s;
     image: url(/usr/share/icons/SkillFishSteampunk/scalable/actions/dialog-ok.svg);
@@ -272,6 +271,15 @@ class PaginaScelta(QWidget):
 
     def scelte(self):
         return [s for s in (v.scelta() for v in self.voci) if s]
+
+
+def this_boot():
+    """What the service writes next to its state, to tell this start from the last one."""
+    try:
+        with open("/proc/sys/kernel/random/boot_id", encoding="ascii") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
 
 
 def governor_is_off():
@@ -436,16 +444,26 @@ class PaginaAvanzamento(QWidget):
             # retry in a second instead of showing an error.
             return
 
+        # ⚠️ The file of the start before is still there until the service gets to
+        # work, and after a start without network that can take a minute and a half.
+        # Its "incompleto" used to stop this window on "it will try again on the next
+        # boot" while this boot was already trying.
+        old = d.get("avvio", "") != this_boot()
+
         for app in d.get("app", []):
             nome = app.get("nome", "?")
             if nome not in self.righe:
                 r = Riga(nome)
                 self.righe[nome] = r
                 self.contenitore.addWidget(r)
-            self.righe[nome].aggiorna(app.get("stato", "attesa"),
-                                      int(app.get("perc", 0)))
+            stato = app.get("stato", "attesa")
+            if old and stato != "fatta":
+                stato = "attesa"
+            self.righe[nome].aggiorna(stato, int(app.get("perc", 0)))
 
         fase = d.get("fase", "")
+        if old and fase != "finito":
+            fase = ""
         if fase == "finito":
             self.nota.setText(L("Tutto pronto. Le applicazioni sono nel menu.",
                                 "All set. The applications are in the menu."))

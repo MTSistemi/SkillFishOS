@@ -100,6 +100,7 @@ def test_what_the_user_removed_does_not_come_back(box):  # noqa: F811
     install(box, state, "org.gone.Gone")
     assert (state / ".flatpaks-installed").exists()         # the fifth start: it is not the network
     assert json.loads((state / "flatpaks-stato.json").read_text())["fase"] == "incompleto"
+    assert json.loads((state / "flatpaks-stato.json").read_text())["avvio"] == pathlib.Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     helper = (BIN / "skillfish-primo-avvio-helper").read_text(encoding="utf-8")
     assert "primo-avvio-fatte.txt" in helper                # and a new choice starts from nothing
 
