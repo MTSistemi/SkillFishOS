@@ -12,4 +12,4 @@ gamescope
 # --- Performance overlay ---
 mangohud
 
-# (winetricks installed via hook 0088 - not in forky right now)
+# (winetricks: hook 0088 takes the newest one from its authors)

@@ -30,9 +30,8 @@ wpasupplicant
 # has no Wi-Fi, so the board cannot be the reference here, but the ISO also runs
 # on laptops.
 wireless-regdb
-# nmtui: the only way to configure the network if the graphical session does not
-# start.
-network-manager-tui
+# nmtui, the only way to configure the network if the graphical session does not
+# start, comes with network-manager.
 rfkill
 # names such as board.local, which the Remote Manager gives as its address
 libnss-mdns

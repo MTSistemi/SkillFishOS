@@ -37,7 +37,6 @@ sddm
 sddm-theme-breeze
 xserver-xorg
 kwin-x11
-kwin-style-aurorae
 
 # --- Pieces of Plasma that plasma-workspace merely recommends ---
 # Recommends declared by plasma-workspace: kde-cli-tools, kio-extras,

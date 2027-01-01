@@ -32,12 +32,12 @@ Build host: AMD BC-250 (Debian). Tool: https://github.com/Frogging-Family/linux-
 `userpatches/` is not the only set in here, and picking the wrong one gives a
 kernel that boots and is not the one we ship. What each directory is:
 
-- **`userpatches-350/` — the current recipe.** 62 patches; this is what builds
+- **`userpatches-350/` — the current recipe.** 63 patches; this is what builds
   `7.4-skillfishos`. (It built the 7.2 series before; 7.3.4 needed 0207/0208
   rewritten and 0212 added; 7.3.7 needed 0131 rebased and gained 0133; 7.3.8 takes the same series unchanged; 7.4 needed 0113 and 0123 reworked and
   0203 regenerated, dropped 0133 and 0313, which are upstream, and gained 0134;
-  0133-0140 are the Kyty series, added after 7.4.0-1; 0323 and 0326-0328 were
-  added for 7.4.1.) The numbering says where
+  0133-0140 are the Kyty series, added after 7.4.0-1; 0213, 0323 and 0326-0328
+  were added for 7.4.1.) The numbering says where
   each patch comes from:
   - `0100-0126` — Project Ariel (cachenetics): SMU/PMFW message enums, forced
     GFX clock and DPM levels, PMFW telemetry, the race-free GFXCLK query, the
@@ -51,6 +51,9 @@ kernel that boots and is not the one we ship. What each directory is:
     explicit sync for PRT unmaps, and MastaG's work for KytyPS5-Native. See below.
   - `0200-0212` and `0299` — our own series, renumbered from `0001-0016` so it
     applies after Ariel's.
+  - `0213` — ours: a module outside the kernel can be built with an older compiler
+    than ours. Without it nothing of DKMS builds on Debian 13 (GCC 14), the fan
+    module `nct6687` and the NVIDIA driver included.
   - `0300` — gpu_busy_percent for gfx1013, see below.
   - `0310-0312` — our ccp/PSP fixes.
   - `0320` — from ebowwa (#158): the driver refuses to force the GFX clock
@@ -131,7 +134,7 @@ stops itself two seconds after the last read.
 
 ### The x64 twin
 
-The same 62 patches build `-skillfishos-x64` for machines that are not a
+The same 63 patches build `-skillfishos-x64` for machines that are not a
 BC-250: the BC-250 patches are inert elsewhere because they hook that device.
 What changes is `_processor_opt="x86-64"`, the localversion, and
 `config-fragments/skillfish-generic-cpu.myfrag`, which **must** be in place or

@@ -31,7 +31,11 @@ sed 's#^Signed-By:.*#Signed-By: /usr/share/keyrings/skillfishos-archive-keyring.
 . /etc/os-release
 # gamescope is only in the backports, and in contrib; the priorities are those we ship
 cp "$ROOT/system/etc/apt/preferences.d/skillfishos-backports.pref" /etc/apt/preferences.d/
-echo "deb http://deb.debian.org/debian $VERSION_CODENAME-backports main contrib" > /etc/apt/sources.list.d/backports.list
+echo "deb http://deb.debian.org/debian $VERSION_CODENAME-backports main contrib non-free non-free-firmware" > /etc/apt/sources.list.d/backports.list
+# the container has only main, the images all of Debian
+for f in /etc/apt/sources.list /etc/apt/sources.list.d/debian.sources; do
+  [ ! -f "$f" ] || sed -i -E "s/^(Components:|deb .*) main$/\1 main contrib non-free non-free-firmware/" "$f"
+done
 dpkg --add-architecture i386
 apt-get -qq update || exit 2
 
@@ -57,6 +61,21 @@ BY_HAND="skillfish-mesa-gfx1013 skillfish-vf-governor skillfish-vaapi-encoder sk
 { for deb in "$work"/*.deb; do dpkg-deb -f "$deb" Package; done; printf '%s\n' $BY_HAND skillfishos-kernel
 } | xargs -P 4 -I{} bash -c 'fit "$1"' _ {} || bad=1
 
+
+echo "== the packages of the two images"
+# what iso/build.sh refuses to build without: packages/debian-13/extra.sh
+OURS="ttyd libdrm2 calamares"
+later="$(printf '%s\n' "$KNOWN" | cut -d= -f1) $OURS"
+names() { # names <list that stays out>
+  for l in "$ROOT"/iso/config/package-lists/*.list.chroot; do
+    [ "${l##*/}" = "$1" ] || sed 's/#.*//' "$l" | tr -s ' \t' '\n'
+  done | grep . | grep -vxF "$(tr ' ' '\n' <<<"$later")" | sort -u
+}
+for image in "BC-250 31-hardware-pc.list.chroot" "PC 30-hardware-bc250.list.chroot"; do
+  if out=$(apt-get -s install --no-install-recommends $(names "${image#* }") 2>&1); then
+    echo "installs        ${image%% *}: $(grep -c '^Inst' <<<"$out") packages"
+  else echo "DOES NOT FIT    the list of the image for ${image%% *}"; grep -E "^E:|Depends:|Conflicts:|Unable" <<<"$out" | sed 's/^/                  /'; bad=1; fi
+done
 echo "== what we ship already compiled, against the libraries of this Debian"
 mkdir "$work/hand" && chmod 777 "$work/hand" && (cd "$work/hand" && apt-get -qq download $BY_HAND) || bad=1
 for deb in "$work"/*.deb "$work"/hand/*.deb; do 

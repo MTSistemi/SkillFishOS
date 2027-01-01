@@ -1,4 +1,4 @@
-# --- Printing stack (driverless + common drivers available in forky) ---
+# --- Printing stack (driverless + common drivers available in Debian) ---
 cups
 cups-browsed
 cups-filters

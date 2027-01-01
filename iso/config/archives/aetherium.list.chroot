@@ -4,7 +4,7 @@
 
 # SkillFishOS APT archive - suite "aetherium", component "main".
 #
-# Without this line the resulting ISO is a Debian sid with KDE: the product
+# Without this line the resulting ISO is a Debian with KDE: the product
 # (theme, 8 core unlock, Monitor, Tuner, Hub, Dashboard, game console,
 # snapshot tools, translations) lives entirely in our signed .debs, not in the
 # live-build tree.

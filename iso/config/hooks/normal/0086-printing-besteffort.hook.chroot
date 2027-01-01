@@ -6,7 +6,7 @@ for p in hplip printer-driver-gutenprint printer-driver-all; do
     if apt-get install -y --no-install-recommends "$p" 2>/dev/null; then
         echo "  installed $p"
     else
-        echo "  skipped $p (no candidate in forky)"
+        echo "  skipped $p (not in this Debian)"
     fi
 done
 true
