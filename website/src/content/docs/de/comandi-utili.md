@@ -15,6 +15,7 @@ SkillFishOS ist so gebaut, dass das Terminal **nicht** nötig ist: für den gew�
 uname -r                      # laufender Kernel (sollte auf -skillfishos enden)
 cat /proc/cmdline             # geltende Startparameter
 journalctl -b -p err          # Fehler des aktuellen Starts
+sudo skillfish-report         # was nicht in Ordnung ist, und ein Text zum Einfügen, wenn du um Hilfe bittest
 inxi -Fxxxz                   # vollständige Übersicht der Hardware (sudo apt install inxi)
 ```
 

@@ -15,6 +15,7 @@ SkillFishOS is designed **not** to require the terminal: the [Tuner](/en/docs/co
 uname -r                      # running kernel (should end with -skillfishos)
 cat /proc/cmdline             # active boot parameters
 journalctl -b -p err          # errors from the current boot
+sudo skillfish-report         # what is out of place, and a text to paste when you ask for help
 inxi -Fxxxz                   # full hardware summary (sudo apt install inxi)
 ```
 

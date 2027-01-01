@@ -15,6 +15,7 @@ SkillFishOS задумано так, щоб термінал **не** був п�
 uname -r                      # чинне ядро (має закінчуватися на -skillfishos)
 cat /proc/cmdline             # активні параметри завантаження
 journalctl -b -p err          # помилки з поточного запуску
+sudo skillfish-report         # що не гаразд, і текст, який можна вставити, коли просиш про допомогу
 inxi -Fxxxz                   # повний огляд заліза (sudo apt install inxi)
 ```
 

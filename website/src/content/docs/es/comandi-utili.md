@@ -15,6 +15,7 @@ SkillFishOS está pensado para **no** necesitar la terminal: para el uso normal 
 uname -r                      # núcleo en marcha (debe acabar en -skillfishos)
 cat /proc/cmdline             # parámetros de arranque activos
 journalctl -b -p err          # errores del arranque actual
+sudo skillfish-report         # qué no está en su sitio, y un texto para pegar cuando pides ayuda
 inxi -Fxxxz                   # resumen completo del hardware (sudo apt install inxi)
 ```
 

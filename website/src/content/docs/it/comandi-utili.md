@@ -15,6 +15,7 @@ SkillFishOS è pensato per **non** richiedere il terminale: il [Tuner](/docs/con
 uname -r                      # versione kernel in uso (deve finire con -skillfishos)
 cat /proc/cmdline             # parametri di avvio attivi
 journalctl -b -p err          # errori dell'avvio corrente
+sudo skillfish-report         # che cosa c'è fuori posto, e un testo da incollare quando chiedi aiuto
 inxi -Fxxxz                   # riepilogo hardware completo (sudo apt install inxi)
 ```
 

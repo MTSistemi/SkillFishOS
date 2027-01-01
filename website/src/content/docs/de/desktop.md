@@ -43,8 +43,14 @@ Seit 26.12.7 gibt es ein zweites Design: **SkillFish Abyss**, dunkel, mit dem Li
 So wird es eingeschaltet: das Control Center öffnen, Seite **Status**, und unter *Aktionen* das **Design** wählen. Oder **Systemeinstellungen** öffnen, dann **Globales Design**, **SkillFish Abyss** auswählen und **Anwenden** drücken. **SkillFish Steampunk** bleibt der Standard. Hintergrundbild, Sperrbildschirm, HUD, unsere Programme und die Seiten des Remote Manager folgen dem gewählten Design. Im Terminal:
 
 ```bash
-skillfish-theme abyss        # skillfish-theme steampunk
+skillfish-theme abyss        # steampunk | abyss | coral | medusa | pearl
 ```
+
+Mit 26.12.8 kommen drei weitere dazu, die genauso gewählt werden:
+
+- **SkillFish Coral**: Kohleschwarz und Rot, mit dem Licht der Glut;
+- **SkillFish Medusa**: Indigo und Violett, wie eine Qualle bei Nacht;
+- **SkillFish Pearl**: hell, Weiß und Ozeanblau.
 
 ## System-HUD (Conky)
 

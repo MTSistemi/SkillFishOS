@@ -15,6 +15,7 @@ O SkillFishOS foi feito para **não** exigir o terminal: para o uso normal basta
 uname -r                      # kernel em execução (deve terminar em -skillfishos)
 cat /proc/cmdline             # parâmetros de boot em vigor
 journalctl -b -p err          # erros do boot atual
+sudo skillfish-report         # o que está fora do lugar, e um texto para colar quando você pede ajuda
 inxi -Fxxxz                   # resumo completo do hardware (sudo apt install inxi)
 ```
 

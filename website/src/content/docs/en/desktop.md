@@ -43,8 +43,14 @@ Since 26.12.7 there is a second theme: **SkillFish Abyss**, dark, with the light
 To use it: open the Control Center, page **Status**, and under *Actions* choose the **Theme**. Or open **System Settings**, then **Global Theme**, pick **SkillFish Abyss** and press **Apply**. **SkillFish Steampunk** stays the default. Wallpaper, lock screen, HUD, our programs and the Remote Manager pages follow the theme you choose. From a terminal:
 
 ```bash
-skillfish-theme abyss        # skillfish-theme steampunk
+skillfish-theme abyss        # steampunk | abyss | coral | medusa | pearl
 ```
+
+26.12.8 adds three more, chosen the same way:
+
+- **SkillFish Coral**: carbon black and red, with the light of embers;
+- **SkillFish Medusa**: indigo and violet, like a jellyfish at night;
+- **SkillFish Pearl**: light, white and ocean blue.
 
 ## System HUD (Conky)
 

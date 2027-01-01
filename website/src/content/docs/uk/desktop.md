@@ -43,8 +43,14 @@ systemctl status skillfish-no-sleep.service
 Щоб її увімкнути: відкрий Control Center, сторінку **Стан**, і в розділі *Дії* вибери **Тему**. Або відкрий **Системні параметри**, далі **Глобальна тема**, вибери **SkillFish Abyss** і натисни **Застосувати**. **SkillFish Steampunk** лишається типовою. Шпалери, екран блокування, HUD, наші програми та сторінки Remote Manager ідуть за вибраною темою. З термінала:
 
 ```bash
-skillfish-theme abyss        # skillfish-theme steampunk
+skillfish-theme abyss        # steampunk | abyss | coral | medusa | pearl
 ```
+
+У 26.12.8 з'явилися ще три, вибираються так само:
+
+- **SkillFish Coral**: вугільно-чорний і червоний, зі світлом жарин;
+- **SkillFish Medusa**: індиго й фіолетовий, як медуза вночі;
+- **SkillFish Pearl**: світла: білий і синій колір океану.
 
 ## Системний HUD (Conky)
 

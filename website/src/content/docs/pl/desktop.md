@@ -43,8 +43,14 @@ Od wersji 26.12.7 jest drugi motyw: **SkillFish Abyss**, ciemny, ze światłem g
 Aby go użyć: otwórz Control Center, stronę **Stan**, i w sekcji *Akcje* wybierz **Motyw**. Albo otwórz **Ustawienia systemowe**, potem **Motyw globalny**, wybierz **SkillFish Abyss** i naciśnij **Zastosuj**. **SkillFish Steampunk** pozostaje domyślny. Tapeta, ekran blokady, HUD, nasze programy i strony Remote Managera podążają za wybranym motywem. Z terminala:
 
 ```bash
-skillfish-theme abyss        # skillfish-theme steampunk
+skillfish-theme abyss        # steampunk | abyss | coral | medusa | pearl
 ```
+
+W 26.12.8 dochodzą trzy kolejne, wybierane tak samo:
+
+- **SkillFish Coral**: czerń węgla i czerwień, ze światłem żaru;
+- **SkillFish Medusa**: indygo i fiolet, jak meduza nocą;
+- **SkillFish Pearl**: jasny, biel i błękit oceanu.
 
 ## Systemowy HUD (Conky)
 

@@ -15,6 +15,7 @@ SkillFishOS сделан так, чтобы терминал **не** требо
 uname -r                      # работающее ядро (должно оканчиваться на -skillfishos)
 cat /proc/cmdline             # действующие параметры загрузки
 journalctl -b -p err          # ошибки текущей загрузки
+sudo skillfish-report         # что не в порядке, и текст, который можно вставить, когда просишь о помощи
 inxi -Fxxxz                   # полная сводка по железу (sudo apt install inxi)
 ```
 
