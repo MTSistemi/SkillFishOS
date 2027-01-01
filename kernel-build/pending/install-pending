@@ -1,0 +1,83 @@
+#!/bin/sh
+# Install the kernel that the postinst of skillfishos-kernel asked for.
+#
+# dpkg holds its lock while that postinst runs, so the kernel goes in later, from
+# skillfishos-kernel-install.service. Until 7.4.0-3 "later" was a transient unit
+# of systemd-run, which a reboot takes away: whoever restarted right after the
+# update, as the update itself suggests, stayed on the old kernel and nobody said
+# so. The unit starts at every boot while the file `pending` is there, and this
+# script removes it only once the kernel is in.
+#
+# `pending` also says where the two packages come from and their SHA256, so what
+# did not arrive the first time is fetched here. Before, a line that dropped during
+# the update meant the old kernel until the next release of ours, in silence.
+CACHE="${SKILLFISH_KERNEL_CACHE:-/var/cache/skillfishos-kernel}"
+WAIT="${SKILLFISH_KERNEL_WAIT:-30}"
+export DEBIAN_FRONTEND=noninteractive
+
+[ -r "$CACHE/pending" ] || exit 0
+KVER=$(sed -n 's/^KVER=\([A-Za-z0-9._+-]*\)$/\1/p' "$CACHE/pending")
+DEBVER=$(sed -n 's/^DEBVER=\([A-Za-z0-9._+~-]*\)$/\1/p' "$CACHE/pending")
+BASE=$(sed -n 's/^BASE=\(https:[A-Za-z0-9._+/-]*\)$/\1/p' "$CACHE/pending")
+SHA_IMG=$(sed -n 's/^SHA_IMG=\([0-9a-f]*\)$/\1/p' "$CACHE/pending")
+SHA_HDR=$(sed -n 's/^SHA_HDR=\([0-9a-f]*\)$/\1/p' "$CACHE/pending")
+IMG="$CACHE/linux-image-${KVER}_${DEBVER}_amd64.deb"
+HDR="$CACHE/linux-headers-${KVER}_${DEBVER}_amd64.deb"
+
+whole() { # whole <file> <sha256 or nothing>: a package, and the one we built
+    dpkg-deb -I "$1" >/dev/null 2>&1 || return 1
+    [ -z "$2" ] || echo "$2  $1" | sha256sum -c --status 2>/dev/null
+}
+get() { # get <file>: 0 it is there, 1 it did not arrive
+    if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 20 --speed-limit 1000 --speed-time 60 "$BASE/${1##*/}" -o "$1.part"
+    else wget -q --tries=1 --timeout=60 -O "$1.part" "$BASE/${1##*/}"; fi && mv -f "$1.part" "$1" && return 0
+    rm -f "$1.part"
+    return 1
+}
+give_up() { # give_up <why>
+    echo "skillfishos-kernel: $1" >&2
+    echo "  to try again:  sudo dpkg-reconfigure skillfishos-kernel" >&2
+    rm -f "$CACHE/pending" "$CACHE/attempts" "$IMG" "$HDR"
+    exit 1
+}
+
+[ -n "$KVER" ] && [ -n "$DEBVER" ] || give_up "the note about the kernel to install cannot be read, thrown away."
+for F in "$IMG" "$HDR"; do
+    SHA=$SHA_IMG; [ "$F" = "$HDR" ] && SHA=$SHA_HDR
+    whole "$F" "$SHA" && continue
+    rm -f "$F"
+    [ -n "$BASE" ] || give_up "the downloaded kernel is not whole, thrown away."
+    echo "skillfishos-kernel: downloading ${F##*/}"
+    n=0
+    until get "$F"; do
+        n=$((n + 1))
+        if [ "$n" -ge 10 ]; then
+            echo "skillfishos-kernel: ${KVER} did not arrive. It is tried again at the next start." >&2
+            exit 1
+        fi
+        sleep "$WAIT"
+    done
+    # It arrived in full and is not what we built: that is no matter of the line.
+    whole "$F" "$SHA" || give_up "${F##*/} is not the package this version was made with, NOT installed."
+done
+
+# ⚠️ NOT FOR EVER. A kernel that breaks apt (a DKMS module that does not build) was
+# tried again at every start, and since /var/cache does not go back with a snapshot,
+# even on the system just restored to get rid of it.
+N=$(cat "$CACHE/attempts" 2>/dev/null)
+case "$N" in ''|*[!0-9]*) N=0 ;; esac
+[ "$N" -lt 3 ] || give_up "${KVER} could not be installed in three attempts. See: journalctl -u skillfishos-kernel-install"
+echo $((N + 1)) > "$CACHE/attempts"
+
+# From here on a shutdown waits for dpkg to finish (KillMode=mixed in the unit). Not
+# before: a download can be left at any moment, and waiting for one that does not move
+# kept the machine from switching off for minutes.
+trap '' TERM
+# The machine may have gone down in the middle of the first attempt.
+dpkg --configure -a || true
+# apt-get waits for the lock: a long upgrade may still be running.
+apt-get -y -o DPkg::Lock::Timeout=3600 install "$IMG" "$HDR" || exit 1
+apt-mark hold "linux-image-${KVER}" "linux-headers-${KVER}" >/dev/null || true
+if command -v update-grub >/dev/null 2>&1; then update-grub; fi
+rm -f "$CACHE/pending" "$CACHE/attempts" "$IMG" "$HDR"
+echo "skillfishos-kernel: ${KVER} installed, it starts at the next boot."

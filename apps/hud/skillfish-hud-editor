@@ -26,6 +26,7 @@ import json
 import os
 import subprocess
 import sys
+import traceback
 import time
 
 from PyQt6.QtCore import Qt, QTimer, QRect
@@ -50,6 +51,18 @@ AUTO_SKEL = "/etc/skel/.config/autostart/skillfish-conky.desktop"
 # e l'altro di no — e l'utente non avrebbe modo di sapere quale ha ragione.
 sys.path.insert(0, "/usr/share/skillfish")
 import hud_dati
+
+try:
+    from palette import PALETTE, qt_palette
+except Exception:
+    # an older skillfish-base: the colours this window always had
+    PALETTE = {"name": "steampunk", "text": "#efe6d3", "text2": "#9a8a70", "text3": "#7a6c58", "bg": "#0d0b06"}
+    qt_palette = None
+
+# The colours of the HUD itself, for the preview: accent, values, labels, background.
+# The same ones skillfish-theme gives it: brass, unless the theme is Abyss.
+HUD_COLOURS = (("#2fb8a6", "#e6eaf0", "#8b96a5", "#14171c") if PALETTE["name"] == "abyss"
+               else ("#d8a849", "#f1e3c6", "#b9a07a", "#14100a"))
 
 
 # ---------- i18n ----------
@@ -212,8 +225,14 @@ def leggi_pref():
     try:
         with io.open(PREF, encoding="utf-8") as f:
             d = json.load(f)
-        return d if isinstance(d, dict) else {}
-    except (IOError, OSError, ValueError):
+        if not isinstance(d, dict):
+            return {}
+        # a value written by hand that is not a number must not keep the window shut
+        clean = hud_dati.normalizza(d)
+        if not isinstance(d.get("voci"), list):
+            del clean["voci"]               # never chosen, which is not "nothing"
+        return clean
+    except (IOError, OSError, ValueError, TypeError):
         return {}
 
 
@@ -226,9 +245,7 @@ class Anteprima(QWidget):
     sembrare rotto il HUD vero quando esce di mezzo pixel diverso.
     """
 
-    OTTONE = QColor("#D8A849")
-    CHIARO = QColor("#F1E3C6")
-    SPENTO = QColor("#B9A07A")
+    OTTONE, CHIARO, SPENTO, FONDO = map(QColor, HUD_COLOURS)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -301,7 +318,7 @@ class Anteprima(QWidget):
     def paintEvent(self, ev):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.fillRect(self.rect(), QColor("#0d0b06"))
+        p.fillRect(self.rect(), QColor(PALETTE["bg"]))
         larg = min(self.larghezza, self.width() - 24)
         x0 = (self.width() - larg) // 2
         righe = self.righe()
@@ -310,8 +327,11 @@ class Anteprima(QWidget):
                        for _, _, t in righe)
         y0 = max(10, (self.height() - alt) // 2)
         # la finestra del HUD, col suo fondo e la sua trasparenza
-        p.setBrush(QBrush(QColor(20, 16, 10, self.opacita)))
-        p.setPen(QPen(QColor(216, 168, 73, 90), 1))
+        fondo, bordo = QColor(self.FONDO), QColor(self.OTTONE)
+        fondo.setAlpha(self.opacita)
+        bordo.setAlpha(90)
+        p.setBrush(QBrush(fondo))
+        p.setPen(QPen(bordo, 1))
         p.drawRoundedRect(QRect(x0, y0, larg, alt), 4, 4)
 
         # ⚠️ La colonna dei valori si misura sull'etichetta piu' larga invece di
@@ -324,6 +344,8 @@ class Anteprima(QWidget):
         colonna = max([fm.horizontalAdvance(s) for s, _, tp in righe
                        if tp == "riga" and s] or [40]) + 12
 
+        barra = QColor(self.OTTONE)
+        barra.setAlpha(120)
         y = y0 + 20
         for sin, des, tipo in righe:
             if tipo == "titolo":
@@ -356,7 +378,7 @@ class Anteprima(QWidget):
                     x = x0 + 12
                     for _ in range(min(8, n - i)):
                         p.setPen(Qt.PenStyle.NoPen)
-                        p.setBrush(QBrush(QColor(216, 168, 73, 120)))
+                        p.setBrush(QBrush(barra))
                         p.drawRect(int(x), int(y - 6), 16, 6)
                         x += 19
                         i += 1
@@ -364,7 +386,7 @@ class Anteprima(QWidget):
                 y += 4
             elif tipo == "barra":
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(QBrush(QColor(216, 168, 73, 120)))
+                p.setBrush(QBrush(barra))
                 p.drawRect(x0 + 12, int(y - 6), larg - 32, 6)
                 y += 14
             else:
@@ -392,6 +414,13 @@ def hud_acceso():
         return False
 
 
+def _scrivi_auto(testo):
+    u"""Beside and then in place: with a full disk the file stays as it was."""
+    with io.open(AUTO + ".new", "w", encoding="utf-8") as f:
+        f.write(testo)
+    os.replace(AUTO + ".new", AUTO)
+
+
 def hud_accendi(acceso):
     u"""Scrive l'avvio automatico e fa partire o fermare conky adesso.
 
@@ -414,8 +443,7 @@ def hud_accendi(acceso):
         try:
             with io.open(AUTO_SKEL, encoding="utf-8") as s:
                 testo = s.read()
-            with io.open(AUTO, "w", encoding="utf-8") as d:
-                d.write(testo)
+            _scrivi_auto(testo)
         except (IOError, OSError):
             pass
     try:
@@ -424,8 +452,7 @@ def hud_accendi(acceso):
                      if not r.lower().startswith("hidden=")]
         if not acceso:
             righe.append("Hidden=true")
-        with io.open(AUTO, "w", encoding="utf-8") as f:
-            f.write("\n".join(righe).rstrip() + "\n")
+        _scrivi_auto("\n".join(righe).rstrip() + "\n")
     except (IOError, OSError):
         pass
     subprocess.call(["pkill", "-x", "conky"])
@@ -467,6 +494,8 @@ class Finestra(QMainWindow):
         self.elenco = QListWidget()
         self.elenco.setDragDropMode(QListWidget.DragDropMode.InternalMove)
         self.elenco.setFixedWidth(300)
+        self.elenco.setWordWrap(True)      # the reason why a reading is missing is longer than the list
+        self.elenco.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.elenco.itemChanged.connect(lambda _i: self.ridisegna())
         self.elenco.model().rowsMoved.connect(lambda *_a: self.ridisegna())
         col.addWidget(self.elenco, 1)
@@ -480,7 +509,7 @@ class Finestra(QMainWindow):
         cima.addWidget(_aiuto("anteprima", self))
         cima.addStretch(1)
         self.et_stato = QLabel("")
-        self.et_stato.setStyleSheet("color:#9a8a70;")
+        self.et_stato.setStyleSheet("color:%s;" % PALETTE["text2"])
         cima.addWidget(self.et_stato)
         destra.addLayout(cima)
         self.anteprima = Anteprima()
@@ -618,7 +647,7 @@ class Finestra(QMainWindow):
             ok = c_e.get(k, True)      # titolo, cpu, barre, ram, disco: sempre
             nome = dict(blocchi()).get(k, k)
             it.setText(nome if ok else nome + "  —  " + motivo)
-            it.setForeground(QColor("#efe6d3") if ok else QColor("#7a6c58"))
+            it.setForeground(QColor(PALETTE["text"] if ok else PALETTE["text3"]))
 
     def ridisegna(self):
         self.anteprima.voci = self.scelte()
@@ -677,6 +706,13 @@ class Finestra(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFishOS HUD")
+    try:
+        from last_resort import install
+        install("SkillFishOS HUD")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = traceback.print_exception
+    if qt_palette:
+        app.setPalette(qt_palette())
     # ⚠️ Senza questa riga la barra delle applicazioni scrive «python3»: KDE lega
     # la finestra al file .desktop attraverso questo nome.
     app.setDesktopFileName("os.skillfish.hud")

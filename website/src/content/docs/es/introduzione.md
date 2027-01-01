@@ -17,7 +17,7 @@ El problema es que hacer que funcione bien en Linux exige parches del núcleo, u
 
 ## Para quién es
 
-El proyecto nació de una necesidad concreta y personal: **que los niños usen y aprendan Linux mientras juegan**. Los juegos son la zanahoria que los atrae, y las **instantáneas automáticas** de Btrfs son la red de seguridad que permite experimentar sin miedo a romper el sistema: si algo sale mal, vuelves atrás con un clic desde el menú de arranque.
+El proyecto nació de una necesidad concreta y personal: **que los niños usen y aprendan Linux mientras juegan**. Los juegos son la zanahoria que los atrae, y las **instantáneas automáticas** de Btrfs son la red de seguridad que permite experimentar sin miedo a romper el sistema: si algo sale mal, vuelves atrás desde el Control Center.
 
 Así que SkillFishOS encaja bien con:
 
@@ -29,9 +29,9 @@ Así que SkillFishOS encaja bien con:
 
 - Un **núcleo a medida** ([linux-tkg](https://github.com/Frogging-Family/linux-tkg)) con los parches de la BC-250: 40 unidades de cómputo desbloqueadas, frecuencias liberadas, un gobernador V/F propio.
 - Un **escritorio KDE Plasma 6** con estética steampunk (iconos, cursores, fondo, HUD del sistema).
-- **Listo para jugar**: Steam, [gamescope](https://github.com/ValveSoftware/gamescope), [EmuDeck](https://www.emudeck.com/), [ES-DE](https://es-de.org/), [Heroic](https://heroicgameslauncher.com/), Proton.
+- **Listo para jugar**: Steam y [Heroic](https://heroicgameslauncher.com/) desde la ventana del primer arranque, [gamescope](https://github.com/ValveSoftware/gamescope) y Proton, [EmuDeck](https://www.emudeck.com/) y [ES-DE](https://es-de.org/) desde el Control Center.
 - **IA en el propio equipo**: [Unsloth Studio](https://unsloth.ai/) acelerado con Vulkan en la GPU integrada — **5,1×** más rápido que en CPU, medido.
-- **Instantáneas Btrfs** con [Snapper](http://snapper.io/) y vuelta atrás desde el menú de GRUB.
+- **Instantáneas Btrfs** con [Snapper](http://snapper.io/), y la vuelta atrás desde el Control Center.
 - **Una sola ventana**: el [Control Center](/es/docs/control-center) reúne Tuner, Ventilador, Monitor, Juegos, Perfiles, Kernel, Instantáneas, IA, Emuladores, Consola e ISO; siguen siendo aplicaciones aparte el Hub (centro de software), el HUD y el Remote Manager (panel por navegador).
 - **Actualizaciones propias y probadas** desde nuestro repositorio APT, para que las de Debian no te den sorpresas.
 

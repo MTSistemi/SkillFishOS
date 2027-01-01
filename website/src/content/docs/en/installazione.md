@@ -49,13 +49,13 @@ When installation finishes, reboot and remove the stick.
 
 ## 4. First boot
 
-On first boot **everything is already configured**: optimized kernel, governor, overclock, theme, gaming and snapshots are active. No manual tuning needed.
+On first boot kernel, graphics driver, theme and snapshots are ready, and a window asks which programs you want. The GPU governor and the CPU overclock are **off** until you turn them on in the [Tuner](/en/docs/control-center): the [Quick start](/en/docs/guida-rapida) goes through it step by step.
 
 From here you can:
 
 - pair your [controllers](/en/docs/gaming) (DualShock 4 over Bluetooth or a USB controller);
 - add your games to [Steam/EmuDeck](/en/docs/gaming);
-- enable the [local AI](/en/docs/ai-locale) stack when you need it;
+- install the [local AI](/en/docs/ai-locale) engine when you need it;
 - tune the hardware with the [Tuner](/en/docs/control-center) if you wish.
 
 ## Disk layout

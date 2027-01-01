@@ -17,7 +17,7 @@ Le problème, c'est que la faire bien tourner sous Linux demande des correctifs 
 
 ## À qui il s'adresse
 
-Le projet est né d'un besoin concret et personnel : **faire utiliser et apprendre Linux aux enfants pendant qu'ils jouent**. Le jeu est la « carotte » qui les attire, et les **instantanés automatiques** de Btrfs sont le filet qui leur permet de bricoler sans craindre de casser le système — si quelque chose tourne mal, on revient en arrière en un clic depuis le menu de démarrage.
+Le projet est né d'un besoin concret et personnel : **faire utiliser et apprendre Linux aux enfants pendant qu'ils jouent**. Le jeu est la « carotte » qui les attire, et les **instantanés automatiques** de Btrfs sont le filet qui leur permet de bricoler sans craindre de casser le système — si quelque chose tourne mal, on revient en arrière depuis le Control Center.
 
 SkillFishOS convient donc bien :
 
@@ -29,9 +29,9 @@ SkillFishOS convient donc bien :
 
 - Un **noyau sur mesure** ([linux-tkg](https://github.com/Frogging-Family/linux-tkg)) avec les correctifs pour la BC-250 : 40 unités de calcul déverrouillées, fréquences libérées, gouverneur V/F dédié.
 - Un **bureau KDE Plasma 6** en thème steampunk (icônes, curseurs, fond d'écran, affichage système).
-- **Prêt à jouer** : Steam, [gamescope](https://github.com/ValveSoftware/gamescope), [EmuDeck](https://www.emudeck.com/), [ES-DE](https://es-de.org/), [Heroic](https://heroicgameslauncher.com/), Proton.
+- **Prêt à jouer** : Steam et [Heroic](https://heroicgameslauncher.com/) depuis la fenêtre du premier démarrage, [gamescope](https://github.com/ValveSoftware/gamescope) et Proton, [EmuDeck](https://www.emudeck.com/) et [ES-DE](https://es-de.org/) depuis le Control Center.
 - **IA sur la machine** : [Unsloth Studio](https://unsloth.ai/) accéléré en Vulkan sur le GPU intégré — **5,1×** plus rapide que le CPU, mesuré.
-- **Instantanés Btrfs** avec [Snapper](http://snapper.io/) et retour en arrière depuis le menu GRUB.
+- **Instantanés Btrfs** avec [Snapper](http://snapper.io/) et retour en arrière depuis le Control Center.
 - **Une seule fenêtre** : le [Control Center](/fr/docs/control-center) réunit Tuner, Ventilateur, Monitor, Jeux, Profils, Kernel, Instantanés, IA, Émulateurs, Console et ISO ; restent des applications à part le Hub (centre logiciel), l'affichage système et le Remote Manager (tableau de bord dans le navigateur).
 - **Mises à jour dédiées et testées** depuis notre propre dépôt APT, pour que les mises à jour de Debian ne vous surprennent pas.
 

@@ -1,0 +1,658 @@
+"""Tests for the web panel: sessions, answers, files written for a user, long jobs."""
+import http.client
+import importlib.machinery
+import importlib.util
+import json
+import os
+import pathlib
+import pwd
+import re
+import sys
+import threading
+import time
+from http.server import ThreadingHTTPServer
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+DAEMON = ROOT / "apps" / "dashboard" / "skillfish-dashboardd"
+WEB = ROOT / "apps" / "dashboard" / "web"
+ME = pwd.getpwuid(os.getuid()).pw_name
+
+
+@pytest.fixture()
+def dash(tmp_path, monkeypatch):
+    loader = importlib.machinery.SourceFileLoader("dashboardd", str(DAEMON))
+    spec = importlib.util.spec_from_loader("dashboardd", loader)
+    m = importlib.util.module_from_spec(spec)
+    loader.exec_module(m)
+    for name in ("CONF", "SECRET_F", "REVOKED_F"):
+        monkeypatch.setattr(m, name, str(tmp_path / os.path.basename(getattr(m, name))))
+    monkeypatch.setattr(m, "JOB_DIR", str(tmp_path / "jobs"))
+    monkeypatch.setattr(m, "I18N_DIR", str(ROOT / "system" / "usr" / "share" / "skillfish" / "i18n"))
+    monkeypatch.setattr(m, "WEB", str(WEB))
+    monkeypatch.syspath_prepend(str(ROOT / "system" / "usr" / "share" / "skillfish"))
+    monkeypatch.delitem(sys.modules, "palette", raising=False)
+    m.REVOKED.clear()
+    return m
+
+
+# ---- configuration and secret ----
+
+def test_a_broken_configuration_does_not_open_the_terminal(dash):
+    pathlib.Path(dash.CONF).write_text("{ half a fi", encoding="utf-8")
+    on = [k for k, v in dash.load_conf()["modules"].items() if v]
+    assert sorted(on) == ["status", "telemetry"]
+
+
+def test_the_backup_is_used_when_the_configuration_is_broken(dash):
+    pathlib.Path(dash.CONF).write_text("", encoding="utf-8")
+    pathlib.Path(dash.CONF + ".bak").write_text(json.dumps({"port": 9999, "modules": {"kvm": False}}), encoding="utf-8")
+    c = dash.load_conf()
+    assert c["port"] == 9999 and c["modules"]["kvm"] is False
+
+
+def test_never_configured_means_the_defaults(dash):
+    assert dash.load_conf()["modules"]["terminal"] is True
+
+
+def test_a_short_secret_is_made_again(dash):
+    pathlib.Path(dash.SECRET_F).write_bytes(b"")
+    s = dash.get_secret()
+    assert len(s) == 32 and dash.get_secret() == s
+    assert os.stat(dash.SECRET_F).st_mode & 0o777 == 0o600
+
+
+# ---- sessions ----
+
+def test_a_session_is_good_until_it_is_closed(dash):
+    a, b = dash.make_token("mario"), dash.make_token("mario")
+    assert a != b and dash.check_token(a) == dash.check_token(b) == "mario"
+    dash.revoke_token(a)
+    assert dash.check_token(a) is None and dash.check_token(b) == "mario"
+    assert dash._revoked_load() == dash.REVOKED          # and it survives a restart
+
+
+@pytest.mark.parametrize("tok", ["", "x", "é", "bWFyaW98MXwyfDM=", "a" * 5000])
+def test_nonsense_is_not_a_session(dash, tok):
+    assert dash.check_token(tok) is None
+    dash.revoke_token(tok)
+
+
+def test_a_changed_or_expired_session_is_refused(dash, monkeypatch):
+    import base64
+    raw = base64.urlsafe_b64decode(dash.make_token("mario")).decode()
+    assert dash.check_token(base64.urlsafe_b64encode(raw.replace("mario", "root").encode()).decode()) is None
+    t = dash.make_token("mario")
+    later = time.time() + dash.SESSION_TTL + 5
+    monkeypatch.setattr(dash.time, "time", lambda: later)
+    assert dash.check_token(t) is None
+
+
+def test_only_so_many_attempts_then_the_window_opens_again(dash):
+    dash._login_fails.clear()
+    n = sum(dash.login_allowed("1.2.3.4", now=1000) for _ in range(20))
+    assert n == dash.LOGIN_MAX
+    assert dash.login_allowed("5.6.7.8", now=1000)                       # somebody else
+    assert dash.login_allowed("1.2.3.4", now=1000 + dash.LOGIN_WINDOW)
+
+
+def test_a_service_account_does_not_get_in(dash):
+    assert dash.may_administer("root") and not dash.may_administer("nobody")
+    assert not dash.may_administer("does-not-exist") and not dash.may_administer("a\0b")
+
+
+# ---- answers ----
+
+def test_an_error_always_has_the_same_name_and_the_language_of_the_page(dash, monkeypatch):
+    monkeypatch.setattr(dash, "i18n_voci", lambda la: {"Unknown app.": "App sconosciuta.", "%s is not installed.": "%s non è installato."} if la == "it" else {})
+    assert dash.localized({"ok": False, "err": "Unknown app."}, "it") == {"ok": False, "err": "App sconosciuta.", "error": "App sconosciuta."}
+    assert dash.localized({"ok": False, "errore": "Unknown app."}, "fr")["error"] == "Unknown app."
+    assert dash.localized(dash._no("%s is not installed.", "ttyd"), "it")["error"] == "ttyd non è installato."
+    assert dash.localized(dash._no("%s is not installed.", "ttyd"), "de")["error"] == "ttyd is not installed."
+
+
+def test_the_helper_speaks_both_languages(dash):
+    r = {"ok": False, "err": "no 3", "err_it": "niente 3", "msg_campo": "err", "msg_en": "no %d", "msg_valori": [3]}
+    assert dash.localized(r, "it")["error"] == "niente 3" and dash.localized(r, "en")["error"] == "no 3"
+
+
+def test_a_good_answer_is_left_as_it_is(dash):
+    for good in ({"ok": True, "err": ""}, {"ok": True, "err": "warning"}, {"lines": []}, [1]):
+        assert dash.localized(good, "it") == good
+
+
+def test_a_broken_translation_does_not_break_the_answer(dash, monkeypatch):
+    monkeypatch.setattr(dash, "i18n_voci", lambda la: {"%s is not installed.": "%s %s non c'è"})
+    assert dash.localized(dash._no("%s is not installed.", "ttyd"), "it")["error"] == "ttyd is not installed."
+
+
+def test_every_error_text_is_english(dash):
+    src = DAEMON.read_text(encoding="utf-8")
+    texts = re.findall(r'"(?:error|errore|err)": "([^"]+)"', src)
+    assert len(texts) > 40
+    italian = re.compile(r"\b(non|manca|sconosciut\w|azione|nessun\w?|valido|del|gia'|della|spento)\b")
+    assert [t for t in texts if italian.search(t)] == []
+
+
+# ---- presets and profiles ----
+
+def test_a_preset_says_what_was_refused(dash, monkeypatch):
+    seen = []
+
+    def helper(reqs, timeout=40):
+        seen.extend(reqs)
+        return {"ok": reqs[0]["cmd"] != "apply-cpu", "err": "too fast"} if reqs[0]["cmd"] == "apply-cpu" else {"ok": True}
+    monkeypatch.setattr(dash, "tuner_cmd", helper)
+    monkeypatch.setattr(dash, "list_presets", lambda: [{"name": "Turbo", "cpu": {"frequency": 3900, "scale": -24}, "gpu": {"max_mhz": 2200, "max_mv": 900}, "fan": {"mode": "auto"}}])
+    monkeypatch.setattr(dash, "_cc_conf_governor", lambda: {"curva": [[350, 570], [2100, 1075]], "freq_max": 1500})
+    r = dash.apply_preset("turbo")
+    assert r["ok"] is False and r["error"] == "CPU: too fast"
+    gov = next(x for x in seen if x["cmd"] == "gov-set")["conf"]
+    # inside the curve of this board, whose points do not move
+    assert gov["freq_max"] == 2100 and gov["curva"] == [[350, 570], [2100, 1075]]
+    assert not [x for x in seen if "fan" in x["cmd"] or "ventola" in x["cmd"]]
+
+
+def test_a_profile_keeps_the_undervolt_it_was_saved_with(dash, monkeypatch):
+    seen = []
+    monkeypatch.setattr(dash, "tuner_cmd", lambda reqs, timeout=40: seen.extend(reqs) or {"ok": True})
+    monkeypatch.setattr(dash, "ventola_scrivi", lambda c: seen.append(c) or {"ok": True})
+    monkeypatch.setattr(dash, "ventola_conf", lambda: {"pwm": "a:pwm2", "sorgente": ["a:t"], "curva": [[0, 30], [90, 100]]})
+    monkeypatch.setattr(dash, "e_bc250", lambda: True)
+    monkeypatch.setattr(dash, "_cpu_on_disk", lambda: (3500, 0, 95))
+    monkeypatch.setattr(dash, "cc_profili", lambda: {"profili": {"mine": {
+        "cpu": 3800, "scale": -16, "temp": 90, "ventola": "personalizzata", "curva": [[30, 20], [80, 100]], "scx": False}}})
+    assert dash.cc_profilo_applica("mine")["ok"]
+    assert seen[0] == {"cmd": "apply-cpu", "mhz": 3800, "scale": -16, "temp": 90}
+    assert seen[1]["curva"] == [[30, 20], [80, 100]]
+
+
+# ---- files written for the user ----
+
+def test_the_file_of_a_user_is_replaced_whole(dash, tmp_path):
+    f = tmp_path / "conf" / "a.json"
+    dash.user_write(ME, str(f), "one")
+    os.chmod(f, 0o600)
+    dash.user_write(ME, str(f), "two", backup=".bak")
+    assert f.read_text() == "two" and (tmp_path / "conf" / "a.json.bak").read_text() == "one"
+    assert f.stat().st_mode & 0o777 == 0o600
+    assert sorted(p.name for p in f.parent.iterdir()) == ["a.json", "a.json.bak"]
+    assert dash.user_read(ME, str(f)) == "two"
+
+
+def test_a_file_that_cannot_be_written_says_so(dash):
+    with pytest.raises(OSError):
+        dash.user_write(ME, "/proc/skillfish/x", "no")
+    with pytest.raises(OSError):
+        dash.user_write("does-not-exist", "/tmp/x", "no")
+
+
+# ---- long jobs ----
+
+def _job(dash, cmds, **more):
+    d = pathlib.Path(dash.JOB_DIR)
+    d.mkdir(exist_ok=True)
+    (d / "hub.json").write_text(json.dumps({"title": "t", "cmds": cmds, "stop": True, "done": False, "rc": None, "t": time.time(), **more}))
+
+
+def test_a_job_ends_with_the_first_error(dash, capfd):
+    _job(dash, [["true"], ["false"], ["echo", "never"]])
+    assert dash.job_main("hub") == 1
+    assert "never" not in capfd.readouterr().out.replace("$ echo never", "")
+    j = dash.job_state("hub")
+    assert j["done"] and j["rc"] == 1
+
+
+def test_a_job_cut_by_a_power_cut_is_not_running_for_ever(dash, monkeypatch):
+    monkeypatch.setattr(dash, "unit_active", lambda u: False)
+    _job(dash, [["true"]], t=time.time() - 60)
+    j = dash.job_state("hub")
+    assert not j["running"] and j["done"] and j["rc"] == -1
+    _job(dash, [["true"]])                       # just started: systemd may not know it yet
+    assert dash.job_state("hub")["running"]
+
+
+def test_no_second_job_over_the_first(dash, monkeypatch):
+    monkeypatch.setattr(dash, "unit_active", lambda u: True)
+    _job(dash, [["true"]])
+    assert dash.job_start("hub", "x", [["true"]])["error"] == "Another operation is already running."
+
+
+@pytest.mark.parametrize("name", ["vlc-", "-y", "a b", "a;b", "../x", "", "Vlc"])
+def test_a_name_apt_would_read_differently_is_refused(dash, monkeypatch, name):
+    monkeypatch.setattr(dash, "job_start", lambda *a, **k: pytest.fail("started"))
+    assert not dash.hub_op("install", "apt", name)["ok"]
+
+
+def test_a_real_package_name_is_accepted(dash, monkeypatch):
+    monkeypatch.setattr(dash, "job_start", lambda name, title, cmds, **k: {"ok": True, "cmds": cmds})
+    for name in ("vlc", "g++", "libstdc++6", "0ad", "python3.13"):
+        assert dash.hub_op("install", "apt", name)["cmds"][-1][-1] == name
+
+
+# ---- the server ----
+
+@pytest.fixture()
+def server(dash, monkeypatch):
+    monkeypatch.setattr(dash, "CONFIG", {"user": "", "modules": {"tuner": True}})
+    s = ThreadingHTTPServer(("127.0.0.1", 0), dash.Handler)
+    s.daemon_threads = True
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    yield s.server_address[1]
+    s.shutdown()
+    s.server_close()
+
+
+def ask(port, method, path, body=None, **headers):
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    c.request(method, path, body, headers)
+    r = c.getresponse()
+    return r.status, r.read(), r
+
+
+def test_without_a_session_nothing_answers(server):
+    for path in ("/api/tuner", "/api/status", "/api/config", "/terminal/", "/kvm/vnc.html"):
+        assert ask(server, "GET", path)[0] in (401, 403), path
+    assert ask(server, "POST", "/api/power", '{"action":"reboot"}')[0] == 401
+
+
+def test_the_theme_is_public_and_only_colours(server):
+    code, body, r = ask(server, "GET", "/api/theme.js")
+    assert code == 200 and b"SF_THEMES" in body and b"/home/" not in body
+
+
+def test_a_body_too_large_is_refused_before_reading_it(server):
+    code, body, _r = ask(server, "POST", "/api/login", None, **{"Content-Length": str(10 ** 10)})
+    assert code == 413 and json.loads(body)["ok"] is False
+
+
+def test_an_error_in_a_route_is_an_answer(server, dash, monkeypatch):
+    def boom(*a):
+        raise KeyError("x")
+    monkeypatch.setattr(dash, "list_presets", boom)
+    code, body, _r = ask(server, "GET", "/api/tuner", Cookie="sfdash=" + dash.make_token(ME))
+    assert code == 500 and "KeyError" in json.loads(body)["error"]
+
+
+def test_bad_json_is_a_bad_request(server, dash):
+    cookie = "sfdash=" + dash.make_token(ME)
+    for body in ("{", "[]", "3"):
+        assert ask(server, "POST", "/api/tuner/preset", body, Cookie=cookie)[0] == 400
+
+
+def test_the_language_comes_from_the_page(server, dash, monkeypatch):
+    monkeypatch.setattr(dash, "i18n_voci", lambda la: {"Unknown preset.": "Preset sconosciuto."} if la == "it" else {})
+    cookie = "sfdash=" + dash.make_token(ME)
+
+    def said(**h):
+        return json.loads(ask(server, "POST", "/api/tuner/preset", '{"name":"?"}', **h)[1])["error"]
+    assert said(Cookie=cookie + "; sflang=it") == "Preset sconosciuto."
+    assert said(Cookie=cookie + "; sflang=en", **{"Accept-Language": "it-IT"}) == "Unknown preset."
+    assert said(Cookie=cookie, **{"Accept-Language": "it-IT,en"}) == "Preset sconosciuto."
+
+
+@pytest.mark.parametrize("lang, preset, speaks", [
+    ("it", "Preset «Stock» applicato", "Italian"), ("de", "Vorgabe «Stock» angewendet", "German"),
+    ("en", "Preset «Stock» applied", "English"), ("ja", "Preset «Stock» applied", "English")])
+def test_the_heat_rule_and_the_diagnosis_speak_the_language_of_the_page(server, dash, monkeypatch, lang, preset, speaks):
+    monkeypatch.setitem(dash.CONFIG, "modules", {"rules": True, "aiops": True})
+    monkeypatch.setitem(dash._RULES, "last_action", "12:00:00 — 91°C ≥ 90°C")
+    monkeypatch.setattr(dash, "_studio_up", lambda: True)
+    monkeypatch.setattr(dash, "read_all", dict)
+    asked = []
+    monkeypatch.setattr(dash, "ai_chat", lambda model, messages: asked.append(messages) or {"ok": True, "message": "ok"})
+    monkeypatch.setattr(dash, "I18N_DIR", str(ROOT / "system/usr/share/skillfish/i18n"))
+    cookie = "sfdash=%s; sflang=%s" % (dash.make_token(ME), lang)
+    code, body, _ = ask(server, "GET", "/api/rules", Cookie=cookie)
+    assert code == 200 and json.loads(body)["last_action"] == "12:00:00 — 91°C ≥ 90°C → " + preset
+    # not a BC-250, or a helper that says no: the page does not claim it was applied
+    monkeypatch.setitem(dash._RULES, "refused", dash._all_done([("CPU", {"ok": False, "error": "no smu"})]))
+    said = json.loads(ask(server, "GET", "/api/rules", Cookie=cookie)[1])["last_action"]
+    assert preset not in said and "Stock" in said and said.endswith("CPU: no smu")
+    code, body, _ = ask(server, "POST", "/api/aiops/diagnose", b"{}", Cookie=cookie)
+    assert code == 200 and "Answer in %s," % speaks in asked[0][0]["content"]
+
+
+def test_logging_out_closes_the_session(server, dash):
+    cookie = "sfdash=" + dash.make_token(ME)
+    assert ask(server, "GET", "/api/me", Cookie=cookie)[0] == 200
+    ask(server, "POST", "/api/logout", Cookie=cookie)
+    assert ask(server, "GET", "/api/me", Cookie=cookie)[0] == 401
+
+
+def test_no_page_escapes_the_web_folder(server, dash):
+    for p in ("/static/../skillfish-dashboardd", "/static/%2e%2e/skillfish-dashboardd", "/static//etc/passwd"):
+        assert ask(server, "GET", p, Cookie="sfdash=" + dash.make_token(ME))[0] in (403, 404), p
+
+
+def test_the_heat_rule_reads_the_chips_itself(dash, tmp_path):
+    for i, (chip, value) in enumerate((("nvme", "99000"), ("k10temp", "61500"), ("amdgpu", "72000"), ("k10temp", "bad"))):
+        d = tmp_path / ("hwmon%d" % i)
+        d.mkdir()
+        (d / "name").write_text(chip + "\n")
+        (d / "temp1_input").write_text(value)
+    assert dash.hottest(str(tmp_path)) == 72.0
+    assert dash.hottest(str(tmp_path / "none")) == 0
+
+
+def test_the_heat_rule_remembers_a_refusal(dash, monkeypatch):
+    class Enough(Exception):
+        pass
+
+    def one_round(s):
+        raise Enough
+    monkeypatch.setitem(dash.CONFIG, "modules", {"rules": True})
+    monkeypatch.setattr(dash, "_RULES", {"hot": 5, "last_action": "", "refused": None, "armed": True})
+    monkeypatch.setattr(dash, "rules_cfg", lambda: {"enabled": True, "temp_limit": 90, "samples": 1})
+    monkeypatch.setattr(dash, "hottest", lambda: 95.0)
+    monkeypatch.setattr(dash, "vf_governor_attivo", lambda: False)
+    monkeypatch.setattr(dash.time, "sleep", one_round)
+    for answer in ({"ok": False, "error": "no smu"}, {"ok": True}):
+        monkeypatch.setattr(dash, "apply_preset", lambda name, gpu: answer)
+        dash._RULES.update(armed=True, hot=5)
+        with pytest.raises(Enough):
+            dash.rules_loop()
+        assert dash._RULES["last_action"] and not dash._RULES["armed"]
+        assert dash._RULES["refused"] == (None if answer["ok"] else answer)
+
+
+def test_the_pages_say_why_something_was_refused():
+    for page in WEB.glob("*.html"):
+        assert not re.search(r"\btoast\w*\.err", page.read_text(encoding="utf-8")), page.name
+
+
+def test_the_lines_written_by_hand_survive_the_network_setting(dash, tmp_path, monkeypatch):
+    conf = tmp_path / "unsloth"
+    conf.write_text("UNSLOTH_BIND=0.0.0.0\nUNSLOTH_PORT=9000\n")
+    monkeypatch.setattr(dash, "UNSLOTH_DEFAULT_F", str(conf))
+    monkeypatch.setattr(dash, "unit_active", lambda unit: False)
+    real = dash.subprocess.Popen
+    monkeypatch.setattr(dash.subprocess, "Popen", lambda cmd, *a, **k: (
+        pytest.fail("nothing to restart") if "restart" in cmd else real(cmd, *a, **k)))
+    # the engine alone answers on Studio's port: that is not Studio running
+    monkeypatch.setattr(dash, "_port_open", lambda port: True)
+    dash.ai_conf_set({"lan": False, "parallel": 2})
+    lines = [x for x in conf.read_text().splitlines() if not x.startswith("#")]
+    assert lines == ["UNSLOTH_BIND=127.0.0.1", "UNSLOTH_PARALLEL=2", "UNSLOTH_PORT=9000"]
+
+
+# ---- what a review of the panel found (December 2026) ----
+
+def _in(dash):
+    return {"Cookie": "sfdash=" + dash.make_token(ME)}
+
+
+@pytest.fixture()
+def admin(dash, monkeypatch):
+    monkeypatch.setattr(dash, "may_administer", lambda user: True)
+    return _in(dash)
+
+
+@pytest.mark.parametrize("headers,code", [
+    ({"Sec-Fetch-Site": "same-origin"}, 404), ({}, 404),
+    ({"Sec-Fetch-Site": "same-site"}, 403), ({"Sec-Fetch-Site": "cross-site"}, 403),
+    ({"Origin": "https://board:47990", "Host": "board:8443"}, 403),
+    ({"Origin": "https://board:8443", "Host": "board:8443"}, 404)])
+def test_only_the_pages_of_the_panel_give_orders(server, admin, headers, code):
+    assert ask(server, "POST", "/api/none", "{}", **admin, **headers)[0] == code
+
+
+def test_a_page_of_another_port_does_not_open_the_terminal(server, dash, admin, monkeypatch):
+    monkeypatch.setitem(dash.CONFIG["modules"], "terminal", True)
+    monkeypatch.setattr(dash, "terminal_start", lambda: pytest.fail("opened"))
+    code, _, _ = ask(server, "GET", "/terminal/ws", Upgrade="websocket", **admin, **{"Sec-Fetch-Site": "same-site"})
+    assert code == 403
+
+
+@pytest.mark.parametrize("path", ["/api/logout", "/api/none", "/api/login"])
+def test_what_follows_on_the_connection_is_a_request_of_its_own(server, dash, monkeypatch, path):
+    monkeypatch.setattr(dash, "login_allowed", lambda ip: False)
+    c = http.client.HTTPConnection("127.0.0.1", server, timeout=10)
+    c.request("POST", path, '{"name": "x"}')
+    c.getresponse().read()
+    c.request("GET", "/api/theme.js")
+    assert c.getresponse().status == 200
+
+
+def test_a_guest_does_not_clear_the_failed_attempts(server, dash, monkeypatch):
+    monkeypatch.setattr(dash, "pam_check", lambda u, p: u == "guest")
+    monkeypatch.setattr(dash, "may_administer", lambda user: False)
+    codes = [ask(server, "POST", "/api/login", json.dumps({"user": u, "pass": "x"}))[0]
+             for u in ["admin", "admin", "guest"] * 6]
+    assert 403 in codes and codes[-1] == 429
+
+
+def test_our_session_stays_with_us(server, dash, admin, monkeypatch, tmp_path):
+    """The program behind the proxy gets the request without the session."""
+    import socket
+    sock, got = str(tmp_path / "k"), []
+    s = socket.socket(socket.AF_UNIX)
+    s.bind(sock)
+    s.listen(1)
+
+    def serve():
+        c, _ = s.accept()
+        got.append(c.recv(65536).decode())
+        c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+        c.close()
+    threading.Thread(target=serve, daemon=True).start()
+    monkeypatch.setitem(dash.CONFIG["modules"], "kvm", True)
+    monkeypatch.setattr(dash, "_alive", lambda name: True)
+    monkeypatch.setattr(dash, "KVM_SOCK", sock)
+    code, body, _ = ask(server, "GET", "/kvm/vnc.html", Cookie=admin["Cookie"] + "; lang=it")
+    assert (code, body) == (200, b"ok")
+    assert "sfdash" not in got[0] and "lang=it" in got[0] and got[0].startswith("GET /vnc.html ")
+
+
+def test_the_password_of_the_desktop_is_not_on_a_command_line(dash, monkeypatch, tmp_path):
+    ran, files = [], []
+    monkeypatch.setattr(dash, "desktop_user", lambda: ME)
+    monkeypatch.setattr(dash, "TTYD_DIR", str(tmp_path))
+    monkeypatch.setattr(dash, "KVM_SOCK", str(tmp_path / "k"))
+    monkeypatch.setattr(dash, "user_write", lambda u, p, t: files.append((p, t)))
+    monkeypatch.setattr("shutil.which", lambda p: "/usr/bin/" + p)
+    monkeypatch.setattr(dash.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(dash.time, "sleep", lambda s: None)
+    up = set()
+    monkeypatch.setattr(dash, "_alive", lambda n: n in up)
+    monkeypatch.setattr(dash, "_spawn", lambda n, argv, **k: (ran.append(argv), up.add(n)))
+    r = dash.kvm_start()
+    assert r == {"ok": True, "password": dash.VNC_PASS}
+    assert files[0][1].strip() == dash.VNC_PASS and files[0][0].startswith("/run/user/")
+    assert not [a for argv in ran for a in argv if dash.VNC_PASS in a]
+    assert any(a.startswith("--unix-listen=") for a in ran[1])
+    up.clear()
+    monkeypatch.setattr(dash, "_spawn", lambda n, argv, **k: None)
+    assert dash.kvm_start()["ok"] is False
+
+
+def test_studio_is_believed_only_when_it_is_ours(dash, monkeypatch):
+    import socket
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    s.listen(1)
+    monkeypatch.setattr(dash, "UNSLOTH_PORT", s.getsockname()[1])
+    monkeypatch.setattr(dash, "_unsloth_home", lambda: "")
+    assert dash._listener_uid(dash.UNSLOTH_PORT) == os.getuid()
+    assert dash._studio_up()
+    monkeypatch.setattr(dash, "_listener_uid", lambda port: 65534)
+    assert not dash._studio_up()
+    assert dash._studio("/api/auth/login", {"password": "x"}) is None
+
+
+def test_a_forgotten_trial_ends_by_itself(dash, monkeypatch, tmp_path):
+    f, ran = tmp_path / "trial", []
+    monkeypatch.setattr(dash, "GOV_TRIAL_F", str(f))
+    monkeypatch.setattr(dash, "GOV_TRIAL_SECS", 0.1)
+
+    def cmd(reqs, timeout=60):
+        ran.append(reqs[0]["cmd"])
+        if reqs[0]["cmd"] == "gov-prova":
+            f.write_text("one")
+        return {"ok": True, "conf": {}}
+    monkeypatch.setattr(dash, "tuner_cmd", cmd)
+    dash.cc_gov_post({"azione": "prova", "conf": {}})
+    time.sleep(0.4)
+    assert ran == ["gov-prova", "gov-annulla"]
+    # confirmed, or replaced by a trial of somebody else: not ours to cancel
+    dash.cc_gov_post({"azione": "prova", "conf": {}})
+    f.write_text("two")
+    time.sleep(0.4)
+    assert ran == ["gov-prova", "gov-annulla", "gov-prova"]
+
+
+def test_stopping_the_service_puts_the_values_back(dash, monkeypatch, tmp_path):
+    f, ran = tmp_path / "trial", []
+    f.write_text("one")
+    monkeypatch.setattr(dash, "GOV_TRIAL_F", str(f))
+    dash.GOV_TRIAL["mine"] = "one"
+    monkeypatch.setattr(dash, "tuner_cmd", lambda reqs, timeout=60: ran.append(reqs[0]["cmd"]) or {"ok": True})
+    dash.leave_nothing_on_trial()
+    assert ran == ["gov-annulla"]
+
+
+def test_stop_during_the_change_starts_no_load(dash, monkeypatch):
+    p = dash.ProvaCpuWeb()
+    ran = []
+
+    def cmd(reqs, timeout=60):
+        ran.append(reqs[0]["cmd"])
+        if reqs[0]["cmd"] == "cpu-volatile":
+            p.ferma()
+        return {"ok": True}
+    monkeypatch.setattr(dash, "tuner_cmd", cmd)
+    monkeypatch.setattr(dash.subprocess, "Popen", lambda *a, **k: pytest.fail("load started"))
+    p._giro([(3500, 0, 60)])
+    assert ran == ["cpu-volatile", "get", "apply-cpu"] and p.fermata
+
+
+@pytest.mark.parametrize("answer,words", [
+    ({"ok": False, "fuori": {"campo": "frequency", "min": 3500, "max": 4500}}, "va da 3500 a 4500 MHz"),
+    ({"ok": False, "motivo": "riga-vuota"}, "almeno una coppia"),
+    ({"ok": False}, "rifiutata")])
+def test_a_refusal_always_has_words(dash, answer, words):
+    assert words in dash.localized(answer, "it")["error"]
+    assert dash.localized(answer, "en")["error"].endswith(".")
+
+
+def test_every_source_of_a_file_is_switched(dash):
+    two = ("# Debian\nTypes: deb\nURIs: http://a\nEnabled: yes\nSigned-By:\n -----BEGIN\n .\n AAA\n\n"
+           "Types: deb\nURIs: http://security\n")
+    off = dash.deb822_enabled(two, False)
+    assert off.count("Enabled: no") == 2 and "yes" not in off
+    assert " -----BEGIN\n .\n AAA\nEnabled: no\n\nTypes" in off
+    assert dash.deb822_enabled(off, True).count("Enabled: yes") == 2
+    assert dash.deb822_enabled("# only a comment\n", False) == "# only a comment\n"
+
+
+def test_a_command_that_fails_is_a_failure(dash, monkeypatch):
+    class R:
+        returncode, stdout, stderr = 1, "", "Operation not supported\n"
+    monkeypatch.setattr(dash.subprocess, "run", lambda *a, **k: R)
+    assert dash.wol_enable(True) == {"ok": False, "error": "Operation not supported"}
+    assert dash.power_schedule("reboot", 5)["ok"] is False
+    monkeypatch.setattr(dash, "_zt", lambda a: "")
+    assert dash.zt_join("a" * 16)["ok"] is False
+    monkeypatch.setattr(dash, "_zt", lambda a: "200 join OK")
+    assert dash.zt_join("a" * 16)["ok"] is True
+
+
+def test_the_greeter_is_not_the_user_of_the_desktop(dash, monkeypatch):
+    class R:
+        stdout = "  1 109 sddm seat0 tty1\n  4 1001 anna seat0 tty2\n"
+    monkeypatch.setattr(dash.subprocess, "run", lambda *a, **k: R)
+    assert dash.hud_utente() == "anna"
+
+
+def test_the_descriptions_of_the_programs_lose_everything_but_text():
+    page = (WEB / "hub.html").read_text(encoding="utf-8")
+    kept = re.search(r"KEPT=new Set\(\[(.*?)\]\)", page).group(1)
+    assert not re.search(r'"(A|IFRAME|IMG|SVG|OBJECT|FORM|MATH|LINK|BASE)"', kept)
+    assert "setAttribute" not in page.split("function sanitize", 1)[1].split("async function", 1)[0]
+    card = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "esc(ver)" in card and "esc(s.backend" in card
+
+
+def test_the_way_back_from_ai_mode_works_with_the_ai_card_off(server, dash, monkeypatch):
+    asked = []
+    monkeypatch.setattr(dash, "ai_mode", lambda action: asked.append(action) or {"ok": True})
+    cookie = "sfdash=" + dash.make_token(ME)
+    assert ask(server, "GET", "/api/ai/mode", Cookie=cookie)[0] == 200
+    assert ask(server, "POST", "/api/ai/mode", '{"azione": "off"}', Cookie=cookie)[0] == 200
+    assert ask(server, "POST", "/api/ai/mode", '{"azione": "on"}', Cookie=cookie)[0] == 403
+    assert asked == ["stato", "off"]
+    assert ask(server, "POST", "/api/ai/mode", '{"azione": "off"}')[0] == 401
+
+
+def test_a_profile_sets_the_fan_on_a_new_system_too(dash, monkeypatch):
+    sent = []
+    monkeypatch.setattr(dash, "e_bc250", lambda: False)
+    monkeypatch.setattr(dash, "ventola_conf", lambda: {})
+    monkeypatch.setattr(dash, "ventola_scrivi", lambda c: sent.append(c) or {"ok": True})
+    monkeypatch.setattr(dash, "tuner_cmd", lambda *a, **k: {"ok": True})
+    monkeypatch.setattr(dash, "cc_profili", lambda: {"profili": {"quiet": {"ventola": "mine", "curva": [[40, 30], [80, 100]]}}})
+    assert dash.cc_profilo_applica("quiet")["ok"]
+    assert sent[0]["attivo"] and len(sent[0]["curva"]) > 1
+
+
+def test_zerotier_is_installed_from_its_own_archive_with_the_key_we_ship(dash, monkeypatch, tmp_path):
+    started = []
+    monkeypatch.setattr(dash, "job_state", lambda name, lines=0: {"running": False, "title": "", "done": True, "rc": None, "log": ""})
+    monkeypatch.setattr(dash, "job_start", lambda name, title, cmds: started.append((name, title, cmds)) or {"ok": True})
+    monkeypatch.setattr(dash, "ZT_KEY", str(ROOT / "system/usr/share/skillfish/zerotier.asc"))
+    monkeypatch.setattr(dash, "ZT_KEYRING", str(tmp_path / "keyrings/zerotier.asc"))
+    monkeypatch.setattr(dash, "ZT_SOURCE", str(tmp_path / "zerotier.sources"))
+    monkeypatch.setattr(dash, "zt_known", lambda: False)
+    assert dash.zt_install()["ok"]
+    source = (tmp_path / "zerotier.sources").read_text()
+    assert "https://download.zerotier.com/debian/trixie" in source and "Signed-By: " + dash.ZT_KEYRING in source
+    assert "BEGIN PGP PUBLIC KEY BLOCK" in (tmp_path / "keyrings/zerotier.asc").read_text()
+    assert started[0][:2] == ("hub", "ZeroTier") and started[0][2][1][-1] == "zerotier-one"
+
+
+def test_an_archive_of_zerotier_already_there_is_left_alone(dash, tmp_path):
+    (tmp_path / "sources.list.d").mkdir()
+    old = tmp_path / "sources.list.d/zerotier.list"
+    old.write_text("# deb https://download.zerotier.com/debian/bookworm bookworm main\n")
+    assert not dash.zt_known(str(tmp_path))
+    old.write_text("deb [signed-by=/x.gpg] https://download.zerotier.com/debian/bookworm bookworm main\n")
+    assert dash.zt_known(str(tmp_path))
+
+
+def test_an_archive_of_zerotier_that_apt_does_not_read_does_not_count(dash, tmp_path):
+    """The button would have said "installing" and failed for ever."""
+    (tmp_path / "sources.list.d").mkdir()
+    line = "deb https://download.zerotier.com/debian/bookworm bookworm main\n"
+    (tmp_path / "sources.list.d/zerotier.list.save").write_text(line)
+    assert not dash.zt_known(str(tmp_path))
+    ours = tmp_path / "sources.list.d/zerotier.sources"
+    ours.write_text(dash.ZT_REPO % "/k.asc" + "Enabled: no\n")
+    assert not dash.zt_known(str(tmp_path))
+    ours.write_text(dash.ZT_REPO % "/k.asc" + "Enabled: yes\n\nTypes: deb\nURIs: https://example.org/x\nEnabled: no\n")
+    assert dash.zt_known(str(tmp_path))
+
+
+def test_without_zerotier_the_card_says_so_and_why_the_installation_failed(dash, monkeypatch):
+    monkeypatch.setattr(dash.shutil, "which", lambda name: None)
+    job = {"running": True, "title": "ZeroTier", "done": False, "rc": None, "log": ""}
+    monkeypatch.setattr(dash, "job_state", lambda name, lines=0: job)
+    assert dash.zt_status()["installed"] is False and dash.zt_status()["installing"]
+    job.update(running=False, done=True, rc=100, log="E: no network")
+    assert dash.zt_status()["error"] == "E: no network"
+
+
+def test_the_fan_page_says_that_the_service_is_off(server, dash, monkeypatch):
+    monkeypatch.setitem(dash.CONFIG, "modules", {"ventola": True})
+    monkeypatch.setattr(dash, "ventola_stato", lambda: {})
+    monkeypatch.setattr(dash, "ventola_demone", lambda: False)
+    answer = json.loads(ask(server, "GET", "/api/ventola", Cookie="sfdash=" + dash.make_token(ME) + "; sflang=en")[1])
+    assert answer["ok"] is False and "service is off" in answer["error"]
+
+
+def test_no_preset_and_no_default_goes_over_the_limit_of_the_gpu(dash):
+    presets = json.loads((ROOT / "system/usr/share/skillfish/tuner-presets.json").read_text(encoding="utf-8"))["presets"]
+    assert max(p["gpu"]["max_mhz"] for p in presets) <= 2100
+    # an empty request to these moved the GPU to 2200 MHz, and no page of ours used them
+    source = (ROOT / "apps/dashboard/skillfish-dashboardd").read_text(encoding="utf-8")
+    assert '"/api/tuner/gpu"' not in source and '"/api/tuner/test-gpu"' not in source

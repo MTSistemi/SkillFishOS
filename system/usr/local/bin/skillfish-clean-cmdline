@@ -47,7 +47,7 @@ TOGLI="amdgpu.bc250_cc_write_mode=3 amdgpu.bc250_cc_write_mode=1 amdgpu.bc250_cc
 
 prodotto=$(cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null || echo "")
 if [ "$prodotto" = "AMD BC-250" ]; then
-    [ "$PROVA" = 1 ] && echo "questa E' una BC-250: non tolgo niente"
+    [ "$PROVA" = 1 ] && echo "this IS a BC-250: nothing is removed"
     exit 0
 fi
 [ -f "$G" ] || exit 0
@@ -68,16 +68,26 @@ BEGIN { n = split(togli, t, " "); for (i = 1; i <= n; i++) brutti[t[i]] = 1; tol
     chiave = substr($0, 1, eq)
     val = substr($0, eq + 1)
     virg = substr(val, 1, 1)
-    if (virg == "\"" || virg == "\047") val = substr(val, 2, length(val) - 2)
-    else virg = ""
+    coda = ""
+    if (virg == "\"" || virg == "\047") {
+        # up to its own closing quote: a comment may follow it
+        val = substr(val, 2)
+        fine = index(val, virg)
+        if (!fine) { print; next }
+        coda = substr(val, fine + 1)
+        val = substr(val, 1, fine - 1)
+    } else {
+        virg = ""
+        if (match(val, /[ \t]/)) { coda = substr(val, RSTART); val = substr(val, 1, RSTART - 1) }
+    }
     m = split(val, p, " ")
     fuori = ""
     for (i = 1; i <= m; i++) {
         if (p[i] == "") continue
-        if (p[i] in brutti) { tolti++; print "  tolgo " p[i] > "/dev/stderr"; continue }
+        if (p[i] in brutti) { tolti++; print "  removing " p[i] > "/dev/stderr"; continue }
         fuori = (fuori == "" ? p[i] : fuori " " p[i])
     }
-    print chiave virg fuori virg
+    print chiave virg fuori virg coda
     next
 }
 { print }
@@ -87,13 +97,21 @@ CAMBIATO=$?
 
 if [ "$CAMBIATO" != 0 ]; then
     rm -f "$TMP" "$RIGHE"
-    [ "$PROVA" = 1 ] && echo "niente da togliere"
+    [ "$PROVA" = 1 ] && echo "nothing to remove"
+    exit 0
+fi
+
+# GRUB reads this file as a shell script: one that is not would stop every update-grub
+# from here on, and the new kernels would never reach the menu.
+if ! sh -n "$TMP" 2>/dev/null; then
+    echo "$G: a line I do not understand, left as it was" >&2
+    rm -f "$TMP" "$RIGHE"
     exit 0
 fi
 
 cat "$RIGHE" 2>/dev/null
 if [ "$PROVA" = 1 ]; then
-    echo "--- come resterebbe ---"
+    echo "--- how it would be ---"
     grep -E '^GRUB_CMDLINE_LINUX' "$TMP"
     rm -f "$TMP" "$RIGHE"
     exit 0
@@ -102,8 +120,16 @@ fi
 # The copy is taken once and never overwritten: the interesting one is the file
 # as it was before we ever touched it, not as it was last time.
 [ -f "$SALVA" ] || cp -a "$G" "$SALVA" 2>/dev/null || true
-cat "$TMP" > "$G" 2>/dev/null || { rm -f "$TMP" "$RIGHE"; exit 0; }
+# Whole or not at all: next to the real file, then a rename. A full disk half way
+# through a `cat > file` leaves an empty /etc/default/grub.
+VERO=$(readlink -f "$G")
+if ! { cp -p "$VERO" "$VERO.skillfish-tmp" && cat "$TMP" > "$VERO.skillfish-tmp" \
+       && sync "$VERO.skillfish-tmp" && mv -f "$VERO.skillfish-tmp" "$VERO"; } 2>/dev/null; then
+    rm -f "$VERO.skillfish-tmp" "$TMP" "$RIGHE"
+    echo "$G cannot be written: left as it was" >&2
+    exit 0
+fi
 rm -f "$TMP" "$RIGHE"
-echo "questa macchina non e' una BC-250: parametri della scheda tolti da $G"
-echo "copia di prima in $SALVA"
+echo "this machine is not a BC-250: parameters of the board removed from $G"
+echo "earlier copy in $SALVA"
 exit 0

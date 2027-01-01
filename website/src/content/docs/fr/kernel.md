@@ -24,14 +24,16 @@ La ligne de commande du noyau est réglée ainsi, et chaque paramètre a une rai
 ```
 mitigations=off
 split_lock_detect=off
-ttm.pages_limit=1572864
-ttm.page_pool_size=1572864
+tsc=directsync
+ttm.pages_limit=3538944
+ttm.page_pool_size=3538944
 ```
 
 | Paramètre | Ce qu'il fait |
 |---|---|
 | `mitigations=off` | désactive les protections Spectre et Meltdown pour tirer le maximum de performance (un choix acceptable sur une console de salon) |
-| `ttm.pages_limit` / `ttm.page_pool_size` | le plafond du GTT, compté en pages de 4 Kio : 1572864 = 6 Gio, si bien que Vulkan voit environ 13 Gio entre mémoire graphique et GTT (utile pour l'IA). C'était autrefois `amdgpu.gttsize`, abandonné depuis le noyau 7.x : si les deux sont donnés, le pilote obéit à celui-ci et le dit à chaque démarrage |
+| `tsc=directsync` | empêche l'horloge du noyau de sauter sur cette carte |
+| `ttm.pages_limit` / `ttm.page_pool_size` | la quantité de mémoire système que le GPU peut utiliser, comptée en pages de 4 Kio : 3538944 = 13,5 Gio (utile pour l'IA). C'était autrefois `amdgpu.gttsize`, abandonné depuis le noyau 7.x : si les deux sont donnés, le pilote obéit à celui-ci et le dit à chaque démarrage |
 | `split_lock_detect=off` | désactive le détecteur de *split lock*, qui sinon bride les processus faisant des accès atomiques mal alignés (les jeux et les émulateurs en font) |
 
 > **Et le DisplayPort ?** Le HPD de la BC-250 est cassé (voir [matériel](/fr/docs/hardware-bc250)), mais SkillFishOS n'utilise **pas** le paramètre `video=DP-1:e` : le service `skillfish-dp-hotswap` surveille l'EDID et réactive la sortie quand l'écran revient. Cela couvre aussi le cas où l'on allume l'écran après la carte, ce que le paramètre seul ne fait pas.

@@ -5,9 +5,9 @@ group: Système
 order: 2
 ---
 
-Sur un APU ordinaire on règle les fréquences par le sysfs d'`amdgpu`. Sur la BC-250 **cela ne marche pas** : la commande passe par la **SMU** (System Management Unit) et demande des outils dédiés. SkillFishOS les rassemble tous, préréglés avec une courbe sûre d'usine et un système de protection thermique.
+Sur un APU ordinaire on règle les fréquences par le sysfs d'`amdgpu`. Sur la BC-250 **cela ne marche pas** : la commande passe par la **SMU** (System Management Unit) et demande des outils dédiés. SkillFishOS les rassemble tous, avec une courbe mesurée et une protection thermique, à un interrupteur de distance.
 
-> **Attention :** **loterie du silicium.** Chaque chiffre de cette page est **mesuré sur notre BC-250**. Chaque carte est différente : l'une acceptera une courbe plus poussée, l'autre moins. C'est pourquoi SkillFishOS **démarre avec la courbe d'usine** (profil **Performance**, plafond à 2100 MHz) et vous laisse la changer depuis le [Tuner](/fr/docs/control-center), qui vérifie chaque courbe **sur votre carte** avec un essai automatique de 25 secondes et revient en arrière tout seul si elle ne tient pas.
+> **Attention :** **loterie du silicium.** Chaque chiffre de cette page est **mesuré sur notre BC-250**. Chaque carte est différente : l'une acceptera une courbe plus poussée, l'autre moins. C'est pourquoi sur une nouvelle installation le gouverneur est **éteint**. Allumez-le depuis Control Center → [Tuner](/fr/docs/control-center) avec l'interrupteur **Governor** : il démarre avec notre courbe (profil **Performance**, plafond à 2100 MHz), et chaque courbe que vous changez est essayée **sur votre carte** pendant 25 secondes et annulée toute seule si elle ne tient pas.
 
 ## La courbe tension/fréquence et les trois profils
 
@@ -25,7 +25,7 @@ Le [Tuner](/fr/docs/control-center) pilote le GPU avec une **courbe tension/fré
 
 ## Le gouverneur V/F du GPU
 
-Les fréquences du GPU sont conduites par **skillfish-vf-governor**, notre service qui retire l'horloge et la tension au gouverneur d'usine et les pilote directement par la SMU, en tenant un **plafond de fréquence** que la chaleur et la consommation peuvent abaisser et, une fois la carte calmée, rendre. Un processus à part, **skillfish-vf-watchdog**, prend la main si le gouverneur plante avec l'horloge forcée.
+Une fois allumé, les fréquences du GPU sont conduites par **skillfish-vf-governor**, notre service qui retire l'horloge et la tension au gouverneur d'usine et les pilote directement par la SMU, en tenant un **plafond de fréquence** que la chaleur et la consommation peuvent abaisser et, une fois la carte calmée, rendre. Un processus à part, **skillfish-vf-watchdog**, prend la main si le gouverneur plante avec l'horloge forcée.
 
 Mesuré sur *Black Myth: Wukong*, même session, mêmes 84 °C dans les deux passages : **+4,5 %** sur carte froide, **+11 %** sur carte chaude, face au gouverneur d'usine. L'avantage grandit avec la température parce que le gouverneur d'usine cède de l'horloge en chauffant, et le nôtre non.
 
@@ -35,7 +35,7 @@ La tension a une limite : depuis la 26.12.7, le gouverneur ne dépasse pas **107
 
 ## Overclock et undervolt du CPU
 
-Le CPU (**8 cœurs / 16 fils** Zen 2 « Oberon », dont deux déverrouillés par SkillFishOS via la SMU — aussi avant le démarrage, avec un programme EFI, en un seul redémarrage) est pris en charge pour l'overclock par un service à passage unique, **`bc250-smu-oc.service`**, qui applique les valeurs de `/etc/bc250-smu-oc.conf` grâce au projet [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc). Après application il apparaît comme *inactive* — c'est normal (il ne passe qu'une fois).
+Le CPU a **6 cœurs / 12 fils** Zen 2 « Oberon » tel que la carte se présente, et **8 / 16** après Control Center → Tuner → **Cœurs** → **Débloquer les 8 cœurs** (**Avant le démarrage (EFI)** le fait sans le redémarrage en plus). Il tourne à la fréquence d'usine jusqu'à ce que vous cliquiez sur **Enregistrer au démarrage** dans le panneau CPU : cela écrit `/etc/bc250-smu-oc.conf` et active le service à passage unique **`bc250-smu-oc.service`**, qui applique les valeurs à chaque démarrage grâce au projet [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc). Après application il apparaît comme *inactive* — c'est normal (il ne passe qu'une fois).
 
 Ce que nous avons mesuré en poussant **notre** carte :
 
@@ -48,34 +48,34 @@ L'**undervolt** n'est pas une manière de « pousser » : c'est faire le même t
 
 ### Le couplage thermique entre CPU et GPU
 
-Le CPU et le GPU partagent le **même morceau de silicium** et le **même budget de puissance**. Sous une charge **mixte** (un jeu exigeant : CPU et GPU ensemble) l'APU se protège et le CPU redescend de lui-même vers **3450 MHz** pour rester dans le budget et sous 85 °C. **Ce n'est pas un défaut** : la puce se protège en abandonnant les mégahertz les moins utiles. Pour la même raison, un undervolt du CPU laisse plus de « place » thermique au GPU, et réciproquement.
+Le CPU et le GPU partagent le **même morceau de silicium** et le **même budget de puissance**. Sous une charge **mixte** (un jeu exigeant : CPU et GPU ensemble) l'APU se protège et le CPU redescend de lui-même vers **3450 MHz** pour rester dans le budget. **Ce n'est pas un défaut** : la puce se protège en abandonnant les mégahertz les moins utiles. Pour la même raison, un undervolt du CPU laisse plus de « place » thermique au GPU, et réciproquement.
 
 ## Les 40 unités de calcul — à chaud
 
-La BC-250 a **40 CU** (20 paires), mais le pilote n'en active que **24** par défaut. SkillFishOS les mène à 40 **au démarrage, sans étape en plus** ; depuis le [Tuner](/fr/docs/control-center) vous ajustez le nombre **en direct**, en tapant la valeur voulue ou en cliquant sur les 20 cases appariées. Les 24 premières CU sont fixées par le pilote et restent toujours allumées.
+La BC-250 a **40 CU** (20 paires), mais le pilote n'en active que **24** par défaut. SkillFishOS les mène à 40 **au démarrage, sans étape en plus** ; depuis le [Tuner](/fr/docs/control-center) vous ajustez le nombre **en direct**, de 8 à 40, en tapant la valeur voulue ou en cliquant sur les 20 cases appariées. N'importe quelle paire peut être éteinte, même l'une des 24 premières. **Garder au démarrage** conserve votre choix après un redémarrage.
 
 Avec les 40 CU actives le GPU mesure **11385 GFLOPS** FP32 (vkpeak) à froid, contre environ **6141** avec les 24 de départ : **+85 %**. Sous charge continue (à chaud) il se stabilise vers **10214 GFLOPS**. La bande passante mémoire mesurée (clpeak) est d'environ **350–367 Go/s**.
 
 > **Loterie du silicium.** Sur des puces récupérées ou « d'écart de tri », certaines CU peuvent être fragiles. Le [Tuner](/fr/docs/control-center) a un **« Test des CU »** qui met chaque paire sous charge avec vkpeak et signale les erreurs et les blocages du GPU, pour que vous soyez sûr que votre puce tient bien les 40. (Le mécanisme passe par `umr` et l'écriture des masques WGP — merci à [bc250-cu-live-manager](https://github.com/WinnieLV/bc250-cu-live-manager), notre réécriture est indépendante.)
 
-## La protection thermique — le plafond de 85 °C
+## La protection thermique
 
-La limite thermique est de **85 °C**, tenue à deux niveaux :
+Deux protections, une pour chaque côté de la puce :
 
-1. **du côté du gouverneur** : `gradi_max` et `watt_max` dans `/etc/skillfish-vf-governor.json` font baisser le plafond de fréquence *avant* de franchir 85 °C ou la limite de puissance (la nôtre, pas celle du micrologiciel), et le rendent une fois la carte calmée ;
-2. **du côté du système** : **skillfish-vf-watchdog**, un processus à part qui prend la main si le gouverneur plante avec l'horloge forcée.
+1. **GPU** : le gouverneur baisse le plafond de fréquence à partir de **88 °C** (`gradi_max` dans `/etc/skillfish-vf-governor.json`) ou au-dessus de la limite de puissance (`watt_max`, la nôtre, pas celle du micrologiciel), fortement à **93 °C**, et le rend une fois la carte calmée. **skillfish-vf-watchdog**, un processus à part, prend la main si le gouverneur plante avec l'horloge forcée ;
+2. **CPU** : la limite est de **95 °C**. Si vous en voulez une plus basse, réglez-la dans le Tuner, panneau CPU : à partir de là un petit service la surveille et baisse la fréquence.
 
 Ce qu'il faut savoir sur le refroidissement d'origine (voir aussi [Matériel BC-250](/fr/docs/hardware-bc250) pour les **boîtiers imprimables en 3D et les ventilateurs conseillés**) :
 
 - le dissipateur d'origine est **juste** : comparer des mesures faites « à la suite » est faussé par la *chaleur accumulée* — laissez la carte refroidir quelques minutes entre les essais ;
-- il n'y a que le capteur de *bord* du GPU ; **il n'existe pas de capteur de température pour la mémoire graphique** ;
+- la GDDR6 n'a aucun capteur que Linux lise de lui-même, mais la SMU connaît la température de ses huit puces : Control Center → **Monitor** → **Lire la mémoire** les affiche tant que vous les demandez ;
 - la bande passante mémoire est bonne, mais le `mclk` n'est **pas** réglable.
 
 ## Un cas réel : les jeux limités par le CPU
 
 Certains titres — comme *Black Myth: Wukong* **en jeu** — sont limités par le **CPU et les appels de dessin** : les images par seconde ne dépendent presque ni de la définition ni de la fréquence du GPU. Là, ce qui aide c'est l'overclock du **CPU** et un bon refroidissement. Pour le rehaussement de définition, FSR 4 passe par [OptiScaler](https://github.com/optiscaler/OptiScaler) sur le chemin DLSS du jeu (voir [Jeux](/fr/docs/gaming)).
 
-Quand la charge est **vraiment** limitée par le GPU (par exemple le *survol de caméra* de la mesure Wukong), le plafond de la courbe compte : dans le [Tuner](/fr/docs/control-center) montez le profil de Cautious ou Balanced vers **Performance** (2100 MHz), ou saisissez votre propre courbe. L'avantage mesuré sur Wukong face à l'ancien gouverneur d'usine est de **+4,5 % sur carte froide et +11 % sur carte chaude** : le gouverneur V/F ne cède pas d'horloge en chauffant, contrairement à celui d'usine. Il reste une limite physique infranchissable : **1129 mV**, le plafond de tension qu'amdgpu déclare pour ce GPU — aucune courbe ne peut le dépasser.
+Quand la charge est **vraiment** limitée par le GPU (par exemple le *survol de caméra* de la mesure Wukong), le plafond de la courbe compte : dans le [Tuner](/fr/docs/control-center) montez le profil de Cautious ou Balanced vers **Performance** (2100 MHz), ou saisissez votre propre courbe. L'avantage mesuré sur Wukong face à l'ancien gouverneur d'usine est de **+4,5 % sur carte froide et +11 % sur carte chaude** : le gouverneur V/F ne cède pas d'horloge en chauffant, contrairement à celui d'usine. Le gouverneur ne dépasse jamais **1075 mV**, quoi que dise la courbe.
 
 ## Tout cela, sans terminal
 

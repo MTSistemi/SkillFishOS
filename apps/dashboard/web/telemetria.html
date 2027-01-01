@@ -18,17 +18,19 @@
   La disposizione e' quella della scheda, ma larga: i grafici in griglia e le
   barre per core sotto, cosi' chi conosce la dashboard sa gia' dov'e' cosa.
 -->
+<link rel="stylesheet" href="/static/theme.css"/>
+<script src="/api/theme.js"></script>
+<script src="/static/theme.js"></script>
+<script src="/static/icons.js"></script>
 <style>
-  :root{--bg:#0d0b06;--panel:#1a140b;--gold:#d8a849;--gold-lt:#e8c878;--copper:#b9722f;
-        --cream:#efe6d3;--muted:#a9967a;--line:rgba(216,168,73,.2)}
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--cream);
        height:100vh;display:flex;flex-direction:column;overflow:hidden}
   header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
   header b{color:var(--gold-lt);font-size:1.05rem}
   .sp{flex:1}
-  .pill{font-size:.72rem;color:#0d0b06;background:var(--gold);border-radius:9px;padding:1px 8px}
-  .pill.off{background:#6b5a34;color:#efe6d3}
+  .pill{font-size:.72rem;color:var(--inset);background:var(--gold);border-radius:9px;padding:1px 8px}
+  .pill.off{background:var(--dim);color:var(--cream)}
   main{flex:1;overflow:auto;padding:12px 14px 18px}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px}
   .chart{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
@@ -45,11 +47,11 @@
      essere percentuale. */
   .cwrap{position:relative;display:flex;gap:6px;height:190px;margin-top:4px}
   .cgrid{position:absolute;left:40px;right:0;top:14px;bottom:14px;pointer-events:none;
-    border-bottom:1px solid rgba(216,168,73,.18);
-    background:repeating-linear-gradient(to bottom,rgba(216,168,73,.10) 0 1px,transparent 1px 25%)}
+    border-bottom:1px solid rgba(var(--gold-rgb),.18);
+    background:repeating-linear-gradient(to bottom,rgba(var(--gold-rgb),.10) 0 1px,transparent 1px 25%)}
   .cax{width:34px;display:grid;grid-template-rows:14px 1fr 14px}
   .cat{position:relative}
-  .cat span{position:absolute;right:0;transform:translateY(-50%);font:.58rem 'DejaVu Sans Mono',monospace;color:rgba(185,160,122,.8)}
+  .cat span{position:absolute;right:0;transform:translateY(-50%);font:.58rem 'DejaVu Sans Mono',monospace;color:var(--muted)}
   .cbars{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;min-width:0}
   .cbar{display:grid;grid-template-rows:14px 1fr 14px;min-width:0}
   .cbar .v{font:700 .58rem 'DejaVu Sans Mono',monospace;color:var(--gold-lt);text-align:center;line-height:14px;
@@ -58,8 +60,8 @@
   .cbar .b{position:absolute;left:0;right:0;bottom:0;border-radius:3px 3px 0 0;min-height:2px;transition:height .25s linear}
   .cbar .n{font:.56rem 'DejaVu Sans Mono',monospace;color:var(--muted);text-align:center;line-height:14px;
     overflow:hidden;white-space:nowrap}
-  .cbar.off .b{background:none!important;border:1px dashed rgba(216,168,73,.35);height:12px!important}
-  .cbar.off .v{color:rgba(185,160,122,.45)}
+  .cbar.off .b{background:none!important;border:1px dashed rgba(var(--gold-rgb),.35);height:12px!important}
+  .cbar.off .v{color:var(--dim)}
   .vuoto{color:var(--muted);padding:18px;text-align:center}
   /* La scheda memoria e il riquadro sicurezza: stessa disposizione della finestra
      del Monitor, perche' chi impara una delle due sa gia' usare l'altra. Tessere
@@ -69,9 +71,9 @@
   .memrow{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap}
   .tess{display:flex;flex-direction:column;gap:4px;min-width:132px}
   .tess button{text-align:left;padding:4px 8px;border-radius:7px;cursor:pointer;
-    font:700 .68rem 'DejaVu Sans Mono',monospace;background:rgba(216,168,73,.12);
+    font:700 .68rem 'DejaVu Sans Mono',monospace;background:rgba(var(--gold-rgb),.12);
     border:1px solid currentColor}
-  .tess button.off{color:#6b5a34!important;background:rgba(216,168,73,.03)}
+  .tess button.off{color:var(--dim)!important;background:rgba(var(--gold-rgb),.03)}
   /* Il disegno e' piu' alto che largo da quando e' ritagliato sulla memoria:
      sta in colonna accanto alle tessere, non in una fascia sopra a tutto. */
   .memboard{flex:0 0 268px;max-width:268px}
@@ -80,8 +82,8 @@
   .memchart canvas{width:100%;height:210px;display:block}
   .memfoot{display:flex;gap:12px;align-items:center;margin-top:8px;flex-wrap:wrap}
   .memfoot button{padding:4px 12px;border-radius:8px;cursor:pointer;font-weight:700;font-size:.76rem;
-    color:var(--muted);background:rgba(216,168,73,.12);border:1px solid var(--line)}
-  .memfoot button:disabled{color:#6b5a34;cursor:default;border-color:rgba(216,168,73,.1)}
+    color:var(--muted);background:rgba(var(--gold-rgb),.12);border:1px solid var(--line)}
+  .memfoot button:disabled{color:var(--dim);cursor:default;border-color:rgba(var(--gold-rgb),.1)}
   .memnota{color:var(--muted);font-size:.72rem;flex:1}
   .riass{color:var(--muted);font:.68rem 'DejaVu Sans Mono',monospace;white-space:pre-line;margin-top:5px}
   /* Oro se il fatto vale, ottone spento se non vale. Niente rosso e niente verde:
@@ -89,7 +91,7 @@
      legge una cosa falsa sulla sua scheda. */
   .sec{display:grid;grid-template-columns:auto auto 1fr;gap:3px 12px;align-items:center}
   .sec .dot{font-size:.7rem}
-  .sec .on{color:var(--gold)} .sec .no{color:#6b5a34}
+  .sec .on{color:var(--gold)} .sec .no{color:var(--dim)}
   .sec .nome{font-size:.76rem;color:var(--cream)}
   .sec .senso{font-size:.76rem;color:var(--muted)}
 </style></head>
@@ -170,7 +172,7 @@
       const el = document.createElement("div");
       el.className = "chart";
       const etichette = spec.s.map(s =>
-        `<span style="color:${s.c}">${s.l} <b data-k="${s.k}">–</b></span>`).join(" ");
+        `<span ${SF.ink(s.c)}>${s.l} <b data-k="${s.k}">–</b></span>`).join(" ");
       el.innerHTML = `<div class="lab"><span>${T(spec.t)} (${spec.u})</span>` +
                      `<span>${etichette}</span></div><canvas></canvas>`;
       box.appendChild(el);
@@ -185,7 +187,7 @@
       // Non si nasconde la caduta: un grafico fermo che sembra vivo e' peggio
       // di uno che dice «fermo». Il browser riprova da solo.
       $("#live").classList.add("off");
-      $("#live").textContent = T("x_off", "fermo");
+      $("#live").textContent = T("x_off", "stopped");
     };
     es.onmessage = ev => {
       let v; try { v = JSON.parse(ev.data); } catch (e) { return; }
@@ -415,11 +417,11 @@
       x.beginPath();
       if (x.roundRect) x.roundRect(-mw * k / 2, -mh * k / 2, mw * k, mh * k, 0.7 * k);
       else x.rect(-mw * k / 2, -mh * k / 2, mw * k, mh * k);
-      x.fillStyle = memTinta(c);
+      x.fillStyle=SF.c(memTinta(c));
       x.globalAlpha = c == null ? 0.18 : 0.78;
       x.fill();
       x.globalAlpha = 1;
-      x.lineWidth = 1.6; x.strokeStyle = MEMCOL[i]; x.stroke();
+      x.lineWidth = 1.6; x.strokeStyle=SF.c(MEMCOL[i]); x.stroke();
       if (c != null && c === caldo) {
         x.globalAlpha = 0.28; x.lineWidth = 5;
         x.beginPath();
@@ -444,7 +446,7 @@
     box.innerHTML = "";
     memTess = serie.map((s, i) => {
       const b = document.createElement("button");
-      b.style.color = s.c;
+      b.dataset.sfc = s.c; b.style.color = SF.c(s.c);
       b.textContent = s.l + "  –";
       b.onclick = () => {
         memGraf.visibili[i] = !memGraf.visibili[i];
@@ -460,7 +462,7 @@
       fetch("/api/gddr6", { method: "POST", headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({ azione: memAttiva ? "ferma" : "avvia" }) })
         .then(r => r.json())
-        .then(r => { if (!r.ok) $("#mem-nota").textContent = r.errore || T("x_fail", "failed"); })
+        .then(r => { memFino = 0; if (!r.ok) { $("#mem-nota").textContent = memErrore = r.error || T("x_fail", "failed"); memFino = Date.now() + 10000; } })
         .catch(() => {})
         .then(() => { memInCorso = false; memGiro(); });
     };
@@ -468,6 +470,7 @@
 
   function mmss(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 
+  let memErrore = "", memFino = 0;
   function memGiro() {
     fetch("/api/gddr6").then(r => r.ok ? r.json() : null).then(d => {
       if (!d) return;
@@ -477,7 +480,9 @@
       const btn = $("#mem-btn");
       btn.textContent = memAttiva ? T("mem_stop", "Stop reading") : T("mem_go", "Read the memory");
       btn.disabled = !!motivo;
-      if (motivo) $("#mem-nota").textContent = motivo;
+      // what went wrong stays long enough to be read: this runs again at once
+      if (Date.now() < memFino) $("#mem-nota").textContent = memErrore;
+      else if (motivo) $("#mem-nota").textContent = motivo;
       else if (memAttiva && d.da != null)
         $("#mem-nota").textContent = T("mem_since", "reading for %s").replace("%s", mmss(d.da));
       else

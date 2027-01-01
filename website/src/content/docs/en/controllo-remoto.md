@@ -9,12 +9,14 @@ order: 4
 
 ## Install
 
+It is already part of SkillFishOS. If you removed it:
+
 ```bash
 sudo apt update
 sudo apt install skillfish-dashboard
 ```
 
-The package installs the daemon, the native **Remote Manager** app (to turn the dashboard on/off and pick the modules) and all the web pages. The optional dependencies (KVM, terminal, Wake-on-LAN) are *Recommends* and are pulled in automatically when available.
+The package has the service, the native **Remote Manager** app (to turn the dashboard on/off and pick the modules) and all the web pages. The optional dependencies (KVM, terminal, Wake-on-LAN) are *Recommends* and are pulled in automatically when available.
 
 ## Enable
 
@@ -22,7 +24,7 @@ Open **SkillFishOS Remote Manager** from the application menu:
 
 - **Master switch** — starts the service (persistent, via systemd).
 - **Module checkboxes** — choose what to expose (telemetry, Tuner, Hub, KVM, terminal, AI…).
-- Shows the **URL, a QR code and the credentials** to connect.
+- Shows the **addresses** to open from your other devices; you sign in with the user and password of the board.
 
 Or from a terminal: `sudo systemctl enable --now skillfish-dashboard`.
 
@@ -30,13 +32,13 @@ Or from a terminal: `sudo systemctl enable --now skillfish-dashboard`.
 
 ## Access
 
-Open **`https://<board-ip>:8443`** in your browser (or `https://BC-250.local:8443`). Since the certificate is self-signed the browser will warn you the first time — that's expected, proceed.
+Open **`https://<board-ip>:8443`** in your browser (or `https://<computer-name>.local:8443`). Since the certificate is self-signed the browser will warn you the first time — that's expected, proceed.
 
 Sign in with your **system username and password** (the same as the SkillFishOS login): authentication uses PAM.
 
 ## The modules
 
-The dashboard composes itself from the modules you enabled:
+The dashboard is made of the modules that are on. Some start off: **HUD**, **Logs**, **Game streaming**, **AI-Ops** and **Power schedule**. **Desktop (KVM)** and **Terminal** start on: anyone who knows the password of the board can use them, so turn them off if you do not need them. You change them in the Remote Manager app.
 
 - **Telemetry** — live charts of temperatures, frequencies, Watts and CPU/GPU load, with values on the vertical axis and a bar panel showing **per core/thread frequency** (all 16 threads, parked ones clearly marked).
 - **System status** — host, IP, kernel, uptime, RAM, disk, active CUs, detected freezes.
@@ -46,6 +48,7 @@ The dashboard composes itself from the modules you enabled:
 - **Terminal** — a web shell (ttyd) inside the dashboard.
 - **On-device AI** — Unsloth engine status, Vulkan acceleration and a chat with the local LLM, running on the BC-250 GPU.
 - **AI-Ops** — the local LLM reads logs and telemetry and diagnoses problems for you.
+- **Fan**, **Games**, **Profiles**, **Snapshots** and **HUD** — the same pages as the Control Center, in the browser.
 - **Logs**, **automatic rules** (auto-throttle above a °C threshold), **Wake-on-LAN** and scheduled power on/off.
 - **ZeroTier** — to reach the dashboard **from anywhere** (see below).
 

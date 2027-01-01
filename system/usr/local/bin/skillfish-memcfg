@@ -50,6 +50,19 @@ import shutil
 import sys
 import time
 
+sys.path.insert(0, "/usr/share/skillfish")
+try:
+    from i18n import L
+except ImportError:                      # half way through an update: English
+    def L(it, en):
+        return en
+
+NOT_A_BC250 = (
+    "skillfish-memcfg: questa non sembra una BC-250. Con --forza si insiste, "
+    "ma su un'altra scheda quelle porte vogliono dire altro.",
+    "skillfish-memcfg: this does not look like a BC-250. --force goes on, "
+    "but on another board those ports mean something else.")
+
 PORTA_INDICE = 0x72          # banco alto della CMOS estesa
 PORTA_DATO = 0x73
 # Il campo firma e' un dialogo col firmware, non un'etichetta. Noi scriviamo
@@ -58,12 +71,18 @@ PORTA_DATO = 0x73
 # retta - ed e' un riscontro che lo strumento di riferimento non offre.
 FIRMA_RICHIESTA = b"APCB"
 FIRME = {
-    b"APCB": "richiesta da applicare (scritta da uno strumento, non ancora letta dal firmware)",
-    b"$ABL": "richiesta ACCETTATA dal firmware",
-    b"CMSB": "il firmware considera la CMOS non valida e usa i predefiniti",
-    b"CHKE": "il firmware ha rifiutato: checksum sbagliato",
-    b"SIGE": "il firmware ha rifiutato: firma non riconosciuta",
-    b"WDTF": "il watchdog e' scattato: avvio precedente non riuscito",
+    b"APCB": L("richiesta da applicare (scritta da uno strumento, non ancora letta dal firmware)",
+                   "request to be applied (written by a tool, not read by the firmware yet)"),
+    b"$ABL": L("richiesta ACCETTATA dal firmware",
+                   "request ACCEPTED by the firmware"),
+    b"CMSB": L("il firmware considera la CMOS non valida e usa i predefiniti",
+                   "the firmware takes the CMOS as not valid and uses its defaults"),
+    b"CHKE": L("il firmware ha rifiutato: checksum sbagliato",
+                   "refused by the firmware: wrong checksum"),
+    b"SIGE": L("il firmware ha rifiutato: firma non riconosciuta",
+                   "refused by the firmware: signature not recognised"),
+    b"WDTF": L("il watchdog e' scattato: avvio precedente non riuscito",
+                   "the watchdog fired: the previous start did not succeed"),
 }
 AREA = (0x80, 0x100)         # dove cercare la firma
 PAYLOAD = (6, 0x1C)          # rispetto alla firma: byte coperti dal checksum
@@ -111,15 +130,19 @@ class Cmos:
         try:
             self.fd = os.open("/dev/port", os.O_RDWR)
         except PermissionError:
-            sys.exit("skillfish-memcfg: servono i privilegi di root")
+            sys.exit(L("skillfish-memcfg: servono i privilegi di root",
+                   "skillfish-memcfg: this needs root"))
         except FileNotFoundError:
-            sys.exit("skillfish-memcfg: /dev/port non esiste (kernel senza CONFIG_DEVPORT)")
+            sys.exit(L("skillfish-memcfg: /dev/port non esiste (kernel senza CONFIG_DEVPORT)",
+                   "skillfish-memcfg: there is no /dev/port (kernel without CONFIG_DEVPORT)"))
         except OSError as e:
             if _lockdown_attivo():
-                sys.exit("skillfish-memcfg: il kernel e' in lockdown (Secure Boot): "
-                         "l'accesso alle porte di I/O e' vietato, e questo strumento "
-                         "non puo' funzionare finche' resta attivo")
-            sys.exit("skillfish-memcfg: non riesco ad aprire /dev/port (%s)" % e)
+                sys.exit(L("skillfish-memcfg: il kernel e' in lockdown (Secure Boot): l'accesso alle porte "
+                           "di I/O e' vietato, e questo strumento non puo' funzionare finche' resta attivo",
+                           "skillfish-memcfg: the kernel is locked down (Secure Boot): access to the I/O "
+                           "ports is forbidden, and this tool cannot work until that is off"))
+            sys.exit(L("skillfish-memcfg: non riesco ad aprire /dev/port (%s)",
+                   "skillfish-memcfg: cannot open /dev/port (%s)") % e)
 
     def leggi(self, indice):
         os.pwrite(self.fd, bytes([indice]), PORTA_INDICE)
@@ -130,7 +153,7 @@ class Cmos:
         # provasse a scrivere davvero nella CMOS, meglio un'eccezione qui che
         # una macchina che non si accende.
         if self.sola_lettura:
-            raise RuntimeError("tentata scrittura in una sessione di sola lettura")
+            raise RuntimeError("write attempted in a read-only session")
         os.pwrite(self.fd, bytes([indice]), PORTA_INDICE)
         os.pwrite(self.fd, bytes([valore & 0xFF]), PORTA_DATO)
 
@@ -224,11 +247,14 @@ def valida_uma(mb):
     if mb in UMA_VIETATI:
         return UMA_VIETATI[mb]
     if mb < UMA_MIN or mb > UMA_MAX:
-        return "fuori intervallo: ammessi da %d a %d MB" % (UMA_MIN, UMA_MAX)
+        return L("fuori intervallo: ammessi da %d a %d MB",
+                   "out of range: from %d to %d MB") % (UMA_MIN, UMA_MAX)
     if mb % UMA_PASSO:
-        return "deve essere un multiplo di %d MB" % UMA_PASSO
+        return L("deve essere un multiplo di %d MB",
+                   "has to be a multiple of %d MB") % UMA_PASSO
     if mb not in UMA_CONFERMATI:
-        return ("valore non fra quelli confermati %s; se sai quel che fai usa --forza"
+        return (L("valore non fra quelli confermati %s; se sai quel che fai usa --forza",
+                   "not one of the confirmed values %s; if you know what you are doing use --force")
                 % (", ".join(str(x) for x in UMA_CONFERMATI)))
     return None
 
@@ -244,12 +270,43 @@ def salva_backup(grezzo, etichetta):
     return nome
 
 
+def blocca(writing=False):
+    """One at a time, readers included: a read is "write the index, read the data",
+    and another program in between gets the byte of somebody else's index. On the
+    way to a `set` that is a wrong configuration read back as if it were ours."""
+    if os.geteuid() != 0:
+        # Opening the ports fails too, and says so. A lock made by a user is one
+        # that root cannot create again in a folder open to everybody.
+        return None
+    f = None
+    for flags in (os.O_RDWR | os.O_CREAT, os.O_RDWR):
+        try:
+            f = os.fdopen(os.open(LUCCHETTO, flags | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600), "r+")
+            break
+        except OSError as e:
+            why = e
+    if f is None:
+        if writing:
+            sys.exit(L("skillfish-memcfg: non riesco a prendere il lucchetto, non scrivo niente (%s)",
+                       "skillfish-memcfg: the lock cannot be taken, nothing was written (%s)") % why)
+        return None
+    for _ in range(50):
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except OSError:
+            time.sleep(0.1)
+    raise SystemExit(L("skillfish-memcfg: un'altra istanza sta gia' lavorando",
+                       "skillfish-memcfg: another one is already at work"))
+
+
 def cmd_get(args):
     cmos = Cmos(sola_lettura=True)
     cfg, _, _ = leggi_config(cmos)
     cmos.chiudi()
     if cfg is None:
-        sys.exit("skillfish-memcfg: blocco di configurazione non trovato")
+        sys.exit(L("skillfish-memcfg: blocco di configurazione non trovato",
+                   "skillfish-memcfg: configuration block not found"))
     if args.json:
         print(json.dumps(cfg, indent=1))
     else:
@@ -263,65 +320,69 @@ def cmd_dump(args):
     cmos = Cmos(sola_lettura=True)
     cfg, grezzo, blocco = leggi_config(cmos)
     cmos.chiudi()
-    print("=== CMOS estesa 0x%02X-0x%02X ===" % (AREA[0], AREA[1] - 1))
+    print("=== extended CMOS 0x%02X-0x%02X ===" % (AREA[0], AREA[1] - 1))
     for r in range(0, len(grezzo), 16):
         print("  %02X: %s" % (AREA[0] + r,
                               " ".join("%02X" % b for b in grezzo[r:r + 16])))
     if cfg is None:
-        print("\nFirma 'CMSB' non trovata: questo firmware non lo conosciamo.")
+        print(L("\nFirma 'CMSB' non trovata: questo firmware non lo conosciamo.",
+                   "\nNo 'CMSB' signature: this firmware is not one we know."))
         return 1
-    print("\n=== blocco riconosciuto a 0x%02X ===" % cfg["base"])
-    print("  memoria alla GPU (UMA_SIZE) : %d MB" % cfg["uma_size_mb"])
-    print("  frequenza memoria           : %d" % cfg["clock_speed"])
-    print("  checksum                    : dichiarato 0x%04X, calcolato 0x%04X  %s"
+    print(L("\n=== blocco riconosciuto a 0x%02X ===",
+                   "\n=== block found at 0x%02X ===") % cfg["base"])
+    print(L("  memoria alla GPU (UMA_SIZE) : %d MB",
+                   "  memory for the GPU (UMA_SIZE): %d MB") % cfg["uma_size_mb"])
+    print(L("  frequenza memoria           : %d",
+                   "  memory clock                 : %d") % cfg["clock_speed"])
+    print(L("  checksum                    : dichiarato 0x%04X, calcolato 0x%04X  %s",
+                   "  checksum                     : declared 0x%04X, computed 0x%04X  %s")
           % (cfg["checksum_dichiarato"], cfg["checksum_calcolato"],
-             "combacia" if cfg["checksum_ok"] else "NON COMBACIA"))
-    print("  temporizzazioni (sola lettura):")
+             L("combacia", "match") if cfg["checksum_ok"] else L("NON COMBACIA", "NO MATCH")))
+    print(L("  temporizzazioni (sola lettura):",
+                   "  timings (read only):"))
     print("    " + "  ".join("%s=%d" % (k, v) for k, v in cfg["timing"].items()))
     return 0
 
 
 def cmd_set(args):
     if not args.forza and not e_bc250():
-        sys.exit("skillfish-memcfg: questa non sembra una BC-250. Con --forza si insiste, "
-                 "ma su un'altra scheda quelle porte vogliono dire altro.")
+        sys.exit(L(*NOT_A_BC250))
     problema = valida_uma(args.mb)
     if problema and not args.forza:
-        sys.exit("skillfish-memcfg: %d MB rifiutato: %s" % (args.mb, problema))
+        sys.exit(L("skillfish-memcfg: %d MB rifiutato: %s",
+                   "skillfish-memcfg: %d MB refused: %s") % (args.mb, problema))
     if problema:
-        print("skillfish-memcfg: ATTENZIONE, %s (proseguo per --forza)" % problema,
+        print(L("skillfish-memcfg: ATTENZIONE, %s (proseguo per --forza)",
+                   "skillfish-memcfg: WARNING, %s (going on because of --force)") % problema,
               file=sys.stderr)
-
-    os.makedirs(os.path.dirname(LUCCHETTO), exist_ok=True)
-    lucchetto = open(LUCCHETTO, "w")
-    try:
-        fcntl.flock(lucchetto, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        sys.exit("skillfish-memcfg: un'altra istanza sta gia' scrivendo")
 
     cmos = Cmos(sola_lettura=False)
     cfg, grezzo, blocco = leggi_config(cmos)
     if cfg is None:
         cmos.chiudi()
-        sys.exit("skillfish-memcfg: blocco non trovato, non scrivo niente")
+        sys.exit(L("skillfish-memcfg: blocco non trovato, non scrivo niente",
+                   "skillfish-memcfg: block not found, nothing written"))
 
     # Se il checksum attuale non torna, il nostro modello NON descrive questo
     # firmware. Scrivere sarebbe tirare a indovinare su una macchina che poi
     # magari non si accende.
     if not cfg["checksum_ok"]:
         cmos.chiudi()
-        sys.exit("skillfish-memcfg: il checksum attuale non torna (dichiarato 0x%04X, "
-                 "calcolato 0x%04X). Questo firmware non corrisponde a quello che "
-                 "conosciamo: non scrivo niente." % (cfg["checksum_dichiarato"],
+        sys.exit(L("skillfish-memcfg: il checksum attuale non torna (dichiarato 0x%04X, calcolato 0x%04X). "
+                   "Questo firmware non corrisponde a quello che conosciamo: non scrivo niente.",
+                   "skillfish-memcfg: the present checksum does not match (declared 0x%04X, computed 0x%04X). "
+                   "This firmware is not the one we know: nothing written.") % (cfg["checksum_dichiarato"],
                                                      cfg["checksum_calcolato"]))
 
     if cfg["uma_size_mb"] == args.mb:
         cmos.chiudi()
-        print("UMA_SIZE=%d (era gia' cosi', non tocco niente)" % args.mb)
+        print(L("UMA_SIZE=%d (era gia' cosi', non tocco niente)",
+                   "UMA_SIZE=%d (already so, nothing changed)") % args.mb)
         return 0
 
     copia = salva_backup(grezzo, "prima-di-%d" % args.mb)
-    print("copia di sicurezza: %s" % copia)
+    print(L("copia di sicurezza: %s",
+                   "safety copy: %s") % copia)
 
     base = cfg["base"]
     nuovo = bytearray(blocco)
@@ -353,19 +414,24 @@ def cmd_set(args):
     # Rileggi e confronta: non ci si fida di una scrittura che non si e' letta.
     cfg2, grezzo2, _ = leggi_config(cmos)
     if cfg2 is None or cfg2["uma_size_mb"] != args.mb or not cfg2["checksum_ok"]:
-        print("skillfish-memcfg: la rilettura non torna, ripristino la copia",
+        print(L("skillfish-memcfg: la rilettura non torna, ripristino la copia",
+                   "skillfish-memcfg: what was read back is not what was written: putting the copy back"),
               file=sys.stderr)
         for i, b in enumerate(grezzo):
             if grezzo2 is None or i >= len(grezzo2) or grezzo2[i] != b:
                 cmos.scrivi(AREA[0] + i, b)
         cmos.chiudi()
-        sys.exit("skillfish-memcfg: scrittura fallita, stato precedente ripristinato")
+        sys.exit(L("skillfish-memcfg: scrittura fallita, stato precedente ripristinato",
+                   "skillfish-memcfg: write failed, the earlier state is back"))
 
     cmos.chiudi()
     print("UMA_SIZE=%d" % args.mb)
-    print("Firma scritta: APCB (richiesta da applicare).")
-    print("Il valore si applica al prossimo avvio: la memoria si assegna all'accensione.")
-    print("Dopo il riavvio, `skillfish-memcfg stato` dice se il firmware ha accettato.")
+    print(L("Firma scritta: APCB (richiesta da applicare).",
+                   "Signature written: APCB (request to be applied)."))
+    print(L("Il valore si applica al prossimo avvio: la memoria si assegna all'accensione.",
+                   "It takes effect at the next start: the memory is assigned at power on."))
+    print(L("Dopo il riavvio, `skillfish-memcfg stato` dice se il firmware ha accettato.",
+                   "After the restart, `skillfish-memcfg status` tells whether the firmware accepted."))
     return 0
 
 
@@ -380,18 +446,25 @@ def cmd_stato(args):
     cfg, _, blocco = leggi_config(cmos)
     cmos.chiudi()
     if cfg is None:
-        sys.exit("skillfish-memcfg: blocco di configurazione non trovato")
+        sys.exit(L("skillfish-memcfg: blocco di configurazione non trovato",
+                   "skillfish-memcfg: configuration block not found"))
     firma = bytes(blocco[0:4])
-    print("firma      : %s" % firma.decode("ascii", "replace"))
-    print("significato: %s" % FIRME.get(firma, "sconosciuta"))
-    print("UMA_SIZE   : %d MB" % cfg["uma_size_mb"])
-    print("checksum   : %s" % ("torna" if cfg["checksum_ok"] else "NON torna"))
+    print(L("firma      : %s",
+                   "signature: %s") % firma.decode("ascii", "replace"))
+    print(L("significato: %s", "meaning  : %s") % FIRME.get(firma, L("sconosciuta", "unknown")))
+    print(L("UMA_SIZE   : %d MB",
+                   "UMA_SIZE : %d MB") % cfg["uma_size_mb"])
+    print(L("checksum   : %s", "checksum : %s")
+          % (L("torna", "good") if cfg["checksum_ok"] else L("NON torna", "WRONG")))
     if firma == b"APCB":
-        print("La richiesta non e' ancora passata dal firmware: manca un riavvio.")
+        print(L("La richiesta non e' ancora passata dal firmware: manca un riavvio.",
+                   "The firmware has not seen the request yet: a restart is needed."))
     elif firma == b"$ABL":
-        print("Il firmware ha applicato la richiesta.")
+        print(L("Il firmware ha applicato la richiesta.",
+                   "The firmware applied the request."))
     elif firma in (b"CHKE", b"SIGE"):
-        print("Il firmware ha RIFIUTATO la richiesta e ne ha detto il motivo.")
+        print(L("Il firmware ha RIFIUTATO la richiesta e ne ha detto il motivo.",
+                   "The firmware REFUSED the request, for the reason above."))
     return 0
 
 
@@ -401,7 +474,8 @@ def cmd_backup(args):
     cmos.chiudi()
     with open(args.file, "wb") as f:
         f.write(grezzo)
-    print("salvati %d byte in %s" % (len(grezzo), args.file))
+    print(L("salvati %d byte in %s",
+                   "%d bytes saved in %s") % (len(grezzo), args.file))
     return 0
 
 
@@ -409,52 +483,100 @@ def cmd_restore(args):
     with open(args.file, "rb") as f:
         dati = f.read()
     if len(dati) != AREA[1] - AREA[0]:
-        sys.exit("skillfish-memcfg: il file dovrebbe essere di %d byte, ne ha %d"
+        sys.exit(L("skillfish-memcfg: il file dovrebbe essere di %d byte, ne ha %d",
+                   "skillfish-memcfg: the file should be %d bytes long, it has %d")
                  % (AREA[1] - AREA[0], len(dati)))
-    if trova_blocco(dati, AREA[0]) is None:
-        sys.exit("skillfish-memcfg: nel file non c'e' la firma, non lo scrivo")
+    if not args.forza and not e_bc250():
+        sys.exit(L(*NOT_A_BC250))
+    # the same reading as for the real thing, on the bytes of the file
+    cfg = leggi_config(type("File", (), {"blocco": staticmethod(lambda da, a: dati)}))[0]
+    if cfg is None:
+        sys.exit(L("skillfish-memcfg: nel file non c'e' la firma, non lo scrivo",
+                   "skillfish-memcfg: no signature in the file, not written"))
+    if not cfg["checksum_ok"]:
+        sys.exit(L("skillfish-memcfg: il checksum del file non torna (dichiarato 0x%04X, calcolato 0x%04X): "
+                   "e' rovinato, non lo scrivo",
+                   "skillfish-memcfg: the checksum of the file does not match (declared 0x%04X, computed 0x%04X): "
+                   "it is damaged, not written") % (cfg["checksum_dichiarato"], cfg["checksum_calcolato"]))
+    # As in cmd_set: the firmware acts on the block only when it carries the request.
+    # A copy taken after a normal start holds the answer of the firmware instead, and
+    # written back as it is would change nothing. The checksum does not cover these bytes.
+    base = cfg["base"] - AREA[0]
+    dati = dati[:base] + FIRMA_RICHIESTA + dati[base + len(FIRMA_RICHIESTA):]
     cmos = Cmos(sola_lettura=False)
+    attuale = cmos.blocco(*AREA)
+    print(L("copia di sicurezza: %s",
+                   "safety copy: %s") % salva_backup(attuale, "prima-del-ripristino"))
+    # The checksum last, wrong until then: cut half way, the firmware refuses the
+    # block and starts with its own values.
+    somma = [cfg["base"] - AREA[0] + OFF_CHECKSUM + i for i in (0, 1)]
+    for i in somma:
+        cmos.scrivi(AREA[0] + i, 0xFF)
     for i, b in enumerate(dati):
-        cmos.scrivi(AREA[0] + i, b)
+        if i not in somma:
+            cmos.scrivi(AREA[0] + i, b)
+    for i in somma:
+        cmos.scrivi(AREA[0] + i, dati[i])
+    riletto = cmos.blocco(*AREA)
     cmos.chiudi()
-    print("ripristinato da %s; effetto al prossimo avvio" % args.file)
+    if riletto != dati:
+        sys.exit(L("skillfish-memcfg: la rilettura non torna, la configurazione NON e' quella del file",
+                   "skillfish-memcfg: what was read back does not match: the configuration is NOT the one in the file"))
+    print(L("ripristinato da %s; effetto al prossimo avvio",
+                   "restored from %s; it takes effect at the next start") % args.file)
     return 0
 
 
 def main():
     p = argparse.ArgumentParser(
         prog="skillfish-memcfg",
-        description="Configurazione della memoria della BC-250 (CMOS estesa)")
+        description=L("Configurazione della memoria della BC-250 (CMOS estesa)",
+                   "Memory configuration of the BC-250 (extended CMOS)"))
     sub = p.add_subparsers(dest="comando", required=True)
 
-    g = sub.add_parser("get", help="quanta memoria e' riservata alla GPU")
+    g = sub.add_parser("get", help=L("quanta memoria e' riservata alla GPU",
+                   "how much memory is set aside for the GPU"))
     g.add_argument("--json", action="store_true")
     g.set_defaults(func=cmd_get)
 
-    d = sub.add_parser("dump", help="mostra il blocco per intero, decodificato")
+    d = sub.add_parser("dump", help=L("mostra il blocco per intero, decodificato",
+                   "show the whole block, decoded"))
     d.set_defaults(func=cmd_dump)
 
-    s = sub.add_parser("set", help="cambia la memoria riservata alla GPU (MB)")
+    s = sub.add_parser("set", help=L("cambia la memoria riservata alla GPU (MB)",
+                   "change the memory set aside for the GPU (MB)"))
     s.add_argument("mb", type=int)
-    s.add_argument("--forza", action="store_true",
-                   help="accetta valori non confermati e salta la guardia hardware")
+    s.add_argument("--forza", "--force", dest="forza", action="store_true",
+                   help=L("accetta valori non confermati e salta la guardia hardware",
+                   "take values that are not confirmed and skip the hardware check"))
     s.set_defaults(func=cmd_set)
 
-    st = sub.add_parser("stato", help="dice se il firmware ha accettato l'ultima richiesta")
+    st = sub.add_parser("stato", aliases=["status"], help=L("dice se il firmware ha accettato l'ultima richiesta",
+                   "tell whether the firmware accepted the last request"))
     st.set_defaults(func=cmd_stato)
 
-    b = sub.add_parser("backup", help="salva su file il blocco grezzo")
+    b = sub.add_parser("backup", help=L("salva su file il blocco grezzo",
+                   "save the raw block to a file"))
     b.add_argument("file")
     b.set_defaults(func=cmd_backup)
 
-    r = sub.add_parser("restore", help="riscrive il blocco da un file di backup")
+    r = sub.add_parser("restore", help=L("riscrive il blocco da un file di backup",
+                   "write the block back from a backup file"))
     r.add_argument("file")
+    r.add_argument("--forza", "--force", dest="forza", action="store_true", help=L("salta la guardia hardware",
+                   "skip the hardware check"))
     r.set_defaults(func=cmd_restore)
 
     args = p.parse_args()
     if args.comando in ("set", "restore") and os.geteuid() != 0:
-        sys.exit("skillfish-memcfg: servono i privilegi di root per scrivere")
-    return args.func(args)
+        sys.exit(L("skillfish-memcfg: servono i privilegi di root per scrivere",
+                   "skillfish-memcfg: writing needs root"))
+    lucchetto = blocca(args.comando in ("set", "restore"))      # held until the program ends
+    try:
+        return args.func(args)
+    finally:
+        if lucchetto is not None:
+            lucchetto.close()
 
 
 if __name__ == "__main__":

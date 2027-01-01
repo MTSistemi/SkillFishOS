@@ -3,40 +3,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="icon" href="/static/badge.png" type="image/png">
 <title>SkillFishOS AI Chat</title>
+<link rel="stylesheet" href="/static/theme.css"/>
+<script src="/api/theme.js"></script>
+<script src="/static/theme.js"></script>
+<script src="/static/icons.js"></script>
 <style>
-  :root{--bg:#0d0b06;--panel:#1a140b;--gold:#d8a849;--gold-lt:#e8c878;--cream:#efe6d3;--muted:#a9967a;--line:rgba(216,168,73,.2)}
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%}
   body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--cream);display:flex;flex-direction:column;height:100vh}
   header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
   header b{color:var(--gold-lt)}
-  select{background:#241b10;color:var(--gold-lt);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:.85rem}
+  select{background:var(--field);color:var(--gold-lt);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:.85rem}
   #log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
   .m{max-width:80%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;line-height:1.5;font-size:.95rem}
-  .u{align-self:flex-end;background:linear-gradient(135deg,#e8c878,#d8a849);color:#1a130a}
+  .u{align-self:flex-end;background:linear-gradient(135deg,var(--gold-lt),var(--gold));color:var(--on-gold)}
   .a{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
   .sys{align-self:center;color:var(--muted);font-size:.85rem}
   form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:var(--panel)}
-  textarea{flex:1;resize:none;background:#0d0b06;color:var(--cream);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:inherit;font-size:.95rem;height:46px}
-  button{background:linear-gradient(135deg,#e8c878,#d8a849 55%,#b9722f);color:#1a130a;border:none;border-radius:10px;padding:0 18px;font-weight:700;cursor:pointer}
+  textarea{flex:1;resize:none;background:var(--inset);color:var(--cream);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:inherit;font-size:.95rem;height:46px}
+  button{background:var(--btn);color:var(--on-gold);border:none;border-radius:10px;padding:0 18px;font-weight:700;cursor:pointer}
   button:disabled{opacity:.5;cursor:default}
   #rete{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel);font-size:.85rem;color:var(--muted);flex-wrap:wrap}
-  #rete code{background:#0d0b06;border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--gold-lt);user-select:all}
+  #rete code{background:var(--inset);border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--gold-lt);user-select:all}
   #rete label{display:flex;align-items:center;gap:6px;color:var(--cream);cursor:pointer}
-  #rete .nota{color:#d8956a}
+  #rete .nota{color:var(--warn)}
   #cluster{padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel);font-size:.85rem}
   #cluster .tot{font-size:1.5rem;font-weight:700;color:var(--gold);line-height:1.1}
   #cluster .tot span{font-size:.8rem;font-weight:400;color:var(--muted);margin-left:8px}
   #cluster .n{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
   #cluster .pallino{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
-  #cluster.cl_fermo .pallino{background:#7f6f55!important}
+  #cluster.cl_fermo .pallino{background:var(--dim)!important}
   #cluster.cl_fermo .dati,#cluster.cl_fermo .nome{opacity:.55}
-  #cluster.cl_fermo .tot span{color:#d8956a}
+  #cluster.cl_fermo .tot span{color:var(--warn)}
   #cluster .nome{color:var(--cream);min-width:130px}
   #cluster .dati{color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
-  #cluster .barra{position:relative;height:16px;border:1px solid var(--line);border-radius:4px;background:#0d0b06;flex:1 1 100%;overflow:hidden}
-  #cluster .barra i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#8a6a2a,var(--gold));display:block}
-  #cluster .barra i.pieno{background:linear-gradient(90deg,#8a6a2a,#d85a5a)}
+  #cluster .barra{position:relative;height:16px;border:1px solid var(--line);border-radius:4px;background:var(--inset);flex:1 1 100%;overflow:hidden}
+  #cluster .barra i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--axis),var(--gold));display:block}
+  #cluster .barra i.pieno{background:linear-gradient(90deg,var(--axis),var(--bad))}
   #cluster .barra b{position:absolute;right:6px;top:0;line-height:16px;font-weight:400;font-size:.72rem;color:var(--muted)}
 </style></head>
 <body>
@@ -55,7 +58,7 @@
   <div id="cl_nodi"></div>
 </div>
 <div id="log"><div class="m sys" data-i18n="a_intro">Ask the local model something. It runs on the BC-250 GPU, no cloud.</div></div>
-<form id="f"><textarea id="q" placeholder="Scrivi un messaggio…  (Invio per inviare)"></textarea><button id="send" type="submit" data-i18n="a_send">Send</button></form>
+<form id="f"><textarea id="q"></textarea><button id="send" type="submit" data-i18n="a_send">Send</button></form>
 <script src="/static/i18n.js"></script>
 <script>
   const $ = s => document.querySelector(s);
@@ -109,7 +112,8 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: modoAttivo ? "off" : "on" })
       })).json();
-      modoMostra(r);
+      if (r.ok === false) { if (r.errore) alert(r.errore); }
+      else modoMostra(r);
     } finally { $("#modo").disabled = false; }
   });
 
@@ -134,9 +138,9 @@
       (fermo ? " · " + sfT("c_stale") + " " + (d.eta || 0) + " s" : "") + "</span>";
     $("#cl_nodi").innerHTML = nodi.map(n => {
       if (n.errore) {
-        return '<div class="n"><span class="pallino" style="background:#d85a5a"></span>' +
-               '<span class="nome">' + (n.nome || n.ip) + '</span>' +
-               '<span class="dati" style="color:#d85a5a">' + n.errore + '</span></div>';
+        return '<div class="n"><span class="pallino" style="background:var(--bad)"></span>' +
+               '<span class="nome">' + SF.esc(n.nome || n.ip) + '</span>' +
+               '<span class="dati" style="color:var(--bad)">' + SF.esc(n.errore) + '</span></div>';
       }
       const tot = gb(n.vram_totale) + gb(n.gtt_totale);
       const uso = gb(n.vram_usata) + gb(n.gtt_usata);
@@ -145,8 +149,8 @@
       // e scrivere 0% sarebbe una bugia.
       const car = (n.carico >= 0) ? n.carico + "%" : "?";
       return '<div class="n">' +
-        '<span class="pallino" style="background:' + (n.nodo ? "#8fbf6a" : "#7f6f55") + '"></span>' +
-        '<span class="nome">' + (n.nome || n.ip) + (n.locale ? " ·" : "") + '</span>' +
+        '<span class="pallino" style="background:' + (n.nodo ? "var(--good)" : "var(--dim)") + '"></span>' +
+        '<span class="nome">' + SF.esc(n.nome || n.ip) + (n.locale ? " ·" : "") + '</span>' +
         '<span class="dati">' + car + "   " + (n.watt || 0) + " W   " +
         (n.clock || 0) + " MHz   " + (n.temp || 0) + " °C</span>" +
         '<span class="barra"><i class="' + (q > 85 ? "pieno" : "") + '" style="width:' +
@@ -164,6 +168,7 @@
   modoLeggi();
   setInterval(modoLeggi, 15000);
   reteLeggi();
+  sfCarica().then(() => { $("#q").placeholder = sfC("Write a message… (Enter to send)"); });
   const log = $("#log"); const msgs = [];
   const add = (role, text) => { const d = document.createElement("div"); d.className = "m " + (role === "user" ? "u" : role === "assistant" ? "a" : "sys"); d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
   (async () => { try { const s = await (await fetch("/api/ai", { credentials: "same-origin" })).json();
@@ -176,9 +181,9 @@
     $("#send").disabled = true; const wait = add("assistant", "…");
     try {
       const r = await (await fetch("/api/ai/chat", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: $("#model").value, messages: msgs }) })).json();
-      if (r.ok) { wait.textContent = r.message || "(vuoto)"; msgs.push({ role: "assistant", content: r.message || "" }); }
-      else { wait.textContent = "⚠ " + (r.error || "errore"); }
-    } catch (e) { wait.textContent = "⚠ errore di rete"; }
+      if (r.ok) { wait.textContent = r.message || sfC("(empty answer)"); msgs.push({ role: "assistant", content: r.message || "" }); }
+      else { wait.textContent = "⚠ " + r.error; }
+    } catch (e) { wait.textContent = "⚠ " + sfC("The panel does not answer: check the network and try again."); }
     $("#send").disabled = false; $("#q").focus();
   });
   $("#q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#f").requestSubmit(); } });

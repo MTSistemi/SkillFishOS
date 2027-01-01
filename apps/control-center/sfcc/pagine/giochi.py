@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 
 from PyQt6.QtCore import QThread, pyqtSignal
@@ -177,17 +178,17 @@ def d3d12_dubbia(n):
 
     vkd3d-proton f7f9beb7 (11/11/2026) can miss the barrier after a buffer
     ClearUAV. On the BC-250 it shows as blue static in Direct3D 12 (Time Spy).
-    It is in GE-Proton11-13 to 11-19; 11-12 is the last one before it. The next
+    It is in GE-Proton11-13 to 11-20; 11-12 is the last one before it. The next
     releases are not listed until their vkd3d-proton has been looked at.
     """
-    return bool(re.fullmatch(r"GE-Proton11-1[3-9](-x86_64)?", n))
+    return bool(re.fullmatch(r"GE-Proton11-(1[3-9]|20)(-x86_64)?", n))
 
 
 def proton_installati():
     out = {}
     for nome, cartella in (("steam", STEAM_TOOLS), ("heroic", HEROIC_TOOLS)):
         try:
-            out[nome] = sorted(d for d in os.listdir(cartella) if os.path.isdir(os.path.join(cartella, d)))
+            out[nome] = sorted(d for d in os.listdir(cartella) if not d.startswith(".") and os.path.isdir(os.path.join(cartella, d)))
         except OSError:
             out[nome] = []
     return out
@@ -222,10 +223,83 @@ def steam_aperto():
     return STEAM_APP in out
 
 
+def estrai(percorso, cartella):
+    """Unpack a GE-Proton tarball into a launcher's folder, all of it or nothing.
+
+    It goes through a hidden folder first, inside the destination because a
+    rename only works within one filesystem. Unpacking straight into place, a
+    full disk or a window closed half way left a folder with the right name and
+    half the files: listed as installed, and no game would start with it.
+    """
+    provvisoria = tempfile.mkdtemp(prefix=".ge-proton-", dir=cartella)
+    try:
+        with tarfile.open(percorso, "r:gz") as tf:
+            # refuse anything that would land outside the folder
+            for m in tf.getmembers():
+                if m.name.startswith("/") or ".." in m.name.split("/"):
+                    raise ValueError(L("archivio sospetto: %s", "suspicious archive: %s") % m.name)
+            # filter="data" is the standard guard against a member
+            # that walks out of the folder; it needs Python 3.12, and
+            # every system we ship on has 3.13
+            tf.extractall(provvisoria, filter="data")
+        for nome in os.listdir(provvisoria):
+            arrivo = os.path.join(cartella, nome)
+            if os.path.lexists(arrivo):
+                # the same release again: the old copy steps aside, and goes
+                # away with the hidden folder
+                os.rename(arrivo, os.path.join(provvisoria, ".prima-" + nome))
+            os.rename(os.path.join(provvisoria, nome), arrivo)
+    finally:
+        shutil.rmtree(provvisoria, ignore_errors=True)
+
+
+def scrivi_intero(percorso, testo):
+    """Replace a launcher's configuration in one step, same permissions: a write
+    stopped half way would cost the user their settings."""
+    percorso = os.path.realpath(percorso)
+    tmp = percorso + ".skillfish.tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(testo)
+        shutil.copymode(percorso, tmp)
+        os.replace(tmp, percorso)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def togli_avanzi(cartelle):
+    """Remove what an earlier download left when it was cut short: half a tarball
+    in the temporary folder, a hidden folder among the versions. Only what is
+    older than an hour: another window may be at work right now."""
+    limite = time.time() - 3600
+    for cartella, inizio, fine in [(tempfile.gettempdir(), "ge-proton-", ".tar.gz")] + \
+            [(c, ".ge-proton-", "") for c in cartelle]:
+        try:
+            voci = list(os.scandir(cartella))
+        except OSError:
+            continue
+        for v in voci:
+            try:
+                st = v.stat(follow_symlinks=False)
+                if not (v.name.startswith(inizio) and v.name.endswith(fine)) or st.st_mtime > limite \
+                        or st.st_uid != os.getuid():
+                    continue
+                if v.is_dir(follow_symlinks=False):
+                    shutil.rmtree(v.path, ignore_errors=True)
+                else:
+                    os.unlink(v.path)
+            except OSError:
+                # gone in the meantime, or not ours to touch
+                continue
+
+
 class Scarica(QThread):
     """Download a GE-Proton tarball and unpack it into the chosen folders."""
+    lungo = L("lo scaricamento di Proton", "the Proton download")
     avanzamento = pyqtSignal(int, str)
     finito = pyqtSignal(bool, str)
+    fermo = False                   # set from outside: stop at the next block
 
     def __init__(self, url, nome, cartelle, sha=None, parent=None):
         super().__init__(parent)
@@ -250,6 +324,7 @@ class Scarica(QThread):
 
     def run(self):
         tmp = None
+        togli_avanzi(self.cartelle)
         try:
             tmp = tempfile.NamedTemporaryFile(prefix="ge-proton-", suffix=".tar.gz", delete=False)
             req = urllib.request.Request(self.url, headers={"User-Agent": "SkillFishOS-Control-Center"})
@@ -258,6 +333,9 @@ class Scarica(QThread):
                 letti = 0
                 while True:
                     b = r.read(1 << 20)
+                    if self.fermo:
+                        tmp.close()
+                        return
                     if not b:
                         break
                     tmp.write(b)
@@ -269,15 +347,7 @@ class Scarica(QThread):
             for cartella in self.cartelle:
                 os.makedirs(cartella, exist_ok=True)
                 self.avanzamento.emit(100, L("estraggo in %s", "unpacking into %s") % cartella)
-                with tarfile.open(tmp.name, "r:gz") as tf:
-                    # refuse anything that would land outside the folder
-                    for m in tf.getmembers():
-                        if m.name.startswith("/") or ".." in m.name.split("/"):
-                            raise ValueError("archivio sospetto: %s" % m.name)
-                    # filter="data" is the standard guard against a member
-                    # that walks out of the folder; it needs Python 3.12, and
-                    # every system we ship on has 3.13
-                    tf.extractall(cartella, filter="data")
+                estrai(tmp.name, cartella)
             self.finito.emit(True, self.nome)
         except Exception as e:
             self.finito.emit(False, str(e))
@@ -297,6 +367,13 @@ class Pagina(PaginaBase):
         self.versioni = []
         self.bc250 = None      # asked once, when the Proton list is drawn
         self._scarica = None
+        self._mesa_in_corso = False
+
+    def chiudi(self):
+        # the window is going away: long enough to drop the half tarball
+        if self._scarica is not None:
+            self._scarica.fermo = True
+            self._scarica.wait(3000)
 
     def costruisci(self):
         v = self.corpo_scorrevole()
@@ -306,7 +383,7 @@ class Pagina(PaginaBase):
             "way to the screen.")))
 
         # --- Mesa
-        self.c_mesa = Scheda(L("Driver grafico", "Graphics driver"), L("La nostra Mesa apre le code compute: +4% in Cyberpunk, +12% con FSR 4. Su una BC-250 col nostro kernel e' il driver di tutta la macchina, desktop compreso.",
+        self.c_mesa = Scheda(L("Driver grafico", "Graphics driver"), L("La nostra Mesa apre le code compute: +4% in Cyberpunk, +12% con FSR 4. Su una BC-250 col nostro kernel è il driver di tutta la macchina, desktop compreso.",
             "Our Mesa opens the compute queues: +4% in Cyberpunk, +12% with FSR 4. On a BC-250 running our kernel it is the driver of the whole machine, desktop included."))
         self.b_mesa = Stato("", "quieto")
         self.c_mesa.testa.insertWidget(self.c_mesa.testa.count() - 1, self.b_mesa)
@@ -327,7 +404,7 @@ class Pagina(PaginaBase):
         self.c_mesa.aggiungi(self.e_mesa)
 
         # --- scheduler
-        self.c_scx = Scheda(L("Schedulatore", "Scheduler"), L("scx_bpfland solo mentre gira un gioco (lo alza GameMode): +1,5-2% in Cyberpunk. Espulso due volte dal kernel, si ferma finche' non azzeri.",
+        self.c_scx = Scheda(L("Schedulatore", "Scheduler"), L("scx_bpfland solo mentre gira un gioco (lo alza GameMode): +1,5-2% in Cyberpunk. Espulso due volte dal kernel, si ferma finché non azzeri.",
             "scx_bpfland only while a game runs (GameMode raises it): +1.5-2% in Cyberpunk. Ejected twice by the kernel, it stops until you reset."))
         self.b_scx = Stato("", "quieto")
         self.c_scx.testa.insertWidget(self.c_scx.testa.count() - 1, self.b_scx)
@@ -348,7 +425,7 @@ class Pagina(PaginaBase):
         self.c_fsr.aggiungi(self.f_steam)
         self.c_fsr.aggiungi(self.f_heroic)
         nota = QLabel(L(
-            "XeSS, dove un gioco ce l'ha di suo (Cyberpunk si'), qui costa quanto FSR 3: 97,7 "
+            "XeSS, dove un gioco ce l'ha di suo (Cyberpunk sì), qui costa quanto FSR 3: 97,7 "
             "contro 97,8 fps a 1080p Bilanciato. La community lo vede avanti solo col ray tracing.",
             "XeSS, where a game has it built in (Cyberpunk does), costs the same as FSR 3 here: "
             "97.7 against 97.8 fps at 1080p Balanced. The community sees it ahead only with ray tracing."))
@@ -392,9 +469,9 @@ class Pagina(PaginaBase):
         # --- frame generation (FreeFG)
         self.c_ffg = Scheda(L("Frame generation", "Frame generation"), L(
             "FreeFG (daniel-h-0, licenza MIT) aggiunge al gioco la frame generation XeSS di Intel, con shader "
-            "piu' veloci scritti per la BC-250, e FSR 4. In Cyberpunk a 1080p: circa 130 fps mostrati contro 90. "
+            "più veloci scritti per la BC-250, e FSR 4. In Cyberpunk a 1080p: circa 130 fps mostrati contro 90. "
             "Sono fotogrammi generati: il gioco resta sui suoi ~65 fps reali e la latenza sale un po'. Si installa "
-            "gioco per gioco, con il lanciatore chiuso; in quel gioco l'FSR 4 di GE-Proton si spegne, perche' "
+            "gioco per gioco, con il lanciatore chiuso; in quel gioco l'FSR 4 di GE-Proton si spegne, perché "
             "FreeFG porta il suo. Nel gioco si sceglie DLSS, FSR o XeSS e si lascia spenta la sua frame generation.",
             "FreeFG (daniel-h-0, MIT licence) adds Intel's XeSS frame generation to a game, with faster shaders "
             "written for the BC-250, and FSR 4. In Cyberpunk at 1080p: about 130 fps shown against 90. They are "
@@ -507,7 +584,7 @@ class Pagina(PaginaBase):
         if not g:
             return
         if g.get("dentro"):
-            self.toast(L("FreeFG e' gia' in questo gioco.", "FreeFG is already in this game."))
+            self.toast(L("FreeFG è già in questo gioco.", "FreeFG is already in this game."))
             return
         if g.get("blocca"):
             QMessageBox.information(self, "FreeFG", g.get("verdetto") or "")
@@ -528,7 +605,7 @@ class Pagina(PaginaBase):
         if not g:
             return
         if not g.get("dentro"):
-            self.toast(L("FreeFG non e' in questo gioco.", "FreeFG is not in this game."))
+            self.toast(L("FreeFG non è in questo gioco.", "FreeFG is not in this game."))
             return
         self._ffg_lavora(L("Tolgo FreeFG da %s…", "Removing FreeFG from %s…") % g.get("nome"),
                          lambda: freefg("togli", g["exe"]), self._ffg_fatto)
@@ -552,18 +629,22 @@ class Pagina(PaginaBase):
                 cb.blockSignals(True)
                 cb.setChecked(bool(_mesa_stato(app)))
                 cb.blockSignals(False)
-            st = self.demone.cmd(cmd="mesa-sistema") if self.demone.attivo() else self._mesa_sistema_senza_root()
+            # never through the helper: it answers one command at a time, and a
+            # snapshot or a kernel being removed would freeze the window here
+            st = self._mesa_sistema_senza_root()
             self.m_sistema.blockSignals(True)
-            self.m_sistema.setChecked(bool(st.get("attivo")))
+            if not self._mesa_in_corso:
+                self.m_sistema.setChecked(bool(st.get("attivo")))
             self.m_sistema.blockSignals(False)
             # With the system half on, the launchers get the driver from there
             # and the two boxes have nothing left to decide: they are shown
             # ticked and locked, rather than pretending to be a choice.
             sistema_on = bool(st.get("attivo"))
             for cb in (self.m_steam, self.m_heroic):
-                cb.setEnabled(not sistema_on)
-            if sistema_on:
-                self.e_mesa.setText(L("Con il driver di sistema acceso, i lanciatori lo prendono da li'.",
+                # what is refused cannot be ticked, what is on can always go off
+                cb.setEnabled(not sistema_on and (cb.isChecked() or not st.get("motivo")))
+            if sistema_on and not self._mesa_in_corso:
+                self.e_mesa.setText(L("Con il driver di sistema acceso, i lanciatori lo prendono da lì.",
                                       "With the system driver on, the launchers take it from there."))
             self.r_mesa_ver.setText(st.get("versione") or "?")
             self.r_mesa_kernel.setText(os.uname().release)
@@ -590,12 +671,13 @@ class Pagina(PaginaBase):
         m = _mesa_modulo()
         if m is None:
             return
+        said = L("Vale dal prossimo avvio del lanciatore.", "Takes effect the next time the launcher starts.")
         for cb, app in ((self.m_steam, STEAM_APP), (self.m_heroic, HEROIC_APP)):
             try:
                 (m.accendi if cb.isChecked() else m.spegni)(app)
             except Exception as e:
-                self.toast(str(e))
-        self.e_mesa.setText(L("Vale dal prossimo avvio del lanciatore.", "Takes effect the next time the launcher starts."))
+                said = str(e)
+        self.e_mesa.setText(said)
         self.aggiorna()
 
     def _mesa_sistema(self, on):
@@ -606,17 +688,25 @@ class Pagina(PaginaBase):
                 "Vulkan and OpenGL. 32-bit stays on the stock driver. Proceed?")) != QMessageBox.StandardButton.Yes:
             self.m_sistema.setChecked(False)
             return
-        r = self.demone.cmd(cmd="mesa-sistema-set", on=bool(on))
-        if not r.get("ok"):
-            self.toast(r.get("err", "?"), 8)
-            self.m_sistema.setChecked(not on)
-        else:
+        # it diverts the driver files of the whole system: up to a minute or two
+        self._mesa_in_corso = True
+        self.m_sistema.setEnabled(False)
+        self.e_mesa.setText(L("Cambio il driver di sistema…", "Changing the system driver…"))
+        in_sfondo(lambda: self.demone.cmd(cmd="mesa-sistema-set", on=bool(on)), self._mesa_sistema_fatto, self)
+
+    def _mesa_sistema_fatto(self, r):
+        self._mesa_in_corso = False
+        self.m_sistema.setEnabled(True)
+        self.aggiorna()             # puts the box back to what the system really runs
+        if r.get("ok"):
             self.e_mesa.setText(L("Vale per i programmi avviati da adesso.", "Applies to programs started from now on."))
-        self.aggiorna()
+        else:
+            self.e_mesa.setText("")
+            self.toast(r.get("err", "?"), 8)
 
     # ---- scheduler --------------------------------------------------------------
     def _scx_aggiorna(self):
-        st = self.demone.cmd(cmd="scx") if self.demone.attivo() else self._scx_senza_root()
+        st = self._scx_senza_root()
         self.s_armato.blockSignals(True)
         self.s_armato.setChecked(bool(st.get("abilitato")))
         self.s_armato.setEnabled(bool(st.get("kernel")) and bool(st.get("installato")))
@@ -680,7 +770,10 @@ class Pagina(PaginaBase):
             try:
                 _fsr4_set(app, cb.isChecked())
             except Exception as e:
-                self.toast(str(e))
+                # said once and alone: the line below used to cover it at once
+                self.toast(L("Non riuscito per %s: %s", "Failed for %s: %s") % (cb.text(), e), 8)
+                cb.setChecked(_fsr4_stato(app))
+                return
         self.toast(L("Vale dal prossimo avvio del lanciatore. Nel gioco scegli DLSS.",
                      "Takes effect the next time the launcher starts. In the game pick DLSS."), 6)
 
@@ -718,13 +811,11 @@ class Pagina(PaginaBase):
         ds, dh = steam_default(), heroic_default()
         scelto = self.lista.currentItem().data(32) if self.lista.currentItem() else None
         self.lista.clear()
-        nomi = []
-        for v in self.versioni:
-            nomi.append(v["nome"])
-        for n in inst["steam"] + inst["heroic"]:
-            # a folder that belongs to a listed release is shown on its row
-            if n not in nomi and not any(cartella_di(r, [n]) for r in nomi):
-                nomi.append(n)
+        nomi = [v["nome"] for v in self.versioni]
+        # what is only on this disk comes first, a corrected copy too: at the end of
+        # the list of GitHub nobody saw it. A folder of a listed release is on its row.
+        nomi = [n for n in dict.fromkeys(inst["steam"] + inst["heroic"])
+                if not any(cartella_di(r, [n]) for r in nomi)] + nomi
         for n in nomi:
             dove = []
             cs, ch = cartella_di(n, inst["steam"]), cartella_di(n, inst["heroic"])
@@ -834,7 +925,16 @@ class Pagina(PaginaBase):
                 (HEROIC_TOOLS, "Heroic", cartella_di(n, inst["heroic"]))]
         dove = [x for x in dove if x[2]]
         if not dove:
-            self.toast(L("Non e' installata.", "It is not installed."))
+            self.toast(L("Non è installata.", "It is not installed."))
+            return
+        ds, dh = self.r_default
+        usata = [chi for cartella, chi, c in dove
+                 if (chi == "Steam" and ds in (c, nome_interno(cartella, c))) or (chi == "Heroic" and dh == c)]
+        if usata:
+            # with the default gone every game that uses it stops starting, and
+            # the launchers do not say why
+            self.toast(L("È la predefinita di %s: prima scegline un'altra.",
+                         "It is the default of %s: choose another one first.") % ", ".join(usata), 7)
             return
         if QMessageBox.question(self, L("Rimuovere?", "Remove?"), L("Tolgo %s da %s?", "Remove %s from %s?") % (n, ", ".join(d for _, d, _ in dove))) != QMessageBox.StandardButton.Yes:
             return
@@ -854,13 +954,12 @@ class Pagina(PaginaBase):
         n = c                       # the folder is what Heroic and Steam know
         if dove == "heroic":
             try:
-                with open(HEROIC_CONFIG) as f:
+                with open(HEROIC_CONFIG, encoding="utf-8") as f:
                     d = json.load(f)
                 d.setdefault("defaultSettings", {})["wineVersion"] = {
                     "bin": os.path.join(HEROIC_TOOLS, n, "proton"), "name": n, "type": "proton"}
-                with open(HEROIC_CONFIG, "w") as f:
-                    json.dump(d, f, indent=2)
-                self.e_proton.setText(L("%s e' la predefinita di Heroic.", "%s is Heroic's default.") % n)
+                scrivi_intero(HEROIC_CONFIG, json.dumps(d, indent=2, ensure_ascii=False))
+                self.e_proton.setText(L("%s è la predefinita di Heroic.", "%s is Heroic's default.") % n)
             except Exception as e:
                 self.toast(str(e))
         else:
@@ -870,7 +969,7 @@ class Pagina(PaginaBase):
             if not self._steam_default(nome_interno(STEAM_TOOLS, n)):
                 self.toast(L("Non sono riuscito a scrivere config.vdf.", "Could not write config.vdf."))
             else:
-                self.e_proton.setText(L("%s e' la predefinita di Steam.", "%s is Steam's default.") % n)
+                self.e_proton.setText(L("%s è la predefinita di Steam.", "%s is Steam's default.") % n)
         self._proton_elenca()
 
     def _steam_default(self, n):
@@ -899,6 +998,5 @@ class Pagina(PaginaBase):
                 return False
             t = t[:s.end()] + "\n\t\t\t\t" + blocco + "\t\t\t\t}" + t[s.end():]
         shutil.copy2(STEAM_CONFIG, STEAM_CONFIG + ".skillfish.bak")
-        with open(STEAM_CONFIG, "w", encoding="utf-8") as f:
-            f.write(t)
+        scrivi_intero(STEAM_CONFIG, t)
         return True

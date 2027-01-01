@@ -29,7 +29,7 @@ from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QApplication, QCheckBox,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QHeaderView,
                              QAbstractItemView)
 
-from ..cluster import Cluster
+from ..cluster import Cluster, in_words
 from ..comune import L, leggi_testo, sh
 from ..demone import in_sfondo
 from ..finestra import PaginaBase
@@ -67,6 +67,24 @@ def _drm():
         if os.path.exists(os.path.join(p, "mem_info_vram_total")):
             return p
     return None
+
+
+def rete_della_sessione():
+    """The connection this machine is on, when it belongs to the desktop user alone:
+    NetworkManager closes it together with the session. "" when all is well."""
+    rc, out, _ = sh("LC_ALL=C nmcli -g UUID,NAME connection show --active 2>/dev/null", 5)
+    reti = [r.split(":", 1) for r in out.splitlines() if ":" in r]
+    private = []
+    for uuid, nome in reti:
+        rc, chi, _ = sh("LC_ALL=C nmcli -g connection.type,connection.permissions connection show uuid %s 2>/dev/null"
+                        % uuid, 5)
+        righe = chi.splitlines() + ["", ""]
+        if righe[0] in ("loopback", "bridge", "tun"):
+            continue
+        if not righe[1].strip():
+            return ""           # another way in stays up
+        private.append(nome.replace("\\:", ":"))
+    return private[0] if private else ""
 
 
 def gb(n):
@@ -146,6 +164,18 @@ def studio(path, dati=None, key=None, t=8, metodo=None):
             return {"_errore": e.code}
     except Exception:
         return None
+
+
+def perche(r, ripiego):
+    """The reason in a reply of Studio, as text. `detail` is a sentence, or a list
+    of {"msg": ...} when a field of the request was refused, or a dictionary."""
+    r = r if isinstance(r, dict) else {}
+    d = r.get("detail") or r.get("error") or ""
+    if isinstance(d, list):
+        d = "; ".join(str(x.get("msg") or x) if isinstance(x, dict) else str(x) for x in d)
+    elif isinstance(d, dict):
+        d = d.get("message") or d.get("msg") or json.dumps(d, ensure_ascii=False)
+    return str(d).strip() or ripiego
 
 
 def dim_n(n):
@@ -277,10 +307,10 @@ def primo_accesso(nuova):
         return None, L("password iniziale non trovata", "initial password not found")
     r = studio("/api/auth/login", {"username": "unsloth", "password": vecchia})
     if not r or not r.get("access_token"):
-        return None, L("la password iniziale non e' piu' valida: entra in Studio", "the initial password is no longer valid: sign in to Studio")
+        return None, L("la password iniziale non è più valida: entra in Studio", "the initial password is no longer valid: sign in to Studio")
     r2 = studio("/api/auth/change-password", {"current_password": vecchia, "new_password": nuova}, key=r["access_token"])
     if not r2 or r2.get("_errore"):
-        return None, (r2 or {}).get("detail") or L("cambio password rifiutato", "password change refused")
+        return None, perche(r2, L("cambio password rifiutato", "password change refused"))
     return crea_chiave(nuova)
 
 
@@ -314,6 +344,7 @@ def dim(n):
 
 class Aggiornatore(QThread):
     """skillfish-unsloth-update through pkexec, one line at a time."""
+    lungo = L("l'aggiornamento di Unsloth Studio", "the update of Unsloth Studio")
     riga = pyqtSignal(str)
     fine = pyqtSignal(int)
 
@@ -342,6 +373,7 @@ class Pagina(PaginaBase):
         self.attivo = False
         self.chiave = chiave()
         self.msgs = []
+        self._chat = 0
         self.modelli = []
         self._chiave_morta = False
         self.varianti = []
@@ -356,7 +388,7 @@ class Pagina(PaginaBase):
 
         # -- engine
         self.c_motore = Scheda(L("Motore", "Engine"), L(
-            "Acceso tiene la memoria della GPU: spegnilo prima di giocare. L'aggiornamento e' l'installatore ufficiale, rilanciato.",
+            "Acceso tiene la memoria della GPU: spegnilo prima di giocare. L'aggiornamento è l'installatore ufficiale, rilanciato.",
             "On, it holds GPU memory: turn it off before gaming. Update reruns the official installer."))
         self.b_stato = Stato("", "quieto")
         self.c_motore.testa.insertWidget(self.c_motore.testa.count() - 1, self.b_stato)
@@ -436,14 +468,14 @@ class Pagina(PaginaBase):
 
         # -- memory
         self.c_mem = Scheda(L("Memoria", "Memory"), L(
-            "Sul BC-250 VRAM e RAM sono lo stesso chip: il GTT e' la quota di RAM che il modello puo' usare oltre alla VRAM. Parametro del kernel: serve un riavvio.",
+            "Sul BC-250 VRAM e RAM sono lo stesso chip: il GTT è la quota di RAM che il modello può usare oltre alla VRAM. Parametro del kernel: serve un riavvio.",
             "On the BC-250 VRAM and RAM are the same chip: the GTT is the share of RAM the model may use on top of VRAM. Kernel parameter: a reboot is needed."))
         self.r_vram = self.c_mem.riga("VRAM")
         # ⚠️ Con la modalita' accesa questa finestra non c'e' piu': il desktop
         # si spegne. Per tornare indietro c'e' il Remote Manager da un altro
         # computer, oppure ssh. Il testo lo dice prima di farlo.
         self.r_ai_mode = self.c_mem.riga(
-            L("Modalita' AI", "AI mode"), L("desktop acceso", "desktop running"))
+            L("Modalità AI", "AI mode"), L("desktop acceso", "desktop running"))
         # --- il livello: quanto si spegne quando si spegne ----------------
         # ⚠️ Misurato sulla .32 il 13/09/2026: con Studio acceso il sistema
         # tiene 567 MB, senza ne tiene 115. La differenza e' tutta Unsloth
@@ -473,6 +505,46 @@ class Pagina(PaginaBase):
         rl.addWidget(self.modello_motore, 1)
         self.w_modello_motore = w
         self.c_mem.aggiungi(w)
+        w = QWidget()
+        rl = QHBoxLayout(w)
+        rl.setContentsMargins(0, 0, 0, 0)
+        rl.setSpacing(6)
+        rl.addWidget(QLabel(L("Contesto", "Context")))
+        self.contesto = QComboBox()
+        self.contesto.addItem(L("Quanto ce ne sta", "As much as fits"), 0)
+        for n in (8192, 16384, 32768, 65536, 131072):
+            self.contesto.addItem("%dk" % (n // 1024), n)
+        self.contesto.setToolTip(L(
+            "Quanto testo il modello tiene a mente. Gli strumenti per programmare ne vogliono almeno 32k; un contesto più lungo occupa memoria.",
+            "How much text the model can keep in mind. Coding tools want 32k or more; a longer context takes memory."))
+        self.contesto.currentIndexChanged.connect(self._livello_scelto)
+        rl.addWidget(self.contesto, 1)
+        self.w_contesto = w
+        self.c_mem.aggiungi(w)
+        self.per_codice = QCheckBox(L("Più veloce quando modifica codice", "Faster when it edits code"))
+        self.per_codice.setToolTip(L(
+            "Indovina le parole che seguono e tiene quelle giuste. Molto più veloce quando modifica codice che gli hai dato, più lento con tutto ciò che è nuovo. Solo per i modelli che hanno questa funzione.",
+            "It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function."))
+        self.per_codice.setVisible(False)
+        self.per_codice.toggled.connect(self._livello_scelto)
+        self.c_mem.aggiungi(self.per_codice)
+        self.ricorda = QCheckBox(L("Ricorda sull'SSD quello che ha già letto", "Remember on the SSD what it has already read"))
+        self.ricorda.setToolTip(L(
+            "Un testo lungo o un progetto che ha già letto torna subito, anche dopo un riavvio. Le conversazioni restano su questo SSD, leggibili da chi può aprire i tuoi file, fino a 16 GB. Se lo spegni vengono cancellate.",
+            "A long text or a project it has already read comes back at once, even after a restart. The conversations stay on this SSD, readable by whoever can open your files, up to 16 GB. Turning it off deletes them."))
+        self.ricorda.setVisible(False)
+        self.ricorda.toggled.connect(self._livello_scelto)
+        self.c_mem.aggiungi(self.ricorda)
+
+        # Shown only when it matters: the engine alone, and no key.
+        self.senza_chiave = QLabel(L(
+            "Senza una chiave API il motore risponde solo da questa macchina. "
+            "Creala per usarlo da altri computer.",
+            "Without an API key the engine answers only from this machine. "
+            "Create one to use it from other computers."))
+        self.senza_chiave.setWordWrap(True)
+        self.senza_chiave.setVisible(False)
+        self.c_mem.aggiungi(self.senza_chiave)
 
         self.b_ai_mode = self.c_mem.bottoni(
             (L("Spegni il desktop per l'AI", "Shut the desktop down for AI"),
@@ -529,7 +601,7 @@ class Pagina(PaginaBase):
         self.repo = QComboBox()
         self.repo.setEditable(True)
         self.repo.addItems(SUGGERITI)
-        self.repo.lineEdit().setPlaceholderText("utente/Modello-GGUF")
+        self.repo.lineEdit().setPlaceholderText(L("utente/Modello-GGUF", "user/Model-GGUF"))
         r.addWidget(self.repo, 2)
         b = QPushButton(L("Cerca", "Look up"))
         b.clicked.connect(self._cerca_varianti)
@@ -554,7 +626,7 @@ class Pagina(PaginaBase):
 
         # -- chat
         self.c_chat = Scheda("Chat", L(
-            "Una prova rapida sull'API: la risposta arriva con i token al secondo misurati. La chat completa, con file e ricerca, e' dentro Studio.",
+            "Una prova rapida sull'API: la risposta arriva con i token al secondo misurati. La chat completa, con file e ricerca, è dentro Studio.",
             "A quick run over the API: the reply comes with the measured tokens per second. The full chat, with files and search, is inside Studio."))
         r = QHBoxLayout()
         self.modello = QComboBox()
@@ -579,7 +651,7 @@ class Pagina(PaginaBase):
         self.b_invia.clicked.connect(self._invia)
         r.addWidget(self.b_invia)
         self.c_chat.aggiungi(r)
-        self.r_velocita = self.c_chat.riga(L("Velocita'", "Speed"), "—")
+        self.r_velocita = self.c_chat.riga(L("Velocità", "Speed"), "—")
 
         # -- network
         self.c_rete = Scheda(L("Rete", "Network"), L(
@@ -606,8 +678,8 @@ class Pagina(PaginaBase):
         # dice, perche' e' la prima cosa che uno deve sapere prima di
         # accenderlo.
         self.c_cluster = Scheda(L("Cluster", "Cluster"), L(
-            "Piu' schede BC-250 che si dividono un modello troppo grande per una "
-            "sola. NON va piu' veloce: la rete costa. Serve per i modelli che "
+            "Più schede BC-250 che si dividono un modello troppo grande per una "
+            "sola. NON va più veloce: la rete costa. Serve per i modelli che "
             "su una scheda non entrano.",
             "Several BC-250 boards sharing a model too large for one. It is NOT "
             "faster: the network costs. It is for models that do not fit on a "
@@ -639,15 +711,29 @@ class Pagina(PaginaBase):
         b.clicked.connect(self._cluster_aggiungi)
         r.addWidget(b)
         ag.addLayout(r)
-        self.cl_esito = QLabel("")
-        self.cl_esito.setWordWrap(True)
-        self.cl_esito.setStyleSheet("color: %s;" % TESTO_3)
-        ag.addWidget(self.cl_esito)
+        r = QHBoxLayout()
+        self.cl_quale = QComboBox()
+        r.addWidget(self.cl_quale, 1)
+        self.b_togli = QPushButton(L("Togli dal cluster", "Take out of the cluster"))
+        self.b_togli.clicked.connect(self._cluster_togli)
+        r.addWidget(self.b_togli)
+        self.w_togli = QWidget()
+        r.setContentsMargins(0, 0, 0, 0)
+        self.w_togli.setLayout(r)
+        self.w_togli.hide()
+        ag.addWidget(self.w_togli)
         self.w_agg.hide()
         self.c_cluster.aggiungi(self.w_agg)
 
+        # outside the panel: starting and stopping the nodes answer here too, and
+        # with the panel closed the answer was never seen
+        self.cl_esito = QLabel("")
+        self.cl_esito.setWordWrap(True)
+        self.cl_esito.setStyleSheet("color: %s;" % TESTO_3)
+        self.c_cluster.aggiungi(self.cl_esito)
+
         self.c_cluster.bottoni(
-            (L("Aggiungi una scheda", "Add a board"),
+            (L("Aggiungi o togli", "Add or remove"),
              lambda: self.w_agg.setVisible(not self.w_agg.isVisible()), False),
             (L("Accendi i nodi", "Start the nodes"), self._cluster_avvia, False),
             (L("Spegni i nodi", "Stop the nodes"), self._cluster_ferma, False))
@@ -679,14 +765,15 @@ class Pagina(PaginaBase):
         self.r_vram.setText("%s %s / %s" % (gb((vt or 0) - (vu or 0)), L("libera", "free"), gb(vt)) if vt else L("n/d", "n/a"))
         self.r_gtt.setText("%s %s / %s" % (gb(gu), L("usato", "used"), gb(gt)) if gt else L("n/d", "n/a"))
         self.r_ram.setText("%s %s / %s" % (gb(m.get("MemAvailable")), L("libera", "free"), gb(m.get("MemTotal"))))
-        self.r_swap.setText("%s / %s" % (gb(m.get("SwapFree")), gb(m.get("SwapTotal"))) if m.get("SwapTotal") else L("nessuno", "none"))
+        self.r_swap.setText(L("%s libera / %s", "%s free / %s") % (gb(m.get("SwapFree")), gb(m.get("SwapTotal"))) if m.get("SwapTotal") else L("nessuno", "none"))
         self.r_budget.setText(gb((vt or 0) + (gt or 0)) if (vt and gt) else "—")
         if not getattr(self, "_gtt_pronto", False):
             cur, leva = gtt_richiesto()
-            ram_gb = int(m.get("MemTotal", 14e9) / 1e9)
-            self.gtt.setMaximum(max(4, min(60, ram_gb - 1)))
+            # the same limit as skillfish-gtt, which refuses what goes over it:
+            # all but the last GB, in units of 1024
+            self.gtt.setMaximum(max(1, min(60, (int(m.get("MemTotal", 14e9)) // 1048576 - 1024) // 1024)))
             if cur is not None:
-                self.gtt.setValue(max(2, min(self.gtt.maximum(), round(cur / 1024))))
+                self.gtt.setValue(max(1, min(self.gtt.maximum(), round(cur / 1024))))
                 self.gtt_et.setText("%d GB" % self.gtt.value())
             else:
                 self.gtt.setEnabled(False)
@@ -715,6 +802,13 @@ class Pagina(PaginaBase):
         self.autostart.setEnabled(inst)
         self.autostart.blockSignals(False)
         self.b_aggiorna.setText(L("Aggiorna", "Update") if inst else L("Installa", "Install"))
+        self.b_apri.setEnabled(on)
+        self.b_reset.setVisible(inst)
+        # without the engine the button to press is Install
+        if self.b_aggiorna.objectName() != ("" if inst else "primario"):
+            self.b_aggiorna.setObjectName("" if inst else "primario")
+            self.b_aggiorna.style().unpolish(self.b_aggiorna)
+            self.b_aggiorna.style().polish(self.b_aggiorna)
         if not inst:
             self.b_stato.setText(L("non installato", "not installed"))
             self.b_stato.tono("quieto")
@@ -755,7 +849,7 @@ class Pagina(PaginaBase):
         elif on and primo:
             self.r_chiave.setText(L("dopo il primo accesso", "after the first sign-in"))
         elif getattr(self, "_chiave_morta", False):
-            self.r_chiave.setText(L("non vale piu'", "no longer valid"))
+            self.r_chiave.setText(L("non vale più", "no longer valid"))
         else:
             self.r_chiave.setText(L("manca", "missing"))
         if st:
@@ -763,7 +857,8 @@ class Pagina(PaginaBase):
 
     def _leggi_studio(self):
         k = self.chiave
-        out = {"agg": studio("/api/studio/update-status", key=k, t=6) if k else None,
+        out = {"chiave": k,
+               "agg": studio("/api/studio/update-status", key=k, t=6) if k else None,
                "backend": studio("/api/llama/backend", key=k, t=6) if k else None,
                "v1": studio("/v1/models", key=k, t=6) if k else None,
                "cache": studio("/api/hub/cached-gguf", key=k, t=8) if k else None}
@@ -773,6 +868,10 @@ class Pagina(PaginaBase):
         return out
 
     def _studio_letto(self, r):
+        # The four reads take up to 26 seconds: a key set or removed meanwhile makes this
+        # answer an old one. A late 401 about the old key used to wipe the new one.
+        if r.get("chiave", self.chiave) != self.chiave:
+            return
         agg = r.get("agg") or {}
         if agg.get("current_version"):
             v = agg["current_version"]
@@ -842,7 +941,7 @@ class Pagina(PaginaBase):
         if not righe:
             self.tab.setRowCount(1)
             if getattr(self, "_chiave_morta", False):
-                vuoto = L("la chiave API non vale piu': rientra con la password",
+                vuoto = L("la chiave API non vale più: rientra con la password",
                           "the API key is no longer valid: sign in again")
             elif not self.chiave:
                 vuoto = L("serve la chiave API: entra qui sopra",
@@ -987,16 +1086,51 @@ class Pagina(PaginaBase):
                     "No model on the disk: download one from Studio or copy a .gguf into ~/modelli"), "")
         scelto = c.get("modello") or ""
         i = self.modello_motore.findData(scelto)
+        if i < 0 and scelto and os.path.exists(scelto):
+            # written by hand in ai-mode.json, from a folder that is not looked in:
+            # shown, or the next change on this page would save another in its place
+            self.modello_motore.addItem(os.path.basename(scelto)[:-5], scelto)
+            i = self.modello_motore.count() - 1
         if i >= 0:
             self.modello_motore.setCurrentIndex(i)
         self.modello_motore.blockSignals(False)
         self.w_modello_motore.setVisible((c.get("livello") or "studio") != "studio")
+        self.contesto.blockSignals(True)
+        context = c.get("contesto", 8192)
+        if isinstance(context, int) and context > 0 and self.contesto.findData(context) < 0:
+            # written by hand in ai-mode.json: shown as it is, or the next change
+            # on this page would save another one in its place
+            self.contesto.addItem("%dk" % (context // 1024) if context % 1024 == 0 else str(context), context)
+        self.contesto.setCurrentIndex(max(0, self.contesto.findData(context)))
+        self.contesto.blockSignals(False)
+        self.w_contesto.setVisible((c.get("livello") or "studio") != "studio")
+        self.con_mtp = {m["file"] for m in elenco if m.get("mtp")}
+        self.per_codice.blockSignals(True)
+        self.per_codice.setChecked(bool(c.get("code")))
+        self.per_codice.blockSignals(False)
+        self.per_codice.setVisible((c.get("livello") or "studio") != "studio"
+                                   and self.modello_motore.currentData() in self.con_mtp)
+        self.puo_ricordare = bool(c.get("can_remember"))
+        self.ricorda.blockSignals(True)
+        self.ricorda.setChecked(bool(c.get("remember")))
+        self.ricorda.blockSignals(False)
+        self.ricorda.setVisible((c.get("livello") or "studio") != "studio"
+                                and (self.puo_ricordare or self.ricorda.isChecked()))
+        self.con_chiave = bool(c.get("key", True))
+        self.senza_chiave.setVisible(self.livello.currentData() != "studio" and not self.con_chiave)
 
     def _livello_scelto(self):
         liv = self.livello.currentData() or "studio"
         mod = self.modello_motore.currentData() or ""
         self.w_modello_motore.setVisible(liv != "studio")
-        r = self.demone.cmd(cmd="ai-livello", livello=liv, modello=mod, insisti=True)
+        self.w_contesto.setVisible(liv != "studio")
+        self.per_codice.setVisible(liv != "studio" and mod in getattr(self, "con_mtp", ()))
+        self.ricorda.setVisible(liv != "studio" and (getattr(self, "puo_ricordare", False) or self.ricorda.isChecked()))
+        self.senza_chiave.setVisible(liv != "studio" and not getattr(self, "con_chiave", True))
+        r = self.demone.cmd(cmd="ai-livello", livello=liv, modello=mod,
+                            contesto=self.contesto.currentData(), code=self.per_codice.isChecked(),
+                            remember=self.ricorda.isChecked(),
+                            insisti=True)
         if not r.get("ok"):
             self.toast(r.get("errore") or r.get("err") or L("non riuscito", "failed"))
 
@@ -1008,9 +1142,7 @@ class Pagina(PaginaBase):
         Manager di un altro computer, o da ssh. Dirlo prima e' l'unica cosa
         onesta da fare.
         """
-        if QMessageBox.question(
-                self, L("Modalita' AI", "AI mode"),
-                L("Spengo il desktop?\n\n"
+        testo = (L("Spengo il desktop?\n\n"
                   "Si chiude tutto quello che hai aperto, senza salvare, e "
                   "liberi circa mezzo giga per il modello. Lo schermo diventa "
                   "nero.\n\n"
@@ -1021,8 +1153,17 @@ class Pagina(PaginaBase):
                   "half a gigabyte goes to the model. The screen goes "
                   "black.\n\n"
                   "To come back: from the Remote Manager on another computer, "
-                  "or `skillfish-ai-mode off` over ssh.")
-        ) != QMessageBox.StandardButton.Yes:
+                  "or `skillfish-ai-mode off` over ssh."))
+        rete = rete_della_sessione()
+        if rete:
+            testo += "\n\n" + L(
+                "Attenzione: la rete «%s» è salvata solo per il tuo utente. Con il "
+                "desktop si spegne anche lei, e la scheda non si raggiunge più. Prima, "
+                "nelle connessioni di rete, spunta «Tutti gli utenti possono collegarsi».",
+                "Careful: the network “%s” is saved for your user only. It goes down "
+                "with the desktop, and the board can no longer be reached. First, in the "
+                "network connections, tick “All users may connect to this network”.") % rete
+        if QMessageBox.question(self, L("Modalità AI", "AI mode"), testo) != QMessageBox.StandardButton.Yes:
             return
         # ⚠️ La risposta si guarda. Prima si buttava via: se l'helper non
         # partiva (password annullata) il pulsante non faceva niente e non
@@ -1030,16 +1171,16 @@ class Pagina(PaginaBase):
         # mano a chi usa la macchina.
         r = self.demone.cmd(cmd="ai-mode", azione="on", insisti=True)
         if not r.get("ok"):
-            QMessageBox.warning(self, L("Modalita' AI", "AI mode"),
+            QMessageBox.warning(self, L("Modalità AI", "AI mode"),
                                 r.get("errore") or r.get("err") or L(
                                     "non ci sono riuscito", "could not do it"))
             return
         # Se il desktop e' ancora in piedi dopo la risposta, qualcosa non ha
         # funzionato: meglio dirlo che lasciare un pulsante che sembra inerte.
         if not r.get("attiva"):
-            QMessageBox.warning(self, L("Modalita' AI", "AI mode"), L(
-                "La modalita' AI non si e' accesa. Da ssh: "
-                "`skillfish-ai-mode on` dice perche'.",
+            QMessageBox.warning(self, L("Modalità AI", "AI mode"), L(
+                "La modalità AI non si è accesa. Da ssh: "
+                "`skillfish-ai-mode on` dice perché.",
                 "AI mode did not come on. Over ssh, `skillfish-ai-mode on` "
                 "says why."))
 
@@ -1055,11 +1196,41 @@ class Pagina(PaginaBase):
         """
         try:
             with open(CLUSTER_STATO, encoding="utf-8") as f:
-                self.cluster.aggiorna(json.load(f))
+                dati = json.load(f)
         except (OSError, ValueError):
-            # Il servizio puo' essere spento: non e' un errore da mostrare,
-            # il riquadro dice gia' "nessuna scheda".
-            pass
+            # No board, no service, no file: the picture says "no board", also
+            # after the last one was taken out.
+            dati = {"schede": []}
+        self.cluster.aggiorna(dati)
+        altre = [(s.get("nome") or s["ip"], s["ip"]) for s in dati.get("schede") or []
+                 if s.get("ip") and not s.get("locale")]
+        if [self.cl_quale.itemData(i) for i in range(self.cl_quale.count())] != [ip for _, ip in altre]:
+            self.cl_quale.clear()
+            for nome, ip in altre:
+                self.cl_quale.addItem("%s  (%s)" % (nome, ip) if nome != ip else ip, ip)
+        self.w_togli.setVisible(bool(altre))
+
+    def _cluster_togli(self):
+        ip = self.cl_quale.currentData()
+        if not ip or QMessageBox.question(self, "Cluster", L(
+                "Tolgo %s dal cluster? Il suo nodo si ferma e la nostra chiave viene cancellata da lì.",
+                "Take %s out of the cluster? Its node stops and our key is deleted from there.")
+                % ip) != QMessageBox.StandardButton.Yes:
+            return
+        self.cl_esito.setText(L("un momento...", "a moment..."))
+        in_sfondo(lambda: self.demone.cmd(cmd="cluster", azione="togli", insisti=True, ip=ip),
+                  lambda r: self._cluster_tolta(r, ip), self)
+
+    def _cluster_tolta(self, r, ip):
+        if not r.get("ok"):
+            self.cl_esito.setText(r.get("errore") or r.get("err") or L("non riuscito", "failed"))
+        elif r.get("pulita"):
+            self.cl_esito.setText(L("%s tolta dal cluster.", "%s taken out of the cluster.") % ip)
+        else:
+            self.cl_esito.setText(L(
+                "%s tolta dall'elenco, ma non ha risposto: là il nodo può essere ancora acceso, e la nostra chiave c'è ancora.",
+                "%s taken off the list, but it did not answer: the node there may still be running, and our key is still in place.") % ip)
+        self._cluster_leggi()
 
     def _cluster_aggiungi(self):
         ip = self.cl_ip.text().strip()
@@ -1081,13 +1252,13 @@ class Pagina(PaginaBase):
         righe = []
         for x in passi:
             segno = "ok" if x.get("ok") else "no"
-            nota = (" - " + x["nota"]) if x.get("nota") else ""
-            righe.append("%s  %s%s" % (segno, x.get("passo", ""), nota))
+            nota = (" - " + in_words(x["nota"])) if x.get("nota") else ""
+            righe.append("%s  %s%s" % (segno, in_words(x.get("passo", "")), nota))
         if not r.get("ok"):
-            righe.append(r.get("errore", ""))
+            righe.append(in_words(r.get("errore") or "") or r.get("err") or L("non riuscito", "failed"))
         elif not r.get("ha_nodo"):
             righe.append(L(
-                "La scheda e' nell'elenco, ma il nodo RPC non c'e' ancora: va "
+                "La scheda è nell'elenco, ma il nodo RPC non c'è ancora: va "
                 "installato su quella macchina in /opt/skillfish-rpc.",
                 "The board is in the list, but the RPC node is not there yet: "
                 "it has to be installed on that machine in /opt/skillfish-rpc."))
@@ -1097,6 +1268,20 @@ class Pagina(PaginaBase):
         self._cluster_leggi()
 
     def _cluster_avvia(self):
+        if QMessageBox.question(self, "Cluster", L(
+                "Accendo i nodi? Il protocollo di llama.cpp non ha password: ogni nodo risponde "
+                "solo all'indirizzo di questa scheda, ma chi sta sulla stessa rete e sa fingersi "
+                "lei potrebbe usare quella GPU. Fallo solo su una rete di casa tua, e spegnili "
+                "quando hai finito.",
+                "Start the nodes? The protocol of llama.cpp has no password: each node answers "
+                "only to the address of this board, but whoever is on the same network and can "
+                "pretend to be it could use that GPU. Do it only on a network of your own, and "
+                "stop them when you are done.")) != QMessageBox.StandardButton.Yes:
+            return
+        self.cl_esito.setText(L("un momento... dopo un aggiornamento di llama.cpp il nodo va "
+                                "ricompilato, e ci vogliono alcuni minuti",
+                                "a moment... after an update of llama.cpp the node has to be "
+                                "built again, and that takes a few minutes"))
         in_sfondo(lambda: self.demone.cmd(cmd="cluster", azione="avvia", insisti=True),
                   lambda r: self._cluster_esito(r, True), self)
 
@@ -1105,6 +1290,13 @@ class Pagina(PaginaBase):
                   lambda r: self._cluster_esito(r, False), self)
 
     def _cluster_esito(self, r, acceso):
+        if not r.get("ok"):
+            ferme = ["%s  %s" % (x.get("ip"), in_words(x.get("nota") or ""))
+                     for x in r.get("schede") or [] if not x.get("ok")]
+            self.cl_esito.setText(L("non riuscito su: %s", "failed on: %s") % "\n".join(ferme) if ferme
+                                  else r.get("errore") or r.get("err") or L("non riuscito", "failed"))
+            self._cluster_leggi()
+            return
         quante = len(r.get("schede") or [])
         self.cl_esito.setText(
             (L("nodi accesi su %d schede", "nodes started on %d boards")
@@ -1184,14 +1376,14 @@ class Pagina(PaginaBase):
             # La casuale e' valida, la scelta no: si dice come stanno le cose
             # invece di far credere che sia andata.
             QMessageBox.warning(self, "AI", L(
-                "La password e' stata cambiata, ma NON in quella che hai "
+                "La password è stata cambiata, ma NON in quella che hai "
                 "scelto:\n\n%s\n\nUsa quella qui sotto.",
                 "The password was changed, but NOT to the one you chose:"
                 "\n\n%s\n\nUse the one below.") % r["errore"])
         if nuova:
             m = QMessageBox(self)
             m.setWindowTitle(L("Password di Studio", "Studio password"))
-            m.setText(L("La password nuova e':\n\n%s\n\nUtente: unsloth",
+            m.setText(L("La password nuova è:\n\n%s\n\nUtente: unsloth",
                         "The new password is:\n\n%s\n\nUser: unsloth") % nuova)
             m.setInformativeText(L("Non la salviamo da nessuna parte.",
                                    "We do not store it anywhere."))
@@ -1281,11 +1473,11 @@ class Pagina(PaginaBase):
         vs = (r or {}).get("variants") or []
         self.varianti = vs
         if not vs:
-            self.variante.addItem((r or {}).get("detail") or L("nessun GGUF trovato", "no GGUF found"))
+            self.variante.addItem(perche(r, L("nessun GGUF trovato", "no GGUF found")))
             return
         for v in vs:
             self.variante.addItem("%s  ·  %s%s" % (v.get("quant") or v.get("filename"), dim(v.get("size_bytes")),
-                                                   ("  ·  " + L("gia' scaricato", "already downloaded")) if v.get("downloaded") else ""))
+                                                   ("  ·  " + L("già scaricato", "already downloaded")) if v.get("downloaded") else ""))
         # the first Unsloth Dynamic 4-bit, or the first one that fits, is a sensible default
         for i, v in enumerate(vs):
             if (v.get("quant") or "").upper().startswith(("UD-Q4", "Q4_K_M")):
@@ -1313,7 +1505,7 @@ class Pagina(PaginaBase):
         if not r or not r.get("accepted", r.get("state") == "running"):
             self.barra.hide()
             self.b_scarica.setEnabled(True)
-            self.toast((r or {}).get("detail") or L("Studio non ha accettato il download", "Studio did not accept the download"), 6)
+            self.toast(perche(r, L("Studio non ha accettato il download", "Studio did not accept the download")), 6)
             return
         self.toast(L("Download avviato.", "Download started."))
         self.timer.setInterval(2000)
@@ -1324,7 +1516,11 @@ class Pagina(PaginaBase):
                 "prog": studio("/api/hub/download-progress?repo_id=" + urllib.request.quote(repo, safe=""), key=self.chiave, t=6) if repo else None}
 
     def _download_letto(self, r):
-        attivi = (r.get("attivi") or {}).get("downloads") or []
+        attivi = (r.get("attivi") or {}).get("downloads")
+        if attivi is None:
+            # Studio did not answer, or answered with an error: that says nothing
+            # about the download. Ask again at the next round.
+            return
         prog = r.get("prog") or {}
         pct = None
         tot = prog.get("expected_bytes") or prog.get("total_bytes")
@@ -1335,17 +1531,20 @@ class Pagina(PaginaBase):
         if pct is not None:
             self.barra.setValue(max(0, min(100, int(pct))))
         if not attivi:
-            self.barra.setValue(100)
             self.barra.hide()
             self.b_scarica.setEnabled(True)
             self.timer.setInterval(self.intervallo_ms)
-            self.toast(L("Download finito.", "Download finished."))
+            self.toast(L("Download finito.", "Download finished.") if pct is not None and pct >= 99 else
+                       L("Studio non sta più scaricando: guarda nell'elenco se il modello c'è.",
+                         "Studio is no longer downloading: check the list to see if the model is there."), 6)
             self._giro = 0
             self._modelli(True)
 
     # ---- chat
     def _nuova_chat(self):
         self.msgs = []
+        self._chat += 1             # a reply still on its way belongs to the old one
+        self.b_invia.setEnabled(True)
         self.risposta.clear()
         self.r_velocita.setText("—")
 
@@ -1366,17 +1565,19 @@ class Pagina(PaginaBase):
         self.risposta.appendPlainText("…")
         self.b_invia.setEnabled(False)
         msgs = list(self.msgs)
-        t0 = time.time()
+        t0, quale = time.time(), self._chat
 
         def chiama():
             # thinking off: a quick test wants the answer, not the reasoning
             r = studio("/v1/chat/completions", {"model": modello, "messages": msgs, "max_tokens": 512, "stream": False,
                                                 "chat_template_kwargs": {"enable_thinking": False}},
                        key=self.chiave, t=600)
-            return {"r": r, "s": time.time() - t0}
+            return {"r": r, "s": time.time() - t0, "chat": quale}
         in_sfondo(chiama, self._risposta_arrivata, self)
 
     def _risposta_arrivata(self, out):
+        if out.get("chat", self._chat) != self._chat:
+            return
         self.b_invia.setEnabled(True)
         r = out.get("r") or {}
         testo = ""
@@ -1384,8 +1585,9 @@ class Pagina(PaginaBase):
             msg = r["choices"][0]["message"]
             testo = msg.get("content") or msg.get("reasoning_content") or ""
         except (KeyError, IndexError, TypeError):
-            testo = (r.get("error") or {}).get("message") if isinstance(r.get("error"), dict) else (r.get("detail") or L("nessuna risposta", "no reply"))
-            self.msgs.pop()
+            testo = perche(r, L("nessuna risposta", "no reply"))
+            if self.msgs:
+                self.msgs.pop()     # the question that got no answer
         else:
             self.msgs.append({"role": "assistant", "content": testo})
         # replace the waiting marker with the reply
@@ -1393,7 +1595,7 @@ class Pagina(PaginaBase):
         cur.movePosition(QTextCursor.MoveOperation.End)
         cur.select(QTextCursor.SelectionType.LineUnderCursor)
         cur.removeSelectedText()
-        cur.insertText(testo.strip())
+        cur.insertText(str(testo).strip())
         self.risposta.appendPlainText("")
         uso = r.get("usage") or {}
         n = uso.get("completion_tokens")
@@ -1405,9 +1607,14 @@ class Pagina(PaginaBase):
 
     # ---- network
     def _rete(self):
-        r = self.demone.cmd(cmd="unsloth-conf-set", lan=self.lan.isChecked(), parallel=self.slot.value())
+        # the engine restarts, which can take a minute: off the GUI thread
+        lan, slot = self.lan.isChecked(), self.slot.value()
+        in_sfondo(lambda: self.demone.cmd(cmd="unsloth-conf-set", lan=lan, parallel=slot), self._rete_fatta, self)
+
+    def _rete_fatta(self, r):
         if not r.get("ok"):
-            self.toast(r.get("err") or L("non riuscito", "failed"))
+            self.toast(r.get("errore") or r.get("err") or L("non riuscito", "failed"), 8)
+            self._rete_leggi()
             return
         self._rete_leggi()
-        self.toast(L("Applicato; il motore e' stato riavviato se era acceso.", "Applied; the engine was restarted if it was on."))
+        self.toast(L("Applicato; il motore è stato riavviato se era acceso.", "Applied; the engine was restarted if it was on."))

@@ -2,6 +2,10 @@
 # capture user locale before forcing LANG=C for predictable tool output
 _loc="${LC_ALL:-${LC_MESSAGES:-${LANG:-$LANGUAGE}}}"; case "$_loc" in it*) IT=1;; *) IT=0;; esac
 export LANG=C
+# With no Bluetooth service running (no adapter in the machine) bluetoothctl waits
+# for it for ever, and conky draws nothing until every command has answered: the
+# whole panel stayed an empty square.
+btctl(){ [ -e /sys/class/bluetooth ] && timeout 2 bluetoothctl "$@" 2>/dev/null </dev/null; }
 norm(){ echo "$1" | tr 'a-f' 'A-F' | tr -d ':_-'; }
 # translate internal category key -> displayed label (IT keys are the internal ones)
 disp(){
@@ -21,7 +25,9 @@ done < <(upower -e 2>/dev/null | grep -viE 'DisplayDevice|line_power')
 declare -A CAT
 while read -r _ mac name; do
   [ -z "$mac" ] && continue
-  info=$(bluetoothctl info "$mac" 2>/dev/null)
+  # conky reads this output as its own text: a device named ${exec ...} would run it
+  name=$(printf '%s' "$name" | tr -d '$#\\')
+  info=$(btctl info "$mac")
   icon=$(echo "$info" | sed -n 's/.*Icon:[[:space:]]*//p' | head -1)
   case "$icon" in
     input-gaming) c="Gamepad" ;;
@@ -36,12 +42,12 @@ while read -r _ mac name; do
   [ -z "$b" ] && b=$(echo "$info" | sed -n 's/.*Battery Percentage:.*(\([0-9]\+\)).*/\1/p' | head -1)
   line=" $name"; [ -n "$b" ] && line=" $name  ${b}%"
   CAT["$c"]+="$line"$'\n'
-done < <(bluetoothctl devices Connected 2>/dev/null)
+done < <(btctl devices Connected)
 any=0
 for c in Gamepad Audio Tastiera Mouse Telefono PC Altro; do
   if [ -n "${CAT[$c]}" ]; then
     any=1
-    printf '${color D8A849}%s${color F1E3C6}\n' "$(disp "$c")"
+    printf '${color}%s${color1}\n' "$(disp "$c")"
     printf '%s' "${CAT[$c]}"
   fi
 done

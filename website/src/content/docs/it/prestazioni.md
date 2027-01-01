@@ -38,7 +38,7 @@ Valide per **tutti** i benchmark sotto, salvo dove indicato diversamente.
 | Risoluzione | 1920×1080 |
 | Limite FPS | nessuno (illimitato) |
 | Tipo carico | **CPU / draw-call bound** |
-| Upscaling | FSR 4 non disponibile (RDNA 4) → gamescope FSR1/NIS o OptiScaler |
+| Upscaling | nessuno in questa prova. FSR 4 su questa scheda funziona con la nostra Mesa e OptiScaler |
 
 **Risultato:** media **112 FPS** · massima **128** · minima **92** · 1% basso **101**.
 
@@ -170,7 +170,7 @@ Fino a settembre 2026 il Tuner offriva quattro profili che accoppiavano CPU e GP
 
 ## Sblocco degli 8 core — +20% reale
 
-La BC-250 ha **due core spenti via software**: la maschera di abilitazione del SMU riporta 3 core su 4 per ogni CCX. SkillFishOS la riscrive e porta la CPU a **8 core / 16 thread**, senza BIOS modificati. Lo stesso sblocco si può fare anche **prima dell'avvio**, con un programma EFI, in un solo riavvio invece del riavvio in più richiesto dal servizio di sistema.
+La BC-250 ha **due core spenti via software**: la maschera di abilitazione del SMU riporta 3 core su 4 per ogni CCX. SkillFishOS la riscrive quando glielo chiedi (Tuner → **Core** → **Sblocca gli 8 core**) e porta la CPU a **8 core / 16 thread**, senza BIOS modificati. Lo stesso sblocco si può fare anche **prima dell'avvio**, con un programma EFI, in un solo riavvio invece del riavvio in più richiesto dal servizio di sistema.
 
 Misurato sullo stesso avvio, spegnendo e riaccendendo i due core in più a caldo:
 

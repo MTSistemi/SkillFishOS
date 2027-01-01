@@ -31,13 +31,12 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 DAEMON = ROOT / "apps" / "fan" / "skillfish-fand"
 SHARED = ROOT / "system" / "usr" / "share" / "skillfish"
 
-# The daemon does sys.path.insert(0, "/usr/share/skillfish") and imports hwmon
-# from there. On a CI runner that directory does not exist -- and it should not
-# have to: a test that only passes on a machine with the package installed is
-# testing the machine, not the code. sys.path.insert only prepends, so adding
-# the repo copy here lets the import fall through to it.
-if str(SHARED) not in sys.path:
-    sys.path.append(str(SHARED))
+# The daemon and its helper import hwmon from /usr/share/skillfish. Loaded here
+# first, it is the copy of the repository: with the packages installed the tests
+# would otherwise check the code of the machine, and on a CI runner find none.
+sys.path.insert(0, str(SHARED))
+sys.modules.pop("hwmon", None)
+import hwmon  # noqa: E402
 
 
 @pytest.fixture()
@@ -46,11 +45,13 @@ def fand(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_loader("skillfish_fand", loader)
     mod = importlib.util.module_from_spec(spec)
     loader.exec_module(mod)
-    # nothing in the tests may touch the real system
+    # nothing in the tests may touch the real system, or wait for a real chip
+    monkeypatch.setattr(mod.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(mod, "CONF", str(tmp_path / "ventola.json"))
     monkeypatch.setattr(mod, "STATO", str(tmp_path / "stato.json"))
     monkeypatch.setattr(mod, "ORIGINALE", str(tmp_path / "originale.json"))
     monkeypatch.setattr(mod, "ORIGINALE_SH", str(tmp_path / "originale.txt"))
+    monkeypatch.setattr(mod, "ANSWERED", str(tmp_path / "answered.json"))
     monkeypatch.setattr(mod, "APPRESI", str(tmp_path / "appresi.json"))
     monkeypatch.setattr(mod, "CATALOGO", str(tmp_path / "catalogo.json"))
     return mod
@@ -153,7 +154,7 @@ def test_hysteresis_holds_the_fan_through_sensor_jitter(fand):
     # half a degree down is jitter, not cooling
     assert d.decidi(69.5, now, False) == d.ultimo_duty
     # ten degrees down is real
-    assert d.decidi(60.0, now, False) < d.ultimo_duty
+    assert d.decidi(60.0, now + 5, False) < d.ultimo_duty
 
 
 def test_precooling_lifts_the_floor_but_emergency_still_wins(fand):
@@ -285,6 +286,13 @@ def test_value_is_restored_before_the_mode(fand, tmp_path, monkeypatch):
     ("/x/steamapps/common/Proton - Experimental/proton waitforexitandrun", ""),
     ("/x/steamapps/common/SteamLinuxRuntime_sniper/_v2-entry-point", ""),
     ("/usr/bin/firefox", ""),
+    # how Steam really starts a Windows game, and how its process looks after
+    ("/s/SteamLaunch AppId=1091500 -- /s/steamapps/common/SteamLinuxRuntime_sniper/_v2-entry-point "
+     "--verb=waitforexitandrun -- /s/steamapps/common/Proton 10.0/proton waitforexitandrun "
+     "/s/steamapps/common/Cyberpunk 2077/REDprelauncher.exe", "Cyberpunk 2077"),
+    ("Z:\\home\\u\\.local\\share\\Steam\\steamapps\\common\\Cyberpunk 2077\\bin\\x64\\Cyberpunk2077.exe",
+     "Cyberpunk 2077"),
+    ("/x/steamapps/common/SteamWorld Dig/game", "SteamWorld Dig"),
 ])
 def test_game_name_from_command_line(fand, cmdline, expected):
     assert fand.Giochi._nome_gioco(cmdline) == expected
@@ -412,3 +420,264 @@ def test_command_lines_are_read_once_per_process(fand, monkeypatch):
     assert letture == ["400"]
     assert "200" not in righe and "400" in righe
     assert "200" not in g._righe, "a dead pid must be forgotten"
+
+
+# ------------------------------------------------- second reading, 29/12/2026
+@pytest.mark.parametrize("broken", [
+    {"minimo": "abc"}, {"emergenza": [], "isteresi": {}}, {"predittivo": "yes"},
+    {"predittivo": {"finestra": None, "guadagno": "x"}}, {"curva": [["a", 1], 5, [40, 30]]},
+    {"curva": 7, "sorgente": "x", "pwm": 3}, {"emergenza": float("nan")},
+])
+def test_wrong_values_in_the_config_become_the_default_ones(fand, broken):
+    import json
+    with open(fand.CONF, "w") as f:
+        json.dump(broken, f)
+    d = fand.Demone()
+    assert 20 <= d.conf["minimo"] <= 100
+    assert 50 <= d.conf["emergenza"] <= 105
+    assert 20 <= d.decidi(60.0, 1.0, False) <= 100
+    assert d.temperatura({}) is None
+
+
+class Sensor(object):
+    tipo = "temp"
+    unita = "C"
+
+    def __init__(self, v):
+        self.v = v
+
+    percorso = "/proc/self/stat"
+    sleeping = False
+
+    def leggi(self):
+        return self.v
+
+    def asleep(self):
+        return self.sleeping
+
+    def etichetta(self, _):
+        return "x"
+
+
+def test_a_sensor_that_stops_answering_means_full_speed_even_if_another_is_cool(fand, monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(fand.time, "monotonic", lambda: now[0])
+    d = fand.Demone()
+    d.conf["sorgente"] = ["cpu", "ssd", "gone"]
+    cpu, ssd = Sensor(80.0), Sensor(40.0)
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) == 80.0
+    cpu.v = None
+    now[0] += 1
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) == 80.0, "one failed read is not a fault"
+    now[0] += 5
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) is None
+    cpu.v = 70.0
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) == 70.0
+
+
+def test_a_card_asleep_and_a_disk_taken_out_do_not_raise_the_fan(fand, monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(fand.time, "monotonic", lambda: now[0])
+    d = fand.Demone()
+    d.conf["sorgente"] = ["0000:00:18.3:temp1", "0000:03:00.0:temp1", "nvme0:temp1", "2:0:0:0:temp1"]
+    cpu, gpu, ssd, usb = (Sensor(v) for v in (50.0, 60.0, 40.0, 30.0))
+    seen = dict(zip(d.conf["sorgente"], (cpu, gpu, ssd, usb)))
+    assert d.temperatura(seen) == 60.0
+    gpu.v, gpu.sleeping = None, True
+    usb.v, usb.percorso = None, "/nonexistent/temp1_input"
+    del seen["nvme0:temp1"]
+    for _ in range(20):
+        now[0] += 1
+        assert d.temperatura(seen) == 50.0
+    assert d.silent == ["nvme0:temp1", "2:0:0:0:temp1"]
+    # it wakes up, and the first reading fails: that is not a fault yet
+    gpu.sleeping = False
+    now[0] += 1
+    assert d.temperatura(seen) == 50.0
+    now[0] += 5
+    assert d.temperatura(seen) is None
+    # nobody else answers: a card asleep is not a reason to stay slow
+    gpu.sleeping, cpu.v = True, None
+    now[0] += 5
+    assert d.temperatura(seen) is None
+
+
+def test_a_card_asleep_stays_known_when_the_sensors_are_listed_again(fand, monkeypatch, tmp_path):
+    # the whole way, from the files of the kernel: the list is made again every ten
+    # seconds, and a card that refuses to be read must not drop out of it
+    now = [100.0]
+    monkeypatch.setattr(fand.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(fand.hwmon, "BASE", str(tmp_path))
+    for n, chip, value in ((0, "k10temp", "50000"), (1, "amdgpu", "60000")):
+        d = tmp_path / ("hwmon%d" % n)
+        (d / "device" / "power").mkdir(parents=True)
+        (d / "name").write_text(chip)
+        (d / "temp1_input").write_text(value)
+        (d / "device" / "power" / "runtime_status").write_text("active")
+    d = fand.Demone()
+    canali, _ = d._canali()
+    d.conf["sorgente"] = sorted(canali)
+    assert len(canali) == 2 and d.temperatura(canali) == 60.0
+    card = tmp_path / "hwmon1"
+    (card / "temp1_input").write_text("")            # as a read that fails: no number
+    (card / "device" / "power" / "runtime_status").write_text("suspended")
+    for _ in range(3):
+        now[0] += 10
+        assert d.temperatura(d._canali()[0]) == 50.0
+    assert d.silent == []
+    # awake and still without an answer: that one is a fault
+    (card / "device" / "power" / "runtime_status").write_text("active")
+    for _ in range(3):
+        now[0] += 10
+        t = d.temperatura(d._canali()[0])
+    assert t is None
+
+
+def test_a_sensor_lost_before_a_restart_is_still_lost_after(fand, monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(fand.time, "monotonic", lambda: now[0])
+    d = fand.Demone()
+    cpu, ssd = Sensor(80.0), Sensor(40.0)
+    d.conf["sorgente"] = ["cpu", "ssd", "never"]
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) == 80.0 and d.silent == ["never"]
+    cpu.v = None
+    d = fand.Demone()
+    d.conf["sorgente"] = ["cpu", "ssd", "never"]
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) == 40.0
+    now[0] += 5
+    assert d.temperatura({"cpu": cpu, "ssd": ssd}) is None and d.silent == ["cpu", "never"]
+    for damage in ("7", "{half", "null", '{"sources": 7}'):
+        pathlib.Path(fand.ANSWERED).write_text(damage)
+        assert fand.Demone().sources == {}
+
+
+def test_the_fan_is_taken_back_and_a_refusal_needs_three_rounds(fand, tmp_path, monkeypatch):
+    pwm = _fake_pwm(fand, tmp_path, monkeypatch, value=94, mode=2)
+    mode = tmp_path / "pwm2_enable"
+    u = fand.Uscita("test.0:pwm2")
+    u.prendi()
+    u.scrivi(50)
+    mode.write_text("2")                # what a sleep does
+    u.scrivi(100)
+    assert mode.read_text() == "1" and pwm.read_text() == "255"
+    assert not u.rifiutato
+    for n in range(3):
+        assert not u.rifiutato
+        pwm.write_text("51")            # the firmware puts its own back
+        u.scrivi(100)
+    assert u.rifiutato
+    u.scrivi(100)
+    assert not u.rifiutato
+
+
+def test_an_output_with_a_new_path_keeps_the_value_of_the_firmware(fand, tmp_path, monkeypatch):
+    _fake_pwm(fand, tmp_path, monkeypatch, value=94, mode=2)
+    fand.Uscita("test.0:pwm2").prendi()
+    other = tmp_path / "hwmon9"
+    other.mkdir()
+    pwm = _fake_pwm(fand, other, monkeypatch, value=200, mode=1)
+    u = fand.Uscita("test.0:pwm2")
+    u.prendi()
+    assert (u.originale["valore"], u.originale["modo"], u.originale["percorso"]) == (94, 2, str(pwm))
+    assert (tmp_path / "originale.txt").read_text() == "%s 94 2\n" % pwm
+
+
+def test_the_graph_starts_again_when_the_clock_is_set(fand):
+    d = fand.Demone()
+    for s in (1000, 1001, 1003):
+        d._segna("k", s, 1)
+    assert d.storia["k"] == {"t0": 1000, "v": [1, 1, None, 1]}
+    d._segna("k", 1003, 2)
+    assert len(d.storia["k"]["v"]) == 4
+    d._segna("k", 1790000000, 3)
+    assert d.storia["k"] == {"t0": 1790000000, "v": [3]}
+    d._segna("k", 1789990000, 4)
+    assert d.storia["k"] == {"t0": 1789990000, "v": [4]}
+
+
+def test_a_short_session_does_not_make_a_game_light(fand, monkeypatch):
+    now, running = [100.0], []
+    monkeypatch.setattr(fand.time, "monotonic", lambda: now[0])
+    g = fand.Giochi(fand.CONF_PREDEFINITA)
+    monkeypatch.setattr(g, "_processi", lambda: list(running))
+    line = "/x/steamapps/common/Big/g"
+
+    def session(seconds, watt):
+        running[:] = [("1", line)]
+        g.aggiorna(watt)
+        now[0] += seconds
+        running.append(("2", line))
+        starting = g.aggiorna(watt)
+        running[:] = []
+        g.aggiorna(watt)
+        now[0] += 1
+        return starting
+
+    session(10, 20.0)
+    assert g.peso("Big") is True and "Big" not in g.appresi
+    assert session(600, 80.0) is False, "a second process is not a second start"
+    assert g.appresi["Big"]["picco_watt"] == 80.0
+    session(10, 20.0)
+    assert g.appresi["Big"]["picco_watt"] == 80.0
+    session(600, 20.0)
+    assert g.peso("Big") is False
+
+
+# ---- the output of older releases, and what the windows propose ----
+
+class Channel(Sensor):
+    modo, valore = 2, 127
+
+    def __init__(self, chip, key, kind, index, value):
+        Sensor.__init__(self, value)
+        self.chip, self.chiave_chip, self.tipo, self.indice = chip, key, kind, index
+        self.chiave = "%s:%s%d" % (key, kind, index)
+
+
+def test_the_daemon_moves_from_pwm6_to_the_fan_that_turns_and_stays_there(fand, monkeypatch):
+    import json
+    monkeypatch.setattr(hwmon, "is_bc250", lambda: True)
+    key = "nct6687.2592"
+    fans = [Channel("nct6686", key, "fan", i, 1300 if i == 2 else 0) for i in (2, 6)]
+    canali = {c.chiave: c for c in fans + [Channel("k10temp", "k10temp.0", "temp", 1, 45.0)]}
+    pwm = {p.chiave: p for p in (Channel("nct6686", key, "pwm", i, 0) for i in (2, 6))}
+    d = demone(fand, attivo=False, pwm=key + ":pwm6", sorgente=[])
+    d.giro(canali, pwm)
+    state = json.loads(pathlib.Path(fand.STATO).read_text())
+    assert state["pwm"] == key + ":pwm2" and state["sorgente"] == ["k10temp.0:temp1"]
+    # the board drives the fan: its value and the temperature, not "no temperature, 100 %"
+    assert state["temperatura"] == 45.0 and state["duty"] == 49.8 and not state["in_controllo"]
+    fans[0].v = 0                          # it stops: not a reason to go back
+    d.giro(canali, pwm)
+    assert d.conf["pwm"] == key + ":pwm2"
+    # the graphics driver arrives later: it is proposed too
+    canali["amdgpu.0:temp1"] = Channel("amdgpu", "amdgpu.0", "temp", 1, 50.0)
+    d.giro(canali, pwm)
+    assert d.conf["sorgente"] == ["k10temp.0:temp1", "amdgpu.0:temp1"]
+
+
+def test_a_fan_that_stops_for_a_moment_keeps_its_output(fand, monkeypatch):
+    monkeypatch.setattr(hwmon, "is_bc250", lambda: True)
+    key = "nct6687.2592"
+    fans = [Channel("nct6686", key, "fan", i, 1300) for i in (2, 6)]
+    canali = {c.chiave: c for c in fans + [Channel("k10temp", "k10temp.0", "temp", 1, 45.0)]}
+    pwm = {p.chiave: p for p in (Channel("nct6686", key, "pwm", i, 0) for i in (2, 6))}
+    d = demone(fand, attivo=False, pwm=key + ":pwm6", sorgente=[])
+    d.giro(canali, pwm)
+    fans[1].v = 0
+    d.giro(canali, pwm)
+    assert d.conf["pwm"] == key + ":pwm6"
+
+
+def test_the_helper_fills_in_what_a_new_system_has_not_chosen(monkeypatch):
+    loader = importlib.machinery.SourceFileLoader("skillfish_fan_helper", str(DAEMON.with_name("skillfish-fan-helper")))
+    helper = importlib.util.module_from_spec(importlib.util.spec_from_loader("skillfish_fan_helper", loader))
+    loader.exec_module(helper)
+    monkeypatch.setattr(hwmon, "elenca", lambda: ([], []))
+    monkeypatch.setattr(hwmon, "suggested", lambda c, p: ("chip.0:pwm2", ["cpu.0:temp1"]))
+    curve = [[40, 30], [80, 100]]
+    done = helper.pulisci(helper.complete({"attivo": True, "curva": curve}))
+    assert done["pwm"] == "chip.0:pwm2" and done["sorgente"] == ["cpu.0:temp1"]
+    kept = helper.complete({"attivo": True, "curva": curve, "pwm": "chip.0:pwm4", "sorgente": ["x.0:temp3"]})
+    assert kept["pwm"] == "chip.0:pwm4" and kept["sorgente"] == ["x.0:temp3"]
+    assert "pwm" not in helper.complete({"attivo": False, "curva": curve})      # off: nothing to choose

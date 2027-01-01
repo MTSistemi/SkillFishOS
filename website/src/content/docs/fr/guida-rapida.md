@@ -5,17 +5,17 @@ group: Introduction
 order: 3
 ---
 
-Vous avez installé SkillFishOS (voir [Installation](/fr/docs/installazione)) et vous en êtes au premier démarrage. Cette page est une **liste rapide** pour partir tout de suite : tout le reste est déjà configuré et fonctionne.
+Vous avez installé SkillFishOS (voir [Installation](/fr/docs/installazione)) et vous en êtes au premier démarrage. Cette page est une **liste rapide** pour partir tout de suite.
 
 ## En une ligne
 
-> On allume → on est déjà sur le bureau réglé → on branche une manette → on ajoute ses jeux → on joue. Pas de terminal, pas de réglages.
+> On allume → on choisit ses programmes → on allume le gouverneur GPU → on branche une manette → on ajoute ses jeux → on joue. Pas de terminal.
 
-## 1. Le premier démarrage (tout est prêt)
+## 1. Le premier démarrage
 
-Au premier démarrage vous arrivez sur un bureau **KDE Plasma 6** en thème steampunk, avec un noyau optimisé, le gouverneur V/F, la courbe GPU d'usine, tout le nécessaire pour jouer et les instantanés **déjà actifs**. En haut à droite, l'**affichage système** montre en temps réel le CPU, le GPU, les températures, la mémoire, le ventilateur et les appareils Bluetooth connectés.
+Au premier démarrage vous arrivez sur un bureau **KDE Plasma 6** en thème steampunk, avec notre noyau, notre pilote graphique, les 40 unités de calcul et les instantanés **déjà actifs**. En haut à droite, l'**affichage système** montre en temps réel le CPU, le GPU, les températures, la mémoire, le ventilateur et les appareils Bluetooth connectés.
 
-Vous n'avez pas de pilotes à installer, pas de fréquences à régler, rien à activer : le système démarre « à compatibilité maximale ».
+Une fenêtre demande **quels programmes vous voulez** : Steam, Heroic, un navigateur et quelques autres. Les plus courants sont déjà cochés : vérifiez la liste et confirmez. Ils sont téléchargés depuis internet, connectez-vous donc d'abord au réseau (étape suivante).
 
 ## 2. Se connecter au réseau
 
@@ -32,27 +32,26 @@ Détails et dépannage → [Jeu](/fr/docs/gaming) et [Dépannage](/fr/docs/risol
 
 ## 4. Ajouter vos jeux
 
-- **Steam** est déjà installé et relié à gamescope et MangoHud. Connectez-vous et installez vos jeux : les titres Windows tournent avec **Proton**.
-- **Epic / GOG** → [Heroic](/fr/docs/gaming).
-- **Émulation** → lancez **EmuDeck**, choisissez vos émulateurs, puis jouez depuis l'interface **ES-DE**. Les ROM, les BIOS et les clés, c'est vous qui les ajoutez (voir la note légale dans [Jeu](/fr/docs/gaming)).
+- **Steam** et **Epic / GOG** (par [Heroic](/fr/docs/gaming)) font partie des programmes de la fenêtre du premier démarrage. Connectez-vous et installez vos jeux : les titres Windows tournent avec **Proton**.
+- **Émulation** → ouvrez Control Center → **Émulateurs**, lancez **EmuDeck**, choisissez vos émulateurs, puis jouez depuis l'interface **ES-DE**. Les ROM, les BIOS et les clés, c'est vous qui les ajoutez (voir la note légale dans [Jeu](/fr/docs/gaming)).
 
-## 5. (Facultatif) Pousser le matériel
+## 5. Allumer le gouverneur GPU
 
-SkillFishOS démarre avec la courbe GPU d'usine (profil **Performance**, plafond à 2100 MHz) pour être sûr sur n'importe quelle carte. Quand vous voulez la changer, ouvrez le **[Tuner](/fr/docs/control-center)** et choisissez un profil :
+Sur une nouvelle installation, le GPU tourne à la fréquence du pilote, sûre sur n'importe quelle carte et plus lente que ce qu'elle pourrait être. Ouvrez le **[Tuner](/fr/docs/control-center)** dans le Control Center et allumez **Governor** : il utilise notre courbe, avec un plafond à 2100 MHz. Si votre refroidissement est modeste, choisissez un profil plus bas :
 
 **Cautious → Balanced → Performance**
 
-Le Tuner **essaie chaque courbe sur votre propre BC-250** pendant 25 secondes et **revient en arrière** tout seul si la carte ne tient pas. C'est la façon sûre de trouver la limite de votre puce (voir [GPU et overclock](/fr/docs/gpu-overclock)).
+Quand vous changez la courbe, le Tuner **l'essaie sur votre propre BC-250** pendant 25 secondes et **revient en arrière** tout seul si la carte ne tient pas (voir [GPU et overclock](/fr/docs/gpu-overclock)). Sur la même page, **Cœurs** → **Débloquer les 8 cœurs** fait passer le CPU de 6 à 8 cœurs.
 
 ## 6. (Facultatif) Allumer l'IA locale
 
-Quand vous avez besoin d'un assistant d'IA hors ligne, ouvrez le **panneau d'IA** et démarrez [Unsloth Studio](/fr/docs/ai-locale). À retenir : l'IA et les jeux lourds ne s'utilisent **pas** en même temps (même GPU, même mémoire). Le moteur éteint, le GPU repart entièrement au jeu.
+Quand vous avez besoin d'un assistant d'IA hors ligne, ouvrez Control Center → **AI** et cliquez sur **Installer** : cela télécharge [Unsloth Studio](/fr/docs/ai-locale). À retenir : l'IA et les jeux lourds ne s'utilisent **pas** en même temps (même GPU, même mémoire). Le moteur éteint, le GPU repart entièrement au jeu.
 
 ## À savoir tout de suite
 
 - **Ne réactivez pas la mise en veille** : sur la BC-250 elle est cassée et la carte ne se réveille pas (voir [Bureau](/fr/docs/desktop)).
 - Utilisez un écran **DisplayPort** ou un adaptateur **passif** ; les adaptateurs DP→HDMI **actifs** cassent le son.
-- Vous avez un **filet de sécurité** : un instantané Btrfs est pris avant et après chaque mise à jour ; si les choses tournent mal, revenez en arrière depuis le menu GRUB → *SkillFishOS snapshots* (voir [Stockage et instantanés](/fr/docs/storage-snapshot)).
+- Vous avez un **filet de sécurité** : un instantané Btrfs est pris avant et après chaque mise à jour ; si les choses tournent mal, ouvrez Control Center → **Instantanés** et cliquez sur **Revenir à celui-ci** (voir [Stockage et instantanés](/fr/docs/storage-snapshot)).
 
 ## Et ensuite ?
 

@@ -66,7 +66,7 @@ for f in "$BOOT"/vmlinuz-* "$BOOT"/initrd.img-*; do
         chmod --reference="$f" "$tmp" 2>/dev/null
     else
         rm -f "$tmp"
-        echo "skillfish-fix-boot-extents: non sono riuscito a riscrivere $f" >&2
+        echo "skillfish-fix-boot-extents: could not rewrite $f" >&2
         sospetti=$((sospetti + 1))
         continue
     fi
@@ -82,16 +82,16 @@ for f in "$BOOT"/vmlinuz-* "$BOOT"/initrd.img-*; do
     # verifica che mancava, e per mesi lo script ha "funzionato" senza fare
     # niente.
     if ha_buchi "$f"; then
-        echo "skillfish-fix-boot-extents: ATTENZIONE, $f ha ancora dei buchi:" >&2
-        echo "   GRUB potrebbe non riuscire ad avviarlo (issue #12)." >&2
+        echo "skillfish-fix-boot-extents: WARNING, $f still has holes:" >&2
+        echo "   GRUB may not be able to start it (issue #12)." >&2
         sospetti=$((sospetti + 1))
     fi
 done
 sync
 
-echo "skillfish-fix-boot-extents: riscritti $riscritti file in $BOOT"
+echo "skillfish-fix-boot-extents: $riscritti files rewritten in $BOOT"
 if [ "$sospetti" -gt 0 ]; then
-    echo "skillfish-fix-boot-extents: $sospetti file restano sospetti" >&2
+    echo "skillfish-fix-boot-extents: $sospetti files are still suspect" >&2
 fi
 # Si esce comunque bene: se qui si fallisse, l'installazione morirebbe subito
 # dopo e l'utente si ritroverebbe con meno di quanto ha adesso. Il messaggio

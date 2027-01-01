@@ -6,17 +6,24 @@ told when it is shown and hidden, so only the visible one polls the machine.
 """
 import importlib
 import os
+import subprocess
+import sys
 
-from PyQt6.QtCore import QRect, QSize, Qt, QTimer
+from PyQt6.QtCore import QRect, QSize, Qt, QThread, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel,
-                             QMainWindow, QPushButton, QScrollArea, QStackedWidget,
-                             QVBoxLayout, QWidget)
+                             QMainWindow, QMessageBox, QPushButton, QScrollArea,
+                             QStackedWidget, QVBoxLayout, QWidget)
 
 from . import VERSIONE, stile
 from .comune import ICONA, ICONE, L, e_bc250
 from .demone import Demone
 from .pad import Pad, invia_tasto
+
+try:
+    from palette import watch
+except ImportError:
+    watch = None                      # an older skillfish-base: no live themes
 
 # key, Italian, English, icon file, module under pagine/
 SEZIONI = [
@@ -33,6 +40,14 @@ SEZIONI = [
     ("console",   "Console",    "Console",   "skillfish-console",        "console"),
     ("iso",       "ISO",        "ISO",       "skillfish-iso-mount",      "iso"),
 ]
+
+
+def icona_sezione(nome):
+    """The icon of a section: the one of the icon theme in use, when it has its
+    own (Abyss does), otherwise the brass one shipped with the application."""
+    png = os.path.join(ICONE, nome + ".png")
+    nostra = QIcon(png) if os.path.exists(png) else QIcon()
+    return nostra if stile.PALETTE["name"] == "steampunk" else QIcon.fromTheme(nome, nostra)
 
 
 class PaginaBase(QWidget):
@@ -56,6 +71,7 @@ class PaginaBase(QWidget):
         area.setFrameShape(QFrame.Shape.NoFrame)
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         dentro = QWidget()
+        dentro.setObjectName("pagina")
         v = QVBoxLayout(dentro)
         v.setContentsMargins(22, 18, 22, 18)
         v.setSpacing(14)
@@ -93,7 +109,7 @@ class PaginaBase(QWidget):
 
 
 class Finestra(QMainWindow):
-    def __init__(self, pagina_iniziale="stato"):
+    def __init__(self, pagina_iniziale="stato", file_da_aprire=None):
         super().__init__()
         self.setWindowTitle("SkillFishOS Control Center")
         if os.path.exists(ICONA):
@@ -102,6 +118,9 @@ class Finestra(QMainWindow):
         self.bc250 = e_bc250()
         self.pagine = {}
         self.attuale = None
+        self.senza_domande = False      # closed by the system, or already asked
+        # a recording given on the command line: the Monitor opens it
+        self.file_da_aprire = file_da_aprire
 
         centro = QWidget()
         centro.setObjectName("centro")
@@ -112,11 +131,11 @@ class Finestra(QMainWindow):
 
         # --- the column of sections
         lato = QFrame()
-        lato.setFixedWidth(168)
-        lato.setStyleSheet("QFrame{background:#110d09;border-right:1px solid %s;}" % stile.SCHEDA_BORDO)
+        lato.setObjectName("colonna")
+        lato.setFixedWidth(184)
         lv = QVBoxLayout(lato)
         lv.setContentsMargins(10, 14, 10, 12)
-        lv.setSpacing(2)
+        lv.setSpacing(3)
         testa = QHBoxLayout()
         logo = QLabel()
         pm = QPixmap(ICONA)
@@ -137,10 +156,8 @@ class Finestra(QMainWindow):
             b.setObjectName("lato")
             b.setCheckable(True)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            png = os.path.join(ICONE, icona + ".png")
-            if os.path.exists(png):
-                b.setIcon(QIcon(png))
-                b.setIconSize(QSize(20, 20))
+            b.setIcon(icona_sezione(icona))
+            b.setIconSize(QSize(22, 22))
             b.clicked.connect(lambda _c=False, k=chiave: self.mostra(k))
             self.gruppo.addButton(b)
             self.bottoni[chiave] = b
@@ -158,11 +175,11 @@ class Finestra(QMainWindow):
         self.pila = QStackedWidget()
         destra.addWidget(self.pila, 1)
         self.et_toast = QLabel("")
-        self.et_toast.setStyleSheet("QLabel{background:#2c2318;color:%s;padding:6px 14px;"
-                                    "border-top:1px solid %s;}" % (stile.OTTONE, stile.SCHEDA_BORDO))
+        self.et_toast.setObjectName("avviso")
         self.et_toast.setWordWrap(True)
         self.et_toast.hide()
         destra.addWidget(self.et_toast)
+        destra.addWidget(self._avviso_tema())
         fuori.addLayout(destra, 1)
         self._toast_timer = QTimer(self)
         self._toast_timer.setSingleShot(True)
@@ -175,6 +192,50 @@ class Finestra(QMainWindow):
         self.pad = Pad(self)
         self.pad.tasto.connect(self._dal_pad)
         self.pad.collegato.connect(self._pad_collegato)
+        if watch:
+            watch(self, self._tema_nuovo)
+
+    # ---- the theme of the desktop changed while the window is open -------------
+    def _avviso_tema(self):
+        """The strip that offers to open the window again. It is not done alone:
+        a curve being drawn or a test in progress would be lost."""
+        self.r_tema = QFrame()
+        self.r_tema.setObjectName("nuovo_tema")
+        r = QHBoxLayout(self.r_tema)
+        r.setContentsMargins(22, 7, 22, 7)
+        r.setSpacing(10)
+        testo = QLabel(L("Il tema del desktop è cambiato. Salva le modifiche in corso, poi riapri la finestra.",
+                         "The desktop theme changed. Save the changes in progress, then open the window again."))
+        testo.setWordWrap(True)
+        r.addWidget(testo, 1)
+        b = QPushButton(L("Riapri", "Open again"))
+        b.setObjectName("primario")
+        b.clicked.connect(lambda _c=False: self.riapri())
+        r.addWidget(b)
+        dopo = QPushButton(L("Più tardi", "Later"))
+        dopo.clicked.connect(self.r_tema.hide)
+        r.addWidget(dopo)
+        self.r_tema.hide()
+        return self.r_tema
+
+    def _tema_nuovo(self, colori):
+        self.r_tema.setVisible(colori != stile.PALETTE)
+
+    def riapri(self):
+        """Start again on the same section. False when it could not be done."""
+        if not self._si_puo_chiudere():
+            return False
+        self.senza_domande = True         # asked just now
+        try:
+            subprocess.Popen([sys.executable, os.path.abspath(sys.argv[0]), "--pagina", self.attuale or "stato"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            self.senza_domande = False
+            self.toast(L("Tema cambiato: chiudi e riapri questa finestra.",
+                         "Theme changed: close this window and open it again."), 8)
+            return False
+        self.close()
+        return True
 
     def _pad_collegato(self, si):
         if si:
@@ -236,7 +297,25 @@ class Finestra(QMainWindow):
         self.et_toast.show()
         self._toast_timer.start(int(secondi * 1000))
 
+    def _si_puo_chiudere(self):
+        """Ask first when closing would cut something the user is waiting for: a
+        thread says so with `lungo`, its name for the question."""
+        lunghi = sorted({t.lungo for t in self.findChildren(QThread)
+                         if getattr(t, "lungo", "") and t.isRunning()})
+        if not lunghi or self.senza_domande:
+            return True
+        r = QMessageBox.question(
+            self, L("Chiudere lo stesso?", "Close anyway?"),
+            L("È ancora in corso: %s. Se chiudi adesso si ferma a metà e andrà rifatto.",
+              "Still in progress: %s. If you close now it stops half way and has to be done again.")
+            % ", ".join(lunghi),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        return r == QMessageBox.StandardButton.Yes
+
     def closeEvent(self, ev):
+        if not self._si_puo_chiudere():
+            ev.ignore()
+            return
         self.pad.ferma()
         for p in self.pagine.values():
             try:
@@ -261,7 +340,7 @@ class PaginaErrore(PaginaBase):
     def costruisci(self):
         v = self.corpo_scorrevole()
         v.addWidget(stile.intestazione(self.chiave, L(
-            "Questa sezione non si e' aperta. L'errore e' qui sotto: e' un guasto nostro, "
+            "Questa sezione non si è aperta. L'errore è qui sotto: è un guasto nostro, "
             "segnalalo su GitHub.", "This section did not open. The error is below: it is our "
             "fault, please report it on GitHub.")))
         e = QLabel(str(self.errore))

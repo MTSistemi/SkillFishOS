@@ -5,7 +5,7 @@ group: Używanie
 order: 2
 ---
 
-SkillFishOS ma w zestawie **lokalną AI**: modele do rozmowy i do kodu działające w całości na grafice BC-250, **bez chmury**, bez wysyłania czegokolwiek na zewnątrz. Jedno kliknięcie włącza je i wyłącza, więc grafika i pamięć wracają do dyspozycji, gdy chcesz zagrać.
+SkillFishOS uruchamia **lokalną AI**: modele do rozmowy i do kodu działające w całości na grafice BC-250, **bez chmury**, bez wysyłania czegokolwiek na zewnątrz. Silnika nie ma w obrazie, bo jest duży i nie każdy go chce: otwórz Control Center → **AI** i naciśnij **Zainstaluj**. Potem jedno kliknięcie włącza go i wyłącza, więc grafika i pamięć wracają do dyspozycji, gdy chcesz zagrać.
 
 ![Sekcja SI w Control Center: silnik, modele, pamięć i próbny czat](/img/control-center-ai.png)
 
@@ -55,6 +55,12 @@ Pulpit zajmuje pamięć, której mógłby użyć model. W sekcji AI się go wył
 Od tej chwili maszyną steruje się z Remote Managera na innym komputerze albo przez ssh. Model dla samego silnika wybiera się wcześniej, w tej samej karcie.
 
 Przy wyłączonym pulpicie ekran pokazuje adresy maszyny, dużymi literami nazwę **używanego modelu**, **tokeny na sekundę** (teraz i średnio) oraz obciążenie GPU. Gdy model się zmienia, nazwa zmienia się sama. Model tworzący obrazy nie ma tokenów i ta część pozostaje pusta.
+
+Przy jednym z dwóch poziomów *tylko silnik* karta **Pamięć** ma też:
+
+- **Kontekst**: ile tekstu model ma w pamięci. *Tyle, ile się zmieści* to zwykły wybór; do programowania wybierz co najmniej 32k.
+- **Szybciej przy zmienianiu kodu**: pomaga, gdy model przepisuje tekst, który ma już przed sobą, i tylko z niektórymi modelami. Do rozmowy zostaw wyłączone.
+- **Zapamiętuj na SSD to, co już przeczytał**: po restarcie długi tekst nie jest czytany od początku. Zajmuje do 16 GB, a to, co zostaje zapisane, zawiera twoje rozmowy: wyłączenie tej opcji je kasuje.
 
 ## Więcej niż jedna płyta
 

@@ -48,34 +48,22 @@ if [ -z "$profilo" ]; then
     if /usr/local/bin/skillfish-is-bc250 2>/dev/null; then profilo=bc250; else profilo=generic; fi
 fi
 
-case "${LANG:-en}" in it*) L=it ;; pl*) L=pl ;; uk*) L=uk ;; *) L=en ;; esac
+L() { printf '%s' "$2"; }
+Lf() { shift; _f="$1"; shift; printf "$_f" "$@"; }
+[ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
 
 if [ "$profilo" = bc250 ]; then
     # An unstable overclock is worth interrupting for.
     urgenza=critical
-    case "$L" in
-      it) titolo="SkillFishOS — ripreso da un blocco"
-          testo="Il sistema non si era spento correttamente (blocco n°${count:-?}).\nSe succede di nuovo, apri il Tuner e scendi di uno scalino con CPU/GPU (Trova il massimo)." ;;
-      pl) titolo="SkillFishOS — po zawieszeniu"
-          testo="System nie został wyłączony poprawnie (zawieszenie nr ${count:-?}).\nJeśli powtórzy się to ponownie, otwórz Tuner i obniż CPU/GPU o jeden stopień (Znajdź moje maksimum)." ;;
-      uk) titolo="SkillFishOS — відновлено після зависання"
-          testo="Систему не було вимкнено належним чином (зависання №${count:-?}).\nЯкщо це повториться, відкрийте Tuner і знизьте CPU/GPU на один щабель (Знайти мій максимум)." ;;
-      *)  titolo="SkillFishOS — recovered from a freeze"
-          testo="The system did not shut down cleanly (freeze #${count:-?}).\nIf it happens again, open the Tuner and step your CPU/GPU down one notch (Find my max)." ;;
-    esac
+    titolo="SkillFishOS — $(L "ripreso da un blocco" "recovered from a freeze")"
+    testo="$(Lf "Il sistema non si era spento correttamente (blocco n°%s)." "The system did not shut down cleanly (freeze #%s)." "${count:-?}")
+$(L "Se succede di nuovo, apri il Tuner e scendi di uno scalino con CPU/GPU (Trova il massimo)." "If it happens again, open the Tuner and step your CPU/GPU down one notch (Find my max).")"
 else
     # On ordinary hardware this is information, not an alarm.
     urgenza=normal
-    case "$L" in
-      it) titolo="SkillFishOS — spegnimento anomalo"
-          testo="La sessione precedente non si è chiusa correttamente (episodio n°${count:-?}).\nPuò essere mancata la corrente, un riavvio forzato o un blocco: se si ripete, guarda /var/log/skillfish-freeze.log." ;;
-      pl) titolo="SkillFishOS — nieprawidłowe wyłączenie"
-          testo="Poprzednia sesja nie zakończyła się poprawnie (zdarzenie nr ${count:-?}).\nMogła to być utrata zasilania, wymuszony restart lub zawieszenie: jeśli się powtórzy, sprawdź /var/log/skillfish-freeze.log." ;;
-      uk) titolo="SkillFishOS — некоректне вимкнення"
-          testo="Попередній сеанс завершився неналежним чином (подія №${count:-?}).\nЦе могло бути зникнення живлення, примусове перезавантаження або зависання: якщо повториться, перегляньте /var/log/skillfish-freeze.log." ;;
-      *)  titolo="SkillFishOS — unclean shutdown"
-          testo="The previous session did not end cleanly (event #${count:-?}).\nIt may have been a power cut, a forced reset or a hang: if it repeats, check /var/log/skillfish-freeze.log." ;;
-    esac
+    titolo="SkillFishOS — $(L "spegnimento anomalo" "unclean shutdown")"
+    testo="$(Lf "La sessione precedente non si è chiusa correttamente (episodio n°%s)." "The previous session did not end cleanly (event #%s)." "${count:-?}")
+$(L "Può essere mancata la corrente, un riavvio forzato o un blocco: se si ripete, guarda /var/log/skillfish-freeze.log." "It may have been a power cut, a forced reset or a hang: if it repeats, check /var/log/skillfish-freeze.log.")"
 fi
 
 notify-send -a SkillFishOS -i skillfishos -u "$urgenza" "$titolo" "$testo" 2>/dev/null || true

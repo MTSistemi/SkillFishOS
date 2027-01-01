@@ -23,13 +23,13 @@ Die Begriffe, die sich durch die ganze Dokumentation ziehen, jeder in einer Zeil
 
 **RDNA 2** — die Grafikarchitektur von AMD in dieser GPU (dieselbe Familie wie die aktuellen Konsolen).
 
-**Zen 2** — die CPU-Architektur von AMD in dieser APU (**8 Kerne / 16 Threads**: die Platine zeigt 6, SkillFishOS schaltet die anderen beiden über die SMU frei).
+**Zen 2** — die CPU-Architektur von AMD in dieser APU (**8 Kerne / 16 Threads**: die Platine zeigt 6, SkillFishOS kann die anderen beiden auf Wunsch über die SMU freischalten).
 
 **GDDR6** — der Speichertyp der Platine: schnell und hier von CPU und GPU **gemeinsam genutzt**.
 
 **UMA** — *Unified Memory Architecture*: CPU und GPU benutzen **denselben** Speichervorrat (die rund 16 GB GDDR6).
 
-**GTT** — *Graphics Translation Table*: der Mechanismus, mit dem die GPU über den eigenen Grafikspeicher hinaus Systemspeicher nutzen kann. SkillFishOS erweitert ihn, sodass Vulkan rund 13 GiB sieht (nützlich für die KI).
+**GTT** — *Graphics Translation Table*: der Mechanismus, mit dem die GPU über den eigenen Grafikspeicher hinaus Systemspeicher nutzen kann. SkillFishOS erweitert ihn auf 13,5 GiB (nützlich für die KI).
 
 ## Takte, Spannungen, Wärme
 
@@ -45,7 +45,7 @@ Die Begriffe, die sich durch die ganze Dokumentation ziehen, jeder in einer Zeil
 
 **Vid** — die Spannung, die der Chip bei einem bestimmten Takt anfordert. Auf der BC-250 liegt die harte Grenze bei **1,325 V**.
 
-**Temperaturschutz** — der Wächter des Systems, der die Takte senkt, sobald 85 °C überschritten werden.
+**Temperaturschutz** — das, was die Takte senkt, wenn es zu heiß wird: für die GPU erledigt das der Governor ab 88 °C, und kräftig bei 93; für die CPU liegt die Grenze bei 95 °C, außer du setzt im Tuner eine niedrigere.
 
 **Wärmestau (heat-soak)** — die angesammelte Wärme, die unmittelbar hintereinander gefahrene Messungen verfälscht: lass die Platine zwischen den Durchläufen abkühlen.
 
@@ -69,9 +69,9 @@ Die Begriffe, die sich durch die ganze Dokumentation ziehen, jeder in einer Zeil
 
 **Snapper** — das Werkzeug, das vor und nach Aktualisierungen automatisch Btrfs-Schnappschüsse anlegt.
 
-**grub-btrfs** — lässt die Schnappschüsse im GRUB-Menü erscheinen, um schon beim Start zurückzukehren.
+**grub-btrfs** — lässt die Schnappschüsse im GRUB-Menü erscheinen, um sie nur lesbar zu starten und Dateien zu retten.
 
-**APT-Pinning** — ein Paket auf einer geprüften Fassung festhalten, für die Bestandteile, die auf dieser Hardware heikel sind.
+**APT-Pinning** — APT sagen, welche Pakete es nicht nehmen darf. SkillFishOS benutzt es, um Discover draußen zu halten.
 
 **reprepro** — das Werkzeug, mit dem die signierte APT-Paketquelle von SkillFishOS verwaltet wird.
 

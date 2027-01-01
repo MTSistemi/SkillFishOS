@@ -2,7 +2,181 @@
 
 All notable changes to SkillFishOS. Dates are ISO-8601.
 
-## [Unreleased]
+## [Unreleased] — 26.12.8
+
+Waiting for Mesa 26.3.4 and kernel 7.4.1.
+
+### Added
+- **AI mode**: how much text the model keeps in mind, a faster mode for editing code, and, if asked, what the engine has already read kept on the SSD across restarts.
+- **GE-Proton 11-20**: *Fix Direct3D 12* makes a corrected copy of this release too.
+- The colours of every window, of the Remote Manager pages and of the Hub follow the theme of the desktop.
+- Remote Manager: the ZeroTier card installs ZeroTier, which Debian does not have.
+- The Hub shows what else a removal takes along, and the reviews of Flatpak applications.
+- The first-start window and the Status page say that the GPU governor is off on a new BC-250, and open the Tuner.
+
+### Changed
+- The memory of the conversation of AI models is kept at 8 bits: half the space, and long texts read up to 3.5 times faster.
+- The fan speeds up when a load starts and slows down gradually; a load that wobbles no longer moves it.
+- The corrected GE-Proton copies are at the top of the Proton list.
+- The Hub in the browser lists our service packages by name, each with its icon, and no longer shows an entry called *conky*.
+- On a phone, the buttons at the top of the Remote Manager fit the screen.
+- AI page: without the engine, *Install* is the button in evidence and the ones that need it are off.
+- In the Hub and in the Control Center, names are no longer boxed or cut, and dates are written the short way.
+- The Remote Manager window switches the Games, Profiles and Snapshots pages too.
+- Command line tools and notices follow the language of the system, and speak English where there is no translation. All nine languages are there, `skillfish-rollback` included.
+
+### Fixed
+- A video in the browser, or any steady movement on the desktop, held the GPU of the BC-250 at 2100 MHz: 84 W instead of 34. Games and AI models run as fast as before.
+- ROCm no longer takes the BC-250 down (kernel patch 0325, with 7.4.1).
+- `sudo skillfish-rollback`, `skillfish-cu` and the other commands of the guides answered *command not found* since Debian shortened the path of `sudo`.
+- Remote Manager: AI-Ops answers in the language of the page, not always in Italian, and so does the note of the heat rule.
+- **Fan control on a new BC-250** drove an output with nothing attached, so the curve had no effect. The output is now the one of the fan that turns, also for who has the wrong one saved, and processor and GPU are the temperatures to start from.
+- *Test PWM* watches the fan of the output being tested, not the first one that turns.
+- A ZeroTier source that is switched off no longer counts as one: the button adds the working one.
+- German, French and Brazilian Portuguese speak to the reader in one way only, in the applications, in the Remote Manager and on the website.- Profiles set the fan without opening its page first.
+- ISO: the installer asks once more before it starts writing on the disk.
+- In AI mode the button that brings the desktop back is always in the Remote Manager, even with the AI card off.
+- Remote Manager: the *Turbo* and *Crazy* presets named a GPU clock, 2200 MHz, over the 2100 they set; two addresses of the API that no page used, and that moved the GPU to 2200 MHz, are gone.
+- Remote Manager: the fan page says when its service is off, instead of *The change was refused*.
+- With the fan control off, the daemon says what the board does with the fan, not a curve that is not in charge, and the fan page starts on *Balanced*.
+- The Remote Manager window names the account that really exists, not always *skillfish*, and installing Unsloth from the browser works for that account too.
+- *System information* speaks all nine languages.
+- `skillfish-rollback --list` shows the hour of the clock, as the windows do, and not UTC.
+- The list of the emulators describes them in the language of the window, and the name of the ceiling in the Tuner chart is never cut.
+- A fan sensor that stops answering means full speed, and the fan is taken back after a sleep.
+- An update no longer turns Unsloth back on, nor replaces settings changed by hand.
+- Adding a repository or a key never replaces one that is already there.
+- A graphics card asleep or a disk taken out no longer keeps the fan at full speed.
+- Remote Manager: the heat rule no longer says that the *Stock* preset was applied when it was refused, as on a computer that is not a BC-250.
+- `skillfish-memcfg restore` asks the firmware to use the settings it writes back, as `set` does.
+- The programs chosen at the first start wait for the network, and try again when a download drops.
+- The first-start window stays alive while the password is asked, without a time limit, and a click anywhere on an application ticks it.
+- The Console starts at the resolution chosen in the Control Center from the login screen too.
+- The CPU tests bring sysbench along: without it every setting was called unstable.
+- A GPU calibration cut short never leaves the voltage it was trying behind.
+- An unexpected error no longer closes the window it happens in: every application says what went wrong and stays open.
+- In AI mode, with no desktop running, a program that crashes no longer leaves the system marked as degraded.
+- Monitor: the lines of a chart keep their names when the window is narrow. The Status page no longer shows the processor as if it were the graphics driver.
+- Without OpenCL the GPU calibration says so, instead of reporting a hung GPU and raising the voltage to the limit. The program that checks the GPU speaks English.
+- **Remote Manager, security**: the description of a program in the web Hub cannot run code in the page; only the pages of the panel give it orders; the password of the remote desktop is no longer on a command line; a program that takes the place of Unsloth Studio is not sent its key; a guest login does not clear the count of failed attempts; changing the panel from its window asks for the password.
+- Remote Manager: a GPU curve on trial ends by itself when the page is closed, and stopping the service puts the values being tried back.
+- Remote Manager: the test of the compute units was cut before its end and left the GPU on 8 of them.
+- Remote Manager: a refused change says why, and a saving, a Wake-on-LAN or a desktop that did not work is not reported as done.
+- Switching off a repository whose file holds more than one, such as Debian with its security updates, switches all of them.
+- **Restore points**: the ones of an update are kept for five updates, those of a new kernel on a count of their own, and starting the machine no longer pushes them out. The boot menu does not offer the ones already deleted.
+- Going back after a restore leaves a system that starts, also when the boot menu was written in between; a restored system is not reported as hung, and a kernel still waiting to be installed does not enter it.
+- BC-250: the storage heartbeat restarts the board when the disk hangs, and only then. A broken Python would have restarted it for ever.
+- **Kernel**: the packages downloaded from GitHub are checked against the sums in our signed archive; a download that drops is taken up again by itself; a kernel that cannot be installed is tried three times, not at every start. The machine switches off at once also while a kernel is being downloaded.
+- Turning the CPU P-states off with a full /boot no longer leaves a system that does not start.
+- Turning the 8-core unlock off turns off the one before GRUB too.
+- The spare copy of GRUB, the one many BC-250 boards start from, is renewed together with GRUB.
+- An encrypted disk always shows the question for the passphrase.
+- An ISO image that is still in use is not reported as unmounted, and one whose label has accents or Cyrillic opens.
+- **Games**: the CPU scheduler set to *While gaming* starts with the game. It never did: GameMode could not write the flag that starts it.
+- Our Mesa cannot be turned on for Steam or Heroic alone on a PC or on another kernel, where games would lose the driver or the GPU would hang.
+- FreeFG writes the settings of Steam and Heroic whole or not at all, and an installation that stops half way puts them back.
+- `skillfish-games-subvolume crea` does not cover a games folder that already holds games, and on a machine with two accounts the games stay with their owner.
+- **AI mode** checks that there is a model and an engine before it closes the desktop, and warns when the network belongs to the desktop user only and would go down with it.
+- With two users who have Unsloth Studio, the service, AI mode and both panels work on the same one.
+- On a PC the engine alone works out how much of the model fits on the graphics card, instead of not starting when it is too large.
+- **AI cluster**: a node ran as root and answered the whole network. It now runs with no rights and answers only the board that started it. It is built again when llama.cpp changes, a node that does not start is reported, and a board can be taken out. The window shows the boards again: the service that reads them was never switched on.
+- The memory limit of the GPU offers only values that are accepted.
+- Emulators are installed one at a time, so that one missing from Flathub does not stop the others. Azahar takes the place of Lime3DS, Vita3K is no longer on Flathub. EmuDeck installs from the window without waiting for an answer nobody could give.
+- `skillfish-secureboot --togli` refuses while Secure Boot is on, when the system would not start any more, and explains the right steps.
+- Saving a profile with the name of another one asks first.
+- An application chosen at the first start and then removed does not come back because another one could not be downloaded. Lutris can use /games.
+- The lock screen picture of the user is no longer replaced at every login, a change of theme leaves the photo on another monitor alone, and an update keeps the boot theme chosen by the user.
+- `skillfish-repair-desktop` works on systems that are not in English, and with any version of Qt.
+- A full disk no longer leaves half a HUD configuration, that is no HUD.
+- The HUD does not run what is written in the name of a Bluetooth device.
+- The HUD window follows the theme, and opens even when its file is damaged.
+- Dolby Digital 5.1 can be installed again: it follows WirePlumber 0.5.21, the version now in Debian.
+- The clock is set from the network on systems installed from our images: the program that does it was missing.
+- Next images: 64-bit Vulkan drivers in the edition for PCs, the CPU P-states of the BC-250 from the first start, tools for NTFS and exFAT disks, power profiles on PCs, no installer left in the menu.
+
+## [26.12.7] — 2026-12-26
+
+- **SkillFish Abyss**, a dark theme next to the brass one.
+- AI mode shows the model in use, its speed and the load of the GPU; AI engines use the GPU on every installation (2B model: 32 to 171 tokens per second).
+- *Fix Direct3D 12* for GE-Proton 11-19: a corrected copy next to the original, in the Control Center and in the Remote Manager.
+- The GPU governor stays within 1075 mV: at 1110 mV the board froze.
+
+## [26.12.6] — 2026-12-24
+
+- The V/F governor and its watchdog no longer give orders to the chip at the same moment, and the watchdog no longer takes a live governor for a dead one.
+
+## [26.12.5] — 2026-12-23
+
+- **Kernel 7.4.0** and **Mesa 26.3.3**. The driver refuses a forced GPU clock without the matching voltage. Debian's NVIDIA 550 driver builds on 7.4.
+- Steam games start again after the December client update (the overlay pointed at the old client).
+- The Console session recovers when the TV is off at login, and Shutdown powers the machine off.
+
+## [26.12.4] — 2026-12-09
+
+- The BC-250 restarts by itself after a freeze that took disk and network down: a service writes to the disk every ten seconds, and the board restarts when that stops for three minutes. A kernel panic restarts it too.
+
+## [26.12.3] — 2026-12-07
+
+- The snapshot taken at boot waits for the first-boot setup (#147).
+- The HUD shows Bluetooth devices also with an adapter plugged in later (#148).
+
+## [26.12.2] — 2026-12-07
+
+- **Kernel 7.3.8**.
+- The fan daemon survives a board out of memory (#144).
+
+## [26.12.1] — 2026-12-06
+
+- **Kernel 7.3.7** and **Mesa 26.3.1**, with AMD Anti-Lag in Vulkan games. A board started without a monitor shows a normal picture when one is plugged in.
+- Removing FreeFG also deletes the copies of earlier installs, except those that hold files it needs.
+
+## [26.11.4] — 2026-11-21
+
+- Systems installed from the 26.06.5 image receive new kernels again (#137).
+- USB network adapters that first show up as a disk are switched over (#136).
+
+## [26.11.3] — 2026-11-15
+
+- **FreeFG**: frame generation, one game at a time, from the Control Center and the Remote Manager.
+- The GPU clock sampler no longer writes into the message box the driver uses: the refused sensor tables are gone.
+
+## [26.11.1, 26.11.2] — 2026-11-14
+
+- **Kernel 7.3.4** and **Mesa 26.2.7**.
+- Systems installed from the 26.06.5 image: package lists fetched at the first start with a network, recommended packages on again, sound profiles for mini PCs, scanners and printers.
+- The Hub lists every APT source, the classic `sources.list` included.
+- A second, unsigned copy of our archive left by the 26.06 images is removed.
+
+## [26.10.1 – 26.10.3] — 2026-10-06 / 2026-10-07
+
+- **Kernel 7.2.9** and **Mesa 26.2.4**.
+- Dolby Digital 5.1 works with WirePlumber 0.5.18.
+- The remote desktop and the launcher work with any user name.
+
+## [26.09] — 2026-09-11 / 2026-09-28
+
+Fifty package releases in a month; what matters of them:
+
+- **SkillFishOS Control Center**: one window for the tuner, games, profiles, fan, monitor, kernels, snapshots, AI, emulators, console and ISO images.
+- **Video encoding in hardware** (H.264 and HEVC) on the 40 compute units, and H.265 decoding at 96 frames per second at 1080p.
+- **Our Mesa is the driver of the whole system** on the BC-250, with compute queues and FSR 4.
+- **AI mode**: the desktop goes off and the memory is left to the model.
+- **skillfish-desktop-guard**: an update that would remove KDE Plasma is refused. Discover leaves the system, the Hub takes its place.
+- **skillfish-repair-desktop** puts back a desktop an update removed.
+- The 8-core unlock happens before the boot loader: one boot instead of two.
+- The temperature of the eight GDDR6 chips, and the power of CPU and GPU apart.
+- The BC-250 no longer goes to sleep, because it never wakes up (#100).
+- PCs that are not a BC-250 no longer carry the board's boot parameters.
+- Kernels 7.2.5 and 7.2.6; new kernels reach the systems installed from an ISO (#103).
+
+## [26.06.5 "Aetherium"] — 2026-09-13
+
+Installation images for **BC-250** and **Generic**, with kernel 7.2.5. The applications are chosen at the first start instead of being in the image, and every Flatpak application starts (a folder of the home belonged to root). Notes in [RELEASE-NOTES-26.06.5.md](RELEASE-NOTES-26.06.5.md).
+
+## [26.08 packages] — 2026-08-17 / 2026-08-27
+
+- The thermal guard gives the megahertz back when the board cools down (26.08.65).
+- The wallpaper waits for Plasma to answer (26.08.60).
 
 ### Packages 26.08.26 — 2026-08-17
 

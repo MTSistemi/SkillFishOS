@@ -38,7 +38,7 @@ RADICE="${2:-}"
 CONF="$RADICE/etc/default/grub-btrfs/config"
 CHIAVE=GRUB_BTRFS_DISABLE
 
-[ -f "$CONF" ] || { echo "skillfish: grub-btrfs non e' configurato qui, niente da fare"; exit 0; }
+[ -f "$CONF" ] || { echo "skillfish: grub-btrfs is not set up here, nothing to do"; exit 0; }
 
 imposta() {
     if grep -q "^[[:space:]]*${CHIAVE}=" "$CONF"; then
@@ -52,17 +52,17 @@ imposta() {
 case "$AZIONE" in
     spegni)
         imposta true
-        echo "skillfish: rilevamento snapshot di grub-btrfs sospeso per l'installazione"
+        echo "skillfish: grub-btrfs does not look for snapshots during the installation"
         ;;
     riaccendi)
         imposta false
-        echo "skillfish: rilevamento snapshot di grub-btrfs riacceso"
+        echo "skillfish: grub-btrfs looks for snapshots again"
         ;;
     stato)
-        grep -E "^[[:space:]]*${CHIAVE}=" "$CONF" || echo "${CHIAVE} non impostato (predefinito: false)"
+        grep -E "^[[:space:]]*${CHIAVE}=" "$CONF" || echo "${CHIAVE} not set (default: false)"
         ;;
     *)
-        echo "uso: ${0##*/} [spegni|riaccendi|stato] [radice]" >&2
+        echo "usage: ${0##*/} [spegni|riaccendi|stato] [radice]" >&2
         exit 2
         ;;
 esac

@@ -9,12 +9,14 @@ order: 4
 
 ## Installazione
 
+Fa già parte di SkillFishOS. Se l'hai tolto:
+
 ```bash
 sudo apt update
 sudo apt install skillfish-dashboard
 ```
 
-Il pacchetto installa il demone, l'app nativa **Remote Manager** (per accendere/spegnere la dashboard e scegliere i moduli) e tutte le pagine web. Le dipendenze opzionali (KVM, terminale, Wake-on-LAN) sono *Recommends*: vengono installate in automatico se disponibili.
+Il pacchetto contiene il servizio, l'app nativa **Remote Manager** (per accendere/spegnere la dashboard e scegliere i moduli) e tutte le pagine web. Le dipendenze opzionali (KVM, terminale, Wake-on-LAN) sono *Recommends*: vengono installate in automatico se disponibili.
 
 ## Attivazione
 
@@ -22,7 +24,7 @@ Apri **SkillFishOS Remote Manager** dal menu applicazioni:
 
 - **Interruttore principale** — accende il servizio (persistente, via systemd).
 - **Spunte dei moduli** — scegli cosa esporre (telemetria, Tuner, Hub, KVM, terminale, AI…).
-- Mostra **URL, QR code e credenziali** per collegarti.
+- Mostra gli **indirizzi** da aprire dagli altri dispositivi; si entra con l'utente e la password della scheda.
 
 In alternativa, da terminale: `sudo systemctl enable --now skillfish-dashboard`.
 
@@ -30,13 +32,13 @@ In alternativa, da terminale: `sudo systemctl enable --now skillfish-dashboard`.
 
 ## Accesso
 
-Apri nel browser **`https://<ip-della-board>:8443`** (oppure `https://BC-250.local:8443`). Essendo un certificato self-signed, il browser mostrerà un avviso la prima volta: è normale, procedi.
+Apri nel browser **`https://<ip-della-board>:8443`** (oppure `https://<nome-del-computer>.local:8443`). Essendo un certificato self-signed, il browser mostrerà un avviso la prima volta: è normale, procedi.
 
 Accedi con **utente e password di sistema** (gli stessi del login di SkillFishOS): l'autenticazione usa PAM.
 
 ## I moduli
 
-La dashboard si compone in automatico in base ai moduli che hai attivato:
+La dashboard si compone dai moduli accesi. Alcuni partono spenti: **HUD**, **Log**, **Game streaming**, **AI-Ops** e **Accensione a orario**. **Desktop (KVM)** e **Terminale** partono accesi: chi conosce la password della scheda può usarli, quindi spegnili se non ti servono. Si cambiano dall'app Remote Manager.
 
 - **Telemetria** — grafici live di temperature, frequenze, Watt e carichi CPU/GPU, con i valori sull'asse verticale e un pannello a barre della **frequenza per core/thread** (tutti i 16 thread, con evidenza di quelli spenti dal Tuner).
 - **Stato sistema** — host, IP, kernel, uptime, RAM, disco, CU attive, freeze rilevati.
@@ -46,6 +48,7 @@ La dashboard si compone in automatico in base ai moduli che hai attivato:
 - **Terminale** — una shell web (ttyd) dentro la dashboard.
 - **AI locale** — stato del motore Unsloth, accelerazione Vulkan e chat con l’LLM locale, sulla GPU della BC-250.
 - **AI-Ops** — l'LLM locale legge log e telemetria e ti diagnostica eventuali problemi.
+- **Ventola**, **Giochi**, **Profili**, **Snapshot** e **HUD** — le stesse pagine del Control Center, nel browser.
 - **Log**, **Regole automatiche** (auto-throttle oltre soglia °C), **Wake-on-LAN** e accensione/spegnimento programmati.
 - **ZeroTier** — per raggiungere la dashboard **da ovunque** (vedi sotto).
 

@@ -7,7 +7,7 @@ order: 4
 
 SkillFishOS está pensado para **no** necesitar la terminal: para el uso normal bastan el [Tuner](/es/docs/control-center) y las aplicaciones gráficas. Esta página es para quien quiere **trastear** o diagnosticar. Las órdenes con privilegios usan `sudo`.
 
-> Antes de experimentos arriesgados, recuerda la red de seguridad: instantáneas Btrfs y vuelta atrás desde el menú de GRUB (ver [Almacenamiento e instantáneas](/es/docs/storage-snapshot)).
+> Antes de experimentos arriesgados, recuerda la red de seguridad: instantáneas Btrfs y `skillfish-rollback` (ver [Almacenamiento e instantáneas](/es/docs/storage-snapshot)).
 
 ## Sistema y núcleo
 
@@ -15,7 +15,7 @@ SkillFishOS está pensado para **no** necesitar la terminal: para el uso normal 
 uname -r                      # núcleo en marcha (debe acabar en -skillfishos)
 cat /proc/cmdline             # parámetros de arranque activos
 journalctl -b -p err          # errores del arranque actual
-inxi -Fxxxz                   # resumen completo del hardware
+inxi -Fxxxz                   # resumen completo del hardware (sudo apt install inxi)
 ```
 
 ## GPU, frecuencias y temperaturas
@@ -35,10 +35,10 @@ nvtop        # o: radeontop
 ## CPU — overclock y undervolt
 
 ```bash
-systemctl status bc250-smu-oc.service   # que quede «inactive» tras aplicar es normal (es de una sola pasada)
-cat /etc/bc250-smu-oc.conf              # frecuencia y voltaje aplicados
+systemctl status bc250-smu-oc.service   # apagado hasta que pulses "Guardar al arranque" en el Tuner; después "inactive" es normal (es de una sola pasada)
+cat /etc/bc250-smu-oc.conf              # frecuencia y voltaje guardados (el archivo aparece con "Guardar al arranque")
 lscpu | grep MHz                        # frecuencias actuales de los núcleos
-sensors                                 # temperaturas y voltajes (nct6686, k10temp)
+sensors                                 # temperaturas, voltajes y ventilador (controlador nct6687, k10temp)
 ```
 
 ## Unidades de cómputo en caliente (skillfish-cu)
@@ -47,16 +47,17 @@ sensors                                 # temperaturas y voltajes (nct6686, k10t
 skillfish-cu get          # estado en JSON: CU activas y máscara por fila (SE/SH)
 sudo skillfish-cu max     # poner en marcha todas las CU (40)
 sudo skillfish-cu stock   # volver a 24 (mínimo del controlador)
-sudo skillfish-cu set 0x1f   # máscara WGP para todas las filas (0x07=24 … 0x1f=40)
+sudo skillfish-cu set 0x1f   # máscara WGP para todas las filas (0x01=8 .. 0x07=24 .. 0x1f=40)
 cat /run/skillfish/cu_active # «40/40» (también lo lee el HUD)
 vulkaninfo | grep -i "deviceName\|driverName"   # la GPU tal como la ve Vulkan (RADV)
 ```
 
-Las CU se manejan mejor desde la **rejilla** del [Tuner](/es/docs/control-center) (clic y perfiles, con «Prueba de CU»). Las primeras 24 están fijadas por el controlador y siempre encendidas.
+Las CU se manejan mejor desde la **rejilla** del [Tuner](/es/docs/control-center) (clic y perfiles, con «Probar CU»): de 8 a 40, y se puede apagar cualquier pareja. **Mantener al arranque** conserva tu elección tras un reinicio.
 
-Mediciones rápidas (las mismas que usa el Tuner):
+Mediciones rápidas:
 
 ```bash
+sudo apt install skillfish-vkpeak clpeak sysbench   # los que te falten
 vkpeak                # rendimiento FP32 (GFLOPS)
 clpeak                # ancho de banda de memoria (GB/s)
 sysbench cpu run      # carga y medición de la CPU
@@ -66,7 +67,10 @@ sysbench cpu run      # carga y medición de la CPU
 
 ```bash
 cat /proc/cmdline | tr ' ' '\n' | grep -E 'ttm\.'   # parámetros de GTT/TTM
-glxinfo | grep -i "memory"                                 # memoria vista por el controlador
+glxinfo | grep -i "memory"                                 # memoria vista por el controlador (sudo apt install mesa-utils)
+skillfish-memcfg get                                       # memoria reservada para la GPU (reparto UMA)
+sudo skillfish-memcfg set 4096                             # cambiarla, en MB: 512, 1024, 2048, 4096, 6144, 8192…; desde el próximo arranque
+skillfish-memcfg status                                    # si el firmware aceptó la última petición
 free -h                                                     # RAM/GDDR6 compartida
 ```
 
@@ -98,13 +102,18 @@ sudo snapper create -d "antes de X"  # instantánea a mano
 sudo btrfs subvolume list /          # subvolúmenes (@, @home, @log, @cache, @games)
 
 # volver a una instantánea de verdad (surte efecto en el siguiente arranque)
-sudo skillfish-rollback --list       # qué instantáneas hay
-sudo skillfish-rollback 12           # hacer que la instantánea 12 sea el sistema
-sudo skillfish-rollback --undo       # te has arrepentido: devolver el anterior
-sudo skillfish-rollback --clean      # quitar los sistemas apartados por vueltas atrás previas
+sudo /usr/local/bin/skillfish-rollback --list       # qué instantáneas hay
+sudo /usr/local/bin/skillfish-rollback 12           # hacer que la instantánea 12 sea el sistema
+sudo /usr/local/bin/skillfish-rollback --undo       # te has arrepentido: devolver el anterior
+sudo /usr/local/bin/skillfish-rollback --clean      # quitar los sistemas apartados por vueltas atrás previas
 
 # desde el menú de GRUB → «SkillFishOS snapshots» obtienes la misma instantánea
 # EN SOLO LECTURA: sirve para mirar y rescatar archivos; luego ejecuta la orden de arriba
+
+# el sistema no arranca: desde una memoria USB live
+sudo /usr/local/bin/skillfish-rollback --disks                    # los sistemas instalados que encuentra
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # sus instantáneas
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # recuperar la instantánea 12
 ```
 
 ## Actualizaciones y repositorio
@@ -121,8 +130,8 @@ apt policy <paquete>                        # de qué repositorio y versión vie
 ```bash
 nmcli device status                  # estado de las interfaces de red
 ip a                                 # direcciones IP
-systemctl status x11vnc              # servidor VNC para el escritorio remoto
-hostname -I                          # IP para usar con el cliente VNC
+systemctl status skillfish-dashboard # Remote Manager: https://<ip>:8443 (también el escritorio remoto)
+hostname -I                          # IP que escribir en el navegador
 ```
 
 ## Pantalla (HPD del DisplayPort)

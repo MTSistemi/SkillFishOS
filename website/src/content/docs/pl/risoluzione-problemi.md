@@ -9,7 +9,7 @@ Wiele „problemów” BC-250 to w rzeczywistości znane wady sprzętu, które S
 
 ## Ekran zostaje czarny / monitor nie jest wykrywany
 
-W DisplayPort **zepsute jest wykrywanie podłączenia (Hot-Plug Detect, HPD)**: płyta nie zauważa, że podłączyłeś monitor. SkillFishOS radzi sobie z tym demonem `skillfish-dp-hotswap` (który wymusza wykrycie przy starcie i przy zmianie monitora) oraz parametrem jądra `video=DP-1:e`.
+W DisplayPort **zepsute jest wykrywanie podłączenia (Hot-Plug Detect, HPD)**: płyta nie zauważa, że podłączyłeś monitor. SkillFishOS radzi sobie z tym demonem `skillfish-dp-hotswap`, który pilnuje monitora i włącza wyjście z powrotem, gdy ten wraca.
 
 Co sprawdzić:
 
@@ -36,15 +36,17 @@ Dźwięk przez DisplayPort działa, ale:
 
 ## Grafika wydaje się wolna / temperatury są wysokie
 
-- Sprawdź w [Tunerze](/pl/docs/control-center), czy **40 jednostek obliczeniowych** i regulator V/F (skillfish-vf-governor) są aktywne.
-- Pamiętaj, że chłodzenie jest na granicy: po dłuższym obciążeniu wchodzi **zabezpieczenie termiczne** (85 °C). Żeby testy były miarodajne, pozwól płycie ostygnąć między przebiegami (zobacz [GPU](/pl/docs/gpu-overclock)).
+- Sprawdź w [Tunerze](/pl/docs/control-center), czy **Governor** jest włączony (w nowej instalacji jest wyłączony) i czy **40 jednostek obliczeniowych** jest aktywnych.
+- Pamiętaj, że chłodzenie jest na granicy: regulator obniża zegar GPU od 88 °C. Żeby testy były miarodajne, pozwól płycie ostygnąć między przebiegami (zobacz [GPU](/pl/docs/gpu-overclock)).
 - W grach **ograniczonych procesorem** obniżenie rozdzielczości nie podniesie liczby klatek.
 
 ## Płyta się zawiesiła (twarde zawieszenie)
 
-BC-250 potrafi **twardo się zawiesić** (całkowita blokada), często przy **zbyt agresywnym obniżeniu napięcia**: niestabilność ujawnia się głównie przy **małym obciążeniu**, więc zawieszenie może trafić nawet na bezczynności. SkillFishOS bierze to z dwóch stron:
+BC-250 potrafi **twardo się zawiesić** (całkowita blokada), często przy **zbyt agresywnym obniżeniu napięcia**: niestabilność ujawnia się głównie przy **małym obciążeniu**, więc zawieszenie może trafić nawet na bezczynności. SkillFishOS bierze to z kilku stron:
 
 - **Sprzętowy watchdog** — licznik **SP5100 TCO** chipsetu jest włączony (`RuntimeWatchdogSec=2min`): przy całkowitej blokadzie płyta **uruchamia się ponownie sama** w ciągu dwóch minut, bez odcinania zasilania.
+- **Bicie serca dysku** — `skillfish-heartbeat.service` zapisuje coś na dysk co dziesięć sekund: jeśli dysk przestaje odpowiadać, a reszta wydaje się jeszcze żywa, płyta restartuje się po około trzech minutach.
+- **Kernel panic** — `skillfish-panic.service` sprawia, że po błędzie jądra płyta się restartuje, zamiast na nim stać.
 - **Wykrywacz zawieszeń** — przy starcie usługa zauważa, czy poprzednie wyłączenie było nieprawidłowe (brak znacznika czystego zamknięcia), i **zapisuje to** do `/var/log/skillfish-freeze.log`, wraz z powiadomieniem na pulpicie. Informacja pojawia się też na stronie **Stan** w [Control Center](/pl/docs/control-center).
 
 Jeśli zawieszenia się powtarzają, **obniż sufit krzywej** (np. z Performance na Balanced albo Cautious) w Tunerze: mniej agresywna wartość prawie zawsze załatwia sprawę. Każda krzywa jest stosowana z **automatycznym testem i cofnięciem** — zawieszenie w trakcie próby nigdy nie zostawia płyty na niestabilnej krzywej po ponownym uruchomieniu. Jeśli zdarzają się nawet przy Cautious, podejrzewaj **zasilacz**.
@@ -54,12 +56,14 @@ Jeśli zawieszenia się powtarzają, **obniż sufit krzywej** (np. z Performance
 Każda operacja na pakietach robi migawkę przed i po. Migawki z menu **GRUB → „SkillFishOS snapshots”** startują **tylko do odczytu**: służą do obejrzenia i skopiowania plików, nie do dalszej pracy. Żeby naprawdę wrócić, w terminalu albo konsoli tekstowej (Ctrl+Alt+F3):
 
 ```
-sudo skillfish-rollback --elenco
-sudo skillfish-rollback <number>
+sudo /usr/local/bin/skillfish-rollback --list
+sudo /usr/local/bin/skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` to migawka „pre” sprzed złej aktualizacji; `sudo skillfish-rollback --annulla` cofa powrót. Folder domowy nie jest ruszany. Zobacz [Dyski i migawki](/pl/docs/storage-snapshot).
+`<number>` to migawka „pre” sprzed złej aktualizacji; `sudo /usr/local/bin/skillfish-rollback --undo` cofa powrót. Folder domowy nie jest ruszany. Gdy pulpit jeszcze działa, Control Center → **Migawki** → **Wróć do tej** robi to samo. Zobacz [Dyski i migawki](/pl/docs/storage-snapshot).
+
+Jeśli system w ogóle nie startuje, użyj **pendrive'a w trybie live**: zobacz [Naprawa systemu, który nie startuje](/pl/docs/storage-snapshot).
 
 ## Aktualizacja usunęła pulpit
 
@@ -77,7 +81,7 @@ Skrypt ustala, co usunęła ta aktualizacja, pokazuje plan i pyta, zanim cokolwi
 ## AI nie startuje albo wypisuje dziwne rzeczy
 
 - AI działa na Vulkanie (nie na ROCm) i **nie powinno być używane razem z grami** (ta sama grafika i pamięć).
-- Jeśli wyjście jest zepsute, upewnij się, że pamięć podręczna KV jest w **f16** (`q4_0` psuje wynik na RADV). Zobacz [Lokalna AI](/pl/docs/ai-locale).
+- Jeśli wyjście jest zepsute, zostaw pamięć podręczną KV na **q8_0**, wartości, której używa nasz silnik (`q4_0` psuje wynik na RADV). Zobacz [Lokalna AI](/pl/docs/ai-locale).
 
 ## Źródła
 

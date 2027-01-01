@@ -25,7 +25,8 @@ from PyQt6.QtWidgets import (QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxL
                              QWidget)
 
 from .. import stile
-from ..comune import L, battito, hwmon_valore, leggi_json, VENTOLA_STATO
+from ..comune import L, battito, giri_ventola, gradi_cpu, hwmon_valore, ventola_viva
+from ..demone import in_sfondo
 from ..finestra import PaginaBase
 from ..grafico_unita import GraficoUnita
 from ..stile import intestazione
@@ -42,15 +43,15 @@ SFMON_EXT = ".sfmon"
 # gia' lo zero sotto.
 GRAFICI = [
     ("temp", ("Temperature", "Temperatures"), "°C", [
-        ("cpu_temp", "CPU", "#e8c878"), ("gpu_temp", "GPU", stile.ARANCIO),
-        ("vrm_temp", "VRM", "#c78be0"), ("sys_temp", ("Sistema", "System"), "#8fbf6a"),
-        ("nvme_temp", "NVMe", "#7fd4ff")], None, None, 20.0),
+        ("cpu_temp", "CPU", stile.PALETTE["sand"]), ("gpu_temp", "GPU", stile.ARANCIO),
+        ("vrm_temp", "VRM", stile.PALETTE["pink"]), ("sys_temp", ("Sistema", "System"), stile.VERDE),
+        ("nvme_temp", "NVMe", stile.AZZURRO)], None, None, 20.0),
     ("clock", ("Frequenze", "Clocks"), "MHz", [
-        ("cpu_mhz", ("CPU media", "CPU avg"), "#9bd24f"), ("cpu_min", "CPU min", "#5a8f3a"),
-        ("cpu_max", "CPU max", "#d4f0a0"), ("gpu_mhz", "GPU", stile.OTTONE),
-        ("tetto", ("Tetto GPU", "GPU ceiling"), "#9a7a3a")], 0, None, 0),
+        ("cpu_mhz", ("CPU media", "CPU avg"), stile.PALETTE["lime"]), ("cpu_min", "CPU min", stile.VERDE),
+        ("cpu_max", "CPU max", stile.PALETTE["teal"]), ("gpu_mhz", "GPU", stile.OTTONE),
+        ("tetto", ("Tetto GPU", "GPU ceiling"), stile.PALETTE["copper"])], 0, None, 0),
     ("load", ("Carico", "Load"), "%", [
-        ("cpu_load", "CPU", "#5fd24f"), ("gpu_load", "GPU", "#49b6e0")], 0, 100, 0),
+        ("cpu_load", "CPU", stile.VERDE), ("gpu_load", "GPU", stile.AZZURRO)], 0, 100, 0),
     # ⚠️ TRE LINEE, E QUELLA DI MEZZO PRIMA ERA L'UNICA - CON IL NOME SBAGLIATO.
     # Quella che questo grafico chiamava "GPU" era power1_average, che su questo
     # APU e' il consumo di TUTTO il pacchetto: 29,6 W a riposo contro i 4,1 W che
@@ -58,14 +59,14 @@ GRAFICI = [
     # quale campo sia quale lo abbiamo misurato caricando un core alla volta
     # invece di fidarci di un'intestazione.
     ("power", ("Potenza", "Power"), "W", [
-        ("apu_w", "APU", stile.OTTONE), ("cpu_w", "CPU", "#9bd24f"),
+        ("apu_w", "APU", stile.OTTONE), ("cpu_w", "CPU", stile.PALETTE["lime"]),
         ("gpu_w", "GPU", stile.COL_VOLT)], 0, None, 0),
     ("volt", ("Tensioni", "Voltages"), "mV", [
-        ("gpu_mv", "GPU", stile.COL_VOLT), ("soc_mv", "SoC", "#e8a878")], None, None, 300.0),
+        ("gpu_mv", "GPU", stile.COL_VOLT), ("soc_mv", "SoC", stile.PALETTE["copper"])], None, None, 300.0),
     ("fan", ("Ventola", "Fan"), "rpm", [("fan", ("Giri", "Speed"), stile.COL_RPM)], 0, None, 0),
     ("mem", ("Memoria", "Memory"), "MB", [
-        ("ram_used", "RAM", "#e0d05a"), ("vram_used", "VRAM", stile.OTTONE),
-        ("gtt_used", "GTT", "#b06a3a")], 0, None, 0),
+        ("ram_used", "RAM", stile.PALETTE["yellow"]), ("vram_used", "VRAM", stile.OTTONE),
+        ("gtt_used", "GTT", stile.PALETTE["copper"])], 0, None, 0),
 ]
 REC_KEYS = [k for _g, _t, _u, serie, _lo, _hi, _m in GRAFICI for k, _e, _c in serie]
 # ⚠️ Le registrazioni vecchie chiamavano "gpu_w" il consumo del pacchetto. Da
@@ -185,7 +186,7 @@ def cpu_threads():
 def leggi_tutto():
     """Every reading, straight from the kernel."""
     v = {}
-    t = hwmon_valore("k10temp", "temp1_input")
+    t = gradi_cpu()
     v["cpu_temp"] = t / 1000.0 if t else None
     for k, n in (("sys_temp", 2), ("vrm_temp", 3)):
         t = hwmon_valore("nct6686", "temp%d_input" % n)
@@ -222,8 +223,7 @@ def leggi_tutto():
             v["fan"] = r
             break
     if v["fan"] is None:
-        st = leggi_json(VENTOLA_STATO, {}) or {}
-        v["fan"] = st.get("rpm")
+        v["fan"] = giri_ventola(ventola_viva())
     try:
         with open("/proc/meminfo") as fh:
             m = dict((ln.split(":")[0], int(ln.split()[1])) for ln in fh if ":" in ln)
@@ -261,9 +261,7 @@ class BarreCore(QWidget):
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
-            p.fillRect(self.rect(), QColor(stile.SCHEDA))
-            p.setPen(QPen(QColor(stile.SCHEDA_BORDO), 1))
-            p.drawRect(0, 0, w - 1, h - 1)
+            stile.sfondo_scheda(p, self)
             live = [m for (_c, _k, m) in self.threads if m is not None]
             p.setFont(QFont(self.font().family(), 10, QFont.Weight.Bold))
             p.setPen(QColor(stile.OTTONE))
@@ -285,7 +283,7 @@ class BarreCore(QWidget):
                 p.setPen(QPen(QColor(stile.GRIGLIA), 1))
                 p.drawLine(gx0, yy, gx1, yy)
                 txt = "%d" % round(hi - hi * i / 4.0)
-                p.setPen(QColor(stile.OTTONE_SCURO))
+                p.setPen(QColor(stile.TESTO_3))
                 p.drawText(gx0 - 6 - p.fontMetrics().horizontalAdvance(txt), yy + 4, txt)
             n = len(self.threads)
             slot = gw / float(n)
@@ -295,7 +293,7 @@ class BarreCore(QWidget):
                 x = gx0 + slot * i + (slot - bw) / 2.0
                 if mhz is None:
                     p.setBrush(Qt.BrushStyle.NoBrush)
-                    p.setPen(QPen(QColor(216, 168, 73, 55), 1, Qt.PenStyle.DashLine))
+                    p.setPen(QPen(stile.velo(stile.OTTONE, 55), 1, Qt.PenStyle.DashLine))
                     p.drawRoundedRect(int(x), gy1 - 14, int(bw), 14, 3, 3)
                 else:
                     t = max(0.0, min(1.0, mhz / hi))
@@ -311,7 +309,7 @@ class BarreCore(QWidget):
                     p.setBrush(QBrush(grad))
                     p.drawRoundedRect(int(x), int(gy1 - bh), int(bw), int(bh), 3, 3)
                     if bw >= 26:
-                        p.setPen(QColor("#e8c878"))
+                        p.setPen(QColor(stile.PALETTE["sand"]))
                         v = "%d" % round(mhz)
                         p.drawText(int(x + (bw - p.fontMetrics().horizontalAdvance(v)) / 2), int(max(gy0 + 9, gy1 - bh - 3)), v)
                 lab = "%d" % cpu if bw < 26 else "%d·%d" % (core, cpu)
@@ -381,9 +379,9 @@ GDDR6_CHIP = 8
 # in a card the size of a postcard. So the chart shows the SPREAD: hottest,
 # average, coldest. Which chip is which is what the drawing and the tiles are
 # for; where they are all heading is what this is for.
-GDDR6_SPREAD = [("max", ("Max", "Max"), "#e8703a"),
-                ("avg", ("Media", "Average"), "#d8a849"),
-                ("min", ("Min", "Min"), "#8a6a2a")]
+GDDR6_SPREAD = [("max", ("Max", "Max"), stile.ARANCIO),
+                ("avg", ("Media", "Average"), stile.OTTONE),
+                ("min", ("Min", "Min"), stile.OTTONE_SCURO)]
 
 
 def gddr6_disponibile():
@@ -414,6 +412,20 @@ def gddr6_gradi():
         return righe[2], []
     gradi = [(int(w) & 0xFF) * 2 - 40 for w in righe[3].split() if w.isdigit()]
     return ("ok", gradi) if len(gradi) == GDDR6_CHIP else (righe[2], [])
+
+
+def gddr6_motivo(en):
+    """The helper's reason in the language of the window. What is not here comes from
+    the collector itself, and is shown as it is."""
+    return {
+        "The program that reads the memory is not installed.":
+            L("Il programma che legge la memoria non è installato.", "The program that reads the memory is not installed."),
+        "This is not a BC-250.": L("Questa non è una BC-250.", "This is not a BC-250."),
+        "The last reading was cut off badly: a restart is needed.":
+            L("L'ultima lettura è stata interrotta male: serve un riavvio.", "The last reading was cut off badly: a restart is needed."),
+        "The program that reads the memory refuses this machine.":
+            L("Il programma che legge la memoria rifiuta questa macchina.", "The program that reads the memory refuses this machine."),
+    }.get(en, en)
 
 
 def gddr6_stato():
@@ -457,7 +469,7 @@ def colore_temp(c):
     """
     if c is None:
         return QColor(stile.GRIGLIA)
-    fermate = [(35, "#5a8fd8"), (48, "#8fbf6a"),
+    fermate = [(35, stile.PALETTE["blue"]), (48, stile.VERDE),
                (72, stile.OTTONE), (90, stile.ROSSO)]
     if c <= fermate[0][0]:
         return QColor(fermate[0][1])
@@ -909,6 +921,9 @@ class SchedaGddr6(stile.Scheda):
         self.demone = demone
         self._attiva = False
         self._in_corso = False
+        self._chiesto = False       # a reading of the state is on its way
+        self._ancora = False        # and what it brings will already be old
+        self._errore = ""           # what the last press ended with
 
         testa = QHBoxLayout()
         testa.setSpacing(18)
@@ -972,14 +987,32 @@ class SchedaGddr6(stile.Scheda):
         try:
             r = self.demone.cmd(cmd="gddr6",
                                 azione="ferma" if self._attiva else "avvia") or {}
-            if not r.get("ok"):
-                self.nota.setText(str(r.get("errore") or L("non riuscito", "failed")))
+            # kept until the next press: the readings below come back in a moment
+            # and used to write their own note over it
+            self._errore = "" if r.get("ok") else gddr6_motivo(str(r.get("errore") or r.get("err") or L("non riuscito", "failed")))
         finally:
             self._in_corso = False
         self.aggiorna()
 
     def aggiorna(self):
-        st = gddr6_stato()
+        """Ask for the state off the window's thread: the helper starts a second
+        program and several systemctl, and it runs every three seconds."""
+        if self._chiesto:
+            # the answer on its way may be older than what was just pressed
+            self._ancora = True
+            return
+        self._chiesto = True
+
+        def arrivato(st):
+            self._chiesto = False
+            if self._ancora:
+                self._ancora = False
+                self.aggiorna()
+            else:
+                self._mostra(st)
+        in_sfondo(gddr6_stato, arrivato, self)
+
+    def _mostra(self, st):
         self._attiva = bool(st.get("attiva"))
         da = st.get("da")
         motivo = st.get("perche_no")
@@ -990,8 +1023,10 @@ class SchedaGddr6(stile.Scheda):
         self.badge.setText(L("in lettura", "reading") if self._attiva else L("spenta", "off"))
         self.badge.tono("bene" if self._attiva else "quieto")
 
-        if motivo:
-            self.nota.setText(str(motivo))
+        if self._errore:
+            self.nota.setText(self._errore)
+        elif motivo:
+            self.nota.setText(gddr6_motivo(str(motivo)))
         elif self._attiva and da is not None:
             # The same two keys the Monitor window uses: one string, translated
             # once, whichever of the three faces the person is looking at.
@@ -1026,6 +1061,7 @@ class Pagina(PaginaBase):
         self.campionatore = None
         self.grafici = {}
         self._rec = None
+        self._rec_file = None
         self._rec_path = None
         self._vista = None          # (times, rows) when a recording is open
         self.scheda_mem = None      # the GDDR6 card, only where there is one
@@ -1051,8 +1087,9 @@ class Pagina(PaginaBase):
         testa.addWidget(self.b_csv)
         self.b_rec = QPushButton("● REC")
         self.b_rec.setCheckable(True)
-        self.b_rec.setStyleSheet("QPushButton:checked{background:#7a2a1f;border-color:#e05540;color:#fff;}")
-        self.b_rec.toggled.connect(self._rec_toggle)
+        self.b_rec.setStyleSheet("QPushButton:checked{background:%s;border-color:%s;color:#ffffff;}"
+                                 % (stile.PALETTE["rec"], stile.ROSSO))
+        self.b_rec.toggled.connect(lambda on: self._rec_toggle(on))
         testa.addWidget(self.b_rec)
         testa.addWidget(QLabel(L("Aggiornamento", "Refresh")))
         self.iv = QComboBox()
@@ -1083,6 +1120,7 @@ class Pagina(PaginaBase):
         scorri.setWidgetResizable(True)
         scorri.setFrameShape(QFrame.Shape.NoFrame)
         gabbia = QWidget()
+        gabbia.setObjectName("pagina")
         self.g = QGridLayout(gabbia)
         self.g.setContentsMargins(0, 0, 6, 0)
         self.g.setSpacing(8)
@@ -1097,7 +1135,6 @@ class Pagina(PaginaBase):
             # of this timer costs a subprocess.
             self._giro_mem = QTimer(self)
             self._giro_mem.timeout.connect(self.scheda_mem.aggiorna)
-            self._giro_mem.start(3000)
         self.barre = BarreCore()
         self.colonne = 0
         self._disponi(2)
@@ -1120,7 +1157,9 @@ class Pagina(PaginaBase):
             self.g.addWidget(self.scheda_mem, 0, 0, 1, n)
             riga0 = 1
         for i, gr in enumerate(grafici):
-            self.g.addWidget(gr, riga0 + i // n, i % n)
+            # an odd one at the end takes the whole row instead of leaving a hole
+            largo = n - i % n if i == len(grafici) - 1 else 1
+            self.g.addWidget(gr, riga0 + i // n, i % n, 1, largo)
         self.g.addWidget(self.barre, riga0 + (len(grafici) + n - 1) // n, 0, 1, n)
         for c in range(n):
             self.g.setColumnStretch(c, 1)
@@ -1134,6 +1173,13 @@ class Pagina(PaginaBase):
     # ---- live -------------------------------------------------------------------
     def attiva(self):
         super().attiva()            # builds the page the first time
+        if self.scheda_mem is not None:
+            self.scheda_mem.aggiorna()
+            self._giro_mem.start(3000)
+        # a recording double-clicked in the file manager
+        path, self.finestra.file_da_aprire = self.finestra.file_da_aprire, None
+        if path:
+            self._carica(path)
         if self._vista is not None:
             return
         if self.campionatore is None:
@@ -1144,26 +1190,41 @@ class Pagina(PaginaBase):
 
     def disattiva(self):
         super().disattiva()
+        if self.scheda_mem is not None:
+            self._giro_mem.stop()   # nobody is looking
+        self._ferma_campionatore()
+
+    def _ferma_campionatore(self):
         if self.campionatore is not None and self._rec is None:
             self.campionatore.ferma()
             self.campionatore.wait(1500)
             self.campionatore = None
 
     def chiudi(self):
-        self._rec_toggle(False)
+        # no summary: it is a dialog, and it would keep the window from closing
+        self._rec_toggle(False, riepilogo=False)
         self.disattiva()
 
     def _campione(self, vals):
-        if self._vista is not None:
-            return
         t = vals["_t"]
-        for gr in self.grafici.values():
-            gr.campiona(t, vals)
-        self.barre.push(vals.get("_threads"))
+        # with a recording open the charts are its own; one being made goes on
+        if self._vista is None:
+            for gr in self.grafici.values():
+                gr.campiona(t, vals)
+            self.barre.push(vals.get("_threads"))
         if self._rec:
             wtr, _fh, rows, t0 = self._rec
             row = [round(t - t0, 2)] + [(None if vals.get(k) is None else round(vals[k], 2)) for k in REC_KEYS]
-            wtr.writerow(row)
+            try:
+                wtr.writerow(row)
+            except OSError as e:
+                # the disk is full: what is written stays, the recording ends
+                self._rec_toggle(False, riepilogo=False)
+                self.b_rec.blockSignals(True)
+                self.b_rec.setChecked(False)
+                self.b_rec.blockSignals(False)
+                self.toast(str(e), 6)
+                return
             rows.append(row)
 
     def _cursore(self, t):
@@ -1171,16 +1232,29 @@ class Pagina(PaginaBase):
             gr.imposta_cursore(t)
 
     # ---- recording ----------------------------------------------------------------
-    def _rec_toggle(self, on):
+    def _rec_toggle(self, on, riepilogo=True):
         if on:
-            os.makedirs(REC_DIR, exist_ok=True)
             path = os.path.join(REC_DIR, datetime.datetime.now().strftime("rec-%Y%m%d-%H%M%S") + SFMON_EXT)
-            fh = open(path, "w", newline="")
-            fh.write("# SkillFishOS Monitor recording v2\n")
-            fh.write("# started=%s interval_ms=%s\n" % (datetime.datetime.now().isoformat(timespec="seconds"), self.iv.currentData()))
-            wtr = csv.writer(fh)
+            # What is recorded is what the machine does now: a recording open on
+            # screen has stopped the readings, and REC used to write an empty file.
+            if self._vista is not None:
+                self._chiudi_registrazione()
+            try:
+                os.makedirs(REC_DIR, exist_ok=True)
+                self._rec_file = open(path, "w", newline="")
+                self._rec_file.write("# SkillFishOS Monitor recording v2\n")
+                self._rec_file.write("# started=%s interval_ms=%s\n" % (datetime.datetime.now().isoformat(timespec="seconds"), self.iv.currentData()))
+                self._rec_file.flush()          # a full disk is told now, not at the end
+            except OSError as e:
+                self._chiudi_file()
+                self.toast(str(e), 6)
+                self.b_rec.blockSignals(True)
+                self.b_rec.setChecked(False)
+                self.b_rec.blockSignals(False)
+                return
+            wtr = csv.writer(self._rec_file)
             wtr.writerow(["t_sec"] + REC_KEYS)
-            self._rec = (wtr, fh, [], time.time())
+            self._rec = (wtr, self._rec_file, [], time.time())
             self._rec_path = path
             self.b_rec.setText("■ STOP")
             self.toast(L("Registro in %s", "Recording to %s") % path, 5)
@@ -1189,9 +1263,13 @@ class Pagina(PaginaBase):
             self.b_rec.setText("● REC")
             if not rec:
                 return
-            _w, fh, rows, _t0 = rec
-            fh.close()
-            if not rows:
+            _w, _fh, rows, _t0 = rec
+            errore = self._chiudi_file()
+            if errore:
+                self.toast(errore, 6)
+            if self._vista is not None:
+                self.disattiva()        # nobody needs the live readings any more
+            if not rows or not riepilogo:
                 return
             nomi = self._nomi()
             righe = [L("Registrazione: %.0f s, %d campioni", "Recording: %.0f s, %d samples") % (rows[-1][0], len(rows)), ""]
@@ -1201,6 +1279,16 @@ class Pagina(PaginaBase):
                     righe.append("%-14s min %.0f · %s %.0f · max %.0f" % (nomi.get(k, k), min(serie), L("media", "avg"), sum(serie) / len(serie), max(serie)))
             righe += ["", self._rec_path]
             QMessageBox.information(self, L("Riepilogo", "Summary"), "\n".join(righe))
+
+    def _chiudi_file(self):
+        """Close the recording. What went wrong, if the last lines did not fit."""
+        fh, self._rec_file = self._rec_file, None
+        try:
+            if fh is not None:
+                fh.close()
+        except OSError as e:
+            return str(e)
+        return ""
 
     def _nomi(self):
         out = {}
@@ -1217,6 +1305,10 @@ class Pagina(PaginaBase):
         dest, _ = QFileDialog.getSaveFileName(self, L("Esporta CSV", "Export CSV"),
                                               os.path.splitext(sorg)[0] + ".csv", "CSV (*.csv)")
         if not dest:
+            return
+        if os.path.realpath(dest) == os.path.realpath(sorg):
+            # opened for writing it would be empty before the first line is read
+            self.toast(L("È la registrazione stessa: scegli un altro nome.", "That is the recording itself: choose another name."), 6)
             return
         nomi = self._nomi()
         try:
@@ -1243,7 +1335,11 @@ class Pagina(PaginaBase):
             with open(path, newline="") as f:
                 rd = csv.reader(l for l in f if not l.startswith("#"))
                 header = next(rd)
-                chiavi = [VECCHI_NOMI.get(k, k) for k in header[1:]]
+                # an exported file has the names of the charts in the place of the keys
+                esportati = {nome: k for k, nome in self._nomi().items()}
+                chiavi = [VECCHI_NOMI.get(k) or esportati.get(k, k) for k in header[1:]]
+                if not set(chiavi) & set(REC_KEYS):
+                    raise ValueError(L("non riconosco le sue colonne", "its columns are not known here"))
                 for row in rd:
                     if not row:
                         continue
@@ -1265,7 +1361,8 @@ class Pagina(PaginaBase):
         if not righe:
             self.toast(L("Registrazione vuota.", "Empty recording."))
             return
-        self.disattiva()
+        # the charts only: the memory card goes on, its button is still there
+        self._ferma_campionatore()
         self._vista = righe
         self._vista_path = path
         for gr in self.grafici.values():

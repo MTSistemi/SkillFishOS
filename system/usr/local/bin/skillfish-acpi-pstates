@@ -38,12 +38,25 @@ CPIO=/boot/SkillFishOS-acpi.cpio
 GRUBDEF=/etc/default/grub
 ACTION="${1:-enable}"
 
-need_root() { [ "$(id -u)" = 0 ] || { echo "serve root" >&2; exit 1; }; }
+L() { printf '%s' "$2"; }
+Lf() { shift; _f="$1"; shift; printf "$_f" "$@"; }
+[ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
+need_root() { [ "$(id -u)" = 0 ] || { echo "$(L 'serve root' 'this needs root')" >&2; exit 1; }; }
 
 # The table hard-codes this board's P-state ladder and attaches to \_PR.P000..P00F.
 # On any other machine that is at best useless and at worst a conflict with the
 # firmware's own _PSS, so refuse unless we really are on a BC-250.
 is_bc250() { grep -q 'AMD BC-250' /proc/cpuinfo 2>/dev/null; }
+
+# ⚠️ GRUB names the table in every entry, and an entry that names a file which is not
+# there starts no kernel at all. So whether the menu was written again is asked, not
+# taken for granted: with /boot full the old one stays, and it still wants the file.
+new_menu() {
+  for c in update-grub update-grub2; do
+    if command -v "$c" >/dev/null 2>&1; then "$c" >/dev/null 2>&1; return; fi
+  done
+  return 0
+}
 
 case "$ACTION" in
   auto)
@@ -54,7 +67,7 @@ case "$ACTION" in
     # Non e' una BC-250. Se la tabella non c'e', non c'e' niente da fare e usciamo
     # in silenzio; se c'e' (arrivata con l'immagine), va tolta.
     if [ -f "$CPIO" ] || grep -q '^GRUB_EARLY_INITRD_LINUX_CUSTOM=' "$GRUBDEF" 2>/dev/null; then
-      echo "non e' una BC-250: tolgo la tabella ACPI arrivata con l'immagine"
+      echo "not a BC-250: removing the ACPI table that came with the image"
       exec "$0" disable
     fi
     exit 0
@@ -65,37 +78,46 @@ case "$ACTION" in
       echo "cpufreq: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver) / $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor)"
       echo "P-states: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_available_frequencies 2>/dev/null)"
     else
-      echo "cpufreq: assente (tabella non attiva o non ancora riavviato)"
+      echo "$(L "cpufreq: assente (tabella non attiva o non ancora riavviato)" "cpufreq: none (table not active, or not restarted yet)")"
     fi
-    [ -f "$CPIO" ] && echo "tabella installata: $CPIO" || echo "tabella non installata"
+    [ -f "$CPIO" ] && echo "$(L "tabella installata" "table installed"): $CPIO" || echo "$(L "tabella non installata" "table not installed")"
     ;;
 
   enable)
     need_root
     if ! is_bc250 && [ "${2:-}" != "--force" ]; then
-      echo "non è una BC-250: non tocco l'ACPI (usa --force se sai cosa stai facendo)."
+      echo "$(L "non è una BC-250: non tocco l'ACPI (usa --force se sai cosa stai facendo)." "not a BC-250: the ACPI is left alone (--force if you know what you are doing).")"
       exit 0
     fi
-    [ -f "$AML" ] || { echo "manca $AML" >&2; exit 1; }
+    [ -f "$AML" ] || { echo "$(Lf "manca %s" "%s is missing" "$AML")" >&2; exit 1; }
     # the kernel looks for the tables at this exact path inside the early cpio
     tmp=$(mktemp -d)
     mkdir -p "$tmp/kernel/firmware/acpi"
     cp "$AMLDIR"/SSDT-*.aml "$tmp/kernel/firmware/acpi/"
-    (cd "$tmp" && find kernel | cpio -H newc --create --quiet) > "$CPIO"
+    # beside it and then in its place: a table cut short by a full disk would be loaded
+    (cd "$tmp" && find kernel | cpio -H newc --create --quiet) > "$CPIO.new" && sync "$CPIO.new" ||
+      { rm -rf "$tmp" "$CPIO.new"; echo "$(Lf "non riesco a scrivere %s" "cannot write %s" "$CPIO")" >&2; exit 1; }
+    mv -f "$CPIO.new" "$CPIO"
     rm -rf "$tmp"
     sed -i '/^GRUB_EARLY_INITRD_LINUX_CUSTOM=/d' "$GRUBDEF"
     echo "GRUB_EARLY_INITRD_LINUX_CUSTOM=\"$(basename "$CPIO")\"" >> "$GRUBDEF"
-    update-grub >/dev/null 2>&1 || update-grub2 >/dev/null 2>&1 || true
-    echo "P-states ACPI attivati — hanno effetto al prossimo riavvio."
+    new_menu || { echo "$(L "il menu di avvio non si e' potuto riscrivere: i P-states non sono attivi" "the boot menu could not be written again: the P-states are not on")" >&2; exit 1; }
+    echo "$(L "P-states ACPI attivati — hanno effetto al prossimo riavvio." "ACPI P-states on: they take effect at the next restart.")"
     ;;
 
   disable)
     need_root
+    # aside, not deleted: grub.d/80-skillfish-boot.cfg names it as long as it is there
+    [ -f "$CPIO" ] && mv -f "$CPIO" "$CPIO.off"
     sed -i '/^GRUB_EARLY_INITRD_LINUX_CUSTOM=/d' "$GRUBDEF"
-    rm -f "$CPIO"
-    update-grub >/dev/null 2>&1 || update-grub2 >/dev/null 2>&1 || true
-    echo "P-states ACPI disattivati — al prossimo riavvio si torna al comportamento del firmware."
+    if ! new_menu; then
+      [ -f "$CPIO.off" ] && mv -f "$CPIO.off" "$CPIO"
+      echo "$(L "il menu di avvio non si e' potuto riscrivere: i P-states restano attivi" "the boot menu could not be written again: the P-states stay on")" >&2
+      exit 1
+    fi
+    rm -f "$CPIO.off"
+    echo "$(L "P-states ACPI disattivati — al prossimo riavvio si torna al comportamento del firmware." "ACPI P-states off: the next restart goes back to what the firmware does.")"
     ;;
 
-  *) echo "uso: $0 [auto|enable|disable|status]" >&2; exit 2 ;;
+  *) echo "$(L uso usage): $0 [auto|enable|disable|status]" >&2; exit 2 ;;
 esac

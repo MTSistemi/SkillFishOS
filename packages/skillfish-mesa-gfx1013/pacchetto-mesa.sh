@@ -183,7 +183,11 @@ set -e
 # ld.so.conf.d and the flatpak overrides point at files that are about to
 # disappear, and a Vulkan loader with a dangling ICD starts nothing at all.
 if [ "$1" = "remove" ] || [ "$1" = "deconfigure" ]; then
+    # "off" also remembers that a person asked for it: that is not the case here,
+    # so what was remembered before stays as it was.
+    [ -e /etc/skillfish/mesa-off ] && SCELTA=1 || SCELTA=
     /usr/bin/skillfish-mesa off >/dev/null 2>&1 || true
+    [ -n "$SCELTA" ] || rm -f /etc/skillfish/mesa-off
     deb-systemd-invoke stop skillfish-mesa.service >/dev/null 2>&1 || true
     deb-systemd-helper disable skillfish-mesa.service >/dev/null 2>&1 || true
     # made by the postinst, so dpkg does not know about it

@@ -9,12 +9,14 @@ Der **SkillFishOS Remote Manager** ist eine modulare Weboberfläche, mit der sic
 
 ## Installation
 
+Er ist bereits Teil von SkillFishOS. Falls du ihn entfernt hast:
+
 ```bash
 sudo apt update
 sudo apt install skillfish-dashboard
 ```
 
-Das Paket installiert den Dienst, die eigene Anwendung **Remote Manager** (um die Oberfläche ein- und auszuschalten und die Bausteine zu wählen) sowie alle Webseiten. Die freiwilligen Abhängigkeiten (KVM, Terminal, Wake-on-LAN) sind *Recommends* und kommen von selbst mit, wenn sie verfügbar sind.
+Das Paket enthält den Dienst, die eigene Anwendung **Remote Manager** (um die Oberfläche ein- und auszuschalten und die Bausteine zu wählen) sowie alle Webseiten. Die freiwilligen Abhängigkeiten (KVM, Terminal, Wake-on-LAN) sind *Recommends* und kommen von selbst mit, wenn sie verfügbar sind.
 
 ## Einschalten
 
@@ -22,7 +24,7 @@ Das Paket installiert den Dienst, die eigene Anwendung **Remote Manager** (um di
 
 - **Hauptschalter** — startet den Dienst (dauerhaft, über systemd).
 - **Kästchen der Bausteine** — wähle, was sichtbar sein soll (Telemetrie, Tuner, Hub, KVM, Terminal, KI …).
-- Zeigt **Adresse, QR-Code und Zugangsdaten** zum Verbinden.
+- Zeigt die **Adressen**, die du auf deinen anderen Geräten öffnest; du meldest dich mit Benutzer und Passwort der Platine an.
 
 Oder aus einem Terminal: `sudo systemctl enable --now skillfish-dashboard`.
 
@@ -30,13 +32,13 @@ Oder aus einem Terminal: `sudo systemctl enable --now skillfish-dashboard`.
 
 ## Zugriff
 
-Öffne **`https://<IP-der-Platine>:8443`** im Browser (oder `https://BC-250.local:8443`). Da das Zertifikat selbst ausgestellt ist, warnt der Browser beim ersten Mal — das gehört so, geh weiter.
+Öffne **`https://<IP-der-Platine>:8443`** im Browser (oder `https://<Rechnername>.local:8443`). Da das Zertifikat selbst ausgestellt ist, warnt der Browser beim ersten Mal — das gehört so, geh weiter.
 
 Melde dich mit **deinem Systembenutzer und -passwort** an (denselben wie bei der Anmeldung an SkillFishOS): die Prüfung läuft über PAM.
 
 ## Die Bausteine
 
-Die Oberfläche setzt sich aus den Bausteinen zusammen, die du eingeschaltet hast:
+Die Oberfläche setzt sich aus den eingeschalteten Bausteinen zusammen. Einige sind anfangs aus: **HUD**, **Protokolle**, **Spiele-Streaming**, **AI-Ops** und **Zeitplan fürs Einschalten**. **Arbeitsfläche (KVM)** und **Terminal** sind anfangs an: Wer das Passwort der Platine kennt, kann sie benutzen, also schalte sie aus, wenn du sie nicht brauchst. Du änderst das in der Anwendung Remote Manager.
 
 - **Telemetrie** — Kurven in Echtzeit für Temperaturen, Takte, Watt und Auslastung von CPU und GPU, mit Werten an der senkrechten Achse und einem Balkenfeld für den **Takt je Kern und Thread** (alle 16 Threads, abgeschaltete deutlich gekennzeichnet).
 - **Systemzustand** — Rechnername, IP, Kernel, Laufzeit, Arbeitsspeicher, Platte, aktive CU, erkannte Aussetzer.
@@ -46,6 +48,7 @@ Die Oberfläche setzt sich aus den Bausteinen zusammen, die du eingeschaltet has
 - **Terminal** — eine Konsole im Web (ttyd) innerhalb der Oberfläche.
 - **KI auf dem Gerät** — Zustand des Unsloth-Motors, Vulkan-Beschleunigung und ein Chat mit dem lokalen Modell, das auf der GPU der BC-250 läuft.
 - **AI-Ops** — das lokale Modell liest Protokolle und Telemetrie und stellt für dich die Diagnose.
+- **Lüfter**, **Spiele**, **Profile**, **Schnappschüsse** und **HUD** — dieselben Seiten wie im Control Center, im Browser.
 - **Protokolle**, **automatische Regeln** (Takt drosseln oberhalb einer °C-Schwelle), **Wake-on-LAN** und geplantes Ein- und Ausschalten.
 - **ZeroTier** — um die Oberfläche **von überall** zu erreichen (siehe unten).
 

@@ -149,15 +149,45 @@ class GraficoUnita(QWidget):
         alto = (math.floor(alto / passo) + 1) * passo
         return basso, alto
 
+    def _voci(self, metrica, spazio, dec):
+        """The entries of the legend, shortened until they all fit in one row.
+
+        A word said by the entry before goes first ("CPU avg, min, max"), then
+        the longest name loses its end. A name disappears only when none can be
+        shortened any more. The numbers are never cut: a number cut in half is
+        another number.
+        """
+        voci = []
+        for k, e, c in self.serie:
+            v = self.valore_a(k, self.cursore_t) if self.cursore_t is not None else self.ultimo(k)
+            voci.append([k, c, v, e, "—" if v is None else ("%." + str(dec) + "f") % v])
+
+        def larghezza():
+            return sum(metrica.horizontalAdvance(("%s %s" % (n, s)).strip()) + 22 for _k, _c, _v, n, s in voci) - 6
+        if larghezza() > spazio:
+            prima = ""
+            for x in voci:
+                parola, _s, resto = x[3].partition(" ")
+                if resto and parola == prima:
+                    x[3] = resto
+                prima = parola
+        while larghezza() > spazio:
+            con_nome = [x for x in voci if x[3]]
+            lunga = max([x for x in con_nome if len(x[3].rstrip("….")) > 3] or con_nome,
+                        key=lambda x: metrica.horizontalAdvance(x[3]), default=None)
+            if not lunga:
+                break
+            nome = lunga[3].rstrip("….")
+            lunga[3] = nome[:-1].rstrip() + "…" if len(nome) > 3 else ""
+        return [(k, c, v, ("%s %s" % (n, s)).strip()) for k, c, v, n, s in voci]
+
     # ---- painting --------------------------------------------------------------
     def paintEvent(self, ev):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.fillRect(self.rect(), QColor(stile.SCHEDA))
-        p.setPen(QPen(QColor(stile.SCHEDA_BORDO), 1))
-        p.drawRect(0, 0, self.width() - 1, self.height() - 1)
+        stile.sfondo_scheda(p, self)
         a = self._area()
-        ottone, scuro, griglia = QColor(stile.OTTONE), QColor(stile.OTTONE_SCURO), QColor(stile.GRIGLIA)
+        ottone, scuro, griglia = QColor(stile.OTTONE), QColor(stile.TESTO_3), QColor(stile.GRIGLIA)
         dec = DECIMALI.get(self.unita, 1)
         # ⚠️ LA SCALA SI CALCOLA PRIMA DELL'INTESTAZIONE, non dopo: le barrette
         # sotto i valori della legenda dicono dove sta quel numero su QUESTO
@@ -184,9 +214,8 @@ class GraficoUnita(QWidget):
         x = 10 + p.fontMetrics().horizontalAdvance(capo) + 18
         p.setFont(QFont(self.font().family(), 8))
         self._legenda = {}
-        for k, e, c in self.serie:
-            v = self.valore_a(k, self.cursore_t) if self.cursore_t is not None else self.ultimo(k)
-            testo = "%s %s" % (e, "—" if v is None else ("%." + str(dec) + "f") % v)
+        voci = self._voci(p.fontMetrics(), self.width() - x - 8, dec)
+        for k, c, v, testo in voci:
             larg = p.fontMetrics().horizontalAdvance(testo) + 16
             self._legenda[k] = QRect(x, 4, larg, 18)
             col = c if self.visibile[k] else QColor(stile.TESTO_3)
@@ -239,7 +268,9 @@ class GraficoUnita(QWidget):
                 testo = "-%d s" % sec
             else:
                 testo = "-%d min" % (sec // 60)
-            p.drawText(int(xx) - p.fontMetrics().horizontalAdvance(testo) // 2, a.bottom() + 16, testo)
+            largo = p.fontMetrics().horizontalAdvance(testo)
+            # the last label stays inside the frame
+            p.drawText(min(int(xx) - largo // 2, self.width() - largo - 8), a.bottom() + 16, testo)
         if fine is None:
             p.setPen(QPen(scuro, 1))
             p.drawText(a.left() + 10, a.center().y(), L("ancora nessuna lettura", "no readings yet"))
@@ -266,7 +297,7 @@ class GraficoUnita(QWidget):
         # the shared cursor
         if self.cursore_t is not None and inizio <= self.cursore_t <= fine + 1:
             xv = a.left() + (self.cursore_t - inizio) / float(self.finestra) * a.width()
-            p.setPen(QPen(QColor(216, 168, 73, 140), 1, Qt.PenStyle.DashLine))
+            p.setPen(QPen(stile.velo(stile.OTTONE, 140), 1, Qt.PenStyle.DashLine))
             p.drawLine(int(xv), a.top(), int(xv), a.bottom())
             for k, _e, c in self.serie:
                 if not self.visibile[k]:

@@ -66,7 +66,7 @@ class Pagina(PaginaBase):
         v = self.corpo_scorrevole()
         v.addWidget(intestazione("Kernel", L(
             "Scegli il kernel di avvio o togli quelli che non servono. Quello in esecuzione non si "
-            "puo' togliere.", "Choose the boot kernel or remove the ones you no longer need. The "
+            "può togliere.", "Choose the boot kernel or remove the ones you no longer need. The "
             "running one cannot be removed.")))
         self.scheda = Scheda(L("Kernel installati", "Installed kernels"))
         self.lista = QVBoxLayout()
@@ -131,24 +131,46 @@ class Pagina(PaginaBase):
         b = self.gruppo.checkedButton()
         return b.property("kver") if b else None
 
+    def _lavora(self, azione, kv, testo, poi):
+        """The helper rewrites the GRUB menu, which takes a while: off the GUI
+        thread, with the buttons off until it answers."""
+        for b in (self.b_pred, self.b_una, self.b_togli):
+            b.setEnabled(False)
+        self.et.setText(testo)
+
+        def fine(r):
+            # the list first: it writes the count of kernels in the same line
+            # where the outcome goes
+            self.ricarica()
+            self.b_pred.setEnabled(True)
+            self.b_una.setEnabled(True)
+            poi(r)
+        in_sfondo(lambda: self.demone.cmd(cmd="kernel", azione=azione, kv=kv), fine, self)
+
+    @staticmethod
+    def _perche(r):
+        return r.get("err") or r.get("out") or L("non riuscito", "failed")
+
     def _predefinito(self):
         kv = self._scelto()
         if not kv:
             return
-        r = self.demone.cmd(cmd="kernel", azione="default", kv=kv)
-        self.et.setText(L("Predefinito: %s. Vale dal prossimo riavvio.", "Default: %s. From the next reboot.") % kv if r.get("ok") else (r.get("err") or r.get("out") or "?"))
-        self.ricarica()
+        self._lavora("default", kv, L("Cambio il predefinito…", "Changing the default…"), lambda r: self.et.setText(
+            L("Predefinito: %s. Vale dal prossimo riavvio.", "Default: %s. From the next reboot.") % kv
+            if r.get("ok") else self._perche(r)))
 
     def _una_volta(self):
         kv = self._scelto()
         if not kv:
             return
-        r = self.demone.cmd(cmd="kernel", azione="once", kv=kv)
-        if r.get("ok"):
-            if QMessageBox.question(self, "Kernel", L("%s partira' al prossimo riavvio, una volta sola. Riavviare ora?", "%s will boot next time, once. Reboot now?") % kv) == QMessageBox.StandardButton.Yes:
+
+        def poi(r):
+            if not r.get("ok"):
+                self.et.setText(self._perche(r))
+                return
+            if QMessageBox.question(self, "Kernel", L("%s partirà al prossimo riavvio, una volta sola. Riavviare ora?", "%s will boot next time, once. Reboot now?") % kv) == QMessageBox.StandardButton.Yes:
                 self.demone.cmd(cmd="riavvia")
-        else:
-            self.et.setText(r.get("err") or r.get("out") or "?")
+        self._lavora("once", kv, L("Preparo il prossimo avvio…", "Preparing the next boot…"), poi)
 
     def _disinstalla(self):
         kv = self._scelto()
@@ -161,17 +183,12 @@ class Pagina(PaginaBase):
             return
         testo = L("Tolgo COMPLETAMENTE il kernel %s (~%.0f MB)?", "COMPLETELY remove kernel %s (~%.0f MB)?") % (kv, dimensione_mb(kv))
         if kv in self.default_raw:
-            testo += "\n" + L("E' il predefinito: il predefinito tornera' a quello in esecuzione.", "It is the default: the default moves to the running one.")
+            testo += "\n" + L("È il predefinito: il predefinito tornerà a quello in esecuzione.", "It is the default: the default moves to the running one.")
         if QMessageBox.question(self, "Kernel", testo, QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
-        self.b_togli.setEnabled(False)
-        self.et.setText(L("Disinstallo…", "Uninstalling…"))
-        in_sfondo(lambda: self.demone.cmd(cmd="kernel", azione="uninstall", kv=kv), self._tolto, self)
-
-    def _tolto(self, r):
-        self.et.setText(L("Fatto.", "Done.") if r.get("ok") else (r.get("err") or r.get("out") or L("non riuscito", "failed")))
-        self.ricarica()
+        self._lavora("uninstall", kv, L("Disinstallo…", "Uninstalling…"),
+                     lambda r: self.et.setText(L("Fatto.", "Done.") if r.get("ok") else self._perche(r)))
 
     def _riavvia(self):
         if QMessageBox.question(self, "Kernel", L("Riavviare ora?", "Reboot now?")) == QMessageBox.StandardButton.Yes:

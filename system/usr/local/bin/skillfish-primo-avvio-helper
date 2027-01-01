@@ -19,8 +19,8 @@ SCELTE=/var/lib/skillfish/primo-avvio-scelte.txt
 SEGNA=/var/lib/skillfish/.flatpaks-installed
 SERVIZIO=skillfish-firstboot-flatpaks.service
 
-[ "$(id -u)" = 0 ] || { echo "serve root (passa da pkexec)" >&2; exit 1; }
-[ "${1:-}" = installa ] || { echo "uso: $0 installa [id ...]" >&2; exit 2; }
+[ "$(id -u)" = 0 ] || { echo "this needs root (through pkexec)" >&2; exit 1; }
+[ "${1:-}" = installa ] || { echo "usage: $0 installa [id ...]" >&2; exit 2; }
 shift
 
 install -d -m 755 /var/lib/skillfish
@@ -29,12 +29,12 @@ install -d -m 755 /var/lib/skillfish
 for id in "$@"; do
     # forma di un id flatpak: lettere, numeri, punti, trattini e trattini bassi
     if ! printf '%s' "$id" | grep -qE '^[A-Za-z][A-Za-z0-9_.-]{2,127}$'; then
-        echo "id scartato, forma non valida: $id" >&2
+        echo "id refused, not well formed: $id" >&2
         continue
     fi
     # e deve stare nel catalogo che spediamo noi
     if ! grep -qF "\"$id\"" "$CATALOGO" 2>/dev/null; then
-        echo "id scartato, non e' nel catalogo: $id" >&2
+        echo "id refused, not in the catalogue: $id" >&2
         continue
     fi
     printf '%s\n' "$id" >> "$SCELTE.nuovo"
@@ -46,11 +46,16 @@ if [ ! -s "$SCELTE" ]; then
     # L'utente non vuole niente. Si segna il lavoro come concluso, altrimenti
     # il servizio ci riprova a ogni avvio e la finestra torna a farsi viva.
     touch "$SEGNA"
-    echo "nessuna scelta: non c'e' niente da installare"
+    echo "nothing chosen: nothing to install"
     exit 0
 fi
 
-echo "scelte: $(tr '\n' ' ' < "$SCELTE")"
+echo "chosen: $(tr '\n' ' ' < "$SCELTE")"
+# The state of an earlier attempt goes: the window would read its "incompleto"
+# and stop looking before the new one has begun.
+rm -f /var/lib/skillfish/flatpaks-stato.json
+# A new choice starts from nothing: what is asked for now is wanted now.
+rm -f /var/lib/skillfish/primo-avvio-fatte.txt /var/lib/skillfish/primo-avvio-giri
 # --no-block: la finestra deve poter mostrare l'avanzamento mentre il servizio
 # lavora, non restare ferma ad aspettare che finisca.
 systemctl start --no-block "$SERVIZIO"

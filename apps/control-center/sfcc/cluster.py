@@ -17,24 +17,36 @@ zero would be a lie.
 """
 import time
 
-from PyQt6.QtCore import Qt, QRectF
+from PyQt6.QtCore import QPointF, Qt, QRectF
 from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
 from PyQt6.QtWidgets import QSizePolicy, QWidget
 
 from .comune import L
+from .stile import (AZZURRO, INCAVO, OTTONE, OTTONE_SCURO, ROSSO, TESTO, TESTO_2, TESTO_3,
+                    VERDE)
+from .stile import SCHEDA_BORDO as BORDO
 
-FONDO = "#15110d"
-SCHEDA = "#1f1913"
-BORDO = "#33291f"
-TESTO = "#ece0c8"
-TESTO_2 = "#b9a27a"
-TESTO_3 = "#7f6f55"
-OTTONE = "#d8a849"
-OTTONE_SC = "#8a6a2a"
-VERDE = "#8fbf6a"
-ROSSO = "#d85a5a"
-AZZURRO = "#7fd4ff"
-VIOLA = "#b98cff"
+
+def in_words(text):
+    """A step or an error of skillfish-cluster, which speaks English, in the
+    language of the window. What ssh or cmake said stays as it is."""
+    return {
+        "connection": L("collegamento", "connection"),
+        "key": L("chiave", "key"),
+        "board": L("scheda", "board"),
+        "RPC node": L("nodo RPC", "RPC node"),
+        "saved": L("salvata", "saved"),
+        "already there": L("c'era già", "already there"),
+        "unknown": L("sconosciuta", "unknown"),
+        "no answer": L("non risponde", "no answer"),
+        "unreadable answer": L("risposta non leggibile", "unreadable answer"),
+        "Invalid address or user.": L("Indirizzo o utente non valido.", "Invalid address or user."),
+        "sshpass is not installed": L("sshpass non è installato", "sshpass is not installed"),
+        "the build failed": L("la compilazione non è riuscita", "the build failed"),
+        "the address of the main board is not known": L("non si sa l'indirizzo della scheda principale", "the address of the main board is not known"),
+        "the node is still running": L("il nodo è ancora acceso", "the node is still running"),
+        "the copy failed": L("la copia non è riuscita", "the copy failed"),
+    }.get(text, text)
 
 
 def _gb(b):
@@ -139,7 +151,7 @@ class Cluster(QWidget):
             p.setPen(QColor(ROSSO))
             p.drawText(QRectF(210, y + 2, W - 210, 16),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                       s["errore"])
+                       in_words(s["errore"]))
             return
 
         # --- the figures, on the right ---------------------------------------
@@ -160,14 +172,14 @@ class Cluster(QWidget):
         by = y + 21
         bw = W - bx - 2
         p.setPen(QPen(QColor(BORDO), 1))
-        p.setBrush(QColor("#0e0b08"))
+        p.setBrush(QColor(INCAVO))
         p.drawRoundedRect(QRectF(bx, by, bw, bh), 3, 3)
 
         if frazione > 0:
             g = QLinearGradient(bx, 0, bx + bw * frazione, 0)
             # Above 85% the colour turns: that is the point past which the next
             # model no longer fits, and it must be seen without reading figures.
-            g.setColorAt(0.0, QColor(OTTONE_SC))
+            g.setColorAt(0.0, QColor(OTTONE_SCURO))
             g.setColorAt(1.0, QColor(ROSSO if frazione > 0.85 else OTTONE))
             p.setBrush(g)
             p.setPen(Qt.PenStyle.NoPen)
@@ -181,8 +193,7 @@ class Cluster(QWidget):
         if carico > 0:
             x = bx + 1 + (bw - 2) * min(1.0, carico / 100.0)
             p.setPen(QPen(QColor(AZZURRO), 2))
-            p.drawLine(QRectF(x, by - 3, x, by + bh + 3).topLeft().toPoint(),
-                       QRectF(x, by - 3, x, by + bh + 3).bottomLeft().toPoint())
+            p.drawLine(QPointF(x, by - 4), QPointF(x, by + 3))     # short: the figures are under it
 
         # ⚠️ The text goes on the RIGHT inside the bar, not on the left: on the
         # left it lands on the brass fill and stops being readable. On the right

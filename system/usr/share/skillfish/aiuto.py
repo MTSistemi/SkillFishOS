@@ -62,6 +62,13 @@ _STILE = ("QToolButton{color:#c8a45c;border:1px solid #7a6034;border-radius:9px;
           "min-width:18px;max-width:18px;min-height:18px;max-height:18px;"
           "font-weight:700;padding:0;}"
           "QToolButton:hover{color:#f1e3c6;border-color:#c8a45c;}")
+try:
+    # the same button in the colours of the theme in use
+    from palette import restyle
+    _STILE = restyle(_STILE)
+except Exception:
+    # without the palette the button keeps the brass it was drawn with
+    pass
 
 
 class Aiuto(QToolButton):

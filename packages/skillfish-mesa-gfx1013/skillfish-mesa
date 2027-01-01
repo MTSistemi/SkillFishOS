@@ -78,6 +78,13 @@ import pwd
 import subprocess
 import sys
 
+sys.path.insert(0, "/usr/share/skillfish")
+try:
+    from i18n import L
+except ImportError:
+    def L(it, en):
+        return en
+
 PREFISSO = "/opt/skillfish-gfx1013"
 LIBS = PREFISSO + "/lib/x86_64-linux-gnu"
 ICD = PREFISSO + "/share/vulkan/icd.d/radeon_icd.x86_64.json"
@@ -96,6 +103,9 @@ NOSTRE = ("VK_DRIVER_FILES", "LD_LIBRARY_PATH")
 APP = ("com.valvesoftware.Steam", "com.heroicgameslauncher.hgl")
 SISTEMA_OVERRIDE = "/var/lib/flatpak/overrides"
 DMI = "/sys/devices/virtual/dmi/id/product_name"
+# There when the person turned our Mesa off. Without it `avvio` put the driver
+# back at the next boot, and at the next library update through the dpkg trigger.
+SPENTA = "/etc/skillfish/mesa-off"
 
 
 def sh(cmd, t=60):
@@ -160,14 +170,17 @@ def librerie_mancanti():
 def perche_no():
     """The reason our driver must not be switched on here, or None."""
     if not installata():
-        return "la nostra Mesa non e' installata (%s)" % PACCHETTO
+        return L("la nostra Mesa non è installata (%s)", "our Mesa is not installed (%s)") % PACCHETTO
     if not e_una_bc250():
-        return "questa macchina non e' una BC-250: la nostra Mesa e' compilata per quel chip"
+        return L("questa macchina non è una BC-250: la nostra Mesa è compilata per quel chip",
+                 "this machine is not a BC-250: our Mesa is built for that chip")
     if not kernel_nostro():
-        return "serve il kernel SkillFishOS: su un altro kernel le code compute piantano la GPU"
+        return L("serve il kernel SkillFishOS: su un altro kernel le code compute piantano la GPU",
+                 "the SkillFishOS kernel is needed: on another one the compute queues hang the GPU")
     mancano = librerie_mancanti()
     if mancano:
-        return ("missing system libraries: %s (sudo apt install --reinstall %s)"
+        return (L("mancano librerie di sistema: %s (sudo apt install --reinstall %s)",
+                  "missing system libraries: %s (sudo apt install --reinstall %s)")
                 % (", ".join(mancano), PACCHETTO))
     return None
 
@@ -261,7 +274,14 @@ def accendi(app, dove=None):
     """⚠️ SIGNATURE KEPT FROM 26.09.3: the Control Center loads this file as a
     module and calls accendi(app)/spegni(app) per launcher. Changing the shape of
     these two would break the window on every machine that has not updated it
-    yet, so the whole-machine commands are accendi_tutto/spegni_tutto below."""
+    yet, so the whole-machine commands are accendi_tutto/spegni_tutto below.
+
+    Without `dove` it is one of those two boxes calling, and nobody has asked
+    perche_no() yet: on a PC the games would lose their driver, on a BC-250 with
+    a stock kernel the compute queues would hang the GPU."""
+    motivo = None if dove else perche_no()
+    if motivo:
+        raise RuntimeError(motivo)
     f = os.path.join(dove or cartelle_override()[0], app)
     c = leggi(f)
     aggiungi_fs(c)
@@ -296,6 +316,27 @@ def spegni(app, dove=None):
     scrivi(c, f)
 
 
+def scelta(accesa):
+    """Remember what the person asked for, so that the next boot keeps it."""
+    if accesa:
+        if os.path.exists(SPENTA):
+            os.unlink(SPENTA)
+        return
+    os.makedirs(os.path.dirname(SPENTA), exist_ok=True)
+    with open(SPENTA, "w", encoding="utf-8", newline="\n") as f:
+        f.write("# Our Mesa was turned off by hand. \"skillfish-mesa on\" turns it on again.\n")
+
+
+def lanciatori_accesi():
+    """Is any user's launcher pointed at our driver on its own?"""
+    for dove in cartelle_utenti():
+        for a in APP:
+            f = os.path.join(dove, a)
+            if os.path.isfile(f) and leggi(f).get("Environment", "VK_DRIVER_FILES", fallback="") == ICD:
+                return True
+    return False
+
+
 def app_attiva(app):
     """What the launcher will actually see: a user override wins over the system one."""
     for dove in cartelle_override() + [SISTEMA_OVERRIDE]:
@@ -315,13 +356,14 @@ def accendi_tutto(zitto=False):
     motivo = perche_no()
     if motivo and "--forza" not in sys.argv:
         if not zitto:
-            print("non accendo: %s" % motivo)
+            print(L("non accendo: %s", "not turning it on: %s") % motivo)
         return 1
     if radice():
         host_accendi()
         migra_utenti()
     elif not zitto:
-        print("il mezzo di sistema vuole i permessi di root: faccio solo i lanciatori")
+        print(L("il mezzo di sistema vuole i permessi di root: faccio solo i lanciatori",
+                "the system half needs root: only the launchers are done"))
     for a in APP:
         for dove in cartelle_override():
             accendi(a, dove)
@@ -346,6 +388,19 @@ def spegni_tutto(zitto=False):
     return 0
 
 
+def acceso_a_mano():
+    r = accendi_tutto()
+    if r == 0 and radice():
+        scelta(True)
+    return r
+
+
+def spento_a_mano():
+    if radice():
+        scelta(False)
+    return spegni_tutto()
+
+
 def avvio():
     """The boot service: our driver if this machine may have it, Debian's if not.
 
@@ -355,10 +410,13 @@ def avvio():
     """
     motivo = perche_no()
     if motivo:
-        if host_attivo():
+        # the launchers on their own count too: their RADV opens the same queues
+        if host_attivo() or lanciatori_accesi():
             spegni_tutto(zitto=True)
             # the journal is where anybody will look when the desktop changed driver
             print("skillfish-mesa: back to Debian's Mesa: %s" % motivo, file=sys.stderr)
+        return 0
+    if os.path.exists(SPENTA):
         return 0
     accendi_tutto(zitto=True)
     return 0
@@ -368,27 +426,34 @@ def dati():
     return {"ok": True, "attivo": host_attivo(), "host": host_attivo(),
             "installata": installata(), "scheda_bc250": e_una_bc250(),
             "kernel_nostro": kernel_nostro(), "kernel": os.uname().release,
-            "motivo": perche_no(),
+            "motivo": perche_no(), "spenta_a_mano": os.path.exists(SPENTA),
             "app": dict((a, app_attiva(a)) for a in APP),
             "versione": sh("dpkg-query -W -f='${Version}' %s 2>/dev/null" % PACCHETTO, 10).stdout.strip()}
 
 
+def whose(ours):
+    return L("NOSTRO", "OURS") if ours else L("di serie", "stock")
+
+
 def stato():
     d = dati()
-    print("%-32s %s" % ("sistema (desktop e non solo)", "NOSTRO" if d["host"] else "di serie"))
+    print("%-32s %s" % (L("sistema (desktop e non solo)", "system (desktop and more)"), whose(d["host"])))
     for a in APP:
-        print("%-32s %s" % (a, "NOSTRO" if d["app"][a] else "di serie"))
+        print("%-32s %s" % (a, whose(d["app"][a])))
     if d["motivo"]:
-        print("nota: %s" % d["motivo"])
+        print(L("nota: %s", "note: %s") % d["motivo"])
+    elif d["spenta_a_mano"]:
+        print(L("nota: spenta a mano, resta spenta anche dopo un riavvio (skillfish-mesa on)",
+                "note: turned off by hand, it stays off after a restart too (skillfish-mesa on)"))
     return 0
 
 
 def main():
     azione = sys.argv[1] if len(sys.argv) > 1 else "stato"
-    fai = {"on": accendi_tutto, "off": spegni_tutto, "stato": stato, "avvio": avvio,
+    fai = {"on": acceso_a_mano, "off": spento_a_mano, "stato": stato, "avvio": avvio,
            "json": lambda: (print(json.dumps(dati())), 0)[1]}.get(azione)
     if not fai:
-        sys.exit("uso: skillfish-mesa {on|off|stato|avvio|json}")
+        sys.exit("usage: skillfish-mesa {on|off|stato|avvio|json}")
     sys.exit(fai())
 
 

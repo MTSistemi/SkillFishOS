@@ -25,8 +25,8 @@ def montate():
         nome, back = d.get("name", ""), d.get("back-file", "") or ""
         if not back or back.startswith("/var/lib/snapd"):
             continue
-        rc, mp, _ = sh("findmnt -nro TARGET %s 2>/dev/null | head -1" % nome, 5)
-        out.append((back, nome, mp.replace("\\x20", " ")))
+        rc, mp, _ = sh("findmnt -nlo TARGET %s 2>/dev/null | head -1" % nome, 5)
+        out.append((back, nome, mp.strip()))
     return out
 
 

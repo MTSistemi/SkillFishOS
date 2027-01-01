@@ -5,15 +5,15 @@ group: Uso
 order: 1
 ---
 
-SkillFishOS nasce per giocare. Tutto lo stack di gaming è preinstallato e configurato; tu aggiungi i **tuoi** giochi e le **tue** ROM.
+SkillFishOS nasce per giocare. Lo stack di gaming è configurato; al primo avvio una finestra chiede quali programmi vuoi (Steam e Heroic sono già spuntati), e tu aggiungi i **tuoi** giochi e le **tue** ROM.
 
 ## La nostra Mesa (driver Vulkan)
 
-La sezione **Giochi** del [Control Center](/docs/control-center) può attivare la nostra build di **Mesa/RADV**, che apre le code compute che il driver di serie tiene chiuse su questa GPU: misurato **+4% in Cyberpunk 2077**, **+12% con FSR 4 acceso**. Si attiva per lanciatore (Steam, Heroic) con un override flatpak, oppure per **tutto il sistema** (desktop incluso). Serve il kernel di SkillFishOS: su un kernel diverso quelle code compute piantano la GPU e l'interruttore di sistema si rifiuta di partire. I programmi a 32 bit restano sul driver di Debian.
+Su una BC-250 col kernel di SkillFishOS la nostra build di **Mesa/RADV** è già il driver di tutta la macchina, lanciatori compresi. Apre le code compute che il driver di serie tiene chiuse su questa GPU: misurato **+4% in Cyberpunk 2077**, **+12% con FSR 4 acceso**. La sezione **Giochi** del [Control Center](/docs/control-center) la spegne e la riaccende. Su un kernel diverso quelle code compute piantano la GPU, e lì l'interruttore si rifiuta di partire. I programmi a 32 bit restano sul driver di Debian.
 
 ## Steam e Proton
 
-**Steam** (via [Flatpak](https://flatpak.org/)) è integrato con **[gamescope](https://github.com/ValveSoftware/gamescope)** (il compositore di micro-gestione di Valve), **[gamemode](https://github.com/FeralInteractive/gamemode)** e **[MangoHud](https://github.com/flightlessmango/MangoHud)**. È disponibile una **sessione console** dedicata (gamescope in stile Big Picture) selezionabile dal login. I giochi Windows girano tramite **Proton**: dalla sezione Giochi del Control Center installi e imposti come predefinite **GE-Proton 11-6** e **GE-Proton 10-34**, condivise fra Steam e Heroic.
+**Steam** (via [Flatpak](https://flatpak.org/)) è integrato con **[gamescope](https://github.com/ValveSoftware/gamescope)** (il micro-compositor di Valve), **[gamemode](https://github.com/FeralInteractive/gamemode)** e **[MangoHud](https://github.com/flightlessmango/MangoHud)**. È disponibile una **sessione console** dedicata (gamescope in stile Big Picture) selezionabile dal login. I giochi Windows girano tramite **Proton**: la sezione Giochi del Control Center elenca le versioni **GE-Proton** del momento, le installa per Steam e Heroic e imposta la predefinita. In alcuni giochi Direct3D 12 le versioni dalla 11-13 alla 11-20 danno disturbi grafici su questa scheda: per la 11-19 e la 11-20 premi **Correggi Direct3D 12** e scegli la copia che finisce in `-SkillFish`.
 
 ## Giochi non-Steam: Heroic
 
@@ -21,7 +21,7 @@ La sezione **Giochi** del [Control Center](/docs/control-center) può attivare l
 
 ## Emulazione: EmuDeck + ES-DE
 
-**[EmuDeck](https://www.emudeck.com/)** installa e configura in pochi clic un set completo di emulatori (Flatpak): **RetroArch, Dolphin, PCSX2, PPSSPP, melonDS, PrimeHack, Ryujinx, ScummVM** e altri. Il frontend è **[ES-DE](https://es-de.org/)** (EmulationStation Desktop Edition).
+**[EmuDeck](https://www.emudeck.com/)** installa e configura in pochi clic un set completo di emulatori (Flatpak): **RetroArch, Dolphin, PCSX2, PPSSPP, melonDS, PrimeHack, Ryujinx, ScummVM** e altri. Si avvia dal Control Center → **Emulatori**, da dove si possono installare anche gli emulatori uno per uno. Il frontend è **[ES-DE](https://es-de.org/)** (EmulationStation Desktop Edition).
 
 In SkillFishOS la cartella `~/Emulation` può puntare a un **NAS di rete** (BIOS, ROM e salvataggi condivisi tra più macchine).
 
@@ -31,7 +31,7 @@ In SkillFishOS la cartella `~/Emulation` può puntare a un **NAS di rete** (BIOS
 
 ## Android e altro
 
-- **[Waydroid](https://waydro.id/)** per le app/giochi Android (binder nel kernel, supporto iptables e librerie ARM);
+- **[Waydroid](https://waydro.id/)** per le app/giochi Android: non è preinstallato, ma il nostro kernel ha il driver binder di cui ha bisogno;
 - **[Sober](https://sober.vinegarhq.org/)** come player per Roblox — non è preinstallato, si prende dal negozio con `flatpak install flathub org.vinegarhq.Sober`. Pesa 18 MB ma si porta dietro 1,1 GB di runtime GNOME: tenerlo fuori dall'immagine è quello che permette alla ISO di restare leggera.
 
 > Nota: l'AI locale e Android non vanno usati insieme ai giochi pesanti, perché condividono la stessa GPU e la stessa memoria.
@@ -44,6 +44,10 @@ La configurazione consigliata e testata:
 - **controller via USB** — un cavo **dati** lo fa riconoscere come Xbox 360 (driver `xpad`, XInput), senza giroscopio.
 
 I driver `xpad`, `hid_playstation` e `hid_nintendo` sono inclusi nel kernel. Per ri-accoppiare un DS4: *Share + PS* fino al lampeggio, poi accoppiamento dalla GUI Bluetooth.
+
+## Frame generation
+
+**FreeFG** aggiunge fotogrammi fra quelli che il gioco disegna. Dal Control Center → **Giochi** → **Frame generation**: *Scarica FreeFG*, scegli il gioco, *Installa nel gioco*. L'immagine è più fluida, il gioco non diventa più pronto ai comandi: usalo quando va già a 40 fotogrammi o più.
 
 ## Upscaling
 

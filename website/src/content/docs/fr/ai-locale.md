@@ -5,7 +5,7 @@ group: Utilisation
 order: 2
 ---
 
-SkillFishOS embarque une **IA locale** : des modèles de discussion et de programmation qui tournent entièrement sur le GPU de la BC-250, **sans nuage**, sans rien envoyer dehors. Un clic l'allume et l'éteint, si bien que le GPU et la mémoire redeviennent libres quand vous voulez jouer.
+SkillFishOS embarque une **IA locale** : des modèles de discussion et de programmation qui tournent entièrement sur le GPU de la BC-250, **sans nuage**, sans rien envoyer dehors. Le moteur n'est pas dans l'image, parce qu'il est volumineux et que tout le monde n'en veut pas : ouvrez Control Center → **AI** et cliquez sur **Installer**. Ensuite, un clic l'allume et l'éteint, si bien que le GPU et la mémoire redeviennent libres quand vous voulez jouer.
 
 ![La section IA du Control Center : moteur, modèles, mémoire et un essai de chat](/img/control-center-ai.png)
 
@@ -33,7 +33,7 @@ Ce qui change en pratique :
 
 ## Les modèles
 
-Les modèles sont des fichiers **GGUF** du catalogue Hugging Face, et ils arrivent de deux endroits : la section **IA** du [Control Center](/fr/docs/control-center), où tu écris le nom du dépôt (par exemple `unsloth/Qwen3-4B-GGUF`) et choisis la variante dans la liste, tailles comprises ; ou le Hub dans Unsloth Studio, qui a la recherche et les fiches complètes.
+Les modèles sont des fichiers **GGUF** du catalogue Hugging Face, et ils arrivent de deux endroits : la section **IA** du [Control Center](/fr/docs/control-center), où vous écrivez le nom du dépôt (par exemple `unsloth/Qwen3-4B-GGUF`) et choisissez la variante dans la liste, tailles comprises ; ou le Hub dans Unsloth Studio, qui a la recherche et les fiches complètes.
 
 Règle pratique sur cette carte : les 16 Go de GDDR6 sont partagés entre le système et le GPU, donc mieux vaut rester sous ~11 Go de poids pour laisser de l'air au reste.
 
@@ -41,7 +41,7 @@ Règle pratique sur cette carte : les 16 Go de GDDR6 sont partagés entre le sys
 
 La section **IA** du [Control Center](/fr/docs/control-center) allume et éteint le moteur, l'active au démarrage et affiche la version avec la mise à jour en un clic. La même chose se trouve dans le [Remote Manager](/fr/docs/controllo-remoto), depuis le navigateur.
 
-Unsloth génère un mot de passe au hasard à l'installation, et **s'éteint tout seul au bout d'une heure** s'il n'est pas changé. Cette étape, la section IA la fait : tu choisis le mot de passe de Studio et la clé API est créée en même temps. La clé est le moyen pour la fenêtre et le Remote Manager de parler au moteur ; les modèles sur le disque, la mémoire (VRAM, GTT, RAM, swap) et un essai de chat avec les tokens par seconde mesurés sont juste à côté.
+Unsloth génère un mot de passe au hasard à l'installation, et **s'éteint tout seul au bout d'une heure** s'il n'est pas changé. Cette étape, la section IA la fait : vous choisissez le mot de passe de Studio et la clé API est créée en même temps. La clé est le moyen pour la fenêtre et le Remote Manager de parler au moteur ; les modèles sur le disque, la mémoire (VRAM, GTT, RAM, swap) et un essai de chat avec les tokens par seconde mesurés sont juste à côté.
 
 Garde en tête que :
 
@@ -55,6 +55,12 @@ Le bureau occupe de la mémoire dont le modèle pourrait se servir. La section I
 À partir de là on pilote la machine depuis le Remote Manager d'un autre ordinateur, ou par ssh. Le modèle du moteur nu se choisit avant, dans la même carte.
 
 Bureau éteint, l'écran affiche les adresses de la machine, le nom du **modèle utilisé** en grand, les **tokens par seconde** (en ce moment et en moyenne) et la charge du GPU. Quand le modèle change, le nom change tout seul. Un modèle qui crée des images n'a pas de tokens, et cette partie reste vide.
+
+Avec l'un des deux niveaux *Moteur seul*, la carte **Mémoire** propose aussi :
+
+- **Contexte** : la quantité de texte que le modèle garde en tête. *Autant que possible* est le choix normal ; pour programmer, prenez au moins 32k.
+- **Plus rapide pour modifier du code** : utile quand le modèle réécrit un texte qu'il a déjà sous les yeux, et avec certains modèles seulement. Pour la discussion, laissez-le désactivé.
+- **Garder sur le SSD ce qu'il a déjà lu** : après un redémarrage, un long texte n'est pas relu depuis le début. Cela prend jusqu'à 16 Go, et ce qui est enregistré contient vos conversations : désactiver l'option les efface.
 
 ## Plus d'une carte
 

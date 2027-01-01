@@ -1,0 +1,789 @@
+"""The system scripts, run for real with fake commands on the PATH.
+
+Their paths are written in full (/etc/fstab, /var/lib/skillfish...), so each test
+works on a copy of the script where those paths point into a temporary folder.
+"""
+import ast
+import importlib.machinery
+import importlib.util
+import json
+import os
+import pathlib
+import re
+import subprocess
+import time
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+BIN = ROOT / "system/usr/local/bin"
+LIB = ROOT / "system/usr/local/lib/skillfish"
+UNITS = ROOT / "system/etc/systemd/system"
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="the scripts are for Linux")
+
+
+def module(path, name):
+    loader = importlib.machinery.SourceFileLoader(name, str(path))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+class Box:
+    """A folder with fake commands, and scripts whose paths point inside it."""
+
+    def __init__(self, tmp):
+        self.tmp, self.bin = tmp, tmp / "bin"
+        self.bin.mkdir()
+        self.calls = tmp / "calls"
+        self.calls.write_text("")
+
+    def fake(self, name, body="exit 0"):
+        f = self.bin / name
+        f.write_text('#!/bin/bash\necho "%s $*" >> "%s"\n%s\n' % (name, self.calls, body))
+        f.chmod(0o755)
+
+    def script(self, source, **paths):
+        text = pathlib.Path(source).read_text(encoding="utf-8")
+        for old, new in paths.items():
+            assert old in text, old
+            text = text.replace(old, str(new))
+        f = self.tmp / (pathlib.Path(source).name + ".copy")
+        f.write_text(text, encoding="utf-8")
+        return f
+
+    def run(self, *cmd):
+        env = dict(os.environ, PATH="%s:%s" % (self.bin, os.environ["PATH"]))
+        return subprocess.run([str(c) for c in cmd], capture_output=True, text=True, env=env, timeout=60)
+
+    def called(self, start):
+        return [c for c in self.calls.read_text().splitlines() if c.startswith(start)]
+
+
+@pytest.fixture
+def box(tmp_path):
+    return Box(tmp_path)
+
+
+# --------------------------------------------------- what is written, and when --
+CURVE = "[x]\na = 1\n[[safe-points]]\nfrequency = 350\nvoltage = 700\n[[safe-points]]\nfrequency = 2000\nvoltage = %d\n"
+
+
+@pytest.fixture
+def calibrate(monkeypatch, tmp_path):
+    m = module(BIN / "skillfish-gpu-calibrate", "sf_calibrate")
+    for k, v in {"GOV": "config.toml", "STATO": "", "SEGNAPOSTO": "mark", "PARTENZA": "start.toml"}.items():
+        monkeypatch.setattr(m, k, str(tmp_path / v))
+    monkeypatch.setattr(m, "sh", lambda *a, **k: None)
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    m.gov = tmp_path / "config.toml"
+    m.gov.write_text(CURVE % 1000)
+    return m
+
+
+def test_each_calibration_puts_its_own_start_aside(calibrate):
+    for mv in (1000, 1020):
+        calibrate.gov.write_text(CURVE % mv)
+        calibrate.segna(calibrate.leggi_curva())
+        calibrate.togli_segno()
+    calibrate.scrivi_curva([(350, 700), (2000, 1060)])
+    assert calibrate.ripristina() == 0 and calibrate.gov.read_text() == CURVE % 1020
+
+
+def test_a_calibration_after_one_cut_short_starts_from_the_good_curve(calibrate, monkeypatch):
+    good = calibrate.leggi_curva()
+    calibrate.segna(good)
+    calibrate.scrivi_curva([(350, 700), (2000, 940)])      # the trial, and then a hang
+    monkeypatch.setattr(calibrate, "why_no_check", lambda: "")
+    monkeypatch.setattr(calibrate, "altro_governor", lambda: "")
+    monkeypatch.setattr(calibrate, "prova_a_ondate", lambda *a: (1, False, 0))   # nothing passes
+    assert calibrate.taratura() == 1
+    assert calibrate.leggi_curva() == good
+
+
+def checker(calibrate, monkeypatch, tmp_path, script):
+    p = tmp_path / "checker"
+    p.write_text("#!/bin/sh\n" + script)
+    p.chmod(0o755)
+    monkeypatch.setattr(calibrate, "VERIFICA", str(p))
+
+
+def test_a_checker_that_cannot_start_is_not_a_hung_gpu(calibrate, monkeypatch, tmp_path, capsys):
+    checker(calibrate, monkeypatch, tmp_path, "echo no OpenCL GPU; exit 2\n")
+    monkeypatch.setattr(calibrate, "altro_governor", lambda: "")
+    before = calibrate.gov.read_text()
+    assert calibrate.taratura() == 2 and calibrate.verifica() == 2
+    assert "no OpenCL GPU" in capsys.readouterr().err
+    assert calibrate.gov.read_text() == before, "no voltage is tried without a way to check it"
+    monkeypatch.setattr(calibrate, "VERIFICA", str(tmp_path / "missing"))
+    assert calibrate.verifica() == 2
+
+
+def test_the_calibration_reads_what_the_checker_prints(calibrate, monkeypatch, tmp_path):
+    source = (ROOT / "vendor/gpu-verify/skillfish-gpu-verify.c").read_text(encoding="utf-8")
+    lines = [l for l in re.findall(r'printf\("([^"]*)\\n"', source) if l.startswith("  wrong ")]
+    assert len(lines) == 2
+    said = "round 9  integer errors 1  float errors 1\n" + "\n".join(l % n for l, n in zip(lines, (3, 4)))
+    checker(calibrate, monkeypatch, tmp_path, "cat <<'E'\n%s\nE\nexit 1\n" % said.replace("%ld", "%d"))
+    assert calibrate.why_no_check() == ""
+    assert calibrate.una_prova(1) == (7, False)
+    checker(calibrate, monkeypatch, tmp_path, "echo cut short; exit 2\n")
+    assert calibrate.una_prova(1) == (0, True)
+
+
+@pytest.mark.parametrize("damage", [None, "", "{half"])
+def test_a_calibration_cut_short_gives_the_start_back(calibrate, damage):
+    calibrate.segna(calibrate.leggi_curva())
+    calibrate.scrivi_curva([(350, 700), (2000, 1060)])
+    if damage is not None:
+        pathlib.Path(calibrate.SEGNAPOSTO).write_text(damage)
+    # started again before anybody put things right: the copy is still the good one
+    calibrate.segna([(2000, 1060)]) if damage is None else None
+    if damage is None:
+        assert pathlib.Path(calibrate.PARTENZA).read_text() == CURVE % 1000
+        assert calibrate.ripristina() == 0
+    else:
+        assert calibrate.recupero() == 0
+    assert calibrate.gov.read_text() == CURVE % 1000 and not os.path.exists(calibrate.SEGNAPOSTO)
+
+
+def test_two_switches_of_the_ai_mode_wait_for_each_other(box):
+    lock = box.tmp / "lock"
+    s = box.script(BIN / "skillfish-ai-mode", **{"/run/skillfish-ai-mode.lock": lock, "/var/lib/skillfish": box.tmp / "lib",
+                                                 "/var/log/": str(box.tmp) + "/", "flock -w 90": "flock -w 1"})
+    text = s.read_text()
+    for part in ('uno_alla_volta\n    if [ -f "$SEGNA" ]', "uno_alla_volta\n    # A marker"):
+        assert part in text
+    f = box.tmp / "two.sh"
+    f.write_text('log() { echo "$*"; }\nstato_json() { echo state; }\nLUCCHETTO="%s"\n%s\nuno_alla_volta\necho in\nsleep "$1"\n'
+                 % (lock, text[text.index("uno_alla_volta() {"):text.index("log() {")]))
+    first = subprocess.Popen(["bash", str(f), "2"], stdout=subprocess.PIPE, text=True)
+    assert first.stdout.readline() == "in\n"
+    r = box.run("bash", f, "0")
+    assert r.returncode == 1 and "in progress" in r.stdout and "state" in r.stdout
+    first.wait()
+    assert box.run("bash", f, "0").stdout == "in\n"
+
+
+@pytest.fixture
+def cmos(monkeypatch, tmp_path):
+    m = module(BIN / "skillfish-memcfg", "sf_memcfg")
+    size = m.AREA[1] - m.AREA[0]
+    m.mem = bytearray(size)
+    block = bytearray(0x20)
+    block[0:4] = b"CMSB"
+    block[m.OFF_UMA:m.OFF_UMA + 2] = (512).to_bytes(2, "little")
+    block[m.OFF_CHECKSUM:m.OFF_CHECKSUM + 2] = m.somma16(bytes(block[m.PAYLOAD[0]:m.PAYLOAD[1]])).to_bytes(2, "little")
+    off = 0
+    while off < size - 0x20:
+        m.mem[:] = bytes(size)
+        m.mem[off:off + 0x20] = block
+        if m.trova_blocco(bytes(m.mem), m.AREA[0]) is not None:
+            break
+        off += 1
+    m.written = []
+
+    class Fake:
+        def __init__(self, sola_lettura=True):
+            pass
+
+        def blocco(self, a, b):
+            return bytes(m.mem[a - m.AREA[0]:b - m.AREA[0]])
+
+        def scrivi(self, i, v):
+            m.written.append(i)
+            m.mem[i - m.AREA[0]] = v & 0xFF
+
+        def chiudi(self):
+            pass
+    monkeypatch.setattr(m, "Cmos", Fake)
+    monkeypatch.setattr(m, "BACKUP", str(tmp_path / "backup"))
+    monkeypatch.setattr(m, "LUCCHETTO", str(tmp_path / "lock"))
+    monkeypatch.setattr(m, "e_bc250", lambda: True)
+    return m
+
+
+def test_the_memory_settings_are_not_written_without_the_lock(cmos, monkeypatch, tmp_path):
+    monkeypatch.setattr(cmos.os, "geteuid", lambda: 1000)
+    assert cmos.blocca() is None and not (tmp_path / "lock").exists()
+    monkeypatch.setattr(cmos.os, "geteuid", lambda: 0)
+    held = cmos.blocca(True)
+    assert held is not None
+    held.close()
+    monkeypatch.setattr(cmos, "LUCCHETTO", str(tmp_path / "missing" / "lock"))
+    assert cmos.blocca() is None
+    with pytest.raises(SystemExit):
+        cmos.blocca(True)
+
+
+def test_a_damaged_copy_of_the_memory_settings_is_not_written(cmos, monkeypatch, tmp_path):
+    good = bytes(cmos.mem)
+    f = tmp_path / "copy.bin"
+    args = type("A", (), {"file": str(f), "forza": False})
+    base = cmos.leggi_config(cmos.Cmos())[0]["base"] - cmos.AREA[0]
+    bad = bytearray(good)
+    bad[base + cmos.OFF_UMA] ^= 1
+    f.write_bytes(bytes(bad))
+    with pytest.raises(SystemExit):
+        cmos.cmd_restore(args)
+    f.write_bytes(good)
+    monkeypatch.setattr(cmos, "e_bc250", lambda: False)
+    with pytest.raises(SystemExit):
+        cmos.cmd_restore(args)
+    assert not cmos.written
+    monkeypatch.setattr(cmos, "e_bc250", lambda: True)
+    cmos.mem[base + cmos.OFF_UMA] ^= 4
+    # all of the file, with the request in the place of what the firmware had answered
+    assert cmos.cmd_restore(args) == 0
+    assert bytes(cmos.mem) == good[:base] + b"APCB" + good[base + 4:]
+    assert cmos.leggi_config(cmos.Cmos())[0]["checksum_ok"]
+    # the checksum closes the job: until then the firmware must refuse the block
+    assert cmos.written[-2:] == [cmos.AREA[0] + base + cmos.OFF_CHECKSUM + i for i in (0, 1)]
+    assert os.listdir(cmos.BACKUP)
+
+
+def test_memory_settings_are_read_one_program_at_a_time(cmos, monkeypatch):
+    monkeypatch.setattr(cmos.time, "sleep", lambda s: None)
+    monkeypatch.setattr(cmos.os, "geteuid", lambda: 0)
+    held = cmos.blocca()
+    with pytest.raises(SystemExit):
+        cmos.blocca()
+    held.close()
+    cmos.blocca().close()
+
+
+def test_a_full_disk_does_not_empty_fstab(box):
+    fstab = box.tmp / "fstab"
+    fstab.write_text("UUID=1 / btrfs defaults 0 0")
+    text = (BIN / "skillfish-games-subvolume").read_text(encoding="utf-8")
+    body = text[text.index("scrivi_fstab() {"):text.index("\ncrea() {")].replace("/etc/fstab", str(fstab))
+    f = box.tmp / "w.sh"
+    f.write_text('msg() { echo "$*"; }\n%s\n%s | scrivi_fstab\n' % (body, "awk -v r=\"$1\" '{ print } END { print r }' '%s'" % fstab))
+    box.fake("sync", "exit 1")
+    assert box.run("bash", f, "NEW /games").returncode != 0 and fstab.read_text() == "UUID=1 / btrfs defaults 0 0"
+    box.fake("sync")
+    assert box.run("bash", f, "NEW /games").returncode == 0
+    assert fstab.read_text() == "UUID=1 / btrfs defaults 0 0\nNEW /games\n"
+    assert sorted(p.name for p in box.tmp.glob("fstab*")) == ["fstab"]
+
+
+def test_the_boot_parameters_are_replaced_whole(box):
+    grub = box.tmp / "grub"
+    line = 'GRUB_CMDLINE_LINUX_DEFAULT="quiet tsc=directsync splash"\n'
+    grub.write_text(line)
+    grub.chmod(0o640)
+    s = box.script(BIN / "skillfish-clean-cmdline", **{"/etc/default/grub": grub, "/sys/devices/virtual/dmi/id/product_name": box.tmp / "none"})
+    box.fake("sync", "exit 1")
+    assert "left as it was" in box.run("bash", s).stderr and grub.read_text() == line
+    box.fake("sync")
+    box.run("bash", s)
+    assert grub.read_text() == 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\n' and grub.stat().st_mode & 0o777 == 0o640
+
+
+def test_the_cluster_node_is_a_copy_of_root(monkeypatch, tmp_path):
+    m = module(BIN / "skillfish-cluster", "sf_cluster")
+    built, home = tmp_path / "bin", tmp_path / "opt/rpc"
+    built.mkdir()
+    (built / "ggml-rpc-server").write_text("node")
+    (built / "ggml-rpc-server").chmod(0o755)
+    (built / "libggml.so.0").write_text("lib")
+    (built / "libggml.so").symlink_to("libggml.so.0")
+    (built / "notes").write_text("not ours")
+    monkeypatch.setattr(m, "NODO", str(home / "ggml-rpc-server"))
+    assert m._metti_nodo(str(built), []) == (m.NODO, "")
+    assert sorted(p.name for p in home.iterdir()) == ["ggml-rpc-server", "libggml.so", "libggml.so.0", "version"]
+    assert os.access(m.NODO, os.X_OK) and (home / "libggml.so").read_text() == "lib"
+    # a library that is a link to somebody else's file does not get in
+    (built / "libggml-x.so").symlink_to("/etc/shadow")
+    assert m._metti_nodo(str(built), [])[0] == "" and not (home / "libggml-x.so").exists()
+
+
+@pytest.mark.parametrize("before", [None, "", "old-key", "old-key\n"])
+def test_the_key_of_the_cluster_does_not_break_the_ones_there(box, before):
+    src = (BIN / "skillfish-cluster").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    cmd = next(ast.literal_eval(n.left) for n in ast.walk(tree)
+               if isinstance(n, ast.BinOp) and isinstance(n.left, ast.Constant) and "authorized_keys" in str(n.left.value))
+    keys = box.tmp / ".ssh/authorized_keys"
+    keys.parent.mkdir()
+    if before is not None:
+        keys.write_text(before)
+    for _ in range(2):
+        r = subprocess.run(["sh", "-c", cmd % ("'new key'", "'new key'")], env=dict(os.environ, HOME=str(box.tmp)))
+        assert r.returncode == 0
+    assert keys.read_text().splitlines() == (["old-key"] if before and before.strip() else []) + ["new key"]
+
+
+@pytest.mark.parametrize("body,runs", [("#!/bin/sh\necho installed >> $HOME/done\n", True), ("<html>404</html>", False), ("", False),
+                                       ("#!/bin/sh\necho installed >> $HOME/done\nif true; then\n", False), (None, False)])
+def test_only_a_whole_installer_is_run(box, body, runs):
+    text = (BIN / "skillfish-unsloth-update").read_text(encoding="utf-8")
+    start = text.index("sh -c '") + 7
+    inner = text[start:text.index("' || {", start)]
+    if body is None:
+        box.fake("curl", "exit 22")
+    else:
+        (box.tmp / "body").write_text(body)
+        box.fake("curl", 'cat "%s/body" > "$3"' % box.tmp)
+    r = subprocess.run(["sh", "-c", inner], env=dict(os.environ, HOME=str(box.tmp), PATH="%s:%s" % (box.bin, os.environ["PATH"])),
+                       capture_output=True, text=True)
+    assert (r.returncode == 0) == runs and (box.tmp / "done").exists() == runs
+
+
+# ------------------------------------------------- boot menu, SSD cleanup, fan --
+MENU = """menuentry 'SkillFish OS' --class debian $menuentry_id_option 'gnulinux-simple-aa-bb' {
+}
+submenu '%s' $menuentry_id_option 'gnulinux-advanced-aa-bb' {
+\tmenuentry '%s 7.4.0-skillfishos' --class debian $menuentry_id_option 'gnulinux-7.4.0-skillfishos-advanced-aa-bb' {
+\t}
+\tmenuentry '%s 7.4.0-skillfishos (recovery)' --class debian $menuentry_id_option 'gnulinux-7.4.0-skillfishos-recovery-aa-bb' {
+\t}
+}
+"""
+
+
+@pytest.mark.parametrize("sub,entry", [
+    ("Advanced options for SkillFish OS", "SkillFish OS, with Linux"),
+    ("Opzioni avanzate per SkillFish OS", "SkillFish OS, con Linux"),
+    ("Расширенные параметры", "SkillFish OS, с Linux"),
+])
+def test_a_kernel_is_found_in_the_boot_menu_in_any_language(box, sub, entry):
+    cfg = box.tmp / "grub.cfg"
+    cfg.write_text(MENU % (sub, entry, entry), encoding="utf-8")
+    text = (BIN / "skillfish-kernel-helper").read_text(encoding="utf-8")
+    body = text[text.index("grub_target() {"):]
+    f = box.tmp / "target.sh"
+    f.write_text('set -eu\nGCFG="%s"\n%s\ngrub_target "$1"\n' % (cfg, body[:body.index("\n}") + 2]), encoding="utf-8")
+    r = box.run("bash", f, "7.4.0-skillfishos")
+    assert r.stdout.strip() == "gnulinux-advanced-aa-bb>gnulinux-7.4.0-skillfishos-advanced-aa-bb"
+    assert box.run("bash", f, "7.4.0").returncode != 0
+
+
+@pytest.mark.parametrize("line,expected", [
+    ("OnCalendar=*-*-* 04:30:00", "giorno\t04:30"), ("OnCalendar=Mon *-*-* 04:30:00", "settimana\t04:30"),
+    ("OnCalendar=*-*-01 04:30:00", "mese\t04:30"), (None, "settimana\t"),
+])
+def test_the_period_of_the_ssd_cleanup_is_read_back(box, line, expected):
+    if line:
+        d = box.tmp / "units" / "fstrim.timer.d"
+        d.mkdir(parents=True)
+        (d / "zz-skillfish.conf").write_text("[Timer]\nOnCalendar=\n%s\n" % line)
+    box.fake("systemctl", '[ "$1" = is-enabled ] && echo enabled; exit 0')
+    box.fake("btrfs")
+    s = box.script(ROOT / "apps/snapshots/skillfish-btrfs-manutenzione", **{"/etc/systemd/system": box.tmp / "units"})
+    row = [x for x in box.run("bash", s, "stato").stdout.splitlines() if x.startswith("LAVORO\ttrim")]
+    assert row and row[0].startswith("LAVORO\ttrim\t" + expected)
+
+
+def test_a_fan_curve_too_long_is_refused_not_cut():
+    fan = module(ROOT / "apps/fan/skillfish-fan-helper", "sf_fan_helper")
+    points = [[30 + 4 * i, 20 + 5 * i] for i in range(fan.PUNTI_MAX + 1)]
+    assert len(fan.pulisci({"curva": points[:-1], "sorgenti": ["cpu"]})["curva"]) == fan.PUNTI_MAX
+    with pytest.raises(SystemExit):
+        fan.pulisci({"curva": points, "sorgenti": ["cpu"]})
+
+
+# ------------------------------------------------------------------ units --
+def test_host_keys_do_not_start_a_disabled_ssh():
+    lines = (UNITS / "skillfish-sshd-keygen.service").read_text(encoding="utf-8").splitlines()
+    assert not [x for x in lines if x.startswith(("Wants=", "Requires=")) and "ssh" in x]
+    assert "Before=ssh.service ssh.socket sshd.service" in lines
+
+
+def test_first_boot_service_can_be_started_again_in_the_same_boot():
+    lines = (UNITS / "skillfish-firstboot-flatpaks.service").read_text(encoding="utf-8").splitlines()
+    assert "RemainAfterExit=yes" not in lines
+
+
+# ---------------------------------------------------- the kernel manager --
+@pytest.mark.parametrize("status", ["hold ok installed", "install ok installed"])
+def test_a_held_kernel_is_purged_not_deleted_by_hand(box, status):
+    boot = box.tmp / "boot"
+    boot.mkdir()
+    for v in ("1.0-old", "2.0-new"):
+        (boot / ("vmlinuz-" + v)).write_text("")
+    box.fake("id", "echo 0")
+    box.fake("uname", "echo 2.0-new")
+    box.fake("dpkg-query", '[[ "$*" == *linux-image-1.0-old ]] && printf "%s"' % status)
+    for c in ("apt-get", "apt-mark", "update-grub", "grub-mkconfig"):
+        box.fake(c)
+    s = box.script(BIN / "skillfish-kernel-helper", **{"/boot": boot})
+    r = box.run("bash", s, "uninstall", "1.0-old")
+    assert "purging: linux-image-1.0-old" in r.stdout, r.stdout + r.stderr
+    assert box.called("apt-get purge -y linux-image-1.0-old")
+    assert (boot / "vmlinuz-1.0-old").exists()        # apt's job, not rm's
+
+
+# --------------------------------------------------- the /games subvolume --
+def games(box, mount_ok=True, fstab="UUID=x / btrfs defaults 0 0\n"):
+    box.fake("find")                                  # not the /games of this machine
+    etc = box.tmp / "fstab"
+    etc.write_text(fstab)
+    box.fake("findmnt", 'case "$*" in *SOURCE*) echo "/dev/sda2[/@]";; *FSTYPE*) echo btrfs;; '
+                        '*OPTIONS*) echo "rw,noatime,compress=zstd:3,ssd,subvolid=256,subvol=/@";; esac')
+    box.fake("mountpoint", "exit 1")
+    box.fake("btrfs")
+    box.fake("umount")
+    box.fake("blkid", "echo 1234-abcd")
+    box.fake("mount", '[ "$1" = -o ] && exit 0; exit %d' % (0 if mount_ok else 32))
+    box.fake("systemctl")
+    for c in ("chattr", "chown", "flatpak"):
+        box.fake(c)
+    s = box.script(BIN / "skillfish-games-subvolume",
+                   **{"/etc/fstab": etc, "mkdir -p /games": "mkdir -p %s/games" % box.tmp})
+    return box.run("bash", s, "crea"), etc
+
+
+def test_games_line_mounts_and_never_stops_the_boot(box):
+    r, etc = games(box)
+    line = etc.read_text().splitlines()[-1]
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert line == ("UUID=1234-abcd /games btrfs rw,noatime,compress=zstd:3,ssd,nofail,"
+                    "subvol=/@games 0 0")
+
+
+def test_games_line_that_does_not_mount_is_taken_out(box):
+    before = "UUID=x / btrfs defaults 0 0"            # and no newline at the end
+    r, etc = games(box, mount_ok=False, fstab=before)
+    assert r.returncode == 1
+    assert etc.read_text().rstrip("\n") == before
+
+
+# ----------------------------------------------------------- the mirrors --
+SIGNED = ("-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA512\n\n# ours\nhttps://good.example/apt\n"
+          "-----BEGIN PGP SIGNATURE-----\n\niQabc\n-----END PGP SIGNATURE-----\n")
+
+
+def test_only_the_signed_text_is_read():
+    m = module(BIN / "skillfish-aggiorna-mirror", "mirror")
+    good = ["https://good.example/apt"]
+    assert m.valida(m.testo_firmato(SIGNED.encode())) == good
+    assert m.valida(m.testo_firmato(SIGNED.replace("\n", "\r\n").encode())) == good
+    evil = "https://evil.example/apt\n"
+    for bad in ("x\n\n" + evil + SIGNED,                              # in front of the block
+                SIGNED + evil,                                        # after it
+                SIGNED + SIGNED,
+                SIGNED.replace("Hash: SHA512\n", "Hash: SHA512\n" + evil),   # among the headers
+                "", "https://good.example/apt\n"):
+        assert m.testo_firmato(bad.encode()) is None, bad
+
+
+# ------------------------------------------------------- the Hub's engine --
+def engine(box, command, **more):
+    for c in ("systemctl", "apt-get", "dpkg", "gpg", "flatpak", "snap", "fwupdmgr"):
+        if not (box.bin / c).exists():
+            box.fake(c, "exit 1" if c == "systemctl" else "exit 0")
+    state, src, keys = box.tmp / "hub", box.tmp / "src", box.tmp / "keys"
+    for d in (state, src, keys):
+        d.mkdir(exist_ok=True)
+    s = box.script(LIB / "hub-comune.sh", **dict({
+        "/var/lib/skillfish/hub": state, "/etc/apt/sources.list.d": src,
+        "/usr/share/keyrings": keys, "/home/": "%s/home/" % box.tmp}, **more))
+    return box.run("bash", "-c", '. "%s"; %s' % (s, command)), state, src, keys
+
+
+@pytest.mark.parametrize("name,good", [
+    ("vlc", 1), ("g++", 1), ("libc6:i386", 1), ("python3.13", 1), ("0ad", 1), ("libstdc++6", 1),
+    ("./x.deb", 0), ("/tmp/x.deb", 0), ("-oAPT::Update::Pre-Invoke::=sh", 0), ("--reinstall", 0),
+    ("sudo-", 0), ("a b", 0), ("", 0), ("vlc=1.0", 0), ("vlc/sid", 0), ("x;id", 0)])
+def test_only_package_names_reach_apt(box, name, good):
+    r, *_ = engine(box, "nomi_pacchetto '%s'" % name)
+    assert (r.returncode == 0) == bool(good)
+
+
+def test_a_local_file_does_not_enter_from_the_signed_door(box):
+    r, *_ = engine(box, "esegui_azione installa ./x.deb")
+    assert r.returncode == 2 and not box.called("apt-get")
+    r, *_ = engine(box, "esegui_azione firmware --force")
+    assert r.returncode == 2 and not box.called("fwupdmgr")
+
+
+def test_a_quote_in_a_file_name_keeps_the_state_readable(box):
+    _r, state, *_ = engine(box, r"""scrivi_stato finita 1 deb '/tmp/a "b" \c.deb'""")
+    d = json.loads((state / "tx.json").read_text())
+    assert d["stato"] == "finita" and d["azione"] == 'deb /tmp/a "b" \\c.deb'
+
+
+def test_a_failed_user_flatpak_update_is_not_a_success(box):
+    (box.tmp / "home/anna/.local/share/flatpak/app").mkdir(parents=True)
+    box.fake("runuser", '[[ "$*" == *"--user update"* ]] && exit 7; exit 0')
+    r, state, *_ = engine(box, "esegui_azione aggiorna")
+    assert r.returncode == 7, r.stdout + r.stderr
+    assert json.loads((state / "tx.json").read_text())["rc"] == 7
+    assert box.called("dpkg --force-confdef --force-confold --configure -a")
+
+
+def test_a_repository_that_does_not_work_is_not_ok(box):
+    box.fake("apt-get", "exit 100")
+    r, _s, src, _k = engine(box, "repo_aggiungi prova VHlwZXM6IGRlYgo=")
+    assert r.returncode == 100 and "OK" not in r.stdout
+    assert not list(src.iterdir()), "a dead source would break every update from now on"
+    (src / "debian.sources").write_text("the real one")
+    r, _s, src, _k = engine(box, "repo_aggiungi debian VHlwZXM6IGRlYgo=")
+    assert r.returncode == 1 and (src / "debian.sources").read_text() == "the real one"
+    r, _s, src, _k = engine(box, "repo_aggiungi altra '%%%'")
+    assert r.returncode == 1 and not (src / "altra.sources").exists()
+
+
+def test_a_page_that_is_not_a_key_does_not_replace_the_good_one(box):
+    box.fake("gpg", "exit 2")
+    box.fake("dpkg", "exit 1")
+    (box.tmp / "keys").mkdir()
+    (box.tmp / "keys/prova.gpg").write_text("good")
+    r, *_x, keys = engine(box, "chiave_aggiungi prova PGh0bWw+")
+    assert r.returncode == 1 and "not a valid key" in r.stderr
+    assert (keys / "prova.gpg").read_text() == "good"
+
+
+def test_a_key_another_repository_uses_is_not_replaced(box):
+    box.fake("gpg", "cat")
+    box.fake("dpkg", "exit 1")
+    _r, _state, src, keys = engine(box, ":")
+    (keys / "prova.gpg").write_text("good")
+    listed = src / "prova.list"
+    listed.write_text("deb [signed-by=%s] https://x stable main\n" % (keys / "prova.gpg"))
+    r, *_ = engine(box, "chiave_aggiungi prova bmV3")
+    assert r.returncode == 1 and "another repository" in r.stderr
+    assert (keys / "prova.gpg").read_text() == "good" and not (keys / "prova.gpg.nuovo").exists()
+    r, *_ = engine(box, "chiave_aggiungi prova Z29vZA==")       # the same one
+    assert r.returncode == 0
+    listed.unlink()                                             # nobody uses it any more
+    r, *_ = engine(box, "chiave_aggiungi prova bmV3")
+    assert r.returncode == 0 and (keys / "prova.gpg").read_text() == "new"
+
+
+def test_the_notifier_starts_the_hub_in_its_own_unit(monkeypatch):
+    m = module(ROOT / "apps/hub/skillfish-hub-notify", "notify")
+    seen = []
+    monkeypatch.setattr(m.subprocess, "call", lambda c: seen.append(c) or 0)
+    monkeypatch.setattr(m.subprocess, "Popen", lambda *a, **k: pytest.fail("child of the service"))
+    m.apri_hub()
+    assert seen[0][:2] == ["systemd-run", "--user"] and seen[0][-1].endswith("/skillfish-hub")
+    assert "--setenv=SFX_HUB_VIEW=updates" in seen[0]
+
+
+# ------------------------------------------------------- the calibration --
+def test_no_calibration_when_nobody_reads_that_curve(monkeypatch, tmp_path):
+    m = module(BIN / "skillfish-gpu-calibrate", "calibrate")
+    conf = tmp_path / "config.toml"
+    conf.write_text("[[safe-points]]\nfrequency = 2000\nvoltage = 1000\n")
+    monkeypatch.setattr(m, "GOV", str(conf))
+    monkeypatch.setattr(m, "VERIFICA", str(conf))
+    monkeypatch.setattr(m, "STATO", str(tmp_path / "state"))
+    monkeypatch.setattr(m, "scrivi_curva", lambda _p: pytest.fail("the curve was written"))
+    monkeypatch.setattr(m, "segna", lambda _p: pytest.fail("the marker was written"))
+    monkeypatch.setattr(m.subprocess, "call", lambda _c: 0)          # the V/F governor is active
+    assert m.taratura() == 2
+    monkeypatch.setattr(m.subprocess, "call", lambda _c: 3)
+    assert m.altro_governor() == ""
+    monkeypatch.setattr(m, "GOV", str(tmp_path / "missing"))
+    assert m.altro_governor()
+
+
+# ------------------------------------------------------ the 8-core unlock --
+def test_the_unlock_does_not_reboot_for_ever(tmp_path):
+    source = (BIN / "skillfish-core-unlock").read_text(encoding="utf-8")
+    keep = [n for n in ast.parse(source).body
+            if isinstance(n, ast.FunctionDef) and "reboot" in n.name
+            or isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in ("COUNTER", "MAX_REBOOTS")]
+    space = {"os": os, "sys": __import__("sys")}
+    exec(compile(ast.Module(keep, []), "unlock", "exec"), space)
+    counter = str(tmp_path / "lib" / "reboots")
+    ask = [space["may_reboot"](counter) for _ in range(8)]
+    # three reboots, then a boot that goes on with 6 cores, then it tries again
+    assert ask == [True, True, True, False, True, True, True, False]
+    space["forget_reboots"](counter)                     # the 8 cores are there
+    assert space["reboots_so_far"](counter) == 0 and not os.path.exists(counter)
+    (tmp_path / "file").write_text("")
+    assert space["may_reboot"](str(tmp_path / "file" / "x")) is False      # it cannot be counted
+    # the count comes before the write in the SMU, and is dropped when the 8 cores are on
+    assert source.index("if not may_reboot():") < source.index("st = send(MSG_WRITE")
+    assert "if mask == 0xFF:\n    forget_reboots()" in source
+
+
+# ---------------------------------------------------------- the first boot --
+def first_boot(box, free_mb, network="exit 0"):
+    state = box.tmp / "lib"
+    state.mkdir()
+    (state / "primo-avvio-scelte.txt").write_text("org.example.App\n")
+    box.fake("df", 'printf "Avail\\n %dM\\n"' % free_mb)
+    box.fake("flatpak", '[ "$1" = install ] && exit 1; [ "$1" = info ] && exit 1; exit 0')
+    for c in ("runuser", "pgrep", "sleep", "du"):
+        box.fake(c, "exit 1")
+    box.fake("getent", network)
+    s = box.script(BIN / "skillfish-install-flatpaks", **{
+        "/var/lib/skillfish": state, "/var/log/skillfish-flatpaks.log": box.tmp / "log",
+        "/usr/local/bin/skillfish-giochi-cartella": box.tmp / "none"})
+    box.run("bash", s)
+    return json.loads((state / "flatpaks-stato.json").read_text())
+
+
+def test_no_space_is_said_to_the_window(box):
+    d = first_boot(box, 1200)
+    assert d["fase"] == "spazio"
+    assert d["app"][0]["stato"] == "attesa" and not box.called("flatpak install")
+
+
+def test_with_space_it_does_try(box):
+    d = first_boot(box, 90000)
+    assert d["fase"] == "incompleto" and len(box.called("flatpak install")) == 3
+
+
+def test_it_waits_for_the_wifi_to_be_connected(box):
+    # two looks without a network, then it is there: the download starts by itself
+    count = box.tmp / "looks"
+    d = first_boot(box, 90000, 'echo x >> %s; [ "$(wc -l < %s)" -gt 2 ]' % (count, count))
+    assert len(count.read_text().split()) >= 3
+    assert "waiting for it" in (box.tmp / "log").read_text()
+    assert d["fase"] == "incompleto" and box.called("flatpak install")
+
+
+# --------------------------------------------- root in the homes of others --
+def test_the_menu_fix_does_not_follow_a_link_as_root():
+    source = (BIN / "skillfish-menu-icon-fix").read_text(encoding="utf-8")
+    body = source.split("def sistema_da_utente", 1)[1].split("def main", 1)[0]
+    assert "os.seteuid(casa.st_uid)" in body
+    assert "sistema_da_utente(p)" in source.split("def main", 1)[1]
+
+
+def test_the_games_folder_writes_the_heroic_file_as_the_user():
+    source = (BIN / "skillfish-giochi-cartella").read_text(encoding="utf-8")
+    assert 'cat > "$CONF_H"' not in source
+    assert 'runuser -u "$UTENTE" -- tee "$CONF_H"' in source
+    assert "chown -R" not in source
+
+
+def test_the_copies_are_the_same():
+    for a, b in (("apps/hub/skillfish-hub", "skillfish-hub"),
+                 ("apps/hub/skillfish-hub-helper", "skillfish-hub-helper"),
+                 ("apps/kernel-manager/skillfish-kernel-helper", "skillfish-kernel-helper")):
+        assert (ROOT / a).read_bytes() == (BIN / b).read_bytes(), b
+
+
+@pytest.mark.parametrize("action,verb", [("apt-install", "install"), ("apt-remove", "purge")])
+@pytest.mark.parametrize("copy", [BIN / "skillfish-hub-helper", ROOT / "apps/hub/skillfish-hub-helper"])
+def test_the_helper_hands_the_names_to_apt(box, action, verb, copy):
+    """The names are arguments of apt, on one command: once a line break here
+    made the shell run the first package as if it were a program."""
+    box.fake("vlc", 'echo "ran as a program"')
+    engine(box, "true")                                   # writes the patched engine
+    s = box.script(copy, **{"/usr/local/lib/skillfish/hub-comune.sh": box.tmp / "hub-comune.sh.copy"})
+    r = box.run("bash", s, action, "vlc", "mpv")
+    assert r.returncode == 0, r.stderr
+    line = [c for c in box.called("apt-get") if " %s " % verb in c]
+    assert len(line) == 1 and line[0].endswith(" %s vlc mpv" % verb), box.calls.read_text()
+    assert not box.called("vlc")
+    n = len(box.called("apt-get"))
+    assert box.run("bash", s, action, "./x.deb").returncode == 2
+    assert len(box.called("apt-get")) == n
+
+
+def test_every_script_still_parses():
+    """bash -n and a compile of everything these fixes touched."""
+    for name in ("skillfish-hub-helper", "skillfish-kernel-helper", "skillfish-games-subvolume",
+                 "skillfish-giochi-cartella", "skillfish-install-flatpaks",
+                 "skillfish-primo-avvio-helper", "skillfish-repair-desktop"):
+        subprocess.run(["bash", "-n", str(BIN / name)], check=True)
+    subprocess.run(["bash", "-n", str(LIB / "hub-comune.sh")], check=True)
+    for name in ("skillfish-core-unlock", "skillfish-gpu-calibrate", "skillfish-menu-icon-fix",
+                 "skillfish-aggiorna-mirror", "skillfish-hub"):
+        compile((BIN / name).read_text(encoding="utf-8"), name, "exec")
+
+
+# ------------------------------------------------------ the Console session --
+@pytest.mark.parametrize("settings, variables, expected", [
+    (None, [], "-W 1920 -H 1080 -r 60"),
+    ({"console": {"w": 3840, "h": 2160, "r": 120}}, [], "-W 3840 -H 2160 -r 120"),
+    ({"console": {"w": 3840, "h": 2160, "r": 120}}, ["GAMESCOPE_W=1280", "GAMESCOPE_H=720"], "-W 1280 -H 720 -r 120"),
+    ({"console": {"w": "3840; reboot", "h": 2160, "r": 120}}, [], "-W 1920 -H 1080 -r 60"),
+    ({"console": {"w": 3840}}, [], "-W 1920 -H 1080 -r 60"),
+])
+def test_the_console_uses_the_size_chosen_in_the_control_center(box, settings, variables, expected):
+    home = box.tmp / "home"
+    (home / ".config" / "skillfish").mkdir(parents=True)
+    if settings is not None:
+        (home / ".config" / "skillfish" / "control-center.json").write_text(json.dumps(settings))
+    box.fake("gamescope")
+    s = box.script(BIN / "skillfish-gaming-mode", **{
+        "GS=/usr/games/gamescope": "GS=%s" % (box.bin / "gamescope"),
+        "/sys/class/drm": box.tmp / "none", "/usr/local/bin/skillfish-console-native": "true"})
+    box.run("env", "-u", "GAMESCOPE_W", "-u", "GAMESCOPE_H", "-u", "GAMESCOPE_R",
+            "HOME=%s" % home, *variables, "bash", s)
+    assert expected in box.called("gamescope")[0]
+
+
+# ----------------------------------------------------------- the ISO images --
+@pytest.mark.parametrize("still_open", [True, False])
+def test_an_image_in_use_is_not_called_unmounted(box, still_open):
+    box.fake("losetup", "echo /dev/loop7")
+    box.fake("udisksctl", '[ "$1" = unmount ] && exit 1; exit 0' if still_open
+             else '[ "$1" = unmount ] && touch %s; exit 0' % (box.tmp / "out"))
+    box.fake("findmnt", '[ -e %s ] || { [ "${@: -1}" = /dev/loop7 ] && echo /run/media/x; }' % (box.tmp / "out"))
+    box.fake("kdialog")
+    s = box.script(BIN / "skillfish-iso-mount", **{"/usr/local/lib/skillfish/lang.sh": box.tmp / "none"})
+    r = box.run("sh", s, "-u", "/tmp/some.iso")
+    assert r.returncode == (1 if still_open else 0)
+    for _ in range(50):                 # the notice is sent aside
+        if box.called("kdialog"):
+            break
+        time.sleep(0.05)
+    said = " ".join(box.called("kdialog"))
+    assert ("still in use" in said) is still_open
+    assert bool(box.called("udisksctl loop-delete")) is not still_open
+
+
+@pytest.mark.parametrize("on", [0, 1])
+def test_every_repository_of_a_file_is_switched(box, on):
+    src = box.tmp / "src"
+    src.mkdir()
+    f = src / "debian.sources"
+    f.write_text("# Debian\nTypes: deb\nURIs: http://a\nenabled: %s\n\nTypes: deb\nURIs: http://security\n"
+                 % ("no" if on else "yes"))
+    r, *_ = engine(box, "repo_accendi debian %d" % on)
+    assert r.returncode == 0, r.stderr
+    word = "yes" if on else "no"
+    assert f.read_text() == ("# Debian\nTypes: deb\nURIs: http://a\nEnabled: %s\n\n"
+                             "Types: deb\nURIs: http://security\nEnabled: %s\n" % (word, word))
+    assert [x.name for x in src.iterdir()] == ["debian.sources"]
+
+
+# ------------------------------------------------------ the HUD configuration --
+def test_a_hud_configuration_cut_short_does_not_take_the_place_of_the_good_one(box):
+    box.fake("val", "echo 5")
+    script = box.script(BIN / "skillfish-hud-config", **{"/usr/local/bin/skillfish-hud-val": box.bin / "val"})
+    out = box.tmp / "skillfish.conf"
+    box.fake("skillfish-theme")
+    assert box.run("bash", script, out).returncode == 0
+    good = out.read_text()
+    assert good.rstrip().endswith("]];") and out.stat().st_mode & 0o777 == 0o644
+    # the disk fills up half way
+    box.fake("skillfish-theme", 'head -c 300 "$2" > "$2.x"; cat "$2.x" > "$2"; rm "$2.x"')
+    r = box.run("bash", script, out)
+    assert r.returncode == 1 and "stays" in r.stderr
+    assert out.read_text() == good
+    assert [p.name for p in box.tmp.glob("skillfish.conf*")] == ["skillfish.conf"], "nothing left behind"
+
+
+# --------------------------------------------------------------- Secure Boot --
+@pytest.mark.parametrize("state, enrolled, code, asked", [
+    ("SecureBoot enabled", True, 1, False),
+    ("SecureBoot disabled", True, 0, True),
+    ("SecureBoot disabled", False, 0, False),
+])
+def test_the_key_is_not_removed_while_secure_boot_needs_it(monkeypatch, capsys, tmp_path, state, enrolled, code, asked):
+    m = module(BIN / "skillfish-secureboot", "sf_secureboot")
+    cert = tmp_path / "key.cer"
+    cert.write_text("x")
+    calls = []
+    monkeypatch.setattr(m, "CERT", str(cert))
+    monkeypatch.setattr(m, "LANG", "en")
+    monkeypatch.setattr(m, "_TR", lambda s: s)
+    monkeypatch.setattr(m.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(m, "sh", lambda cmd: (0, state if "--sb-state" in cmd else
+                                              "Subject: CN=SkillFishOS Secure Boot" if enrolled else ""))
+    monkeypatch.setattr(m.subprocess, "call", lambda cmd: calls.append(cmd) or 0)
+    assert m.togli() == code
+    assert bool(calls) is asked
+    if asked:
+        said = capsys.readouterr().out
+        assert "Delete MOK" in said and "Enroll MOK" not in said

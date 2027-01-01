@@ -11,20 +11,20 @@ order: 2
 
 | Element | Szczegóły |
 |---|---|
-| **Procesor** | 8 rdzeni / 16 wątków **Zen 2** (płyta pokazuje 6; SkillFishOS odblokowuje pozostałe dwa przez SMU) („Oberon”), do **3,9 GHz** po podkręceniu, 4,0 GHz zwalidowane |
+| **Procesor** | 8 rdzeni / 16 wątków **Zen 2** („Oberon”): płyta pokazuje 6, pozostałe dwa odblokowuje się z Tunera; do **3,9 GHz** po podkręceniu, 4,0 GHz zwalidowane |
 | **Grafika** | **RDNA 2** „Cyan Skillfish” (`gfx1013`), do **40 jednostek obliczeniowych** do odblokowania |
 | **Pamięć** | **16 GB GDDR6** dzielone (UMA) między procesor i grafikę |
 | **Moc obliczeniowa** | ~**11,3 TFLOPS** FP32 przy 40 CU / 2000 MHz (zmierzone vkpeakiem) |
 | **Przepustowość pamięci** | ~350–367 GB/s (zmierzone clpeakiem) |
 | **Wyjście obrazu** | 1× DisplayPort |
 
-Pamięć jest **wspólna**: GDDR6 dzieli się między system i grafikę. Domyślnie około 8 GB przypisane jest jako VRAM, ale pod Linuksem przestrzeń graficzną można rozszerzyć przez **GTT** (Graphics Translation Table), dzięki czemu Vulkan widzi ~13 GiB pamięci — szczególnie przydatne przy modelach AI.
+Pamięć jest **wspólna**: GDDR6 dzieli się między system i grafikę. To, ile z niej jest zarezerwowane dla GPU, wybiera się w Tunerze (**VRAM**, od 512 MB do 12 GB); do tego pod Linuksem GPU może używać pamięci systemowej przez **GTT** (Graphics Translation Table), którą SkillFishOS rozszerza do 13,5 GiB — szczególnie przydatne przy modelach AI.
 
 ## Odblokowanie 8 rdzeni procesora
 
 Płyta przedstawia się jako **6 rdzeni / 12 wątków**, ale fizycznych rdzeni jest **osiem**: dwa brakujące nie są uszkodzone, lecz wyłączone konfiguracją produktu. Zdradza to maska obecności rdzeni — na praktycznie każdej płycie odczytuje się z niej `0x77`, wartość **symetryczną**: po cztery rdzenie na kompleks, z czwartym wyłączonym w obu. Prawdziwy odsiew produkcyjny zostawiłby układ niesymetryczny, bo wady nie rozkładają się tak równo.
 
-SkillFishOS przepisuje tę maskę przez **SMU** przy starcie i płyta wraca jako **8 rdzeni / 16 wątków**. Bez modyfikowanego BIOS-u, bez lutowania. To samo odblokowanie można zrobić też **przed startem**, programem EFI, w jednym restarcie zamiast dodatkowego restartu wymaganego przez usługę systemową.
+SkillFishOS może przepisać tę maskę przez **SMU** i płyta wraca jako **8 rdzeni / 16 wątków**. Bez modyfikowanego BIOS-u, bez lutowania. Prosisz o to sam: Control Center → Tuner → **Rdzenie** → **Odblokuj 8 rdzeni**. Od tej chwili dzieje się to przy każdym starcie, z jednym dodatkowym restartem; **Przed startem (EFI)** robi to programem EFI i tego restartu unika.
 
 W usługę wbudowane są dwa zabezpieczenia: jeśli maska **nie** wynosi `0x77`, nie rusza niczego, bo inny układ może oznaczać, że rdzenie naprawdę wyłączono fabrycznie; a ciepły restart następuje **dopiero po** odczytaniu zapisu z powrotem i potwierdzeniu go, więc nie może wpaść w pętlę ponownych uruchomień.
 
@@ -44,11 +44,11 @@ BC-250 to sprzęt „kopiący” użyty do czegoś innego: ma kilka ograniczeń,
 
 ### Zepsute wykrywanie podłączenia (HPD) w DisplayPort
 
-Wykrywanie podłączenia monitora do złącza DisplayPort **nie działa**: płyta nie „widzi”, że podłączyłeś ekran. SkillFishOS rozwiązuje to osobnym demonem (`skillfish-dp-hotswap`), który wymusza wykrycie przy starcie i pilnuje zmian monitora w czasie pracy, oraz parametrem jądra `video=DP-1:e` jako zapasowym rozwiązaniem. Zobacz [Pulpit](/pl/docs/desktop) i [Rozwiązywanie problemów](/pl/docs/risoluzione-problemi).
+Wykrywanie podłączenia monitora do złącza DisplayPort **nie działa**: płyta nie „widzi”, że podłączyłeś ekran. SkillFishOS rozwiązuje to osobnym demonem (`skillfish-dp-hotswap`), który pilnuje monitora i włącza wyjście z powrotem, gdy ten wraca. Zobacz [Pulpit](/pl/docs/desktop) i [Rozwiązywanie problemów](/pl/docs/risoluzione-problemi).
 
 ### Zepsute wstrzymywanie ACPI
 
-Wstrzymywanie (**s2idle jest zepsute**): płyta zasypia, ale **się nie budzi** i wymaga resetu. Wstrzymana maszyna jest też nieosiągalna zdalnie. Właśnie dlatego SkillFishOS **trwale wyłącza** wszystkie stany uśpienia (zobacz [Pulpit](/pl/docs/desktop)). To środek obowiązkowy.
+Wstrzymywanie (**s2idle jest zepsute**): płyta zasypia, ale **się nie budzi** i wymaga resetu. Wstrzymana maszyna jest też nieosiągalna zdalnie. Właśnie dlatego SkillFishOS wyłącza uśpienie systemu przy każdym starcie (zobacz [Pulpit](/pl/docs/desktop)). To środek obowiązkowy.
 
 ### IOMMU nie do użycia
 
@@ -56,17 +56,17 @@ IOMMU na BC-250 jest niestabilne: **nigdy nie wolno go włączać**. System star
 
 ### Czujniki temperatury
 
-Dostępny jest tylko czujnik temperatury *krawędzi* grafiki; **czujnika temperatury pamięci VRAM nie ma**. Fabryczne chłodzenie jest na granicy, więc porównania testów robione jeden po drugim są niemiarodajne (efekt *heat-soak*): pozwól płycie ostygnąć przez kilka minut między przebiegami.
+Linux odczytuje temperaturę *krawędzi* grafiki. Kości **GDDR6** nie mają własnego czujnika na zwykłej drodze, ale SMU zna ich temperaturę: Control Center → **Monitor** → **Odczytaj pamięć** pokazuje wszystkie osiem. Fabryczne chłodzenie jest na granicy, więc porównania testów robione jeden po drugim są niemiarodajne (efekt *heat-soak*): pozwól płycie ostygnąć przez kilka minut między przebiegami.
 
 ## Chłodzenie, obudowy do druku 3D i wentylatory
 
-BC-250 przychodzi **goła**, zaprojektowana pod górnicze stelaże z pięcioma 80-milimetrowymi wentylatorami *screamer* zasilanymi ze złącza rozdziału mocy. Użycie na biurku wymaga własnego chłodzenia. **Chłodzić trzeba dwie rzeczy**: radiator APU **oraz** kości **GDDR6**, które bardzo się grzeją i nie mają czujnika temperatury (zobacz [GPU i podkręcanie](/pl/docs/gpu-overclock)).
+BC-250 przychodzi **goła**, zaprojektowana pod górnicze stelaże z pięcioma 80-milimetrowymi wentylatorami *screamer* zasilanymi ze złącza rozdziału mocy. Użycie na biurku wymaga własnego chłodzenia. **Chłodzić trzeba dwie rzeczy**: radiator APU **oraz** kości **GDDR6**, które bardzo się grzeją (zobacz [GPU i podkręcanie](/pl/docs/gpu-overclock)).
 
 **Co działa (rady społeczności):**
 
 - **2× wentylatory 120 mm o wysokim ciśnieniu statycznym** skierowane na radiator to najczęstszy układ biurkowy; bez obudowy można je położyć wprost na radiatorze (opaski zaciskowe przez żeberka).
 - **Osobny wentylator na VRAM** jest mocno zalecany przy podkręcaniu: kości GDDR6 to najgorętszy punkt.
-- Wentylator podłącza się do **4-pinowego złącza PWM** na płycie — SkillFishOS steruje nim przez `nct6686` (czujniki) i trzyma go na **auto**.
+- Wentylator podłącza się do **4-pinowego złącza PWM** na płycie. Steruje nim firmware, dopóki nie włączysz sterowania w Control Center → **Wentylator**: od tej chwili idzie według twojej krzywej (sterownik `nct6687`).
 
 **Obudowy i tunele powietrza (darmowe pliki STL do druku 3D):**
 

@@ -69,7 +69,7 @@ def main():
     for riga in coda[-6:]:
         print("   " + riga)
     if r.returncode != 0:
-        sys.exit("   !! il rilascio su OVH e' fallito, non proseguo")
+        sys.exit("   !! il rilascio dal container e' fallito, non proseguo")
 
     print()
     print("=== 2. GitHub Pages, da qui ===")

@@ -9,21 +9,21 @@ SkillFishOS używa **[KDE Plasma 6](https://kde.org/plasma-desktop/)** jako śro
 
 ## Sesje
 
-Przy logowaniu (obsługiwanym przez **SDDM**, z automatycznym logowaniem) dostępnych jest kilka sesji:
+Ekran logowania (**SDDM**) pyta o hasło, chyba że podczas instalacji wybrałeś automatyczne logowanie. Dostępnych jest kilka sesji:
 
-- **KDE Plasma X11** — *domyślna*. Wybór X11 sprawia, że dostęp zdalny jest banalny (patrz niżej);
+- **KDE Plasma X11** — *domyślna*;
 - **KDE Plasma Wayland** — do wyboru;
-- **Gaming** — sesja [gamescope](https://github.com/ValveSoftware/gamescope) w stylu Big Picture (zobacz [Granie](/pl/docs/gaming)).
+- **SkillFishOS Console (Big Picture)** — sesja [gamescope](https://github.com/ValveSoftware/gamescope) zrobiona pod kanapę (zobacz [Granie](/pl/docs/gaming)).
 
 ## **Uwaga:** blokada wstrzymywania (krytyczna)
 
-BC-250 ma **zepsute wstrzymywanie ACPI**: jeśli zaśnie, **nie obudzi się** i będzie wymagać resetu (zobacz [sprzęt](/pl/docs/hardware-bc250)). Dlatego SkillFishOS **trwale wyłącza** wszystkie stany uśpienia:
+BC-250 ma **zepsute wstrzymywanie ACPI**: jeśli zaśnie, **nie obudzi się** i będzie wymagać resetu (zobacz [sprzęt](/pl/docs/hardware-bc250)). Dlatego SkillFishOS wyłącza uśpienie systemu przy każdym starcie, tylko na BC-250:
 
 ```bash
-systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+systemctl status skillfish-no-sleep.service
 ```
 
-Do tego dokłada regułę `logind` (`IdleAction=ignore`), wyłączone samoczynne blokowanie ekranu i zarządzanie energią z „nieskończonym” czasem bezczynności. To środek **obowiązkowy**: wstrzymana maszyna jest też nieosiągalna zdalnie.
+Plasma przestaje wtedy proponować *Uśpij* i nie usypia bezczynnego pulpitu. To środek **obowiązkowy**: wstrzymana maszyna jest też nieosiągalna zdalnie. Na zwykłym pececie uśpienie działa jak zwykle.
 
 ## Motyw „SkillFish Steampunk”
 
@@ -40,7 +40,7 @@ Wygląd to zestrojona paleta mosiądzu i miedzi (kolor wiodący **`#d8a849`**, c
 
 Od wersji 26.12.7 jest drugi motyw: **SkillFish Abyss**, ciemny, ze światłem głębokiej wody i prostymi ikonami systemu oraz naszych programów. Pozostałe programy zachowują swoje ikony.
 
-Aby go użyć: otwórz **Ustawienia systemowe**, potem **Motyw globalny**, wybierz **SkillFish Abyss** i naciśnij **Zastosuj**. Aby wrócić, wybierz **SkillFish Steampunk**, który pozostaje domyślny. Tapeta, ekran blokady i HUD podążają za wybranym motywem. Z terminala:
+Aby go użyć: otwórz Control Center, stronę **Stan**, i w sekcji *Akcje* wybierz **Motyw**. Albo otwórz **Ustawienia systemowe**, potem **Motyw globalny**, wybierz **SkillFish Abyss** i naciśnij **Zastosuj**. **SkillFish Steampunk** pozostaje domyślny. Tapeta, ekran blokady, HUD, nasze programy i strony Remote Managera podążają za wybranym motywem. Z terminala:
 
 ```bash
 skillfish-theme abyss        # skillfish-theme steampunk
@@ -50,15 +50,15 @@ skillfish-theme abyss        # skillfish-theme steampunk
 
 W prawym górnym rogu jest **HUD** w mosiężnym stylu, zbudowany na **[Conky](https://github.com/brndnmtthws/conky)**, pokazujący w czasie rzeczywistym: słupki obciążenia rdzeni z MHz/°C/W, MHz, temperaturę i VRAM grafiki, pamięć, dysk, wentylator oraz **podłączone urządzenia Bluetooth** z poziomem baterii (pady, słuchawki…). Wartości pochodzą z osobnych pomocników, które czytają czujniki wprost ze sprzętu.
 
-## Dostęp zdalny (x11vnc)
+## Dostęp zdalny
 
-Ponieważ domyślna sesja to X11, dostęp zdalny jest prosty: SkillFishOS uruchamia **[x11vnc](https://github.com/LibVNC/x11vnc)** na aktywnym ekranie, udostępniając prawdziwy obraz. W sieci lokalnej połączy się dowolny klient VNC. Pozwala to na pomoc i konfigurację z innego peceta, bez klawiatury i myszy przy samej płycie.
+Do pulpitu dostaniesz się z przeglądarki na innym komputerze, przez [Remote Manager](/pl/docs/controllo-remoto): włącz go, włącz moduł **Pulpit (KVM)** i otwórz `https://<ip-płyty>:8443`. Pokazuje prawdziwy ekran, bez instalowania czegokolwiek po drugiej stronie. Nic innego nie nasłuchuje w sieci: serwer VNC stojący za tym (**[x11vnc](https://github.com/LibVNC/x11vnc)**) odpowiada tylko samej maszynie, i to po haśle.
 
 ## Sieć, dźwięk i aplikacje
 
 - **Sieć**: ethernetem zarządza **NetworkManager**, więc widać go i konfiguruje z okien Plazmy.
 - **Dźwięk**: pełny stos **[PipeWire](https://pipewire.org/)** (z obsługą Bluetootha). Uwaga: *aktywne* przejściówki DP→HDMI potrafią popsuć dźwięk — zobacz [Rozwiązywanie problemów](/pl/docs/risoluzione-problemi).
-- **Aplikacje podstawowe**: menedżer plików Dolphin, terminal Konsole, czytnik PDF Okular, przeglądarka obrazów Gwenview, archiwizator Ark, zrzuty ekranu Spectacle, sklep Discover (z flatpakiem), przeglądarka **Google Chrome**, **OnlyOffice**.
+- **Aplikacje podstawowe**: menedżer plików Dolphin, terminal Konsole, czytnik PDF Okular, przeglądarka obrazów Gwenview, archiwizator Ark, zrzuty ekranu Spectacle. Przeglądarkę, pakiet biurowy i launchery wybierasz w oknie, które otwiera się przy pierwszym uruchomieniu; cała reszta pochodzi z **SkillFishOS Hub**.
 - **Własne aplikacje SkillFishOS** (zebrane w menu **„SkillFishOS”**, instalowane i aktualizowane jako `.deb` z podpisanego repozytorium): **[Control Center](/pl/docs/control-center)** łączy w jednym oknie Tuner (podkręcanie, napięcia, wentylator i CU dla BC-250), Wentylator, Monitor (wykresy temperatury, częstotliwości, napięcia i wentylatora na żywo), Gry, Profile, Kernel (wybór jądra do uruchomienia i usuwanie starych), Migawki, AI (lokalny model na zintegrowanej grafice, na żądanie), Emulatory, Console (sesja „Big Picture” w stylu SteamOS, także z ekranu logowania) i ISO; **Hub** zostaje osobno jako centrum oprogramowania w stylu Discovera (APT + Flatpak + Snap) ze stronami aplikacji, karuzelą zrzutów ekranu i zarządzaniem źródłami; **Base** to sprzętowy watchdog i wykrywacz zawieszeń z powiadomieniem na pulpicie, zawsze działający w tle.
 - **Obraz**: demon (`skillfish-dp-hotswap`) zajmuje się wykrywaniem monitora, co jest konieczne, bo HPD w DisplayPort jest zepsute.
 

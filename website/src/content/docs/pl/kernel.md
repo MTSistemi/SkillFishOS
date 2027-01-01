@@ -24,14 +24,16 @@ Wiersz poleceń jądra wygląda tak, a każdy parametr ma dokładny powód:
 ```
 mitigations=off
 split_lock_detect=off
-ttm.pages_limit=1572864
-ttm.page_pool_size=1572864
+tsc=directsync
+ttm.pages_limit=3538944
+ttm.page_pool_size=3538944
 ```
 
 | Parametr | Co robi |
 |---|---|
 | `mitigations=off` | wyłącza zabezpieczenia Spectre/Meltdown dla maksymalnej wydajności (na domowej konsoli to wybór do przyjęcia) |
-| `ttm.pages_limit` / `ttm.page_pool_size` | sufit GTT liczony w stronach po 4 KiB: 1572864 = 6 GiB, dzięki czemu Vulkan widzi ~13 GiB między VRAM a GTT (przydatne przy AI). Kiedyś było to `amdgpu.gttsize`, przestarzałe od jądra 7.x: gdy ustawione są oba, sterownik słucha tego pierwszego i mówi o tym przy każdym starcie |
+| `tsc=directsync` | zapobiega przeskakiwaniu zegara jądra na tej płycie |
+| `ttm.pages_limit` / `ttm.page_pool_size` | ile pamięci systemowej może używać GPU, liczone w stronach po 4 KiB: 3538944 = 13,5 GiB (przydatne przy AI). Kiedyś było to `amdgpu.gttsize`, przestarzałe od jądra 7.x: gdy ustawione są oba, sterownik słucha tego pierwszego i mówi o tym przy każdym starcie |
 | `split_lock_detect=off` | wyłącza wykrywanie *split lock*, które inaczej dławi procesy wykonujące niewyrównane dostępy atomowe (a robią to gry i emulatory) |
 
 > **A co z DisplayPort?** HPD na BC-250 jest zepsute (zobacz [sprzęt](/pl/docs/hardware-bc250)), ale SkillFishOS **nie** używa parametru `video=DP-1:e`: usługa `skillfish-dp-hotswap` pilnuje EDID i włącza wyjście z powrotem, gdy monitor wraca. To obejmuje również włączenie monitora po płycie, czego sam parametr nie załatwia.

@@ -7,7 +7,7 @@ order: 4
 
 SkillFishOS è pensato per **non** richiedere il terminale: il [Tuner](/docs/control-center) e le app grafiche bastano per l'uso normale. Questa pagina è per chi vuole **smanettare** o diagnosticare. Comandi privilegiati = con `sudo`.
 
-> Prima di esperimenti rischiosi, ricorda la rete di sicurezza: snapshot Btrfs e rollback dal menu GRUB (vedi [Storage e snapshot](/docs/storage-snapshot)).
+> Prima di esperimenti rischiosi, ricorda la rete di sicurezza: snapshot Btrfs e `skillfish-rollback` (vedi [Storage e snapshot](/docs/storage-snapshot)).
 
 ## Sistema e kernel
 
@@ -15,7 +15,7 @@ SkillFishOS è pensato per **non** richiedere il terminale: il [Tuner](/docs/con
 uname -r                      # versione kernel in uso (deve finire con -skillfishos)
 cat /proc/cmdline             # parametri di avvio attivi
 journalctl -b -p err          # errori dell'avvio corrente
-inxi -Fxxxz                   # riepilogo hardware completo
+inxi -Fxxxz                   # riepilogo hardware completo (sudo apt install inxi)
 ```
 
 ## GPU, frequenze e temperature
@@ -35,10 +35,10 @@ nvtop        # oppure: radeontop
 ## CPU — overclock/undervolt
 
 ```bash
-systemctl status bc250-smu-oc.service   # "inactive" dopo l'applicazione è normale (one-shot)
-cat /etc/bc250-smu-oc.conf              # frequenza/tensione applicate
+systemctl status bc250-smu-oc.service   # spento finché non premi «Salva al boot» nel Tuner; poi "inactive" è normale (one-shot)
+cat /etc/bc250-smu-oc.conf              # clock/tensione salvati (il file compare con «Salva al boot»)
 lscpu | grep MHz                        # frequenze correnti dei core
-sensors                                 # temperature/tensioni (nct6686, k10temp)
+sensors                                 # temperature/tensioni/ventola (driver nct6687, k10temp)
 ```
 
 ## Compute Unit a caldo (skillfish-cu)
@@ -47,16 +47,17 @@ sensors                                 # temperature/tensioni (nct6686, k10temp
 skillfish-cu get          # stato JSON: CU attive + mask per fila (SE/SH)
 sudo skillfish-cu max     # instrada tutte le CU (40)
 sudo skillfish-cu stock   # torna a 24 (baseline driver)
-sudo skillfish-cu set 0x1f   # mask WGP per tutte le file (0x07=24 .. 0x1f=40)
+sudo skillfish-cu set 0x1f   # mask WGP per tutte le file (0x01=8 .. 0x07=24 .. 0x1f=40)
 cat /run/skillfish/cu_active # "40/40" (lo legge anche l'HUD)
 vulkaninfo | grep -i "deviceName\|driverName"   # GPU vista da Vulkan (RADV)
 ```
 
-Le CU si gestiscono comodamente dalla **griglia** del [Tuner](/docs/control-center) (clic + preset, con «Test CU»). Le prime 24 sono bloccate dal driver e sempre attive.
+Le CU si gestiscono comodamente dalla **griglia** del [Tuner](/docs/control-center) (clic + preset, con «Test CU»): da 8 a 40, e ogni coppia si può spegnere. **Mantieni all'avvio** conserva la scelta dopo un riavvio.
 
-Benchmark rapido (gli stessi usati dal Tuner):
+Benchmark rapidi:
 
 ```bash
+sudo apt install skillfish-vkpeak clpeak sysbench   # quelli che ti mancano
 vkpeak                # throughput FP32 (GFLOPS)
 clpeak                # banda memoria (GB/s)
 sysbench cpu run      # stress/benchmark CPU
@@ -66,7 +67,10 @@ sysbench cpu run      # stress/benchmark CPU
 
 ```bash
 cat /proc/cmdline | tr ' ' '\n' | grep -E 'ttm\.'   # parametri GTT/TTM
-glxinfo | grep -i "memory"                                 # memoria vista dal driver
+glxinfo | grep -i "memory"                                 # memoria vista dal driver (sudo apt install mesa-utils)
+skillfish-memcfg get                                       # memoria riservata alla GPU (divisione UMA)
+sudo skillfish-memcfg set 4096                             # la cambia, in MB: 512, 1024, 2048, 4096, 6144, 8192…; dal prossimo avvio
+skillfish-memcfg status                                    # se il firmware ha accettato l'ultima richiesta
 free -h                                                     # RAM/GDDR6 condivisa
 ```
 
@@ -98,13 +102,18 @@ sudo snapper create -d "prima di X"  # snapshot manuale
 sudo btrfs subvolume list /          # sottovolumi (@, @home, @log, @cache, @games)
 
 # tornare a uno snapshot davvero (ha effetto al riavvio successivo)
-sudo skillfish-rollback --elenco     # quali snapshot ci sono
-sudo skillfish-rollback 12           # fai diventare lo snapshot 12 il sistema
-sudo skillfish-rollback --annulla    # ci hai ripensato: rimetti quello di prima
-sudo skillfish-rollback --pulisci    # butta i sistemi messi da parte dai ripristini
+sudo /usr/local/bin/skillfish-rollback --elenco     # quali snapshot ci sono
+sudo /usr/local/bin/skillfish-rollback 12           # fai diventare lo snapshot 12 il sistema
+sudo /usr/local/bin/skillfish-rollback --annulla    # ci hai ripensato: rimetti quello di prima
+sudo /usr/local/bin/skillfish-rollback --pulisci    # butta i sistemi messi da parte dai ripristini
 
 # dal menu GRUB → "SkillFishOS snapshots" entri nello stesso snapshot ma in
 # SOLA LETTURA: serve a guardare e recuperare file, poi usi il comando qui sopra
+
+# il sistema non parte: da una chiavetta live
+sudo /usr/local/bin/skillfish-rollback --dischi                    # i sistemi installati che trova
+sudo /usr/local/bin/skillfish-rollback --disco /dev/sdX2 --elenco  # i loro snapshot
+sudo /usr/local/bin/skillfish-rollback --disco /dev/sdX2 12        # rimette lo snapshot 12
 ```
 
 ## Aggiornamenti e repository
@@ -121,8 +130,8 @@ apt policy <pacchetto>                      # da quale repo/versione viene un pa
 ```bash
 nmcli device status                  # stato interfacce di rete
 ip a                                 # indirizzi IP
-systemctl status x11vnc              # server VNC per il desktop remoto
-hostname -I                          # IP da usare col client VNC
+systemctl status skillfish-dashboard # Remote Manager: https://<ip>:8443 (anche il desktop remoto)
+hostname -I                          # IP da scrivere nel browser
 ```
 
 ## Display (HPD DisplayPort)

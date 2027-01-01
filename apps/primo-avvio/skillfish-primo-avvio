@@ -27,8 +27,10 @@ import io
 import os
 import subprocess
 import sys
+import threading
+import traceback
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QEventLoop, Qt, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QHBoxLayout,
                              QLabel, QMessageBox, QProgressBar, QPushButton,
@@ -36,11 +38,21 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QHBoxLayout,
                              QVBoxLayout, QWidget)
 
 sys.path.insert(0, "/usr/share/skillfish")
+# Italian is written here, every other language comes from the shared dictionary by the
+# English text; without the dictionary the window opens in English.
 try:
-    from i18n import L
+    from i18n import lingua, traduttore
+    IT, _TR = lingua() == "it", traduttore()
 except Exception:                                        # pragma: no cover
-    def L(it, en):
-        return it if (os.environ.get("LANG", "") or "").startswith("it") else en
+    IT = (os.environ.get("LANG", "") or "").startswith("it")
+
+    def _TR(en):
+        return en
+
+
+def L(it, en):
+    return it if IT else _TR(en)
+
 
 CATALOGO = "/usr/share/skillfish/primo-avvio-catalogo.json"
 STATO = "/var/lib/skillfish/flatpaks-stato.json"
@@ -48,9 +60,8 @@ SEGNA = "/var/lib/skillfish/.flatpaks-installed"
 SCELTE = "/var/lib/skillfish/primo-avvio-scelte.txt"
 HELPER = "/usr/local/bin/skillfish-primo-avvio-helper"
 ICONA = "/usr/share/icons/hicolor/256x256/apps/skillfishos.png"
+CONTROL_CENTER = "/usr/local/bin/skillfish-control-center"
 ZITTO = os.path.expanduser("~/.config/skillfish-primo-avvio-zitto")
-
-IT = (os.environ.get("LANG", "") or "").startswith("it")
 
 FONDO = "#15110d"
 SCHEDA = "#1f1913"
@@ -62,8 +73,20 @@ OTTONE = "#d8a849"
 VERDE = "#8fbf6a"
 ROSSO = "#d85a5a"
 
-QSS = """
+# The same roles in the colours of the desktop theme, when skillfish-base has them.
+try:
+    from palette import PALETTE as _P, qt_palette, restyle
+    FONDO, SCHEDA, BORDO, TESTO, TESTO_2, TESTO_3, OTTONE, VERDE, ROSSO = (
+        _P[k] for k in ("bg", "card", "border", "text", "text2", "text3", "accent", "good", "bad"))
+except Exception:
+    qt_palette = None
+
+    def restyle(sheet):
+        return sheet
+
+QSS = restyle("""
 QWidget { background: %(fondo)s; color: %(testo)s; font-size: 13px; }
+QLabel, QCheckBox { background: transparent; }
 QScrollArea, QScrollArea > QWidget > QWidget { background: %(fondo)s; }
 QLabel#titolo { font-size: 21px; font-weight: bold; color: %(ottone)s; }
 QLabel#sotto  { color: %(testo2)s; }
@@ -103,7 +126,7 @@ QScrollBar:vertical { background: %(fondo)s; width: 10px; }
 QScrollBar::handle:vertical { background: %(bordo)s; border-radius: 5px; min-height: 30px; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
 """ % {"fondo": FONDO, "scheda": SCHEDA, "bordo": BORDO, "testo": TESTO,
-       "testo2": TESTO_2, "testo3": TESTO_3, "ottone": OTTONE}
+       "testo2": TESTO_2, "testo3": TESTO_3, "ottone": OTTONE})
 
 
 def catalogo():
@@ -117,7 +140,7 @@ def catalogo():
 
 # ---------------------------------------------------------------- la scelta --
 class VoceApp(QFrame):
-    """Una applicazione da spuntare, col suo perche'."""
+    """Una applicazione da spuntare, col suo perché."""
 
     def __init__(self, app):
         super().__init__()
@@ -128,14 +151,20 @@ class VoceApp(QFrame):
         g.setSpacing(2)
         self.casella = QCheckBox(app.get("nome", self.id))
         self.casella.setChecked(bool(app.get("scelto")))
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
         g.addWidget(self.casella)
-        d = app.get("desc_it" if IT else "desc_en", "")
+        d = L(app.get("desc_it", ""), app.get("desc_en", ""))
         if d:
             e = QLabel(d)
             e.setObjectName("desc")
             e.setWordWrap(True)
             e.setContentsMargins(25, 0, 0, 0)
             g.addWidget(e)
+
+    def mouseReleaseEvent(self, event):
+        # the whole card is the switch, not only its small box
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.casella.toggle()
 
     def scelta(self):
         return self.id if self.casella.isChecked() else None
@@ -182,11 +211,11 @@ class PaginaScelta(QWidget):
         dv.setSpacing(6)
 
         for cat in catalogo():
-            c = QLabel(cat.get("nome_it" if IT else "nome_en", cat.get("id", "")))
+            c = QLabel(L(cat.get("nome_it"), cat.get("nome_en")) or cat.get("id", ""))
             c.setObjectName("cat")
             dv.addSpacing(8)
             dv.addWidget(c)
-            d = cat.get("descrizione_it" if IT else "descrizione_en", "")
+            d = L(cat.get("descrizione_it", ""), cat.get("descrizione_en", ""))
             if d:
                 e = QLabel(d)
                 e.setObjectName("catsub")
@@ -222,7 +251,7 @@ class PaginaScelta(QWidget):
         if not self.c_e_rete():
             self.nota.setText(L(
                 "Non vedo la rete. Puoi scegliere lo stesso: quello che hai "
-                "spuntato si scarica da solo appena il computer sara' "
+                "spuntato si scarica da solo appena il computer sarà "
                 "collegato.",
                 "No network here. Choose anyway: what you ticked downloads by "
                 "itself as soon as the machine is online."))
@@ -243,6 +272,19 @@ class PaginaScelta(QWidget):
 
     def scelte(self):
         return [s for s in (v.scelta() for v in self.voci) if s]
+
+
+def governor_is_off():
+    """On a BC-250 our GPU governor waits for somebody to turn it on."""
+    try:
+        if subprocess.run(["/usr/local/bin/skillfish-is-bc250"], timeout=5).returncode != 0:
+            return False
+        # is-enabled exits with an error for "disabled" too: the word decides
+        r = subprocess.run(["systemctl", "is-enabled", "skillfish-vf-governor.service"],
+                           capture_output=True, text=True, timeout=10)
+        return r.stdout.strip() == "disabled" and os.path.exists(CONTROL_CENTER)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 # ----------------------------------------------------------- l'avanzamento --
@@ -326,6 +368,7 @@ class PaginaAvanzamento(QWidget):
         s.setWordWrap(True)
         col.addWidget(t)
         col.addWidget(s)
+        self.in_corso = (t, s)
         testa.addLayout(col, 1)
         v.addLayout(testa)
         v.addSpacing(4)
@@ -340,8 +383,28 @@ class PaginaAvanzamento(QWidget):
         self.nota.setWordWrap(True)
         v.addWidget(self.nota)
 
+        # the one thing a new BC-250 still waits for, said where everybody passes
+        self.consiglio = QFrame()
+        self.consiglio.setObjectName("riga")
+        c = QVBoxLayout(self.consiglio)
+        c.setContentsMargins(12, 9, 12, 9)
+        t = QLabel(L("La GPU può andare più veloce", "The GPU can go faster"))
+        t.setObjectName("nome")
+        c.addWidget(t)
+        e = QLabel(L("Il governor della GPU è spento, quindi la GPU resta alla frequenza del driver. Accendilo nel Tuner con l'interruttore Governor: usa la nostra curva, fino a 2100 MHz, e abbassa la frequenza quando la scheda scalda.",
+            "The GPU governor is off, so the GPU stays at the clock of the driver. Turn it on in the Tuner with the Governor switch: it uses our curve, up to 2100 MHz, and lowers the clock when the board gets hot."))
+        e.setObjectName("stato")
+        e.setWordWrap(True)
+        c.addWidget(e)
+        apri = QPushButton(L("Vai al Tuner", "Open the Tuner"))
+        apri.clicked.connect(lambda: subprocess.Popen([CONTROL_CENTER, "--pagina", "tuner"],
+                                                      start_new_session=True))
+        c.addWidget(apri, 0, Qt.AlignmentFlag.AlignRight)
+        self.consiglio.setVisible(governor_is_off())
+        v.addWidget(self.consiglio)
+
         basso = QHBoxLayout()
-        self.zitto = QCheckBox(L("Non mostrare piu' questa finestra",
+        self.zitto = QCheckBox(L("Non mostrare più questa finestra",
                                  "Do not show this window again"))
         basso.addWidget(self.zitto)
         basso.addStretch(1)
@@ -352,6 +415,13 @@ class PaginaAvanzamento(QWidget):
 
         self.t = QTimer(self)
         self.t.timeout.connect(self.leggi)
+
+    def niente(self):
+        """Nothing was chosen: no service runs and no status file will ever come."""
+        for w in self.in_corso:
+            w.hide()
+        self.nota.setText(L("Tutto pronto. Non ho installato niente: quando vorrai, le applicazioni sono nell'Hub di SkillFishOS.",
+                            "All set. Nothing was installed: you find the applications in the SkillFishOS Hub whenever you want them."))
 
     def parti(self):
         self.leggi()
@@ -380,9 +450,22 @@ class PaginaAvanzamento(QWidget):
             self.nota.setText(L("Tutto pronto. Le applicazioni sono nel menu.",
                                 "All set. The applications are in the menu."))
             self.t.stop()
+        elif fase == "spazio":
+            self.nota.setText(L(
+                "Non c'è abbastanza spazio: servono almeno 3 GB liberi. Fai "
+                "posto e riavvia, il sistema ci riprova da solo.",
+                "There is not enough space: at least 3 GB must be free. Make "
+                "room and restart, the system will try again by itself."))
+            self.t.stop()
+        elif fase == "rete":
+            self.nota.setText(L(
+                "Aspetto la rete. Collegati al Wi-Fi dall'icona della rete in basso a destra: "
+                "appena c'è, comincio da solo.",
+                "Waiting for the network. Connect to the Wi-Fi from the network icon at the "
+                "bottom right: as soon as it is there, this starts by itself."))
         elif fase == "incompleto":
             self.nota.setText(L(
-                "Qualcosa non si e' scaricato. Non serve fare niente: il "
+                "Qualcosa non si è scaricato. Non serve fare niente: il "
                 "sistema ci riprova al prossimo avvio.",
                 "Something did not download. Nothing to do: the system will "
                 "try again on the next boot."))
@@ -393,6 +476,28 @@ class PaginaAvanzamento(QWidget):
                 "al prossimo avvio, senza ricominciare da capo.",
                 "You can shut down whenever you like: whatever is missing "
                 "resumes by itself on the next boot, without starting over."))
+
+
+def run_aside(command):
+    """Runs a command that asks for the password, while the window goes on drawing
+    itself. No time limit: this is the first window of a new system, and whoever is
+    looking for the password must not find an error in place of the question."""
+    answer = []
+
+    def job():
+        try:
+            answer.append(subprocess.run(command, capture_output=True, text=True))
+        except OSError as error:
+            answer.append(error)
+
+    thread = threading.Thread(target=job, daemon=True)
+    loop, tick = QEventLoop(), QTimer()
+    tick.timeout.connect(lambda: None if thread.is_alive() else loop.quit())
+    thread.start()
+    tick.start(50)
+    loop.exec()
+    tick.stop()
+    return answer[0] if answer else None        # the window was closed meanwhile
 
 
 # ------------------------------------------------------------- la finestra --
@@ -415,7 +520,7 @@ class Finestra(QWidget):
         v.addWidget(self.pile)
 
     def installa(self, scelte):
-        """Passa le scelte al servizio di sistema, che e' l'unico che installa."""
+        """Passa le scelte al servizio di sistema, che è l'unico che installa."""
         if not scelte:
             r = QMessageBox.question(
                 self, L("Non installo niente?", "Install nothing?"),
@@ -428,19 +533,17 @@ class Finestra(QWidget):
             if r != QMessageBox.StandardButton.Yes:
                 return
 
-        self.scelta.installa.setEnabled(False)
-        try:
-            e = subprocess.run(["pkexec", HELPER, "installa"] + scelte,
-                               capture_output=True, text=True, timeout=120)
-        except (OSError, subprocess.TimeoutExpired) as errore:
-            self.scelta.installa.setEnabled(True)
-            QMessageBox.warning(self, L("Non ci riesco", "Cannot do that"),
-                                str(errore))
+        self.scelta.setEnabled(False)
+        e = run_aside(["pkexec", HELPER, "installa"] + scelte)
+        self.scelta.setEnabled(True)
+        if e is None:
+            return
+        if isinstance(e, OSError):
+            QMessageBox.warning(self, L("Non ci riesco", "Cannot do that"), str(e))
             return
         if e.returncode != 0:
             # ⚠️ 126 e' pkexec che dice "l'utente ha annullato": non e' un
             # guasto e non va raccontato come tale.
-            self.scelta.installa.setEnabled(True)
             if e.returncode != 126:
                 QMessageBox.warning(
                     self, L("Non ci riesco", "Cannot do that"),
@@ -449,7 +552,10 @@ class Finestra(QWidget):
             return
 
         self.pile.setCurrentWidget(self.avanz)
-        self.avanz.parti()
+        if scelte:
+            self.avanz.parti()
+        else:
+            self.avanz.niente()
 
     def chiudi(self):
         if self.avanz.zitto.isChecked():
@@ -491,6 +597,13 @@ def main():
 
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFishOS First Boot")
+    try:
+        from last_resort import install
+        install("SkillFishOS First Boot")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = traceback.print_exception
+    if qt_palette:
+        app.setPalette(qt_palette())
     if os.path.exists(ICONA):
         app.setWindowIcon(QIcon(ICONA))
     f = Finestra()
