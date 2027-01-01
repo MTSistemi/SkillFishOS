@@ -1276,3 +1276,59 @@ def test_a_recording_is_on_the_disk_while_it_is_made(window, monkeypatch, tmp_pa
     assert len(lines) == 3 + 8 and ",57.0" not in lines[3] and "57.0" in lines[-1]
     assert len(asked) == 2
     page._rec_toggle(False, riepilogo=False)
+
+
+def test_a_long_recording_is_drawn_from_few_points_and_keeps_its_peaks():
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    from sfcc.unit_chart import GraficoUnita
+    g = GraficoUnita("Power", "W", [("a", "GPU", "#ffffff"), ("b", "CPU", "#ff0000")])
+    g.resize(700, 220)
+    rows = [(float(i), {"a": 50.0 + i % 7, "b": 20.0}) for i in range(20000)]
+    rows[12345][1]["a"] = 210.0                          # one second
+    g.carica(rows)
+    g.grab()
+    lines = g._tracce[1]
+    assert len(lines["a"]) <= 2 * g.width() and len(lines["b"]) <= 2 * g.width()
+    low, high = g._scala()
+    a = g._area()
+    peak = a.bottom() - (210.0 - low) / (high - low) * a.height()
+    assert min(s.y1() for s in lines["a"]) == pytest.approx(peak)
+    # moving the cursor works nothing out again, hiding a line does
+    g.imposta_cursore(12345.2)
+    g.grab()
+    assert g._tracce[1] is lines and g.valore_a("a", 12345.2) == 210.0
+    at = g._legenda["a"].center()
+    QTest.mouseClick(g, Qt.MouseButton.LeftButton, pos=at)
+    g.grab()
+    assert set(g._tracce[1]) == {"b"} and g._scala()[1] < 100
+
+
+def test_two_knots_never_share_a_clock():
+    from sfcc.chart import CurvaVF
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    c = CurvaVF(autonomo=True)
+    c.resize(900, 400)
+    c.imposta([[350, 700], [1900, 950], [2000, 1000], [2100, 1050]])
+    told = []
+    c.cambiata.connect(lambda: told.append(1))
+
+    def at(mhz, mv):
+        return c._px(mhz, mv).toPoint()
+    QTest.mousePress(c, Qt.MouseButton.LeftButton, pos=at(1900, 950))
+    QTest.mouseMove(c, at(2060, 950))                    # past the next one
+    # the other button on the point that is being moved: it used to take it away
+    QTest.mousePress(c, Qt.MouseButton.RightButton, pos=at(1995, 950))
+    QTest.mouseMove(c, at(2060, 950))
+    QTest.mouseRelease(c, Qt.MouseButton.LeftButton, pos=at(2060, 950))
+    assert [p[0] for p in c.punti] == [350, 1995, 2000, 2100]
+    # a double click right below a knot adds nothing
+    QTest.mouseDClick(c, Qt.MouseButton.LeftButton, pos=at(2100, 800))
+    assert len(c.punti) == 4
+    # a curve loaded while a point is held
+    QTest.mousePress(c, Qt.MouseButton.LeftButton, pos=at(*c.punti[3]))
+    c.imposta([[350, 700], [2100, 1050]])
+    QTest.mouseMove(c, at(1500, 900))
+    QTest.mouseRelease(c, Qt.MouseButton.LeftButton, pos=at(1500, 900))
+    assert c.punti == [[350, 700], [2100, 1050]]
