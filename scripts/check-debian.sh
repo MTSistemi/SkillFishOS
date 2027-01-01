@@ -12,7 +12,8 @@ set -u
 DEBS=$(realpath "${1:?folder with the .deb files}")
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # package=why it cannot be installed here yet
-KNOWN="${KNOWN-skillfish-audio-dolby=built for WirePlumber 0.5.21}"
+KNOWN="${KNOWN-skillfish-audio-dolby=the monitor script is the one of WirePlumber 0.5.21
+skillfish-mesa-gfx1013=built on sid: glibc 2.43 and libdisplay-info3}"
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 
 work=$(mktemp -d); chmod 755 "$work"
@@ -48,7 +49,9 @@ BY_HAND="skillfish-mesa-gfx1013 skillfish-vf-governor skillfish-vaapi-encoder sk
 
 echo "== what we ship already compiled, against the libraries of this Debian"
 mkdir "$work/hand" && chmod 777 "$work/hand" && (cd "$work/hand" && apt-get -qq download $BY_HAND) || bad=1
-for deb in "$work"/*.deb "$work"/hand/*.deb; do dpkg-deb -x "$deb" "$work/tree"; done
+for deb in "$work"/*.deb "$work"/hand/*.deb; do 
+  grep -q "^$(dpkg-deb -f "$deb" Package)=" <<<"$KNOWN" || dpkg-deb -x "$deb" "$work/tree"
+done
 n=0
 while IFS= read -r -d '' f; do
   head -c 4 "$f" | grep -qa "^.ELF" || continue
