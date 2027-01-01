@@ -53,6 +53,15 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Hub on the web: reviews are shown in the language of the page, for Flatpak apps that are not installed too, as in the window.
 - Hub on the web: removing a package says first which others go away with it; the Flatpak apps installed by a user (the emulators, for one) are shown as installed, updated and removed; an app just installed is shown as such at once.
 - Status page: the scheduler of our kernel is shown as BORE, not EEVDF.
+- Web panel, AI chat: the answer shows while the model writes it, with its speed, and a
+  button stops it. The reasoning is kept apart, closed. When the engine refuses, its
+  reason is shown instead of "HTTP Error 400".
+- Web panel, home page: the numbers of the fan card move, the telemetry says when it has
+  stopped, a card shows what was changed in the page opened from it, the cards can be
+  moved with a finger, and a download or an update of the AI engine is found again after
+  the page is opened anew.
+- Web panel: turning Wake-on-LAN off lasts after a restart too, and a planned power off or
+  restart is shown with its time.
 - `install-minecraft-mods.sh` works when it is run with sudo, for the user who called it, and a new version of a mod takes the place of the old one.
 - Desktop panel: its words are in the language of the user. They were always English, because the panel is started with a neutral locale for the dates.
 - The line shown in games takes clock and watts from the sampler, instead of asking the SMU for them every second.

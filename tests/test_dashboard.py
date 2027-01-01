@@ -742,3 +742,132 @@ def test_an_app_just_installed_is_shown_as_such_at_once(dash, monkeypatch):
     end.update(log="third")
     dash.hub_job()
     assert app["installed"] is True
+
+
+def test_wake_on_lan_is_remembered_at_the_next_start(dash, monkeypatch):
+    ran = []
+
+    class R:
+        returncode, stdout, stderr = 0, "", ""
+    monkeypatch.setattr(dash, "_primary_nic", lambda: "eth0")
+    monkeypatch.setattr(dash.subprocess, "run", lambda argv, **k: ran.append(argv) or R)
+    assert dash.wol_enable(False)["ok"] is True
+    assert ran == [["ethtool", "-s", "eth0", "wol", "d"], ["systemctl", "disable", "skillfish-wol.service"]]
+    ran.clear()
+    dash.wol_enable(True)
+    assert ran[-1] == ["systemctl", "enable", "skillfish-wol.service"]
+    # a card that refuses: the service stays as it was
+    ran.clear()
+    R.returncode, R.stderr = 1, "Operation not supported"
+    assert dash.wol_enable(False)["ok"] is False
+    assert len(ran) == 1
+
+
+def test_waking_another_machine_says_when_it_cannot(dash, monkeypatch):
+    def missing(argv, **k):
+        raise FileNotFoundError("wakeonlan")
+    monkeypatch.setattr(dash.subprocess, "run", missing)
+    assert dash.wol_send("02:00:00:00:00:01")["ok"] is False
+
+
+@pytest.mark.parametrize("mode,what", [("reboot", "reboot"), ("poweroff", "poweroff"), ("halt", "poweroff")])
+def test_the_planned_power_off_is_read_from_systemd(dash, monkeypatch, tmp_path, mode, what):
+    plan = tmp_path / "scheduled"
+    real = open
+    monkeypatch.setattr(dash, "open", lambda p, *a, **k: real(plan if "shutdown/scheduled" in str(p) else p, *a, **k),
+                        raising=False)
+    assert dash.power_planned() is None
+    plan.write_text("USEC=1798833600000000\nWARN_WALL=1\nMODE=%s\n" % mode)
+    assert dash.power_planned() == {"what": what, "at": 1798833600}
+    plan.write_text("rubbish\n")
+    assert dash.power_planned() is None
+
+
+def sse(*pieces):
+    return [b"data: " + (p if isinstance(p, bytes) else json.dumps(p).encode()) + b"\n" for p in pieces]
+
+
+def word(text, name="content", **more):
+    return {"choices": [{"delta": {name: text}, **more}]}
+
+
+def test_the_answer_is_passed_on_word_by_word(dash):
+    said = list(dash.chat_pieces(sse(word("hm", "reasoning_content"), word("Cia"), word("o"),
+                                     {"choices": [], "timings": {"predicted_per_second": 31.24}}, b"[DONE]")))
+    assert said == [{"think": "hm"}, {"text": "Cia"}, {"text": "o"}, {"done": True, "speed": 31.2}]
+    # no [DONE], but the engine said it had finished
+    assert list(dash.chat_pieces(sse(word("a", finish_reason="stop"))))[-1]["done"] is True
+    # the engine gives no figure: counted here
+    assert list(dash.chat_pieces(sse(word("a"), word("b"), b"[DONE]")))[-1]["speed"] > 0
+
+
+def test_an_answer_cut_short_is_not_a_finished_one(dash):
+    def breaks():
+        yield from sse(word("a"))
+        raise ConnectionResetError("gone")
+    assert "cut short" in list(dash.chat_pieces(sse(word("a"))))[-1]["error"]
+    assert list(dash.chat_pieces(breaks()))[-1] == {"error": "Unsloth: gone"}
+    assert list(dash.chat_pieces(sse({"error": {"message": "no memory"}}))) == [{"error": "Unsloth: no memory"}]
+
+
+@pytest.fixture
+def engine(dash, monkeypatch):
+    """A made-up AI engine: what it answers is in .lines, how many it managed to send in .sent."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Engine(BaseHTTPRequestHandler):
+        lines, sent, asked, refuse, gone = [], 0, None, False, threading.Event()
+
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            Engine.asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            self.send_response(400 if Engine.refuse else 200)
+            self.end_headers()
+            if Engine.refuse:
+                self.wfile.write(b'{"error": {"message": "the context is full"}}')
+                return
+            try:
+                for line in Engine.lines:
+                    self.wfile.write(line)
+                    self.wfile.flush()
+                    Engine.sent += 1
+            except OSError:
+                Engine.gone.set()
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Engine)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    monkeypatch.setattr(dash, "UNSLOTH_PORT", httpd.server_address[1])
+    monkeypatch.setattr(dash, "_studio_up", lambda: True)
+    monkeypatch.setattr(dash, "_unsloth_key", lambda: "sk-x")
+    monkeypatch.setitem(dash.CONFIG, "modules", {"ai": True})
+    yield Engine
+    httpd.shutdown()
+    httpd.server_close()
+
+
+def test_the_chat_page_gets_the_answer_as_it_is_written(server, dash, engine):
+    cookie = "sfdash=" + dash.make_token(ME)
+    body = json.dumps({"model": "m", "messages": [{"role": "user", "content": "hi"}], "stream": True})
+    engine.lines = sse(word("Ci"), word("ao"), b"[DONE]")
+    code, out, head = ask(server, "POST", "/api/ai/chat", body, Cookie=cookie)
+    got = [json.loads(x[6:]) for x in out.decode().split("\n") if x.startswith("data: ")]
+    assert code == 200 and [p.get("text") for p in got] == ["Ci", "ao", None] and got[-1]["done"]
+    assert engine.asked["stream"] is True and engine.asked["model"] == "m"
+    # the engine refuses: a plain answer, with its reason
+    engine.refuse = True
+    code, out, head = ask(server, "POST", "/api/ai/chat", body, Cookie=cookie)
+    assert json.loads(out) == {"ok": False, "error": "Unsloth: the context is full"}
+
+
+def test_stop_reaches_the_engine(server, dash, engine):
+    """Nobody reads any more: the connection with the engine closes and the GPU is free."""
+    engine.lines = sse(word("x" * 4096)) * 20000            # 80 MB: never all of it in the buffers
+    conn = http.client.HTTPConnection("127.0.0.1", server)
+    conn.request("POST", "/api/ai/chat", json.dumps({"messages": [], "stream": True}),
+                 {"Cookie": "sfdash=" + dash.make_token(ME), "Content-Type": "application/json"})
+    answer = conn.getresponse()
+    assert answer.read(100)
+    answer.close()
+    conn.close()
+    assert engine.gone.wait(20) and engine.sent < 20000

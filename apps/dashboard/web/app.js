@@ -468,20 +468,29 @@ async function action(p, body, okmsg) {
 }
 const esc = SF.esc;
 // centered modal with an embedded web app (same-origin via the dashboard proxy)
-function openFrame(title, url) {
+// `mid` is the card the page was opened from: what was changed in there shows in the card
+// as soon as the page is closed.
+function openFrame(title, url, mid) {
   let m = $("#frame");
   if (!m) {
     m = document.createElement("div"); m.id = "frame";
     m.innerHTML = '<div class="fr-box"><div class="fr-bar"><span class="fr-title"></span><span class="fr-sp"></span><button class="fr-btn" id="fr-pop" title="' + esc(sfC("New tab")) + '">⤢</button><button class="fr-btn" id="fr-x">✕</button></div><iframe class="fr-if" allow="clipboard-read; clipboard-write"></iframe></div>';
     document.body.appendChild(m);
-    const close = () => { m.style.display = "none"; $(".fr-if", m).src = "about:blank"; };
+    const close = () => { m.style.display = "none"; $(".fr-if", m).src = "about:blank"; redraw(m.dataset.mid); };
     $("#fr-x", m).onclick = close;
     $("#fr-pop", m).onclick = () => window.open($(".fr-if", m).dataset.url, "_blank");
     m.addEventListener("click", e => { if (e.target === m) close(); });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && m.style.display === "flex") close(); });
   }
   $(".fr-title", m).textContent = title;
-  const f = $(".fr-if", m); f.dataset.url = url; f.src = url; m.style.display = "flex";
+  const f = $(".fr-if", m); f.dataset.url = url; f.src = url; m.dataset.mid = mid || ""; m.style.display = "flex";
+}
+function redraw(id) {
+  const card = id && $('#grid .mod[data-mid="' + id + '"]');
+  if (!card) return;
+  clearInterval(card._iv);
+  RENDER[id](card);
+  addCardTools(card, id);
 }
 // "Optimize for AI" (#5): show current tuning + apply recommended tweaks
 async function aiTune(card, it) {
@@ -582,12 +591,14 @@ const RENDER = {
     const bfull = $("#tfull", card);
     if (bfull) bfull.onclick = () => openFrame("SkillFishOS " + T("m_telem"), "/static/telemetry.html");
     const cores = $(".cores", card);
-    const es = new EventSource("/api/telemetry");
-    es.onmessage = ev => { let v; try { v = JSON.parse(ev.data); } catch (e) { return; }
+    card._es = telemStream(v => {
       try { renderCores(cores, v.cpu_threads); } catch (e) {}
       charts.forEach(c => { c.m.push(c.spec.s.map(s => v[s.k])); c.spec.s.forEach(s => { const b = c.el.querySelector(`[data-k="${s.k}"]`); if (b && v[s.k] != null) b.textContent = Math.abs(v[s.k]) >= 10 ? Math.round(v[s.k]) : v[s.k].toFixed(2); }); });
-    };
-    card._es = es;
+    }, on => {
+      const p = $("#tlive", card);
+      p.classList.toggle("off", !on);
+      p.textContent = on ? T("live") : sfC("stopped");
+    });
   },
   status(card) {
     card.innerHTML = "<h3>🧊 " + (T("m_sys")) + '</h3><div class="rows" id="srows">…</div>';
@@ -641,7 +652,7 @@ const RENDER = {
       row(sfC("Scheduler"), sfC(x.caricato ? "loaded" : x.abilitato ? "armed" : "stopped")) +
       row("Proton", ((d.proton || {}).default_heroic || "–")) + "</div>" +
       '<div class="brow"><button class="dbtn" id="opengiochi" style="border-color:var(--gold)">🎮 ' + T("x_open") + "</button></div>";
-    $("#opengiochi", card).onclick = () => openFrame("SkillFishOS " + sfC("Games"), "/static/games.html");
+    $("#opengiochi", card).onclick = () => openFrame("SkillFishOS " + sfC("Games"), "/static/games.html", "giochi");
   },
   async profili(card) {
     // Profiles: one button per profile, as in the window.
@@ -652,8 +663,8 @@ const RENDER = {
     const btns = Object.entries(d.profili || {}).map(([k, p]) => `<button class="dbtn" data-prof="${esc(k)}" ${d.attivo === k ? 'style="border-color:var(--gold)"' : ""}>${esc((it ? p.nome_it : sfC(p.nome_en || "")) || p.nome || k)}</button>`).join("");
     $("#pk", card).innerHTML = '<div class="brow">' + btns + '</div>' +
       '<div class="brow" style="margin-top:8px"><button class="dbtn" id="openprofili">' + T("x_open") + "</button></div>";
-    card.querySelectorAll("[data-prof]").forEach(b => b.onclick = async () => { await action("/api/profili", { chiave: b.dataset.prof }, sfC("Profile «%s» applied").replace("%s", b.textContent)); RENDER.profili(card).then(() => addCardTools(card, "profili")); });
-    $("#openprofili", card).onclick = () => openFrame("SkillFishOS " + sfC("Profiles"), "/static/profiles.html");
+    card.querySelectorAll("[data-prof]").forEach(b => b.onclick = async () => { await action("/api/profili", { chiave: b.dataset.prof }, sfC("Profile «%s» applied").replace("%s", b.textContent)); redraw("profili"); });
+    $("#openprofili", card).onclick = () => openFrame("SkillFishOS " + sfC("Profiles"), "/static/profiles.html", "profili");
   },
   async ventola(card) {
     // ⚠️ The card shows the two numbers people look at and opens the real module.
@@ -661,19 +672,24 @@ const RENDER = {
     // already had two controllers on the same PWM once.
     const nome = (typeof sfT === "function" ? sfT("v_fanmod") : "Ventola");
     card.innerHTML = "<h3>🌀 " + nome + '</h3><div id="vk">…</div>';
-    let d = {};
-    try { d = await (await api("/api/ventola")).json(); } catch (e) {}
-    const s = d.stato || {};
-    const t = s.temperatura != null ? s.temperatura.toFixed(1) + " °C" : "—";
-    const p = s.duty != null ? Math.round(s.duty) + "%" : "—";
-    const g = (s.sensori || []).find(x => x.type === "fan" && x.value);
-    $("#vk", card).innerHTML =
-      '<div class="stub" style="margin-bottom:8px">' + t + "  ·  " + p +
-      (g ? "  ·  " + Math.round(g.value) + " rpm" : "") + "</div>" +
+    $("#vk", card).innerHTML = '<div class="stub" id="vnum" style="margin-bottom:8px">—</div>' +
       '<div class="brow"><button class="dbtn" id="openventola" style="border-color:var(--gold)">🌀 ' +
       nome + "</button></div>";
     $("#openventola", card).onclick =
-      () => openFrame("SkillFishOS " + nome, "/static/fan.html");
+      () => openFrame("SkillFishOS " + nome, "/static/fan.html", "ventola");
+    // The numbers move: read once, a temperature of an hour ago looked like the one of now.
+    const fill = async () => {
+      let d = {};
+      try { d = await (await api("/api/ventola")).json(); } catch (e) {}
+      if (d.demone === false) { $("#vnum", card).textContent = sfC("stopped"); return; }
+      const s = d.stato || {};
+      const t = s.temperatura != null ? s.temperatura.toFixed(1) + " °C" : "—";
+      const p = s.duty != null ? Math.round(s.duty) + "%" : "—";
+      const g = (s.sensori || []).find(x => x.type === "fan" && x.value);
+      $("#vnum", card).textContent = t + "  ·  " + p + (g ? "  ·  " + Math.round(g.value) + " rpm" : "");
+    };
+    card._iv = setInterval(fill, 5000);
+    await fill();
   },
   async snapshots(card) {
     // ⚠️ The card does NOT manage snapshots: it shows how many there are, when
@@ -705,7 +721,7 @@ const RENDER = {
       '<div class="brow"><button class="dbtn" id="opensnap" style="border-color:var(--gold)">🕒 ' +
       nome + "</button></div>";
     $("#opensnap", card).onclick =
-      () => openFrame("SkillFishOS " + nome, "/static/snapshots.html");
+      () => openFrame("SkillFishOS " + nome, "/static/snapshots.html", "snapshots");
   },
   async hud(card) {
     // ⚠️ The card configures nothing: it says whether the panel is on, whose it
@@ -723,7 +739,7 @@ const RENDER = {
       "  ·  " + scelte + "/" + tutte + "</div>" +
       '<div class="brow"><button class="dbtn" id="openhud" style="border-color:var(--gold)">🪟 HUD</button></div>';
     $("#openhud", card).onclick =
-      () => openFrame("SkillFishOS HUD", "/static/hud.html");
+      () => openFrame("SkillFishOS HUD", "/static/hud.html", "hud");
   },
   async hub(card) {
     card.innerHTML = "<h3>📦 " + (T("m_apps")) + '</h3><div id="hk">…</div>';
@@ -731,7 +747,7 @@ const RENDER = {
     $("#hk", card).innerHTML =
       `<div class="stub" style="margin-bottom:8px">${upd}</div>` +
       `<div class="brow"><button class="dbtn" id="openhub" style="border-color:var(--gold)">📦 ${T("h_open")}</button></div>`;
-    $("#openhub", card).onclick = () => openFrame("SkillFishOS Hub", "/static/hub.html");
+    $("#openhub", card).onclick = () => openFrame("SkillFishOS Hub", "/static/hub.html", "hub");
   },
   logs(card) {
     card.classList.add("span2");
@@ -759,12 +775,25 @@ const RENDER = {
     card.innerHTML = "<h3>🧠 " + (T("x_localai")) + "</h3><div id=\"ai\">…</div>";
     let dlTimer = null;
     const pollDl = async () => {
-      const box = $("#aidl", card); if (!box) { clearInterval(dlTimer); dlTimer = null; return; }
+      const box = $("#aidl", card); if (!box || !card.isConnected) { clearInterval(dlTimer); dlTimer = null; return; }
       let d; try { d = await (await api("/api/ai/downloads")).json(); } catch (e) { return; }
       const ds = d.downloads || [];
       if (!ds.length) { clearInterval(dlTimer); dlTimer = null; box.textContent = T("ai_dl_done"); setTimeout(refresh, 1500); return; }
       box.textContent = ds.map(x => x.repo_id + (x.variant ? " · " + x.variant : "") + (x.percent != null ? "  " + x.percent + "%" : "")).join("\n");
     };
+    // The log of an installation or update, also for whoever comes back to the page halfway.
+    let updTimer = null;
+    const followUpdate = () => {
+      const box = $("#aiupdlog", card); box.style.display = "block"; box.textContent = T("ai_updating");
+      clearInterval(updTimer);
+      updTimer = setInterval(async () => {
+        if (!card.isConnected) return clearInterval(updTimer);
+        let u; try { u = await (await api("/api/ai/update")).json(); } catch (e) { return; }
+        box.textContent = u.log || T("ai_updating"); box.scrollTop = box.scrollHeight;
+        if (!u.running) { clearInterval(updTimer); setTimeout(refresh, 1500); }
+      }, 2000);
+    };
+    let asked = false;                       // the downloads already going, asked once
     const refresh = async (now) => { let s; try { s = await (await api("/api/ai")).json(); } catch (e) { return; }
       // Drawing the card again would empty a field somebody is filling in, and close a
       // list they opened: the reading of every 8 seconds waits.
@@ -857,15 +886,13 @@ const RENDER = {
       if ($("#aistop", card)) $("#aistop", card).onclick = async () => { await action("/api/ai/stop", {}, T("ai_stopping")); setTimeout(refresh, 2000); };
       if ($("#aisetup", card)) $("#aisetup", card).onclick = async () => {
         const a = $("#aipw1", card).value, b = $("#aipw2", card).value;
-        if (a.length < 8) return toast(T("ai_short"));
-        if (a !== b) return toast(T("ai_mismatch"));
-        const j = await (await post("/api/ai/setup", { password: a })).json().catch(() => ({}));
-        toast(j.ok ? T("x_keysaved") : (T("err") + (j.error || ""))); setTimeout(refresh, 800);
+        if (a.length < 8) return toast(T("ai_short"), false);
+        if (a !== b) return toast(T("ai_mismatch"), false);
+        await action("/api/ai/setup", { password: a }, T("x_keysaved")); setTimeout(refresh, 800);
       };
       if ($("#aikeymk", card)) $("#aikeymk", card).onclick = async () => {
         const p = $("#aispw", card).value; if (!p) return;
-        const j = await (await post("/api/ai/keycreate", { password: p })).json().catch(() => ({}));
-        toast(j.ok ? T("x_keysaved") : (T("err") + (j.error || ""))); setTimeout(refresh, 800);
+        await action("/api/ai/keycreate", { password: p }, T("x_keysaved")); setTimeout(refresh, 800);
       };
       if ($("#aikeysave", card)) $("#aikeysave", card).onclick = async () => {
         const v = $("#aikey", card).value.trim(); if (!v) return;
@@ -903,21 +930,19 @@ const RENDER = {
       if ($("#aihub", card)) $("#aihub", card).onclick = () => window.open(studioUrl + "/hub", "_blank");
       if ($("#aiupd", card)) $("#aiupd", card).onclick = async () => {
         if (s.installed && !confirm(T("ai_update_q"))) return;
-        const j = await (await post("/api/ai/update", {})).json().catch(() => ({}));
-        if (!j.ok) return toast(T("err") + (j.error || ""));
-        const box = $("#aiupdlog", card); box.style.display = "block"; box.textContent = T("ai_updating");
-        const iv = setInterval(async () => { let u; try { u = await (await api("/api/ai/update")).json(); } catch (e) { return; }
-          box.textContent = u.log || T("ai_updating"); box.scrollTop = box.scrollHeight;
-          if (!u.running) { clearInterval(iv); setTimeout(refresh, 1500); } }, 2000);
+        const j = await SF.ask("/api/ai/update", {});
+        if (!j.ok) return toast(T("err") + (j.error || ""), false);
+        followUpdate();
       };
+      if (s.update_running) followUpdate();
       if ($("#aiconf", card)) $("#aiconf", card).onclick = async () => {
         await action("/api/ai/conf", { autostart: $("#aiauto", card).checked, lan: $("#ailan", card).checked, parallel: +$("#aislots", card).value || 4 }, T("x_updated"));
         setTimeout(refresh, 1500);
       };
       if ($("#ailook", card)) $("#ailook", card).onclick = async () => {
-        const repo = $("#airepo", card).value.trim(); if (!repo.includes("/")) return toast(T("ai_repo"));
+        const repo = $("#airepo", card).value.trim(); if (!repo.includes("/")) return toast(T("ai_repo"), false);
         const sel = $("#aivar", card); sel.innerHTML = "<option>…</option>"; sel.disabled = true; $("#aidlgo", card).disabled = true;
-        const j = await (await api("/api/ai/variants?repo_id=" + encodeURIComponent(repo))).json().catch(() => ({}));
+        const j = await SF.ask("/api/ai/variants?repo_id=" + encodeURIComponent(repo));
         sel.innerHTML = "";
         if (!j.ok || !(j.variants || []).length) { sel.innerHTML = "<option>" + esc(j.error || T("ai_none")) + "</option>"; return; }
         j.variants.forEach(v => { const o = document.createElement("option"); o.value = v.quant || ""; o.textContent = (v.quant || v.filename) + "  ·  " + (v.size_bytes ? (v.size_bytes / 1e9).toFixed(1) + " GB" : "?") + (v.downloaded ? "  ·  ✓" : ""); sel.appendChild(o); });
@@ -926,13 +951,18 @@ const RENDER = {
       };
       if ($("#aidlgo", card)) $("#aidlgo", card).onclick = async () => {
         const repo = $("#airepo", card).value.trim(), variant = $("#aivar", card).value;
-        const j = await (await post("/api/ai/download", { repo_id: repo, variant })).json().catch(() => ({}));
-        if (!j.ok) return toast(T("err") + (j.error || ""));
+        const j = await SF.ask("/api/ai/download", { repo_id: repo, variant });
+        if (!j.ok) return toast(T("err") + (j.error || ""), false);
         $("#aidl", card).textContent = T("ai_dl_running"); $("#aidlgo", card).disabled = true;
         if (!dlTimer) dlTimer = setInterval(pollDl, 2000);
       };
       if ($("#aitunebtn", card)) $("#aitunebtn", card).onclick = () => aiTune(card, it);
       if (dlTimer) pollDl();
+      else if (!asked && s.running && s.has_key) {
+        asked = true;
+        const d = await SF.ask("/api/ai/downloads");
+        if (!dlTimer && (d.downloads || []).length) { dlTimer = setInterval(pollDl, 2000); pollDl(); }
+      }
     };
     refresh(); card._iv = setInterval(() => refresh("tick"), 8000);
   },
@@ -942,12 +972,15 @@ const RENDER = {
       $("#wol", card).innerHTML = '<div class="rows"><div class="r"><span>NIC</span><span>' + s.nic + '</span></div><div class="r"><span>MAC</span><span>' + copyable(s.mac) + '</span></div><div class="r"><span>' + T("w_wol") + "</span><span>" + (s.wol_enabled ? T("w_en") : T("w_dis")) + "</span></div></div>" +
         '<div class="brow" style="margin-top:10px"><button class="dbtn" id="wolt">' + (s.wol_enabled ? T("w_disbtn") : T("w_enbtn")) + "</button></div>" +
         '<div class="gl" style="margin-top:12px">' + T("w_wake") + '</div><div class="brow"><input id="wmac" class="dsel" placeholder="AA:BB:CC:DD:EE:FF" style="flex:1"><button class="dbtn" id="wsend">' + T("w_send") + "</button></div>" +
-        '<div class="gl" style="margin-top:12px">' + T("w_sched") + '</div><div class="brow"><input id="wmin" class="dsel" type="number" value="10" min="1" style="width:64px"> min <button class="dbtn" id="wreb">↻ ' + T("p_reboot") + '</button><button class="dbtn danger" id="woff">⏻ ' + T("p_off") + '</button><button class="dbtn" id="wcan">' + T("w_cancel") + "</button></div>";
+        '<div class="gl" style="margin-top:12px">' + T("w_sched") + '</div><div class="brow"><input id="wmin" class="dsel" type="number" value="10" min="1" style="width:64px"> min <button class="dbtn" id="wreb">↻ ' + T("p_reboot") + '</button><button class="dbtn danger" id="woff">⏻ ' + T("p_off") + '</button><button class="dbtn" id="wcan">' + T("w_cancel") + "</button></div>" +
+        (s.planned ? '<div class="stub" style="margin-top:8px">⏱ ' + esc(sfC(s.planned.what === "reboot" ? "The board restarts at %s" : "The board powers off at %s")
+          .replace("%s", new Date(s.planned.at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))) + "</div>" : "");
+      const plan = async (body, done) => { await action("/api/wol/schedule", body, done); refresh(); };
       $("#wolt", card).onclick = async () => { await action("/api/wol/enable", { on: !s.wol_enabled }, T("w_updated")); setTimeout(refresh, 800); };
       $("#wsend", card).onclick = () => action("/api/wol/send", { mac: $("#wmac", card).value }, T("w_sent"));
-      $("#wreb", card).onclick = () => { if (confirm(T("w_qreb", { x: $("#wmin", card).value }))) action("/api/wol/schedule", { action: "reboot", minutes: +$("#wmin", card).value }, T("w_rsched")); };
-      $("#woff", card).onclick = () => { if (confirm(T("w_qoff", { x: $("#wmin", card).value }))) action("/api/wol/schedule", { action: "poweroff", minutes: +$("#wmin", card).value }, T("w_osched")); };
-      $("#wcan", card).onclick = () => action("/api/wol/schedule", { action: "cancel" }, T("w_canc"));
+      $("#wreb", card).onclick = () => { if (confirm(T("w_qreb", { x: $("#wmin", card).value }))) plan({ action: "reboot", minutes: +$("#wmin", card).value }, T("w_rsched")); };
+      $("#woff", card).onclick = () => { if (confirm(T("w_qoff", { x: $("#wmin", card).value }))) plan({ action: "poweroff", minutes: +$("#wmin", card).value }, T("w_osched")); };
+      $("#wcan", card).onclick = () => plan({ action: "cancel" }, T("w_canc"));
     };
     refresh();
   },
@@ -966,7 +999,7 @@ const RENDER = {
     card.classList.add("span2");
     card.innerHTML = '<h3>🩺 AI-Ops</h3><div class="brow"><input id="aq" class="dsel" placeholder="' + T("ao_q") + '" style="flex:1"><button class="dbtn" id="adg">' + T("ao_btn") + '</button></div><div class="logbox" id="aout" style="margin-top:8px;display:none"></div><div class="stub" style="margin-top:8px">' + T("ao_hint") + "</div>";
     $("#adg", card).onclick = async () => { const out = $("#aout", card); out.style.display = "block"; out.textContent = T("ao_running");
-      const j = await (await post("/api/aiops/diagnose", { question: $("#aq", card).value })).json().catch(() => ({})); out.textContent = j.ok ? (j.answer || T("ao_none")) : (T("err") + (j.error || "")); };
+      const j = await SF.ask("/api/aiops/diagnose", { question: $("#aq", card).value }); out.textContent = j.ok ? (j.answer || T("ao_none")) : (T("err") + (j.error || "")); };
   },
   zerotier(card) {
     card.innerHTML = "<h3>🌐 ZeroTier</h3><div id=\"zt\">…</div>";
@@ -1029,11 +1062,33 @@ function setupDrag(grid) {
   let drag = null;
   grid.addEventListener("dragstart", e => { const c = e.target.closest(".mod"); if (!c) return; drag = c; c.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
   grid.addEventListener("dragend", () => { if (drag) { drag.classList.remove("dragging"); drag = null; } });
-  grid.addEventListener("dragover", e => {
-    e.preventDefault(); if (!drag) return; const c = e.target.closest(".mod"); if (!c || c === drag) return;
+  const over = (c, e) => {
+    if (!drag || !c || c === drag) return;
     const b = c.getBoundingClientRect();
     const before = (e.clientY < b.top + b.height / 2) || (e.clientX < b.left + b.width / 2 && e.clientY < b.bottom);
     grid.insertBefore(drag, before ? c : c.nextSibling);
+  };
+  grid.addEventListener("dragover", e => { e.preventDefault(); over(e.target.closest(".mod"), e); });
+  // A finger does not start the drag of the browser: the same is done by hand, on the
+  // window because the handle under the finger moves away with its card.
+  grid.addEventListener("pointerdown", e => {
+    const h = e.pointerType !== "mouse" && e.target.closest(".drag-h");
+    if (!h) return;
+    h.draggable = false;                     // no second drag of the browser after a long press
+    drag = h.closest(".mod"); drag.classList.add("dragging");
+    const move = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (ev.clientY < 70) scrollBy(0, -14); else if (ev.clientY > innerHeight - 70) scrollBy(0, 14);
+      const el = document.elementFromPoint(ev.clientX, ev.clientY);
+      over(el && el.closest("#grid > .mod"), ev);
+    };
+    const end = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      ["pointermove", "pointerup", "pointercancel"].forEach((n, i) => removeEventListener(n, i ? end : move));
+      h.draggable = true;
+      if (drag) { drag.classList.remove("dragging"); drag = null; }
+    };
+    addEventListener("pointermove", move); addEventListener("pointerup", end); addEventListener("pointercancel", end);
   });
 }
 function renderHidden() {
@@ -1109,7 +1164,9 @@ function setLang(l) { LANG = l; localStorage.setItem("sflang", l); location.relo
 
 $("#lform").addEventListener("submit", async ev => {
   ev.preventDefault(); $("#lerr").textContent = "";
-  const r = await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user: $("#u").value, pass: $("#p").value }) });
+  let r;
+  try { r = await post("/api/login", { user: $("#u").value, pass: $("#p").value }); }
+  catch (e) { $("#lerr").textContent = T("neterr"); return; }
   if (r.ok) { $("#p").value = ""; buildDashboard(); } else { const j = await r.json().catch(() => ({})); $("#lerr").textContent = j.error || T("denied"); }
 });
 $("#logout").addEventListener("click", async () => { await api("/api/logout", { method: "POST" }); location.reload(); });

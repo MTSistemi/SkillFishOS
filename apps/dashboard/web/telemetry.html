@@ -179,16 +179,7 @@
   }
 
   function collega() {
-    const es = new EventSource("/api/telemetry");
-    es.onopen = () => { $("#live").classList.remove("off"); $("#live").textContent = T("live", "live"); };
-    es.onerror = () => {
-      // Do not hide the drop: a frozen chart that looks alive is worse than one
-      // that says «fermo». The browser retries by itself.
-      $("#live").classList.add("off");
-      $("#live").textContent = T("x_off", "stopped");
-    };
-    es.onmessage = ev => {
-      let v; try { v = JSON.parse(ev.data); } catch (e) { return; }
+    telemStream(v => {
       try { renderCores($("#cores"), v.cpu_threads); } catch (e) {}
       grafici.forEach(g => {
         g.m.push(g.spec.s.map(s => v[s.k]));
@@ -198,7 +189,10 @@
             ? Math.round(v[s.k]) : v[s.k].toFixed(2);
         });
       });
-    };
+    }, on => {
+      $("#live").classList.toggle("off", !on);
+      $("#live").textContent = on ? T("live", "live") : T("x_off", "stopped");
+    });
   }
 
   fetch("/api/i18n?lang=" + encodeURIComponent((navigator.language || "en").slice(0, 2)))

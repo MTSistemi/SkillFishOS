@@ -20,6 +20,10 @@
   .a{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
   .sys{align-self:center;color:var(--muted);font-size:.85rem}
   form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:var(--panel)}
+  .think{color:var(--muted);font-size:.85rem;margin-bottom:6px}
+  .think summary{cursor:pointer}
+  .foot{color:var(--muted);font-size:.75rem;margin-top:6px}
+  .foot:empty{display:none}
   textarea{flex:1;resize:none;background:var(--inset);color:var(--cream);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:inherit;font-size:.95rem;height:46px}
   button{background:var(--btn);color:var(--on-gold);border:none;border-radius:10px;padding:0 18px;font-weight:700;cursor:pointer}
   button:disabled{opacity:.5;cursor:default}
@@ -78,13 +82,9 @@
   $("#lan").addEventListener("change", async () => {
     const acceso = $("#lan").checked;
     $("#lan").disabled = true;
-    try {
-      await fetch("/api/ai/conf", {
-        method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lan: acceso })
-      });
-    } finally { $("#lan").disabled = false; reteLeggi(); }
+    const r = await SF.ask("/api/ai/conf", { lan: acceso });
+    if (r.ok === false) add("system", "⚠ " + r.error);
+    $("#lan").disabled = false; reteLeggi();
   });
 
   // AI mode: the desktop shuts down and the memory goes to the model.
@@ -106,15 +106,10 @@
   $("#modo").addEventListener("click", async () => {
     if (!modoAttivo && !confirm(sfT("a_mode_ask"))) return;
     $("#modo").disabled = true;
-    try {
-      const r = await (await fetch("/api/ai/mode", {
-        method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: modoAttivo ? "off" : "on" })
-      })).json();
-      if (r.ok === false) { if (r.errore) alert(r.errore); }
-      else modoMostra(r);
-    } finally { $("#modo").disabled = false; }
+    const r = await SF.ask("/api/ai/mode", { azione: modoAttivo ? "off" : "on" });
+    if (r.ok === false) add("system", "⚠ " + r.error);
+    else modoMostra(r);
+    $("#modo").disabled = false;
   });
 
   // The cluster: the same things as the Control Center, but from here they are
@@ -175,17 +170,62 @@
     (s.models || []).forEach(m => { const o = document.createElement("option"); o.value = o.textContent = m; $("#model").appendChild(o); });
     if (!(s.models || []).length) add("system", sfT("p_nomodel"));
   } catch (e) {} })();
+  // The answer shows while the model writes it, and the button stops it: closing the
+  // connection is what tells the engine to stop too.
+  let going = null;
+  function busyChat(ctl) { going = ctl; $("#send").textContent = going ? "■ " + sfC("Stop") : sfT("a_send"); }
+  // the page follows the text only for who is at the bottom: who scrolled up is reading
+  const follow = draw => { const low = log.scrollHeight - log.scrollTop - log.clientHeight < 40; draw(); if (low) log.scrollTop = log.scrollHeight; };
+  function answerBox() {
+    const d = add("assistant", ""), think = document.createElement("details"), head = document.createElement("summary"),
+          why = document.createElement("div"), text = document.createElement("div"), foot = document.createElement("div");
+    think.className = "think"; think.hidden = true; head.textContent = sfC("Reasoning"); think.append(head, why);
+    text.textContent = "…"; foot.className = "foot";
+    d.append(think, text, foot);
+    return { think, why, text, foot, said: "", thought: "" };
+  }
+  async function ask(box, ctl) {
+    const r = await fetch("/api/ai/chat", { method: "POST", credentials: "same-origin", signal: ctl.signal,
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: $("#model").value, messages: msgs, stream: true }) });
+    if (r.status === 401 && window.top) window.top.location.href = "/";
+    if (!(r.headers.get("Content-Type") || "").startsWith("text/event-stream")) return (await r.json()).error || "?";
+    const read = r.body.getReader(), dec = new TextDecoder();
+    for (let rest = "", done = false; !done;) {
+      const part = await read.read(); done = part.done;
+      rest += dec.decode(part.value || new Uint8Array(), { stream: !done });
+      const lines = rest.split("\n"); rest = lines.pop();
+      for (const l of lines) {
+        if (!l.startsWith("data: ")) continue;
+        const p = JSON.parse(l.slice(6));
+        if (p.error) return p.error;
+        if (p.done) { if (p.speed) follow(() => box.foot.textContent = sfC("%s tokens per second").replace("%s", p.speed.toLocaleString())); return ""; }
+        follow(() => {
+          if (p.think) { box.thought += p.think; box.think.hidden = false; box.why.textContent = box.thought; }
+          if (p.text) { box.said += p.text; box.text.textContent = box.said; }
+        });
+      }
+    }
+    return sfC("The answer was cut short: the AI engine stopped.");
+  }
   $("#f").addEventListener("submit", async e => {
-    e.preventDefault(); const q = $("#q").value.trim(); if (!q) return;
+    e.preventDefault();
+    if (going) return going.abort();
+    const q = $("#q").value.trim(); if (!q) return;
+    const ctl = new AbortController();
     $("#q").value = ""; add("user", q); msgs.push({ role: "user", content: q });
-    $("#send").disabled = true; const wait = add("assistant", "…");
-    try {
-      const r = await (await fetch("/api/ai/chat", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: $("#model").value, messages: msgs }) })).json();
-      if (r.ok) { wait.textContent = r.message || sfC("(empty answer)"); msgs.push({ role: "assistant", content: r.message || "" }); }
-      else { wait.textContent = "⚠ " + r.error; }
-    } catch (e) { wait.textContent = "⚠ " + sfC("The panel does not answer: check the network and try again."); }
-    $("#send").disabled = false; $("#q").focus();
+    busyChat(ctl);
+    const box = answerBox();
+    let bad;
+    try { bad = await ask(box, ctl); }
+    catch (x) { bad = ctl.signal.aborted ? "" : sfC("The panel does not answer: check the network and try again."); }
+    if (!box.said) box.text.textContent = bad || ctl.signal.aborted ? "" : sfC("(empty answer)");
+    if (bad) box.foot.textContent = "⚠ " + bad;
+    // A question without an answer does not stay in the conversation: many models refuse
+    // two questions in a row. The words go back where they were written.
+    if (box.said) msgs.push({ role: "assistant", content: box.said });
+    else { msgs.pop(); if (!$("#q").value) $("#q").value = q; if (!bad) box.foot.textContent = "—"; }
+    busyChat(null); $("#q").focus();
   });
-  $("#q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#f").requestSubmit(); } });
+  $("#q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!going) $("#f").requestSubmit(); } });
 </script>
 </body></html>
