@@ -41,6 +41,11 @@ MV_PER_SCALINO = 6.25          # the SMU voltage step of the CPU undervolt
 GOV_UNIT = "skillfish-vf-governor.service"
 SECONDI_PROVA = 25
 CPU_TOLLERANZA = 200           # MHz under the target that still count as "holds"
+# What the governor uses for a key its file does not have; a test keeps them
+# equal to its own. The file we ship leaves some out, and the Advanced panel
+# showed the bottom of the scale for those, and wrote it at the next Apply.
+AVANZATE = {"margine_salita": 10, "gradino": 70, "conferme_giu": 3, "gradi_ok": 82, "gradi_max": 88,
+            "gradi_rottura": 93, "watt_max": 180, "watt_ok": 150}
 
 
 def cpu_media_mhz():
@@ -144,6 +149,7 @@ class ProvaCpu(QThread):
         self._stop = False
         self._proc = None
         self.migliore = None
+        self.rifiuto = None                     # the reply, when the values did not go in
 
     def ferma(self):
         self._stop = True
@@ -164,8 +170,10 @@ class ProvaCpu(QThread):
             self.tick.emit(etichetta, secs)
             r = self.demone.cmd(cmd="cpu-volatile", mhz=mhz, scale=scale, temp=self.temp)
             if not r.get("ok"):
-                self.passo.emit(mhz, scale, False, 0)
+                self.rifiuto = r
                 break
+            if self._stop:
+                break                           # Stop came while the values were going in
             try:
                 self._proc = subprocess.Popen(
                     ["sysbench", "cpu", "--threads=%d" % nth, "--time=%d" % secs, "--cpu-max-prime=20000", "run"],
@@ -185,7 +193,9 @@ class ProvaCpu(QThread):
                         minimo = m
                 self.tick.emit(etichetta, max(0, int(secs - passati)))
                 time.sleep(0.5)
-            rc = self._proc.wait() if self._proc.poll() is not None else -1
+            if self._proc.poll() is None:
+                self._proc.terminate()          # stopped before ferma() could see it
+            rc = self._proc.wait()
             self._proc = None
             if self._stop:
                 break
@@ -241,9 +251,11 @@ class ProvaCurva(QDialog):
         if not primo:
             self.resto -= 1
         b = battito()
-        if b:
+        if b and time.time() - b["quando"] < 5:
             self.vivo.setText("%d MHz  ·  %d °C  ·  %d W  ·  %s %d%%" % (
                 b["mhz"], b["gradi"], b["watt"], L("carico", "load"), b["carico"]))
+        else:
+            self.vivo.setText(L("il governor non risponde", "the governor is not answering"))
         self.et.setText("%d s" % max(0, self.resto))
         if self.resto <= 0:
             self.reject()
@@ -275,6 +287,7 @@ class Pagina(PaginaBase):
         self.cfg = {}
         self._occupato = False
         self._prova = None
+        self._cpu_trovata = False       # a test ended, its values are in the panel
         self._tabella_muta = False
         self._toccata = False           # a knot or the ceiling moved and not applied
         self._letta_il = 0              # the date of the curve on disk that is shown
@@ -566,7 +579,9 @@ class Pagina(PaginaBase):
         self.et_salva.setText(L("%s: premi Applica", "%s: press Apply") % bottone.text())
 
     def _conf_candidata(self):
-        c = dict(self.conf)
+        # the rest of the file as it is now: the Advanced panel, a profile or the
+        # Remote Manager may have changed it since the curve was read
+        c = dict(leggi_json(GOV_CONF, self.conf))
         c["curva"] = [[int(x), int(y)] for x, y in self.curva.punti]
         c["freq_max"] = int(self.tetto.value())
         return c
@@ -628,7 +643,7 @@ class Pagina(PaginaBase):
         b = battito()
         vivo = bool(b) and adesso - b["quando"] < 5
         val = {}
-        if b:
+        if vivo:                    # an old heartbeat is what the GPU did then, not now
             val.update(gpu_mhz=b["mhz"], tetto=b["tetto"], gpu_c=b["gradi"], gpu_w=b["watt"], carico=b["carico"])
         else:
             mhz = hwmon_valore("amdgpu", "freq1_input")
@@ -677,7 +692,11 @@ class Pagina(PaginaBase):
     # ============================================================ panels
     def _apri_pannello(self, nome, titolo, costruisci):
         p = self.pannelli.get(nome)
-        if p is not None:
+        # Opened again, a panel is built again: what it shows may have changed
+        # since. Not while it is on the screen, at work, or holding a result that
+        # was not applied yet.
+        if p is not None and (p.isVisible() or nome == "test" or self.demone.lock.locked()
+                              or nome == "cpu" and (self._prova is not None or self._cpu_trovata)):
             p.mostra()
             return
         if nome in ("avanzate", "test"):
@@ -697,8 +716,11 @@ class Pagina(PaginaBase):
         if not r.get("ok"):
             self.toast(r.get("err", "?"))
             return
-        if nome not in self.pannelli:
+        vecchio = self.pannelli.get(nome)
+        if vecchio is None or not vecchio.isVisible():
             self.pannelli[nome] = Pannello(titolo, costruisci(), self)
+            if vecchio is not None:
+                vecchio.deleteLater()
         self.pannelli[nome].mostra()
 
     def _cfg(self):
@@ -861,11 +883,13 @@ class Pagina(PaginaBase):
         r = self.demone.cmd(cmd="apply-cpu", mhz=m, scale=s, temp=t)
         if not r.get("annullato"):
             self.demone.cmd(insisti=False, cmd="thermal-guard", limit=t)
+        self._cpu_trovata = self._cpu_trovata and not r.get("ok")
         self.et_cpu.setText(L("CPU applicata", "CPU applied") if r.get("ok") else self._motivo_cpu(r))
 
     def _salva_cpu(self):
         m, s, t = self._valori_cpu()
         r = self.demone.cmd(cmd="persist-cpu", mhz=m, scale=s, temp=t)
+        self._cpu_trovata = self._cpu_trovata and not r.get("ok")
         self.et_cpu.setText(L("CPU salvata: vale anche al prossimo avvio", "CPU saved: applies at next boot too") if r.get("ok") else self._motivo_cpu(r))
 
     # every CPU test goes through one machinery: steps, countdown, Stop
@@ -899,6 +923,7 @@ class Pagina(PaginaBase):
 
     def _prova_finita(self, migliore):
         fermata = self._prova is not None and self._prova._stop
+        rifiuto = self._prova.rifiuto if self._prova is not None else None
         self._prova = None
         self.et_conto.hide()
         for k, b in self.b_cpu.items():
@@ -914,6 +939,11 @@ class Pagina(PaginaBase):
         if fermata:
             self.et_cpu.setText(L("Fermato. Valori di prima rimessi.", "Stopped. Previous values are back."))
             return
+        if rifiuto and not migliore:
+            # refused is not "does not hold": nothing was tried
+            self.et_cpu.setText(self._motivo_cpu(rifiuto))
+            return
+        self._cpu_trovata = bool(migliore)
         self._prova_fine(migliore)
 
     def _ferma_prova(self):
@@ -1054,16 +1084,25 @@ class Pagina(PaginaBase):
     def _smt(self, on):
         r = self.demone.cmd(cmd="cpu-smt", on=bool(on))
         self.toast(L("SMT %s", "SMT %s") % (L("acceso", "on") if on else L("spento", "off")) if r.get("ok") else r.get("err", "?"))
+        if not r.get("ok"):
+            self._rimetti(self.smt, not on)
         self._core_conta()
 
     def _core8(self, on):
         r = self.demone.cmd(cmd="core-unlock-set", on=bool(on))
         self.toast(L("Sblocco 8 core %s: vale dal prossimo avvio.", "8-core unlock %s: from the next boot.") % (L("acceso", "on") if on else L("spento", "off")) if r.get("ok") else r.get("err", "?"), 6)
-        if r.get("ok") and not on:
+        if not r.get("ok"):
+            self._rimetti(self.core8, not on)
+        elif not on:
             # the one before GRUB goes away with it
-            self.efi8.blockSignals(True)
-            self.efi8.setChecked(False)
-            self.efi8.blockSignals(False)
+            self._rimetti(self.efi8, False)
+
+    @staticmethod
+    def _rimetti(casella, valore):
+        """Set a box without that being a click."""
+        casella.blockSignals(True)
+        casella.setChecked(valore)
+        casella.blockSignals(False)
 
     def _efi8(self, on):
         r = self.demone.cmd(cmd="coreunlock-efi-set", on=bool(on))
@@ -1071,9 +1110,7 @@ class Pagina(PaginaBase):
             self.toast(L("Sblocco EFI %s.", "EFI unlock %s.") % (L("installato, primo all'avvio", "installed, first at boot") if on else L("tolto", "removed")), 6)
         else:
             self.toast(r.get("out") or r.get("err", "?"), 8)
-            self.efi8.blockSignals(True)
-            self.efi8.setChecked(not on)
-            self.efi8.blockSignals(False)
+            self._rimetti(self.efi8, not on)
 
     def _applica_core(self):
         r = self.demone.cmd(cmd="cpu-cores-set", cores=[{"core": k, "online": bool(v)} for k, v in self.core_voluti.items()])
@@ -1337,8 +1374,8 @@ class Pagina(PaginaBase):
             ("conferme_giu", L("Conferme in discesa", "Descent confirmations"), "", 1, 20, L("Giri di carico basso prima di scendere di un gradino.", "Low-load ticks before stepping down.")),
             ("gradi_ok", L("Gradi ok", "Degrees ok"), "°C", 60, 95, L("Sotto, il tetto può risalire.", "Below, the ceiling may climb back.")),
             ("gradi_max", L("Gradi max", "Degrees max"), "°C", 65, 97, L("Sopra, il tetto scende di 50 MHz per volta.", "Above, the ceiling walks down 50 MHz at a time.")),
-            ("gradi_rottura", L("Gradi di rottura", "Degrees of breaking"), "°C", 70, 99, L("Sopra, il tetto crolla di 200 MHz in un colpo.", "Above, the ceiling drops 200 MHz in one go.")),
-            ("watt_max", L("Watt max", "Watts max"), "W", 60, 220, L("Il nostro limite di potenza.", "Our own power limit.")),
+            ("gradi_rottura", L("Gradi di rottura", "Degrees of breaking"), "°C", 70, 97, L("Sopra, il tetto crolla di 200 MHz in un colpo.", "Above, the ceiling drops 200 MHz in one go.")),
+            ("watt_max", L("Watt max", "Watts max"), "W", 60, 200, L("Il nostro limite di potenza.", "Our own power limit.")),
             ("watt_ok", L("Watt ok", "Watts ok"), "W", 40, 200, L("Sotto, il tetto può risalire.", "Below, the ceiling may climb back.")),
         )
         for i, (k, testo, unita, lo, hi, aiuto) in enumerate(voci):
@@ -1347,7 +1384,7 @@ class Pagina(PaginaBase):
             s = QSpinBox()
             s.setRange(lo, hi)
             s.setSuffix((" " + unita) if unita else "")
-            s.setValue(int(c.get(k, lo)))
+            s.setValue(int(c.get(k, AVANZATE[k])))
             self.av[k] = s
             g.addWidget(s, i, 2)
         self.av_droop = QCheckBox(L("Insegui il rail (droop)", "Chase the rail (droop)"))
@@ -1367,7 +1404,8 @@ class Pagina(PaginaBase):
         c["droop_attivo"] = self.av_droop.isChecked()
         r = self.demone.cmd(cmd="gov-set", conf=c)
         self.toast(L("Impostazioni applicate, governor riavviato", "Settings applied, governor restarted") if r.get("ok") else r.get("err", "?"), 6)
-        self._ricarica_curva()
+        if not self._toccata:           # a curve being edited is left alone
+            self._ricarica_curva()
 
     # ---- tests
     def _pan_test(self):

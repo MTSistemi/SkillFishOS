@@ -22,6 +22,7 @@ import tempfile
 import time
 import urllib.request
 
+import steamconf
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QListWidget,
                              QListWidgetItem, QMessageBox, QProgressBar)
@@ -40,6 +41,7 @@ STEAM_TOOLS = os.path.join(CASA, ".var/app/%s/data/Steam/compatibilitytools.d" %
 STEAM_CONFIG = os.path.join(CASA, ".var/app/%s/data/Steam/config/config.vdf" % STEAM_APP)
 HEROIC_TOOLS = os.path.join(CASA, ".var/app/%s/config/heroic/tools/proton" % HEROIC_APP)
 HEROIC_CONFIG = os.path.join(CASA, ".var/app/%s/config/heroic/config.json" % HEROIC_APP)
+HEROIC_GAMES = os.path.join(os.path.dirname(HEROIC_CONFIG), "GamesConfig")
 OVERRIDES = os.path.join(CASA, ".local/share/flatpak/overrides")
 GE_API = "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases?per_page=15"
 FSR4_ENV = ("PROTON_USE_OPTISCALER", "PROTON_FSR4_UPGRADE")
@@ -206,21 +208,21 @@ def heroic_default():
 def steam_default():
     try:
         with open(STEAM_CONFIG, encoding="utf-8", errors="replace") as f:
-            t = f.read()
-        m = re.search(r'"CompatToolMapping"\s*\{(.*?)\n\t{4}\}', t, re.S)
-        if m:
-            z = re.search(r'"0"\s*\{[^}]*?"name"\s*"([^"]*)"', m.group(1), re.S)
-            if z:
-                return z.group(1)
+            return steamconf.default_tool(f.read())
     except OSError:
         # no config.vdf, or unreadable: no default tool to report
-        pass
-    return ""
+        return ""
 
 
-def steam_aperto():
-    rc, out, _ = sh("flatpak ps --columns=application 2>/dev/null", 10)
-    return STEAM_APP in out
+def giochi_con(chi, cartella, sotto):
+    """How many games of a launcher were given this version by name."""
+    if chi == "Heroic":
+        return len(steamconf.heroic_games_with(HEROIC_GAMES, sotto))
+    try:
+        with open(STEAM_CONFIG, encoding="utf-8", errors="replace") as f:
+            return len(steamconf.games_with(f.read(), sotto, nome_interno(cartella, sotto)))
+    except OSError:
+        return 0
 
 
 def estrai(percorso, cartella):
@@ -259,7 +261,7 @@ def scrivi_intero(percorso, testo):
     percorso = os.path.realpath(percorso)
     tmp = percorso + ".skillfish.tmp"
     try:
-        with open(tmp, "w", encoding="utf-8") as f:
+        with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
             f.write(testo)
         shutil.copymode(percorso, tmp)
         os.replace(tmp, percorso)
@@ -270,7 +272,7 @@ def scrivi_intero(percorso, testo):
 
 def togli_avanzi(cartelle):
     """Remove what an earlier download left when it was cut short: half a tarball
-    in the temporary folder, a hidden folder among the versions. Only what is
+    (older versions kept it in the temporary folder), a hidden folder among the versions. Only what is
     older than an hour: another window may be at work right now."""
     limite = time.time() - 3600
     for cartella, inizio, fine in [(tempfile.gettempdir(), "ge-proton-", ".tar.gz")] + \
@@ -326,7 +328,9 @@ class Scarica(QThread):
         tmp = None
         togli_avanzi(self.cartelle)
         try:
-            tmp = tempfile.NamedTemporaryFile(prefix="ge-proton-", suffix=".tar.gz", delete=False)
+            # not in /tmp: on Debian 13 that is memory, and these are 500 MB
+            os.makedirs(self.cartelle[0], exist_ok=True)
+            tmp = tempfile.NamedTemporaryFile(prefix=".ge-proton-", suffix=".tar.gz", dir=self.cartelle[0], delete=False)
             req = urllib.request.Request(self.url, headers={"User-Agent": "SkillFishOS-Control-Center"})
             with urllib.request.urlopen(req, timeout=60) as r:
                 tot = int(r.headers.get("Content-Length") or 0)
@@ -927,7 +931,7 @@ class Pagina(PaginaBase):
         if not dove:
             self.toast(L("Non è installata.", "It is not installed."))
             return
-        ds, dh = self.r_default
+        ds, dh = self.r_default = steam_default(), heroic_default()
         usata = [chi for cartella, chi, c in dove
                  if (chi == "Steam" and ds in (c, nome_interno(cartella, c))) or (chi == "Heroic" and dh == c)]
         if usata:
@@ -936,7 +940,12 @@ class Pagina(PaginaBase):
             self.toast(L("È la predefinita di %s: prima scegline un'altra.",
                          "It is the default of %s: choose another one first.") % ", ".join(usata), 7)
             return
-        if QMessageBox.question(self, L("Rimuovere?", "Remove?"), L("Tolgo %s da %s?", "Remove %s from %s?") % (n, ", ".join(d for _, d, _ in dove))) != QMessageBox.StandardButton.Yes:
+        domanda = L("Tolgo %s da %s?", "Remove %s from %s?") % (n, ", ".join(d for _, d, _ in dove))
+        quanti = sum(giochi_con(chi, cartella, c) for cartella, chi, c in dove)
+        if quanti:
+            domanda += "\n\n" + L("Giochi impostati su questa versione: %d. Non partiranno finché non ne scegli un'altra.",
+                                  "Games set to this version: %d. They will not start until you pick another one.") % quanti
+        if QMessageBox.question(self, L("Rimuovere?", "Remove?"), domanda) != QMessageBox.StandardButton.Yes:
             return
         for cartella, _, sotto in dove:
             shutil.rmtree(os.path.join(cartella, sotto), ignore_errors=True)
@@ -953,6 +962,9 @@ class Pagina(PaginaBase):
             return
         n = c                       # the folder is what Heroic and Steam know
         if dove == "heroic":
+            if steamconf.launcher_open("heroic"):
+                self.toast(L("Chiudi Heroic prima: finché è aperto la scelta si perde.", "Close Heroic first: while it is open the choice is lost."), 7)
+                return
             try:
                 with open(HEROIC_CONFIG, encoding="utf-8") as f:
                     d = json.load(f)
@@ -963,7 +975,7 @@ class Pagina(PaginaBase):
             except Exception as e:
                 self.toast(str(e))
         else:
-            if steam_aperto():
+            if steamconf.launcher_open("steam"):
                 self.toast(L("Chiudi Steam prima: riscrive la configurazione all'uscita.", "Close Steam first: it rewrites its configuration on exit."), 7)
                 return
             if not self._steam_default(nome_interno(STEAM_TOOLS, n)):
@@ -975,28 +987,13 @@ class Pagina(PaginaBase):
     def _steam_default(self, n):
         """Write CompatToolMapping "0" in config.vdf: the global default tool."""
         try:
-            with open(STEAM_CONFIG, encoding="utf-8", errors="replace") as f:
-                t = f.read()
+            # a byte that is not UTF-8 goes back as it came
+            with open(STEAM_CONFIG, encoding="utf-8", errors="surrogateescape") as f:
+                t = steamconf.with_default(f.read(), n)
         except OSError:
             return False
-        blocco = ('"CompatToolMapping"\n\t\t\t\t{\n\t\t\t\t\t"0"\n\t\t\t\t\t{\n'
-                  '\t\t\t\t\t\t"name"\t\t"%s"\n\t\t\t\t\t\t"config"\t\t""\n\t\t\t\t\t\t"priority"\t\t"75"\n'
-                  '\t\t\t\t\t}\n' % n)
-        m = re.search(r'"CompatToolMapping"\s*\{', t)
-        if m:
-            # replace or insert the "0" entry inside the existing block
-            inizio = m.end()
-            z = re.search(r'"0"\s*\{[^}]*\}', t[inizio:], re.S)
-            voce = '"0"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"%s"\n\t\t\t\t\t\t"config"\t\t""\n\t\t\t\t\t\t"priority"\t\t"75"\n\t\t\t\t\t}' % n
-            if z and z.start() < 400:
-                t = t[:inizio + z.start()] + voce + t[inizio + z.end():]
-            else:
-                t = t[:inizio] + "\n\t\t\t\t\t" + voce + t[inizio:]
-        else:
-            s = re.search(r'"Steam"\s*\{', t)
-            if not s:
-                return False
-            t = t[:s.end()] + "\n\t\t\t\t" + blocco + "\t\t\t\t}" + t[s.end():]
+        if t is None:
+            return False
         shutil.copy2(STEAM_CONFIG, STEAM_CONFIG + ".skillfish.bak")
         scrivi_intero(STEAM_CONFIG, t)
         return True

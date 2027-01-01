@@ -169,6 +169,10 @@ def cpu_min_freq():
 
 
 # ---- the governor -------------------------------------------------------------
+# The same numbers as in skillfish-vf-governor, and a test keeps them equal.
+GRADI_ROTTURA_MAX, WATT_ROTTURA = 97, 200
+
+
 def gov_leggi(percorso=GOV_CONF):
     try:
         return json.loads(_rd(percorso))
@@ -237,6 +241,15 @@ def gov_valida(c):
             out[k] = bool(c[k])
     if out.get("gradi_ok", 0) >= out.get("gradi_max", 999) or out.get("gradi_max", 0) >= out.get("gradi_rottura", 999):
         return None, ("le soglie di temperatura devono crescere: ok < max < rottura", "the temperature limits have to rise: ok < max < breaking")
+    # The governor puts the shipped limits back, without a word, when these are out
+    # of order or too high: said here instead. Only for what is being changed, so
+    # that an old file does not stop a new curve.
+    if any(out.get(k) != base.get(k) for k in ("gradi_rottura", "watt_ok", "watt_max")):
+        cima = out.get("watt_rottura", WATT_ROTTURA)
+        if out.get("gradi_rottura", 0) > GRADI_ROTTURA_MAX:
+            return None, ("%s fuori dai limiti %d-%d", "%s is outside %d-%d", "gradi_rottura", 70, GRADI_ROTTURA_MAX)
+        if not out.get("watt_ok", 0) < out.get("watt_max", cima) <= cima:
+            return None, ("i limiti di potenza devono crescere: ok < max, e max non oltre %d W", "the power limits have to rise: ok < max, and max no higher than %d W", cima)
     return out, None
 
 

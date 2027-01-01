@@ -22,6 +22,7 @@ ME = pwd.getpwuid(os.getuid()).pw_name
 
 @pytest.fixture()
 def dash(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "system" / "usr" / "share" / "skillfish"))
     loader = importlib.machinery.SourceFileLoader("dashboardd", str(DAEMON))
     spec = importlib.util.spec_from_loader("dashboardd", loader)
     m = importlib.util.module_from_spec(spec)
@@ -31,7 +32,6 @@ def dash(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "JOB_DIR", str(tmp_path / "jobs"))
     monkeypatch.setattr(m, "I18N_DIR", str(ROOT / "system" / "usr" / "share" / "skillfish" / "i18n"))
     monkeypatch.setattr(m, "WEB", str(WEB))
-    monkeypatch.syspath_prepend(str(ROOT / "system" / "usr" / "share" / "skillfish"))
     monkeypatch.delitem(sys.modules, "palette", raising=False)
     m.REVOKED.clear()
     return m
@@ -61,6 +61,27 @@ def test_a_short_secret_is_made_again(dash):
     s = dash.get_secret()
     assert len(s) == 32 and dash.get_secret() == s
     assert os.stat(dash.SECRET_F).st_mode & 0o777 == 0o600
+
+
+# ---- Proton ----
+
+def test_proton_is_not_chosen_under_an_open_launcher(dash, monkeypatch, tmp_path):
+    monkeypatch.setattr(dash, "user_home", lambda: str(tmp_path))
+    monkeypatch.setattr(dash, "desktop_user", lambda: ME)
+    monkeypatch.setattr(dash, "_cc_utente", lambda: (os.getuid(), os.getgid(), str(tmp_path)))
+    monkeypatch.setattr(dash, "e_bc250", lambda: False)
+    for folder in ("GE-Proton11-6", ".ge-proton-x1"):
+        pathlib.Path(dash._cc_proton_dir("steam"), folder).mkdir(parents=True)
+    conf = tmp_path / ".var/app/com.valvesoftware.Steam/data/Steam/config/config.vdf"
+    conf.parent.mkdir(parents=True)
+    conf.write_text('"Steam"\n{\n}\n')
+    monkeypatch.setattr(dash.steamconf, "launcher_open", lambda which: True)
+    assert "Steam" in dash.cc_proton_default("steam", "GE-Proton11-6")["err"]
+    assert conf.read_text() == '"Steam"\n{\n}\n'
+    monkeypatch.setattr(dash.steamconf, "launcher_open", lambda which: False)
+    done = dash.cc_proton_default("steam", "GE-Proton11-6")
+    state = dash.cc_proton()
+    assert done["ok"] and state["default_steam"] == "GE-Proton11-6" and state["steam"] == ["GE-Proton11-6"]
 
 
 # ---- sessions ----

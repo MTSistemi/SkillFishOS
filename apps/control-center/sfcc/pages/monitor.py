@@ -11,11 +11,13 @@ no root, nothing to install.
 """
 import csv
 import datetime
+import glob
 import json
 import math
 import os
 import re
 import subprocess
+import threading
 import time
 
 from PyQt6.QtCore import Qt, QRectF, QThread, QTimer, pyqtSignal
@@ -33,6 +35,7 @@ from ..style import intestazione
 
 REC_DIR = os.path.expanduser("~/SkillFishOS-benchmarks")
 SFMON_EXT = ".sfmon"
+REC_DISCO = 5.0                 # seconds between two trips to the disk while recording
 
 # the charts: (key, title, unit, [(series key, label, colour)], y_min, y_max, minimo)
 #
@@ -123,10 +126,28 @@ def _mb(path):
 
 
 def _card():
-    for c in ("card0", "card1"):
-        if os.path.exists("/sys/class/drm/%s/device/gpu_busy_percent" % c):
-            return "/sys/class/drm/%s/device" % c
-    return None
+    found = sorted(glob.glob("/sys/class/drm/card[0-9]/device/gpu_busy_percent"))
+    return os.path.dirname(found[0]) if found else None
+
+
+def sul_disco(fh):
+    """Put what was written on the disk now, without stopping the window: a board
+    that hangs is switched off at the plug, and the last seconds of a recording
+    are the ones that say why."""
+    try:
+        fd = os.dup(fh.fileno())
+    except (OSError, ValueError):
+        return
+
+    def scrivi():
+        try:
+            os.fsync(fd)
+        except OSError:
+            # a full disk is reported by the next line that is written
+            pass
+        finally:
+            os.close(fd)
+    threading.Thread(target=scrivi, daemon=True).start()
 
 
 def cpu_load_pct(prev):
@@ -1059,6 +1080,7 @@ class Pagina(PaginaBase):
         self.campionatore = None
         self.grafici = {}
         self._rec = None
+        self._rec_disco = 0.0       # when the recording last reached the disk
         self._rec_file = None
         self._rec_path = None
         self._vista = None          # (times, rows) when a recording is open
@@ -1215,6 +1237,10 @@ class Pagina(PaginaBase):
             row = [round(t - t0, 2)] + [(None if vals.get(k) is None else round(vals[k], 2)) for k in REC_KEYS]
             try:
                 wtr.writerow(row)
+                _fh.flush()
+                if t - self._rec_disco >= REC_DISCO:
+                    self._rec_disco = t
+                    sul_disco(_fh)
             except OSError as e:
                 # the disk is full: what is written stays, the recording ends
                 self._rec_toggle(False, riepilogo=False)

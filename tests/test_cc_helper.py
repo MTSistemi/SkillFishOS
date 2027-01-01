@@ -352,3 +352,20 @@ def test_a_window_that_is_gone_ends_the_helper(helper, monkeypatch):
     monkeypatch.setattr(helper.sys, "stdout", Gone())
     helper.main()
     assert undone == [1]
+
+
+def test_limits_the_governor_would_ignore_are_refused(helper, monkeypatch):
+    """Out of order or too high, the governor runs the shipped ones and says
+    nothing: the panel went on showing 210 W."""
+    loader = importlib.machinery.SourceFileLoader("vf_governor", str(ROOT / "packages/skillfish-vf-governor/usr/bin/skillfish-vf-governor"))
+    gov = importlib.util.module_from_spec(importlib.util.spec_from_loader("vf_governor", loader))
+    loader.exec_module(gov)
+    assert helper.GRADI_ROTTURA_MAX == gov.GRADI_ROTTURA_MASSIMI and helper.WATT_ROTTURA == gov.PREDEFINITA["watt_rottura"]
+    base = json.loads((ROOT / "packages/skillfish-vf-governor/etc/skillfish-vf-governor.json").read_text())
+    monkeypatch.setattr(helper, "gov_leggi", lambda *a: dict(base))
+    for wrong in ({"watt_max": 210}, {"watt_ok": 190}, {"watt_ok": 180}, {"gradi_rottura": 98}):
+        assert helper.gov_valida(dict(base, **wrong))[0] is None, wrong
+    assert helper.gov_valida(dict(base, watt_max=200))[0]["watt_max"] == 200
+    # an old file with such a value does not stop a new curve
+    base["watt_max"] = 210
+    assert helper.gov_valida(dict(base, freq_max=1900))[0]["freq_max"] == 1900

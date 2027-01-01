@@ -221,6 +221,122 @@ def test_the_trial_of_another_window_is_left_alone(window):
     assert "gov-annulla" not in w.demone.names()
 
 
+def governor_defaults():
+    loader = importlib.machinery.SourceFileLoader("vf_governor", str(ROOT / "packages/skillfish-vf-governor/usr/bin/skillfish-vf-governor"))
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader("vf_governor", loader))
+    loader.exec_module(m)
+    return m
+
+
+def test_a_key_missing_from_the_file_is_shown_as_the_governor_runs_it(window, monkeypatch, tmp_path):
+    """The file we ship has no step and no confirmations: the panel showed 10 MHz
+    and 1, the bottom of the scale, and Apply wrote them."""
+    tuner = module("tuner")
+    defaults = governor_defaults().PREDEFINITA
+    assert tuner.AVANZATE == {k: defaults[k] for k in tuner.AVANZATE}
+    shipped = json.loads((ROOT / "packages/skillfish-vf-governor/etc/skillfish-vf-governor.json").read_text())
+    conf = tmp_path / "gov.json"
+    conf.write_text(json.dumps(shipped))
+    monkeypatch.setattr(tuner, "GOV_CONF", str(conf))
+    w = window("tuner")
+    t = w.pagine["tuner"]
+    t._apri_pannello("avanzate", "x", t._pan_avanzate)
+    t._applica_avanzate()
+    sent = next(a["conf"] for a in w.demone.asked if a["cmd"] == "gov-set")
+    assert {k: sent[k] for k in tuner.AVANZATE} == tuner.AVANZATE
+    # the curve being edited keeps what another window wrote in the meantime
+    t.tetto.setValue(1900)
+    conf.write_text(json.dumps(dict(shipped, gradi_max=85)))
+    t._applica_avanzate()
+    assert t.tetto.value() == 1900
+    assert t._conf_candidata()["gradi_max"] == 85 and t._conf_candidata()["freq_max"] == 1900
+
+
+def test_a_panel_opened_again_shows_what_is_true_now(window, monkeypatch, tmp_path):
+    tuner = module("tuner")
+    conf = tmp_path / "gov.json"
+    conf.write_text(json.dumps({"curva": [[350, 700], [2100, 1050]], "gradi_max": 88}))
+    monkeypatch.setattr(tuner, "GOV_CONF", str(conf))
+    t = window("tuner").pagine["tuner"]
+    t._apri_pannello("avanzate", "x", t._pan_avanzate)
+    first = t.pannelli["avanzate"]
+    t.av["gradi_max"].setValue(80)
+    t._apri_pannello("avanzate", "x", t._pan_avanzate)
+    assert t.pannelli["avanzate"] is first and t.av["gradi_max"].value() == 80, "it is on the screen: left alone"
+    first.hide()
+    conf.write_text(json.dumps({"curva": [[350, 700], [2100, 1050]], "gradi_max": 85}))
+    t._apri_pannello("avanzate", "x", t._pan_avanzate)
+    assert t.av["gradi_max"].value() == 85
+
+
+def test_an_old_heartbeat_is_not_a_reading(window, monkeypatch):
+    tuner = module("tuner")
+    beat = {"quando": time.time(), "mhz": 2100, "tetto": 2100, "gradi": 80, "watt": 150, "carico": 99}
+    monkeypatch.setattr(tuner, "battito", lambda: dict(beat))
+    monkeypatch.setattr(tuner, "hwmon_valore", lambda chip, item: 350000000 if item == "freq1_input" else None)
+    t = window("tuner").pagine["tuner"]
+    seen = []
+    monkeypatch.setattr(t.curva, "aggiorna_vivo", lambda mhz, mv: seen.append(mhz))
+    t.aggiorna()
+    beat["quando"] -= 60
+    t.aggiorna()
+    assert seen == [2100, 350]
+
+
+@pytest.mark.parametrize("when", ["refused", "stopped"])
+def test_a_cpu_test_leaves_no_load_behind(monkeypatch, when):
+    tuner = module("tuner")
+    started = []
+
+    class Load:
+        returncode = None
+
+        def poll(self):
+            return self.returncode
+
+        def terminate(self):
+            self.returncode = -15
+
+        def wait(self):
+            return self.returncode
+
+    def popen(*a, **k):
+        started.append(Load())
+        p._stop = True                  # Stop, before the thread says what it started
+        return started[-1]
+
+    monkeypatch.setattr(tuner.subprocess, "Popen", popen)
+    answer = {"ok": False, "err": "another trial"} if when == "refused" else {"ok": True}
+    p = tuner.ProvaCpu(FakeHelper({"cpu-volatile": answer}), [(3600, 0, 60)], 95)
+    p.run()
+    if when == "refused":
+        assert not started and p.rifiuto["err"] == "another trial"
+    else:
+        assert started[0].returncode == -15
+
+
+def test_a_refused_cpu_test_says_why(window):
+    t = window("tuner").pagine["tuner"]
+    t._apri_pannello("cpu", "CPU", t._pan_cpu)
+    spin(lambda: "cpu" in t.pannelli)
+    t._prova = module("tuner").ProvaCpu(t.demone, [], 95, t)
+    t._prova.rifiuto = {"ok": False, "err": "another trial"}
+    t._prova_fine = lambda best: t.et_cpu.setText("does not hold")
+    t._prova_finita(None)
+    assert t.et_cpu.text() == "another trial"
+
+
+def test_a_switch_that_did_not_work_goes_back(window):
+    t = window("tuner", answers={"core-unlock-set": {"ok": False, "err": "no"}, "cpu-smt": {"ok": False, "err": "no"},
+                                 "core-unlock": {"ok": True, "supportato": True, "abilitato": False},
+                                 "cpu-cores": {"ok": True, "smt": "on", "cores": []}}).pagine["tuner"]
+    t._apri_pannello("core", "x", t._pan_core)
+    spin(lambda: "core" in t.pannelli)
+    t.core8.click()
+    t.smt.click()
+    assert not t.core8.isChecked() and t.smt.isChecked()
+
+
 # ----------------------------------------------------------------------- fan --
 def test_a_fan_test_that_did_not_run_says_nothing_about_the_fan(window):
     w = window("ventola")
@@ -544,8 +660,13 @@ def test_the_default_proton_is_not_removed(window, monkeypatch, tmp_path):
     g.lista.setCurrentRow(0)
     g._rimuovi()
     assert "Steam" in said[-1] and (steam / "GE-Proton11-6").is_dir()
-    g.r_default = ("", "")
+    monkeypatch.setattr(games, "steam_default", lambda: "")
+    monkeypatch.setattr(games, "giochi_con", lambda who, folder, name: 2 if who == "Steam" else 1)
+    asked = []
+    yes = games.QMessageBox.StandardButton.Yes
+    monkeypatch.setattr(games.QMessageBox, "question", lambda *a: asked.append(a[2]) or yes)
     g._rimuovi()
+    assert "3" in asked[0].split("\n\n")[1]
     assert not (steam / "GE-Proton11-6").exists() and not (heroic / "GE-Proton11-6").exists()
 
 
@@ -1090,3 +1211,68 @@ def test_the_list_of_images_is_not_drawn_again_under_a_click(window, monkeypatch
     mounted.append(("/home/x/b.iso", "/dev/loop1", ""))
     page.aggiorna()
     assert page.lista.count() == 2
+
+
+def test_the_wheel_scrolls_the_page_and_leaves_the_controls_alone(window):
+    from PyQt6.QtCore import QPoint, QPointF, Qt
+    from PyQt6.QtGui import QWheelEvent
+    w = window("ai", answers={"ai-livello": {"ok": True}})
+    page = w.pagine["ai"]
+    before = (page.livello.currentIndex(), page.slot.value())
+
+    def turn(widget):
+        ev = QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(0, 0), QPoint(0, -120), Qt.MouseButton.NoButton,
+                         Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+        QApplication.sendEvent(widget, ev)
+    for widget in (page.livello, page.slot, page.gtt):
+        assert widget.focusPolicy() == Qt.FocusPolicy.StrongFocus
+        turn(widget)
+    assert (page.livello.currentIndex(), page.slot.value()) == before
+    assert "ai-livello" not in w.demone.names()
+
+
+def test_studio_answering_late_does_not_stop_the_window(window, monkeypatch):
+    ai = module("ai")
+    gate = threading.Event()
+    where = []
+
+    def studio(path, *a, **k):
+        where.append(threading.current_thread() is threading.main_thread())
+        gate.wait(5)
+        return {"requires_password_change": False}
+    monkeypatch.setattr(ai, "studio", studio)
+    monkeypatch.setattr(ai, "chiave", lambda: "")
+    page = window("ai").pagine["ai"]
+    page.attivo = True
+    start = time.monotonic()
+    page._accesso(True)
+    page._accesso(True)
+    assert time.monotonic() - start < 1 and page.w_chiave.isHidden(), "nothing is asked before Studio has said who it is"
+    gate.set()
+    spin(lambda: not page.w_chiave.isHidden())
+    assert where == [False]
+
+
+def test_enter_does_not_send_over_an_answer_on_its_way(window):
+    page = window("ai").pagine["ai"]
+    page.b_invia.setEnabled(False)
+    page.domanda.setText("again")
+    page.domanda.returnPressed.emit()
+    assert page.msgs == [] and page.domanda.text() == "again"
+
+
+def test_a_recording_is_on_the_disk_while_it_is_made(window, monkeypatch, tmp_path):
+    monitor = module("monitor")
+    monkeypatch.setattr(monitor, "REC_DIR", str(tmp_path))
+    asked = []
+    monkeypatch.setattr(monitor, "sul_disco", lambda fh: asked.append(fh.name))
+    page = window("monitor").pagine["monitor"]
+    page._ferma_campionatore()
+    page._rec_toggle(True)
+    t0 = page._rec[3]
+    for i in range(8):
+        page._campione({"_t": t0 + i, "cpu_temp": 50.0 + i})
+    lines = pathlib.Path(page._rec_path).read_text().splitlines()
+    assert len(lines) == 3 + 8 and ",57.0" not in lines[3] and "57.0" in lines[-1]
+    assert len(asked) == 2
+    page._rec_toggle(False, riepilogo=False)

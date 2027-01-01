@@ -1477,6 +1477,10 @@ def _cc_proton_dir(dove):
             else os.path.join(casa, ".var/app/com.heroicgameslauncher.hgl/config/heroic/tools/proton"))
 
 
+sys.path.insert(0, "/usr/share/skillfish")
+import steamconf
+
+
 def _cc_proton_nome_interno(dove, n):
     """The name Steam knows the tool by, read from compatibilitytool.vdf.
 
@@ -1530,7 +1534,7 @@ def cc_proton():
     out = {}
     for dove in ("steam", "heroic"):
         try:
-            out[dove] = sorted(d for d in os.listdir(_cc_proton_dir(dove)) if os.path.isdir(os.path.join(_cc_proton_dir(dove), d)))
+            out[dove] = sorted(d for d in os.listdir(_cc_proton_dir(dove)) if not d.startswith(".") and os.path.isdir(os.path.join(_cc_proton_dir(dove), d)))
         except OSError:
             out[dove] = []
     out["default_heroic"] = ""
@@ -1548,11 +1552,7 @@ def cc_proton():
                     if _re.fullmatch(r"GE-Proton11-(1[3-9]|20)(-x86_64)?", d)] if e_bc250() else []
     try:
         with open(os.path.join(user_home(), ".var/app/com.valvesoftware.Steam/data/Steam/config/config.vdf"), encoding="utf-8", errors="replace") as f:
-            m = _re.search(r'"CompatToolMapping"\s*\{(.*?)\n\t{4}\}', f.read(), _re.S)
-        if m:
-            z = _re.search(r'"0"\s*\{[^}]*?"name"\s*"([^"]*)"', m.group(1), _re.S)
-            if z:
-                out["default_steam"] = z.group(1)
+            out["default_steam"] = steamconf.default_tool(f.read())
     except OSError:
         # Steam not installed, or no config.vdf yet: report the "" above
         out["default_steam"] = ""
@@ -1567,6 +1567,9 @@ def cc_proton_default(dove, nome):
     if nome not in cc_proton().get(dove, []):
         return _no("Not installed in %s.", dove.capitalize(), field="err")
     uid, gid, casa = _cc_utente()
+    if steamconf.launcher_open(dove):
+        return {"ok": False, "err": "Close Steam first: it writes its settings again when it closes." if dove == "steam"
+                else "Close Heroic first: while it is open the choice is lost."}
     if dove == "heroic":
         p = os.path.join(casa, ".var/app/com.heroicgameslauncher.hgl/config/heroic/config.json")
         try:
@@ -1579,30 +1582,14 @@ def cc_proton_default(dove, nome):
             return {"ok": False, "err": str(e)}
     # from here down it is Steam, which wants the name declared inside the tool
     nome = _cc_proton_nome_interno("steam", nome)
-    try:
-        aperto = "com.valvesoftware.Steam" in subprocess.run(["flatpak", "ps", "--columns=application"], capture_output=True, text=True, timeout=10).stdout
-    except Exception:
-        aperto = False
-    if aperto:
-        return {"ok": False, "err": "Close Steam first: it writes its settings again when it closes."}
     p = os.path.join(casa, ".var/app/com.valvesoftware.Steam/data/Steam/config/config.vdf")
     try:
         t = user_read(desktop_user(), p)
     except OSError:
         return {"ok": False, "err": "The Steam settings were not found: open Steam once."}
-    voce = '"0"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"%s"\n\t\t\t\t\t\t"config"\t\t""\n\t\t\t\t\t\t"priority"\t\t"75"\n\t\t\t\t\t}' % nome
-    m = _re.search(r'"CompatToolMapping"\s*\{', t)
-    if m:
-        z = _re.search(r'"0"\s*\{[^}]*\}', t[m.end():], _re.S)
-        if z and z.start() < 400:
-            t = t[:m.end() + z.start()] + voce + t[m.end() + z.end():]
-        else:
-            t = t[:m.end()] + "\n\t\t\t\t\t" + voce + t[m.end():]
-    else:
-        s = _re.search(r'"Steam"\s*\{', t)
-        if not s:
-            return {"ok": False, "err": "The Steam settings were not found: open Steam once."}
-        t = t[:s.end()] + '\n\t\t\t\t"CompatToolMapping"\n\t\t\t\t{\n\t\t\t\t\t' + voce + "\n\t\t\t\t}" + t[s.end():]
+    t = steamconf.with_default(t, nome)
+    if t is None:
+        return {"ok": False, "err": "The Steam settings were not found: open Steam once."}
     try:
         user_write(desktop_user(), p, t, backup=".skillfish.bak")
     except OSError as e:
