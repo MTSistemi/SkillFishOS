@@ -1,3 +1,5 @@
+(cd "$work" && apt-ftparchive packages . > Packages &&
+  apt-ftparchive -o APT::FTPArchive::Release::Label=built-here release . > ../release.$$ && mv ../release.$$ Release) || exit 2
 #!/bin/bash
 # Do our packages fit this Debian? Run as root in a throw-away container:
 #
@@ -16,9 +18,12 @@ KNOWN="${KNOWN-skillfish-mesa-gfx1013=the published one is built on sid (glibc 2
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 
 work=$(mktemp -d); chmod 755 "$work"
-cp "$DEBS"/*.deb "$work"/ && (cd "$work" && apt-ftparchive packages . > Packages) || exit 2
+cp "$DEBS"/*.deb "$work"/ && (cd "$work" && apt-ftparchive packages . > Packages &&
+  apt-ftparchive -o APT::FTPArchive::Release::Label=built-here release . > /tmp/Release.here && mv /tmp/Release.here Release) || exit 2
 echo "deb [trusted=yes] file:$work ./" > /etc/apt/sources.list.d/zz-built-here.list
-printf 'Package: *\nPin: origin ""\nPin-Priority: 1001\n' > /etc/apt/preferences.d/zz-built-here
+# by label: the mirror list of our archive has an empty origin too, and the published
+# packages, with a higher number, were the ones looked at
+printf 'Package: *\nPin: release l=built-here\nPin-Priority: 1001\n' > /etc/apt/preferences.d/zz-built-here
 install -D -m 0644 "$ROOT/repo-server/keyring/skillfishos-archive-keyring.asc" /usr/share/keyrings/skillfishos-archive-keyring.asc
 sed 's#^Signed-By:.*#Signed-By: /usr/share/keyrings/skillfishos-archive-keyring.asc#' \
   "$ROOT/system/etc/apt/sources.list.d/skillfishos.sources" > /etc/apt/sources.list.d/skillfishos.sources
@@ -32,6 +37,11 @@ apt-get -qq update || exit 2
 
 echo "== $PRETTY_NAME"
 bad=0
+for deb in "$work"/*.deb; do
+  p=$(dpkg-deb -f "$deb" Package)
+  v=$(apt-cache policy "$p" | sed -n "s/^  Candidate: //p")
+  [ "$v" = "$(dpkg-deb -f "$deb" Version)" ] || { echo "NOT OURS        $p: apt would take $v"; bad=1; }
+done
 fit() {
   p=$1
   why=$(printf '%s\n' "$KNOWN" | sed -n "s/^$p=//p")
