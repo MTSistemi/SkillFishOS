@@ -1181,6 +1181,7 @@
  "The governor's voltage/frequency curve: drag a knot or type the number in the table. Apply runs it on trial for %d seconds with the old one kept on disk.": "Die Spannungs-/Frequenzkurve des Governors: einen Punkt ziehen oder die Zahl in die Tabelle tippen. Anwenden lässt sie %d Sekunden auf Probe laufen, die alte bleibt auf der Platte.",
  "The graphics driver built for the BC-250": "Der für die BC-250 gebaute Grafiktreiber",
  "The image is still in use: close its files and folders and try again.": "Das Abbild wird noch benutzt: Schließe seine Dateien und Ordner und versuche es erneut.",
+ "The key made for the earlier passphrase still opens the disk. To take it away: sudo skillfish-grub-passphrase --remove": "Der für die frühere Passphrase erstellte Schlüssel öffnet die Festplatte weiterhin. Zum Entfernen: sudo skillfish-grub-passphrase --remove",
  "The key or the repository is missing.": "Es fehlt der Schlüssel oder das Repository.",
  "The key was not added, and so neither was the repository.": "Der Schlüssel wurde nicht hinzugefügt und damit auch das Repository nicht.",
  "The key was removed. It will stop being trusted after a restart.": "Der Schlüssel wurde entfernt. Nach einem Neustart wird ihm nicht mehr vertraut.",
