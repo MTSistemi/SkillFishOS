@@ -75,6 +75,15 @@ primo_utente() {
     [ -n "$scelto" ] && echo "$scelto"
 }
 
+# Does the folder already belong to somebody who exists on this system? root and the
+# deleted user of the live session do not count.
+ha_padrone() {
+    local uid
+    uid=$(stat -c %u "$PUNTO" 2>/dev/null) || return 1
+    [ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ] || return 1
+    awk -F: -v u="$uid" '$3 == u { ok = 1 } END { exit !ok }' "$RADICE/etc/passwd" 2>/dev/null
+}
+
 # I flatpak dei giochi devono poterci scrivere. Si usa `flatpak override`, che
 # AGGIUNGE la cartella lasciando stare il resto della configurazione: riscrivere
 # quei file a mano cancellerebbe le condivisioni gia' impostate dall'utente.
@@ -85,78 +94,120 @@ apri_ai_flatpak() {
                io.github.ryubing.Ryujinx org.libretro.RetroArch; do
         flatpak info "$app" >/dev/null 2>&1 || continue
         flatpak override --system --filesystem=/games "$app" 2>/dev/null \
-            && msg "$app puo' usare /games"
+            && msg "$app may use /games"
     done
 }
 
 prepara() {
     if ! mountpoint -q "$PUNTO" 2>/dev/null && [ ! -d "$PUNTO" ]; then
-        msg "/games non c'e' su questo sistema, niente da fare"
+        msg "no /games on this system, nothing to do"
         return 0
     fi
     # ⚠️ Solo se e' VUOTA. Su una cartella con dentro dei giochi il flag non
     # converte niente e lascia credere il contrario.
     if [ -z "$(ls -A "$PUNTO" 2>/dev/null)" ]; then
         if chattr +C "$PUNTO" 2>/dev/null; then
-            msg "/games senza copy-on-write (chattr +C)"
+            msg "/games without copy-on-write (chattr +C)"
         else
-            msg "non sono riuscito a togliere il copy-on-write da /games"
+            msg "could not turn copy-on-write off on /games"
         fi
     else
-        msg "/games non e' vuota: il flag non si applica ai file gia' scritti, lo lascio stare"
+        msg "/games is not empty: the flag does not reach files already written, left alone"
     fi
+    # a second account on the machine must not take the games from the first
+    ha_padrone && { apri_ai_flatpak; return 0; }
     local u
     u=$(primo_utente)
     if [ -n "$u" ]; then
-        chown "$u:$u" "$PUNTO" 2>/dev/null && msg "/games e' di $u"
+        chown "$u:$u" "$PUNTO" 2>/dev/null && msg "/games belongs to $u"
     fi
     apri_ai_flatpak
+}
+
+# Replace fstab with what comes in, whole or not at all: a disk that fills up half
+# way through a `cat > /etc/fstab` leaves a machine that does not start.
+scrivi_fstab() {
+    local n=/etc/fstab.skillfish-tmp
+    if cp -p /etc/fstab "$n" && cat > "$n" && sync "$n" && mv -f "$n" /etc/fstab; then return 0; fi
+    rm -f "$n"
+    msg "cannot write /etc/fstab: left as it was"
+    return 1
 }
 
 crea() {
     local dev sotto_root
     dev=$(findmnt -no SOURCE / | sed 's/\[.*//')
-    [ -n "$dev" ] || { msg "non capisco su che dispositivo sta /"; return 1; }
+    [ -n "$dev" ] || { msg "cannot tell which device / is on"; return 1; }
     if [ "$(findmnt -no FSTYPE /)" != "btrfs" ]; then
-        msg "la radice non e' btrfs: /games non si puo' fare cosi'"
+        msg "the system is not on btrfs: /games cannot be made this way"
         return 1
     fi
     if mountpoint -q /games; then
-        msg "/games c'e' gia', non tocco niente"
+        msg "/games is already there, nothing changed"
         prepara
         return 0
+    fi
+    # The subvolume goes on top of the folder: a library already in there would be
+    # hidden, still taking its space, and look lost.
+    if [ -n "$(find /games -xdev ! -type d -print -quit 2>/dev/null)" ]; then
+        msg "/games already holds files: move them away first (for example to /games-old), then run this again"
+        return 1
     fi
     sotto_root=$(mktemp -d)
     mount -o subvolid=5 "$dev" "$sotto_root" || { rmdir "$sotto_root"; return 1; }
     if [ ! -d "$sotto_root/$SOTTO" ]; then
-        btrfs subvolume create "$sotto_root/$SOTTO" >/dev/null && msg "creato il sottovolume $SOTTO"
+        if ! btrfs subvolume create "$sotto_root/$SOTTO" >/dev/null; then
+            umount "$sotto_root"; rmdir "$sotto_root"
+            msg "could not make the subvolume $SOTTO"
+            return 1
+        fi
+        msg "subvolume $SOTTO made"
     fi
     umount "$sotto_root"; rmdir "$sotto_root"
 
     mkdir -p /games
+    local riga=""
     if ! grep -q "subvol=/$SOTTO" /etc/fstab 2>/dev/null; then
         local uuid opts
         uuid=$(blkid -s UUID -o value "$dev")
-        opts=$(findmnt -no OPTIONS / | sed 's/subvol=[^,]*,\?//; s/,$//')
-        printf 'UUID=%s /games btrfs %s,subvol=/%s 0 0\n' "$uuid" "$opts" "$SOTTO" >> /etc/fstab
-        msg "aggiunta la riga in /etc/fstab"
+        [ -n "$uuid" ] || { msg "no UUID found for $dev"; return 1; }
+        # ⚠️ subvolid= goes too, not only subvol=: it is the id of the ROOT
+        # subvolume, and with both of them btrfs refuses the mount.
+        # nofail: a library of games that is not there must not stop the boot.
+        opts=$(findmnt -no OPTIONS / | tr ',' '\n' | grep -vE '^(subvol|subvolid)=|^(ro|nofail)$' | paste -sd, -)
+        riga=$(printf 'UUID=%s /games btrfs %snofail,subvol=/%s 0 0' "$uuid" "${opts:+$opts,}" "$SOTTO")
+        # awk ends every line, the last one too: without its newline that one would
+        # swallow ours
+        [ -e /etc/fstab ] || : > /etc/fstab
+        awk -v r="$riga" '{ print } END { print r }' /etc/fstab | scrivi_fstab || return 1
+        msg "line added to /etc/fstab"
+        [ -d /run/systemd/system ] && systemctl daemon-reload 2>/dev/null
     fi
-    mount /games && msg "/games montato"
+    if ! mount /games; then
+        # A line that does not mount is not left in fstab for the next boot.
+        if [ -n "$riga" ]; then
+            grep -vxF "$riga" /etc/fstab | scrivi_fstab \
+                && msg "the line in /etc/fstab does not work: removed"
+        fi
+        msg "/games was not mounted"
+        return 1
+    fi
+    msg "/games mounted"
     prepara
 }
 
 case "$AZIONE" in
     prepara) prepara ;;
-    crea)    crea ;;
+    crea)    crea || exit 1 ;;
     stato)
         if mountpoint -q /games 2>/dev/null; then
-            echo "   /games: montato da $(findmnt -no SOURCE /games)"
-            echo "   copy-on-write: $(lsattr -d /games 2>/dev/null | grep -q C && echo 'disattivato' || echo 'ATTIVO')"
-            echo "   spazio: $(df -h /games | tail -1 | awk '{print $4}') liberi (in comune con /)"
+            echo "   /games: mounted from $(findmnt -no SOURCE /games)"
+            echo "   copy-on-write: $(lsattr -d /games 2>/dev/null | grep -q C && echo off || echo ON)"
+            echo "   space: $(df -h /games | tail -1 | awk '{print $4}') free (shared with /)"
         else
-            echo "   /games non e' montato"
+            echo "   /games is not mounted"
         fi
         ;;
-    *) echo "uso: ${0##*/} [prepara|crea|stato] [radice]" >&2; exit 2 ;;
+    *) echo "usage: ${0##*/} [prepara|crea|stato] [radice]" >&2; exit 2 ;;
 esac
 exit 0

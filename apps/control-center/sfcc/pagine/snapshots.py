@@ -6,6 +6,7 @@ without a password (its own policy allows that); every change goes through
 our helper, so one password covers the whole window. The restore work itself
 is skillfish-rollback, unchanged.
 """
+import re
 import subprocess
 from datetime import datetime, timezone
 
@@ -15,6 +16,7 @@ from PyQt6.QtWidgets import (QButtonGroup, QComboBox, QFrame, QHBoxLayout, QInpu
                              QTimeEdit, QVBoxLayout, QWidget)
 
 from ..comune import L
+from ..demone import in_sfondo
 from ..finestra import PaginaBase
 from ..stile import Scheda, intestazione
 
@@ -80,17 +82,30 @@ class Snapshot:
         return d
 
 
+def data_corta(testo):
+    """"Sun 2027-01-03 03:01:39 CET", as systemd writes it, the way this language does."""
+    m = re.search(r"\d{4}-\d\d-\d\d \d\d:\d\d", testo or "")
+    q = QDateTime.fromString(m.group(0), "yyyy-MM-dd HH:mm") if m else QDateTime()
+    return QLocale().toString(q, QLocale.FormatType.ShortFormat) if q.isValid() else testo
+
+
+class DaParte(list):
+    """The names of the systems set aside. in_uso: one of them is the system that
+    is running, which is how it stays between a restore and the reboot."""
+    in_uso = False
+
+
 def leggi_tutto():
     try:
         p = subprocess.run(["pkexec", LEGGI], capture_output=True, text=True, timeout=60)
         rc, out = p.returncode, (p.stdout or "").strip()
     except Exception:
         rc, out = 1, ""
-    vuoto = ([], None, [], {}, None, None, [])
+    vuoto = ([], None, DaParte(), {}, None, None, [])
     if rc != 0:
         err = L("operazione annullata", "operation cancelled") if rc in (126, 127) else L("Non riesco a leggere gli snapshot.", "cannot read the snapshots")
         return vuoto + (err,)
-    snap, spazio, daparte, manut, disco, verifica, bersagli = [], None, [], {}, None, None, []
+    snap, spazio, daparte, manut, disco, verifica, bersagli = [], None, DaParte(), {}, None, None, []
     for riga in out.splitlines():
         p = riga.split("\t")
         p += [""] * (8 - len(p))
@@ -100,8 +115,10 @@ def leggi_tutto():
             spazio = (p[1], p[2])
         elif p[0] == "DAPARTE" and p[1]:
             daparte.append(p[1])
+            if p[2] == "in-uso":
+                daparte.in_uso = True
         elif p[0] == "BERSAGLIO" and p[1]:
-            bersagli.append({"dev": p[1], "nome": p[4] or "SkillFishOS", "snap": [], "daparte": [], "spazio": None})
+            bersagli.append({"dev": p[1], "nome": p[4] or "SkillFishOS", "snap": [], "daparte": DaParte(), "spazio": None})
         elif p[0] == "SNAPB" and p[1]:
             for b in bersagli:
                 if b["dev"] == p[1]:
@@ -128,25 +145,30 @@ def leggi_tutto():
 
 def spiega(testo):
     t = (testo or "").strip()
+    # the tool may have said something before it stopped
+    t = next((r for r in t.splitlines() if r.startswith("ERR:")), t)
     if not t.startswith("ERR:"):
         return t
     etichetta, _, resto = t[4:].partition(" ")
     return {
-        "zero": L("Lo snapshot 0 e' il sistema in funzione, non e' uno snapshot vero.", "Snapshot 0 is the running system, not a snapshot."),
-        "non-numero": L("Non e' un numero di snapshot.", "That is not a snapshot number."),
-        "inesistente": L("Quello snapshot non esiste piu'.", "That snapshot no longer exists."),
-        "in-uso": L("Non si puo': il sistema in funzione e' partito da questo snapshot.", "Not possible: the running system booted from this snapshot."),
+        "zero": L("Lo snapshot 0 è il sistema in funzione, non è uno snapshot vero.", "Snapshot 0 is the running system, not a snapshot."),
+        "non-numero": L("Non è un numero di snapshot.", "That is not a snapshot number."),
+        "inesistente": L("Quello snapshot non esiste più.", "That snapshot no longer exists."),
+        "in-uso": L("Non si può: il sistema in funzione è partito da questo snapshot.", "Not possible: the running system booted from this snapshot."),
         "vuoto": L("Non hai scelto niente da cancellare.", "You have not chosen anything to delete."),
+        "niente-da-parte": L("Non c'è un sistema a cui tornare.", "There is no system to go back to."),
+        "sistema-in-uso": L("Il sistema di prima è ancora quello in funzione: si può buttare dopo il riavvio.", "The previous system is still the one running: you can discard it after the restart."),
+        "da-parte": L("Non sono riuscito a cancellare tutto quello che era messo da parte.", "Some of what was set aside could not be deleted."),
         "cancellazione": L("Non sono riuscito a cancellare uno degli snapshot.", "One of the snapshots could not be deleted."),
     }.get(etichetta, resto or t)
 
 
 class Pagina(PaginaBase):
     LAVORI = (
-        ("verifica", ("Verifica dei dati", "Data check"), ("Rilegge tutto il disco e controlla che niente si sia guastato in silenzio. Ripara da sola le copie doppie quando puo'.", "Reads the whole disk back and checks nothing has quietly gone bad. Repairs from the duplicate copies where it can.")),
-        ("spazio", ("Recupero dello spazio", "Space reclaim"), ("Ricompatta le zone del disco rimaste quasi vuote. Su btrfs lo spazio libero puo' risultare occupato finche' non si fa questo.", "Repacks the areas of the disk left nearly empty. On btrfs free space can look taken until this is done.")),
-        ("trim", ("Pulizia dell'SSD", "SSD cleanup"), ("Dice all'SSD quali blocchi non servono piu', cosi' resta veloce nel tempo.", "Tells the SSD which blocks are no longer needed, so it stays fast over time.")),
-        ("deframmenta", ("Deframmentazione", "Defragmentation"), ("Sconsigliata qui: riscrive i file e i dati condivisi con gli snapshot smettono di esserlo. Lo spazio occupato puo' crescere di parecchio.", "Not advised here: it rewrites files and data shared with the snapshots stops being shared. Used space can grow a lot.")),
+        ("verifica", ("Verifica dei dati", "Data check"), ("Rilegge tutto il disco e controlla che niente si sia guastato in silenzio. Ripara da sola le copie doppie quando può.", "Reads the whole disk back and checks nothing has quietly gone bad. Repairs from the duplicate copies where it can.")),
+        ("spazio", ("Recupero dello spazio", "Space reclaim"), ("Ricompatta le zone del disco rimaste quasi vuote. Su btrfs lo spazio libero può risultare occupato finché non si fa questo.", "Repacks the areas of the disk left nearly empty. On btrfs free space can look taken until this is done.")),
+        ("trim", ("Pulizia dell'SSD", "SSD cleanup"), ("Dice all'SSD quali blocchi non servono più, così resta veloce nel tempo.", "Tells the SSD which blocks are no longer needed, so it stays fast over time.")),
+        ("deframmenta", ("Deframmentazione", "Defragmentation"), ("Sconsigliata qui: riscrive i file e i dati condivisi con gli snapshot smettono di esserlo. Lo spazio occupato può crescere di parecchio.", "Not advised here: it rewrites files and data shared with the snapshots stops being shared. Used space can grow a lot.")),
     )
     PERIODI = (("mai", ("mai", "never")), ("giorno", ("ogni giorno", "every day")), ("settimana", ("ogni settimana", "every week")), ("mese", ("ogni mese", "every month")))
     TIENE = 3
@@ -154,7 +176,7 @@ class Pagina(PaginaBase):
     def __init__(self, finestra):
         super().__init__(finestra)
         self.intervallo_ms = 0
-        self.snap, self.daparte, self.spazio, self.manut, self.disco, self.verifica = [], [], None, {}, None, None
+        self.snap, self.daparte, self.spazio, self.manut, self.disco, self.verifica = [], DaParte(), None, {}, None, None
         self.bersagli, self.bersaglio = [], None
 
     def costruisci(self):
@@ -175,7 +197,7 @@ class Pagina(PaginaBase):
         self.avviso_testo = QLabel("")
         self.avviso_testo.setWordWrap(True)
         self.avviso.aggiungi(self.avviso_testo)
-        self.avviso.bottoni((L("Torna indietro", "Go back"), self._annulla, False), (L("Butta il vecchio", "Discard the old one"), self._pulisci, False))
+        self.b_avviso = self.avviso.bottoni((L("Torna indietro", "Go back"), self._annulla, False), (L("Butta il vecchio", "Discard the old one"), self._pulisci, False))
         self.avviso.hide()
         v.addWidget(self.avviso)
 
@@ -256,7 +278,7 @@ class Pagina(PaginaBase):
         v.addWidget(self.m_stato)
         r = QHBoxLayout()
         r.addStretch(1)
-        b = QPushButton(L("Salva la programmazione", "Save the schedule"))
+        self.b_salva = b = QPushButton(L("Salva la programmazione", "Save the schedule"))
         b.setObjectName("primario")
         b.clicked.connect(self._salva_manutenzione)
         r.addWidget(b)
@@ -265,14 +287,39 @@ class Pagina(PaginaBase):
         return p
 
     # ---- list ---------------------------------------------------------------------
-    def ricarica(self):
+    def _occupa(self, si):
+        """While something is running the buttons are off: the work is done off the
+        GUI thread, and a second click would start it again."""
+        for b in [self.bcancella, self.bpulizia, self.bcrea, self.bripristina, self.b_salva] + list(self.b_avviso):
+            b.setEnabled(not si)
+        self.scelta_bersaglio.setEnabled(not si)
+        if not si:
+            self._aggiorna_bottoni()
+
+    def ricarica(self, poi=None):
+        """Read everything again, then call poi()."""
+        self._occupa(True)
+        if not self.stato.text():
+            self.stato.setText(L("Leggo gli snapshot…", "Reading the snapshots…"))
+
+        def letto(r):
+            if isinstance(r, dict):          # the reader itself failed
+                r = ([], None, DaParte(), {}, None, None, [], r.get("err") or "?")
+            self._letto = r
+            self._mostra()
+            self._occupa(False)
+            if poi:
+                poi()
+        in_sfondo(leggi_tutto, letto, self)
+
+    def _mostra(self):
         for b in list(self.gruppo.buttons()):
             self.gruppo.removeButton(b)
         while self.lista.count():
             it = self.lista.takeAt(0)
             if it.widget():
                 it.widget().deleteLater()
-        (self.snap, spazio, self.daparte, self.manut, self.disco, self.verifica, self.bersagli, errore) = leggi_tutto()
+        (self.snap, spazio, self.daparte, self.manut, self.disco, self.verifica, self.bersagli, errore) = self._letto
         if self.bersagli:
             vecchio = self.bersaglio["dev"] if self.bersaglio else None
             self.scelta_bersaglio.blockSignals(True)
@@ -297,15 +344,24 @@ class Pagina(PaginaBase):
             return
         self.spazio = spazio
         if self.daparte:
-            self.avviso_testo.setText(L("C'e' un sistema messo da parte da un ripristino: %s. Finche' resta, puoi tornare com'eri prima.",
-                                        "There is a system set aside by a restore: %s. While it is there, you can go back to how you were.") % self.daparte[0])
+            indietro = self._indietro()
+            if indietro:
+                testo = L("C'è un sistema messo da parte da un ripristino: %s. Finché resta, puoi tornare com'eri prima.",
+                          "There is a system set aside by a restore: %s. While it is there, you can go back to how you were.") % indietro
+            else:
+                testo = L("C'è un vecchio sistema messo da parte: %s. Occupa spazio e non serve più.",
+                          "There is an old system set aside: %s. It takes up space and is no longer needed.") % self.daparte[0]
+            if self.daparte.in_uso:
+                testo += " " + L("Il sistema di prima è ancora quello in funzione: si può buttare dopo il riavvio.",
+                                 "The previous system is still the one running: you can discard it after the restart.")
+            self.avviso_testo.setText(testo)
             self.avviso.show()
         else:
             self.avviso.hide()
         if not self.snap:
             testo = (L("Hai appena ripristinato. Gli snapshot sono nel sistema che parte al prossimo riavvio.",
                        "You have just restored. The snapshots are in the system that boots on the next restart.") if self.daparte
-                     else L("Non c'e' ancora nessuno snapshot. Il sistema ne fa uno da solo prima di ogni installazione o aggiornamento.",
+                     else L("Non c'è ancora nessuno snapshot. Il sistema ne fa uno da solo prima di ogni installazione o aggiornamento.",
                             "There are no snapshots yet. The system takes one by itself before every install or update."))
             e = QLabel(testo)
             e.setWordWrap(True)
@@ -354,11 +410,11 @@ class Pagina(PaginaBase):
             r["attiva"]()
             pezzi = []
             if d["prossima"]:
-                pezzi.append(L("prossima volta: %s", "next time: %s") % d["prossima"])
+                pezzi.append(L("prossima volta: %s", "next time: %s") % data_corta(d["prossima"]))
             elif d["periodo"] == "mai":
                 pezzi.append(L("non programmata", "not scheduled"))
             if d["ultima"]:
-                pezzi.append(L("ultima: %s", "last: %s") % d["ultima"])
+                pezzi.append(L("ultima: %s", "last: %s") % data_corta(d["ultima"]))
             if chiave == "spazio" and self.disco:
                 try:
                     sprecato = int(self.disco[1]) - int(self.disco[2])
@@ -392,14 +448,20 @@ class Pagina(PaginaBase):
                         "With snapshots this makes used space GROW, even by tens of gigabytes in a night. Turn it on anyway?")) != QMessageBox.StandardButton.Yes:
                     return
         self.m_stato.setText(L("Sto programmando…", "Setting the schedule…"))
-        errore = None
-        for chiave, periodo, ora in da_fare:
-            r = self.demone.cmd(cmd="manutenzione", args=["imposta", chiave, periodo, ora])
-            if not r.get("ok"):
-                errore = spiega(r.get("err") or r.get("out"))
-                break
-        self.ricarica()
-        self.m_stato.setText(errore or L("Programmazione salvata.", "Schedule saved."))
+        self._occupa(True)
+
+        def lavoro():
+            for chiave, periodo, ora in da_fare:
+                r = self.demone.cmd(cmd="manutenzione", args=["imposta", chiave, periodo, ora])
+                if not r.get("ok"):
+                    return r
+            return {"ok": True}
+
+        def fatto(r):
+            testo = (L("Programmazione salvata.", "Schedule saved.") if r.get("ok")
+                     else spiega(r.get("err") or r.get("out")) or L("non riuscito", "failed"))
+            self.ricarica(lambda: self.m_stato.setText(testo))
+        in_sfondo(lavoro, fatto, self)
 
     def _scelto(self):
         for b in self.gruppo.buttons():
@@ -407,7 +469,14 @@ class Pagina(PaginaBase):
                 return next((s for s in self.snap if s.num == b.property("num")), None)
         return None
 
+    def _indietro(self):
+        """The system "Go back" would return to: only a restore leaves one."""
+        return next((x for x in reversed(sorted(self.daparte)) if "-rotto-" in x), None)
+
     def _aggiorna_bottoni(self):
+        torna, butta = self.b_avviso
+        torna.setVisible(self._indietro() is not None)
+        butta.setEnabled(bool(self.daparte) and not self.daparte.in_uso)
         c = self._scelto() is not None
         altrove = self.bersaglio is not None
         self.bcancella.setEnabled(c and not altrove)
@@ -417,19 +486,27 @@ class Pagina(PaginaBase):
     def _cambia_bersaglio(self, i):
         if 0 <= i < len(self.bersagli):
             self.bersaglio = self.bersagli[i]
-            self.ricarica()
+            self._mostra()
 
-    def _esegui(self, args, attesa=600):
+    def _esegui(self, args, attesa, bene, poi=None):
+        """Run one command of the snapshot helper, off the GUI thread: a restore
+        takes minutes and the window has to stay alive. `bene` is what to say if
+        it went well, `poi(ok)` what to do next."""
         if self.bersaglio:
             args = ["--disco", self.bersaglio["dev"]] + list(args)
-        r = self.demone.cmd(cmd="snapshot", args=args, attesa=attesa)
-        return r.get("ok"), r.get("out", ""), r.get("err", "")
+        self._occupa(True)
 
-    def _esito(self, ok, bene, out, err):
-        self.ricarica()
-        self.stato.setText(bene if ok else (spiega(err or out) or L("operazione annullata", "operation cancelled")))
+        def fatto(r):
+            self.ricarica(lambda: self._esito(r, bene, poi))
+        in_sfondo(lambda: self.demone.cmd(cmd="snapshot", args=args, attesa=attesa), fatto, self)
+
+    def _esito(self, r, bene, poi):
+        ok = bool(r.get("ok"))
+        self.stato.setText(bene if ok else (spiega(r.get("err") or r.get("out")) or L("operazione annullata", "operation cancelled")))
         self.stato.setObjectName("bene" if ok else "male")
         self.stato.style().polish(self.stato)
+        if poi:
+            poi(ok)
 
     def _crea(self):
         testo, ok = QInputDialog.getText(self, L("Fai uno snapshot", "Take a snapshot"), L("A cosa ti serve?", "What is it for?"),
@@ -437,8 +514,7 @@ class Pagina(PaginaBase):
         if not ok:
             return
         self.stato.setText(L("Sto facendo lo snapshot…", "Taking the snapshot…"))
-        ok, out, err = self._esegui(["crea", testo.strip()], 300)
-        self._esito(ok, L("Fatto.", "Done."), out, err)
+        self._esegui(["crea", testo.strip()], 300, L("Fatto.", "Done."))
 
     def _cancella(self):
         s = self._scelto()
@@ -447,8 +523,7 @@ class Pagina(PaginaBase):
         if QMessageBox.question(self, L("Cancellare?", "Delete?"), L("Cancello lo snapshot del %s (%s)? Il sistema di adesso non cambia.",
                                                                     "Delete the snapshot from %s (%s)? Your current system does not change.") % (s.data_scritta(), s.in_parole())) != QMessageBox.StandardButton.Yes:
             return
-        ok, out, err = self._esegui(["cancella", s.num], 300)
-        self._esito(ok, L("Cancellato.", "Deleted."), out, err)
+        self._esegui(["cancella", s.num], 300, L("Cancellato.", "Deleted."))
 
     def _pulizia(self):
         rc = subprocess.run(["findmnt", "-no", "SOURCE", "/"], capture_output=True, text=True).stdout
@@ -458,7 +533,7 @@ class Pagina(PaginaBase):
             protetta = i < self.TIENE or "clean install" in d or ("first" in d and "boot" in d) or ("/.snapshots/%s/snapshot" % s.num) in rc
             (tieni if protetta else butta).append(s)
         if not butta:
-            self.stato.setText(L("Non c'e' niente da buttare.", "Nothing to clean up."))
+            self.stato.setText(L("Non c'è niente da buttare.", "Nothing to clean up."))
             return
         elenco = "\n".join("   • %s   %s" % (s.data_scritta(), s.in_parole()) for s in butta)
         if QMessageBox.question(self, L("Fare pulizia?", "Clean up?"), L("Butto %d snapshot e ne tengo %d.\n\nVANNO VIA:\n%s", "I will remove %d snapshots and keep %d.\n\nGOING:\n%s") % (len(butta), len(tieni), elenco),
@@ -468,8 +543,8 @@ class Pagina(PaginaBase):
                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
         self.stato.setText(L("Sto facendo pulizia…", "Cleaning up…"))
-        ok, out, err = self._esegui(["cancella-molti", ",".join(s.num for s in butta)], 900)
-        self._esito(ok, L("Buttati %d snapshot.", "Removed %d snapshots.") % len(butta), out, err)
+        self._esegui(["cancella-molti", ",".join(s.num for s in butta)], 900,
+                     L("Buttati %d snapshot.", "Removed %d snapshots.") % len(butta))
 
     def _ripristina(self):
         s = self._scelto()
@@ -480,22 +555,22 @@ class Pagina(PaginaBase):
                 "I will put the system back to how it was on %s (%s).\n\n• Your files are NOT touched.\n• The current system stays aside and you can return to it.\n• It takes effect on the next restart.\n\nGo ahead?") % (s.data_scritta(), s.in_parole())) != QMessageBox.StandardButton.Yes:
             return
         self.stato.setText(L("Sto tornando indietro…", "Going back…"))
-        ok, out, err = self._esegui(["ripristina", s.num], 900)
         if self.bersaglio:
-            self._esito(ok, L("Fatto. Togli la chiavetta e avvia da disco.", "Done. Remove the live media and start from the disk."), out, err)
+            self._esegui(["ripristina", s.num], 900, L("Fatto. Togli la chiavetta e avvia da disco.", "Done. Remove the live media and start from the disk."))
             return
-        self._esito(ok, L("Fatto. Al prossimo riavvio parte il sistema di quella data.", "Done. On the next restart the system from that date will boot."), out, err)
+        self._esegui(["ripristina", s.num], 900, L("Fatto. Al prossimo riavvio parte il sistema di quella data.", "Done. On the next restart the system from that date will boot."),
+                     self._chiedi_riavvio)
+
+    def _chiedi_riavvio(self, ok):
         if ok and QMessageBox.question(self, L("Riavviare adesso?", "Restart now?"), L("Al ritorno troverai il sistema di quella data.", "When it comes back you will have the system from that date.")) == QMessageBox.StandardButton.Yes:
             self.demone.cmd(cmd="riavvia")
 
     def _annulla(self):
         if QMessageBox.question(self, L("Tornare com'eri?", "Back to how you were?"), L("Rimetto il sistema com'era prima del ripristino. Ha effetto al riavvio.", "I will put back the system as it was before the restore. It takes effect on restart.")) != QMessageBox.StandardButton.Yes:
             return
-        ok, out, err = self._esegui(["annulla"], 600)
-        self._esito(ok, L("Fatto. Riavvia per tornare al sistema di prima.", "Done. Restart to go back to the previous system."), out, err)
+        self._esegui(["annulla"], 600, L("Fatto. Riavvia per tornare al sistema di prima.", "Done. Restart to go back to the previous system."))
 
     def _pulisci(self):
         if QMessageBox.question(self, L("Buttare il vecchio sistema?", "Discard the old system?"), L("Cancello per sempre il sistema messo da parte. Lo spazio torna libero.", "I will permanently delete the system set aside. The space is freed.")) != QMessageBox.StandardButton.Yes:
             return
-        ok, out, err = self._esegui(["pulisci"], 600)
-        self._esito(ok, L("Spazio liberato.", "Space freed."), out, err)
+        self._esegui(["pulisci"], 600, L("Spazio liberato.", "Space freed."))

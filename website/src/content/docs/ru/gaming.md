@@ -5,15 +5,15 @@ group: Использование
 order: 1
 ---
 
-SkillFishOS создан, чтобы играть. Весь игровой набор уже установлен и настроен; вы добавляете **свои** игры и **свои** образы картриджей.
+SkillFishOS создан, чтобы играть. Игровой набор уже настроен; при первом запуске окно спрашивает, какие программы вам нужны (Steam и Heroic уже отмечены), а вы добавляете **свои** игры и **свои** образы картриджей.
 
 ## Наша Mesa (драйвер Vulkan)
 
-Раздел **Игры** в [Control Center](/ru/docs/control-center) может включить нашу сборку **Mesa/RADV**, которая открывает очереди compute, закрытые штатным драйвером на этом видеоядре: измерено **+4% в Cyberpunk 2077**, **+12% с включённым FSR 4**. Работает для лаунчера (Steam, Heroic) через override flatpak, либо для **всей системы** (включая рабочий стол). Нужен кернел SkillFishOS: на другом кернеле эти очереди compute вешают видеоядро, и системный переключатель отказывается запускаться. 32-битные программы остаются на драйвере Debian.
+На BC-250 с ядром SkillFishOS наша сборка **Mesa/RADV** — это уже драйвер всей машины, включая лаунчеры. Она открывает очереди compute, закрытые штатным драйвером на этом видеоядре: измерено **+4% в Cyberpunk 2077**, **+12% с включённым FSR 4**. Раздел **Игры** в [Control Center](/ru/docs/control-center) выключает и включает её. На другом кернеле эти очереди compute вешают видеоядро, и там переключатель отказывается запускаться. 32-битные программы остаются на драйвере Debian.
 
 ## Steam и Proton
 
-**Steam** (через [Flatpak](https://flatpak.org/)) связан с **[gamescope](https://github.com/ValveSoftware/gamescope)** (микрокомпозитором от Valve), **[gamemode](https://github.com/FeralInteractive/gamemode)** и **[MangoHud](https://github.com/flightlessmango/MangoHud)**. Отдельный **консольный сеанс** (gamescope, в духе Big Picture) выбирается на экране входа. Игры для Windows работают через **Proton**: раздел «Игры» в Control Center ставит и делает основными **GE-Proton 11-6** и **GE-Proton 10-34**, общие для Steam и Heroic.
+**Steam** (через [Flatpak](https://flatpak.org/)) связан с **[gamescope](https://github.com/ValveSoftware/gamescope)** (микрокомпозитором от Valve), **[gamemode](https://github.com/FeralInteractive/gamemode)** и **[MangoHud](https://github.com/flightlessmango/MangoHud)**. Отдельный **консольный сеанс** (gamescope, в духе Big Picture) выбирается на экране входа. Игры для Windows работают через **Proton**: раздел «Игры» в Control Center показывает актуальные выпуски **GE-Proton**, ставит их для Steam и Heroic и назначает выпуск по умолчанию. В некоторых играх Direct3D 12 версии от 11-13 до 11-20 дают на этой плате помехи: для 11-19 и 11-20 нажмите **Исправить Direct3D 12** и выберите копию с окончанием `-SkillFish`.
 
 ## Игры не из Steam: Heroic
 
@@ -21,7 +21,7 @@ SkillFishOS создан, чтобы играть. Весь игровой на�
 
 ## Эмуляция: EmuDeck + ES-DE
 
-**[EmuDeck](https://www.emudeck.com/)** в несколько щелчков ставит и настраивает целый набор эмуляторов (Flatpak): **RetroArch, Dolphin, PCSX2, PPSSPP, melonDS, PrimeHack, Ryujinx, ScummVM** и другие. Оболочка — **[ES-DE](https://es-de.org/)** (EmulationStation Desktop Edition).
+**[EmuDeck](https://www.emudeck.com/)** в несколько щелчков ставит и настраивает целый набор эмуляторов (Flatpak): **RetroArch, Dolphin, PCSX2, PPSSPP, melonDS, PrimeHack, Ryujinx, ScummVM** и другие. Запускается он из Control Center → **Эмуляторы**, где можно поставить и отдельные эмуляторы. Оболочка — **[ES-DE](https://es-de.org/)** (EmulationStation Desktop Edition).
 
 В SkillFishOS папка `~/Emulation` может указывать на сетевое хранилище **NAS** (BIOS, образы и сохранения общие для нескольких машин).
 
@@ -31,7 +31,7 @@ SkillFishOS создан, чтобы играть. Весь игровой на�
 
 ## Android и прочее
 
-- **[Waydroid](https://waydro.id/)** для приложений и игр Android (binder в ядре, поддержка iptables и библиотеки ARM);
+- **[Waydroid](https://waydro.id/)** для приложений и игр Android: заранее не установлен, но в нашем ядре есть нужный ему драйвер binder;
 - **[Sober](https://sober.vinegarhq.org/)** как проигрыватель Roblox — заранее не установлен, берите из магазина командой `flatpak install flathub org.vinegarhq.Sober`. Это приложение на 18 МБ, которое тянет за собой 1,1 ГБ библиотек GNOME: именно потому, что его нет в образе, образ остаётся небольшим.
 
 > Замечание: локальный ИИ и Android не стоит запускать вместе с тяжёлыми играми, потому что они делят одно видеоядро и одну память.
@@ -44,6 +44,10 @@ SkillFishOS создан, чтобы играть. Весь игровой на�
 - **геймпад по USB** — с кабелем **для данных** он выглядит как Xbox 360 (драйвер `xpad`, XInput), без гироскопа.
 
 Драйверы `xpad`, `hid_playstation` и `hid_nintendo` входят в ядро. Чтобы связать DS4 заново: держите *Share + PS*, пока не замигает, затем свяжите через окно Bluetooth.
+
+## Генерация кадров
+
+**FreeFG** добавляет кадры между теми, что рисует игра. В Control Center → **Игры** → **Генерация кадров**: *Скачать FreeFG*, выберите игру, *Установить в игру*. Картинка становится плавнее, но игра не отзывчивее: используйте его, когда игра уже идёт на 40 кадрах и выше.
 
 ## Масштабирование
 

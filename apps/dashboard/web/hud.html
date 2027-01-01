@@ -22,23 +22,25 @@
     a destra     l'anteprima con i valori veri;
     in basso     aspetto, interruttore e Applica.
 -->
+<link rel="stylesheet" href="/static/theme.css"/>
+<script src="/api/theme.js"></script>
+<script src="/static/theme.js"></script>
+<script src="/static/icons.js"></script>
 <style>
-  :root{--bg:#0d0b06;--panel:#1a140b;--panel2:#211a0f;--gold:#d8a849;--gold-lt:#e8c878;--copper:#b9722f;
-        --cream:#efe6d3;--muted:#a9967a;--line:rgba(216,168,73,.2);--fondo:#15110d}
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--cream);height:100vh;
        display:flex;flex-direction:column;overflow:hidden}
   header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
   header b{color:var(--gold-lt);font-size:1.05rem}
   .sp{flex:1}
-  .pill{display:inline-block;background:rgba(216,168,73,.12);border:1px solid var(--line);border-radius:999px;
+  .pill{display:inline-block;background:rgba(var(--gold-rgb),.12);border:1px solid var(--line);border-radius:999px;
         padding:2px 10px;font-size:.78rem;color:var(--gold-lt)}
-  select,input[type=number]{background:#120e08;color:var(--cream);border:1px solid var(--line);
+  select,input[type=number]{background:var(--inset);color:var(--cream);border:1px solid var(--line);
         border-radius:8px;padding:5px 8px;font-size:.85rem}
-  .btn{background:linear-gradient(135deg,#e8c878,#d8a849 55%,#b9722f);color:#1a130a;border:none;border-radius:10px;
+  .btn{background:var(--btn);color:var(--on-gold);border:none;border-radius:10px;
        padding:8px 15px;font-weight:700;cursor:pointer;font-size:.88rem}
   .btn:hover{filter:brightness(1.06)} .btn:disabled{opacity:.5;cursor:default}
-  .btn.sec{background:linear-gradient(160deg,#241b10,#1a140b);color:var(--gold-lt);border:1px solid var(--line)}
+  .btn.sec{background:var(--btn2);color:var(--gold-lt);border:1px solid var(--line)}
   main{flex:1;display:flex;gap:10px;padding:10px;min-height:0}
   /* ⚠️ Scorre ma la barra non si vede: e' la scelta gia' fatta per la ventola,
      e due moduli che scorrono in modo diverso si notano subito. */
@@ -50,13 +52,13 @@
   #voci{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
   .voce{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;
         background:var(--panel2);cursor:grab;font-size:.88rem}
-  .voce.manca{color:#7a6c58}
-  .voce .perche{font-size:.72rem;color:#7a6c58;margin-left:auto}
+  .voce.manca{color:var(--dim)}
+  .voce .perche{font-size:.72rem;color:var(--dim);margin-left:auto}
   .voce.drag{opacity:.4}
   .anteprima{flex:1;display:flex;align-items:center;justify-content:center;background:var(--fondo);
              border-radius:10px;overflow:hidden}
   /* il riquadro finto: stesse proporzioni del HUD vero, non gli stessi pixel */
-  #hud{background:rgba(20,16,11,.92);border:1px solid var(--line);border-radius:8px;padding:10px 12px;
+  #hud{background:var(--glass);border:1px solid var(--line);border-radius:8px;padding:10px 12px;
        font-family:'DejaVu Sans Mono',monospace;line-height:1.45;color:var(--cream)}
   #hud .nome{color:var(--gold-lt);font-weight:800}
   #hud .k{color:var(--muted);display:inline-block;min-width:56px}
@@ -69,7 +71,7 @@
          max-width:620px;padding:16px}
   dialog::backdrop{background:rgba(0,0,0,.6)}
   dialog h3{color:var(--gold-lt);margin-bottom:8px;font-size:1rem}
-  dialog p{white-space:pre-wrap;font-size:.86rem;line-height:1.5;color:#d9c8a8}
+  dialog p{white-space:pre-wrap;font-size:.86rem;line-height:1.5;color:var(--cream)}
   #stato{font-size:.8rem;color:var(--muted)}
 </style>
 </head><body>
@@ -148,13 +150,7 @@ let S = {};          // lo stato che arriva dal server
 let ordine = [];     // le chiavi, nell'ordine scelto
 let scelte = new Set();
 
-async function api(path, body) {
-  const o = body ? {method:"POST", headers:{"Content-Type":"application/json"},
-                    body: JSON.stringify(body)} : {};
-  const r = await fetch(path, o);
-  if (r.status === 401) { location.href = "/"; return {}; }
-  return r.json();
-}
+const api = SF.ask;
 
 function aiuto(chiave) {
   const [t, c] = AIUTO[chiave];
@@ -255,7 +251,7 @@ async function carica() {
   $("#predef").textContent = sfC("Default");
   $("#applica").textContent = sfC("Apply");
   S = await api("/api/hud");
-  if (!S.ok) { $("#stato").textContent = S.errore || sfC("Error"); return; }
+  if (!S.ok) { $("#stato").textContent = S.error || sfC("Error"); return; }
   $("#utente").textContent = S.utente || "—";
   $("#posizione").innerHTML = (S.posizioni || []).map(
     (p) => '<option value="' + p + '">' + sfC(POSNOMI[p] || p) + "</option>").join("");
@@ -286,7 +282,7 @@ $("#applica").onclick = async () => {
   $("#applica").disabled = false;
   $("#stato").textContent = r.ok
     ? ($("#mostra").checked ? sfC("applied") : sfC("HUD off"))
-    : (r.errore || sfC("Error"));
+    : (r.error || sfC("Error"));
 };
 
 carica();

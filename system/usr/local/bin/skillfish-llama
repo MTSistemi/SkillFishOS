@@ -6,6 +6,8 @@
     skillfish-llama modelli     list the .gguf files on the disk, as JSON
     skillfish-llama conf        show the current settings, as JSON
     skillfish-llama imposta <chiave=valore> ...   change them
+    skillfish-llama controlla   say whether there is an engine and a model to start
+    skillfish-llama pulisci     delete the conversations on the disk, unless they are to be kept
 
 WHY THIS EXISTS
 Misurato sulla .32 il 13/09/2026 con la modalita' AI accesa: tutto il sistema
@@ -23,35 +25,68 @@ per questo che e' una scelta e non il comportamento normale.
 opencode o un editor non deve cambiare niente quando passa da un livello
 all'altro.
 """
+import functools
 import glob
 import grp
 import json
+import mmap
 import os
 import pwd
 import re
 import socket
+import struct
+import subprocess
 import sys
+
+sys.path.insert(0, "/usr/share/skillfish")
+import studio_user  # noqa: E402
 
 CONF = "/etc/skillfish/ai-mode.json"
 CHIAVE_DASH = "/etc/skillfish/unsloth.key"
 CLUSTER = "/run/skillfish/cluster.json"
 PORTA = 8888
 PORTA_RPC = 50052
+# EX_CONFIG: the unit does not start again after this one (RestartPreventExitStatus).
+NOTHING_TO_RUN = 78
+
+# The context sizes that can be chosen. 0 = as much as fits: the engine takes the
+# largest context the model was made for and shortens it until MEMORY_LEFT MiB of
+# the memory stay free for the rest of the system.
+# Any other size in between can be written in ai-mode.json by hand.
+CONTEXTS = (0, 8192, 16384, 32768, 65536, 131072)
+CONTEXT_RANGE = (1024, 1 << 20)
+MEMORY_LEFT = 3072
+# llama-server also keeps the conversations it has left in RAM, up to 8 GB unless
+# told otherwise. Here RAM and video memory are the same chip: on a full board
+# that would end in swap. One GB is enough to come back to the last ones.
+PROMPTS_KEPT = 1024
+# With "remember" on, the conversations that leave that GB go to the disk, up to
+# this many MiB. Under DISK_LEFT MiB of free space nothing is saved.
+PROMPTS_ON_DISK = 16384
+DISK_LEFT = 20480
+# In the home of the user, which is not in the system snapshots.
+PROMPTS_DIR = ".cache/skillfish/ai-prompts"
 
 PREDEFINITI = {
     "livello": "studio",     # studio | motore | motore-api
     "modello": "",           # percorso del .gguf, vuoto = il piu' grande che c'e'
     "contesto": 8192,
     "parallelo": 1,
+    "code": False,           # guess ahead with the model's own MTP head
+    "remember": False,       # keep the conversations already read on the disk
+    "kv": "",                # memory of the conversation: q8_0, f16, "" = by model
 }
+KV_TYPES = ("", "q8_0", "f16")
+
+
+def valid_context(v):
+    return (isinstance(v, int) and not isinstance(v, bool)
+            and (v == 0 or CONTEXT_RANGE[0] <= v <= CONTEXT_RANGE[1]))
 
 
 def utente():
-    """Chi ha Unsloth in casa: e' li' che stanno llama-server e i modelli."""
-    for u in pwd.getpwall():
-        if 1000 <= u.pw_uid < 65534 and os.path.isdir(os.path.join(u.pw_dir, ".unsloth")):
-            return u.pw_name
-    return ""
+    """Whose home holds llama-server and the models: see studio_user.py."""
+    return studio_user.find()
 
 
 def conf():
@@ -114,6 +149,195 @@ def _gguf_hf(casa):
     return list(trovati.values())
 
 
+# The settings of a model come first in the file, before its vocabulary.
+HEADER = 256 << 10
+
+
+def has_mtp(path):
+    """Whether the model carries a head that predicts the next tokens, as Qwen3.8
+    does: its settings then say how many layers that head has."""
+    try:
+        with open(path, "rb") as f:
+            return b".nextn_predict_layers" in f.read(HEADER)
+    except OSError:
+        return False
+
+
+# The fixed-size types of a GGUF setting: struct code by type number.
+GGUF_NUMBERS = {0: "B", 1: "b", 2: "H", 3: "h", 4: "I", 5: "i", 6: "f", 7: "?", 10: "Q", 11: "q", 12: "d"}
+
+
+def model_settings(path):
+    """The single-value settings at the start of a .gguf; lists are stepped over.
+    {} when the file is not one."""
+    out = {}
+    try:
+        with open(path, "rb") as f:
+            data = f.read(HEADER)
+        magic, _, _, count = struct.unpack_from("<4sIQQ", data)
+        if magic != b"GGUF":
+            return {}
+        at = struct.calcsize("<4sIQQ")
+
+        def text(at):
+            n, = struct.unpack_from("<Q", data, at)
+            return data[at + 8:at + 8 + n].decode("utf-8", "replace"), at + 8 + n
+
+        for _ in range(count):
+            key, at = text(at)
+            kind, = struct.unpack_from("<I", data, at)
+            at += 4
+            if kind == 8:
+                out[key], at = text(at)
+            elif kind in GGUF_NUMBERS:
+                code = "<" + GGUF_NUMBERS[kind]
+                out[key], = struct.unpack_from(code, data, at)
+                at += struct.calcsize(code)
+            elif kind == 9:
+                kind, n = struct.unpack_from("<IQ", data, at)
+                at += 12
+                if kind in GGUF_NUMBERS:
+                    at += n * struct.calcsize("<" + GGUF_NUMBERS[kind])
+                elif kind == 8:
+                    for _ in range(n):
+                        at += 8 + struct.unpack_from("<Q", data, at)[0]
+                else:
+                    break
+            else:
+                break
+    except (OSError, struct.error):
+        # not readable, or cut where our 256 KB end: what was read so far is good
+        return out
+    return out
+
+
+def kv_type(c, path):
+    """How the memory of the conversation is kept: at 8 bits, unless the model
+    cannot. The 8-bit format works on blocks of 32 numbers, and with an attention
+    head that is not a multiple of 32 (Phi-2: 80) the engine refuses to start."""
+    if c.get("kv") in ("q8_0", "f16"):
+        return c["kv"]
+    s = model_settings(path)
+    arch = s.get("general.architecture", "")
+    heads = s.get(arch + ".attention.head_count") or 0
+    whole = s.get(arch + ".embedding_length") or 0
+    size = whole // heads if heads else 0
+    for part in ("key_length", "value_length"):
+        if (s.get("%s.attention.%s" % (arch, part)) or size) % 32:
+            return "f16"
+    return "q8_0"
+
+
+@functools.lru_cache(maxsize=1)
+def _engine_help(u, binary):
+    try:
+        r = subprocess.run(as_user(u, [binary, "--help"]), capture_output=True, text=True, timeout=20)
+        return r.stdout + r.stderr
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def engine_knows(u, binary, option):
+    """Whether this build of llama-server has an option: an unknown one stops it
+    from starting. Asked as the user, whose file it is, never as root."""
+    return option in _engine_help(u, binary)
+
+
+def is_bc250():
+    try:
+        return subprocess.run(["/usr/local/bin/skillfish-is-bc250"], timeout=5).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def can_remember(binary):
+    """Whether this engine can keep the conversations on the disk (llama.cpp of
+    late December 2026). For the settings page: the name of the option is looked
+    for in its files, because starting it takes long and needs the right user.
+    The answer is kept: the pages ask every few seconds, and these files are
+    hundreds of megabytes that would push the model out of the memory."""
+    files = [binary] + sorted(glob.glob(os.path.join(os.path.dirname(binary), "*.so")))
+    marks = []
+    for path in files:
+        try:
+            s = os.stat(path)
+            marks.append([path, s.st_mtime_ns, s.st_size])
+        except OSError:
+            # a link to nothing: the search below skips it too
+            continue
+    cache = os.path.join(os.path.expanduser("~"), ".cache", "skillfish", "engine-options.json")
+    try:
+        with open(cache, encoding="utf-8") as f:
+            kept = json.load(f)
+        if kept["files"] == marks:
+            return bool(kept["can_remember"])
+    except (OSError, ValueError, KeyError, TypeError):
+        # never asked, or not readable: look again
+        pass
+    found = _option_in(files)
+    try:
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        with open(cache + ".new", "w", encoding="utf-8") as f:
+            json.dump({"files": marks, "can_remember": found}, f)
+        os.replace(cache + ".new", cache)
+    except OSError:
+        # nowhere to keep it: it is looked for again the next time
+        pass
+    return found
+
+
+def _option_in(files):
+    for path in files:
+        try:
+            with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+                if data.find(b"--cache-disk-max-size") >= 0:
+                    return True
+        except (OSError, ValueError):
+            # not readable, or empty
+            continue
+    return False
+
+
+def prompts_dir(u):
+    return os.path.join(pwd.getpwnam(u).pw_dir, PROMPTS_DIR)
+
+
+def disk_room(u):
+    """How many MiB the conversations may take on the disk; 0 = nothing is saved."""
+    try:
+        s = os.statvfs(pwd.getpwnam(u).pw_dir)
+    except OSError:
+        return 0
+    free = s.f_bavail * s.f_frsize >> 20
+    used = 0
+    try:
+        with os.scandir(prompts_dir(u)) as entries:
+            used = sum(e.stat(follow_symlinks=False).st_size for e in entries) >> 20
+    except OSError:
+        # not there yet: nothing used
+        pass
+    return min(PROMPTS_ON_DISK, max(0, free + used - DISK_LEFT))
+
+
+def make_prompts_dir(u):
+    """The folder of the conversations, that only this user can open. Made as the
+    user and never as root: it is in a place the user can change."""
+    d = prompts_dir(u)
+    r = subprocess.run(as_user(u, ["sh", "-c", 'mkdir -p "$1" && chmod 700 "$1"', "sh", d]),
+                       capture_output=True, text=True, timeout=20)
+    return d if r.returncode == 0 else ""
+
+
+def forget_prompts(u):
+    """Deletes the conversations kept on the disk.
+
+    ⚠️ An engine that is running makes the folder again and saves there when it
+    stops: the unit calls "pulisci" after that, and the next start does it too."""
+    if os.path.lexists(prompts_dir(u)):
+        subprocess.run(as_user(u, ["rm", "-rf", "--", prompts_dir(u)]),
+                       capture_output=True, text=True, timeout=60)
+
+
 def modelli(u=""):
     """The .gguf files on the disk, largest first.
 
@@ -154,7 +378,7 @@ def modelli(u=""):
                                            % (glob.escape(m.group("testa")), m.group("tot"))))
             n = sum(os.path.getsize(q) for q in parti if os.path.exists(q))
         visti[p] = n
-    return [{"file": p, "nome": os.path.basename(p)[:-5], "byte": n}
+    return [{"file": p, "nome": os.path.basename(p)[:-5], "byte": n, "mtp": has_mtp(p)}
             for p, n in sorted(visti.items(), key=lambda kv: -kv[1])]
 
 
@@ -164,6 +388,19 @@ def chiave():
             return f.read().strip()
     except OSError:
         return ""
+
+
+def has_key():
+    """Whether there is a key, for whoever cannot read it: the file is root's."""
+    try:
+        return os.path.getsize(CHIAVE_DASH) > 0
+    except OSError:
+        return False
+
+
+def give_up(why):
+    print(why, file=sys.stderr)
+    sys.exit(NOTHING_TO_RUN)
 
 
 def nodi_rpc():
@@ -191,31 +428,72 @@ def nodi_rpc():
     return fuori
 
 
-def riga_comando():
-    c = conf()
+def engine_and_model(c):
+    """The user, the engine and the model that "avvia" is about to run. Without one
+    of them there is nothing to run, and it says which."""
     u = utente()
     if not u:
-        sys.exit("non trovo l'installazione di Unsloth")
+        give_up("Unsloth Studio is not installed")
     b = binario(u)
     if not b:
-        sys.exit("non trovo llama-server in casa di %s" % u)
+        give_up("llama-server was not found: update Unsloth Studio")
 
     m = c.get("modello") or ""
     if not m or not os.path.exists(m):
         elenco = modelli(u)
         if not elenco:
-            sys.exit("nessun modello .gguf sul disco")
+            give_up("there is no .gguf model on the disk")
         m = elenco[0]["file"]
+    return u, b, m
 
-    cmd = [b, "--host", "0.0.0.0", "--port", str(PORTA), "-m", m,
-           # ⚠️ Tutti gli strati sulla GPU: su BC-250 VRAM e RAM sono lo stesso
-           # chip, quindi lasciarne qualcuno alla CPU non risparmia niente e
-           # costa un viaggio in piu' per ogni token.
-           "-ngl", "99",
-           "-c", str(int(c.get("contesto") or 8192)),
+
+def riga_comando():
+    c = conf()
+    u, b, m = engine_and_model(c)
+
+    # ⚠️ Without a key the engine answers whoever asks, so it listens only on this
+    # machine: the Remote Manager's chat goes through it anyway. With the key
+    # it is open to the network, as Studio is.
+    host = "0.0.0.0" if has_key() else "127.0.0.1"
+    kv = kv_type(c, m)
+    cmd = [b, "--host", host, "--port", str(PORTA), "-m", m,
            "--parallel", str(int(c.get("parallelo") or 1)),
            "-fa", "auto",
+           # The memory of the conversation at 8 bits instead of 16. Half the
+           # space, and on the BC-250 the way the GPU likes it: Qwen3-4B Q8 reads
+           # a prompt at 760 tokens a second instead of 210 (29/12/2026).
+           # A model that cannot gets 16: see kv_type().
+           "-ctk", kv, "-ctv", kv,
+           "--cache-ram", str(PROMPTS_KEPT),
            "--alias", os.path.basename(m)[:-5]]
+    # ⚠️ Every layer on the GPU: on the BC-250 video memory and RAM are the same
+    # chip, so leaving some to the CPU saves nothing and costs a trip for every
+    # token. On a card with memory of its own a model that is larger than that
+    # would not start at all: there the engine is left to work out how many fit.
+    if is_bc250() or not engine_knows(u, b, "--fit"):
+        cmd += ["-ngl", "99"]
+    context = c.get("contesto", 8192)
+    if context == 0:
+        cmd += ["--fit", "on", "--fit-target", str(MEMORY_LEFT)]
+    else:
+        cmd += ["-c", str(context if valid_context(context) else 8192)]
+    # The next word is chosen on the GPU instead of being sent back to the CPU:
+    # from 170 to 190 tokens a second on the BC-250 with Qwen3.8-2B.
+    if engine_knows(u, b, "--backend-sampling"):
+        cmd.append("--backend-sampling")
+    # ⚠️ A choice, not a default. Measured on the BC-250 with Qwen3.8-2B: rewriting
+    # code goes from 170 to 235 tokens a second, a story from 170 to 127, because
+    # wrong guesses are thrown away.
+    if c.get("code") and has_mtp(m):
+        cmd += ["--spec-type", "draft-mtp"]
+    # ⚠️ Off unless chosen: the files hold the conversations as they are.
+    if c.get("remember") and engine_knows(u, b, "--cache-disk-max-size"):
+        room = disk_room(u)
+        folder = make_prompts_dir(u) if room >= PROMPTS_KEPT else ""
+        if folder:
+            cmd += ["--cache-disk", folder, "--cache-disk-max-size", str(room)]
+        else:
+            print("not enough space on the disk to keep the conversations", file=sys.stderr)
     if c.get("livello") == "motore-api":
         cmd.append("--no-webui")
     r = nodi_rpc()
@@ -256,6 +534,8 @@ def main():
         c = conf()
         c["ok"] = True
         c["binario"] = bool(binario(utente())) if utente() else False
+        c["key"] = has_key()
+        c["can_remember"] = c["binario"] and can_remember(binario(utente()))
         print(json.dumps(c, indent=1, sort_keys=True))
         return 0
 
@@ -264,21 +544,39 @@ def main():
         for coppia in sys.argv[2:]:
             k, _, v = coppia.partition("=")
             if k not in PREDEFINITI:
-                print(json.dumps({"ok": False, "errore": "chiave sconosciuta: %s" % k}))
+                print(json.dumps({"ok": False, "errore": "Invalid request."}))
                 return 2
             if k in ("contesto", "parallelo"):
                 try:
                     v = int(v)
                 except ValueError:
-                    print(json.dumps({"ok": False, "errore": "%s vuole un numero" % k}))
+                    v = -1
+                if k == "contesto" and not valid_context(v) or k == "parallelo" and not 1 <= v <= 16:
+                    print(json.dumps({"ok": False, "errore": "Invalid values."}))
                     return 2
             if k == "livello" and v not in ("studio", "motore", "motore-api"):
-                print(json.dumps({"ok": False, "errore": "livello sconosciuto"}))
+                print(json.dumps({"ok": False, "errore": "unknown level"}))
                 return 2
+            if k == "kv" and v not in KV_TYPES:
+                print(json.dumps({"ok": False, "errore": "Invalid values."}))
+                return 2
+            if k in ("code", "remember"):
+                v = v in ("1", "true", "True")
             c[k] = v
         salva(c)
+        if not c["remember"] and utente():
+            forget_prompts(utente())
         c["ok"] = True
         print(json.dumps(c, indent=1, sort_keys=True))
+        return 0
+
+    if azione == "controlla":
+        engine_and_model(conf())
+        return 0
+
+    if azione == "pulisci":
+        if not conf()["remember"] and utente():
+            forget_prompts(utente())
         return 0
 
     if azione in ("avvia", "riga"):
@@ -294,11 +592,15 @@ def main():
         k = chiave()
         if k:
             os.environ["LLAMA_API_KEY"] = k
+        if "--cache-disk" not in cmd and not conf()["remember"]:
+            forget_prompts(u)
+        # What the engine writes is for its user only, conversations included.
+        os.umask(0o077)
         cmd = as_user(u, cmd)
         os.execvp(cmd[0], cmd)
         return 0  # ⚠️ non ci si arriva: execvp sostituisce il processo.
 
-    print("uso: %s [avvia|riga|modelli|conf|imposta chiave=valore]" % sys.argv[0],
+    print("usage: %s [avvia|riga|controlla|modelli|conf|pulisci|imposta chiave=valore]" % sys.argv[0],
           file=sys.stderr)
     return 2
 

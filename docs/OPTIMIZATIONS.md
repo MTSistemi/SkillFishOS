@@ -1,12 +1,12 @@
 # System optimizations
 
-This is the heart of SkillFishOS: the work that turns a raw **AMD BC‑250** compute board into a fast, stable, daily‑drivable machine. Everything here is **pre‑configured and tested** — you don't need to apply any of it by hand. It's documented so the community can understand, reproduce and improve it.
+This is the heart of SkillFishOS: the work that turns a raw **AMD BC‑250** compute board into a fast, stable, daily‑drivable machine. Everything here is **already on the system and tested**. What depends on the single board (GPU governor, CPU overclock, 8 cores) is off on a new installation and is turned on in the Control Center, section **Tuner**; the rest works by itself. It's documented so the community can understand, reproduce and improve it.
 
 The BC‑250 is a semi‑custom APU from the **AMD Zen 2 + RDNA 2** family: CPU codename *Oberon*, GPU *Cyan Skillfish* (`GFX1013`), 16 GB of shared GDDR6. It's great value but a hostile Linux target. Here's each problem and how it's solved.
 
 ---
 
-## 1. Custom kernel — `linux-tkg` 7.2.9‑skillfishos
+## 1. Custom kernel — `linux-tkg` 7.4.0-skillfishos
 
 Built from [Frogging‑Family/linux‑tkg](https://github.com/Frogging-Family/linux-tkg) with:
 
@@ -18,13 +18,13 @@ Built from [Frogging‑Family/linux‑tkg](https://github.com/Frogging-Family/li
 
 > **Warning:** **Never enable IOMMU on the BC‑250** — it's broken on this hardware. Avoid kernels 6.15.0–6.15.6 and 6.17.8–6.17.10.
 
-Recipe and patches: [`kernel-build/`](../kernel-build/). Build instructions: [BUILD.md](BUILD.md). Prebuilt `.deb`: [Releases](../../../releases/tag/kernel-7.2.9-skillfishos). Two flavours ship: **main** (`-march=znver2`, BC‑250) and **x64** (`-march=x86-64`, any other x64 box). Measured against 7.0.11 and 7.1.7 the kernels are **identical within ±2%** — the update is for maintenance and security, not speed.
+Recipe and patches: [`kernel-build/`](../kernel-build/). Build instructions: [BUILD.md](BUILD.md). Prebuilt `.deb`: [Releases](../../../releases/tag/kernel-7.4.0-skillfishos). Two flavours ship: **main** (`-march=znver2`, BC‑250) and **x64** (`-march=x86-64`, any other x64 box). Measured against 7.0.11 and 7.1.7 the kernels are **identical within ±2%** — the update is for maintenance and security, not speed.
 
 ---
 
 ## 2. GPU clock control — the governor
 
-**Warning:** The standard amdgpu sysfs (`power_dpm_force_performance_level`) **does not control the BC‑250** — only the SMU does, through the OD voltage curve. SkillFishOS drives it with its own **V/F governor** (`skillfish-vf-governor`), installed as a systemd service.
+**Warning:** The standard amdgpu sysfs (`power_dpm_force_performance_level`) **does not control the BC‑250** — only the SMU does, through the OD voltage curve. SkillFishOS drives it with its own **V/F governor** (`skillfish-vf-governor`), a systemd service that you turn on with the **Governor** switch of the Tuner: on a new installation it is off, and the GPU stays at the clock of the driver.
 
 The governor follows a **voltage/frequency curve**: a multi‑point ladder of MHz/mV knots, drawn and edited as a chart in the Control Center's **Tuner** section — drag a knot, or type the value in the table beside the chart — with a **ceiling** (maximum MHz) on top. Three presets are built in: **Cautious** (1850 MHz), **Balanced** (2000 MHz) and **Performance** (2100 MHz). Apply runs a candidate curve *on trial* for 25 seconds before it is written to disk, so a bad curve never survives a reboot. The governor idles the GPU to **350 MHz** when it is unused.
 
@@ -42,14 +42,14 @@ Memory bandwidth was *measured* (clpeak/OpenCL) at **~350–367 GB/s** — healt
 
 ## 3. CPU overclock & undervolt — 4.0 GHz
 
-A persistent SMU overclock via [`bc250_smu_oc`](https://github.com/bc250-collective/bc250_smu_oc), applied at boot by a one‑shot systemd service from `/etc/bc250-smu-oc.conf`:
+A persistent SMU overclock via [`bc250_smu_oc`](https://github.com/bc250-collective/bc250_smu_oc), applied at boot by a one-shot systemd service from `/etc/bc250-smu-oc.conf`. It is off until you press **Save at boot** in the CPU panel of the Tuner. Measured on our board:
 
-- **4000 MHz** with **Vid ≤ 1.325 V**, **85 °C** thermal cap.
+- **4000 MHz** with **Vid ≤ 1.325 V**. The thermal limit is **95 °C**, unless you set a lower one in the Tuner.
 - 4000 is this chip's verified‑stable maximum with **all 8 cores** unlocked, re‑measured step by step from 3500: every rung up to 4000 passes with **zero MCEs**, and the score climbs +14% over 3500. It only became reachable after the fan control was fixed — below ~3900 the limiter is the heatsink, not the silicon.
 - With **half the cores parked** (4c/8t) the ceiling moves to **4200 MHz**, but multi‑thread throughput halves: worth it only for loads that use ≤8 threads.
 - **Warning:** Under a **combined CPU+GPU** soak the clock settles at 3375‑3492 MHz at 86 °C — no crash, just the thermal budget.
-- **APU power sharing:** under a combined CPU+GPU load the APU eases the CPU to ~3450 MHz to stay in budget — by design, no instability. Under CPU‑only load it holds 3700 MHz pinned right at the 85 °C guard.
-- A **thermal guard** watchdog steps the clock down if temperature exceeds the cap.
+- **APU power sharing:** under a combined CPU+GPU load the APU eases the CPU to ~3450 MHz to stay in budget — by design, no instability.
+- When you set a limit of your own, a small service watches the temperature and lowers the clock above it.
 
 **Warning:** **SMU contention:** the governor and the OC tool both talk to the SMU. They take turns through one lock, `/run/skillfish-smu.lock` (since 26.12.6).
 
@@ -57,7 +57,7 @@ A persistent SMU overclock via [`bc250_smu_oc`](https://github.com/bc250-collect
 
 ## 3b. 8‑core unlock — 6c/12t → 8c/16t
 
-The BC‑250 ships with two cores fused off *in software*: the SMU's core‑enable mask at SMN `0x5A870` reads `0x77` (3 of 4 cores per CCX). Writing `0xFF` through SMU queue 3 (message `0x98`) brings all **8 cores / 16 threads** online — **no patched BIOS required**. `skillfish-core-unlock`, shipped in `skillfish-base`, does this at boot.
+The BC‑250 ships with two cores fused off *in software*: the SMU's core‑enable mask at SMN `0x5A870` reads `0x77` (3 of 4 cores per CCX). Writing `0xFF` through SMU queue 3 (message `0x98`) brings all **8 cores / 16 threads** online — **no patched BIOS required**. `skillfish-core-unlock`, shipped in `skillfish-base`, does this at boot once you ask for it (Tuner → **Cores** → **Unlock the 8 cores**), with one extra reboot. **Before boot (EFI)** does the same with an EFI program and saves that reboot.
 
 Measured gain (same boot, extra cores toggled off via `/sys/.../cpuN/online`): **+20%** — `xz -T` 6.41 s → **5.11 s**, CPU llama.cpp inference 34.0 → **40.8 tok/s**, for +2 °C. Below the theoretical +33% because of memory bandwidth and thread overhead, but the unlock genuinely pays.
 
@@ -82,12 +82,13 @@ This used to be the kernel parameter `amdgpu.bc250_cc_write_mode=3`, applied at 
 All memory is shared GDDR6, so the split can be managed from the OS:
 
 - **UMA VRAM** is set in the BIOS CMOS via [`bc250_memcfg`](https://github.com/fanoush/bc250_memcfg) (persistent, battery‑backed; needs a reboot). The Tuner exposes this.
+- **Reading the BIOS chip** (16 MiB) works from the running system: `sudo flashrom -p internal -r bc250.rom`. With the Macronix chip flashrom finds more than one match: add `-c 'MX25L12835F/MX25L12873F'`. Read it twice and compare the files. The debugfs file `psp_spirom_dump` cannot do it: the driver has no such call for this GPU, so it always answers `EINVAL` (#159).
 - **GTT** is raised with `ttm.pages_limit` / `ttm.page_pool_size` on the cmdline. Those are counted in 4 KiB
-  pages, so 1572864 = 6 GiB, and that number *is* the GTT ceiling: the GPU can address far more than the UMA
+  pages, so the 3538944 we set = 13.5 GiB, and that number *is* the GTT ceiling: the GPU can address far more than the UMA
   VRAM, which is what makes large LLMs fit on the GPU. See [AI.md](AI.md).
 - `amdgpu.gttsize=` used to be the knob for this and is **deprecated since kernel 7.x**. When both are set the
   driver obeys `gttsize`, says so at every boot, and warns again if the two numbers disagree — which they did
-  here (6 GiB of GTT under a 16 GiB TTM ceiling, on a board with 7.5 GiB of RAM). We now set only TTM.
+  here. We now set only TTM.
 
 ---
 
@@ -95,8 +96,8 @@ All memory is shared GDDR6, so the split can be managed from the OS:
 
 The BC‑250's hotplug‑detect (HPD) line is non‑functional: the GPU never reads the monitor's EDID, so connectors report `disconnected` and audio/video fail or fall back to VESA.
 
-- **Generic fix:** `video=DP-1:e` on the cmdline force‑enables the connector *without* hardcoding a resolution — the monitor's EDID is then read and the **monitor decides the resolution**. This also makes the DisplayPort audio sink appear.
-- **Hot‑swap daemon** (`skillfish-dp-hotswap`): the kernel still updates the sysfs `edid` file passively on plug/unplug, so the daemon polls it silently and triggers a re‑detect **only** when the EDID changes — giving monitor hot‑swap with automatic resolution change and (almost) no flicker.
+- **No kernel parameter.** `video=DP-1:e` forces the connector on, but it does not cover a monitor switched on after the board, so we do not use it.
+- **What we use** is a daemon, `skillfish-dp-hotswap`: the kernel still updates the sysfs `edid` file passively on plug/unplug, so the daemon polls it silently and triggers a re‑detect **only** when the EDID changes — giving monitor hot‑swap with automatic resolution change and (almost) no flicker.
 
 **Warning:** Active DP→HDMI adapters break audio on the BC‑250 — use a native DP monitor, a passive adapter, or a USB DAC.
 
@@ -129,7 +130,7 @@ Controller battery levels (via UPower) are surfaced in the desktop HUD.
 
 - Subvolumes `@rootfs` and a **separate `@home`** — rollbacks never touch user data.
 - **Snapper** with timeline + automatic **pre/post‑apt** snapshots.
-- **grub‑btrfs** (built from source — not in Debian) puts bootable snapshots directly in the GRUB menu. The "safety net for tinkering" is real and one reboot away.
+- **grub-btrfs** (built from source — not in Debian) puts the snapshots in the GRUB menu. They start **read-only**: enough to look around, rescue files, or run the restore from there.
 
 > **Warning:** `desktop-base` can re‑inject the Debian GRUB theme via `/etc/grub.d/05_debian_theme`; SkillFishOS disables it (`chmod -x`) so the steampunk GRUB theme stays.
 

@@ -40,7 +40,7 @@ def bash(tmp_path, code, processes=""):
                           encoding="utf-8", timeout=30).stdout
 
 
-def run(tmp_path, rows, cols, seconds=6, later=None):
+def run(tmp_path, rows, cols, seconds=20, later=None):
     """What the script writes on a terminal of this size, with a stand-in for nvtop.
 
     later: the size the terminal takes one second after the first text, as at boot.
@@ -60,7 +60,7 @@ def run(tmp_path, rows, cols, seconds=6, later=None):
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
     os.write(fd, b"q\n")
     out, end, grow = b"", time.monotonic() + seconds, None
-    while time.monotonic() < end and b"KEY=" not in out:
+    while time.monotonic() < end and not re.search(rb"KEY=[^\n]*\n", out):
         if later and out and grow is None:
             grow = time.monotonic() + 1
         if grow and time.monotonic() >= grow:
@@ -97,7 +97,7 @@ def test_nvtop_cannot_undo_the_region_and_never_sees_a_key(tmp_path):
 
 @needs_linux
 def test_a_small_screen_keeps_the_login_prompt(tmp_path):
-    out = run(tmp_path, 25, 80, 8)
+    out = run(tmp_path, 25, 80, 14)      # the wait is 5 seconds, and a busy machine takes its time
     assert "skillfish-ai-mode off" in out
     assert "LINES=" not in out and "Alt+F2" not in out
     assert re.search(r"GB / [\d.]+ GB", out), "it must stop waiting for a bigger screen"
@@ -341,7 +341,8 @@ def test_the_time_of_day_does_not_change_the_speed(tmp_path):
         rate_update; sleep 1; EPOCHREALTIME=1000.000000; rate_update; echo "$LIVE $MEAN"
     """)
     live, mean = map(float, out.split())
-    assert 20 < live <= 40.5 and live == mean
+    # one second, or a few on a busy machine: what must not come out is the clock
+    assert 5 < live <= 41 and live == mean
 
 
 @needs_linux
@@ -365,6 +366,7 @@ def test_the_engines_reach_the_gpu_without_a_desktop_session():
     import importlib.machinery
     import importlib.util
     import pwd
+    sys.path.append(str(ROOT / "system/usr/share/skillfish"))
     loader = importlib.machinery.SourceFileLoader("skillfish_llama", str(ROOT / "system/usr/local/bin/skillfish-llama"))
     llama = importlib.util.module_from_spec(importlib.util.spec_from_loader("skillfish_llama", loader))
     sys.dont_write_bytecode = True

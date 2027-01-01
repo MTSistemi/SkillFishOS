@@ -19,17 +19,17 @@ MIRROR="${1:-192.168.5.211}"
 CHIAVE=/root/.ssh/id_mirror
 
 if [ ! -f "$CHIAVE" ]; then
-    echo "manca $CHIAVE: il mirror non e' configurato, salto" >&2
+    echo "$CHIAVE is missing: the mirror is not set up, skipped" >&2
     exit 0
 fi
 
 if rsync -a --delete --exclude=conf --exclude=db \
      -e "ssh -i $CHIAVE -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new" \
      /srv/apt/ "root@$MIRROR:/"; then
-    echo "mirror $MIRROR allineato"
+    echo "mirror $MIRROR up to date"
 else
-    echo "ATTENZIONE: il mirror $MIRROR non ha ricevuto la copia." >&2
-    echo "            Gli altri mirror sono a posto; questo resta indietro" >&2
-    echo "            e si riallinea alla prossima pubblicazione." >&2
+    echo "WARNING: the mirror $MIRROR did not get the copy." >&2
+    echo "         The other mirrors are fine; this one stays behind" >&2
+    echo "         and catches up at the next publication." >&2
 fi
 exit 0

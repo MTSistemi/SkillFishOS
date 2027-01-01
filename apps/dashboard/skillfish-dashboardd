@@ -4,7 +4,7 @@
 # itself from the modules enabled in /etc/skillfish/dashboard.json. Runs as a
 # systemd service (root) so it can authenticate via PAM and drive system actions.
 # LAN-only by design; never expose to the internet without a real reverse proxy.
-import os, sys, json, ssl, hmac, hashlib, base64, time, subprocess, threading, urllib.parse, re, socket, select, ipaddress
+import glob, os, shutil, signal, sys, json, ssl, hmac, hashlib, base64, time, subprocess, threading, urllib.parse, re, socket, select, ipaddress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CONF = "/etc/skillfish/dashboard.json"
@@ -75,35 +75,80 @@ MODULE_META = {
     "gamestream": {"icon": "🎮", "name": "Game streaming",  "name_en": "Game streaming"},
     "aiops":      {"icon": "🩺", "name": "AI-Ops",          "name_en": "AI-Ops"},
     "rules":      {"icon": "⚙️", "name": "Regole auto",     "name_en": "Auto rules"},
-    "wol":        {"icon": "🔋", "name": "Power schedule",  "name_en": "Power schedule"},
+    "wol":        {"icon": "🔋", "name": "Accensione a orario", "name_en": "Power schedule"},
     "zerotier":   {"icon": "🌐", "name": "ZeroTier",        "name_en": "ZeroTier"},
 }
 
 
-def load_conf():
+def write_atomic(path, data, mode=0o600):
+    """The whole file or the old one: a power cut never leaves half of it."""
+    if isinstance(data, str):
+        data = data.encode("utf-8")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = "%s.%d.%d.new" % (path, os.getpid(), threading.get_ident())
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
     try:
-        with open(CONF) as f:
-            c = json.load(f)
+        os.fchmod(fd, mode)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            # it may be gone already: the error to report is the first one
+            pass
+        raise
+
+
+# What stays on when the configuration is there but cannot be read: only the pages
+# that show something. The defaults would switch on a terminal and a remote desktop
+# that somebody had switched off.
+MODULI_SICURI = ("telemetry", "status")
+
+
+def load_conf():
+    for path in (CONF, CONF + ".bak"):
+        try:
+            with open(path) as f:
+                c = json.load(f)
+            if not isinstance(c, dict):
+                raise ValueError("not an object")
+        except FileNotFoundError:
+            if path == CONF and not os.path.exists(CONF + ".bak"):
+                return json.loads(json.dumps(DEFAULT_CONF))      # never configured
+            continue
+        except (OSError, ValueError) as e:
+            sys.stderr.write("dashboard: %s cannot be read (%s)\n" % (path, e))
+            continue
         for k, v in DEFAULT_CONF.items():
             c.setdefault(k, v)
         return c
-    except Exception:
-        return dict(DEFAULT_CONF)
+    c = json.loads(json.dumps(DEFAULT_CONF))
+    c["modules"] = {k: k in MODULI_SICURI for k in c["modules"]}
+    return c
 
 
 def get_secret():
+    """The key that signs the sessions. A short one (a write cut in half) is made
+    again: with an empty key anybody could sign a session."""
     try:
         with open(SECRET_F, "rb") as f:
-            return f.read()
-    except Exception:
-        s = os.urandom(32)
-        try:
-            os.makedirs(STATE, exist_ok=True)
-            fd = os.open(SECRET_F, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            os.write(fd, s); os.close(fd)
-        except Exception:
-            pass
-        return s
+            s = f.read()
+        if len(s) >= 32:
+            return s
+    except OSError:
+        # first start: it is written below
+        pass
+    s = os.urandom(32)
+    try:
+        write_atomic(SECRET_F, s)
+    except OSError as e:
+        sys.stderr.write("dashboard: the session key was not written (%s): the sessions end at the next restart\n"
+                         % e)
+    return s
 
 
 SECRET = get_secret()
@@ -153,7 +198,7 @@ _i18n_lock = threading.Lock()
 
 
 def i18n_voci(lang):
-    """Le voci della lingua chiesta, o {} se non c'e' o non si legge.
+    """Le voci della lingua chiesta, o {} se non c'è o non si legge.
 
     Non solleva mai: una traduzione assente e' un fastidio, una pagina che non
     si apre e' un guasto. Stessa regola di /usr/share/skillfish/i18n.py.
@@ -196,6 +241,28 @@ def i18n_voci(lang):
     return voci
 
 
+_theme_cache = [0.0, ""]
+
+
+def theme_script():
+    """The palettes of the panel, as a script loaded before each page.
+
+    The colours come from palette.py of skillfish-base, the one our windows use:
+    "desktop" is the theme of the desktop user, any KDE colour scheme included.
+    Without that module the pages keep the brass of theme.css. Colours only, so
+    it is served before the login too."""
+    now = time.monotonic()
+    if not _theme_cache[1] or now - _theme_cache[0] > 5:
+        themes = {}
+        try:
+            from palette import web_themes
+            themes = web_themes(user_home())
+        except Exception as e:
+            sys.stderr.write("dashboard: no palettes (%s)\n" % e)
+        _theme_cache[:] = [now, "window.SF_THEMES=%s;\n" % json.dumps(themes)]
+    return _theme_cache[1]
+
+
 def pam_check(username, password, service="login"):
     if not _PAM_OK:
         return False
@@ -230,26 +297,88 @@ def pam_check(username, password, service="login"):
         return False
 
 
+def may_administer(user):
+    """This service is root: whoever comes in here can do anything to the machine.
+
+    So the same rule as sudo applies. A correct password is not enough: a guest or
+    the account of a service has one too. The account named in the configuration
+    gets in as well, for a machine where sudo is given in another way."""
+    import grp
+    import pwd
+    try:
+        p = pwd.getpwnam(user)
+    except (KeyError, ValueError):
+        return False
+    if p.pw_uid == 0 or user == CONFIG.get("user"):
+        return True
+    for name in ("sudo", "wheel", "admin"):
+        try:
+            g = grp.getgrnam(name)
+        except KeyError:
+            continue
+        if user in g.gr_mem or p.pw_gid == g.gr_gid:
+            return True
+    return False
+
+
 # ---------------- sessions ----------------
+# A session is signed, not stored, so it lives through a restart of this service (an
+# update restarts it). The ones closed with "Log out" are listed here until they
+# would have expired anyway.
+REVOKED_F = os.path.join(STATE, "dashboard-revoked.json")
+_REVOKED_LOCK = threading.Lock()
+
+
+def _revoked_load():
+    try:
+        with open(REVOKED_F) as f:
+            d = json.load(f)
+        return {str(k): int(v) for k, v in d.items() if int(v) > time.time()}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+REVOKED = _revoked_load()
+
+
 def make_token(user):
-    payload = "%s|%d" % (user, int(time.time()) + SESSION_TTL)
-    sig = hmac.new(SECRET, payload.encode(), hashlib.sha256).hexdigest()[:32]
+    # the random part tells apart two sessions opened in the same second
+    payload = "%s|%s|%d" % (user, os.urandom(6).hex(), int(time.time()) + SESSION_TTL)
+    sig = hmac.new(SECRET, payload.encode(), hashlib.sha256).hexdigest()
     return base64.urlsafe_b64encode(("%s|%s" % (payload, sig)).encode()).decode()
 
 
-def check_token(tok):
+def _token_parts(tok):
+    """(user, expiry, signature) of a token that is ours and not expired, or None."""
     try:
         raw = base64.urlsafe_b64decode(tok.encode()).decode()
-        user, exp, sig = raw.rsplit("|", 2)
-        payload = "%s|%s" % (user, exp)
-        good = hmac.new(SECRET, payload.encode(), hashlib.sha256).hexdigest()[:32]
+        payload, sig = raw.rsplit("|", 1)
+        good = hmac.new(SECRET, payload.encode(), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(sig, good):
             return None
-        if int(exp) < time.time():
-            return None
-        return user
-    except Exception:
+        user, _salt, exp = payload.rsplit("|", 2)
+        return (user, int(exp), sig) if int(exp) >= time.time() else None
+    except (ValueError, UnicodeError):
         return None
+
+
+def check_token(tok):
+    p = _token_parts(tok)
+    return p[0] if p and p[2] not in REVOKED else None
+
+
+def revoke_token(tok):
+    p = _token_parts(tok or "")
+    if not p:
+        return
+    with _REVOKED_LOCK:
+        for k in [k for k, v in REVOKED.items() if v < time.time()]:
+            del REVOKED[k]
+        REVOKED[p[2]] = p[1]
+        try:
+            write_atomic(REVOKED_F, json.dumps(REVOKED))
+        except OSError as e:
+            sys.stderr.write("dashboard: %s not written (%s)\n" % (REVOKED_F, e))
 
 
 # ---------------- telemetry / status ----------------
@@ -365,7 +494,7 @@ def gddr6_helper(azione, *extra):
                            capture_output=True, text=True, timeout=40)
         return json.loads((p.stdout or "{}").strip().splitlines()[-1])
     except Exception:
-        return {"ok": False, "errore": "helper non disponibile"}
+        return {"ok": False, "errore": "The memory temperature program is not available."}
 
 
 def gddr6_gradi():
@@ -480,7 +609,6 @@ def sysinfo():
 TUNER_HELPER = ("/usr/local/bin/skillfish-cc-helper" if os.path.exists("/usr/local/bin/skillfish-cc-helper")
                 else "/usr/local/bin/skillfish-tuner-helper")
 PRESETS_F = "/usr/share/skillfish/tuner-presets.json"
-REC_DIR_USER = None  # resolved at first use to the desktop user's home
 
 
 def tuner_cmd(reqs, timeout=40):
@@ -493,10 +621,94 @@ def tuner_cmd(reqs, timeout=40):
             try:
                 last = json.loads(line)
             except Exception:
-                pass
+                pass                # not every line is an answer: the last one that is counts
         return last
     except Exception as e:
         return {"ok": False, "error": str(e)}
+
+
+def _no(text, *values, field="error", **more):
+    """A refusal. The sentence travels in English together with its values, and
+    `localized` puts it in the language of whoever is looking at the page. It is the
+    same shape the helper of the Control Center answers with."""
+    return {"ok": False, field: text % values if values else text,
+            "msg_campo": field, "msg_en": text, "msg_valori": list(values), **more}
+
+
+# The refusals the helper of the Control Center answers with a code instead of a
+# sentence: its own window has the words, and here are the same ones.
+_REFUSED = {
+    "riga-vuota": "Every row needs at least one pair on.",
+    "maschere-storte": "The four rows are not valid.",
+    "non-applicata": "Apply the selection before keeping it at boot.",
+}
+_OUT_OF_RANGE = {
+    "frequency": "The accepted clock runs from %d to %d MHz.",
+    "scale": "The accepted undervolt runs from %d to %d steps.",
+    "max_temperature": "The accepted degree limit runs from %d to %d.",
+}
+
+
+def _why_refused(d):
+    """The sentence and its values for a refusal that came without one."""
+    out = d.get("fuori")
+    if isinstance(out, dict) and out.get("campo") in _OUT_OF_RANGE:
+        return _OUT_OF_RANGE[out["campo"]], (int(out.get("min", 0)), int(out.get("max", 0)))
+    return _REFUSED.get(d.get("motivo"), "The change was refused."), ()
+
+
+def _error_of(d):
+    return next((d[k] for k in ("error", "errore", "err") if isinstance(d.get(k), str) and d[k]), "")
+
+
+def localized(obj, lang):
+    """An answer with its error in the language of the page.
+
+    The programs behind the panel call that field in three ways, `error`, `errore` and
+    `err`: `error` is always there on the way out, so no page is left without a reason."""
+    if isinstance(obj, dict) and obj.get("perche_no") and lang != "en":
+        obj = dict(obj, perche_no=i18n_voci(lang).get(obj["perche_no"], obj["perche_no"]))
+    if not isinstance(obj, dict) or obj.get("ok") is not False and not obj.get("error"):
+        return obj
+    words = i18n_voci(lang) if lang != "en" else {}
+    if obj.get("parti"):
+        # several things went wrong, each with its own label
+        text = "; ".join("%s: %s" % (words.get(w, w), _error_of(localized({"ok": False, **r}, lang)) or "?")
+                         for w, r in obj["parti"])
+    else:
+        text = _error_of(obj)
+        source = obj.get("msg_en")
+        if not text and not source:
+            source, values = _why_refused(obj)
+            obj = dict(obj, error=source % values, msg_en=source, msg_valori=list(values), msg_campo="error")
+            text = obj["error"]
+        if isinstance(source, str) and source:
+            values = tuple(obj.get("msg_valori") or ())
+            own = obj.get(str(obj.get("msg_campo")) + "_it") if lang == "it" else None
+            if words.get(source) or own:
+                try:
+                    text = own or (words[source] % values if values else words[source])
+                except (TypeError, ValueError):
+                    # a translation with the wrong placeholders: the English one stays
+                    pass
+        else:
+            text = words.get(text, text)
+    if not text:
+        return obj
+    out = {k: v for k, v in obj.items() if k != "parti"}
+    for k in ("errore", "err"):
+        if k in out:
+            out[k] = text
+    out["error"] = text
+    return out
+
+
+def _all_done(replies, **more):
+    """One answer for several commands: [(label, reply), ...]."""
+    bad = [(w, r) for w, r in replies if not r.get("ok")]
+    if not bad:
+        return {"ok": True, **more}
+    return {"ok": False, "parti": bad, "error": "; ".join("%s: %s" % (w, _error_of(r) or "?") for w, r in bad), **more}
 
 
 def list_presets():
@@ -510,26 +722,31 @@ def list_presets():
 def apply_preset(name, gpu=True):
     pr = next((p for p in list_presets() if p.get("name", "").lower() == (name or "").lower()), None)
     if not pr:
-        return {"ok": False, "error": "preset sconosciuto"}
-    c, g, fan = pr.get("cpu", {}), pr.get("gpu", {}), pr.get("fan", {})
-    cmds = [
-        {"cmd": "apply-cpu", "mhz": c.get("frequency"), "scale": c.get("scale"), "temp": c.get("max_temperature", 95)},
-        {"cmd": "thermal-guard", "limit": pr.get("thermal_guard", 95)},
-    ]
-    if gpu:
-        cmds.insert(1, {"cmd": "apply-gpu", "minmhz": g.get("min_mhz"), "minmv": g.get("min_mv"),
-                        "maxmhz": g.get("max_mhz"), "maxmv": g.get("max_mv")})
-    # ⚠️ La ventola NON si scrive piu' qui dentro quando c'e' skillfish-fand:
-    # il valore fisso del preset durerebbe un secondo e poi verrebbe riscritto
-    # dal demone, e chi ha premuto il pulsante vedrebbe «applicato» senza che la
-    # ventola faccia quello che il preset dice.
-    if not ventola_demone():
-        cmds.insert(2, {"cmd": "apply-fan", "mode": fan.get("mode", "auto"),
-                        "pct": fan.get("pct", 45)})
-    tuner_cmd(cmds)
-    if ventola_demone():
-        ventola_percentuale(fan.get("pct", 45), fan.get("mode", "auto"))
-    return {"ok": True, "preset": pr.get("name")}
+        return {"ok": False, "error": "Unknown preset."}
+    c, g = pr.get("cpu", {}), pr.get("gpu", {})
+    # One command at a time, and every answer is read: this used to say "applied"
+    # whatever the helper had answered.
+    done = [("CPU", tuner_cmd([{"cmd": "apply-cpu", "mhz": c.get("frequency"), "scale": c.get("scale"),
+                                "temp": c.get("max_temperature", 95)}], timeout=90))]
+    if gpu and g.get("max_mhz"):
+        done.append(("GPU", gpu_ceiling(g["max_mhz"])))
+    done.append(("Thermal guard", tuner_cmd([{"cmd": "thermal-guard", "limit": pr.get("thermal_guard", 95)}])))
+    # The fan is left alone. Its curve follows the temperature by itself, and every
+    # preset said "auto" here, which switched that curve off.
+    return _all_done(done, preset=pr.get("name"))
+
+
+def gpu_ceiling(mhz):
+    """Moves the ceiling of the GPU inside the curve of this board.
+
+    Never a point of the preset: its voltage is the one of another chip, and it would
+    have made a dent in a curve calibrated on this one."""
+    g = _cc_conf_governor()
+    pts = g.get("curva") or []
+    if not pts:
+        return _no("The GPU governor has no curve yet: open the Tuner once.")
+    g["freq_max"] = max(pts[0][0], min(pts[-1][0], int(mhz)))
+    return tuner_cmd([{"cmd": "gov-set", "conf": g}], timeout=90)
 
 
 # ---- named Compute-Unit (WGP) profiles, shared by the web and native Tuner ----
@@ -550,7 +767,7 @@ def cu_profile_op(action, name, rows):
     profs = cu_profiles_load()
     if action == "save":
         if not name:
-            return {"ok": False, "error": "nome mancante"}
+            return {"ok": False, "error": "The name is missing."}
         try:
             r = [int(x) & 0x1f for x in (rows or [])][:4]
         except Exception:
@@ -563,12 +780,12 @@ def cu_profile_op(action, name, rows):
     elif action == "apply":
         r = profs.get(name)
         if not r:
-            return {"ok": False, "error": "profilo sconosciuto"}
+            return {"ok": False, "error": "Unknown profile."}
         res = tuner_cmd([{"cmd": "cu-apply", "rows": r}])
         res["profiles"] = profs
         return res
     else:
-        return {"ok": False, "error": "azione sconosciuta"}
+        return {"ok": False, "error": "Unknown action."}
     try:
         os.makedirs(os.path.dirname(CU_PROFILES_F), exist_ok=True)
         with open(CU_PROFILES_F, "w") as f:
@@ -594,10 +811,8 @@ def cu_profile_op(action, name, rows):
 # finestra, anticipo ed emergenza compresi, invece di una seconda copia piu'
 # debole.
 #
-# Il ciclo vecchio resta per le macchine dove skillfish-fand non c'e'
-# (dashboard installata da sola, o versioni precedenti): li' e' meglio di
-# niente. Si spegne da solo appena il demone compare, senza riavviare nulla.
-FAN_CURVE_F = "/etc/skillfish/fan-curve.json"
+# The old loop is gone: it sent a command the helper no longer knows, so without
+# skillfish-fand it did nothing at all, every three seconds.
 # ---------- taratura automatica della curva GPU ----------
 # Il lavoro vero lo fa skillfish-gpu-calibrate, fuori dal cruscotto: dura una
 # mezz'ora, deve andare avanti anche se si chiude il browser, e deve poter
@@ -614,37 +829,54 @@ CALIBRA_SEGNO = "/var/lib/skillfish/gpu-calibrazione-in-corso"
 CALIBRA_ESITO = "/var/lib/skillfish/gpu-calibrazione.json"
 
 
+def calibra_in_corso():
+    # the mark is written after the checker has been tried: for those seconds only
+    # the unit says that something is running
+    return os.path.exists(CALIBRA_SEGNO) or unit_active("skillfish-gpu-calibrate-web.service")
+
+
 def calibra_stato(righe=80):
-    d = {"ok": True, "in_corso": os.path.exists(CALIBRA_SEGNO), "righe": [], "esito": None}
+    d = {"ok": True, "in_corso": calibra_in_corso(), "righe": [], "esito": None}
     try:
         with open(CALIBRA_LOG, encoding="utf-8", errors="replace") as f:
             d["righe"] = f.read().splitlines()[-righe:]
-    except Exception:
+    except OSError:
+        # never started from here: there is no log
         pass
     try:
         with open(CALIBRA_ESITO, encoding="utf-8") as f:
             d["esito"] = json.load(f)
-    except Exception:
+    except (OSError, ValueError):
+        # never calibrated
         pass
     return d
 
 
 def calibra_avvia():
-    if os.path.exists(CALIBRA_SEGNO):
-        return {"ok": False, "error": "una taratura e' gia' in corso"}
+    if calibra_in_corso():
+        return {"ok": False, "error": "A calibration is already running."}
     if not os.path.exists(CALIBRA):
-        return {"ok": False, "error": "manca %s" % CALIBRA}
+        return _no("%s is not installed.", "skillfish-gpu-calibrate")
+    # the calibration writes the curve of the old governor: with ours running the two
+    # would write the same registers of the GPU at once
+    if unit_active("skillfish-vf-governor.service"):
+        return {"ok": False, "error": "The voltage and frequency governor is on: its curve is tested from the Tuner page."}
     try:
         d = os.path.dirname(CALIBRA_LOG)
         if not os.path.isdir(d):
             os.makedirs(d)
-        # ⚠️ Il file si apre in un with: Popen duplica il descrittore per il
-        # figlio, e la copia del padre va chiusa. Senza, il cruscotto si
-        # tiene un descrittore aperto a ogni taratura, per sempre.
-        with open(CALIBRA_LOG, "w") as f:
-            # start_new_session: la taratura non deve morire se muore il cruscotto
-            subprocess.Popen([CALIBRA, "taratura"], stdout=f, stderr=subprocess.STDOUT,
-                             stdin=subprocess.DEVNULL, start_new_session=True)
+        # ⚠️ In a unit of its own. A new session was not enough: when this service
+        # restarts, systemd stops its whole group, and the calibration died with a
+        # curve on trial still applied.
+        with open(CALIBRA_LOG, "w"):
+            # emptied here: systemd appends to it
+            pass
+        p = subprocess.run(["systemd-run", "--quiet", "--collect", "--unit=skillfish-gpu-calibrate-web.service",
+                            "--service-type=exec", "--property=StandardOutput=append:" + CALIBRA_LOG,
+                            "--property=StandardError=append:" + CALIBRA_LOG, CALIBRA, "taratura"],
+                           capture_output=True, text=True, timeout=30)
+        if p.returncode != 0:
+            return {"ok": False, "error": (p.stderr or "systemd-run").strip()}
     except Exception as e:
         return {"ok": False, "error": str(e)}
     return {"ok": True, "in_corso": True}
@@ -655,7 +887,7 @@ def calibra_ferma():
     # PROVANDO, che e' quella che potrebbe non reggere. `ripristina` rimette
     # quella di partenza e toglie il segnaposto.
     try:
-        subprocess.run(["pkill", "-f", "skillfish-gpu-calibrate taratura"], timeout=10)
+        subprocess.run(["pkill", "-f", "skillfish-gpu-calibrate (taratura|calibrate)"], timeout=10)
         subprocess.run([CALIBRA, "ripristina"], timeout=60,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception as e:
@@ -665,6 +897,17 @@ def calibra_ferma():
 
 SNAP_LEGGI = "/usr/local/bin/skillfish-snapshots-read"
 SNAP_HELPER = "/usr/local/bin/skillfish-snapshots-helper"
+# What the helper says when it refuses: ERR:<label> and a sentence for the log. The
+# sentences here are the ones of the Control Center, so they are already translated.
+SNAP_ERRORI = {
+    "zero": "Snapshot 0 is the running system, not a snapshot.",
+    "non-numero": "That is not a snapshot number.",
+    "inesistente": "That snapshot no longer exists.",
+    "in-uso": "Not possible: the running system booted from this snapshot.",
+    "niente-da-parte": "There is no system to go back to.",
+    "sistema-in-uso": "The previous system is still the one running: you can discard it after the restart.",
+    "da-parte": "Some of what was set aside could not be deleted.",
+}
 
 
 def snapshots_leggi():
@@ -687,7 +930,7 @@ def snapshots_leggi():
         return {"ok": False, "errore": (r.stderr or "").strip(),
                 "snapshot": [], "daparte": []}
 
-    snap, daparte, spazio = [], [], None
+    snap, daparte, spazio, in_uso = [], [], None, False
     for riga in (r.stdout or "").splitlines():
         p = riga.split("\t")
         p += [""] * (8 - len(p))
@@ -698,12 +941,15 @@ def snapshots_leggi():
             spazio = {"libero": p[1], "totale": p[2]}
         elif p[0] == "DAPARTE" and p[1]:
             daparte.append(p[1])
+            # between a restore and the reboot, the system set aside is the running one
+            in_uso = in_uso or p[2] == "in-uso"
     # i piu' recenti in cima, come nella finestra
     try:
         snap.sort(key=lambda s: int(s["num"]), reverse=True)
-    except Exception:
+    except (KeyError, ValueError):
+        # a number snapper wrote in another way: they stay in its order
         pass
-    return {"ok": True, "snapshot": snap, "daparte": daparte, "spazio": spazio}
+    return {"ok": True, "snapshot": snap, "daparte": daparte, "in_uso": in_uso, "spazio": spazio}
 
 
 def snapshots_azione(azione, numero=None, nota=None):
@@ -717,11 +963,11 @@ def snapshots_azione(azione, numero=None, nota=None):
     ⚠️ Niente --disco: da remoto si lavora solo sul sistema che sta girando.
     """
     if azione not in ("crea", "cancella", "ripristina", "annulla", "pulisci"):
-        return {"ok": False, "errore": "unknown action"}
+        return {"ok": False, "errore": "Unknown action."}
     cmd = [SNAP_HELPER, azione]
     if azione in ("cancella", "ripristina"):
         if not str(numero or "").isdigit():
-            return {"ok": False, "errore": "that is not a snapshot number"}
+            return {"ok": False, "errore": "That is not a snapshot number."}
         cmd.append(str(numero))
     elif azione == "crea":
         cmd.append((nota or "manual snapshot")[:120])
@@ -730,23 +976,20 @@ def snapshots_azione(azione, numero=None, nota=None):
     except Exception as e:
         return {"ok": False, "errore": str(e)}
     testo = ((r.stdout or "") + (r.stderr or "")).strip()
+    if r.returncode != 0:
+        m = re.search(r"^ERR:(\S+)", testo, re.M)
+        if m and m.group(1) in SNAP_ERRORI:
+            return {"ok": False, "errore": SNAP_ERRORI[m.group(1)]}
     return {"ok": r.returncode == 0, "uscita": testo}
 
 
 VENTOLA_CONF = "/etc/skillfish/ventola.json"
 VENTOLA_STATO = "/run/skillfish/ventola.json"
 VENTOLA_HELPER = "/usr/local/bin/skillfish-fan-helper"
-# On by default: left to itself the board's EC parks the fan at a flat ~50% duty
-# whatever the temperature, which caps sustained CPU/GPU clocks. Measured on the
-# board, 100% duty holds the CPU 4 °C cooler than 31% under the same load, so the
-# curve reaches 100% before the 85 °C thermal cap rather than at 90 °C.
-FAN_CURVE_DEFAULT = {"enabled": True, "source": "max",
-                     "points": [[40, 25], [55, 40], [68, 60], [76, 85], [83, 100]]}
-_FAN = {"last_pct": None, "was_enabled": False}
 
 
 def ventola_demone():
-    u"""C'e' skillfish-fand, e sta girando? Allora comanda lui."""
+    u"""C'è skillfish-fand, e sta girando? Allora comanda lui."""
     try:
         return subprocess.call(["systemctl", "is-active", "--quiet",
                                 "skillfish-fand.service"]) == 0
@@ -780,15 +1023,34 @@ def ventola_scrivi(conf):
     cui si controllano gli stessi numeri, e prima o poi uno dei due si scorda
     un controllo."""
     if not os.path.exists(VENTOLA_HELPER):
-        return {"ok": False, "error": "manca skillfish-fan-helper"}
+        return _no("%s is not installed.", "skillfish-fan")
     try:
         p = subprocess.run([VENTOLA_HELPER, "scrivi"], input=json.dumps(conf),
                            capture_output=True, text=True, timeout=60)
     except Exception as e:
         return {"ok": False, "error": str(e)}
     if p.returncode != 0:
-        return {"ok": False, "error": (p.stderr or p.stdout or "").strip()}
+        return {"ok": False, "error": _fan_reason(p)}
     return {"ok": True}
+
+
+def ventola_accendi():
+    """Starts the service that drives the fan, now and at every start."""
+    if not os.path.exists(VENTOLA_HELPER):
+        return _no("%s is not installed.", "skillfish-fan")
+    try:
+        p = subprocess.run([VENTOLA_HELPER, "accendi"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        return {"ok": False, "error": str(e)}
+    if p.returncode != 0 or not ventola_demone():
+        return {"ok": False, "error": _fan_reason(p) if p.returncode else "The fan control did not start: the reason is in the logs."}
+    return {"ok": True}
+
+
+def _fan_reason(p):
+    """The sentence of the helper, without the "ERR:" it puts in front."""
+    t = (p.stderr or p.stdout or "").strip()
+    return t[4:].strip() if t.startswith("ERR:") else t
 
 
 VENTOLA_PROVA = "/etc/skillfish/ventola-prova.json"
@@ -811,14 +1073,14 @@ def ventola_prova_esito():
 def ventola_etichette(d):
     u"""I nomi che l'utente ha dato ai sensori, scritti dall'helper."""
     if not os.path.exists(VENTOLA_HELPER):
-        return {"ok": False, "error": "manca skillfish-fan-helper"}
+        return _no("%s is not installed.", "skillfish-fan")
     try:
         p = subprocess.run([VENTOLA_HELPER, "etichette"], input=json.dumps(d),
                            capture_output=True, text=True, timeout=30)
     except Exception as e:
         return {"ok": False, "error": str(e)}
     return ({"ok": True} if p.returncode == 0
-            else {"ok": False, "error": (p.stderr or p.stdout or "").strip()})
+            else {"ok": False, "error": _fan_reason(p)})
 
 
 def ventola_prova(pwm, fan):
@@ -827,9 +1089,9 @@ def ventola_prova(pwm, fan):
     ⚠️ Dura una trentina di secondi e ferma il controllo mentre misura. Da qui
     si lancia con un tempo massimo generoso: se scadesse a meta', l'helper
     rimette comunque tutto com'era nel suo `finally`, ma il web resterebbe senza
-    risposta e l'utente non saprebbe com'e' finita."""
+    risposta e l'utente non saprebbe com'è finita."""
     if not os.path.exists(VENTOLA_HELPER):
-        return {"ok": False, "error": "manca skillfish-fan-helper"}
+        return _no("%s is not installed.", "skillfish-fan")
     try:
         p = subprocess.run([VENTOLA_HELPER, "prova"],
                            input=json.dumps({"pwm": pwm, "fan": fan}),
@@ -837,145 +1099,11 @@ def ventola_prova(pwm, fan):
     except Exception as e:
         return {"ok": False, "error": str(e)}
     if p.returncode != 0:
-        return {"ok": False, "error": (p.stderr or p.stdout or "").strip()}
+        return {"ok": False, "error": _fan_reason(p)}
     try:
         return {"ok": True, "esito": json.loads(p.stdout)}
     except Exception:
         return {"ok": False, "error": p.stdout[:200]}
-
-
-def fan_curve_load():
-    if ventola_demone():
-        c = ventola_conf()
-        return {"enabled": bool(c.get("attivo")),
-                # il demone prende SEMPRE la piu' alta fra le sorgenti scelte,
-                # che e' esattamente cio' che qui si chiamava "max"
-                "source": "max",
-                "points": [[int(round(p[0])), int(round(p[1]))]
-                           for p in (c.get("curva") or FAN_CURVE_DEFAULT["points"])]}
-    try:
-        with open(FAN_CURVE_F) as f:
-            d = json.load(f)
-        out = dict(FAN_CURVE_DEFAULT)
-        out.update({k: d[k] for k in ("enabled", "source", "points") if k in d})
-        return out
-    except Exception:
-        return dict(FAN_CURVE_DEFAULT)
-
-
-def fan_curve_save(d):
-    if ventola_demone():
-        c = ventola_conf()
-        if "enabled" in d:
-            c["attivo"] = bool(d["enabled"])
-        if isinstance(d.get("points"), list) and d["points"]:
-            c["curva"] = [[float(p[0]), float(p[1])] for p in d["points"]]
-            c["preset"] = "personalizzata"
-        # ⚠️ `source` non si traduce e viene ignorato apposta. Qui erano tre
-        # scelte fisse (cpu/gpu/max); il demone lascia scegliere QUALUNQUE
-        # canale vero, e sono elencati per nome nella sua configurazione.
-        # Sovrascriverli con "cpu" o "gpu" cancellerebbe una scelta piu' fine
-        # con una piu' grossolana.
-        r = ventola_scrivi(c)
-        if not r.get("ok"):
-            return r
-        return {"ok": True, "curve": fan_curve_load(), "preview": fan_curve_pct()}
-    cur = fan_curve_load()
-    if "enabled" in d:
-        cur["enabled"] = bool(d["enabled"])
-    if d.get("source") in ("max", "gpu", "cpu"):
-        cur["source"] = d["source"]
-    if isinstance(d.get("points"), list):
-        pts = []
-        for p in d["points"]:
-            try:
-                pts.append([max(0, min(110, int(p[0]))), max(0, min(100, int(p[1])))])
-            except Exception:
-                pass
-        if pts:
-            cur["points"] = sorted(pts)
-    try:
-        os.makedirs(os.path.dirname(FAN_CURVE_F), exist_ok=True)
-        with open(FAN_CURVE_F, "w") as f:
-            json.dump(cur, f, indent=2)
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
-    return {"ok": True, "curve": cur, "preview": fan_curve_pct(cur)}
-
-
-def fan_curve_pct(cur=None):
-    """Interpolate the target fan % for the current temperature."""
-    if cur is None and ventola_demone():
-        return ventola_stato().get("duty")
-    cur = cur or fan_curve_load()
-    v = read_all()
-    g = v.get("gpu_temp") if isinstance(v.get("gpu_temp"), (int, float)) else 0
-    c = v.get("cpu_temp") if isinstance(v.get("cpu_temp"), (int, float)) else 0
-    t = {"gpu": g, "cpu": c}.get(cur["source"], max(g, c))
-    pts = sorted(cur["points"])
-    if not pts:
-        return None
-    if t <= pts[0][0]:
-        return pts[0][1]
-    if t >= pts[-1][0]:
-        return pts[-1][1]
-    for i in range(1, len(pts)):
-        t0, p0 = pts[i - 1]
-        t1, p1 = pts[i]
-        if t0 <= t <= t1:
-            return round(p0 + (p1 - p0) * (t - t0) / (t1 - t0)) if t1 != t0 else p1
-    return pts[-1][1]
-
-
-def ventola_percentuale(pct, modo="manual"):
-    u"""Una percentuale fissa, detta al demone invece che scritta sul registro.
-
-    ⚠️ Con skillfish-fand attivo, scrivere il PWM da qui non serve a niente: al
-    giro dopo lo riscrive lui. Una percentuale fissa si ottiene con una curva
-    piatta — due punti alla stessa altezza — che e' esattamente la stessa cosa
-    detta nella lingua del demone. «auto» invece vuol dire restituire la ventola
-    al firmware, cioe' spegnere il controllo.
-    """
-    c = ventola_conf()
-    if modo == "auto":
-        c["attivo"] = False
-    else:
-        p = max(20, min(100, int(pct)))
-        c["attivo"] = True
-        c["curva"] = [[0.0, float(p)], [100.0, float(p)]]
-        c["preset"] = "personalizzata"
-    r = ventola_scrivi(c)
-    return {"ok": bool(r.get("ok")), "error": r.get("error", ""),
-            "pct": None if modo == "auto" else int(pct), "mode": modo}
-
-
-def fan_curve_loop():
-    while True:
-        try:
-            # ⚠️ Il controllo vero e' di skillfish-fand quando c'e'. Qui non si
-            # scrive piu' niente: due programmi sullo stesso registro fanno
-            # oscillare la ventola, e l'abbiamo visto succedere.
-            if ventola_demone():
-                if _FAN["was_enabled"]:
-                    _FAN["was_enabled"] = False
-                    _FAN["last_pct"] = None
-                time.sleep(5)
-                continue
-            cur = fan_curve_load()
-            if cur["enabled"]:
-                pct = fan_curve_pct(cur)
-                if pct is not None and (_FAN["last_pct"] is None or abs(pct - _FAN["last_pct"]) >= 3):
-                    tuner_cmd([{"cmd": "apply-fan", "mode": "manual", "pct": int(pct)}])
-                    _FAN["last_pct"] = pct
-                _FAN["was_enabled"] = True
-            elif _FAN["was_enabled"]:
-                tuner_cmd([{"cmd": "apply-fan", "mode": "auto"}])  # hand the fan back to firmware
-                _FAN["was_enabled"] = False
-                _FAN["last_pct"] = None
-        except Exception:
-            pass
-        time.sleep(3)
-
 
 
 _TOPO = {}
@@ -1112,22 +1240,21 @@ def desktop_user():
 
 
 def user_home():
-    global REC_DIR_USER
-    if REC_DIR_USER:
-        return REC_DIR_USER
+    # not kept: desktop_user() may change, and the files of one user would end up
+    # in the home of another
+    import pwd
     u = desktop_user()
     try:
-        import pwd
-        REC_DIR_USER = pwd.getpwnam(u).pw_dir
-    except Exception:
-        REC_DIR_USER = "/home/" + u
-    return REC_DIR_USER
+        return pwd.getpwnam(u).pw_dir
+    except KeyError:
+        return "/home/" + u
 
 
 def user_env():
     """Env to launch GUI apps on the desktop user's session."""
-    return {"DISPLAY": ":0", "XDG_RUNTIME_DIR": "/run/user/1000",
-            "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
+    uid = _cc_utente()[0] or 1000
+    return {"DISPLAY": ":0", "XDG_RUNTIME_DIR": "/run/user/%d" % uid,
+            "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/%d/bus" % uid,
             "PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": user_home()}
 
 
@@ -1136,6 +1263,7 @@ def user_env():
 # The window does these things on the machine; here they are done for the
 # desktop user from the web. Overrides are FILES in that user's home, so they
 # are written as root and handed back to the user.
+CC_MESA_CLI = "/usr/bin/skillfish-mesa"
 CC_MESA_ICD = "/opt/skillfish-gfx1013/share/vulkan/icd.d/radeon_icd.x86_64.json"
 # LD_LIBRARY_PATH for the flatpaks: only what our RADV needs from outside the
 # runtime, never our Mesa directory (see "LD_LIBRARY_PATH POINTS AT DIPENDENZE"
@@ -1173,27 +1301,85 @@ def _cc_override(app):
     import configparser
     c = configparser.RawConfigParser()
     c.optionxform = str
-    c.read(os.path.join(user_home(), ".local/share/flatpak/overrides", CC_APP[app]))
+    try:
+        c.read_string(user_read(desktop_user(), os.path.join(
+            user_home(), ".local/share/flatpak/overrides", CC_APP[app])))
+    except (OSError, configparser.Error):
+        # no override of this user yet, or one nobody can read: start from an empty one
+        pass
     for s in ("Context", "Environment"):
         if not c.has_section(s):
             c.add_section(s)
     return c
 
 
+# ⚠️ ROOT DOES NOT WRITE IN THE HOME OF A USER. There the user decides what a name
+# points to: with a link in the right place, a file written "for them" as root could be
+# any file of the system. The kernel does the check if the writer is the user.
+_WRITER = r"""
+import os, shutil, sys, tempfile
+path, backup = os.path.realpath(sys.argv[1]), sys.argv[2]
+folder = os.path.dirname(path)
+os.makedirs(folder, exist_ok=True)
+mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o644
+if backup and os.path.exists(path):
+    shutil.copy2(path, path + backup)
+fd, tmp = tempfile.mkstemp(dir=folder, prefix=".skillfish-")
+try:
+    with os.fdopen(fd, "wb") as f:
+        f.write(sys.stdin.buffer.read())
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+except BaseException:
+    os.unlink(tmp)
+    raise
+"""
+
+
+def user_write(user, path, text, backup=""):
+    """Writes a file as that user, whole or not at all. OSError when it cannot.
+    `backup` is the ending of the copy kept of the file as it was."""
+    import pwd
+    try:
+        p = pwd.getpwnam(user)
+    except KeyError:
+        raise OSError("no such user: %s" % user)
+    r = subprocess.run([sys.executable, "-I", "-c", _WRITER, path, backup], input=text.encode("utf-8"),
+                       capture_output=True, timeout=30, cwd="/",
+                       env={"HOME": p.pw_dir, "PATH": "/usr/bin:/bin"}, **_as(p))
+    if r.returncode != 0:
+        tail = r.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise OSError(tail[-1] if tail else "write failed: %s" % path)
+
+
+def user_read(user, path):
+    """The text of a file, read as that user: root would follow a link anywhere."""
+    import pwd
+    try:
+        p = pwd.getpwnam(user)
+    except KeyError:
+        raise OSError("no such user: %s" % user)
+    r = subprocess.run(["cat", "--", path], capture_output=True, timeout=30, cwd="/",
+                       env={"PATH": "/usr/bin:/bin"}, **_as(p))
+    if r.returncode != 0:
+        raise OSError("cannot read %s" % path)
+    return r.stdout.decode("utf-8", "replace")
+
+
+def _as(p):
+    """The arguments of subprocess to become that user. Not root (the tests, a
+    demo): one stays what one is."""
+    return {"user": p.pw_uid, "group": p.pw_gid, "extra_groups": []} if os.geteuid() == 0 else {}
+
+
 def _cc_override_scrivi(app, c):
-    uid, gid, casa = _cc_utente()
-    cartella = os.path.join(casa, ".local/share/flatpak/overrides")
-    os.makedirs(cartella, exist_ok=True)
-    percorso = os.path.join(cartella, CC_APP[app])
-    with open(percorso, "w", encoding="utf-8", newline="\n") as fh:
-        c.write(fh, space_around_delimiters=False)
-    if uid is not None:
-        try:
-            os.chown(percorso, uid, gid)
-            os.chown(cartella, uid, gid)
-        except OSError:
-            # not running as root, or the user is gone: the file is still written
-            pass
+    import io
+    testo = io.StringIO()
+    c.write(testo, space_around_delimiters=False)
+    user_write(desktop_user(), os.path.join(user_home(), ".local/share/flatpak/overrides", CC_APP[app]),
+               testo.getvalue())
 
 
 def _cc_pulisci_unset(c, nomi):
@@ -1229,11 +1415,23 @@ def cc_mesa_stato(app):
     return False
 
 
+def cc_mesa_refused():
+    """skillfish-mesa knows where our driver must not be used: on another machine
+    the games lose theirs, on another kernel the GPU hangs."""
+    try:
+        p = subprocess.run([CC_MESA_CLI, "json"], capture_output=True, text=True, timeout=20)
+        return bool(json.loads(p.stdout).get("motivo"))
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        return True
+
+
 def cc_mesa_set(app, on):
     if app not in CC_APP:
-        return {"ok": False, "err": "app sconosciuta"}
+        return {"ok": False, "err": "Unknown app."}
     if on and not os.path.exists(CC_MESA_ICD):
-        return {"ok": False, "err": "la nostra Mesa non e' installata"}
+        return {"ok": False, "err": "Our Mesa is not installed."}
+    if on and cc_mesa_refused():
+        return {"ok": False, "err": "Our Mesa needs a BC-250 and the SkillFishOS kernel."}
     c = _cc_override(app)
     _cc_pulisci_unset(c, CC_MESA_NOSTRE)
     if on:
@@ -1260,7 +1458,7 @@ def cc_fsr4_stato(app):
 
 def cc_fsr4_set(app, on):
     if app not in CC_APP:
-        return {"ok": False, "err": "app sconosciuta"}
+        return {"ok": False, "err": "Unknown app."}
     c = _cc_override(app)
     _cc_pulisci_unset(c, CC_FSR4)
     for k in CC_FSR4:
@@ -1346,7 +1544,7 @@ def cc_proton():
     # Same releases as d3d12_dubbia() in the Control Center's Games page: their
     # vkd3d-proton can skip a barrier, seen on the BC-250 as blue static.
     out["d3d12"] = [d for d in sorted(set(out["steam"] + out["heroic"]))
-                    if _re.fullmatch(r"GE-Proton11-1[3-9](-x86_64)?", d)] if e_bc250() else []
+                    if _re.fullmatch(r"GE-Proton11-(1[3-9]|20)(-x86_64)?", d)] if e_bc250() else []
     try:
         with open(os.path.join(user_home(), ".var/app/com.valvesoftware.Steam/data/Steam/config/config.vdf"), encoding="utf-8", errors="replace") as f:
             m = _re.search(r'"CompatToolMapping"\s*\{(.*?)\n\t{4}\}', f.read(), _re.S)
@@ -1362,22 +1560,19 @@ def cc_proton():
 
 def cc_proton_default(dove, nome):
     import re as _re
-    import shutil as _sh
     nome = (nome or "").strip()
     if dove not in ("steam", "heroic") or not _re.match(r"^[A-Za-z0-9._-]+$", nome):
-        return {"ok": False, "err": "richiesta non valida"}
+        return {"ok": False, "err": "Invalid request."}
     if nome not in cc_proton().get(dove, []):
-        return {"ok": False, "err": "non installata in %s" % dove}
+        return _no("Not installed in %s.", dove.capitalize(), field="err")
     uid, gid, casa = _cc_utente()
     if dove == "heroic":
         p = os.path.join(casa, ".var/app/com.heroicgameslauncher.hgl/config/heroic/config.json")
         try:
-            with open(p) as f:
-                d = json.load(f)
+            d = json.loads(user_read(desktop_user(), p))
             d.setdefault("defaultSettings", {})["wineVersion"] = {
                 "bin": os.path.join(_cc_proton_dir("heroic"), nome, "proton"), "name": nome, "type": "proton"}
-            with open(p, "w") as f:
-                json.dump(d, f, indent=2)
+            user_write(desktop_user(), p, json.dumps(d, indent=2))
             return {"ok": True}
         except Exception as e:
             return {"ok": False, "err": str(e)}
@@ -1388,13 +1583,12 @@ def cc_proton_default(dove, nome):
     except Exception:
         aperto = False
     if aperto:
-        return {"ok": False, "err": "chiudi Steam prima: riscrive la configurazione all'uscita"}
+        return {"ok": False, "err": "Close Steam first: it writes its settings again when it closes."}
     p = os.path.join(casa, ".var/app/com.valvesoftware.Steam/data/Steam/config/config.vdf")
     try:
-        with open(p, encoding="utf-8", errors="replace") as f:
-            t = f.read()
+        t = user_read(desktop_user(), p)
     except OSError:
-        return {"ok": False, "err": "config.vdf non trovato"}
+        return {"ok": False, "err": "The Steam settings were not found: open Steam once."}
     voce = '"0"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"%s"\n\t\t\t\t\t\t"config"\t\t""\n\t\t\t\t\t\t"priority"\t\t"75"\n\t\t\t\t\t}' % nome
     m = _re.search(r'"CompatToolMapping"\s*\{', t)
     if m:
@@ -1406,11 +1600,12 @@ def cc_proton_default(dove, nome):
     else:
         s = _re.search(r'"Steam"\s*\{', t)
         if not s:
-            return {"ok": False, "err": "config.vdf senza blocco Steam"}
+            return {"ok": False, "err": "The Steam settings were not found: open Steam once."}
         t = t[:s.end()] + '\n\t\t\t\t"CompatToolMapping"\n\t\t\t\t{\n\t\t\t\t\t' + voce + "\n\t\t\t\t}" + t[s.end():]
-    _sh.copy2(p, p + ".skillfish.bak")
-    with open(p, "w", encoding="utf-8") as f:
-        f.write(t)
+    try:
+        user_write(desktop_user(), p, t, backup=".skillfish.bak")
+    except OSError as e:
+        return {"ok": False, "err": str(e)}
     return {"ok": True}
 
 
@@ -1429,17 +1624,17 @@ def cc_proton_fix(nome):
     """The corrected copy of an installed GE-Proton, as in the Control Center."""
     # the name comes from the network: only one of those the program itself lists
     if nome not in _cc_programma(CC_PROTONFIX, "stato").get("correggibili", []):
-        return {"ok": False, "err": "nessuna correzione per questa versione"}
+        return {"ok": False, "err": "There is no correction for this version."}
     return _cc_programma(CC_PROTONFIX, "correggi", nome, timeout=900)
 
 
 def _cc_programma(percorso, *args, timeout=120):
     import pwd
     if not os.path.isfile(percorso):
-        return {"ok": False, "err": "skillfish-control-center non installato"}
+        return _no("%s is not installed.", "skillfish-control-center", field="err")
     uid, _gid, casa = _cc_utente()
     if uid is None:
-        return {"ok": False, "err": "utente del desktop non trovato"}
+        return {"ok": False, "err": "No user of the desktop was found."}
     utente = pwd.getpwuid(uid).pw_name
     try:
         r = subprocess.run(["runuser", "-u", utente, "--", "env", "HOME=" + casa, "python3", percorso, *args],
@@ -1452,7 +1647,7 @@ def _cc_programma(percorso, *args, timeout=120):
     except ValueError:
         d = {}
     if not d:
-        return {"ok": False, "err": (r.stderr or r.stdout).strip()[-400:] or "nessuna risposta"}
+        return {"ok": False, "err": (r.stderr or r.stdout).strip()[-400:] or "No answer."}
     if "errore" in d and "err" not in d:
         d["err"] = d["errore"]
     return d
@@ -1472,13 +1667,13 @@ def cc_freefg_post(data):
     if azione == "scarica":
         return _cc_freefg("scarica", timeout=600)
     if azione not in ("installa", "togli"):
-        return {"ok": False, "err": "azione sconosciuta"}
+        return {"ok": False, "err": "Unknown action."}
     # The path comes from the network: it is accepted only if it is one of the
     # games FreeFG itself lists on this machine, never as a free path.
     exe = (data or {}).get("exe") or ""
     giochi = _cc_freefg("giochi", timeout=300).get("giochi") or []
     if exe not in {g.get("exe") for g in giochi if g.get("exe")}:
-        return {"ok": False, "err": "gioco non in elenco"}
+        return {"ok": False, "err": "This game is not in the list."}
     return _cc_freefg(azione, exe, timeout=1800)
 
 
@@ -1529,9 +1724,11 @@ class ProvaCpuWeb:
                     "fermata": self.fermata}
 
     def avvia(self, passi, temp):
+        if not shutil.which("sysbench"):
+            return {"ok": False, "err": "sysbench is not installed: sudo apt install sysbench"}
         with self.lock:
             if self.attiva:
-                return {"ok": False, "err": "prova in corso"}
+                return {"ok": False, "err": "A test is already running."}
             self.attiva, self.stop, self.finita, self.fermata = True, False, False, False
             self.esiti, self.migliore, self.etichetta, self.resto = [], None, "", 0
             self.temp = int(temp)
@@ -1563,6 +1760,8 @@ class ProvaCpuWeb:
                 with self.lock:
                     self.esiti.append({"mhz": mhz, "scale": scale, "tenuto": False, "min": 0, "err": r.get("err", "apply")})
                 break
+            if self.stop:
+                break                           # Stop came while the values were going in
             try:
                 proc = subprocess.Popen(["sysbench", "cpu", "--threads=%d" % nth, "--time=%d" % int(secs),
                                          "--cpu-max-prime=20000", "run"],
@@ -1583,7 +1782,9 @@ class ProvaCpuWeb:
                 with self.lock:
                     self.resto = max(0, int(secs - passati))
                 time.sleep(0.5)
-            rc = proc.wait() if proc.poll() is not None else -1
+            if proc.poll() is None:
+                proc.terminate()                # stopped before ferma() could see it
+            rc = proc.wait()
             with self.lock:
                 self.proc = None
             if self.stop:
@@ -1611,6 +1812,48 @@ class ProvaCpuWeb:
 PROVA_CPU = ProvaCpuWeb()
 
 
+# ---- a GPU curve on trial --------------------------------------------------------
+# The page counts down and cancels, but a page can go away: closed, or without Wi-Fi.
+# The trial then ends here, and the governor goes back to the curve on the disk.
+GOV_TRIAL_F = "/run/skillfish/gov-prova.json"
+GOV_TRIAL_SECS = 40             # the page counts to 25
+
+
+def _gov_trial():
+    """Which trial is running: "" when none is."""
+    try:
+        with open(GOV_TRIAL_F, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def _gov_trial_end(which):
+    """Cancels that trial, if nobody has confirmed or cancelled it in the meantime."""
+    if which and _gov_trial() == which:
+        tuner_cmd([{"cmd": "gov-annulla"}], timeout=90)
+
+
+GOV_TRIAL = {"mine": ""}
+
+
+def _gov_trial_watch():
+    GOV_TRIAL["mine"] = _gov_trial()
+    t = threading.Timer(GOV_TRIAL_SECS, _gov_trial_end, args=(GOV_TRIAL["mine"],))
+    t.daemon = True
+    t.start()
+
+
+def leave_nothing_on_trial():
+    """The service is stopping (an update, a module switched on or off): the values
+    being tried go away with it."""
+    PROVA_CPU.ferma()
+    end = time.monotonic() + 40
+    while PROVA_CPU.attiva and time.monotonic() < end:
+        time.sleep(0.2)
+    _gov_trial_end(GOV_TRIAL["mine"])
+
+
 def cc_prova_cpu_post(data):
     az = data.get("azione", "avvia")
     if az == "stop":
@@ -1625,7 +1868,7 @@ def cc_prova_cpu_post(data):
         else:
             passi = [(int(data.get("mhz", 3500)), int(data.get("scale", 0)), 60)]
     except (TypeError, ValueError):
-        return {"ok": False, "err": "valori non validi"}
+        return {"ok": False, "err": "Invalid values."}
     return PROVA_CPU.avvia(passi, temp)
 
 
@@ -1669,10 +1912,13 @@ def cc_gov_post(data):
     if az == "attiva":
         return tuner_cmd([{"cmd": "gov-attiva", "on": bool(data.get("on", True))}], timeout=90)
     if az in ("set", "prova"):
-        return tuner_cmd([{"cmd": "gov-" + az, "conf": data.get("conf") or {}}], timeout=90)
+        r = tuner_cmd([{"cmd": "gov-" + az, "conf": data.get("conf") or {}}], timeout=90)
+        if az == "prova" and "conf" in r:       # accepted, so it is running
+            _gov_trial_watch()
+        return r
     if az in ("conferma", "annulla"):
         return tuner_cmd([{"cmd": "gov-" + az}], timeout=90)
-    return {"ok": False, "err": "azione sconosciuta"}
+    return {"ok": False, "err": "Unknown action."}
 
 
 def _cc_conf_governor():
@@ -1683,79 +1929,88 @@ def _cc_conf_governor():
         return {}
 
 
+def _cpu_on_disk():
+    """(MHz, undervolt step, degrees) of the overclock file, 0 / 0 / 95 without it."""
+    try:
+        with open("/etc/bc250-smu-oc.conf") as f:
+            t = f.read()
+    except OSError:
+        # no overclock was ever set on this machine
+        t = ""
+
+    def value(name, fallback):
+        m = re.search(r"^\s*%s\s*=\s*(-?\d+)" % name, t, re.M)
+        return int(m.group(1)) if m else fallback
+    return value("frequency", 0), value("scale", 0), value("max_temperature", 95)
+
+
+def _plain_curve(c):
+    try:
+        return [[round(float(x), 1), round(float(y), 1)] for x, y in c or []]
+    except (TypeError, ValueError):
+        return []
+
+
+def _profile_in_use(p, now, bc250):
+    """Whether the machine is running this profile. Same rule as the Control Center."""
+    if now["scx"] != bool(p.get("scx")) or now["ventola"] != p.get("ventola"):
+        return False
+    if (p.get("curva") and p.get("ventola") not in CC_PRESET_VENTOLA
+            and _plain_curve(p["curva"]) != _plain_curve(now["curva"])):
+        return False
+    if not bc250:
+        return True
+    if now["tetto"] != p.get("tetto") or (p.get("cpu") and now["cpu"] != p["cpu"]):
+        return False
+    return all(k not in p or p[k] == now[k] for k in ("scale", "temp"))
+
+
 def cc_profili():
-    import re as _re
     profili = {}
     for p in (CC_PROFILI_SISTEMA, os.path.join(user_home(), ".config/skillfish/profili.json")):
         try:
-            with open(p) as f:
+            with open(p, encoding="utf-8") as f:
                 d = json.load(f)
             if isinstance(d, dict):
-                profili.update(d)
-        except (OSError, json.JSONDecodeError):
+                profili.update({k: v for k, v in d.items() if isinstance(v, dict)})
+        except (OSError, ValueError):
             # this profiles file is missing or malformed: skip it, keep the rest
             pass
     g = _cc_conf_governor()
     fan = ventola_conf() or {}
-    m = None
-    try:
-        with open("/etc/bc250-smu-oc.conf") as f:
-            m = _re.search(r"frequency\s*=\s*(\d+)", f.read())
-    except OSError:
-        # no CPU overclock config yet: report no frequency below
-        m = None
-    scx_on = subprocess.run(["systemctl", "is-enabled", "skillfish-scx.path"], capture_output=True, text=True).stdout.strip() == "enabled"
-    stato = {"tetto": int(g.get("freq_max", 0) or 0), "cpu": int(m.group(1)) if m else 0,
-             "ventola": fan.get("preset", ""), "scx": scx_on}
-    attivo = None
-    for k, p in profili.items():
-        if (stato["tetto"] == p.get("tetto") and stato["ventola"] == p.get("ventola")
-                and stato["scx"] == bool(p.get("scx")) and (not p.get("cpu") or stato["cpu"] == p.get("cpu"))):
-            attivo = k
-    return {"ok": True, "profili": profili, "stato": stato, "attivo": attivo}
+    mhz, scale, temp = _cpu_on_disk()
+    scx_on = subprocess.run(["systemctl", "is-enabled", "skillfish-scx.path"],
+                            capture_output=True, text=True).stdout.strip() == "enabled"
+    stato = {"tetto": int(g.get("freq_max", 0) or 0), "cpu": mhz, "scale": scale, "temp": temp,
+             "ventola": fan.get("preset", ""), "curva": fan.get("curva") or [], "scx": scx_on}
+    bc250 = e_bc250()
+    attivo = next((k for k, p in profili.items() if _profile_in_use(p, stato, bc250)), None)
+    return {"ok": True, "profili": profili, "stato": stato, "attivo": attivo, "bc250": bc250}
 
 
 def cc_profilo_applica(chiave):
-    import re as _re
     p = cc_profili()["profili"].get(chiave)
     if not p:
-        return {"ok": False, "err": "profilo sconosciuto"}
-    errori = []
-    g = _cc_conf_governor()
-    pts = g.get("curva") or []
-    if pts and p.get("tetto"):
-        g["freq_max"] = max(pts[0][0], min(pts[-1][0], int(p["tetto"])))
-        r = tuner_cmd([{"cmd": "gov-set", "conf": g}], timeout=90)
-        if not r.get("ok"):
-            errori.append("GPU: " + str(r.get("err", "?")))
-    if p.get("cpu"):
-        try:
-            with open("/etc/bc250-smu-oc.conf") as f:
-                t = f.read()
-        except OSError:
-            t = ""
-        sc = _re.search(r"scale\s*=\s*(-?\d+)", t)
-        tp = _re.search(r"max_temperature\s*=\s*(\d+)", t)
-        r = tuner_cmd([{"cmd": "apply-cpu", "mhz": int(p["cpu"]), "scale": int(sc.group(1)) if sc else 0,
-                        "temp": int(tp.group(1)) if tp else 85}], timeout=90)
-        if not r.get("ok"):
-            errori.append("CPU: " + str(r.get("err", "?")))
-    if p.get("ventola") in CC_PRESET_VENTOLA:
-        c = ventola_conf() or {}
-        if c.get("pwm") and c.get("sorgente"):
-            c["curva"] = CC_PRESET_VENTOLA[p["ventola"]]
-            c["preset"] = p["ventola"]
-            c["attivo"] = True
-            r = ventola_scrivi(c)
-            if not r.get("ok"):
-                errori.append("ventola: " + str(r.get("error", r.get("err", "?"))))
-        else:
-            errori.append("ventola: configurala prima una volta dalla sua pagina")
+        return {"ok": False, "err": "Unknown profile."}
+    done = []
+    bc250 = e_bc250()
+    if bc250 and p.get("tetto"):
+        done.append(("GPU", gpu_ceiling(p["tetto"])))
+    if bc250 and p.get("cpu"):
+        # a profile that does not say keeps the undervolt and the limit in use
+        _mhz, scale, temp = _cpu_on_disk()
+        done.append(("CPU", tuner_cmd([{"cmd": "apply-cpu", "mhz": int(p["cpu"]), "scale": int(p.get("scale", scale)),
+                                        "temp": int(p.get("temp", temp))}], timeout=90)))
+    curva = CC_PRESET_VENTOLA.get(p.get("ventola")) or p.get("curva")
+    if curva:
+        # on a new system the helper fills in the output and the temperatures
+        done.append(("Fan", ventola_scrivi(dict(ventola_conf() or {}, curva=curva, preset=p["ventola"], attivo=True))))
     if "scx" in p:
         r = tuner_cmd([{"cmd": "scx-set", "on": bool(p["scx"])}], timeout=60)
-        if not r.get("ok") and bool(p["scx"]):
-            errori.append("scx: " + str(r.get("err", "?")))
-    return {"ok": not errori, "err": "; ".join(errori), "profilo": chiave}
+        if p["scx"]:
+            # switching it off where it does not exist is not a failure
+            done.append(("Scheduler", r))
+    return _all_done(done, profilo=chiave)
 
 
 def launch_app(cmd):
@@ -1770,9 +2025,9 @@ def launch_app(cmd):
 
 
 # ---------------- Hub (full app store: apt + flatpak + snap) ----------------
-_HUBJOB = {"running": False, "title": "", "log": [], "done": True, "rc": 0}
 _HUBLOCK = threading.Lock()
-_PKG_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]{0,80}$")          # apt
+# apt: a name that ends with "-" means "remove it", even after "install"
+_PKG_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]{0,80}[a-z0-9.+]$")
 _FLAT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")  # flatpak app id
 _SNAP_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,80}$")           # snap name
 HUB_CATALOG = "/usr/local/bin/skillfish-hub-catalog"
@@ -1864,10 +2119,15 @@ def hub_categories():
     return {"ok": True, "ready": HUBCAT["ready"], "counts": counts, "total": len(HUBCAT["apps"])}
 
 
+# The snaps come from the store at every search and are not in the catalogue: without
+# this list their page answered "not found" to whoever clicked on one.
+_SNAPS = {}
+
+
 def hub_app(key):
-    a = HUBCAT["by_key"].get(key)
+    a = HUBCAT["by_key"].get(key) or _SNAPS.get(key)
     if not a:
-        return {"ok": False, "error": "app non trovata"}
+        return {"ok": False, "error": "App not found."}
     a = dict(a)
     a["iloc"] = bool(a.get("icon_local"))
     try:
@@ -1904,6 +2164,9 @@ def hub_search(q):
     try:
         p = subprocess.run([HUB_CATALOG, "snap-find", q], capture_output=True, text=True, timeout=25)
         snaps = json.loads(p.stdout)
+        if len(_SNAPS) > 2000:
+            _SNAPS.clear()
+        _SNAPS.update((s["key"], s) for s in snaps)
     except Exception:
         snaps = []
     return {"ok": True, "results": [_card(a) for a in res] + [_card(s) for s in snaps]}
@@ -1969,95 +2232,192 @@ def hub_sources():
             if f and f[0]:
                 remotes.append({"name": f[0].strip(), "uri": f[1].strip() if len(f) > 1 else ""})
     except Exception:
-        pass
+        pass                        # no Flatpak here: the list of its remotes stays empty
     return {"ok": True, "sources": out, "flatpak_remotes": remotes}
 
 
-def _hub_run(title, cmds, stop_on_error=True):
-    """Run a list of argv commands sequentially in a background thread; refresh catalogue after."""
-    with _HUBLOCK:
-        if _HUBJOB["running"]:
-            return False
-        _HUBJOB.update(running=True, title=title, log=[], done=False, rc=None)
+# ---------------- long jobs ----------------
+# ⚠️ A JOB MUST NOT BE A CHILD OF THIS SERVICE. "Update everything" also updates this
+# package, whose postinst restarts the service, and systemd then stops everything
+# in its group: apt was killed halfway through dpkg, by itself. So a job runs in a
+# transient unit of its own (this same program, called with --job), writes its log
+# and its end in files, and whoever is alive reads them.
+JOB_DIR = "/var/lib/skillfish/dashboard"
 
-    def worker():
-        rc = 0
+
+def job_unit(name):
+    return "skillfish-dashboard-%s.service" % name
+
+
+def unit_active(unit):
+    try:
+        out = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.strip() in ("active", "activating", "deactivating", "reloading")
+
+
+def job_state(name, lines=300):
+    """{running, title, done, rc, log} of the last job with this name."""
+    base = os.path.join(JOB_DIR, name)
+    try:
+        with open(base + ".json") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return {"running": False, "title": "", "done": True, "rc": None, "log": ""}
+    running = not d.get("done")
+    # A power cut leaves "running" written for ever: the unit knows the truth. One just
+    # started is not judged, systemd may not have it yet.
+    if running and time.time() - d.get("t", 0) > 10 and not unit_active(job_unit(name)):
+        running, d["rc"] = False, -1
+    log = ""
+    if lines:
         try:
-            for argv in cmds:
-                p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                     text=True, env=_apt_env())
-                for line in p.stdout:
-                    _HUBJOB["log"].append(line.rstrip())
-                    if len(_HUBJOB["log"]) > 600:
-                        del _HUBJOB["log"][:150]
-                p.wait()
-                if p.returncode != 0:
-                    rc = p.returncode
-                    if stop_on_error:
-                        break
-        except Exception as e:
-            _HUBJOB["log"].append("errore: %s" % e); rc = 1
-        finally:
-            _HUBJOB["rc"] = rc; _HUBJOB["running"] = False; _HUBJOB["done"] = True
-            cat_build_async()  # refresh installed state
+            with open(base + ".log", encoding="utf-8", errors="replace") as f:
+                log = "\n".join(f.read()[-200000:].splitlines()[-lines:])
+        except OSError:
+            # no output yet
+            log = ""
+    return {"running": running, "title": d.get("title", ""), "done": not running, "rc": d.get("rc"), "log": log}
 
-    threading.Thread(target=worker, daemon=True).start()
-    return True
+
+def job_start(name, title, cmds, stop_on_error=True):
+    """Starts the job, or says why not."""
+    with _HUBLOCK:
+        if job_state(name, 0)["running"]:
+            return {"ok": False, "error": "Another operation is already running."}
+        # the transaction of the Hub's window wants the same lock of dpkg
+        if name == "hub" and unit_active("skillfish-hub-tx.service"):
+            return {"ok": False, "error": "Another operation is already running."}
+        base = os.path.join(JOB_DIR, name)
+        spec = {"title": title, "cmds": cmds, "stop": stop_on_error, "done": False, "rc": None, "t": time.time()}
+        try:
+            write_atomic(base + ".log", "", 0o640)
+            write_atomic(base + ".json", json.dumps(spec), 0o640)
+            p = subprocess.run(["systemd-run", "--quiet", "--collect", "--unit=" + job_unit(name),
+                                "--service-type=exec", "--property=StandardOutput=append:%s.log" % base,
+                                "--property=StandardError=append:%s.log" % base,
+                                sys.executable, os.path.realpath(__file__), "--job", name],
+                               capture_output=True, text=True, timeout=30)
+            err = "" if p.returncode == 0 else (p.stderr or "systemd-run").strip()
+        except (OSError, subprocess.SubprocessError) as e:
+            err = str(e)
+        if err:
+            spec.update(done=True, rc=1)
+            try:
+                write_atomic(base + ".json", json.dumps(spec), 0o640)
+            except OSError:
+                # the answer below carries the error that matters
+                pass
+            return {"ok": False, "error": err}
+    return {"ok": True, "started": True, "running": True}
+
+
+def job_main(name):
+    """Inside the transient unit: the commands one after the other, then the end."""
+    base = os.path.join(JOB_DIR, name)
+    with open(base + ".json") as f:
+        spec = json.load(f)
+    rc = 0
+    for argv in spec["cmds"]:
+        print("$ " + " ".join(argv), flush=True)
+        try:
+            one = subprocess.run(argv, stdin=subprocess.DEVNULL, env=_apt_env()).returncode
+        except OSError as e:
+            print(e, flush=True)
+            one = 127
+        if one:
+            rc = one
+            if spec.get("stop"):
+                break
+    spec.update(done=True, rc=rc)
+    write_atomic(base + ".json", json.dumps(spec), 0o640)
+    return rc
+
+
+# The same options as the Hub's window (hub-comune.sh): wait for the lock instead of
+# failing, and never stop to ask about a configuration file nobody can answer for.
+_APT = ["apt-get", "-o", "DPkg::Lock::Timeout=120"]
+_APT_Y = _APT + ["-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
+                 "-o", "Dpkg::Use-Pty=0"]
 
 
 def hub_op(op, backend, pkg):
-    pkg = (pkg or "").strip()
+    import shutil
+    pkg = str(pkg or "").strip()
     if op == "update":
-        cmds = [["apt-get", "update"]]
+        cmds = [_APT + ["update"]]
     elif op == "upgrade":
-        cmds = [["apt-get", "update"], ["apt-get", "-y", "full-upgrade"],
-                ["flatpak", "update", "--system", "-y", "--noninteractive"], ["snap", "refresh"]]
-        return _hub_start("aggiorno tutto", cmds, stop_on_error=False)
+        cmds = [["dpkg", "--force-confdef", "--force-confold", "--configure", "-a"],
+                _APT + ["update"], _APT_Y + ["full-upgrade"]]
+        if shutil.which("flatpak"):
+            cmds.append(["flatpak", "update", "--system", "-y", "--noninteractive"])
+        if shutil.which("snap"):
+            cmds.append(["snap", "refresh"])
+        return job_start("hub", "upgrade", cmds, stop_on_error=False)
     elif op in ("install", "remove"):
         if backend == "apt":
             if not _PKG_RE.match(pkg):
-                return {"ok": False, "error": "nome pacchetto non valido"}
-            cmds = ([["apt-get", "update"], ["apt-get", "install", "-y", pkg]] if op == "install"
-                    else [["apt-get", "purge", "-y", pkg], ["apt-get", "autoremove", "-y"]])
+                return {"ok": False, "error": "Invalid name."}
+            cmds = ([_APT + ["update"], _APT_Y + ["install", pkg]] if op == "install"
+                    else [_APT_Y + ["purge", pkg], _APT_Y + ["autoremove"]])
         elif backend == "flatpak":
             if not _FLAT_RE.match(pkg):
-                return {"ok": False, "error": "id flatpak non valido"}
+                return {"ok": False, "error": "Invalid name."}
             cmds = ([["flatpak", "install", "--system", "-y", "--noninteractive", "flathub", pkg]] if op == "install"
                     else [["flatpak", "uninstall", "--system", "-y", "--noninteractive", pkg]])
         elif backend == "snap":
             if not _SNAP_RE.match(pkg):
-                return {"ok": False, "error": "nome snap non valido"}
+                return {"ok": False, "error": "Invalid name."}
             cmds = [["snap", "install", pkg]] if op == "install" else [["snap", "remove", pkg]]
         else:
-            return {"ok": False, "error": "backend sconosciuto"}
+            return {"ok": False, "error": "Invalid request."}
     else:
-        return {"ok": False, "error": "operazione sconosciuta"}
-    return _hub_start(op + ((" " + pkg) if pkg else ""), cmds)
+        return {"ok": False, "error": "Unknown action."}
+    return job_start("hub", op + ((" " + pkg) if pkg else ""), cmds)
 
 
-def _hub_start(title, cmds, stop_on_error=True):
-    if not _hub_run(title, cmds, stop_on_error):
-        return {"ok": False, "error": "operazione già in corso"}
-    return {"ok": True, "started": True}
+def hub_job():
+    """The job as the page reads it. When it ends, what is installed has changed."""
+    j = job_state("hub")
+    if j["done"] and j["rc"] is not None and _HUB_SEEN.get("end") != (j["title"], j["log"][-200:]):
+        _HUB_SEEN["end"] = (j["title"], j["log"][-200:])
+        cat_build_async()
+    return j
+
+
+_HUB_SEEN = {}
+
+
+def deb822_enabled(text, on):
+    """The text of a .sources file with every source in it on, or off. One file may
+    hold more than one, the security updates of Debian for instance."""
+    out, source = [], False
+    line = "Enabled: " + ("yes" if on else "no")
+    for ln in text.rstrip().split("\n") + [""]:
+        key = ln.split(":", 1)[0].strip().lower() if ln[:1].strip() else ""
+        if not ln.strip() and source:
+            out.append(line)
+            source = False
+        if key == "enabled":
+            continue
+        source = source or key == "types"
+        out.append(ln)
+    return "\n".join(out).rstrip() + "\n"
 
 
 def hub_source_toggle(name, enable):
     if not re.match(r"^[A-Za-z0-9_-]+$", name or ""):  # no dots/slashes -> no traversal
-        return {"ok": False, "error": "nome non valido"}
+        return {"ok": False, "error": "Invalid name."}
     root = "/etc/apt/sources.list.d"
-    f = os.path.realpath(os.path.join(root, name + ".sources"))
-    if os.path.dirname(f) != os.path.realpath(root):
-        return {"ok": False, "error": "percorso non valido"}
-    val = "yes" if enable else "no"
     try:
-        with open(f) as fh:
+        # one of the files that are there, never a path made from what the page sent
+        f = next((os.path.join(root, x) for x in os.listdir(root) if x == name + ".sources"), "")
+        if not f:
+            return {"ok": False, "error": "Invalid name."}
+        with open(f, encoding="utf-8") as fh:
             txt = fh.read()
-        if re.search(r"(?im)^Enabled:", txt):
-            txt = re.sub(r"(?im)^Enabled:.*$", "Enabled: " + val, txt)
-        else:
-            txt = txt.rstrip() + "\nEnabled: " + val + "\n"
-        with open(f, "w") as fh:
-            fh.write(txt)
+        write_atomic(f, deb822_enabled(txt, enable), 0o644)
         return {"ok": True}
     except Exception as e:
         return {"ok": False, "error": str(e)}
@@ -2086,9 +2446,20 @@ def read_log(which, n=200):
 # ---------------- interactive services (KVM / Terminal) ----------------
 import secrets
 SVC_PROC = {}                       # name -> Popen
+_SVC_LOCK = threading.Lock()
 VNC_PASS = secrets.token_hex(4)     # 8 hex chars, regenerated each daemon start
-TTYD_TOKEN = secrets.token_urlsafe(12)
-KVM_PORT, TTYD_PORT = 6080, 7681
+# ⚠️ A UNIX SOCKET IN A DIRECTORY OF ROOT, not a port. On 127.0.0.1:7681 ttyd had no
+# password, being behind this login: but any program of any user of the machine could
+# connect to it directly, and get the shell of the desktop user.
+TTYD_DIR = "/run/skillfish-dashboard"
+TTYD_SOCK = os.path.join(TTYD_DIR, "ttyd.sock")
+# The same for the desktop: whoever took port 6080 first got the session of the admin
+KVM_SOCK = os.path.join(TTYD_DIR, "kvm.sock")
+
+
+def _socket_dir():
+    os.makedirs(TTYD_DIR, mode=0o700, exist_ok=True)
+    os.chmod(TTYD_DIR, 0o700)
 
 
 def _alive(name):
@@ -2109,19 +2480,51 @@ def _spawn(name, argv, as_user=False, kill_pat=None):
     SVC_PROC[name] = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def _vnc_password_file():
+    """The password of the desktop goes in a file only its user can read: on the
+    command line every account of the machine saw it, and sudo wrote it in the log."""
+    import pwd
+    u = desktop_user()
+    path = "/run/user/%d/skillfish-vnc" % pwd.getpwnam(u).pw_uid
+    user_write(u, path, VNC_PASS + "\n")
+    return path
+
+
 def kvm_start():
     # x11vnc on a dedicated port (5901), localhost + password; websockify bridges it to
-    # noVNC on localhost:KVM_PORT (plain) — the dashboard reverse-proxies it under /kvm
+    # noVNC on a socket only root reaches — the dashboard reverse-proxies it under /kvm
     # over its own TLS + session, so there's no second cert/login and no LAN exposure.
-    _spawn("x11vnc", ["x11vnc", "-display", ":0", "-rfbport", "5901", "-localhost",
-                      "-passwd", VNC_PASS, "-forever", "-shared", "-noxdamage", "-repeat", "-quiet"],
-           as_user=True, kill_pat="x11vnc -display :0 -rfbport 5901")
-    time.sleep(1.0)
-    _spawn("websockify", ["websockify", "--web", "/usr/share/novnc",
-                          "127.0.0.1:%d" % KVM_PORT, "localhost:5901"],
-           kill_pat="websockify --web")
-    time.sleep(0.8)
-    return {"ok": True, "password": VNC_PASS}
+    import shutil
+    for prog in ("x11vnc", "websockify"):
+        if not shutil.which(prog):
+            return _no("%s is not installed.", prog)
+    with _SVC_LOCK:
+        if not _alive("x11vnc"):
+            try:
+                pw = _vnc_password_file()
+            except (OSError, KeyError):
+                # no /run/user of that user: the desktop has not started
+                return _no("Nobody is logged in at the desktop.")
+            _spawn("x11vnc", ["x11vnc", "-display", ":0", "-rfbport", "5901", "-localhost",
+                              "-passwdfile", "rm:" + pw, "-forever", "-shared", "-noxdamage",
+                              "-repeat", "-quiet"],
+                   as_user=True, kill_pat="x11vnc -display :0 -rfbport 5901")
+            time.sleep(1.0)
+        if not _alive("websockify"):
+            _socket_dir()
+            subprocess.run(["pkill", "-f", "websockify --web"], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+            if os.path.exists(KVM_SOCK):
+                os.unlink(KVM_SOCK)
+            _spawn("websockify", ["websockify", "--web", "/usr/share/novnc",
+                                  "--unix-listen=" + KVM_SOCK, "localhost:5901"])
+            for _ in range(40):
+                if os.path.exists(KVM_SOCK) or not _alive("websockify"):
+                    break
+                time.sleep(0.1)
+        if _alive("x11vnc") and _alive("websockify"):
+            return {"ok": True, "password": VNC_PASS}
+    return _no("The remote desktop did not start.")
 
 
 def kvm_stop():
@@ -2133,15 +2536,29 @@ def kvm_stop():
 
 
 def terminal_start():
+    import shutil
+    if not shutil.which("ttyd"):
+        return _no("%s is not installed.", "ttyd")
     u = desktop_user()
-    # ttyd on loopback only, base-path /terminal, NO auth/TLS of its own — the dashboard
-    # reverse-proxies it under /terminal (its TLS + login session = single sign-on).
-    # Command after `--` so ttyd's getopt can't eat the shell's flags.
-    _spawn("ttyd", ["ttyd", "-i", "lo", "-p", str(TTYD_PORT), "-b", "/terminal",
-                    "-W", "-t", "fontSize=14", "--", "su", "-", u],
-           kill_pat="ttyd -i lo")
-    time.sleep(0.8)
-    return {"ok": True}
+    with _SVC_LOCK:
+        if not _alive("ttyd"):
+            _socket_dir()
+            # one left behind by a service that was killed: nobody is listening on it
+            subprocess.run(["pkill", "-f", "^ttyd -i " + TTYD_SOCK], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+            if os.path.exists(TTYD_SOCK):
+                os.unlink(TTYD_SOCK)
+            # Base path /terminal, no login or TLS of its own: this service passes the
+            # requests on after its own login. -q: it goes away with the last browser,
+            # so no shell stays open for nobody. The command comes after "--", or
+            # ttyd would take the options of the shell as its own.
+            _spawn("ttyd", ["ttyd", "-i", TTYD_SOCK, "-b", "/terminal", "-q",
+                            "-W", "-t", "fontSize=14", "--", "su", "-", u])
+        for _ in range(40):
+            if os.path.exists(TTYD_SOCK) or not _alive("ttyd"):
+                break
+            time.sleep(0.1)
+    return {"ok": True} if _alive("ttyd") else {"ok": False, "error": "The terminal did not start."}
 
 
 def terminal_stop():
@@ -2172,6 +2589,39 @@ def _port_open(port):
         return False
 
 
+def _listener_uid(port):
+    """The account whose program answers on that port of this machine, or None."""
+    found = {}
+    for name in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            with open(name) as f:
+                rows = f.read().splitlines()[1:]
+        except OSError:
+            continue                            # no IPv6 here
+        for ln in rows:
+            c = ln.split()
+            addr, _, p = c[1].rpartition(":")
+            if c[3] == "0A" and int(p, 16) == port:
+                found[addr] = int(c[7])
+    # the exact address wins over "every address", as it does for the kernel
+    for addr in ("0100007F", "0000000000000000FFFF00000100007F", "0" * 8, "0" * 32):
+        if addr in found:
+            return found[addr]
+    return None
+
+
+def _studio_up():
+    """Studio answers, and it is Studio. With the engine stopped any account of the
+    machine could listen there, and it was sent the saved key."""
+    if not _port_open(UNSLOTH_PORT):
+        return False
+    trusted = {0, os.geteuid()}
+    home = _unsloth_home()
+    if home:
+        trusted.add(os.stat(home).st_uid)
+    return _listener_uid(UNSLOTH_PORT) in trusted
+
+
 def _unsloth_installed():
     return os.path.exists("/usr/local/bin/skillfish-unsloth")
 
@@ -2197,7 +2647,7 @@ def _unsloth_first_login():
     trova davanti a una richiesta di accesso e finisce a cercare su internet una
     risposta che non esiste.
 
-    E c'e' una scadenza: se la password non viene cambiata, Unsloth si spegne da
+    E c'è una scadenza: se la password non viene cambiata, Unsloth si spegne da
     solo dopo un'ora. Chi non sa nemmeno di doverla cambiare vede il motore AI
     morire senza motivo apparente.
 
@@ -2234,7 +2684,7 @@ def _unsloth_models():
     sapremmo nemmeno se il motore ha dei modelli.
     """
     key = _unsloth_key()
-    if not key or not _port_open(UNSLOTH_PORT):
+    if not key or not _studio_up():
         return []
     try:
         req = urllib.request.Request("http://127.0.0.1:%d/v1/models" % UNSLOTH_PORT,
@@ -2251,28 +2701,12 @@ UNSLOTH_UPDATE_BIN = "/usr/local/bin/skillfish-unsloth-update"
 
 
 def _unsloth_home():
-    """The home of the user Unsloth is installed for: the dashboard user, else
-    the owner of the graphical session, else the first real user with ~/.unsloth."""
+    """The home of the user Unsloth is installed for, "" when there is none."""
     import pwd
-    candidati = [desktop_user()]
-    try:
-        out = subprocess.run(["loginctl", "list-sessions", "--no-legend"], capture_output=True,
-                             text=True, timeout=5).stdout
-        candidati += [ln.split()[2] for ln in out.splitlines() if len(ln.split()) > 2]
-    except (OSError, subprocess.SubprocessError):
-        # no logind session to ask: fall back to the other candidates below
-        pass
-    candidati += [p.pw_name for p in pwd.getpwall() if 1000 <= p.pw_uid < 65534]
-    for u in candidati:
-        if not u or u == "root":
-            continue
-        try:
-            h = pwd.getpwnam(u).pw_dir
-        except KeyError:
-            continue
-        if os.path.isdir(os.path.join(h, ".unsloth")):
-            return h
-    return ""
+    sys.path.insert(0, "/usr/share/skillfish")
+    import studio_user
+    u = studio_user.find()
+    return pwd.getpwnam(u).pw_dir if u else ""
 
 
 def _unsloth_bootstrap():
@@ -2282,6 +2716,8 @@ def _unsloth_bootstrap():
 
 def _studio(path, data=None, key=None, t=8, method=None):
     """One call to Studio's API; JSON in, JSON out, None when unreachable."""
+    if not _studio_up():
+        return None
     hdr = {"Accept": "application/json"}
     if key:
         hdr["Authorization"] = "Bearer " + key
@@ -2310,7 +2746,7 @@ def _unsloth_version():
     """Version, latest and backend, from Studio when the key allows it; cached
     ten minutes because the update check goes to the network."""
     key = _unsloth_key()
-    if not key or not _port_open(UNSLOTH_PORT):
+    if not key or not _studio_up():
         return {}
     if time.time() - _AI_VER["t"] < 600 and _AI_VER["v"]:
         return _AI_VER["v"]
@@ -2323,6 +2759,16 @@ def _unsloth_version():
              "backend": (be.get("backend") or "") + ((" " + be["installed_tag"]) if be.get("installed_tag") else "")}
         _AI_VER.update(t=time.time(), v=v)
     return v
+
+
+def _unsloth_by_hand():
+    """The settings somebody added to the file: another port, an option of the engine."""
+    try:
+        with open(UNSLOTH_DEFAULT_F) as f:
+            return "".join(x.strip() + "\n" for x in f
+                           if "=" in x and not x.lstrip().startswith(("#", "UNSLOTH_BIND=", "UNSLOTH_PARALLEL=")))
+    except OSError:
+        return ""
 
 
 def _unsloth_conf_read():
@@ -2411,6 +2857,10 @@ def ai_llama():
         return {}
     return {"livello": c.get("livello") or "studio",
             "modello": c.get("modello") or "",
+            "contesto": c.get("contesto", 8192),
+            "code": bool(c.get("code")),
+            "remember": bool(c.get("remember")),
+            "can_remember": bool(c.get("can_remember")),
             "modelli": m.get("modelli") or []}
 
 
@@ -2419,7 +2869,7 @@ def ai_llama():
 LIVELLI_AI = ("studio", "motore", "motore-api")
 
 
-def ai_livello(livello="", modello=""):
+def ai_livello(livello="", modello="", contesto=None, code=None, remember=None):
     """Cambia la scelta. ⚠️ Non accende e non spegne niente: accendere e'
     un'altra rotta, con la sua domanda."""
     # ⚠️ I DUE VALORI ARRIVANO DAL BROWSER E NON ENTRANO NELLA RIGA DI COMANDO.
@@ -2437,7 +2887,7 @@ def ai_livello(livello="", modello=""):
                 scelto = noto
                 break
         if not scelto:
-            return {"ok": False, "errore": "livello sconosciuto"}
+            return {"ok": False, "errore": "Invalid request."}
         cmd.append("livello=" + scelto)
     if modello:
         scelto = ""
@@ -2446,10 +2896,19 @@ def ai_livello(livello="", modello=""):
                 scelto = m.get("file") or ""
                 break
         if not scelto:
-            return {"ok": False, "errore": "modello sconosciuto"}
+            return {"ok": False, "errore": "That model is not on the disk any more."}
         cmd.append("modello=" + scelto)
+    if code is not None:
+        cmd.append("code=%d" % bool(code))
+    if remember is not None:
+        cmd.append("remember=%d" % bool(remember))
+    if contesto is not None:
+        try:
+            cmd.append("contesto=%d" % int(contesto))
+        except (TypeError, ValueError):
+            return {"ok": False, "errore": "Invalid request."}
     if len(cmd) == 2:
-        return {"ok": False, "errore": "niente da cambiare"}
+        return {"ok": False, "errore": "Nothing to change."}
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
     try:
         return json.loads(r.stdout or "{}")
@@ -2465,9 +2924,12 @@ def ai_mode(azione):
     demone della dashboard non si ferma mai, proprio per questo.
     """
     if azione not in ("on", "off", "stato"):
-        return {"ok": False, "errore": "azione sconosciuta"}
+        return {"ok": False, "errore": "Unknown action."}
     r = subprocess.run(["/usr/local/bin/skillfish-ai-mode", azione],
                        capture_output=True, text=True, timeout=120)
+    if r.returncode != 0 and not r.stdout.strip():
+        # it did not even start, and says why
+        return _no((r.stderr or "").strip()[-300:], field="errore")
     try:
         return {"ok": r.returncode == 0, **json.loads(r.stdout or "{}")}
     except ValueError:
@@ -2492,53 +2954,39 @@ def ai_conf_set(d):
         parallel = max(1, min(64, int(d.get("parallel", cur["parallel"]))))
     except (TypeError, ValueError):
         parallel = cur["parallel"]
+    by_hand = _unsloth_by_hand()
     try:
-        with open(UNSLOTH_DEFAULT_F, "w") as f:
-            f.write("# SkillFishOS: read by skillfish-unsloth.service. Written by the Control Center\n"
-                    "# and the Remote Manager; edit by hand if you like, then restart the unit.\n"
-                    "UNSLOTH_BIND=%s\nUNSLOTH_PARALLEL=%d\n" % ("0.0.0.0" if lan else "127.0.0.1", parallel))
+        write_atomic(UNSLOTH_DEFAULT_F,
+                     "# SkillFishOS: read by skillfish-unsloth.service. Written by the Control Center\n"
+                     "# and the Remote Manager; edit by hand if you like, then restart the unit.\n"
+                     "UNSLOTH_BIND=%s\nUNSLOTH_PARALLEL=%d\n" % ("0.0.0.0" if lan else "127.0.0.1", parallel)
+                     + by_hand, 0o644)
     except OSError as e:
         return {"ok": False, "error": str(e)}
     if "autostart" in d:
         subprocess.run(["systemctl", "enable" if d["autostart"] else "disable", UNSLOTH_SVC],
                        capture_output=True, text=True, timeout=60)
-    if (lan, parallel) != (cur["lan"], cur["parallel"]) and _port_open(UNSLOTH_PORT):
+    # the unit, not the port: the engine alone answers on the same one, and
+    # restarting Studio would stop it
+    if (lan, parallel) != (cur["lan"], cur["parallel"]) and unit_active(UNSLOTH_SVC):
         subprocess.Popen(["systemctl", "restart", UNSLOTH_SVC], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return ai_conf()
 
 
-_AI_UPD = {"running": False, "log": [], "rc": None, "t": 0.0}
-
-
 def ai_update_start():
-    """skillfish-unsloth-update in a thread; the log is read back by /api/ai/update."""
-    if _AI_UPD["running"]:
+    """skillfish-unsloth-update as a job; the log is read back by /api/ai/update."""
+    if job_state("unsloth", 0)["running"]:
         return {"ok": True, "running": True}
     if not os.path.exists(UNSLOTH_UPDATE_BIN):
-        return {"ok": False, "error": "skillfish-unsloth-update missing"}
-
-    def worker():
-        _AI_UPD.update(running=True, log=[], rc=None, t=time.time())
-        try:
-            p = subprocess.Popen([UNSLOTH_UPDATE_BIN], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                 text=True, bufsize=1)
-            for ln in iter(p.stdout.readline, ""):
-                _AI_UPD["log"].append(ln.rstrip()[:300])
-                del _AI_UPD["log"][:-400]
-            p.wait()
-            _AI_UPD["rc"] = p.returncode
-        except Exception as e:
-            _AI_UPD["log"].append(str(e))
-            _AI_UPD["rc"] = 1
-        _AI_VER["t"] = 0.0
-        _AI_UPD["running"] = False
-    threading.Thread(target=worker, daemon=True).start()
-    return {"ok": True, "running": True}
+        return _no("%s is not installed.", "skillfish-unsloth-update")
+    return job_start("unsloth", "Unsloth", [[UNSLOTH_UPDATE_BIN]])
 
 
 def ai_update_state():
-    return {"ok": True, "running": _AI_UPD["running"], "rc": _AI_UPD["rc"],
-            "log": "\n".join(_AI_UPD["log"][-80:])}
+    j = job_state("unsloth", 80)
+    if j["done"]:
+        _AI_VER["t"] = 0.0          # read the version again
+    return {"ok": True, "running": j["running"], "rc": j["rc"], "log": j["log"]}
 
 
 def _unsloth_mint_key(password):
@@ -2556,11 +3004,12 @@ def _unsloth_mint_key(password):
 
 def ai_key_create(password):
     if not password:
-        return {"ok": False, "error": "password missing"}
+        return {"ok": False, "error": "Type the password."}
     k, err = _unsloth_mint_key(password)
     if not k:
         return {"ok": False, "error": err}
-    salva_chiave_unsloth(k)
+    if not salva_chiave_unsloth(k):
+        return _no(NOT_SAVED)
     _AI_VER["t"] = 0.0
     return {"ok": True, "has_key": True}
 
@@ -2569,15 +3018,15 @@ def ai_setup(new_password):
     """The first sign-in done for the user: bootstrap password in, their
     password set, a key minted and saved."""
     if not new_password or len(new_password) < 8:
-        return {"ok": False, "error": "password too short (8+)"}
+        return {"ok": False, "error": "The password needs at least 8 characters."}
     try:
         with open(_unsloth_bootstrap()) as f:
             old = f.read().strip()
     except OSError:
-        return {"ok": False, "error": "initial password not found"}
+        return {"ok": False, "error": "The first password was not found: sign in to Unsloth Studio."}
     r = _studio("/api/auth/login", {"username": "unsloth", "password": old})
     if not r or not r.get("access_token"):
-        return {"ok": False, "error": "the initial password is no longer valid: sign in to Studio"}
+        return {"ok": False, "error": "The first password no longer works: sign in to Unsloth Studio."}
     r2 = _studio("/api/auth/change-password", {"current_password": old, "new_password": new_password},
                  key=r["access_token"])
     if not r2 or r2.get("_error"):
@@ -2588,12 +3037,12 @@ def ai_setup(new_password):
 def ai_variants(repo):
     key = _unsloth_key()
     if not key or not repo or "/" not in repo:
-        return {"ok": False, "error": "key or repository missing"}
+        return {"ok": False, "error": "The key or the repository is missing."}
     # un repository di Hugging Face e' utente/nome: due pezzi, niente altro.
     # Il valore arriva dal browser e finisce dentro un indirizzo: si controlla
     # la forma prima, non ci si affida a quote()
     if not re.match(r"^[A-Za-z0-9._-]{1,80}/[A-Za-z0-9._-]{1,120}$", repo):
-        return {"ok": False, "error": "nome del repository non valido"}
+        return {"ok": False, "error": "Invalid repository name."}
     r = _studio("/api/hub/gguf-variants?repo_id=" + urllib.parse.quote(repo, safe=""), key=key, t=40)
     if not r or r.get("_error"):
         return {"ok": False, "error": (r or {}).get("detail") or "no answer"}
@@ -2605,11 +3054,11 @@ def ai_variants(repo):
 def ai_download(repo, variant):
     key = _unsloth_key()
     if not key or not repo:
-        return {"ok": False, "error": "key or repository missing"}
+        return {"ok": False, "error": "The key or the repository is missing."}
     if not re.match(r"^[A-Za-z0-9._-]{1,80}/[A-Za-z0-9._-]{1,120}$", repo):
-        return {"ok": False, "error": "nome del repository non valido"}
+        return {"ok": False, "error": "Invalid repository name."}
     if variant is not None and not re.match(r"^[A-Za-z0-9._-]{1,60}$", str(variant)):
-        return {"ok": False, "error": "variante non valida"}
+        return {"ok": False, "error": "Invalid variant."}
     r = _studio("/api/hub/download", {"repo_id": repo, "gguf_variant": variant}, key=key, t=40)
     if not r or r.get("_error") or not (r.get("accepted") or r.get("state") == "running"):
         return {"ok": False, "error": (r or {}).get("detail") or "Studio did not accept the download"}
@@ -2618,7 +3067,7 @@ def ai_download(repo, variant):
 
 def ai_downloads():
     key = _unsloth_key()
-    if not key or not _port_open(UNSLOTH_PORT):
+    if not key or not _studio_up():
         return {"ok": True, "downloads": []}
     att = (_studio("/api/hub/active-downloads", key=key, t=6) or {}).get("downloads") or []
     out = []
@@ -2637,7 +3086,7 @@ def ai_downloads():
 
 def _unsloth_cached():
     key = _unsloth_key()
-    if not key or not _port_open(UNSLOTH_PORT):
+    if not key or not _studio_up():
         return []
     r = _studio("/v1/models", key=key, t=6) or {}
     return [{"id": m.get("id"), "quant": m.get("quant"), "loaded": bool(m.get("loaded"))}
@@ -2645,9 +3094,9 @@ def _unsloth_cached():
 
 
 def ai_status():
-    running = _port_open(UNSLOTH_PORT)
+    running = _studio_up()
     return {"ok": True, "engine": "unsloth", "running": running,
-            "webui": running, "webui_path": "/unsloth", "port": UNSLOTH_PORT,
+            "webui": running, "port": UNSLOTH_PORT,
             "first_login": _unsloth_first_login() if running else {},
             # solo se c'e' o non c'e': la chiave non esce MAI da qui
             "has_key": bool(_unsloth_key()),
@@ -2655,7 +3104,7 @@ def ai_status():
             "catalog": _unsloth_cached() if running else [],
             "installed": _unsloth_installed() and bool(_unsloth_home()),
             "conf": _unsloth_conf_read(),
-            "update_running": _AI_UPD["running"],
+            "update_running": job_state("unsloth", 0)["running"],
             # ⚠️ Il segno lo scrive skillfish-ai-mode: si guarda quello e non
             # si lancia un comando a ogni giro del riquadro.
             "ai_mode": os.path.exists("/var/lib/skillfish/ai-mode"),
@@ -2681,8 +3130,7 @@ def ai_pull(model):
     # scaricarlo per conto dell'utente, e fingere di poterlo fare sarebbe peggio
     # che dirglielo.
     return {"ok": False,
-            "error": "I modelli si scaricano da Unsloth Studio: apri «Apri Unsloth Studio» "
-                     "e scegli il modello da li'."}
+            "error": "Models are downloaded inside Unsloth Studio."}
 
 
 # ---- "Optimize for AI" (#5): tune GTT cap, KV cache and context for bigger models ----
@@ -2715,7 +3163,7 @@ def _ram_mb():
 def _gtt_cap_mb():
     """Il tetto del GTT che comanda davvero, in MB.
 
-    Stessa regola del driver: amdgpu.gttsize se c'e' e non e' -1 (deprecato dal
+    Stessa regola del driver: amdgpu.gttsize se c'è e non e' -1 (deprecato dal
     kernel 7.x), altrimenti ttm.pages_limit, che sono pagine da 4 KiB. Prima si
     leggeva solo il primo, quindi su un sistema aggiornato la dashboard diceva
     che il GTT non era configurato mentre invece lo era.
@@ -2763,9 +3211,9 @@ def _grub_update():
 def ai_tune_apply(action):
     try:
         if action in ("kv_q8", "kv_f16"):
-            return {"ok": False, "error": "KV cache: si imposta dentro Unsloth Studio"}
+            return {"ok": False, "error": "This is set inside Unsloth Studio."}
         if action == "context":
-            return {"ok": False, "error": "non implementato qui"}
+            return {"ok": False, "error": "This is set inside Unsloth Studio."}
         if action in ("gtt_unlock", "gtt_restore"):
             # ⚠️ Prima "unlock" toglieva amdgpu.gttsize e basta. Con
             # ttm.pages_limit=4194304 in riga di avvio quel gesto non liberava
@@ -2776,15 +3224,15 @@ def ai_tune_apply(action):
             ram = _ram_mb()
             mb = (ram - 1024) if action == "gtt_unlock" else GTT_PREDEFINITO_MB
             if mb < 512:
-                return {"ok": False, "error": "RAM insufficiente per il GTT"}
+                return {"ok": False, "error": "There is not enough memory for this."}
             r = subprocess.run(["skillfish-gtt", str(mb)],
                                capture_output=True, text=True, timeout=180)
             if r.returncode != 0:
                 return {"ok": False,
                         "error": (r.stderr or r.stdout or "skillfish-gtt").strip()[:300]}
             return {"ok": True, "reboot_needed": True,
-                    "note": "Modifica al boot applicata: riavvia per attivarla."}
-        return {"ok": False, "error": "azione sconosciuta"}
+                    "note": "Done: it takes effect after a restart."}
+        return {"ok": False, "error": "Unknown action."}
     except Exception as e:
         return {"ok": False, "error": str(e)}
 
@@ -2805,17 +3253,14 @@ def _unsloth_key():
 
 def ai_chat(model, messages):
     if not isinstance(messages, list):
-        return {"ok": False, "error": "messaggi non validi"}
+        return {"ok": False, "error": "Invalid request."}
 
     if ai_engine() == "unsloth":
-        if not _port_open(UNSLOTH_PORT):
-            return {"ok": False, "error": "Motore AI spento — accendilo dal modulo AI."}
+        if not _studio_up():
+            return {"ok": False, "error": "The AI engine is off: turn it on from the On-device AI card."}
         key = _unsloth_key()
         if not key:
-            return {"ok": False, "error": "Unsloth richiede una API key: creala in Unsloth Studio "
-                                          "(pulsante «Apri Unsloth Studio»), poi scrivila in "
-                                          "/etc/skillfish/unsloth.key, che resta leggibile solo da root. "
-                                          "Non metterla in dashboard.json: quel file lo legge chiunque."}
+            return {"ok": False, "error": "The chat needs an Unsloth key: create it from the On-device AI card."}
         try:
             body = {"messages": messages, "stream": False}
             if model:
@@ -2836,7 +3281,7 @@ def ai_chat(model, messages):
     # apposta perche' domani il motore puo' cambiare. Il giorno in cui risponde
     # altro, senza questa riga si tornava None: chi chiama fa r.get("ok") e si
     # prende un AttributeError, cioe' un errore 500 al posto di una frase.
-    return {"ok": False, "error": "Motore AI sconosciuto: %s" % ai_engine()}
+    return {"ok": False, "error": "Invalid request."}
 
 
 # ---------------- Wake-on-LAN / power schedule ----------------
@@ -2863,18 +3308,25 @@ def wol_info():
             "wol_enabled": bool(re.search(r"Wake-on:\s*\w*g", eth))}
 
 
+def _ran(argv, timeout=10):
+    """Runs a command and says how it went: its last line is the reason of a failure."""
+    r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+    if r.returncode == 0:
+        return {"ok": True}
+    said = (r.stderr or r.stdout or "").strip().splitlines()
+    return {"ok": False, "error": said[-1]} if said else _no("%s failed.", argv[0])
+
+
 def wol_enable(on):
     try:
-        subprocess.run(["ethtool", "-s", _primary_nic(), "wol", "g" if on else "d"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
-        return {"ok": True}
+        return _ran(["ethtool", "-s", _primary_nic(), "wol", "g" if on else "d"])
     except Exception as e:
         return {"ok": False, "error": str(e)}
 
 
 def wol_send(mac):
     if not re.match(r"^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$", mac or ""):
-        return {"ok": False, "error": "MAC non valido"}
+        return {"ok": False, "error": "Invalid MAC address."}
     subprocess.run(["wakeonlan", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return {"ok": True, "mac": mac}
 
@@ -2884,19 +3336,21 @@ def power_schedule(action, minutes):
         m = max(1, int(minutes))
     except Exception:
         m = 1
-    if action == "cancel":
-        subprocess.run(["shutdown", "-c"]); return {"ok": True, "cancelled": True}
-    if action == "reboot":
-        subprocess.run(["shutdown", "-r", "+%d" % m]); return {"ok": True, "in_min": m}
-    if action in ("poweroff", "shutdown"):
-        subprocess.run(["shutdown", "-h", "+%d" % m]); return {"ok": True, "in_min": m}
-    return {"ok": False, "error": "azione sconosciuta"}
+    args = {"cancel": ["-c"], "reboot": ["-r", "+%d" % m],
+            "poweroff": ["-h", "+%d" % m], "shutdown": ["-h", "+%d" % m]}.get(action)
+    if not args:
+        return {"ok": False, "error": "Unknown action."}
+    try:
+        r = _ran(["shutdown"] + args)
+    except (OSError, subprocess.SubprocessError) as e:
+        return {"ok": False, "error": str(e)}
+    return {**r, **({"cancelled": True} if action == "cancel" else {"in_min": m})} if r["ok"] else r
 
 
 # ---------------- auto rules + screen snapshot ----------------
 import urllib.request
 RULES_DEFAULT = {"enabled": True, "temp_limit": 92, "samples": 6}
-_RULES = {"hot": 0, "last_action": "", "armed": True}
+_RULES = {"hot": 0, "last_action": "", "refused": None, "armed": True}
 # Degrees the board has to come down below temp_limit before the rule may act
 # again. See rules_loop.
 RULES_REARM_DEG = 5
@@ -2909,20 +3363,18 @@ def save_conf():
     che si rimette da sola al riavvio: il posto peggiore dove cercare la causa.
     """
     try:
-        with open(CONF, "w") as f:
-            json.dump(CONFIG, f, indent=2)
         # ⚠️ 0644, e non e' una svista. Questo file lo legge anche
         # skillfish-remote-ctl lanciato dall'utente, che e' come
         # l'applicazione sa quali moduli sono accesi. Quando era 0600 root non
         # ci riusciva e disegnava tutte le caselle vuote. Il segreto sta in
         # unsloth.key, che resta 0600.
-        try:
-            os.chmod(CONF, 0o644)
-        except OSError:
-            pass
+        testo = json.dumps(CONFIG, indent=2)
+        write_atomic(CONF, testo, 0o644)
+        # the copy load_conf() falls back on when the first is damaged by hand
+        write_atomic(CONF + ".bak", testo, 0o644)
         return True
     except OSError as e:
-        sys.stderr.write("dashboard: configurazione non salvata in %s (%s)\n"
+        sys.stderr.write("dashboard: settings not saved in %s (%s)\n"
                          % (CONF, e))
         return False
 
@@ -2942,7 +3394,7 @@ def reti_locali():
     u"""Le reti a cui questa macchina e' attaccata, come stringhe CIDR.
 
     Sono esattamente quelle che l'utente considera «casa»: la LAN, e la ZeroTier
-    se c'e' (e' un'interfaccia come le altre, quindi entra da sola). Il loopback
+    se c'è (e' un'interfaccia come le altre, quindi entra da sola). Il loopback
     lo aggiunge chi chiama.
     """
     fuori = []
@@ -2978,7 +3430,7 @@ def reti_ammesse():
         try:
             reti.append(ipaddress.ip_network(v, strict=False))
         except ValueError:
-            sys.stderr.write("rete non valida, la salto: %s\n" % v)
+            sys.stderr.write("dashboard: not a network, skipped: %s\n" % v)
     _RETI["quando"], _RETI["liste"] = ora, reti
     return reti
 
@@ -3006,6 +3458,13 @@ def chiave_unsloth():
         return ""
 
 
+NOT_SAVED = "The setting could not be saved: is the disk full?"
+
+
+def _saved(ok):
+    return {"ok": True} if ok else _no(NOT_SAVED)
+
+
 def salva_chiave_unsloth(valore):
     try:
         if not valore:
@@ -3017,7 +3476,7 @@ def salva_chiave_unsloth(valore):
             f.write(valore.strip() + "\n")
         return True
     except OSError as e:
-        sys.stderr.write("non salvo la chiave: %s\n" % e)
+        sys.stderr.write("dashboard: the Unsloth key was not saved: %s\n" % e)
         return False
 
 
@@ -3035,7 +3494,7 @@ def migra_chiave():
     vecchia = (CONFIG.pop("unsloth_api_key", "") or "").strip()
     if vecchia:
         salva_chiave_unsloth(vecchia)
-        sys.stderr.write("chiave Unsloth spostata in %s\n" % UNSLOTH_KEY_F)
+        sys.stderr.write("dashboard: Unsloth key moved to %s\n" % UNSLOTH_KEY_F)
     save_conf()
 
 
@@ -3048,6 +3507,26 @@ def rules_cfg():
 def vf_governor_attivo():
     return subprocess.run(["systemctl", "is-active", "-q", "skillfish-vf-governor.service"],
                           capture_output=True).returncode == 0
+
+
+def hottest(base="/sys/class/hwmon"):
+    """The higher of the CPU and GPU temperatures, 0 when there is none.
+
+    Read straight from the kernel. The rule used to go through read_all(), a
+    shell script that starts some forty processes: every two seconds, all day,
+    it took 4% of a core from a game or a model with nobody looking at the page
+    (measured on the BC-250 on 29/12/2026)."""
+    top = 0.0
+    for name in glob.glob(os.path.join(base, "hwmon*", "name")):
+        try:
+            with open(name) as f:
+                if f.read().strip() not in ("k10temp", "coretemp", "zenpower", "amdgpu"):
+                    continue
+            with open(os.path.join(os.path.dirname(name), "temp1_input")) as f:
+                top = max(top, int(f.read()) / 1000.0)
+        except (OSError, ValueError):
+            continue
+    return top
 
 
 def rules_loop():
@@ -3070,16 +3549,16 @@ def rules_loop():
         try:
             c = rules_cfg()
             if CONFIG.get("modules", {}).get("rules") and c["enabled"]:
-                v = read_all()
-                temps = [x for x in (v.get("gpu_temp"), v.get("cpu_temp")) if isinstance(x, (int, float))]
-                t = max(temps) if temps else 0
+                t = hottest()
                 if t >= c["temp_limit"]:
                     _RULES["hot"] += 1
                     if _RULES["hot"] >= c["samples"] and _RULES["armed"]:
-                        apply_preset("Stock", gpu=not vf_governor_attivo())
+                        got = apply_preset("Stock", gpu=not vf_governor_attivo())
+                        # a computer that is not a BC-250 has nothing to apply: say so
+                        _RULES["refused"] = None if got.get("ok") else got
                         _RULES["hot"] = 0
                         _RULES["armed"] = False
-                        _RULES["last_action"] = "%s — %d°C ≥ %d°C → preset Stock applicato" % (
+                        _RULES["last_action"] = "%s — %d°C ≥ %d°C" % (
                             time.strftime("%H:%M:%S"), round(t), c["temp_limit"])
                 else:
                     _RULES["hot"] = 0
@@ -3091,28 +3570,30 @@ def rules_loop():
 
 
 # ---------------- AI-Ops (local LLM log diagnosis) ----------------
-def aiops_diagnose(question):
-    # Prima interrogava Ollama sulla 11434 senza autenticazione. Unsloth espone
-    # la stessa forma di API sulla 8888 ma vuole una chiave, quindi passiamo da
-    # ai_chat(), che la chiave la gestisce gia' e sa dire all'utente dove
-    # incollarla se manca.
-    if not _port_open(UNSLOTH_PORT):
-        return {"ok": False, "error": "Motore AI spento: accendilo dal modulo AI."}
+_LANGUAGES = {"it": "Italian", "de": "German", "es": "Spanish", "fr": "French", "pl": "Polish",
+              "pt": "Portuguese", "ru": "Russian", "uk": "Ukrainian"}
+
+
+def aiops_diagnose(question, lang="en"):
+    # ai_chat() looks after the key of the engine, and tells the user where to
+    # paste it when it is missing.
+    if not _studio_up():
+        return {"ok": False, "error": "The AI engine is off: turn it on from the On-device AI card."}
     jrn = subprocess.run(["journalctl", "-p", "warning", "-n", "60", "--no-pager", "-o", "short"],
                          capture_output=True, text=True, timeout=8).stdout
     try:
         with open("/var/log/skillfish-freeze.log") as f:
             frz = f.read()[-1500:]
     except Exception:
-        frz = "(nessun freeze registrato)"
+        frz = "(no freeze recorded)"
     v = read_all()
-    tele = "GPU %s°C / CPU %s°C, GPU %s MHz, %s W, ventola %s RPM" % (
+    tele = "GPU %s°C / CPU %s°C, GPU %s MHz, %s W, fan %s RPM" % (
         v.get("gpu_temp"), v.get("cpu_temp"), v.get("gpu_freq"), v.get("gpu_power"), v.get("fan"))
-    q = question or "Analizza i log e lo stato: ci sono problemi? Causa probabile e come risolvere?"
-    prompt = ("Sei l'assistente di sistema di SkillFishOS su una scheda AMD BC-250. "
-              "Rispondi in italiano, conciso e pratico.\n\n=== Telemetria ===\n%s\n\n"
-              "=== Log freeze ===\n%s\n\n=== journalctl (warning+) ===\n%s\n\n=== Domanda ===\n%s\n" %
-              (tele, frz, jrn[-3000:], q))
+    q = question or "Look at the logs and at the state: is anything wrong? Likely cause, and how to fix it?"
+    prompt = ("You are the system assistant of SkillFishOS on an AMD BC-250 board. "
+              "Answer in %s, short and practical.\n\n=== Telemetry ===\n%s\n\n"
+              "=== Freeze log ===\n%s\n\n=== journalctl (warning+) ===\n%s\n\n=== Question ===\n%s\n" %
+              (_LANGUAGES.get(lang, "English"), tele, frz, jrn[-3000:], q))
     r = ai_chat("", [{"role": "user", "content": prompt}])
     if not r.get("ok"):
         return r
@@ -3121,6 +3602,48 @@ def aiops_diagnose(question):
 
 # ---------------- ZeroTier (remote access from anywhere) ----------------
 _ZT_CMDS = {"info", "listnetworks", "join", "leave"}
+# Debian does not carry it: it comes from its makers' archive, checked against
+# the key we ship. They have no "sid", and the package for trixie is the same.
+ZT_KEY = "/usr/share/skillfish/zerotier.asc"
+ZT_KEYRING = "/etc/apt/keyrings/zerotier.asc"       # ours could be removed, and apt would stop there
+ZT_SOURCE = "/etc/apt/sources.list.d/zerotier.sources"
+ZT_REPO = """Types: deb
+URIs: https://download.zerotier.com/debian/trixie
+Suites: trixie
+Components: main
+Include: zerotier-one
+Signed-By: %s
+"""
+
+
+def zt_known(folder="/etc/apt"):
+    """True when an archive of theirs is already among the sources apt reads: not in a
+    copy with another ending, nor in one that was switched off."""
+    for path in [folder + "/sources.list"] + glob.glob(folder + "/sources.list.d/*.list") + \
+            glob.glob(folder + "/sources.list.d/*.sources"):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                lines = [ln for ln in f if not ln.lstrip().startswith("#")]
+        except OSError:
+            continue            # a folder, or a file gone meanwhile
+        for block in re.split(r"\n[ \t]*\n", "".join(lines)):
+            if re.search(r"https?://download\.zerotier\.com(/|\s|$)", block) and not re.search(r"(?im)^enabled:\s*(no|false|0)\b", block):
+                return True
+    return False
+
+
+def zt_install():
+    if job_state("hub", 0)["running"]:
+        return {"ok": False, "error": "Another operation is already running."}
+    try:
+        if not zt_known():
+            with open(ZT_KEY, encoding="utf-8") as f:
+                write_atomic(ZT_KEYRING, f.read(), 0o644)
+            write_atomic(ZT_SOURCE, ZT_REPO % ZT_KEYRING, 0o644)
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    return job_start("hub", "ZeroTier", [_APT + ["update"], _APT_Y + ["install", "zerotier-one"],
+                                         ["systemctl", "enable", "--now", "zerotier-one.service"]])
 
 
 def _zt(args):
@@ -3138,6 +3661,11 @@ def _zt(args):
 
 
 def zt_status():
+    if not shutil.which("zerotier-cli"):
+        j = job_state("hub", 1)
+        ours = j["title"] == "ZeroTier"
+        return {"ok": True, "installed": False, "installing": ours and j["running"], "address": "", "online": False,
+                "networks": [], "error": j["log"] if ours and j["done"] and j["rc"] else ""}
     info = _zt(["info"])
     parts = info.split()
     address = parts[2] if len(parts) > 2 else ""
@@ -3148,13 +3676,16 @@ def zt_status():
         if len(p) >= 8 and p[1] == "listnetworks" and p[2] != "<nwid>":
             ip = p[8] if len(p) > 8 else "-"
             nets.append({"nwid": p[2], "name": p[3], "status": p[5], "ip": ip})
-    return {"ok": True, "address": address, "online": "ONLINE" in info, "networks": nets}
+    return {"ok": True, "installed": True, "address": address, "online": "ONLINE" in info, "networks": nets}
 
 
 def zt_join(nwid):
     if not re.match(r"^[0-9a-fA-F]{16}$", (nwid or "").strip()):
-        return {"ok": False, "error": "Network ID non valido (16 cifre esadecimali)"}
-    _zt(["join", nwid.strip()])
+        return {"ok": False, "error": "Invalid network ID: it is made of 16 digits, 0-9 and a-f."}
+    said = _zt(["join", nwid.strip()])
+    if "200" not in said:
+        # not installed, its service stopped, or a refusal: its own words, when it has any
+        return {"ok": False, "error": said.splitlines()[-1]} if said else _no("ZeroTier does not answer.")
     return {"ok": True, "nwid": nwid.strip()}
 
 
@@ -3167,6 +3698,27 @@ def zt_leave(nwid):
 # ---------------- HTTP ----------------
 CONFIG = load_conf()
 _login_fails = {}  # ip -> (count, first_ts)
+_LOGIN_LOCK = threading.Lock()
+LOGIN_MAX, LOGIN_WINDOW = 8, 300
+
+
+def login_allowed(ip, now=None):
+    """Counts the attempt before it is made, so a hundred at once do not all pass.
+    When the window is over the count starts again."""
+    now = time.time() if now is None else now
+    with _LOGIN_LOCK:
+        for k in [k for k, (_c, t) in _login_fails.items() if now - t >= LOGIN_WINDOW]:
+            del _login_fails[k]
+        cnt, t0 = _login_fails.get(ip, (0, now))
+        if cnt >= LOGIN_MAX:
+            return False
+        _login_fails[ip] = (cnt + 1, t0)
+        return True
+
+
+def login_ok(ip):
+    with _LOGIN_LOCK:
+        _login_fails.pop(ip, None)
 
 # ============================ IL HUD ============================
 # Il configuratore del pannello sulla scrivania, servito da qui.
@@ -3201,7 +3753,8 @@ def hud_utente():
                            capture_output=True, text=True, timeout=6)
         for riga in (p.stdout or "").splitlines():
             campi = riga.split()
-            if len(campi) >= 3 and campi[2] != "root":
+            # SESSION UID USER SEAT: the greeter of the login screen is not a person
+            if len(campi) >= 3 and campi[1].isdigit() and int(campi[1]) >= 1000:
                 if len(campi) < 4 or campi[3].startswith("seat"):
                     return campi[2]
     except Exception:
@@ -3214,11 +3767,12 @@ def hud_utente():
             if len(campi) == 2 and campi[1] == "conky" and campi[0] != "root":
                 return campi[0]
     except Exception:
-        pass
+        pass                        # no answer from ps: it goes by the account below
+    # nobody at the desktop now (AI mode, or not logged in yet): whose desktop it is
+    import pwd as _pwd
     try:
-        import pwd as _pwd
-        return _pwd.getpwuid(1000).pw_name
-    except Exception:
+        return _pwd.getpwnam(desktop_user()).pw_name
+    except KeyError:
         return ""
 
 
@@ -3228,7 +3782,7 @@ def hud_ambiente(utente):
     ⚠️ Non si inventano: DISPLAY=:0 e' vero quasi sempre e «quasi» qui non basta
     (Wayland, un secondo schermo, un utente entrato due volte). Si legge
     l'ambiente di un processo della sessione, che quei valori li ha per forza
-    giusti — e se non c'e' nessun processo, non c'e' nessuna sessione da
+    giusti — e se non c'è nessun processo, non c'è nessuna sessione da
     aggiornare.
     """
     fuori = {}
@@ -3299,19 +3853,29 @@ def hud_come_utente(utente, argv, ambiente=None, aspetta=True):
 
 
 def hud_stato():
-    u"""Tutto quello che serve alla pagina: scelte, disponibilita', valori."""
+    u"""Tutto quello che serve alla pagina: scelte, disponibilità, valori."""
     if hud_dati is None:
-        return {"ok": False, "errore": "manca /usr/share/skillfish/hud_dati.py"}
+        return _no("%s is not installed.", "skillfish-hud", field="errore")
     utente = hud_utente()
     if not utente:
-        return {"ok": False, "errore": "nessun utente con il desktop"}
+        return {"ok": False, "errore": "No user of the desktop was found."}
     import pwd as _pwd
     try:
         home = _pwd.getpwnam(utente).pw_dir
     except KeyError:
-        return {"ok": False, "errore": "utente sconosciuto: %s" % utente}
+        return {"ok": False, "errore": "No user of the desktop was found."}
     d = hud_dati.dati()
-    pref = hud_dati.leggi_pref(hud_dati.percorso_pref(home))
+    # read as that user: root would follow a link anywhere, and wait on a pipe for ever
+    pref = {}
+    try:
+        pref = json.loads(user_read(utente, hud_dati.percorso_pref(home)))
+    except (OSError, ValueError):
+        # never saved, or damaged: the defaults
+        pass
+    try:
+        on = "hidden=true" not in user_read(utente, hud_dati.percorso_autostart(home)).lower()
+    except OSError:
+        on = False
     return {
         "ok": True,
         "utente": utente,
@@ -3322,8 +3886,8 @@ def hud_stato():
         "dati": dict((k, v) for k, v in d.items() if not isinstance(v, bool)),
         "gpu_util_c_e": bool(d.get("gpu_util_c_e")),
         "bluetooth_c_e": bool(d.get("bluetooth")),
-        "pref": hud_dati.normalizza(pref) if pref else {},
-        "acceso": hud_dati.acceso(hud_dati.percorso_autostart(home)),
+        "pref": hud_dati.normalizza(pref) if pref and isinstance(pref, dict) else {},
+        "acceso": on,
         "conky": bool(subprocess.run(["pgrep", "-u", utente, "-x", "conky"],
                                      capture_output=True).returncode == 0),
     }
@@ -3348,23 +3912,18 @@ def hud_accendi(utente, home, acceso):
         # letterale) e riscriverlo a mano la perderebbe.
         hud_come_utente(utente, ["cp", skel, auto])
     try:
-        with open(auto, encoding="utf-8") as f:
-            righe = [r for r in f.read().split("\n")
-                     if not r.lower().startswith("hidden=")]
-    except (IOError, OSError):
+        righe = [r for r in user_read(utente, auto).split("\n")
+                 if not r.lower().startswith("hidden=")]
+    except OSError:
         righe = []
     if righe:
         if not acceso:
             righe.append("Hidden=true")
         testo = "\n".join(righe).rstrip() + "\n"
         try:
-            with open(auto, "w", encoding="utf-8") as f:
-                f.write(testo)
-            import pwd as _pwd
-            u = _pwd.getpwnam(utente)
-            os.chown(auto, u.pw_uid, u.pw_gid)
-        except (IOError, OSError, KeyError):
-            pass
+            user_write(utente, auto, testo)
+        except OSError as e:
+            sys.stderr.write("dashboard: %s\n" % e)
     subprocess.run(["pkill", "-u", utente, "-x", "conky"], capture_output=True)
     if acceso:
         amb = hud_ambiente(utente)
@@ -3375,48 +3934,73 @@ def hud_accendi(utente, home, acceso):
 def hud_scrivi(pref_in):
     u"""Salva le scelte, rigenera la configurazione, riavvia il pannello."""
     if hud_dati is None:
-        return {"ok": False, "errore": "manca hud_dati.py"}
+        return _no("%s is not installed.", "skillfish-hud", field="errore")
     utente = hud_utente()
     if not utente:
-        return {"ok": False, "errore": "nessun utente con il desktop"}
+        return {"ok": False, "errore": "No user of the desktop was found."}
     import pwd as _pwd
     try:
         u = _pwd.getpwnam(utente)
     except KeyError:
-        return {"ok": False, "errore": "utente sconosciuto: %s" % utente}
+        return {"ok": False, "errore": "No user of the desktop was found."}
     pref = hud_dati.normalizza(pref_in or {})
-    percorso = hud_dati.percorso_pref(u.pw_dir)
-    cartella = os.path.dirname(percorso)
+    # Written as the user: a file of root there would stop the window on the desktop,
+    # which runs as them, from saving ever again.
     try:
-        if not os.path.isdir(cartella):
-            os.makedirs(cartella)
-            os.chown(cartella, u.pw_uid, u.pw_gid)
-        tmp = percorso + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(json.dumps(pref, indent=2, ensure_ascii=False, sort_keys=True))
-        os.rename(tmp, percorso)
-        # ⚠️ I file restano dell'UTENTE: scritti da root resterebbero di root, e
-        # la finestra sulla scrivania — che gira da lui — non potrebbe piu'
-        # salvare. Da remoto sembrerebbe tutto a posto e in locale sarebbe rotto.
-        os.chown(percorso, u.pw_uid, u.pw_gid)
-    except (IOError, OSError) as e:
+        user_write(utente, hud_dati.percorso_pref(u.pw_dir),
+                   json.dumps(pref, indent=2, ensure_ascii=False, sort_keys=True))
+    except OSError as e:
         return {"ok": False, "errore": str(e)}
     # la configurazione la scrive skillfish-hud-config, che e' l'unico posto che
     # sa quali dati la macchina ha davvero e come diventano righe di conky
     rc, uscita = hud_come_utente(utente, [HUD_GEN])
     if rc != 0:
-        return {"ok": False, "errore": uscita[:400] or "skillfish-hud-config ha fallito"}
+        return {"ok": False, "errore": uscita[:400] or "The HUD settings could not be written."}
     hud_accendi(utente, u.pw_dir, pref["mostra"])
     return {"ok": True, "pref": pref, "utente": utente}
 
 
+BODY_MAX = 4 * 1024 * 1024      # a long chat with the local model is the largest
+
+
+class RequestError(Exception):
+    def __init__(self, code, text):
+        Exception.__init__(self, text)
+        self.code = code
+
+
+def answered(route):
+    """Every request gets an answer. An error in a route used to close the connection
+    and the page said "network error", with nothing in the log about what broke."""
+    def wrapped(self):
+        self._sent = False
+        try:
+            route(self)
+        except (BrokenPipeError, ConnectionError, ssl.SSLError, TimeoutError):
+            self.close_connection = True        # the browser went away
+        except RequestError as e:
+            if not self._sent:
+                self._json(e.code, {"ok": False, "error": str(e)})
+        except Exception as e:
+            sys.stderr.write("dashboard: %s %s: %r\n" % (self.command, self.path.split("?")[0], e))
+            if self._sent:
+                self.close_connection = True
+            else:
+                self._json(500, {"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
+    return wrapped
+
+
 class Handler(BaseHTTPRequestHandler):
+    # A connection that says nothing for this long is closed: an open browser tab
+    # makes a new one by itself.
+    timeout = 75
+
     def handle_one_request(self):
         # ⚠️ Il filtro sta QUI e non nei singoli percorsi: dimenticarlo in uno
         # solo vorrebbe dire lasciare una porta aperta senza accorgersene.
         chi = self.client_address[0] if self.client_address else ""
         if not puo_entrare(chi):
-            sys.stderr.write("rifiutato: %s non e' in nessuna rete ammessa\n" % chi)
+            sys.stderr.write("dashboard: refused, %s is in no allowed network\n" % chi)
             try:
                 self.rfile.readline(65537)
                 # ⚠️ Niente send_response() qui: si appoggia a requestline,
@@ -3448,9 +4032,14 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, code, body=b"", ctype="application/json", extra=None):
         if isinstance(body, str):
             body = body.encode()
+        self._sent = True
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        if ctype.startswith("text/html"):
+            # Names of applications, sensors and snapshots come from outside. The
+            # pages escape them; this is the second lock on the same door.
+            self.send_header("Content-Security-Policy", CSP)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         for k, v in (extra or {}):
@@ -3462,26 +4051,62 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def _json(self, code, obj, extra=None):
-        self._send(code, json.dumps(obj), "application/json", extra)
+        self._send(code, json.dumps(localized(obj, self._lang())), "application/json", extra)
+
+    def _lang(self):
+        """The language of the page: the choice made in the panel, else the browser's."""
+        asked = self.headers.get("Accept-Language") or ""
+        for word in (self._cookie("sflang"), re.split("[-,;]", asked, maxsplit=1)[0].strip()):
+            if len(word) == 2 and word.isalpha() and word.isascii():
+                return word.lower()
+        return "en"
+
+    def _cookie(self, wanted):
+        for c in (self.headers.get("Cookie") or "").split(";"):
+            name, _, value = c.strip().partition("=")
+            if name == wanted:
+                return value
+        return ""
+
+    def _token(self):
+        return self._cookie("sfdash")
 
     def _user(self):
-        c = self.headers.get("Cookie", "")
-        m = re.search(r"sfdash=([^;]+)", c)
-        return check_token(m.group(1)) if m else None
+        t = self._token()
+        return check_token(t) if t else None
 
     def _body(self):
-        n = int(self.headers.get("Content-Length", 0) or 0)
+        """The body of the request. The length comes from outside: without a limit a
+        single request, even before the login, could fill the memory."""
+        try:
+            n = int(self.headers.get("Content-Length", 0) or 0)
+        except ValueError:
+            n = -1
+        if not 0 <= n <= BODY_MAX:
+            self.close_connection = True
+            raise RequestError(413 if n > BODY_MAX else 400, "request too large" if n > BODY_MAX else "bad request")
         return self.rfile.read(n) if n else b""
 
     def _mod(self, name):
         return bool(CONFIG.get("modules", {}).get(name))
 
+    def _from_here(self):
+        """The request comes from a page of this panel. The cookie alone does not say
+        it: for a browser another port of the same machine is the same site."""
+        site = self.headers.get("Sec-Fetch-Site")
+        if site:
+            return site in ("same-origin", "none")
+        origin = self.headers.get("Origin")
+        return not origin or urllib.parse.urlparse(origin).netloc == self.headers.get("Host")
+
     def _guard(self, mod):
         """Return True if request is allowed (authed + module on), else send error."""
         if not self._user():
             self._json(401, {"error": "auth"}); return False
+        if self.headers.get("Upgrade") and not self._from_here():
+            self._json(403, {"error": "This request does not come from the panel."}); return False
         if mod and not self._mod(mod):
-            self._json(403, {"error": "modulo disattivato"}); return False
+            self._json(403, {"error": "This card is turned off in the settings."}); return False
         return True
 
     def _proxy(self, port, strip_prefix=None):
@@ -3494,43 +4119,59 @@ class Handler(BaseHTTPRequestHandler):
             if not path.startswith("/"):
                 path = "/" + path
         is_ws = self.headers.get("Upgrade", "").lower() == "websocket"
+        body = self._body()
         try:
-            b = socket.create_connection(("127.0.0.1", port), timeout=10)
-        except Exception:
-            return self._json(502, {"error": "servizio non avviato"})
+            if isinstance(port, str):
+                b = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                b.settimeout(10)
+                b.connect(port)
+            else:
+                b = socket.create_connection(("127.0.0.1", port), timeout=10)
+        except OSError:
+            return self._json(502, {"error": "The service is not running."})
+        self._sent = True
         out = ["%s %s HTTP/1.1" % (self.command, path)]
         for k, v in self.headers.items():
             if k.lower() in ("host", "connection"):
                 continue
+            if k.lower() == "cookie":
+                # our session is ours: the program behind has no use for it
+                v = "; ".join(c.strip() for c in v.split(";") if c.split("=")[0].strip() != "sfdash")
+                if not v:
+                    continue
             out.append("%s: %s" % (k, v))
-        out.append("Host: 127.0.0.1:%d" % port)
+        out.append("Host: 127.0.0.1" + ("" if isinstance(port, str) else ":%d" % port))
         out.append("Connection: " + ("Upgrade" if is_ws else "close"))
-        body = b""
-        clen = int(self.headers.get("Content-Length", 0) or 0)
-        if clen:
-            body = self.rfile.read(clen)
+        b.settimeout(60)
         b.sendall(("\r\n".join(out) + "\r\n\r\n").encode() + body)
         self.close_connection = True
         cli = self.connection
         if is_ws:
-            b.setblocking(False); cli.setblocking(False)
+            # Blocking sockets with a time limit. They were non-blocking, and sendall()
+            # on one of those fails as soon as the buffer is full: a screen that
+            # changed a lot, or a long listing in the terminal, cut the connection.
+            cli.settimeout(60)
             try:
                 while True:
-                    r, _, x = select.select([cli, b], [], [cli, b], 300)
-                    if x or not r:
+                    # TLS may hold data already read from the socket: select() does not
+                    # see it, and would wait for more with a key press in its pocket
+                    r = [cli] if cli.pending() else select.select([cli, b], [], [], 300)[0]
+                    if not r:
                         break
-                    stop = False
+                    gone = False
                     for s in r:
                         try:
                             data = s.recv(65536)
-                        except Exception:
-                            data = b""
+                        except TimeoutError:
+                            continue            # half a TLS record: the rest will come
                         if not data:
-                            stop = True; break
+                            gone = True
+                            break
                         (b if s is cli else cli).sendall(data)
-                    if stop:
+                    if gone:
                         break
-            except Exception:
+            except OSError:
+                # one of the two went away: the connection is over
                 pass
             finally:
                 try: b.close()
@@ -3543,15 +4184,16 @@ class Handler(BaseHTTPRequestHandler):
                         break
                     cli.sendall(chunk)
             except Exception:
-                pass
+                pass                        # one of the two sides went away: the session is over
             finally:
                 try: b.close()
-                except Exception: pass
+                except Exception: pass  # already closed by the other side
 
     def _client_ip(self):
         return self.client_address[0]
 
     # --- routing ---
+    @answered
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
         # reverse-proxied interactive services (single sign-on via the dashboard session)
@@ -3559,8 +4201,10 @@ class Handler(BaseHTTPRequestHandler):
             if not self._guard("terminal"):
                 return
             if not _alive("ttyd"):
-                terminal_start()
-            return self._proxy(TTYD_PORT)
+                r = terminal_start()
+                if not r["ok"]:
+                    return self._json(502, r)
+            return self._proxy(TTYD_SOCK)
         if path == "/kvm" or path.startswith("/kvm/"):
             if not self._guard("kvm"):
                 return
@@ -3568,20 +4212,17 @@ class Handler(BaseHTTPRequestHandler):
             # before the desktop session exists, while websockify stays up with
             # nothing behind it. _spawn() skips the half that is still alive.
             if not (_alive("x11vnc") and _alive("websockify")):
-                kvm_start()
-            return self._proxy(KVM_PORT, "/kvm")
-        if path == "/unsloth" or path.startswith("/unsloth/"):
-            # Unsloth Studio binds to loopback only; the dashboard is the LAN door and
-            # has already authenticated the user via PAM before we get here.
-            if not self._guard("ai"):
-                return
-            if not _port_open(UNSLOTH_PORT):
-                ai_start()
-            return self._proxy(UNSLOTH_PORT, "/unsloth")
+                r = kvm_start()
+                if not r["ok"]:
+                    return self._json(502, r)
+            return self._proxy(KVM_SOCK, "/kvm")
         if path in ("/", "/index.html"):
             return self._serve_file("index.html", "text/html; charset=utf-8")
         if path.startswith("/static/"):
             return self._serve_file(path[len("/static/"):], None)
+        if path == "/api/theme.js":
+            return self._send(200, theme_script(), "application/javascript",
+                              [("Cache-Control", "no-cache")])
         if path == "/api/i18n":
             # Il dizionario condiviso, per le pagine web. Senza autenticazione
             # come /static/: sono gli stessi file che stanno nei pacchetti.
@@ -3619,8 +4260,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/tuner":
             if not self._guard("tuner"):
                 return
-            ps = [{"name": p.get("name"), "desc": p.get("desc_it") or p.get("desc", "")} for p in list_presets()]
-            return self._json(200, {"presets": ps, "state": tuner_cmd([{"cmd": "get"}])})
+            la = self._lang()
+            ps = [{"name": p.get("name"), "label": p.get("name_" + la) or p.get("name"),
+                   "desc": p.get("desc_" + la) or p.get("desc_en") or p.get("desc", ""),
+                   "cpu": (p.get("cpu") or {}).get("frequency")} for p in list_presets()]
+            return self._json(200, {"presets": ps, "state": tuner_cmd([{"cmd": "get"}]),
+                                    "limits": tuner_cmd([{"cmd": "cpu-limits"}]).get("data") or {}, "bc250": e_bc250()})
         if path == "/api/tuner/cu-profiles":
             if not self._guard("tuner"):
                 return
@@ -3685,16 +4330,12 @@ class Handler(BaseHTTPRequestHandler):
             s = ventola_stato()
             return self._json(200, {
                 "ok": bool(s),
+                "error": "" if s else "The fan service is off: without it there are no sensors to read.",
                 "demone": ventola_demone(),
                 "stato": s,
                 "conf": ventola_conf(),
                 "prova": ventola_prova_esito(),
             })
-        if path == "/api/tuner/fan-curve":
-            if not self._guard("tuner"):
-                return
-            cur = fan_curve_load()
-            return self._json(200, {"ok": True, "curve": cur, "preview": fan_curve_pct(cur)})
         if path == "/api/logs":
             if not self._guard("logs"):
                 return
@@ -3713,7 +4354,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return self._json(200, cluster_stato())
         if path == "/api/ai/mode":
-            if not self._guard("ai"):
+            # Always, even with the AI card off: the button that brings the desktop back needs it.
+            if not self._guard(None):
                 return
             return self._json(200, ai_mode("stato"))
         if path == "/api/ai/conf":
@@ -3741,7 +4383,14 @@ class Handler(BaseHTTPRequestHandler):
             if not self._guard("rules"):
                 return
             c = rules_cfg()
-            c["last_action"] = _RULES["last_action"]
+            if _RULES["last_action"]:
+                lang, no = self._lang(), _RULES["refused"]
+                words = i18n_voci(lang)
+                if no:
+                    done = "Stock: %s — %s" % (words.get("not applied", "not applied"), _error_of(localized(no, lang)) or "?")
+                else:
+                    done = words.get("Preset «%s» applied", "Preset «%s» applied") % "Stock"
+                c["last_action"] = "%s → %s" % (_RULES["last_action"], done)
             return self._json(200, c)
         if path == "/api/zerotier":
             if not self._guard("zerotier"):
@@ -3801,9 +4450,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/hub/log":
             if not self._guard("hub"):
                 return
-            return self._json(200, {"running": _HUBJOB["running"], "title": _HUBJOB["title"],
-                                    "log": "\n".join(_HUBJOB["log"]), "done": _HUBJOB["done"],
-                                    "rc": _HUBJOB["rc"]})
+            return self._json(200, hub_job())
         if path == "/api/config":
             if not self._user():
                 return self._json(401, {"error": "auth"})
@@ -3811,38 +4458,43 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"modules": CONFIG.get("modules", {}), "catalogue": cat})
         return self._json(404, {"error": "not found"})
 
+    @answered
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
+        # read before any answer: what stays on the connection becomes the beginning of
+        # the next request
+        raw = self._body()
+        if not self._from_here():
+            return self._json(403, {"error": "This request does not come from the panel."})
         if path == "/api/login":
-            return self._login()
+            return self._login(raw)
         if path == "/api/logout":
+            revoke_token(self._token())
             return self._json(200, {"ok": True},
                               extra=[("Set-Cookie", "sfdash=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict")])
         if not self._user():
             return self._json(401, {"error": "auth"})
         try:
-            data = json.loads(self._body() or b"{}")
-        except Exception:
-            data = {}
+            data = json.loads(raw or b"{}")
+        except ValueError:
+            return self._json(400, {"ok": False, "error": "bad request"})
+        if not isinstance(data, dict):
+            return self._json(400, {"ok": False, "error": "bad request"})
         if path == "/api/gddr6":
             if not self._guard("telemetry"):
-                return
+                return None
             azione = data.get("azione")
             if azione not in ("avvia", "ferma"):
-                return self._json(400, {"ok": False, "errore": "azione: avvia | ferma"})
+                return self._json(400, {"ok": False, "errore": "Unknown action."})
             return self._json(200, gddr6_helper(azione))
         if path == "/api/tuner/preset":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, apply_preset(data.get("name")))
-        if path == "/api/tuner/govmode":
-            if not self._guard("tuner"):
-                return
-            return self._json(200, tuner_cmd([{"cmd": "gov-mode", "mode": data.get("mode", "balanced")}]))
         if path == "/api/tuner/cpu-cores":
             # live CPU hotplug — same idea as the CU grid, but for the CPU side
             if not self._guard("tuner"):
-                return
+                return None
             if "smt" in data:
                 return self._json(200, tuner_cmd([{"cmd": "cpu-smt", "on": bool(data["smt"])}]))
             if "cores" in data:
@@ -3850,28 +4502,28 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, tuner_cmd([{"cmd": "cpu-cores"}]))
         if path == "/api/tuner/gpu-calibrate":
             if not self._guard("tuner"):
-                return
+                return None
             if data.get("azione") == "ferma":
                 return self._json(200, calibra_ferma())
             return self._json(200, calibra_avvia())
         if path == "/api/tuner/scx":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "scx-set", "on": bool(data.get("on"))}]))
         if path == "/api/tuner/cpu-gov":
             if not self._guard("tuner"):
-                return
+                return None
             if data.get("pstates"):
                 # update-grub runs inside: give it time
                 return self._json(200, tuner_cmd([{"cmd": "cpu-pstates-set", "on": True}], timeout=240))
             return self._json(200, tuner_cmd([{"cmd": "cpu-gov-set", "gov": str(data.get("gov", ""))}], timeout=90))
         if path == "/api/hud/conf":
             if not self._guard("hud"):
-                return
+                return None
             return self._json(200, hud_scrivi(data.get("pref") or data))
         if path == "/api/hud/mostra":
             if not self._guard("hud"):
-                return
+                return None
             # ⚠️ Il solo interruttore non tocca le scelte: chi spegne il HUD
             # vuole ritrovare le sue voci quando lo riaccende, non un HUD
             # vuoto o quello di serie.
@@ -3885,12 +4537,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, hud_scrivi(pref))
         if path == "/api/snapshots":
             if not self._guard("snapshots"):
-                return
+                return None
             return self._json(200, snapshots_azione(
                 data.get("azione"), data.get("num"), data.get("nota")))
         if path == "/api/ventola/conf":
             if not self._guard("ventola"):
-                return
+                return None
             c = ventola_conf()
             # ⚠️ Si aggiorna solo cio' che e' arrivato: il web manda un pezzo
             # per volta (la curva, oppure il minimo) e non deve poter azzerare
@@ -3902,38 +4554,26 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, ventola_scrivi(c))
         if path == "/api/ventola/etichette":
             if not self._guard("ventola"):
-                return
+                return None
             return self._json(200, ventola_etichette(data))
+        if path == "/api/ventola/accendi":
+            if not self._guard("ventola"):
+                return None
+            return self._json(200, ventola_accendi())
         if path == "/api/ventola/prova":
             if not self._guard("ventola"):
-                return
+                return None
             return self._json(200, ventola_prova(data.get("pwm"), data.get("fan")))
-        if path == "/api/tuner/fan":
-            if not self._guard("tuner"):
-                return
-            if ventola_demone():
-                return self._json(200, ventola_percentuale(int(data.get("pct", 45)),
-                                                           data.get("mode", "auto")))
-            return self._json(200, tuner_cmd([{"cmd": "apply-fan", "mode": data.get("mode", "auto"),
-                                               "pct": int(data.get("pct", 45))}]))
         if path == "/api/tuner/cpu":
             if not self._guard("tuner"):
-                return
+                return None
             cmd = "persist-cpu" if data.get("persist") else "apply-cpu"
             return self._json(200, tuner_cmd([{"cmd": cmd, "mhz": int(data.get("mhz", 3700)),
                                                "scale": int(data.get("scale", 0)),
                                                "temp": int(data.get("temp", 85))}]))
-        if path == "/api/tuner/gpu":
-            if not self._guard("tuner"):
-                return
-            return self._json(200, tuner_cmd([{"cmd": "apply-gpu",
-                                               "minmhz": int(data.get("minmhz", 350)),
-                                               "minmv": int(data.get("minmv", 700)),
-                                               "maxmhz": int(data.get("maxmhz", 2200)),
-                                               "maxmv": int(data.get("maxmv", 1000))}]))
         if path == "/api/tuner/cu":
             if not self._guard("tuner"):
-                return
+                return None
             rows = data.get("rows", [])
             try:
                 rows = [int(x) & 0x1f for x in rows][:4]
@@ -3942,94 +4582,82 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, tuner_cmd([{"cmd": "cu-apply", "rows": rows}]))
         if path == "/api/tuner/cu-test":
             if not self._guard("tuner"):
-                return
-            return self._json(200, tuner_cmd([{"cmd": "cu-test"}], timeout=240))
+                return None
+            return self._json(200, tuner_cmd([{"cmd": "cu-test"}], timeout=900))
         if path == "/api/tuner/cu-profile":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, cu_profile_op(data.get("action"), data.get("name"), data.get("rows")))
-        if path == "/api/tuner/fan-curve":
-            if not self._guard("tuner"):
-                return
-            return self._json(200, fan_curve_save(data))
         if path == "/api/tuner/vram":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "set-vram", "mb": int(data.get("mb", 8192))}]))
         if path == "/api/tuner/cpu-prova":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, cc_prova_cpu_post(data))
         if path == "/api/tuner/coreunlock":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, cc_coreunlock_post(data))
         if path == "/api/tuner/test-cpu":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "test-cpu", "mhz": int(data.get("mhz", 3700)),
                                                "scale": int(data.get("scale", 0)),
                                                "temp": int(data.get("temp", 85))}], timeout=150))
-        if path == "/api/tuner/test-gpu":
-            if not self._guard("tuner"):
-                return
-            return self._json(200, tuner_cmd([{"cmd": "test-gpu",
-                                               "minmhz": int(data.get("minmhz", 350)),
-                                               "minmv": int(data.get("minmv", 700)),
-                                               "maxmhz": int(data.get("maxmhz", 2200)),
-                                               "maxmv": int(data.get("maxmv", 1000))}], timeout=150))
         if path == "/api/tuner/suggest-uv":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "suggest-uv", "mhz": int(data.get("mhz", 3700))}], timeout=150))
         if path == "/api/tuner/gov":
             if not self._guard("tuner"):
-                return
+                return None
             return self._json(200, cc_gov_post(data))
         if path == "/api/giochi/mesa":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, cc_mesa_set(data.get("app"), bool(data.get("on"))))
         if path == "/api/giochi/mesa-sistema":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "mesa-sistema-set", "on": bool(data.get("on"))}], timeout=60))
         if path == "/api/giochi/scx-azzera":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, tuner_cmd([{"cmd": "scx-azzera"}]))
         if path == "/api/giochi/fsr4":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, cc_fsr4_set(data.get("app"), bool(data.get("on"))))
         if path == "/api/giochi/proton-default":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, cc_proton_default(data.get("dove"), data.get("nome")))
         if path == "/api/giochi/proton-fix":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, cc_proton_fix(data.get("nome")))
         if path == "/api/giochi/freefg":
             if not self._guard("giochi"):
-                return
+                return None
             return self._json(200, cc_freefg_post(data))
         if path == "/api/profili":
             if not self._guard("profili"):
-                return
+                return None
             return self._json(200, cc_profilo_applica(data.get("chiave")))
         if path == "/api/hub/op":
             if not self._guard("hub"):
-                return
+                return None
             return self._json(200, hub_op(data.get("op"), data.get("backend", "apt"), data.get("pkg")))
         if path == "/api/hub/refresh":
             if not self._guard("hub"):
-                return
+                return None
             cat_build_async()
             return self._json(200, {"ok": True, "building": True})
         if path == "/api/hub/source":
             if not self._guard("hub"):
-                return
+                return None
             return self._json(200, hub_source_toggle(data.get("name"), bool(data.get("enable"))))
         if path == "/api/power":
             if not self._user():
@@ -4039,79 +4667,82 @@ class Handler(BaseHTTPRequestHandler):
                 subprocess.Popen(["systemctl", "reboot"]); return self._json(200, {"ok": True})
             if a in ("poweroff", "shutdown"):
                 subprocess.Popen(["systemctl", "poweroff"]); return self._json(200, {"ok": True})
-            return self._json(400, {"error": "azione sconosciuta"})
+            return self._json(400, {"error": "Unknown action."})
         if path == "/api/launch":
             if not self._guard("launcher"):
-                return
+                return None
             apps = {"console": ["/usr/local/bin/skillfish-gaming-mode"],
                     "monitor": ["/usr/local/bin/skillfish-monitor"],
                     "tuner": ["/usr/local/bin/skillfish-tuner"],
                     "hub": ["/usr/local/bin/skillfish-hub"],
                     "ai": ["/usr/local/bin/skillfish-ai-panel"]}
             cmd = apps.get(data.get("what"))
-            return self._json(200, launch_app(cmd) if cmd else {"ok": False, "error": "app sconosciuta"})
+            return self._json(200, launch_app(cmd) if cmd else {"ok": False, "error": "Unknown app."})
         if path == "/api/kvm/start":
             if not self._guard("kvm"):
-                return
+                return None
             return self._json(200, kvm_start())
         if path == "/api/kvm/stop":
             if not self._guard("kvm"):
-                return
+                return None
             return self._json(200, kvm_stop())
         if path == "/api/terminal/start":
             if not self._guard("terminal"):
-                return
+                return None
             return self._json(200, terminal_start())
         if path == "/api/terminal/stop":
             if not self._guard("terminal"):
-                return
+                return None
             return self._json(200, terminal_stop())
         if path == "/api/ai/start":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_start())
         if path == "/api/ai/stop":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_stop())
         if path == "/api/ai/tune":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_tune_apply(data.get("action")))
         if path == "/api/wol/enable":
             if not self._guard("wol"):
-                return
+                return None
             return self._json(200, wol_enable(bool(data.get("on", True))))
         if path == "/api/wol/send":
             if not self._guard("wol"):
-                return
+                return None
             return self._json(200, wol_send(data.get("mac")))
         if path == "/api/wol/schedule":
             if not self._guard("wol"):
-                return
+                return None
             return self._json(200, power_schedule(data.get("action"), data.get("minutes", 1)))
         if path == "/api/rules":
             if not self._guard("rules"):
-                return
+                return None
             cfg = rules_cfg()
             if "enabled" in data:
                 cfg["enabled"] = bool(data["enabled"])
             if "temp_limit" in data:
                 cfg["temp_limit"] = max(70, min(100, int(data["temp_limit"])))
             CONFIG["rules_cfg"] = cfg
-            save_conf()
-            return self._json(200, {"ok": True, **cfg})
+            return self._json(200, {**(_saved(save_conf())), **cfg})
         if path == "/api/aiops/diagnose":
             if not self._guard("aiops"):
-                return
-            return self._json(200, aiops_diagnose(data.get("question")))
+                return None
+            return self._json(200, aiops_diagnose(data.get("question"), self._lang()))
         if path == "/api/zerotier/join":
             if not self._guard("zerotier"):
-                return
+                return None
             return self._json(200, zt_join(data.get("nwid")))
+        if path == "/api/zerotier/install":
+            if not self._guard("zerotier"):
+                return None
+            return self._json(200, zt_install())
         if path == "/api/zerotier/leave":
             if not self._guard("zerotier"):
-                return
+                return None
             return self._json(200, zt_leave(data.get("nwid")))
         if path == "/api/config":
             if not self._user():
@@ -4119,12 +4750,11 @@ class Handler(BaseHTTPRequestHandler):
             mod = data.get("module")
             if mod in MODULE_META:
                 CONFIG.setdefault("modules", {})[mod] = bool(data.get("on"))
-                save_conf()
-                return self._json(200, {"ok": True, "modules": CONFIG["modules"]})
-            return self._json(400, {"error": "modulo sconosciuto"})
+                return self._json(200, {**_saved(save_conf()), "modules": CONFIG["modules"]})
+            return self._json(400, {"error": "Invalid request."})
         if path == "/api/ai/pull":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_pull(data.get("model")))
         if path == "/api/ai/key":
             # Salvare la chiave API di Unsloth dalla dashboard invece che a mano
@@ -4133,82 +4763,81 @@ class Handler(BaseHTTPRequestHandler):
             # rotti: il messaggio d'errore diceva gia' cosa fare, ma nessuno
             # arrivava a leggerlo.
             if not self._guard("ai"):
-                return
+                return None
             k = (data.get("key") or "").strip()
             if k and not re.match(r"^sk-[A-Za-z0-9._-]{8,200}$", k):
-                return self._json(400, {"ok": False, "error": "chiave non valida"})
-            if k:
-                salva_chiave_unsloth(k)
-            else:
-                salva_chiave_unsloth("")
-            save_conf()
-            return self._json(200, {"ok": True, "has_key": bool(k)})
+                return self._json(400, {"ok": False, "error": "This does not look like an Unsloth key."})
+            return self._json(200, {**_saved(salva_chiave_unsloth(k)), "has_key": bool(_unsloth_key())})
         if path == "/api/ai/chat":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_chat(data.get("model"), data.get("messages")))
         if path == "/api/ai/update":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_update_start())
         if path == "/api/ai/livello":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_livello(data.get("livello", ""),
-                                              data.get("modello", "")))
+                                              data.get("modello", ""),
+                                              data.get("contesto"), data.get("code"),
+                                              data.get("remember")))
         if path == "/api/ai/mode":
-            if not self._guard("ai"):
-                return
-            # ⚠️ E' QUI CHE SI TORNA AL DESKTOP. Con la modalita' accesa il
-            # Control Center non esiste piu': questa e' l'unica strada che non
-            # passa da ssh, e il demone della dashboard non si ferma mai
-            # proprio per questo.
+            # ⚠️ This is the way back to the desktop. With AI mode on the Control
+            # Center is gone, and this is the only road that is not ssh. The AI
+            # card is off on a new system: it stops who turns the mode on, never
+            # who turns it off.
+            if not self._guard("ai" if data.get("azione") == "on" else None):
+                return None
             return self._json(200, ai_mode(data.get("azione", "stato")))
         if path == "/api/ai/conf":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_conf_set(data))
         if path == "/api/ai/setup":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_setup(data.get("password") or ""))
         if path == "/api/ai/keycreate":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_key_create(data.get("password") or ""))
         if path == "/api/ai/download":
             if not self._guard("ai"):
-                return
+                return None
             return self._json(200, ai_download((data.get("repo_id") or "").strip(), data.get("variant")))
         return self._json(404, {"error": "not found"})
 
-    def _login(self):
+    def _login(self, raw):
         ip = self._client_ip()
-        cnt, t0 = _login_fails.get(ip, (0, time.time()))
-        if cnt >= 8 and time.time() - t0 < 300:
-            return self._json(429, {"error": "too many attempts, wait a few minutes"})
+        if not login_allowed(ip):
+            return self._json(429, {"error": "Too many attempts: wait a few minutes."})
         try:
-            data = json.loads(self._body() or b"{}")
-        except Exception:
+            data = json.loads(raw or b"{}")
+        except ValueError:
             data = {}
-        user = (data.get("user") or desktop_user() or "").strip()
-        pw = data.get("pass") or ""
+        if not isinstance(data, dict):
+            data = {}
+        user = str(data.get("user") or desktop_user() or "").strip()
+        pw = str(data.get("pass") or "")
         if user and pw and pam_check(user, pw):
-            _login_fails.pop(ip, None)
+            if not may_administer(user):
+                return self._json(403, {"error": "This user cannot administer the machine."})
+            login_ok(ip)        # after the check above: a guest does not clear the count
             tok = make_token(user)
             return self._json(200, {"ok": True, "user": user},
                               extra=[("Set-Cookie",
                                       "sfdash=%s; Max-Age=%d; Path=/; HttpOnly; SameSite=Strict; Secure"
                                       % (tok, SESSION_TTL))])
-        _login_fails[ip] = (cnt + 1, t0 if cnt else time.time())
-        return self._json(401, {"error": "invalid credentials"})
+        return self._json(401, {"error": "Wrong user or password."})
 
     def _serve_file(self, rel, ctype):
         rel = rel.lstrip("/")
         # canonicalise and ensure the resolved path stays inside WEB (no traversal)
         root = os.path.realpath(WEB)
         full = os.path.realpath(os.path.join(root, rel))
-        if full != root and not full.startswith(root + os.sep):
+        if not full.startswith(root + os.sep):
             return self._json(403, {"error": "no"})
         if not os.path.isfile(full):
             return self._json(404, {"error": "not found"})
@@ -4221,10 +4850,12 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, f.read(), ctype)
 
     def _sse_telemetry(self):
+        self._sent = True
+        self.close_connection = True
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
-        self.send_header("Connection", "keep-alive")
+        self.send_header("Connection", "close")
         self.end_headers()
         st = [None]
         try:
@@ -4240,8 +4871,56 @@ class Handler(BaseHTTPRequestHandler):
             return
 
 
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' https: data:; connect-src 'self'; frame-ancestors 'self'; "
+       "object-src 'none'; base-uri 'none'; form-action 'self'")
+
+
+class Server(ThreadingHTTPServer):
+    """TLS is negotiated in the thread of each connection.
+
+    With the listening socket wrapped, the handshake was done by accept(), one at a
+    time: a client that opened a connection and said nothing (a port scan, a phone
+    out of range) stopped the panel for everybody."""
+    daemon_threads = True
+    request_queue_size = 64
+
+    def __init__(self, addr, handler, ctx):
+        ThreadingHTTPServer.__init__(self, addr, handler)
+        self.ctx = ctx
+
+    def finish_request(self, request, client_address):
+        request.settimeout(10)
+        try:
+            tls = self.ctx.wrap_socket(request, server_side=True)
+        except (OSError, ValueError):
+            return          # not TLS, or gone: nothing to answer to
+        try:
+            self.RequestHandlerClass(tls, client_address, self)
+        except OSError:
+            # the browser closed the connection in the middle of an answer
+            pass
+        finally:
+            try:
+                tls.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                # already closed by the other side
+                pass
+            tls.close()
+
+
+def cert_ok():
+    """The pair is there and can be loaded: a file cut in half used to stop the
+    service at every start, for ever."""
+    try:
+        ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(CERT_F, KEY_F)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
 def ensure_cert():
-    if os.path.isfile(CERT_F) and os.path.isfile(KEY_F):
+    if cert_ok():
         return
     host = subprocess.run("hostname", capture_output=True, text=True).stdout.strip() or "skillfishos"
     subprocess.run(
@@ -4256,12 +4935,12 @@ def ensure_cert():
     try:
         os.chmod(KEY_F, 0o600)
     except OSError as e:
-        sys.stderr.write("dashboard: non riesco a proteggere %s (%s)\n" % (KEY_F, e))
+        sys.stderr.write("dashboard: %s cannot be protected (%s)\n" % (KEY_F, e))
     try:
         modo = os.stat(KEY_F).st_mode & 0o077
         if modo:
-            sys.stderr.write("dashboard: ATTENZIONE, la chiave privata %s e' "
-                             "leggibile da altri utenti (permessi %o)\n"
+            sys.stderr.write("dashboard: WARNING, the private key %s can be "
+                             "read by other users (mode %o)\n"
                              % (KEY_F, os.stat(KEY_F).st_mode & 0o777))
     except OSError:
         pass
@@ -4272,20 +4951,25 @@ def main():
     ensure_cert()
     migra_chiave()
     bind = CONFIG.get("bind", "0.0.0.0"); port = int(CONFIG.get("port", 8443))
-    sys.stderr.write("reti ammesse: %s\n" % ", ".join(str(r) for r in reti_ammesse()))
-    httpd = ThreadingHTTPServer((bind, port), Handler)
+    sys.stderr.write("dashboard: allowed networks: %s\n" % ", ".join(str(r) for r in reti_ammesse()))
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2  # refuse legacy SSL/TLS
     ctx.load_cert_chain(CERT_F, KEY_F)
-    httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+    httpd = Server((bind, port), Handler, ctx)
+
+    def leaving(*_):
+        leave_nothing_on_trial()
+        os._exit(0)
+    signal.signal(signal.SIGTERM, leaving)
     sys.stderr.write("SkillFish Remote on https://%s:%d (PAM=%s)\n" % (bind, port, _PAM_OK))
     sys.stderr.flush()
     threading.Thread(target=rules_loop, daemon=True).start()
-    threading.Thread(target=fan_curve_loop, daemon=True).start()
     if CONFIG.get("modules", {}).get("hub"):
         cat_build_async()  # pre-build the app catalogue in the background
     httpd.serve_forever()
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--job" and re.match(r"^[a-z]+$", sys.argv[2]):
+        sys.exit(job_main(sys.argv[2]))
     main()

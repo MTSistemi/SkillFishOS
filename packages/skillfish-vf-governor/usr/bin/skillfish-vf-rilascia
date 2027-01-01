@@ -55,39 +55,27 @@ def smu(msg, param=0):
 
 
 def prendi_lucchetto(attesa=2.0):
-    """Hold the shared lock until exit. Waited for, not required."""
+    """Hold the shared lock until exit. Waited for, not required.
+
+    Returns the open file, which IS the lock: the caller keeps it, and the kernel
+    drops it when the process ends. None if the lock could not be had."""
     try:
         fd = os.open(LUCCHETTO, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
     except OSError:
-        return
+        return None
     fine = time.monotonic() + attesa
     while time.monotonic() < fine:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return
+            return fd
         except OSError:
             time.sleep(0.005)
+    os.close(fd)
+    return None
 
 
-def main():
-    per_serie = "--per-serie" in sys.argv
-    if "--stato" in sys.argv:
-        try:
-            with open(LIVELLO) as f:
-                print("livello:", f.read().strip())
-        except OSError as e:
-            print("livello: non leggibile (%s)" % e)
-        print("canale SMU:", "c'e'" if os.path.exists(NODO) else "assente")
-        return
-
-    if os.geteuid() != 0:
-        print("serve root"); sys.exit(1)
-    if not per_serie and os.path.exists("/run/skillfish-vf-governor.battito"):
-        print("⚠️ il governor sembra ancora acceso: fermalo prima "
-              "(systemctl stop skillfish-vf-governor)")
-        sys.exit(1)
-
-    prendi_lucchetto()
+def rilascia(per_serie):
+    """Hand the voltage and the clock back to the firmware."""
     # ⚠️ tensione prima, frequenza dopo: e' lo specchio dell'ordine di salita
     for nome, msg in (("tensione", MSG_UNFORCE_VID), ("frequenza", MSG_UNFORCE_FREQ)):
         errore = smu(msg)
@@ -108,6 +96,34 @@ def main():
     except OSError as e:
         print("  livello di prestazione: non impostato (%s)" % e)
     print("GPU rilasciata: ora pp_od_clk_voltage accetta il commit")
+
+
+def main():
+    per_serie = "--per-serie" in sys.argv
+    if "--stato" in sys.argv:
+        try:
+            with open(LIVELLO) as f:
+                print("livello:", f.read().strip())
+        except OSError as e:
+            print("livello: non leggibile (%s)" % e)
+        print("canale SMU:", "c'e'" if os.path.exists(NODO) else "assente")
+        return
+
+    if os.geteuid() != 0:
+        print("serve root"); sys.exit(1)
+    if not per_serie and os.path.exists("/run/skillfish-vf-governor.battito"):
+        print("⚠️ il governor sembra ancora acceso: fermalo prima "
+              "(systemctl stop skillfish-vf-governor)")
+        sys.exit(1)
+
+    lucchetto = prendi_lucchetto()
+    if lucchetto is None:
+        print("lucchetto SMU occupato: si va avanti lo stesso", file=sys.stderr)
+    try:
+        rilascia(per_serie)
+    finally:
+        if lucchetto is not None:
+            os.close(lucchetto)
 
 
 if __name__ == "__main__":

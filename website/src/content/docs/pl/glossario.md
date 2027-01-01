@@ -23,13 +23,13 @@ Terminy, które wracają w całej dokumentacji, każdy wyjaśniony w jednym zdan
 
 **RDNA 2** — architektura graficzna AMD tej grafiki (ta sama rodzina co obecne konsole).
 
-**Zen 2** — architektura procesorowa AMD w tym APU (**8 rdzeni / 16 wątków**: płyta pokazuje 6, SkillFishOS odblokowuje pozostałe dwa przez SMU).
+**Zen 2** — architektura procesorowa AMD w tym APU (**8 rdzeni / 16 wątków**: płyta pokazuje 6, SkillFishOS może na życzenie odblokować pozostałe dwa przez SMU).
 
 **GDDR6** — rodzaj pamięci na płycie: szybka, tutaj **dzielona** między procesor i grafikę.
 
 **UMA** — *Unified Memory Architecture*: procesor i grafika korzystają z **tej samej** puli pamięci (~16 GB GDDR6).
 
-**GTT** — *Graphics Translation Table*: mechanizm pozwalający grafice używać pamięci systemowej poza wydzielonym VRAM-em. SkillFishOS go rozszerza, żeby Vulkan widział ~13 GiB (przydatne przy AI).
+**GTT** — *Graphics Translation Table*: mechanizm pozwalający grafice używać pamięci systemowej poza wydzielonym VRAM-em. SkillFishOS rozszerza go do 13,5 GiB (przydatne przy AI).
 
 ## Taktowanie, napięcia, temperatury
 
@@ -45,7 +45,7 @@ Terminy, które wracają w całej dokumentacji, każdy wyjaśniony w jednym zdan
 
 **Vid** — napięcie, o które układ prosi przy danej częstotliwości. Na BC-250 twardym maksimum jest **1,325 V**.
 
-**Thermal-guard** — systemowy watchdog obniżający taktowanie po przekroczeniu 85 °C.
+**Thermal-guard** — to, co obniża taktowanie, gdy robi się za gorąco: dla GPU robi to regulator od 88 °C, a ostro przy 93; dla procesora limit to 95 °C, chyba że w Tunerze ustawisz niższy.
 
 **Heat-soak** — nagromadzenie ciepła, które fałszuje testy robione „jeden po drugim”: daj płycie ostygnąć między przebiegami.
 
@@ -69,9 +69,9 @@ Terminy, które wracają w całej dokumentacji, każdy wyjaśniony w jednym zdan
 
 **Snapper** — narzędzie tworzące samoczynne migawki Btrfs przed aktualizacjami i po nich.
 
-**grub-btrfs** — sprawia, że migawki pojawiają się w menu GRUB, do cofnięcia zmian przy starcie.
+**grub-btrfs** — sprawia, że migawki pojawiają się w menu GRUB, żeby uruchomić je tylko do odczytu i uratować pliki.
 
-**Przypinanie APT** — trzymanie pakietu na sprawdzonej wersji, dla części kruchych na tym sprzęcie.
+**Przypinanie APT** — wskazanie APT, których pakietów nie wolno mu brać. SkillFishOS używa go, żeby nie wpuszczać Discovera.
 
 **reprepro** — narzędzie prowadzące podpisane repozytorium APT SkillFishOS.
 

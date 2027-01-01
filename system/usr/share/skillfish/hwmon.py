@@ -136,6 +136,11 @@ class Canale(object):
     def valore(self):
         return self.campioni[-1] if self.campioni else None
 
+    def asleep(self):
+        """The device behind it is in runtime suspend, and answers with an error."""
+        return _leggi(os.path.join(os.path.dirname(self.percorso),
+                                   "device", "power", "runtime_status")) in ("suspended", "suspending")
+
     def etichetta(self, utente=None):
         u"""Quella scritta dall'utente, se c'e'; poi quella del driver; poi il
         nome grezzo. Il ripiego non e' mai vuoto: una riga senza nome in un
@@ -177,6 +182,65 @@ class Pwm(object):
 
     def __repr__(self):
         return "<Pwm %s>" % self.chiave
+
+
+# ------------------------------------------------- what a fan starts from
+GRAPHICS = ("amdgpu", "radeon", "nouveau", "nvidia")     # they look after their own fan
+PROCESSORS = ("k10temp", "zenpower", "coretemp", "amdgpu")
+
+
+def suggested(canali, pwm):
+    """(output, sources) for who has not chosen yet; "" when it cannot be told.
+
+    The output is the one with the same number as a fan that is turning. Not the
+    one already in manual mode: on the BC-250 that is pwm6, with nothing attached,
+    while the only fan is fan2 on pwm2. The sources are the processor and the GPU."""
+    canali = list(canali)
+    outputs = {}
+    for p in pwm:
+        if p.chip not in GRAPHICS and p.modo is not None:
+            outputs.setdefault(p.chiave_chip, []).append(p.chiave)
+    output = ""
+    for c in canali:
+        if c.tipo != "fan" or c.chiave_chip not in outputs or not c.leggi():
+            continue
+        same, mine = "%s:pwm%d" % (c.chiave_chip, c.indice), outputs[c.chiave_chip]
+        if same in mine or len(mine) == 1:
+            output = same if same in mine else mine[0]
+            break
+    sources = [c.chiave for c in canali if c.tipo == "temp" and c.indice == 1 and c.chip in PROCESSORS]
+    return output, sources
+
+
+def is_bc250(cpuinfo="/proc/cpuinfo"):
+    """As skillfish-is-bc250 does: the processor says so."""
+    return "AMD BC-250" in (_leggi(cpuinfo) or "")
+
+
+def right_output(chosen, canali, pwm, seen=()):
+    """The output to drive. Up to 26.12.7 the window chose pwm6 on the BC-250 and
+    saved it: whoever has that one there gets the output of the fan that turns.
+
+    Only on the BC-250, where nothing can be attached to pwm6. Elsewhere the same
+    chip has a real fan there, that may stand still or have no speed wire: taking
+    another one in its place could be the fan of the processor. seen: the fans that
+    turned at least once since the start; one reading of zero is not a missing fan."""
+    fan = chosen.replace(":pwm", ":fan")
+    if chosen.startswith("nct6687.") and chosen.endswith(":pwm6") and fan not in seen and is_bc250():
+        canali = list(canali)
+        if not any(c.leggi() for c in canali if c.chiave == fan):
+            return suggested(canali, pwm)[0] or chosen
+    return chosen
+
+
+def fan_of(output, fans):
+    """Among the keys of the fans that turn, the one to watch while that output is
+    tested: same chip and same number, else one of the same chip. Never one of
+    another chip: it would not move, and the test would blame the output."""
+    chip = output.rsplit(":", 1)[0] + ":"
+    mine = [k for k in fans if k.startswith(chip)]
+    same = output.replace(":pwm", ":fan")
+    return same if same in mine else mine[0] if mine else ""
 
 
 def _chiave_chip(cartella, nome):

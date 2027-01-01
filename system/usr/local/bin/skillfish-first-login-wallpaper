@@ -55,15 +55,17 @@ for c in qdbus6 qdbus-qt6 qdbus; do
 done
 
 
+# One desktop at a time: our picture on one monitor and the user's own slideshow on
+# the other are two choices, not one broken setting.
 messo() {
     [ -f "$CFG" ] || return 1
     awk '
-        /^\[Containments\]\[[0-9]+\]\[Wallpaper\]\[org\.kde\.image\]\[General\]$/ { dentro = 1; next }
-        /^\[/                                                          { dentro = 0 }
-        dentro && /^Image=/ && /SkillFishOS/                            { img = 1 }
-        dentro && /^DynamicMode=/ && !/^DynamicMode=0$/                 { modo = 1 }
-        dentro && /^SlidePaths=./                                       { slide = 1 }
-        END { exit (img && !modo && !slide) ? 0 : 1 }
+        /^\[Containments\]\[[0-9]+\]\[Wallpaper\]\[org\.kde\.image\]\[General\]$/ { d = $0; next }
+        /^\[/                                                   { d = "" }
+        d && /^Image=/ && /SkillFishOS/                          { img[d] = 1 }
+        d && /^DynamicMode=/ && !/^DynamicMode=0$/               { show[d] = 1 }
+        d && /^SlidePaths=./                                     { show[d] = 1 }
+        END { for (d in img) { if (d in show) exit 1; n++ } exit n ? 0 : 1 }
     ' "$CFG"
 }
 
@@ -87,20 +89,26 @@ if [ -f "$AVATAR" ] && [ ! -f "$SEGNO_AVATAR" ]; then
     cp "$AVATAR" "$HOME/.face.icon" 2>/dev/null || true
     cp "$AVATAR" "$HOME/.face" 2>/dev/null || true
     date -Is > "$SEGNO_AVATAR" 2>/dev/null || true
-    nota "avatar messo"
+    nota "avatar set"
 fi
 
-# "SkillFish", not "SkillFishOS": the picture of our other theme is fine too.
-if [ -f "$SFONDO" ] && ! grep -q "wallpapers/SkillFish" "$BLOCCO" 2>/dev/null; then
-    if command -v kwriteconfig6 >/dev/null 2>&1; then
+# Only where nothing was ever chosen, and once: a photo of one's own, a plain colour
+# or a return to Plasma's default are choices too, and this runs at every login.
+SEGNO_BLOCCO="$CONF/skillfish-lockscreen-applied"
+if [ -f "$SFONDO" ] && [ ! -f "$SEGNO_BLOCCO" ]; then
+    mkdir -p "$CONF" 2>/dev/null || true
+    if grep -qE '^(Image|WallpaperPlugin)=' "$BLOCCO" 2>/dev/null; then
+        date -Is > "$SEGNO_BLOCCO" 2>/dev/null || true
+    elif command -v kwriteconfig6 >/dev/null 2>&1; then
         kwriteconfig6 --file kscreenlockerrc --group Greeter \
                       --key WallpaperPlugin org.kde.image 2>/dev/null || true
         kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper \
                       --group org.kde.image --group General \
                       --key Image "$SFONDO" 2>/dev/null || true
-        nota "sfondo della schermata di blocco impostato"
+        date -Is > "$SEGNO_BLOCCO" 2>/dev/null || true
+        nota "lock screen background set"
     else
-        nota "kwriteconfig6 non c'e': schermata di blocco lasciata com'era"
+        nota "no kwriteconfig6: lock screen left as it was"
     fi
 fi
 
@@ -111,17 +119,21 @@ fi
 # configurazione e' davvero a posto; se non lo e' si riprova, e chi si e'
 # scelto un altro sfondo di suo non viene disturbato perche' quella e'
 # un'immagine che non contiene SkillFishOS e il controllo la lascia stare.
+REPAIR=0
 if [ -f "$STAMP" ]; then
     messo && exit 0
-    if grep -q "Image=.*SkillFishOS" "$CFG" 2>/dev/null; then
-        nota "segnaposto presente ma la configurazione e' in presentazione: riparo"
+    # once: a desktop of a monitor that is not connected cannot be mended, and
+    # without a mark this would start again at every login
+    if grep -q "Image=.*SkillFishOS" "$CFG" 2>/dev/null && [ ! -f "$STAMP.repaired" ]; then
+        nota "marked as done, but the settings say slideshow: repairing"
+        REPAIR=1
     else
         exit 0
     fi
 fi
-[ -d "$PKG" ] || { nota "il pacchetto $PKG non c'e'"; exit 0; }
+[ -d "$PKG" ] || { nota "the package $PKG is not there"; exit 0; }
 command -v plasma-apply-wallpaperimage >/dev/null 2>&1 || {
-    nota "plasma-apply-wallpaperimage non c'e'"; exit 0; }
+    nota "no plasma-apply-wallpaperimage"; exit 0; }
 
 # --- 1. aspettare che Plasma risponda davvero -------------------------------
 # ⚠️ Il binario si chiama qdbus6 su trixie/sid: cercarne solo "qdbus" vuol dire
@@ -138,7 +150,7 @@ while [ "$i" -lt 90 ]; do
     i=$((i + 1))
     sleep 2
 done
-[ "$pronto" = 1 ] || nota "Plasma non ha risposto in 3 minuti: provo lo stesso"
+[ "$pronto" = 1 ] || nota "Plasma did not answer in 3 minutes: trying anyway"
 
 # --- 2. applicare, e verificare ---------------------------------------------
 # Si guarda dentro la sezione giusta: un "SkillFishOS" trovato altrove nel file
@@ -153,13 +165,16 @@ done
 # modo di toccare la configurazione mentre la sessione gira senza che Plasma la
 # riscriva sopra un attimo dopo.
 # ⚠️ Il binario si chiama qdbus6 su trixie/sid.
+# While repairing, only the desktops that already have our picture.
 ferma_la_presentazione() {
     [ -n "$QD" ] || return 1
-    "$QD" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+    "$QD" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'var repair = '"$REPAIR"';
 var ds = desktops();
 for (var i = 0; i < ds.length; i++) {
-    ds[i].wallpaperPlugin = "org.kde.image";
     ds[i].currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+    if (repair && String(ds[i].readConfig("Image")).indexOf("SkillFishOS") < 0) continue;
+    if (repair && ds[i].wallpaperPlugin != "org.kde.image") continue;
+    ds[i].wallpaperPlugin = "org.kde.image";
     ds[i].writeConfig("Image", "file:///usr/share/wallpapers/SkillFishOS/");
     ds[i].writeConfig("DynamicMode", 0);
     ds[i].writeConfig("SlidePaths", "");
@@ -168,8 +183,14 @@ for (var i = 0; i < ds.length; i++) {
 }
 
 i=0
-while [ "$i" -lt 30 ]; do
-    plasma-apply-wallpaperimage "$PKG" >/dev/null 2>&1
+TRIES=30
+if [ "$REPAIR" = 1 ]; then
+    TRIES=3
+    date -Is > "$STAMP.repaired" 2>/dev/null || true
+fi
+while [ "$i" -lt "$TRIES" ]; do
+    # this one speaks to every desktop: not when only one of them needs mending
+    [ "$REPAIR" = 1 ] || plasma-apply-wallpaperimage "$PKG" >/dev/null 2>&1
     # ⚠️ plasma-apply-wallpaperimage scrive Image= e NIENTE ALTRO: se la
     # configurazione e' in presentazione, quell'immagine non si vede.
     ferma_la_presentazione
@@ -177,7 +198,7 @@ while [ "$i" -lt 30 ]; do
     if messo; then
         mkdir -p "$(dirname "$STAMP")" 2>/dev/null || true
         date -Is > "$STAMP"
-        [ "$i" = 0 ] || nota "sfondo messo dopo $((i + 1)) tentativi"
+        [ "$i" = 0 ] || nota "wallpaper set after $((i + 1)) tries"
         exit 0
     fi
     i=$((i + 1))
@@ -186,5 +207,5 @@ done
 
 # Nessun segnaposto: al prossimo accesso si riprova. Meglio riprovare che
 # dichiarare fatto.
-nota "NON sono riuscito a mettere lo sfondo dopo 30 tentativi"
+nota "could NOT set the wallpaper after $TRIES tries"
 exit 0

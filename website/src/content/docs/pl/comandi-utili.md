@@ -7,7 +7,7 @@ order: 4
 
 SkillFishOS jest pomyślany tak, żeby terminal **nie** był potrzebny: do normalnego używania wystarczają [Tuner](/pl/docs/control-center) i pozostałe aplikacje graficzne. Ta strona jest dla tych, którzy chcą **pogrzebać** albo zdiagnozować problem. Polecenia wymagające uprawnień używają `sudo`.
 
-> Przed ryzykownymi eksperymentami pamiętaj o siatce bezpieczeństwa: migawki Btrfs i cofanie zmian z menu GRUB (zobacz [Dyski i migawki](/pl/docs/storage-snapshot)).
+> Przed ryzykownymi eksperymentami pamiętaj o siatce bezpieczeństwa: migawki Btrfs i `skillfish-rollback` (zobacz [Dyski i migawki](/pl/docs/storage-snapshot)).
 
 ## System i jądro
 
@@ -15,7 +15,7 @@ SkillFishOS jest pomyślany tak, żeby terminal **nie** był potrzebny: do norma
 uname -r                      # działające jądro (powinno kończyć się na -skillfishos)
 cat /proc/cmdline             # aktywne parametry startowe
 journalctl -b -p err          # błędy z bieżącego uruchomienia
-inxi -Fxxxz                   # pełne podsumowanie sprzętu
+inxi -Fxxxz                   # pełne podsumowanie sprzętu (sudo apt install inxi)
 ```
 
 ## Grafika, taktowanie i temperatury
@@ -35,10 +35,10 @@ nvtop        # albo: radeontop
 ## Procesor — podkręcanie i obniżanie napięcia
 
 ```bash
-systemctl status bc250-smu-oc.service   # „inactive” po nałożeniu to normalne (usługa jednorazowa)
-cat /etc/bc250-smu-oc.conf              # nałożone taktowanie i napięcie
+systemctl status bc250-smu-oc.service   # wyłączona, dopóki nie naciśniesz „Zapisz przy starcie” w Tunerze; potem „inactive” to normalne (usługa jednorazowa)
+cat /etc/bc250-smu-oc.conf              # zapisane taktowanie i napięcie (plik pojawia się po „Zapisz przy starcie”)
 lscpu | grep MHz                        # bieżące częstotliwości rdzeni
-sensors                                 # temperatury i napięcia (nct6686, k10temp)
+sensors                                 # temperatury, napięcia i wentylator (sterownik nct6687, k10temp)
 ```
 
 ## Jednostki obliczeniowe na żywo (skillfish-cu)
@@ -47,16 +47,17 @@ sensors                                 # temperatury i napięcia (nct6686, k10t
 skillfish-cu get          # stan w JSON: aktywne CU + maska na wiersz (SE/SH)
 sudo skillfish-cu max     # włącz wszystkie jednostki (40)
 sudo skillfish-cu stock   # z powrotem do 24 (wartość bazowa sterownika)
-sudo skillfish-cu set 0x1f   # maska WGP dla wszystkich wierszy (0x07=24 .. 0x1f=40)
+sudo skillfish-cu set 0x1f   # maska WGP dla wszystkich wierszy (0x01=8 .. 0x07=24 .. 0x1f=40)
 cat /run/skillfish/cu_active # „40/40” (odczytuje to również HUD)
 vulkaninfo | grep -i "deviceName\|driverName"   # grafika widziana przez Vulkana (RADV)
 ```
 
-Jednostkami najwygodniej zarządzać z **siatki** w [Tunerze](/pl/docs/control-center) (klikanie + profile, z „Testem CU”). Pierwsze 24 są zablokowane przez sterownik i zawsze włączone.
+Jednostkami najwygodniej zarządzać z **siatki** w [Tunerze](/pl/docs/control-center) (klikanie + profile, z „Testem CU”): od 8 do 40, a każdą parę można wyłączyć. **Zachowaj przy starcie** utrzymuje twój wybór po restarcie.
 
-Szybkie testy (te same, których używa Tuner):
+Szybkie testy:
 
 ```bash
+sudo apt install skillfish-vkpeak clpeak sysbench   # te, których ci brakuje
 vkpeak                # przepustowość FP32 (GFLOPS)
 clpeak                # przepustowość pamięci (GB/s)
 sysbench cpu run      # obciążenie i test procesora
@@ -66,7 +67,10 @@ sysbench cpu run      # obciążenie i test procesora
 
 ```bash
 cat /proc/cmdline | tr ' ' '\n' | grep -E 'ttm\.'   # parametry GTT/TTM
-glxinfo | grep -i "memory"                                 # pamięć widziana przez sterownik
+glxinfo | grep -i "memory"                                 # pamięć widziana przez sterownik (sudo apt install mesa-utils)
+skillfish-memcfg get                                       # pamięć zarezerwowana dla GPU (podział UMA)
+sudo skillfish-memcfg set 4096                             # zmienia ją, w MB: 512, 1024, 2048, 4096, 6144, 8192…; od następnego uruchomienia
+skillfish-memcfg status                                    # czy firmware przyjął ostatnie żądanie
 free -h                                                     # dzielona pamięć RAM/GDDR6
 ```
 
@@ -98,13 +102,18 @@ sudo snapper create -d "przed X"     # migawka ręczna
 sudo btrfs subvolume list /          # podwoluminy (@, @home, @log, @cache, @games)
 
 # naprawdę wróć do migawki (obowiązuje od następnego uruchomienia)
-sudo skillfish-rollback --list       # które migawki są dostępne
-sudo skillfish-rollback 12           # ustaw migawkę 12 jako działający system
-sudo skillfish-rollback --undo       # zmiana zdania: przywróć poprzedni
-sudo skillfish-rollback --clean      # usuń systemy odłożone przez wcześniejsze cofnięcia
+sudo /usr/local/bin/skillfish-rollback --list       # które migawki są dostępne
+sudo /usr/local/bin/skillfish-rollback 12           # ustaw migawkę 12 jako działający system
+sudo /usr/local/bin/skillfish-rollback --undo       # zmiana zdania: przywróć poprzedni
+sudo /usr/local/bin/skillfish-rollback --clean      # usuń systemy odłożone przez wcześniejsze cofnięcia
 
 # z menu GRUB → „SkillFishOS snapshots” dostajesz tę samą migawkę
 # TYLKO DO ODCZYTU: dobre, żeby się rozejrzeć i uratować pliki, a potem użyć polecenia wyżej
+
+# system nie startuje: z pendrive'a w trybie live
+sudo /usr/local/bin/skillfish-rollback --disks                    # zainstalowane systemy, które znajdzie
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # ich migawki
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # przywraca migawkę 12
 ```
 
 ## Aktualizacje i repozytorium
@@ -121,8 +130,8 @@ apt policy <pakiet>                         # z jakiego repozytorium i w jakiej 
 ```bash
 nmcli device status                  # stan interfejsów sieciowych
 ip a                                 # adresy IP
-systemctl status x11vnc              # serwer VNC do zdalnego pulpitu
-hostname -I                          # adres IP do wpisania w kliencie VNC
+systemctl status skillfish-dashboard # Remote Manager: https://<ip>:8443 (także zdalny pulpit)
+hostname -I                          # adres IP do wpisania w przeglądarce
 ```
 
 ## Obraz (HPD w DisplayPort)

@@ -61,7 +61,7 @@ CONF
     # configurazione che non sono suoi.
     chown "$ut:" "$casa/.config/kscreenlockerrc" \
                  "$casa/.config/powermanagementprofilesrc" 2>/dev/null
-    echo "skillfish: niente blocco schermo per $ut (sessione live)"
+    echo "skillfish: no screen lock for $ut (live session)"
 }
 
 fatto=0
@@ -75,5 +75,5 @@ for casa in /home/*; do
     fatto=$((fatto + 1))
 done
 
-[ "$fatto" -gt 0 ] || echo "skillfish: nessun utente della live trovato sotto /home"
+[ "$fatto" -gt 0 ] || echo "skillfish: no user of the live system found under /home"
 exit 0

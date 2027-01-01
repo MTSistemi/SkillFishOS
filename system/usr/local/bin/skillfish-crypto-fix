@@ -74,21 +74,21 @@ echo "=== skillfish-crypto-fix [$FASE] — $(date '+%Y-%m-%d %H:%M:%S') ==="
 
 # Cifrato o no? Se non c'e' una riga vera in crypttab non si tocca niente.
 if [ ! -s "$CRYPTTAB" ] || ! grep -qvE '^\s*(#|$)' "$CRYPTTAB"; then
-    echo "disco non cifrato: non c'e' niente da fare"
+    echo "disk not encrypted: nothing to do"
     exit 0
 fi
 
 # ================================================================== PRE
 if [ "$FASE" = pre ] || [ "$FASE" = tutto ]; then
-    echo "crypttab di partenza:"
+    echo "crypttab as it is:"
     grep -vE '^\s*(#|$)' "$CRYPTTAB" | sed 's/^/   /'
     if grep -q 'keyscript=' "$CRYPTTAB"; then
         cp "$CRYPTTAB" "$CRYPTTAB.prima-della-correzione"
         sed -i 's/,keyscript=[^,[:space:]]*//g' "$CRYPTTAB"
-        echo "crypttab: keyscript tolto, ora la passphrase viene chiesta"
+        echo "crypttab: keyscript removed, the passphrase is asked for now"
         grep -vE '^\s*(#|$)' "$CRYPTTAB" | sed 's/^/   /'
     else
-        echo "crypttab: nessun keyscript da togliere"
+        echo "crypttab: no keyscript to remove"
     fi
 fi
 
@@ -99,10 +99,10 @@ if [ "$FASE" = post ] || [ "$FASE" = tutto ]; then
     if [ -f "$GRUBDEF" ] && grep -q 'splash' "$GRUBDEF"; then
         cp "$GRUBDEF" "$GRUBDEF.prima-della-correzione" 2>/dev/null
         sed -i 's/\bsplash\b//g; s/  */ /g; s/ "/"/g' "$GRUBDEF"
-        echo "riga di avvio: tolto 'splash' (la richiesta deve vedersi)"
+        echo "boot line: 'splash' removed (the question has to be seen)"
         grep '^GRUB_CMDLINE_LINUX_DEFAULT' "$GRUBDEF" | sed 's/^/   /'
     else
-        echo "riga di avvio: nessuno splash da togliere"
+        echo "boot line: no splash to remove"
     fi
 
     # --- la tastiera al prompt di GRUB ----------------------------------
@@ -112,36 +112,36 @@ if [ "$FASE" = post ] || [ "$FASE" = tutto ]; then
         mkdir -p /boot/grub/layouts
         if ckbcomp ${VARIANTE:+-variant "$VARIANTE"} "$LAYOUT" 2>/dev/null \
              | grub-mklayout -o "/boot/grub/layouts/$LAYOUT.gkb" 2>/dev/null; then
-            echo "tastiera GRUB: mappa '$LAYOUT' generata"
+            echo "GRUB keyboard: map '$LAYOUT' made"
             sed -i '/^GRUB_TERMINAL_INPUT=/d; /^GRUB_PRELOAD_MODULES=/d' "$GRUBDEF"
             printf 'GRUB_TERMINAL_INPUT="console at_keyboard"\nGRUB_PRELOAD_MODULES="keylayouts"\n' >> "$GRUBDEF"
             C=/etc/grub.d/00_header
             if ! grep -q 'skillfish-keymap' "$C" 2>/dev/null; then
                 cat >> "$C" <<FINE
 
-# --- SkillFishOS: layout della tastiera al prompt della passphrase (issue #61)
+# --- SkillFishOS: keyboard layout at the passphrase prompt (issue #61)
 cat <<'EOF'
 insmod keylayouts
 terminal_input console at_keyboard
 keymap LAYOUT_SEGNAPOSTO
 EOF
-# --- fine SkillFishOS (skillfish-keymap)
+# --- end of SkillFishOS (skillfish-keymap)
 FINE
                 sed -i "s/LAYOUT_SEGNAPOSTO/$LAYOUT/" "$C"
-                echo "tastiera GRUB: caricamento della mappa aggiunto a 00_header"
+                echo "GRUB keyboard: loading of the map added to 00_header"
             fi
         else
-            echo "tastiera GRUB: non sono riuscito a generare la mappa per '$LAYOUT'"
+            echo "GRUB keyboard: could not make the map for '$LAYOUT'"
         fi
     else
-        echo "tastiera GRUB: salto (layout '${LAYOUT:-?}', servono ckbcomp e grub-mklayout)"
+        echo "GRUB keyboard: skipped (layout '${LAYOUT:-?}', ckbcomp and grub-mklayout are needed)"
     fi
 
     # --- si riscrive grub.cfg, se no niente di sopra ha effetto ---------
     if command -v update-grub >/dev/null; then
-        echo "riscrivo la configurazione di GRUB:"
+        echo "writing the GRUB configuration again:"
         update-grub 2>&1 | sed 's/^/   /'
-        echo -n "   verifica: splash nella configurazione finale -> "
+        echo -n "   check: splash in the final configuration -> "
         grep -c 'splash' /boot/grub/grub.cfg 2>/dev/null || echo 0
     fi
 fi
@@ -154,7 +154,7 @@ if [ "$FASE" != pre ]; then
     for img in /boot/initrd.img-*; do
         [ -e "$img" ] || continue
         [ "$img" -nt "$CRYPTTAB" ] && \
-            echo "⚠️ $img e' piu' recente del crypttab: potrebbe contenere la riga vecchia"
+            echo "⚠️ $img is newer than the crypttab: it may hold the old line"
     done
 fi
-echo "=== fine [$FASE] ==="
+echo "=== end [$FASE] ==="

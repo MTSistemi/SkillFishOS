@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """A copy of a GE-Proton release with our corrected d3d12core.dll.
 
-GE-Proton11-13 to 11-19 carry a vkd3d-proton that does not synchronize a
+GE-Proton11-13 to 11-20 carry a vkd3d-proton that does not synchronize a
 dispatch with the clear of a buffer right before it (proton/patches/0001 in the
 repository, with the test that shows it). We do not redistribute Proton: the
 release already installed is copied next to itself, under a name of its own, and

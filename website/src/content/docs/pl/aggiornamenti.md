@@ -19,28 +19,28 @@ Najbardziej krytyczne elementy budujemy i rozprowadzamy **my sami**, z **własne
 
 Wydawanie części z własnego repozytorium oznacza, że możemy **najpierw sprawdzić ją** na prawdziwym sprzęcie i zaktualizować **tylko wtedy, gdy przynosi korzyść** — a nie za każdym razem, gdy coś zmieni się u źródła.
 
-## 2. „Przypinanie” kruchych pakietów
+## 2. Kruche części nie ruszają się same
 
-Dla pakietów, które przychodzą z Debiana, ale na tym sprzęcie są delikatne, SkillFishOS stosuje **przypinanie APT**: trzyma je na **sprawdzonej** wersji, dopóki nie przetestujemy nowszej. Główni kandydaci do przypięcia to:
+Niektóre pakiety, które przychodzą z Debiana, są na tym sprzęcie delikatne. Każdy jest chroniony na swój sposób:
 
-- **Mesa / sterowniki Vulkana (RADV)** — aktualizacja potrafi cofnąć obsługę `gfx1013`;
-- **firmware AMD / `linux-firmware`** — mikrokod grafiki;
-- **fabryczne jądro Debiana** — żeby zablokować wersje znane z problemów (zobacz [jądro](/pl/docs/kernel));
-- **KDE Plasma** — żeby unikać niestabilnych wydań.
+- **jądro**: nasze jest wstrzymane (`apt-mark hold`) i zmienia się tylko wtedy, gdy wydamy nowe (zobacz [jądro](/pl/docs/kernel));
+- **Mesa / sterowniki Vulkana (RADV)**: nasza mieszka w osobnym folderze, `/opt/skillfish-gfx1013`, więc aktualizacja Mesy z Debiana jej nie zastępuje;
+- **KDE Plasma**: aktualizacja, która usunęłaby pulpit, zostaje odrzucona;
+- **Discover**: nie ma do niego dostępu (**przypinanie APT**, priorytet -1), bo proponował właśnie taki rodzaj aktualizacji. Jego miejsce zajął Hub.
 
-Dzięki temu „zwykłe” aktualizacje (czyli większość systemu) przychodzą normalnie, a garstka pakietów zdolnych popsuć wszystko zostaje zamrożona na wersjach, o których wiemy, że działają.
+Cała reszta przychodzi z Debiana jak zwykle.
 
 ## Jak aktualizować
 
-Jak w każdym Debianie, z terminala:
+Otwórz **SkillFishOS Hub** i naciśnij **Aktualizuj wszystko**: zajmuje się w jednym miejscu **APT, Flatpakiem, Snapem i firmware'em**. Z terminala, jak w każdym Debianie:
 
 ```bash
 sudo apt update && sudo apt full-upgrade
 ```
 
-…albo z graficznej aplikacji **Discover**, albo z **SkillFishOS Hub** — naszego centrum oprogramowania w stylu Discovera, które instaluje, usuwa i aktualizuje w jednym miejscu z **APT, Flatpaka i Snapa**, z przeglądaniem po kategoriach, stronami aplikacji z karuzelą zrzutów ekranu i przyciskiem „Zaktualizuj wszystko”. Dzięki zaczepom [Snappera](/pl/docs/storage-snapshot) migawka Btrfs powstaje **przed każdą aktualizacją i po niej**: jeśli coś pójdzie źle, cofnięcie z menu GRUB przywraca poprzedni stan.
+Dzięki zaczepom [Snappera](/pl/docs/storage-snapshot) migawka Btrfs powstaje **przed każdą aktualizacją i po niej**. Jeśli coś pójdzie źle, otwórz Control Center → **Migawki**, wybierz tę sprzed aktualizacji i naciśnij **Wróć do tej**.
 
-> Krótko: **my** dajemy sprawdzone jądro, aplikacje i motywy; **Debian** daje resztę świeżego oprogramowania; **przypinanie** zapobiega niespodziankom; **Btrfs** jest siatką bezpieczeństwa. Trzy warstwy ochrony, żeby aktualizowanie nie budziło strachu.
+> Krótko: **my** dajemy sprawdzone jądro, sterownik, aplikacje i motywy; **Debian** daje resztę świeżego oprogramowania; kruche części są chronione jedna po drugiej; **Btrfs** jest siatką bezpieczeństwa.
 
 ## Oficjalne repozytorium
 

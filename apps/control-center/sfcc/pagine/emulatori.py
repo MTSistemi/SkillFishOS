@@ -7,10 +7,11 @@ list of single emulators comes from install-emulators.sh, which is the
 authority on what runs well on this GPU.
 """
 import os
+import shutil
 import subprocess
 
 from PyQt6.QtCore import QThread, pyqtSignal
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton
 
 from ..comune import L, leggi_testo, sh
 from ..finestra import PaginaBase
@@ -18,6 +19,7 @@ from ..stile import Scheda, Stato, griglia_schede, intestazione
 
 EMUDECK_SH = "/usr/local/share/skillfish/install-emudeck.sh"
 EMU_SH = "/usr/local/share/skillfish/install-emulators.sh"
+ROOM_WANTED = 15          # GB, for a full set of emulators: as install-emudeck.sh
 EMUDECK_APP = os.path.expanduser("~/Applications/EmuDeck.AppImage")
 
 
@@ -52,6 +54,7 @@ def flatpak_installati():
 
 
 class Lavoro(QThread):
+    lungo = L("l'installazione degli emulatori", "the installation of the emulators")
     riga = pyqtSignal(str)
     fine = pyqtSignal(int)
 
@@ -61,7 +64,8 @@ class Lavoro(QThread):
 
     def run(self):
         try:
-            p = subprocess.Popen(self.cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+            # nobody can answer from here: a question must end, not wait for ever
+            p = subprocess.Popen(self.cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
             for ln in iter(p.stdout.readline, ""):
                 if ln:
                     self.riga.emit(ln.rstrip())
@@ -90,7 +94,7 @@ class Pagina(PaginaBase):
             "Installs and configures emulators, ROM folders, BIOS files and controls, all in your home."))
         self.b_emudeck = Stato("", "quieto")
         self.c_emudeck.testa.insertWidget(self.c_emudeck.testa.count() - 1, self.b_emudeck)
-        self.c_emudeck.aggiungi(QLabel(L("Scarica l'AppImage ufficiale e lo avvia: da li' scegli tu.", "Downloads the official AppImage and starts it: you choose from there.")))
+        self.c_emudeck.aggiungi(QLabel(L("Scarica l'AppImage ufficiale e lo avvia: da lì scegli tu.", "Downloads the official AppImage and starts it: you choose from there.")))
         self.c_emudeck.bottoni((L("Installa / Avvia", "Install / Start"), self._emudeck, True))
 
         self.c_lista = Scheda(L("Uno per uno", "One by one"), L("Flatpak da Flathub: i pacchetti Debian sono vecchi e su questa GPU rendono male. Spuntati i consigliati.",
@@ -101,7 +105,7 @@ class Pagina(PaginaBase):
             c = QCheckBox("%s" % e["nome"])
             c.setChecked(e["consigliato"] and e["id"] not in inst)
             c.setToolTip(e["desc"])
-            self.caselle[e["id"]] = c
+            self.caselle[e["chiave"]] = c
             r.addWidget(c)
             d = QLabel(e["desc"])
             d.setObjectName("quieto")
@@ -133,14 +137,22 @@ class Pagina(PaginaBase):
         if os.path.exists(EMUDECK_APP):
             subprocess.Popen([EMUDECK_APP], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return
-        self._avvia(["bash", EMUDECK_SH])
+        libero = shutil.disk_usage(os.path.expanduser("~")).free / 1024 ** 3
+        if libero < ROOM_WANTED and QMessageBox.question(self, "EmuDeck", L(
+                "Ci sono solo %d GB liberi, e un set completo di emulatori ne vuole almeno %d. Continuo lo stesso?",
+                "Only %d GB are free, and a full set of emulators wants at least %d. Go on anyway?")
+                % (libero, ROOM_WANTED)) != QMessageBox.StandardButton.Yes:
+            return
+        self._avvia(["bash", EMUDECK_SH, "--yes"])
 
     def _installa(self):
         scelti = [i for i, c in self.caselle.items() if c.isChecked()]
         if not scelti:
             self.toast(L("Niente selezionato.", "Nothing selected."))
             return
-        self._avvia(["flatpak", "install", "--user", "-y", "flathub"] + scelti)
+        # the script installs them one at a time: with one command for all of them,
+        # a single name gone from Flathub stopped every other one too
+        self._avvia(["bash", EMU_SH] + scelti)
 
     def _avvia(self, cmd):
         if self._lavoro is not None:
@@ -157,5 +169,14 @@ class Pagina(PaginaBase):
         self._lavoro = None
         self.log.appendPlainText(L("Fatto.", "Done.") if rc == 0 else L("Uscita %d.", "Exit %d.") % rc)
         sh("kbuildsycoca6 --noincremental >/dev/null 2>&1 &", 5)
-        self.costruita = False
-        self.attiva()
+        # the page is drawn again, so that what was installed shows its button:
+        # the old one goes away first, or the two end up one above the other
+        testo = self.log.toPlainText()
+        while self._v.count():
+            w = self._v.takeAt(0).widget()
+            if w is not None:
+                w.deleteLater()
+        self.caselle = {}
+        self.costruisci()
+        self.log.setPlainText(testo)
+        self.log.show()

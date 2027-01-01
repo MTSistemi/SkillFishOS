@@ -12,8 +12,10 @@ case "$KV" in (''|*/*) echo "bad kernel version"; exit 2;; esac
 
 grub_target() {  # echo the "SUBID>ENTID" (or ENTID) for a kernel version, or fail
   local kv="$1" sub ent
-  sub=$(grep -oP "submenu '[^']*Advanced[^']*' .*menuentry_id_option '\K[^']+" "$GCFG" 2>/dev/null | head -1 || true)
-  ent=$(grep -oP "menuentry '[^']*with Linux ${kv}' .*menuentry_id_option '\K[^']+" "$GCFG" 2>/dev/null | head -1 || true)
+  # By id, never by title: grub-mkconfig writes the titles in the language of the
+  # machine ("Opzioni avanzate per...", "con Linux..."), and the ids are the same in all.
+  sub=$(grep -oP "^\s*submenu .*menuentry_id_option '\Kgnulinux-advanced-[^']+" "$GCFG" 2>/dev/null | head -1 || true)
+  ent=$(grep -oP "^\s*menuentry .*menuentry_id_option '\Kgnulinux-\Q${kv}\E-advanced-[^']+" "$GCFG" 2>/dev/null | head -1 || true)
   [ -n "$ent" ] || return 1
   if [ -n "$sub" ]; then echo "${sub}>${ent}"; else echo "$ent"; fi
 }
@@ -58,7 +60,9 @@ case "$ACTION" in
     # Collect dpkg packages that own this kernel version.
     PKGS=""
     for p in "linux-image-${KV}" "linux-headers-${KV}" "linux-image-${KV}-dbg" "linux-headers-${KV}-dbg"; do
-      if dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "install ok installed"; then
+      # " ok installed", not "install ok installed": our kernels are on hold, and
+      # a held one was taken for "not dpkg-managed" and its files deleted by hand.
+      if dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q " ok installed$"; then
         PKGS="$PKGS $p"
       fi
     done

@@ -69,10 +69,14 @@ def _chiave(v):
 def pulisci(d):
     u"""Ricostruisce la configurazione da zero, tenendo solo cio' che e' valido."""
     if not isinstance(d, dict):
-        errore("non e' un oggetto")
+        errore("Invalid request.")
 
     curva = []
-    for p in (d.get("curva") or [])[:PUNTI_MAX]:
+    # Refused, not shortened: cutting it dropped the hottest points, and above the
+    # last one left the fan stays at that one's speed.
+    if len(d.get("curva") or []) > PUNTI_MAX:
+        errore("The curve has too many points.")
+    for p in d.get("curva") or []:
         if not isinstance(p, (list, tuple)) or len(p) != 2:
             continue
         t = _num(p[0], -20, 120, None)
@@ -82,7 +86,7 @@ def pulisci(d):
         curva.append([round(t, 1), round(y)])
     curva.sort()
     if len(curva) < 2:
-        errore("la curva vuole almeno due punti")
+        errore("The curve needs at least two points.")
 
     # ⚠️ La curva deve essere non decrescente. Una curva che scende mentre la
     # temperatura sale e' quasi sempre un punto trascinato per sbaglio, e
@@ -113,10 +117,23 @@ def pulisci(d):
         },
     }
     if pulito["attivo"] and not pulito["pwm"]:
-        errore("nessuna uscita PWM scelta")
+        errore("Choose the fan output first.")
     if pulito["attivo"] and not pulito["sorgente"]:
-        errore("nessun sensore scelto come sorgente")
+        errore("Choose at least one sensor first.")
     return pulito
+
+
+def complete(d):
+    """The output and the temperatures, for who turns the control on without
+    having chosen them: a new system has neither."""
+    if not isinstance(d, dict) or not d.get("attivo"):
+        return d
+    sys.path.insert(0, "/usr/share/skillfish")
+    import hwmon
+    canali, uscite = hwmon.elenca()
+    output, sources = hwmon.suggested(canali, uscite)
+    chosen = d.get("pwm") if isinstance(d.get("pwm"), str) else ""
+    return dict(d, pwm=hwmon.right_output(chosen, canali, uscite) or output, sorgente=d.get("sorgente") or sources)
 
 
 def scrivi_json(percorso, dati):
@@ -126,6 +143,8 @@ def scrivi_json(percorso, dati):
     tmp = percorso + ".tmp"
     with io.open(tmp, "w", encoding="utf-8") as f:
         f.write(json.dumps(dati, indent=2, ensure_ascii=False, sort_keys=True))
+        f.flush()
+        os.fsync(f.fileno())
     os.chmod(tmp, 0o644)
     os.rename(tmp, percorso)
 
@@ -153,9 +172,9 @@ def prova_uscita(chiave_pwm, chiave_fan):
     pwm = next((p for p in uscite if p.chiave == chiave_pwm), None)
     fan = next((c for c in canali if c.chiave == chiave_fan), None)
     if pwm is None:
-        errore("uscita %s non trovata" % chiave_pwm)
+        errore("The chosen fan output is not there any more.")
     if fan is None:
-        errore("ventola %s non trovata" % chiave_fan)
+        errore("The chosen fan is not there any more.")
 
     def leggi(p):
         try:
@@ -228,15 +247,15 @@ def prova_uscita(chiave_pwm, chiave_fan):
 
 def main():
     if os.geteuid() != 0:
-        errore("root required")
+        errore("Administrator rights are needed.")
     azione = sys.argv[1] if len(sys.argv) > 1 else ""
 
     if azione == "scrivi":
         try:
             d = json.loads(sys.stdin.read())
-        except ValueError as e:
-            errore("json illeggibile: %s" % e)
-        c = pulisci(d)
+        except ValueError:
+            errore("Invalid request.")
+        c = pulisci(complete(d))
         scrivi_json(CONF, c)
         # Il demone si accorge da solo del file cambiato (guarda la data), ma se
         # e' spento va acceso: chi salva una curva si aspetta che valga.
@@ -248,10 +267,10 @@ def main():
     if azione == "etichette":
         try:
             d = json.loads(sys.stdin.read())
-        except ValueError as e:
-            errore("json illeggibile: %s" % e)
+        except ValueError:
+            errore("Invalid request.")
         if not isinstance(d, dict):
-            errore("non e' un oggetto")
+            errore("Invalid request.")
         pulite = {}
         for k, v in list(d.items())[:200]:
             k2 = _chiave(k)
@@ -264,8 +283,8 @@ def main():
     if azione == "prova":
         try:
             d = json.loads(sys.stdin.read())
-        except ValueError as e:
-            errore("json illeggibile: %s" % e)
+        except ValueError:
+            errore("Invalid request.")
         return prova_uscita(_chiave(d.get("pwm") or ""), _chiave(d.get("fan") or ""))
 
     if azione in ("accendi", "spegni"):
@@ -276,7 +295,7 @@ def main():
         print("OK")
         return 0
 
-    errore("azione sconosciuta: %s" % azione)
+    errore("Unknown action.")
 
 
 if __name__ == "__main__":

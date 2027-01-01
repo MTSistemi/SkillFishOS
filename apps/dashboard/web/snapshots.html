@@ -20,9 +20,11 @@
   finestra: convertirle nel programma che legge toglierebbe a chi guarda il modo
   di sapere se il fuso e' gia' stato applicato.
 -->
+<link rel="stylesheet" href="/static/theme.css"/>
+<script src="/api/theme.js"></script>
+<script src="/static/theme.js"></script>
+<script src="/static/icons.js"></script>
 <style>
-  :root{--bg:#0d0b06;--panel:#1a140b;--gold:#d8a849;--gold-lt:#e8c878;--copper:#b9722f;
-        --cream:#efe6d3;--muted:#a9967a;--line:rgba(216,168,73,.2)}
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--cream);
        height:100vh;display:flex;flex-direction:column;overflow:hidden}
@@ -31,19 +33,19 @@
   .sp{flex:1}
   main{flex:1;overflow:auto;padding:12px 14px 18px}
   .nota{color:var(--muted);font-size:.82rem;margin-bottom:12px;line-height:1.5}
-  .avviso{background:rgba(185,114,47,.15);border:1px solid var(--copper);border-radius:9px;
+  .avviso{background:rgba(var(--gold-rgb),.1);border:1px solid var(--copper);border-radius:9px;
           padding:10px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   .avviso .t{flex:1;min-width:220px;font-size:.85rem}
   .box{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
   .tit{color:var(--gold-lt);font-size:.9rem;font-weight:600;margin-bottom:8px}
-  .riga{display:flex;gap:10px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid rgba(216,168,73,.08);cursor:pointer}
+  .riga{display:flex;gap:10px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid rgba(var(--gold-rgb),.08);cursor:pointer}
   .riga:last-child{border-bottom:0}
-  .riga:hover{background:rgba(216,168,73,.05)}
+  .riga:hover{background:rgba(var(--gold-rgb),.05)}
   .riga input{margin-top:3px;accent-color:var(--gold)}
   .riga .d{font-weight:600;font-size:.86rem}
   .riga .q{color:var(--muted);font-size:.78rem}
   .brow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-  button{font:inherit;background:#241a0e;color:var(--cream);border:1px solid var(--line);
+  button{font:inherit;background:var(--field);color:var(--cream);border:1px solid var(--line);
          border-radius:7px;padding:6px 12px;cursor:pointer}
   button:hover:not(:disabled){border-color:var(--gold)}
   button:disabled{opacity:.45;cursor:default}
@@ -51,7 +53,7 @@
   .pie{color:var(--muted);font-size:.78rem;margin-top:10px}
   .vuoto{color:var(--muted);padding:18px;text-align:center}
   #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);
-         background:#241a0e;border:1px solid var(--gold);border-radius:8px;padding:8px 14px;
+         background:var(--field);border:1px solid var(--gold);border-radius:8px;padding:8px 14px;
          opacity:0;transition:.25s;pointer-events:none;font-size:.85rem;max-width:80vw}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 </style></head>
@@ -93,12 +95,7 @@
 <script>
 const $=(s,r)=>(r||document).querySelector(s);
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),3200);}
-async function api(path, body){
-  const o = body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {};
-  const r = await fetch(path, o);
-  if (r.status === 401){ location.href = "/"; return {}; }
-  return r.json();
-}
+const api=SF.ask, esc=SF.esc;
 
 // ⚠️ La data dentro info.xml e' in UTC senza fuso scritto: aggiungendo la Z si
 // dice a Date() come leggerla. Senza, il browser la prende per ora locale e
@@ -113,11 +110,10 @@ function daQuanto(s){
   const d = new Date((s||"").replace(" ","T") + "Z");
   if (isNaN(d)) return "";
   const m = Math.round((Date.now() - d.getTime())/60000);
-  if (m < 1)  return sfT("s_now");
-  if (m < 60) return sfT("s_min").replace("%s", m);
-  const h = Math.round(m/60);
-  if (h < 48) return sfT("s_hour").replace("%s", h);
-  return sfT("s_day").replace("%s", Math.round(h/24));
+  if (m < 1) return sfT("s_now");
+  // the browser knows how each language says it, "1 hour ago" included
+  const f = new Intl.RelativeTimeFormat(SFLANG, {numeric:"always"});
+  return m < 60 ? f.format(-m, "minute") : m < 2880 ? f.format(-Math.round(m/60), "hour") : f.format(-Math.round(m/1440), "day");
 }
 function leggibile(n){
   n = parseInt(n||0,10);
@@ -135,10 +131,10 @@ function disegna(d){
     lista.innerHTML = '<div class="vuoto">' + sfT("s_none") + "</div>";
   } else {
     lista.innerHTML = s.map(x =>
-      '<label class="riga"><input type="radio" name="s" value="' + x.num + '">' +
+      '<label class="riga"><input type="radio" name="s" value="' + esc(x.num) + '"' + (x.num === SCELTO ? " checked" : "") + '>' +
       '<span><span class="d">' + quando(x.data) + "</span>  " +
       '<span class="q">' + daQuanto(x.data) + "</span><br>" +
-      '<span class="q">' + (x.descrizione || "—") + "</span></span></label>").join("");
+      '<span class="q">' + esc(x.descrizione || "—") + "</span></span></label>").join("");
     lista.querySelectorAll("input[name=s]").forEach(r => r.onchange = () => {
       SCELTO = r.value;
       $("#bback").disabled = false;
@@ -150,16 +146,20 @@ function disegna(d){
     (sp ? "  ·  " + sfT("s_space") + ": " + leggibile(sp.libero) + " / " + leggibile(sp.totale) : "");
   const da = d.daparte || [];
   $("#avviso").style.display = da.length ? "flex" : "none";
-  $("#asidenome").textContent = da.length ? da[0] : "";
+  const back = da.filter(x => x.includes("-rotto-")).sort().pop();
+  $("#asidenome").textContent = (back || da[0] || "") + (d.in_uso ? " — " + sfT("s_inuse") : "");
+  $("#bundo").style.display = back ? "" : "none";
+  $("#bclean").disabled = !!d.in_uso;
 }
 
 async function giro(){
   const d = await api("/api/snapshots");
-  if (d && d.ok === false && d.errore) toast(d.errore);
-  SCELTO = null;
-  $("#bback").disabled = true;
-  $("#bdel").disabled = true;
-  disegna(d || {});
+  if (d && d.ok === false) toast(d.error);
+  if (d.offline) return;
+  // the choice stays while the list is read again every half minute
+  if (!(d.snapshot || []).some(x => x.num === SCELTO)) SCELTO = null;
+  $("#bback").disabled = $("#bdel").disabled = !SCELTO;
+  disegna(d);
 }
 
 async function azione(a, extra){
@@ -167,7 +167,7 @@ async function azione(a, extra){
   toast(sfT("s_working"));
   const r = await api("/api/snapshots", b);
   toast(r && r.ok ? (a === "ripristina" ? sfT("s_doneback") : sfT("s_done"))
-                  : ((r && (r.errore || r.uscita)) || sfT("s_failed")));
+                  : (r.error || r.uscita || sfT("s_failed")));
   giro();
 }
 

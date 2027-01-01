@@ -17,7 +17,7 @@ O problema é que fazê-la funcionar bem no Linux exige patches de kernel, um go
 
 ## Para quem é
 
-O projeto nasceu de uma necessidade concreta e pessoal: **fazer as crianças usarem e aprenderem Linux enquanto jogam**. Os jogos são a cenoura que atrai, e os **snapshots automáticos** do Btrfs são a rede de segurança que permite mexer sem medo de quebrar o sistema — se algo der errado, você volta com um clique pelo menu de boot.
+O projeto nasceu de uma necessidade concreta e pessoal: **fazer as crianças usarem e aprenderem Linux enquanto jogam**. Os jogos são a cenoura que atrai, e os **snapshots automáticos** do Btrfs são a rede de segurança que permite mexer sem medo de quebrar o sistema — se algo der errado, você volta pelo Control Center.
 
 Então o SkillFishOS combina bem com:
 
@@ -29,9 +29,9 @@ Então o SkillFishOS combina bem com:
 
 - Um **kernel sob medida** ([linux-tkg](https://github.com/Frogging-Family/linux-tkg)) com os patches da BC-250: 40 unidades de computação destravadas, frequências liberadas, um governador V/F próprio.
 - Uma **área de trabalho KDE Plasma 6** com visual steampunk (ícones, cursores, papel de parede, HUD do sistema).
-- **Pronto para jogar**: Steam, [gamescope](https://github.com/ValveSoftware/gamescope), [EmuDeck](https://www.emudeck.com/), [ES-DE](https://es-de.org/), [Heroic](https://heroicgameslauncher.com/), Proton.
+- **Pronto para jogar**: Steam e [Heroic](https://heroicgameslauncher.com/) pela janela da primeira inicialização, [gamescope](https://github.com/ValveSoftware/gamescope) e Proton, [EmuDeck](https://www.emudeck.com/) e [ES-DE](https://es-de.org/) pelo Control Center.
 - **IA no próprio aparelho**: [Unsloth Studio](https://unsloth.ai/) acelerado por Vulkan na GPU integrada — **5,1×** mais rápido que na CPU, medido.
-- **Snapshots Btrfs** com [Snapper](http://snapper.io/) e volta atrás pelo menu do GRUB.
+- **Snapshots Btrfs** com [Snapper](http://snapper.io/), e a volta atrás pelo Control Center.
 - **Uma janela só**: o [Control Center](/pt/docs/control-center) reúne Tuner, Ventoinha, Monitor, Jogos, Perfis, Kernel, Snapshots, IA, Emuladores, Console e ISO; continuam sendo aplicativos à parte o Hub (centro de software), o HUD e o Remote Manager (painel pelo navegador).
 - **Atualizações próprias e testadas** pelo nosso repositório APT, para que as do Debian não peguem você de surpresa.
 

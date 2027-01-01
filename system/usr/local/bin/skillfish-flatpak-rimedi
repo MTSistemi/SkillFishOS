@@ -43,6 +43,6 @@ rimedio() {  # rimedio <app-id> <VARIABILE=valore> <perche'>
 }
 
 rimedio net.davidotek.pupgui2 QT_XCB_GL_INTEGRATION=none \
-        "GLX senza configurazioni a buffer singolo: Qt abortiva all'avvio"
+        "GLX with no single buffer configurations: Qt aborted at start"
 
 exit 0

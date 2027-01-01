@@ -38,7 +38,7 @@ Apply to **all** benchmarks below unless stated otherwise.
 | Resolution | 1920×1080 |
 | FPS cap | none (uncapped) |
 | Load type | **CPU / draw-call bound** |
-| Upscaling | FSR 4 unavailable (RDNA 4) → gamescope FSR1/NIS or OptiScaler |
+| Upscaling | none in this run. FSR 4 works on this board through our Mesa and OptiScaler |
 
 **Result:** average **112 FPS** · max **128** · min **92** · 1% low **101**.
 
@@ -170,7 +170,7 @@ Until September 2026 the Tuner offered four profiles that paired CPU and GPU tog
 
 ## The 8-core unlock — a real +20%
 
-The BC-250 ships with **two cores disabled in software**: the SMU's core-enable mask reads 3 of 4 cores per CCX. SkillFishOS rewrites it and brings the CPU to **8 cores / 16 threads**, with no patched BIOS. The same unlock can also be done **before boot**, with an EFI program, in a single reboot instead of the extra reboot the system service needs.
+The BC-250 ships with **two cores disabled in software**: the SMU's core-enable mask reads 3 of 4 cores per CCX. SkillFishOS rewrites it when you ask for it (Tuner → **Cores** → **Unlock the 8 cores**) and brings the CPU to **8 cores / 16 threads**, with no patched BIOS. The same unlock can also be done **before boot**, with an EFI program, in a single reboot instead of the extra reboot the system service needs.
 
 Measured on the same boot, toggling the two extra cores off and on at runtime:
 

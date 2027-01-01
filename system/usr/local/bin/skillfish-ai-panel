@@ -13,7 +13,7 @@
 # per cercare docker, urllib per interrogare la sua API sulla 11434. Rimossi
 # quelli, gli import restavano orfani e ruff (regola F, bloccante in CI) faceva
 # fallire la build.
-import sys, os, json, subprocess
+import sys, os, json, subprocess, traceback
 from PyQt6.QtCore import Qt, QTimer, QThread, pyqtSignal
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -516,7 +516,7 @@ class InstallPage(QWizardPage):
         self._next()
     def _next(self):
         if not self._queue:
-            self._append(L("\n✓ Unsloth Studio installato e avviato. Al primo accesso ti chiedera' "
+            self._append(L("\n✓ Unsloth Studio installato e avviato. Al primo accesso ti chiederà "
                            "di impostare una password: la scegli tu.",
                            "\n✓ Unsloth Studio installed and started. On first sign-in it will ask "
                            "you to set a password: you choose it."))
@@ -723,7 +723,7 @@ class Panel(QMainWindow):
         # posto dell'utente, e dirglielo e' meglio che un pulsante che non fa nulla.
         QMessageBox.information(self, "SkillFish AI",
                                 L("I modelli si scaricano dentro Unsloth Studio: apri «Apri Chat» "
-                                  "e scegli il modello da li'.",
+                                  "e scegli il modello da lì.",
                                   "Models are downloaded inside Unsloth Studio: open “Open Chat” "
                                   "and pick the model there."))
         return
@@ -751,6 +751,11 @@ class Panel(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFish AI")
+    try:
+        from last_resort import install
+        install("SkillFish AI")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = traceback.print_exception
     app.setDesktopFileName("os.skillfish.ai")
     app.setWindowIcon(QIcon(ICON))
     # First run: wizard (only if the stack/model isn't set up yet).

@@ -24,14 +24,16 @@ Die Befehlszeile des Kernels ist so eingestellt, und jeder Parameter hat einen g
 ```
 mitigations=off
 split_lock_detect=off
-ttm.pages_limit=1572864
-ttm.page_pool_size=1572864
+tsc=directsync
+ttm.pages_limit=3538944
+ttm.page_pool_size=3538944
 ```
 
 | Parameter | Was er bewirkt |
 |---|---|
 | `mitigations=off` | schaltet die Gegenmaßnahmen zu Spectre und Meltdown ab, um die Leistung auszureizen (auf einer Konsole zu Hause eine vertretbare Entscheidung) |
-| `ttm.pages_limit` / `ttm.page_pool_size` | die Obergrenze der GTT, in Seiten zu 4 KiB gezählt: 1572864 = 6 GiB, sodass Vulkan rund 13 GiB aus Grafikspeicher und GTT sieht (nützlich für die KI). Früher war das `amdgpu.gttsize`, seit Kernel 7.x veraltet: sind beide gesetzt, hält sich der Treiber an diesen und sagt es bei jedem Start |
+| `tsc=directsync` | verhindert, dass die Uhr des Kernels auf dieser Platine springt |
+| `ttm.pages_limit` / `ttm.page_pool_size` | wie viel Systemspeicher die GPU nutzen darf, gezählt in Seiten zu 4 KiB: 3538944 = 13,5 GiB (nützlich für die KI). Früher war das `amdgpu.gttsize`, seit Kernel 7.x veraltet: sind beide gesetzt, hält sich der Treiber an diesen und sagt es bei jedem Start |
 | `split_lock_detect=off` | schaltet die Erkennung von *split locks* ab, die sonst Prozesse ausbremst, die unausgerichtete atomare Zugriffe machen (Spiele und Emulatoren tun das) |
 
 > **Und der DisplayPort?** Das HPD der BC-250 ist defekt (siehe [Hardware](/de/docs/hardware-bc250)), aber SkillFishOS benutzt den Parameter `video=DP-1:e` **nicht**: der Dienst `skillfish-dp-hotswap` beobachtet die EDID und schaltet den Ausgang wieder ein, sobald der Bildschirm zurück ist. Das deckt auch den Fall ab, dass der Bildschirm nach der Platine eingeschaltet wird — was der Parameter allein nicht schafft.

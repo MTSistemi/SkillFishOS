@@ -11,20 +11,20 @@ L'**AMD BC-250** est une carte compacte bâtie autour d'un **APU semi-personnali
 
 | Élément | Détail |
 |---|---|
-| **CPU** | 8 cœurs / 16 fils **Zen 2** (la carte en montre 6 ; SkillFishOS déverrouille les deux autres par la SMU) (« Oberon »), jusqu'à **3,9 GHz** en overclock, 4,0 GHz validés |
+| **CPU** | 8 cœurs / 16 fils **Zen 2** (« Oberon ») : la carte en montre 6, les deux autres se déverrouillent depuis le Tuner ; jusqu'à **3,9 GHz** en overclock, 4,0 GHz validés |
 | **GPU** | **RDNA 2** « Cyan Skillfish » (`gfx1013`), jusqu'à **40 unités de calcul** déverrouillables |
 | **Mémoire** | **16 Go de GDDR6** partagés (UMA) entre le CPU et le GPU |
 | **Calcul** | environ **11,3 TFLOPS** FP32 à 40 CU / 2000 MHz (mesuré avec vkpeak) |
 | **Bande passante mémoire** | environ 350–367 Go/s (mesurée avec clpeak) |
 | **Sortie vidéo** | 1× DisplayPort |
 
-La mémoire est **unifiée** : la GDDR6 est partagée entre le système et la partie graphique. Par défaut environ 8 Go sont attribués comme mémoire graphique, mais sous Linux l'espace vidéo peut être agrandi par le **GTT** (Graphics Translation Table), ce qui fait voir à Vulkan environ 13 Gio de mémoire — particulièrement utile pour les modèles d'IA.
+La mémoire est **unifiée** : la GDDR6 est partagée entre le système et la partie graphique. La part réservée au GPU se choisit dans le Tuner (**VRAM**, de 512 Mo à 12 Go) ; en plus de cela, sous Linux le GPU peut utiliser la mémoire système par le **GTT** (Graphics Translation Table), que SkillFishOS agrandit à 13,5 Gio — particulièrement utile pour les modèles d'IA.
 
 ## Le déverrouillage des 8 cœurs du CPU
 
 La carte se présente avec **6 cœurs / 12 fils**, mais il y a **huit** cœurs physiques : les deux qui manquent ne sont pas défectueux, ils sont éteints par la configuration du produit. Le masque de présence des cœurs le trahit — sur pratiquement toutes les cartes il vaut `0x77`, une valeur **symétrique** : quatre cœurs par complexe avec le quatrième désactivé des deux côtés. Un vrai tri de fabrication laisserait un motif asymétrique, parce que les défauts ne se répartissent pas aussi proprement.
 
-SkillFishOS réécrit ce masque par la **SMU** au démarrage et la carte revient en **8 cœurs / 16 fils**. Pas de BIOS modifié, pas de soudure. Le même déverrouillage se fait aussi **avant le démarrage**, avec un programme EFI, en un seul redémarrage au lieu du redémarrage en plus qu'exige le service système.
+SkillFishOS peut réécrire ce masque par la **SMU**, et la carte revient en **8 cœurs / 16 fils**. Pas de BIOS modifié, pas de soudure. C'est vous qui le demandez : Control Center → Tuner → **Cœurs** → **Débloquer les 8 cœurs**. Ensuite cela se fait à chaque démarrage, avec un redémarrage en plus ; **Avant le démarrage (EFI)** le fait avec un programme EFI et évite ce redémarrage.
 
 Deux garde-fous sont dans le service : si le masque n'est **pas** `0x77` il ne touche à rien, car un autre motif peut vouloir dire que des cœurs ont vraiment été désactivés en usine ; et le redémarrage à chaud n'arrive **qu'après** que l'écriture a été relue et confirmée, si bien qu'il ne peut pas partir en boucle de redémarrage.
 
@@ -44,11 +44,11 @@ La BC-250 est du matériel de « minage » détourné : elle a quelques limites 
 
 ### Le Hot-Plug Detect (HPD) du DisplayPort cassé
 
-La détection du branchement d'un écran sur le connecteur DisplayPort **ne marche pas** : la carte ne « voit » pas qu'on branche un écran. SkillFishOS règle cela avec un service dédié (`skillfish-dp-hotswap`) qui force la détection au démarrage et guette les changements d'écran ensuite, plus le paramètre de noyau `video=DP-1:e` en secours. Voir [Bureau](/fr/docs/desktop) et [Dépannage](/fr/docs/risoluzione-problemi).
+La détection du branchement d'un écran sur le connecteur DisplayPort **ne marche pas** : la carte ne « voit » pas qu'on branche un écran. SkillFishOS règle cela avec un service dédié (`skillfish-dp-hotswap`) qui surveille l'écran et rallume la sortie quand il revient. Voir [Bureau](/fr/docs/desktop) et [Dépannage](/fr/docs/risoluzione-problemi).
 
 ### La mise en veille ACPI cassée
 
-La mise en veille (**s2idle est cassé**) : la carte s'endort mais **ne se réveille pas** et il faut la réinitialiser. Une machine en veille est aussi une machine injoignable à distance. C'est pourquoi SkillFishOS **désactive pour de bon** tous les états de veille (voir [Bureau](/fr/docs/desktop)). C'est une mesure obligatoire.
+La mise en veille (**s2idle est cassé**) : la carte s'endort mais **ne se réveille pas** et il faut la réinitialiser. Une machine en veille est aussi une machine injoignable à distance. C'est pourquoi SkillFishOS désactive la mise en veille du système à chaque démarrage (voir [Bureau](/fr/docs/desktop)). C'est une mesure obligatoire.
 
 ### L'IOMMU inutilisable
 
@@ -56,17 +56,17 @@ L'IOMMU de la BC-250 est instable : elle **ne doit jamais être activée**. Le s
 
 ### Les capteurs de température
 
-Seul le capteur de température de *bord* du GPU est disponible ; **il n'y a pas de capteur pour la mémoire graphique**. Le refroidissement d'origine est juste, si bien que comparer des mesures faites à la suite n'a pas de sens (effet de *chaleur accumulée*) : laissez la carte refroidir quelques minutes entre les essais.
+Linux lit la température de *bord* du GPU. Les puces de **GDDR6** n'ont pas de capteur à elles par la voie habituelle, mais la SMU connaît leur température : Control Center → **Monitor** → **Lire la mémoire** les affiche toutes les huit. Le refroidissement d'origine est juste, si bien que comparer des mesures faites à la suite n'a pas de sens (effet de *chaleur accumulée*) : laissez la carte refroidir quelques minutes entre les essais.
 
 ## Refroidissement, boîtiers imprimables en 3D et ventilateurs
 
-La BC-250 arrive **nue**, prévue pour des racks de minage avec cinq ventilateurs *hurleurs* de 80 mm alimentés par le connecteur de distribution. Un usage de bureau demande un refroidissement dédié. **Deux choses sont à refroidir** : le dissipateur de l'APU **et** les puces de **GDDR6**, qui chauffent beaucoup et n'ont aucun capteur de température (voir [GPU et overclock](/fr/docs/gpu-overclock)).
+La BC-250 arrive **nue**, prévue pour des racks de minage avec cinq ventilateurs *hurleurs* de 80 mm alimentés par le connecteur de distribution. Un usage de bureau demande un refroidissement dédié. **Deux choses sont à refroidir** : le dissipateur de l'APU **et** les puces de **GDDR6**, qui chauffent beaucoup (voir [GPU et overclock](/fr/docs/gpu-overclock)).
 
 **Ce qui marche (les conseils de la communauté) :**
 
 - **2 ventilateurs de 120 mm à forte pression statique** dirigés sur le dissipateur, c'est le montage de bureau le plus courant ; sans boîtier on peut les poser directement sur le dissipateur (avec des colliers passés dans les ailettes).
 - Un **ventilateur dédié à la mémoire graphique** est vivement conseillé si vous overclockez : les modules GDDR6 sont l'endroit le plus chaud.
-- Le ventilateur se branche sur le connecteur **PWM 4 broches** de la carte — SkillFishOS le pilote par `nct6686` (les capteurs) et le laisse en **automatique**.
+- Le ventilateur se branche sur le connecteur **PWM 4 broches** de la carte. Le micrologiciel le pilote jusqu'à ce que vous activiez le contrôle dans Control Center → **Ventilateur** : à partir de là il suit votre courbe (pilote `nct6687`).
 
 **Boîtiers et conduits (fichiers STL gratuits, imprimables en 3D) :**
 

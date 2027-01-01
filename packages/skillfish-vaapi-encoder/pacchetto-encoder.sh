@@ -64,6 +64,10 @@ for s in 48x48 128x128 256x256; do
 done
 install -m 0755 "$QUI/60-skillfish-vaapi" \
         "$P/usr/lib/systemd/user-environment-generators/60-skillfish-vaapi"
+# Sunshine cannot see that variable: this starter and its unit drop-in are for it.
+install -D -m 0755 "$QUI/skillfish-sunshine" "$P/usr/lib/skillfish/skillfish-sunshine"
+install -D -m 0644 "$QUI/sunshine-dropin.conf" \
+        "$P/usr/lib/systemd/user/app-dev.lizardbyte.app.Sunshine.service.d/skillfish.conf"
 install -m 0644 "$QUI/copyright" "$P/usr/share/doc/skillfish-vaapi-encoder/copyright"
 
 TAGLIA=$(du -sk "$P" | cut -f1)
@@ -73,7 +77,7 @@ Version: $VER
 Section: video
 Priority: optional
 Architecture: amd64
-Depends: libva2, libvulkan1, libdrm2, libgomp1
+Depends: libva2, libvulkan1, libdrm2, libgomp1, procps
 Recommends: skillfish-base
 Installed-Size: $TAGLIA
 Maintainer: Mattia Tadini <info@mtsistemi.it>
@@ -104,7 +108,7 @@ Description: Video encoding and decoding for the AMD BC-250
  its place and give back less.
  .
  Built from commit $COMMIT of simpmix/bc250-encoding-decoding-fix with our
- fixes (upstream pull requests 21 and 22).
+ fixes.
 CTRL
 
 cat > "$P/DEBIAN/postinst" <<'POST'

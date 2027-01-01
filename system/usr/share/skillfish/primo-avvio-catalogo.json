@@ -78,7 +78,7 @@
           "id": "com.brave.Browser",
           "nome": "Brave",
           "scelto": false,
-          "desc_it": "Basato su Chromium, blocca pubblicita' e tracciamento.",
+          "desc_it": "Basato su Chromium, blocca pubblicità e tracciamento.",
           "desc_en": "Chromium based, blocks ads and tracking."
         }
       ]

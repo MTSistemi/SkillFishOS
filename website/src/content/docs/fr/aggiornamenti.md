@@ -19,28 +19,28 @@ Les parties les plus délicates sont construites et distribuées par **nous**, d
 
 Publier un composant depuis notre dépôt veut dire que nous pouvons l'**essayer d'abord** sur le vrai matériel et ne le mettre à jour **que lorsqu'il apporte quelque chose** — pas chaque fois qu'il change en amont.
 
-## 2. « Retenir » les paquets fragiles
+## 2. Les parties fragiles ne bougent pas toutes seules
 
-Pour les paquets qui viennent de Debian mais sont délicats sur ce matériel, SkillFishOS utilise l'**épinglage APT** : il les garde à une version **vérifiée** jusqu'à ce que nous en ayons essayé une plus récente. Les principaux candidats sont :
+Certains paquets qui viennent de Debian sont délicats sur ce matériel. Chacun est protégé à sa manière :
 
-- **Mesa et les pilotes Vulkan (RADV)** — une mise à jour peut faire régresser `gfx1013` ;
-- **le micrologiciel AMD et `linux-firmware`** — le microcode du GPU ;
-- **le noyau d'origine de Debian** — pour bloquer les versions connues comme problématiques (voir [noyau](/fr/docs/kernel)) ;
-- **KDE Plasma** — pour éviter les versions instables.
+- **le noyau** : le nôtre est retenu (`apt-mark hold`) et ne change que lorsque nous en publions un nouveau (voir [noyau](/fr/docs/kernel)) ;
+- **Mesa et les pilotes Vulkan (RADV)** : le nôtre vit dans un dossier à part, `/opt/skillfish-gfx1013`, si bien qu'une mise à jour de la Mesa de Debian ne le remplace pas ;
+- **KDE Plasma** : une mise à jour qui retirerait le bureau est refusée ;
+- **Discover** : il reste à l'écart (**épinglage APT**, priorité -1), parce qu'il proposait exactement ce genre de mise à jour. Le Hub a pris sa place.
 
-Ainsi les mises à jour « ordinaires » (la plus grande partie du système) continuent d'arriver régulièrement, tandis que la poignée de paquets qui pourraient tout casser restent figés sur des versions dont nous savons qu'elles marchent.
+Tout le reste continue d'arriver de Debian comme d'habitude.
 
 ## Comment mettre à jour
 
-Comme sur n'importe quel système Debian, depuis le terminal :
+Ouvrez le **SkillFishOS Hub** et cliquez sur **Tout mettre à jour** : il s'occupe au même endroit d'**APT, Flatpak, Snap et du micrologiciel**. Depuis un terminal, comme sur n'importe quel système Debian :
 
 ```bash
 sudo apt update && sudo apt full-upgrade
 ```
 
-…ou depuis l'application graphique **Discover**, ou depuis le **SkillFishOS Hub** — notre logithèque façon Discover, qui installe, retire et met à jour au même endroit à travers **APT, Flatpak et Snap**, avec la navigation par catégorie, des fiches d'applications avec carrousel de captures et un « Tout mettre à jour » en un clic. Grâce aux accrochages de [Snapper](/fr/docs/storage-snapshot), un instantané Btrfs est créé **avant et après** chaque mise à jour : si quelque chose tourne mal, le retour en arrière depuis le menu GRUB rétablit l'état précédent.
+Grâce aux accrochages de [Snapper](/fr/docs/storage-snapshot), un instantané Btrfs est créé **avant et après** chaque mise à jour. Si quelque chose tourne mal, ouvrez Control Center → **Instantanés**, choisissez celui d'avant la mise à jour et cliquez sur **Revenir à celui-ci**.
 
-> En résumé : **nous** vous donnons un noyau, des applications et des thèmes essayés ; **Debian** vous donne le reste des logiciels à jour ; l'**épinglage** évite les surprises ; **Btrfs** est le filet. Trois couches de protection, pour que mettre à jour ne fasse pas peur.
+> En résumé : **nous** vous donnons un noyau, un pilote, des applications et des thèmes essayés ; **Debian** vous donne le reste des logiciels à jour ; les parties fragiles sont protégées une par une ; **Btrfs** est le filet.
 
 ## Le dépôt officiel
 

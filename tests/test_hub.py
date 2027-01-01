@@ -2,6 +2,7 @@
 import importlib.machinery
 import importlib.util
 import pathlib
+import re
 
 import pytest
 
@@ -336,3 +337,10 @@ def test_apt_waits_for_the_lock_instead_of_dying():
     for riga in testo.splitlines():
         if "apt-get" in riga and " update" in riga and not riga.strip().startswith("#"):
             assert "ATTESA" in riga, riga
+
+
+def test_a_frame_does_not_box_its_labels():
+    """A QLabel is a QFrame: a rule for the frame alone drew a border around every name."""
+    text = HUB.read_text(encoding="utf-8")
+    frames = re.findall(r'setStyleSheet\("QFrame\{[^"]*"\)', text)
+    assert frames and all("QLabel{" in f for f in frames)

@@ -1,47 +1,60 @@
 #!/bin/sh
-# SkillFishOS — monta/smonta immagini ISO con udisks2 (KDE-nativo, no GNOME).
-# Gestisce nomi con spazi e l'auto-mount di udisks (no doppio-mount).
-# Uso: skillfish-iso-mount FILE.iso   |   skillfish-iso-mount -u FILE.iso
+# SkillFishOS: mounts and unmounts ISO images with udisks2 (KDE, no GNOME needed).
+# Copes with names that have spaces and with the mount udisks makes by itself.
+# Usage: skillfish-iso-mount FILE.iso   |   skillfish-iso-mount -u FILE.iso
+L() { printf '%s' "$2"; }
+Lf() { shift; _f="$1"; shift; printf "$_f" "$@"; }
+[ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
+
+TITLE=$(L 'Immagini ISO' 'ISO images')
 notify() {
-  if command -v kdialog >/dev/null 2>&1; then kdialog --title "Immagini ISO" --passivepopup "$1" 5 >/dev/null 2>&1 &
-  elif command -v notify-send >/dev/null 2>&1; then notify-send "Immagini ISO" "$1"; fi
+  if command -v kdialog >/dev/null 2>&1; then kdialog --title "$TITLE" --passivepopup "$1" 5 >/dev/null 2>&1 &
+  elif command -v notify-send >/dev/null 2>&1; then notify-send "$TITLE" "$1"; fi
 }
 loopdev_of() { losetup -nO NAME -j "$1" 2>/dev/null | head -1; }
-# mountpoint del device, con gli spazi de-escapati (findmnt li stampa come \x20)
-mp_of() { findmnt -nro TARGET "$1" 2>/dev/null | head -1 | sed 's/\\x20/ /g'; }
+# where the device is mounted. Never -r: it writes spaces, accents and Cyrillic as \xNN
+mp_of() { findmnt -nlo TARGET "$1" 2>/dev/null | head -1; }
 
 if [ "$1" = "-u" ]; then
   ISO="$2"; DEV="$(loopdev_of "$ISO")"
-  [ -z "$DEV" ] && { notify "Questa immagine non risulta montata."; exit 0; }
+  [ -z "$DEV" ] && { notify "$(L "Questa immagine non risulta montata." "This image is not mounted.")"; exit 0; }
   for d in "$DEV" "${DEV}p1" "${DEV}p2"; do
     [ -n "$(mp_of "$d")" ] && udisksctl unmount -b "$d" >/dev/null 2>&1
   done
+  # a file or a folder still open keeps it mounted: do not say the opposite
+  for d in "$DEV" "${DEV}p1" "${DEV}p2"; do
+    if [ -n "$(mp_of "$d")" ]; then
+      notify "$(L "L'immagine è ancora in uso: chiudi i file e le cartelle aperti e riprova." "The image is still in use: close its files and folders and try again.")"
+      exit 1
+    fi
+  done
   udisksctl loop-delete -b "$DEV" >/dev/null 2>&1
-  notify "Immagine smontata."
+  notify "$(L "Immagine smontata." "Image unmounted.")"
   exit 0
 fi
 
 ISO="$1"
-[ -f "$ISO" ] || { notify "File non trovato."; exit 1; }
+[ -f "$ISO" ] || { notify "$(L "File non trovato." "File not found.")"; exit 1; }
 DEV="$(loopdev_of "$ISO")"
 if [ -z "$DEV" ]; then
   OUT="$(udisksctl loop-setup -r -f "$ISO" 2>&1)"
   DEV="$(printf '%s' "$OUT" | grep -oE '/dev/loop[0-9]+')"
-  [ -z "$DEV" ] && { notify "Errore: $OUT"; exit 1; }
+  [ -z "$DEV" ] && { notify "$(L Errore: Error:) $OUT"; exit 1; }
 fi
 udevadm settle 2>/dev/null
-# udisks auto-monta in sessione grafica attiva: attendo l'auto-mount (max ~3s),
-# poi monto io solo se non e' successo (contesti non-attivi). Evita il doppio-mount.
+# in an active desktop session udisks mounts it by itself: wait for that (3 s at
+# most) and mount it here only if it did not happen, so it is never mounted twice
 i=0; MNT="$(mp_of "$DEV")"
 while [ -z "$MNT" ] && [ "$i" -lt 8 ]; do sleep 0.4; i=$((i+1)); MNT="$(mp_of "$DEV")"; done
 if [ -z "$MNT" ]; then udisksctl mount -b "$DEV" >/dev/null 2>&1; sleep 1; MNT="$(mp_of "$DEV")"; fi
-if [ -z "$MNT" ] && [ -b "${DEV}p1" ]; then   # ISO ibrida: prima partizione
+if [ -z "$MNT" ] && [ -b "${DEV}p1" ]; then   # hybrid ISO: first partition
   udisksctl mount -b "${DEV}p1" >/dev/null 2>&1; MNT="$(mp_of "${DEV}p1")"
 fi
 if [ -n "$MNT" ]; then
-  notify "Montata in: $MNT"
+  notify "$(Lf 'Montata in: %s' 'Mounted in: %s' "$MNT")"
   if command -v dolphin >/dev/null 2>&1; then setsid dolphin "$MNT" >/dev/null 2>&1 &
   else xdg-open "$MNT" >/dev/null 2>&1 & fi
 else
-  notify "Mount non riuscito."
+  udisksctl loop-delete -b "$DEV" >/dev/null 2>&1   # nothing left behind
+  notify "$(L "Mount non riuscito." "Could not mount the image.")"
 fi

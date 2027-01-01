@@ -29,6 +29,15 @@ SEGNA=/var/lib/skillfish/ai-mode
 # The boot the marker belongs to. See segno_vivo.
 SEGNA_BOOT=/var/lib/skillfish/ai-mode.boot
 LOG=/var/log/skillfish-ai-mode.log
+LUCCHETTO=/run/skillfish-ai-mode.lock
+
+# "on" stops the desktop and the services one by one and writes down each of them,
+# "off" reads that list: pressed one right after the other, "off" started half the
+# list and threw it away, and the other half stayed off. The second one waits.
+uno_alla_volta() {
+    exec 9> "$LUCCHETTO" || return 0
+    flock -w 90 9 || { log "another switch is still in progress"; stato_json; exit 1; }
+}
 log() { echo "$(date -Is) $*" >> "$LOG" 2>/dev/null; }
 
 # ⚠️ THE MARKER LIVES ON DISK, SO IT OUTLIVES A REBOOT, and after a reboot it is
@@ -58,7 +67,7 @@ segno_vivo() {
 scarta_segno_vecchio() {
     if [ -f "$SEGNA" ] && ! segno_vivo; then
         rm -f "$SEGNA" "$SEGNA_BOOT"
-        log "segno della modalita' AI di un avvio precedente: scartato"
+        log "mark of the AI mode from an earlier start: thrown away"
     fi
 }
 
@@ -69,7 +78,12 @@ SPEGNIBILI="bluetooth.service cups.service cups-browsed.service avahi-daemon.ser
             ModemManager.service packagekit.service upower.service colord.service
             skillfish-conky.service switcheroo-control.service
             accounts-daemon.service fwupd.service power-profiles-daemon.service
-            rtkit-daemon.service udisks2.service skillfish-dp-hotswap.service"
+            rtkit-daemon.service udisks2.service skillfish-dp-hotswap.service
+            skillfish-hub-refresh.timer fwupd-refresh.timer man-db.timer
+            plocate-updatedb.timer"
+# The timers at the end: each of them wakes up in the middle of an answer to
+# refresh something only the desktop shows, and two of them start again services
+# that were just stopped. The security updates (apt-daily*) are left alone.
 
 # ⚠️ COSA NON SI TOCCA, E PERCHE'.
 # ssh e skillfish-dashboard: sono le due strade per tornare indietro.
@@ -156,7 +170,7 @@ chiudi_sessioni_grafiche() {
                 $(systemctl --user show -P ConsistsOf graphical-session.target |
                   sed "s/\"//g; s/\\\\\\\\/\\\\/g")' \
             >/dev/null 2>&1 ||
-            log "sessione grafica di $nome: chiusura ordinata non riuscita, proseguo"
+            log "desktop session of $nome: it did not close cleanly, going on"
     done
 }
 
@@ -166,7 +180,7 @@ stato)
     ;;
 
 on)
-    [ "$(id -u)" = 0 ] || { echo "serve root" >&2; exit 1; }
+    [ "$(id -u)" = 0 ] || { echo "this needs root" >&2; exit 1; }
     scarta_segno_vecchio
     if [ -f "$SEGNA" ]; then stato_json; exit 0; fi
 
@@ -175,9 +189,14 @@ on)
     # parte. Senza argomento vale quello che e' scritto.
     if [ -n "${2:-}" ] && [ -x /usr/local/bin/skillfish-llama ]; then
         /usr/local/bin/skillfish-llama imposta "livello=$2" >/dev/null || {
-            echo "livello sconosciuto: $2" >&2; exit 2; }
+            echo "unknown level: $2" >&2; exit 2; }
     fi
     LIVELLO=$(livello_scelto)
+    # Before closing anything: without a model, or without an engine, the desktop
+    # went away for a black screen with nothing running behind it.
+    if [ "$LIVELLO" != studio ] && [ -x /usr/local/bin/skillfish-llama ]; then
+        /usr/local/bin/skillfish-llama controlla || exit 1
+    fi
 
     # ⚠️ DA QUI IN POI QUESTO PROCESSO PUO' MORIRE.
     # Fermare il display manager chiude la sessione grafica, e logind termina
@@ -204,9 +223,11 @@ on)
             stato_json
             exit 0
         fi
-        log "systemd-run non riuscito: proseguo dentro la sessione"
+        log "systemd-run failed: going on inside the session"
     fi
 
+    uno_alla_volta
+    if [ -f "$SEGNA" ]; then stato_json; exit 0; fi
     install -d /var/lib/skillfish
     boot_attuale > "$SEGNA_BOOT"
     : > "$SEGNA"
@@ -246,8 +267,19 @@ on)
             ss -lnt 2>/dev/null | grep -q ":8888 " || break
             sleep 1
         done
-        systemctl start skillfish-llama.service 2>/dev/null
-        log "modalita' AI livello $LIVELLO: Studio spento, motore nudo acceso"
+        # Before the engine, not after: dropping the caches while it loads throws
+        # away the part of the model that was just read from the disk.
+        sync
+        echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+        # The unit gives up after five failures in ten minutes, and systemd counts
+        # the starts asked by hand too: without this, whoever picks a smaller model
+        # after one that did not fit gets a refusal that nobody reads.
+        systemctl reset-failed skillfish-llama.service 2>/dev/null
+        if systemctl start skillfish-llama.service 2>/dev/null; then
+            log "AI mode level $LIVELLO: Studio off, engine alone on"
+        else
+            log "AI mode level $LIVELLO: the engine alone does NOT start (journalctl -u skillfish-llama)"
+        fi
     fi
 
     # E adesso lo schermo dice cosa sta succedendo. Prima restava nero: chi
@@ -262,15 +294,18 @@ on)
     # Le cache: non e' memoria "liberata" (Linux la restituirebbe da solo), ma
     # fa si' che il modello trovi pagine contigue subito invece di aspettare
     # che il kernel gliele recuperi durante il primo caricamento.
-    sync
-    echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+    if [ "$LIVELLO" = studio ]; then
+        sync
+        echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+    fi
 
-    log "modalita' AI accesa: $(tr '\n' ' ' < "$SEGNA")"
+    log "AI mode on: $(tr '\n' ' ' < "$SEGNA")"
     stato_json
     ;;
 
 off)
-    [ "$(id -u)" = 0 ] || { echo "serve root" >&2; exit 1; }
+    [ "$(id -u)" = 0 ] || { echo "this needs root" >&2; exit 1; }
+    uno_alla_volta
     # A marker from an earlier boot lists services that are already back on.
     scarta_segno_vecchio
     if [ ! -f "$SEGNA" ]; then stato_json; exit 0; fi
@@ -299,12 +334,12 @@ off)
     done < "$SEGNA"
 
     rm -f "$SEGNA" "$SEGNA_BOOT"
-    log "modalita' AI spenta, desktop rimesso"
+    log "AI mode off, desktop back"
     stato_json
     ;;
 
 *)
-    echo "uso: $0 [on [studio|motore|motore-api]|off|stato]" >&2
+    echo "usage: $0 [on [studio|motore|motore-api]|off|stato]" >&2
     exit 2
     ;;
 esac

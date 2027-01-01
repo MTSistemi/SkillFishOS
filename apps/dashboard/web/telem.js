@@ -57,19 +57,21 @@ class Mini {
     x.lineWidth = 1;
     for (let v = lo; v <= hi + sc.step / 2; v += sc.step) {
       const yy = Math.round(gy + gh - gh * (v - lo) / span) + 0.5;
-      x.strokeStyle = "rgba(216,168,73,.10)"; x.beginPath(); x.moveTo(gx, yy); x.lineTo(gx + gw, yy); x.stroke();
-      x.fillStyle = "rgba(185,160,122,.8)"; x.fillText(v.toFixed(dec), gx - 6, yy);
+      x.strokeStyle=SF.c("rgba(216,168,73,.10)"); x.beginPath(); x.moveTo(gx, yy); x.lineTo(gx + gw, yy); x.stroke();
+      x.fillStyle=SF.c("rgba(185,160,122,.8)"); x.fillText(v.toFixed(dec), gx - 6, yy);
     }
-    this.data.forEach((d, i) => { if (d.length < 2 || this.visibili[i] === false) return; x.beginPath(); d.forEach((v, j) => { const px = gx + gw * j / (d.length - 1), py = gy + gh - gh * (v - lo) / span; j ? x.lineTo(px, py) : x.moveTo(px, py); }); x.strokeStyle = this.series[i].c; x.lineWidth = 1.6; x.lineJoin = "round"; x.stroke(); });
+    this.data.forEach((d, i) => { if (d.length < 2 || this.visibili[i] === false) return; x.beginPath(); d.forEach((v, j) => { const px = gx + gw * j / (d.length - 1), py = gy + gh - gh * (v - lo) / span; j ? x.lineTo(px, py) : x.moveTo(px, py); }); x.strokeStyle=SF.c(this.series[i].c); x.lineWidth = 1.6; x.lineJoin = "round"; x.stroke(); });
   }
 }
 
 // Per core/thread frequency bars. `threads` is [[cpu, core, mhz|null], ...] straight
 // off the telemetry stream; a null MHz means the Tuner has that thread parked.
 function coreColor(t) {
-  const a = t < 0.5 ? [0x6b, 0x5a, 0x34] : [0xd8, 0xa8, 0x49],
-        b = t < 0.5 ? [0xd8, 0xa8, 0x49] : [0xe0, 0x6b, 0x39],
-        k = t < 0.5 ? t / 0.5 : (t - 0.5) / 0.5;
+  // from the quiet tone through the accent to the warm one, in the theme in use
+  const p = SF.palette, hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)),
+        low = p ? hex(p.border_hi) : [0x6b, 0x5a, 0x34], mid = p ? hex(p.accent) : [0xd8, 0xa8, 0x49],
+        top = p ? hex(p.warn) : [0xe0, 0x6b, 0x39],
+        a = t < 0.5 ? low : mid, b = t < 0.5 ? mid : top, k = t < 0.5 ? t / 0.5 : (t - 0.5) / 0.5;
   return "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",") + ")";
 }
 

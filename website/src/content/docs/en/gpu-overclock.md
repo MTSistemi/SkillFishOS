@@ -5,9 +5,9 @@ group: System
 order: 2
 ---
 
-On a normal APU you tune clocks through the `amdgpu` sysfs. On the BC-250 **that doesn't work**: control goes through the **SMU** (System Management Unit) and needs dedicated tools. SkillFishOS bundles them all, pre-configured with a safe curve and a thermal-protection system.
+On a normal APU you tune clocks through the `amdgpu` sysfs. On the BC-250 **that doesn't work**: control goes through the **SMU** (System Management Unit) and needs dedicated tools. SkillFishOS has them all, with a measured curve and a thermal protection, one switch away.
 
-> **Warning:** **Silicon lottery.** Every number on this page is **measured on our BC-250**. Each card is different: one may take a steeper curve, another less. That's why SkillFishOS **boots with the stock curve** (the **Performance** preset, 2100 MHz ceiling) and lets you change it from the [Tuner](/en/docs/control-center), which tries each curve **on your card** with an automatic 25-second test and rolls back on its own if it doesn't hold.
+> **Warning:** **Silicon lottery.** Every number on this page is **measured on our BC-250**. Each card is different: one may take a steeper curve, another less. That's why on a new installation the governor is **off**. Turn it on from Control Center → [Tuner](/en/docs/control-center) with the **Governor** switch: it starts with our curve (the **Performance** preset, 2100 MHz ceiling), and each curve you change is tried **on your card** for 25 seconds and rolled back on its own if it doesn't hold.
 
 ## The voltage/frequency curve and the three presets
 
@@ -25,7 +25,7 @@ The [Tuner](/en/docs/control-center) drives the GPU with a **voltage/frequency c
 
 ## The GPU's V/F governor
 
-GPU clocks are handled by **skillfish-vf-governor**, our service that takes the clock and rail away from the stock governor and drives them directly through the SMU, holding a **frequency ceiling** that heat and power may lower and, once the card has calmed down, give back. A separate process, **skillfish-vf-watchdog**, takes over if the governor crashes with the clock forced.
+Once turned on, GPU clocks are handled by **skillfish-vf-governor**, our service that takes the clock and rail away from the stock governor and drives them directly through the SMU, holding a **frequency ceiling** that heat and power may lower and, once the card has calmed down, give back. A separate process, **skillfish-vf-watchdog**, takes over if the governor crashes with the clock forced.
 
 Measured on *Black Myth: Wukong*, same session, same 84 °C in both arms: **+4.5%** on a cold board, **+11%** on a warm one compared to the stock governor. The advantage grows with temperature because the stock governor sheds clock as the board warms up, and ours doesn't.
 
@@ -35,7 +35,7 @@ The voltage has a limit: since 26.12.7 the governor stays within **1075 mV**. At
 
 ## CPU overclocking and undervolting
 
-The CPU (**8 cores / 16 threads** of Zen 2 "Oberon", two of them unlocked by SkillFishOS via the SMU — also before boot, with an EFI program, in a single reboot) is handled for overclocking by a one-shot service **`bc250-smu-oc.service`** that applies the values from `/etc/bc250-smu-oc.conf` via the [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc) project. It shows as *inactive* after applying — that's normal (it's one-shot).
+The CPU has **6 cores / 12 threads** of Zen 2 "Oberon" as the board presents itself, and **8 / 16** after Control Center → Tuner → **Cores** → **Unlock the 8 cores** (**Before boot (EFI)** does it without the extra reboot). It runs at the stock clock until you press **Save at boot** in the CPU panel: that writes `/etc/bc250-smu-oc.conf` and enables the one-shot service **`bc250-smu-oc.service`**, which applies the values at every start via the [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc) project. It shows as *inactive* after applying — that's normal (it's one-shot).
 
 What we measured pushing **our** card:
 
@@ -48,34 +48,34 @@ What we measured pushing **our** card:
 
 ### CPU↔GPU thermal coupling
 
-CPU and GPU share the **same die** and the **same power budget**. Under **mixed** load (a demanding game: CPU + GPU together) the APU self-protects and the CPU spontaneously drops to ~**3450 MHz** to stay within budget and under 85 °C. **This is not a defect**: it's the chip protecting itself by shedding the least-useful clocks. For the same reason, a CPU undervolt leaves more thermal "room" for the GPU, and vice-versa.
+CPU and GPU share the **same die** and the **same power budget**. Under **mixed** load (a demanding game: CPU + GPU together) the APU self-protects and the CPU spontaneously drops to ~**3450 MHz** to stay within budget. **This is not a defect**: it's the chip protecting itself by shedding the least-useful clocks. For the same reason, a CPU undervolt leaves more thermal "room" for the GPU, and vice-versa.
 
 ## The 40 Compute Units — live
 
-The BC-250 has **40 CUs** (20 pairs), but the driver enables **24** by default. SkillFishOS brings them up to 40 **at boot, with no extra step**; from the [Tuner](/en/docs/control-center) you adjust the count **live** by typing the number you want or clicking the 20 paired boxes. The first 24 CUs are driver-locked and always on.
+The BC-250 has **40 CUs** (20 pairs), but the driver enables **24** by default. SkillFishOS brings them up to 40 **at boot, with no extra step**; from the [Tuner](/en/docs/control-center) you adjust the count **live**, from 8 to 40, by typing the number you want or clicking the 20 paired boxes. Any pair can be switched off, also one of the first 24. **Keep at boot** keeps your choice after a restart.
 
 With all 40 CUs enabled the GPU measures **11385 GFLOPS** FP32 (vkpeak) cold, versus ~**6141** for a 24-CU baseline: **+85%**. Under sustained stress (hot) it settles around **10214 GFLOPS**. Measured memory bandwidth (clpeak) is **~350–367 GB/s**.
 
 > **Silicon lottery.** On salvaged/"discard" chips some CUs may be marginal. The [Tuner](/en/docs/control-center) has a **"CU test"** that stresses each pair with vkpeak and flags GPU faults/hangs, so you can confirm your chip sustains all 40 CUs. (Mechanism via `umr`, writing the WGP masks — credit to [bc250-cu-live-manager](https://github.com/WinnieLV/bc250-cu-live-manager), clean-room reimplementation.)
 
-## Thermal protection — the 85 °C cap
+## Thermal protection
 
-The thermal ceiling is **85 °C**, enforced on two levels:
+Two protections, one per side of the chip:
 
-1. **governor side**: `gradi_max` and `watt_max` in `/etc/skillfish-vf-governor.json` step the frequency ceiling down *before* crossing 85 °C or the power limit (ours, not the firmware's), and give it back once the card has calmed down;
-2. **system side**: **skillfish-vf-watchdog**, a separate process that takes over if the governor crashes with the clock forced.
+1. **GPU**: the governor lowers the frequency ceiling from **88 °C** (`gradi_max` in `/etc/skillfish-vf-governor.json`) or above the power limit (`watt_max`, ours, not the firmware's), sharply at **93 °C**, and gives it back once the card has calmed down. **skillfish-vf-watchdog**, a separate process, takes over if the governor crashes with the clock forced;
+2. **CPU**: the limit is **95 °C**. If you want a lower one set it in the Tuner, CPU panel: from then on a small service watches it and lowers the clock.
 
 Things to know about the stock cooler (see also [BC-250 hardware](/en/docs/hardware-bc250) for **3D-printable cases and recommended fans**):
 
 - the stock heatsink is **marginal**: "back-to-back" benchmark comparisons are skewed by *heat-soak* — let the card cool for a few minutes between runs;
-- only the GPU *edge* sensor exists; there is **no VRAM temperature sensor**;
+- the GDDR6 has no sensor that Linux reads by itself, but the SMU knows the temperature of its eight chips: Control Center → **Monitor** → **Read the memory** shows them while you ask for them;
 - memory bandwidth is healthy but `mclk` is **not** adjustable.
 
 ## A real case: CPU-bound games
 
 Some titles — like *Black Myth: Wukong* in **gameplay** — are **CPU/draw-call bound**: FPS barely depend on resolution or GPU clock. There, **CPU** overclocking and good cooling help instead. For upscaling, FSR 4 runs through [OptiScaler](https://github.com/optiscaler/OptiScaler) on the game's DLSS path (see [Gaming](/en/docs/gaming)).
 
-When the workload **is** GPU-bound (e.g. the Wukong benchmark *flythrough*), the curve's ceiling matters: in the [Tuner](/en/docs/control-center) raise the preset from Cautious or Balanced to **Performance** (2100 MHz), or write your own curve. The measured advantage on Wukong versus the old stock governor is **+4.5% on a cold board, +11% on a warm one**: the V/F governor doesn't shed clock as it warms up, where the stock one does. There's still a hard physical limit: **1129 mV**, the voltage ceiling amdgpu declares for this GPU — no curve can exceed it.
+When the workload **is** GPU-bound (e.g. the Wukong benchmark *flythrough*), the curve's ceiling matters: in the [Tuner](/en/docs/control-center) raise the preset from Cautious or Balanced to **Performance** (2100 MHz), or write your own curve. The measured advantage on Wukong versus the old stock governor is **+4.5% on a cold board, +11% on a warm one**: the V/F governor doesn't shed clock as it warms up, where the stock one does. The governor never goes above **1075 mV**, whatever the curve says.
 
 ## All of this, without a terminal
 

@@ -49,13 +49,13 @@ A fine installazione, riavvia e rimuovi la chiavetta.
 
 ## 4. Primo avvio
 
-Al primo avvio **è già tutto configurato**: kernel ottimizzato, governor, overclock, tema, gaming e snapshot sono attivi. Non serve nessuna messa a punto manuale.
+Al primo avvio kernel, driver grafico, tema e snapshot sono pronti, e una finestra chiede quali programmi vuoi. Il governor della GPU e l'overclock della CPU sono **spenti** finché non li accendi nel [Tuner](/docs/control-center): la [Guida rapida](/docs/guida-rapida) lo spiega passo per passo.
 
 Da qui puoi:
 
 - collegare i [controller](/docs/gaming) (DualShock 4 in Bluetooth o controller via USB);
 - aggiungere i tuoi giochi a [Steam/EmuDeck](/docs/gaming);
-- attivare lo stack [AI locale](/docs/ai-locale) quando ti serve;
+- installare il motore dell'[AI locale](/docs/ai-locale) quando ti serve;
 - regolare l'hardware col [Tuner](/docs/control-center) se vuoi.
 
 ## Schema del disco

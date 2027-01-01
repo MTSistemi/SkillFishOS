@@ -1,0 +1,337 @@
+"""The window that follows a transaction must notice when the work has died."""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import pathlib
+import sys
+import time
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("PyQt6")
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "system/usr/share/skillfish"))
+import palette                                                  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def hub():
+    loader = importlib.machinery.SourceFileLoader("hub_window", str(ROOT / "apps/hub/skillfish-hub"))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("hub_window", loader))
+    loader.exec_module(mod)
+    return mod
+
+
+@pytest.fixture
+def state(hub, tmp_path, monkeypatch):
+    f = tmp_path / "tx.json"
+    monkeypatch.setattr(hub, "TX_JSON", str(f))
+    real = os.path.isdir                         # os.path is everybody's: only this path is made up
+    monkeypatch.setattr(hub.os.path, "isdir", lambda p: p == "/run/systemd/system" or real(p))
+
+    def write(age, unit, **more):
+        f.write_text(json.dumps(dict({"stato": "in-corso", "rc": None, "azione": "aggiorna",
+                                      "quando": int(time.time() - age)}, **more)))
+        monkeypatch.setattr(hub, "run", lambda cmd, t=0: (0 if unit == "active" else 3, unit + "\n", ""))
+    return write
+
+
+@pytest.mark.parametrize("age,unit,running", [
+    (3600, "active", True), (3600, "inactive", False), (3600, "failed", False),
+    (2, "inactive", True),            # just written: the unit may still have to start
+    (3600, "", True)])                # systemctl says nothing: no verdict
+def test_a_dead_transaction_is_not_running(hub, state, age, unit, running):
+    state(age, unit)
+    assert hub.tx_in_corso() is running
+
+
+def test_a_finished_one_is_neither(hub, state):
+    state(3600, "inactive", stato="finita", rc=0)
+    assert hub.tx_in_corso() is False and hub.tx_interrotta(hub.tx_stato()) is False
+
+
+def test_the_window_ends_when_the_work_has_died(hub, state, tmp_path, monkeypatch):
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(hub, "TX_LOG", str(tmp_path / "none.log"))
+    state(3600, "inactive")
+    ended = []
+    w = hub.SeguiTransazione(None, "x", alla_fine=ended.append)
+    for _ in range(12):
+        w._giro()
+    assert ended == [None] and not w._timer.isActive()
+    assert w.log.toPlainText().strip()
+    w.deleteLater()
+    app.processEvents()
+
+
+def test_the_key_address_never_goes_through_a_shell():
+    source = (ROOT / "apps/hub/skillfish-hub").read_text(encoding="utf-8")
+    assert '["bash", "-c"' not in source
+
+
+def test_an_open_window_takes_the_colours_of_another_theme(hub):
+    from PyQt6.QtWidgets import QApplication, QLabel
+    app = QApplication.instance() or QApplication([])
+    before, sheet = dict(palette.PALETTE), app.styleSheet()
+
+    class Window:
+        rebuilt = 0
+
+        def _build_categories(self):
+            self.rebuilt += 1
+
+    window, label = Window(), QLabel("x")
+    try:
+        palette.adopt(palette.BRASS)
+        label.setStyleSheet("color:#d8a849;")
+        assert "#d8a849" in label.styleSheet()
+        hub._new_theme(app, window, dict(palette.ABYSS))
+        assert palette.ABYSS["accent"] in label.styleSheet() and window.rebuilt == 1
+        hub._new_theme(app, window, dict(palette.BRASS))
+        assert "#d8a849" in label.styleSheet()
+    finally:
+        palette.adopt(before)
+        app.setStyleSheet(sheet)
+        label.deleteLater()
+
+
+# ------------------------------------------------------------- the whole window --
+def spin(until, seconds=8):
+    from PyQt6.QtWidgets import QApplication
+    end = time.time() + seconds
+    while time.time() < end and not until():
+        QApplication.processEvents()
+        time.sleep(0.01)
+    assert until()
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    # held here: without a reference Python throws it away at once
+    from PyQt6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    yield app
+
+
+def offline(*a, **k):
+    raise OSError("no network in the tests")
+
+
+@pytest.fixture
+def window(hub, qapp, monkeypatch, tmp_path):
+    monkeypatch.setattr(hub, "CFG_DIR", str(tmp_path / "conf"))
+    monkeypatch.setattr(hub, "CFG_FILE", str(tmp_path / "conf/hub.json"))
+    monkeypatch.setattr(hub.urllib.request, "urlopen", offline)
+    monkeypatch.setattr(hub.Loader, "start", lambda self: None)       # no catalogue of this machine
+    monkeypatch.setattr(hub, "run", lambda cmd, t=0: (1, "", ""))
+    monkeypatch.setattr(hub, "tx_in_corso", lambda: False)
+    said = []
+    for how in ("information", "warning"):
+        monkeypatch.setattr(hub.QMessageBox, how, lambda *a, _h=how: said.append((_h, a[2])))
+    w = hub.Hub()
+    w.said = said
+    w.on_loaded(catalogue(hub))
+    yield w
+    spin(lambda: not hub.Thread.alive)
+    w.deleteLater()
+
+
+def catalogue(hub, installed=False):
+    c = hub.Catalog()
+    for name in ("vlc", "gimp"):
+        a = hub.App("apt", "org.%s.desktop" % name, name, name.upper(), summary="x", installed=installed)
+        c.apps[a.key] = a
+    c.updates = lambda: []
+    return c
+
+
+def test_a_worker_replaced_while_it_runs_does_not_end_the_program(hub, qapp):
+    box, answers = {}, []
+    for i in range(10):
+        box["w"] = hub.Worker(lambda i=i: time.sleep(0.05) or i)
+        box["w"].done.connect(answers.append)
+        box["w"].start()
+        qapp.processEvents()
+    spin(lambda: not hub.Thread.alive)
+    assert sorted(answers) == list(range(10))
+
+
+def test_a_request_while_another_runs_is_not_called_done(hub, window, monkeypatch):
+    followed = []
+    monkeypatch.setattr(window, "_segui", followed.append)
+    monkeypatch.setattr(hub, "run", lambda cmd, t=0: (3, "una transazione e' gia' in corso", ""))
+    app = window.cat.apps["apt:org.vlc.desktop"]
+    window.do_op(app, "install")
+    spin(lambda: followed)
+    assert window.said and window.said[0][0] == "information"
+    assert "VLC" not in followed[0]
+
+
+def test_a_request_that_starts_is_followed(hub, window, monkeypatch):
+    followed = []
+    monkeypatch.setattr(window, "_segui", followed.append)
+    monkeypatch.setattr(hub, "run", lambda cmd, t=0: (0, "", ""))
+    window.do_op(window.cat.apps["apt:org.vlc.desktop"], "install")
+    spin(lambda: followed)
+    assert "VLC" in followed[0] and not window.said
+
+
+def test_the_search_shows_what_was_just_installed(hub, window):
+    window._search_done(list(window.cat.apps.values()), "v", window._vtok)
+    assert not window._hist[-1][1][0].installed
+    window._reloaded(catalogue(hub, installed=True))
+    assert all(a.installed for a in window._hist[-1][1])
+
+
+def test_late_reviews_do_not_land_on_another_app(hub, window, monkeypatch):
+    from PyQt6.QtWidgets import QLabel
+    monkeypatch.setattr(window, "_load_reviews", lambda app: None)
+    vlc, gimp = window.cat.apps.values()
+    window.open_app(vlc)
+    first = window._scheda
+    window.open_app(gimp)
+    review = [{"summary": "It's great", "description": "<b>a & b</b>", "rating": 80, "user_display": "c'è"}]
+    texts = lambda: [x.text() for x in window.fr_scroll.widget().findChildren(QLabel)]      # noqa: E731
+    window._show_reviews(review, first)
+    assert not [t for t in texts() if "great" in t]
+    window._show_reviews(review, window._scheda)
+    assert [t for t in texts() if t.endswith("It's great")] and "<b>a & b</b>" in texts() and "— c'è" in texts()
+
+
+def test_a_switch_refused_goes_back(hub, window, monkeypatch):
+    reloads = []
+    monkeypatch.setattr(window, "reload_catalog", lambda: reloads.append(1))
+    window.repo_enable("debian", False)
+    spin(lambda: reloads)
+    assert window.said[-1][0] == "warning"
+
+
+def test_back_leaves_the_installed_page(hub, window):
+    window.go("installed")
+    window.go("installed")
+    assert window._hist == [("home",), ("installed",)]
+    window.go_back()
+    assert window._hist == [("home",)]
+
+
+def test_a_search_is_not_hidden_by_the_open_app(hub, window, monkeypatch):
+    monkeypatch.setattr(window, "_load_reviews", lambda app: None)
+    window.show()
+    window.open_app(window.cat.apps["apt:org.vlc.desktop"])
+    assert window._fr_app.isVisible()
+    window.search.setText("gimp")
+    window.do_search()
+    assert not window._fr_app.isVisible()
+    spin(lambda: window._hist[-1][0] == "search")
+    assert [a.pkgid for a in window._hist[-1][1]] == ["gimp"]
+    window.hide()
+
+
+class Answer:
+    status = 200
+
+    def __init__(self, data):
+        self.data = data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return json.dumps(self.data).encode()
+
+
+def test_the_reviews_of_an_app_without_a_version_are_asked_for_and_shown(hub, window, monkeypatch):
+    asked = []
+
+    def service(req, timeout=0):
+        body = json.loads(req.data)
+        asked.append(body)
+        if not body["version"]:         # what the real one does
+            return Answer({"success": False, "msg": "missing data, expected version"})
+        return Answer([{"summary": "Good", "description": "", "rating": 80, "user_skey": "k1"}])
+
+    monkeypatch.setattr(hub.urllib.request, "urlopen", service)
+    app = hub.App("flatpak", "app/org.x.Y/x86_64/stable", "app/org.x.Y/x86_64/stable", "Y", odrs_id="org.x.Y")
+    window.open_app(app)
+    spin(lambda: window._rev_box.count())
+    assert asked[0]["version"] == "unknown" and len(asked[0]["user_hash"]) == 40
+    assert window._odrs_keys == {app.key: "k1"}
+    app.releases = [("2.5", "")]
+    window.open_app(app)
+    spin(lambda: len(asked) == 2)
+    assert asked[1]["version"] == "2.5" and asked[1]["user_hash"] == asked[0]["user_hash"]
+    window._show_reviews({"success": False, "msg": "no"}, window._scheda)      # said no: nothing shown, no error
+
+
+def test_a_closed_password_window_is_not_an_error(hub, window, monkeypatch):
+    monkeypatch.setattr(hub, "run", lambda cmd, t=0: (126, "", "Error executing command as another user: Request dismissed"))
+    window.do_op(window.cat.apps["apt:org.vlc.desktop"], "install")
+    spin(lambda: not window._avviando)
+    assert not window.said
+
+
+def test_show_more_adds_the_rest_once(hub, window, qapp):
+    from PyQt6.QtWidgets import QPushButton
+    apps = [hub.App("apt", "a%d" % i, "a%d" % i, "A%03d" % i) for i in range(130)]
+    window._search_done(apps, "a", window._vtok)
+    more = [b for b in window.p_host.findChildren(QPushButton) if "30" in b.text()][0]
+    more.click()
+    more.click()
+    qapp.processEvents()
+    assert window._page_shown == 130
+    assert sum(isinstance(window.p_lay.itemAt(i).widget(), hub.ListCard) for i in range(window.p_lay.count())) == 130
+
+
+def test_the_badge_counts_what_the_page_shows(hub, window):
+    window.cfg["flatpak"] = False
+    window._badge([("apt", "a", "", "", ""), ("flatpak", "b", "", "", ""), ("firmware", "c", "", "", "")])
+    assert window.nav["updates"].text().endswith("(2)")
+
+
+SIMULATED = """NOTE: This is only a simulation!
+The following packages will be REMOVED:
+  kate* kde-standard* okular*
+Purg kde-standard [5:173]
+Purg kate [4:26.04]
+Purg okular [4:26.04]
+"""
+
+
+def test_what_goes_away_with_a_package_is_said_before(hub, window, monkeypatch):
+    asked, done = [], []
+    monkeypatch.setattr(hub.QMessageBox, "question",
+                        lambda *a: asked.append(a[2]) or hub.QMessageBox.StandardButton.No)
+    monkeypatch.setattr(window, "do_op", lambda *a: done.append(a))
+    monkeypatch.setattr(hub, "run", lambda cmd, t=0: (0, SIMULATED, ""))
+    app = hub.App("apt", "org.kde.kate.desktop", "kate", "Kate")
+    window.card_remove(app)
+    spin(lambda: asked)
+    assert "kde-standard, okular" in asked[0] and "(2)" in asked[0] and not done
+
+    monkeypatch.setattr(hub, "run", lambda cmd, t=0: (
+        0, "WARNING: The following essential packages will be removed.\nPurg kate [1]\n", ""))
+    window.card_remove(app)
+    spin(lambda: window.said)
+    assert window.said[-1][0] == "warning" and len(asked) == 1 and not done
+
+
+def test_a_repository_never_takes_the_place_of_another(hub, window, monkeypatch):
+    ran = []
+    monkeypatch.setattr(window, "_list_apt_repos", lambda: [("debian", "", True, None)])
+    monkeypatch.setattr(window, "_run_op", lambda *a: ran.append(a))
+
+    def fill(dialog):
+        name, uri = dialog.findChildren(hub.QLineEdit)[:2]
+        name.setText("debian")
+        uri.setText("https://example.org")
+        return hub.QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(hub.QDialog, "exec", fill)
+    window.add_repo_dialog()
+    assert window.said[-1][0] == "warning" and not ran

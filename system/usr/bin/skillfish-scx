@@ -13,6 +13,8 @@
 # rifiuta di partire: meglio senza scheduler che con il desktop che si pianta
 # ogni quaranta secondi. `skillfish-scx azzera` per ricominciare.
 set -u
+L() { printf '%s' "$2"; }
+[ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
 BIN=/usr/lib/skillfish-scx/scx_bpfland
 BANDIERINA=/run/skillfish/gamemode/attivo
 CONTA=/var/lib/skillfish/scx-espulsioni
@@ -20,32 +22,32 @@ LOG=/var/log/skillfish-scx.log
 MAX=2
 
 case "${1:-esegui}" in
-  azzera) echo 0 > "$CONTA"; echo "contatore azzerato"; exit 0 ;;
-  accendi) mkdir -p "$(dirname "$BANDIERINA")"; touch "$BANDIERINA"
-           echo "bandierina alzata (l'unita' .path fa il resto)"; exit 0 ;;
-  spegni)  rm -f "$BANDIERINA"; echo "bandierina tolta"; exit 0 ;;
-  stato)
-    echo "scheduler: $(cat /sys/kernel/sched_ext/state 2>/dev/null || echo n/d)"
-    echo "in uso:    $(cat /sys/kernel/sched_ext/root/ops 2>/dev/null || echo nessuno)"
-    echo "bandierina: $([ -e "$BANDIERINA" ] && echo presente || echo assente)"
-    echo "espulsioni: $(cat "$CONTA" 2>/dev/null || echo 0) su $MAX"
+  azzera|reset) echo 0 > "$CONTA"; echo "$(L "contatore azzerato" "counter back to zero")"; exit 0 ;;
+  accendi|on) mkdir -p "$(dirname "$BANDIERINA")"; touch "$BANDIERINA"
+           echo "$(L "bandierina alzata (l'unita' .path fa il resto)" "flag raised (the .path unit does the rest)")"; exit 0 ;;
+  spegni|off)  rm -f "$BANDIERINA"; echo "$(L "bandierina tolta" "flag taken away")"; exit 0 ;;
+  stato|status)
+    echo "scheduler: $(cat /sys/kernel/sched_ext/state 2>/dev/null || echo -)"
+    echo "$(L "in uso:   " "in use:   ") $(cat /sys/kernel/sched_ext/root/ops 2>/dev/null || L nessuno none)"
+    echo "$(L bandierina: flag:) $([ -e "$BANDIERINA" ] && L presente present || L assente missing)"
+    echo "$(L espulsioni: "thrown out:") $(cat "$CONTA" 2>/dev/null || echo 0) $(L su of) $MAX"
     exit 0 ;;
 esac
 
 N=$(cat "$CONTA" 2>/dev/null || echo 0)
 if [ "$N" -ge "$MAX" ]; then
-    echo "$(date +%F' '%T) mi rifiuto di partire: $N espulsioni, resto sullo scheduler di serie" >> "$LOG"
+    echo "$(date +%F' '%T) not starting: thrown out $N times, staying on the stock scheduler" >> "$LOG"
     exit 0
 fi
-[ -x "$BIN" ] || { echo "$(date +%F' '%T) manca $BIN" >> "$LOG"; exit 0; }
+[ -x "$BIN" ] || { echo "$(date +%F' '%T) $BIN is missing" >> "$LOG"; exit 0; }
 # ⚠️ nessuna bandierina, nessuno scheduler: se il gioco e' gia' finito (o era
 # solo il test di gamemoded) non c'e' niente da accendere
 if [ ! -e "$BANDIERINA" ]; then
-    echo "$(date +%F' '%T) niente bandierina: non accendo" >> "$LOG"
+    echo "$(date +%F' '%T) no flag: not starting" >> "$LOG"
     exit 0
 fi
 
-echo "$(date +%F' '%T) accendo $(basename "$BIN")" >> "$LOG"
+echo "$(date +%F' '%T) starting $(basename "$BIN")" >> "$LOG"
 "$BIN" >> "$LOG" 2>&1 &
 PID=$!
 trap 'kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null; exit 0' TERM INT
@@ -53,7 +55,7 @@ trap 'kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null; exit 0' TERM INT
 # la bandierina comanda: quando sparisce si spegne, punto
 while kill -0 "$PID" 2>/dev/null; do
     if [ ! -e "$BANDIERINA" ]; then
-        echo "$(date +%F' '%T) bandierina sparita: spengo" >> "$LOG"
+        echo "$(date +%F' '%T) flag gone: stopping" >> "$LOG"
         kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null
         exit 0
     fi
@@ -62,6 +64,6 @@ done
 wait "$PID"; ESITO=$?
 if [ "$ESITO" -ne 0 ] && tail -20 "$LOG" | grep -qiE "stall|unregister.*error|BPF scheduler.*disabled"; then
     echo $((N + 1)) > "$CONTA"
-    echo "$(date +%F' '%T) espulso (uscita $ESITO): ora sono $((N + 1)) su $MAX" >> "$LOG"
+    echo "$(date +%F' '%T) thrown out (exit $ESITO): $((N + 1)) of $MAX" >> "$LOG"
 fi
 exit 0

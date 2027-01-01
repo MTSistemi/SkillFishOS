@@ -11,20 +11,20 @@ Die **AMD BC-250** ist eine kompakte Platine auf Basis einer **teilweise maßgef
 
 | Baustein | Einzelheit |
 |---|---|
-| **CPU** | 8 Kerne / 16 Threads **Zen 2** (die Platine zeigt 6; SkillFishOS schaltet die anderen beiden über die SMU frei) („Oberon“), bis **3,9 GHz** übertaktet, 4,0 GHz bestätigt |
+| **CPU** | 8 Kerne / 16 Threads **Zen 2** („Oberon“): die Platine zeigt 6, die anderen beiden werden über den Tuner freigeschaltet; bis **3,9 GHz** übertaktet, 4,0 GHz bestätigt |
 | **GPU** | **RDNA 2** „Cyan Skillfish“ (`gfx1013`), bis zu **40 Recheneinheiten** freischaltbar |
 | **Speicher** | **16 GB GDDR6**, gemeinsam genutzt (UMA) von CPU und GPU |
 | **Rechenleistung** | ~**11,3 TFLOPS** FP32 bei 40 CU / 2000 MHz (mit vkpeak gemessen) |
 | **Speicherbandbreite** | ~350–367 GB/s (mit clpeak gemessen) |
 | **Bildausgang** | 1× DisplayPort |
 
-Der Speicher ist **einheitlich**: der GDDR6 wird zwischen System und Grafik geteilt. Voreingestellt sind etwa 8 GB als Grafikspeicher, unter Linux lässt sich der Videobereich aber über die **GTT** (Graphics Translation Table) erweitern, sodass Vulkan rund 13 GiB sieht — besonders nützlich für KI-Modelle.
+Der Speicher ist **einheitlich**: der GDDR6 wird zwischen System und Grafik geteilt. Wie viel davon für die GPU reserviert wird, wählt man im Tuner (**VRAM**, von 512 MB bis 12 GB); darüber hinaus kann die GPU unter Linux Systemspeicher über die **GTT** (Graphics Translation Table) nutzen, die SkillFishOS auf 13,5 GiB erweitert — besonders nützlich für KI-Modelle.
 
 ## Freischalten der 8 CPU-Kerne
 
 Die Platine gibt sich als **6 Kerne / 12 Threads** aus, physisch sind es aber **acht**: die beiden fehlenden sind nicht defekt, sie sind durch die Produktkonfiguration abgeschaltet. Verraten wird das durch die Maske der vorhandenen Kerne — auf praktisch jeder Platine steht dort `0x77`, ein **symmetrischer** Wert: vier Kerne je Komplex, in beiden ist der vierte deaktiviert. Eine echte Aussortierung in der Fertigung hinterließe ein unsymmetrisches Muster, denn Defekte verteilen sich nicht so ordentlich.
 
-SkillFishOS schreibt diese Maske beim Start über die **SMU** neu, und die Platine kommt als **8 Kerne / 16 Threads** zurück. Kein verändertes BIOS, kein Lötkolben. Dasselbe Freischalten geht auch **vor dem Start**, mit einem EFI-Programm, in einem einzigen Neustart statt des zusätzlichen Neustarts, den der Systemdienst braucht.
+SkillFishOS kann diese Maske über die **SMU** neu schreiben, und die Platine kommt als **8 Kerne / 16 Threads** zurück. Kein verändertes BIOS, kein Lötkolben. Du verlangst es: Control Center → Tuner → **Kerne** → **Die 8 Kerne freischalten**. Von da an geschieht es bei jedem Start, mit einem zusätzlichen Neustart; **Vor dem Start (EFI)** macht es mit einem EFI-Programm und vermeidet diesen Neustart.
 
 Zwei Sicherungen stecken im Dienst: ist die Maske **nicht** `0x77`, wird nichts angefasst, denn ein anderes Muster kann bedeuten, dass die Kerne wirklich ab Werk abgeschaltet wurden; und der warme Neustart erfolgt **erst dann**, wenn der Schreibvorgang zurückgelesen und bestätigt wurde — eine Neustartschleife ist damit ausgeschlossen.
 
@@ -44,11 +44,11 @@ Die BC-250 ist wiederverwendete „Mining“-Hardware: sie hat Grenzen, die Skil
 
 ### Defekte Hot-Plug-Erkennung (HPD) am DisplayPort
 
-Die Erkennung des angeschlossenen Bildschirms am DisplayPort **funktioniert nicht**: die Platine „sieht“ nicht, dass ein Bildschirm angesteckt wurde. SkillFishOS löst das mit einem eigenen Dienst (`skillfish-dp-hotswap`), der die Erkennung beim Start erzwingt und im Betrieb auf Bildschirmwechsel achtet, dazu der Kernel-Parameter `video=DP-1:e` als Rückfall. Siehe [Schreibtisch](/de/docs/desktop) und [Fehlersuche](/de/docs/risoluzione-problemi).
+Die Erkennung des angeschlossenen Bildschirms am DisplayPort **funktioniert nicht**: die Platine „sieht“ nicht, dass ein Bildschirm angesteckt wurde. SkillFishOS löst das mit einem eigenen Dienst (`skillfish-dp-hotswap`), der den Bildschirm überwacht und den Ausgang wieder einschaltet, wenn er zurückkommt. Siehe [Schreibtisch](/de/docs/desktop) und [Fehlersuche](/de/docs/risoluzione-problemi).
 
 ### Kaputter ACPI-Ruhezustand
 
-Der Ruhezustand (**s2idle ist kaputt**): die Platine schläft ein, **wacht aber nicht auf** und braucht einen harten Neustart. Zudem ist eine schlafende Maschine aus der Ferne nicht erreichbar. Deshalb schaltet SkillFishOS alle Schlafzustände **dauerhaft ab** (siehe [Schreibtisch](/de/docs/desktop)). Das ist eine zwingende Maßnahme.
+Der Ruhezustand (**s2idle ist kaputt**): die Platine schläft ein, **wacht aber nicht auf** und braucht einen Reset. Zudem ist eine schlafende Maschine aus der Ferne nicht erreichbar. Deshalb schaltet SkillFishOS den Ruhezustand des Systems bei jedem Start ab (siehe [Schreibtisch](/de/docs/desktop)). Das ist eine zwingende Maßnahme.
 
 ### IOMMU unbrauchbar
 
@@ -56,17 +56,17 @@ Die IOMMU der BC-250 ist unruhig: sie **darf niemals eingeschaltet werden**. Das
 
 ### Temperaturfühler
 
-Verfügbar ist nur der Fühler für die *Randtemperatur* der GPU; **einen Fühler für die Temperatur des Grafikspeichers gibt es nicht**. Die mitgelieferte Kühlung ist knapp, deshalb sind unmittelbar hintereinander gefahrene Messungen nicht vergleichbar (Wärmestau): lass die Platine zwischen den Durchläufen ein paar Minuten abkühlen.
+Linux liest die *Randtemperatur* der GPU. Die **GDDR6**-Bausteine haben auf dem üblichen Weg keinen eigenen Fühler, aber die SMU kennt ihre Temperatur: Control Center → **Monitor** → **Speicher auslesen** zeigt alle acht. Die mitgelieferte Kühlung ist knapp, deshalb sind unmittelbar hintereinander gefahrene Messungen nicht vergleichbar (Wärmestau): lass die Platine zwischen den Durchläufen ein paar Minuten abkühlen.
 
 ## Kühlung, druckbare Gehäuse und Lüfter
 
-Die BC-250 kommt **nackt** an, gedacht für Mining-Regale mit fünf 80-mm-„Schreihälsen“, die vom Verteilerstecker gespeist werden. Für den Schreibtisch braucht es eine eigene Kühlung. Gekühlt werden müssen **zwei Dinge**: der Kühlkörper der APU **und** die **GDDR6**-Bausteine, die sehr heiß werden und keinen Temperaturfühler haben (siehe [GPU und Übertaktung](/de/docs/gpu-overclock)).
+Die BC-250 kommt **nackt** an, gedacht für Mining-Regale mit fünf 80-mm-„Schreihälsen“, die vom Verteilerstecker gespeist werden. Für den Schreibtisch braucht es eine eigene Kühlung. Gekühlt werden müssen **zwei Dinge**: der Kühlkörper der APU **und** die **GDDR6**-Bausteine, die sehr heiß werden (siehe [GPU und Übertaktung](/de/docs/gpu-overclock)).
 
 **Was funktioniert (Rat aus der Gemeinschaft):**
 
 - **2× 120-mm-Lüfter** mit hohem Staudruck auf den Kühlkörper gerichtet sind der häufigste Aufbau auf dem Schreibtisch; ohne Gehäuse kann man sie direkt oben auflegen (mit Kabelbindern durch die Lamellen).
 - Ein **eigener Lüfter für den Grafikspeicher** ist beim Übertakten sehr zu empfehlen: die GDDR6-Bausteine sind die heißeste Stelle.
-- Der Lüfter wird an den **4-poligen PWM-Anschluss** der Platine gesteckt — SkillFishOS steuert ihn über `nct6686` (Sensoren) und lässt ihn auf **automatisch**.
+- Der Lüfter wird an den **4-poligen PWM-Anschluss** der Platine gesteckt. Die Firmware steuert ihn, bis du die Steuerung in Control Center → **Lüfter** einschaltest: von da an folgt er deiner Kurve (Treiber `nct6687`).
 
 **Gehäuse und Luftführungen (kostenlose STL, im 3D-Druck):**
 

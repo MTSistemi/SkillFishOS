@@ -100,7 +100,7 @@ case "${1:-boot}" in                  # no argument = boot, so an old unit file
         arma
         ;;
     *)
-        echo "uso: ${0##*/} [boot|shutdown]" >&2
+        echo "usage: ${0##*/} [boot|shutdown]" >&2
         exit 2
         ;;
 esac

@@ -1,4 +1,5 @@
 #!/bin/bash
 # GameMode start hook: raise the flag, the .path unit does the rest.
-mkdir -p /run/skillfish/gamemode 2>/dev/null
+# gamemoded runs as the user and /run is root's: the folder comes from
+# usr/lib/tmpfiles.d/skillfish-scx.conf, open to everybody like /tmp.
 exec touch /run/skillfish/gamemode/attivo

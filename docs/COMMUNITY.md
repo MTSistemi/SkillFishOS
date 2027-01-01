@@ -13,7 +13,6 @@ distribution, and why not when it is not. Dates are when we checked.
 | SDMA microcode | Debian's `firmware-amd-graphics` already loads the working 0x34 build | | kernel | `SDMA0 firmware version 0x34` |
 | C-states and P-states for all 16 threads | [bc250-collective/bc250-acpi-fix](https://github.com/bc250-collective/bc250-acpi-fix), rebuilt by e-tho | MIT | `/usr/share/skillfish/acpi`, early initrd via GRUB | POLL C1 C2 C3, 8 steps 800–3200 MHz |
 | ACPI stubs (APTS, AWAK, AFN7 as no-ops) | [e-tho/bc250-acpi-fix](https://github.com/e-tho/bc250-acpi-fix) | MIT | `SSDT-STUBS` in the same cpio | added 11/09 |
-| Unified memory heap in RADV | [Necrosiak/bc250-tweaks](https://github.com/Necrosiak/bc250-tweaks) | | `/usr/share/drirc.d/50-skillfish.conf` | no fps change, fewer OOM |
 | Shader cache cap 10 GB | same | | `/etc/environment.d/50-skillfish-mesa.conf` | |
 | PipeWire quantum 512 @ 48 kHz | same | | `/etc/pipewire/pipewire.conf.d/50-skillfish-latency.conf` | |
 | 8-core unlock before the bootloader | [Hexxeh/bc250-efi-core-unlock](https://github.com/Hexxeh/bc250-efi-core-unlock) | MIT | `/usr/share/skillfish/coreunlock`, `skillfish-coreunlock-efi` | cold boot on the dev board (BIOS P3.00 with chipset menu, smart-plug power cycle, 11/09): **one** OS boot, 16 threads, mask 0xFF already there when the in-OS service looked; ssh usable 52 s after power-on against 154 s + a second boot before |
@@ -30,6 +29,7 @@ distribution, and why not when it is not. Dates are when we checked.
 
 | Item | Source | Why not | Result |
 |---|---|---|---|
+| Unified memory heap in RADV (`radv_enable_unified_heap_on_apu`) | [Necrosiak/bc250-tweaks](https://github.com/Necrosiak/bc250-tweaks) | with a single heap RADV offers no `HOST_CACHED` memory type, so everything the CPU reads back from the GPU goes through write-combined memory | shipped from September to 26.12.7 in `/usr/share/drirc.d`, where only Debian's Mesa reads it: our own driver never saw it. Removed in 26.12.8. Without it RADV already reports two thirds of the shared memory as VRAM |
 | Native mesh shaders on gfx1013 | [lonewolf0622/BC250-Native-Mesh-Shaders-](https://github.com/lonewolf0622/BC250-Native-Mesh-Shaders-) | written for Mesa main, does not apply to 26.2.2; and it hangs | ported to Mesa main (27 hunks by hand) on top of our compute-queue fix: `meshShader = true`, vkcube fine, but the first `vkCmdDrawMeshTasksEXT` hangs the gfx ring beyond recovery (MODE1 reset fails, board rebooted). Whether the culprit is the patch or its combination with the open compute queues is not yet separated |
 
 ## Measured, no change needed

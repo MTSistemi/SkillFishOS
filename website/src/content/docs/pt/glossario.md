@@ -23,13 +23,13 @@ Os termos que se repetem por toda a documentação, cada um explicado em uma lin
 
 **RDNA 2** — a arquitetura gráfica da AMD desta GPU (a mesma família dos consoles atuais).
 
-**Zen 2** — a arquitetura de CPU da AMD desta APU (**8 núcleos / 16 threads**: a placa mostra 6, o SkillFishOS destrava os outros dois pelo SMU).
+**Zen 2** — a arquitetura de CPU da AMD desta APU (**8 núcleos / 16 threads**: a placa mostra 6, o SkillFishOS pode destravar os outros dois pelo SMU, a pedido).
 
 **GDDR6** — o tipo de memória da placa: rápida e aqui **compartilhada** entre CPU e GPU.
 
 **UMA** — *Unified Memory Architecture*: CPU e GPU usam **o mesmo** conjunto de memória (os ~16 GB de GDDR6).
 
-**GTT** — *Graphics Translation Table*: o mecanismo que deixa a GPU usar memória do sistema além da VRAM dedicada. O SkillFishOS o amplia para o Vulkan enxergar uns 13 GiB (útil para a IA).
+**GTT** — *Graphics Translation Table*: o mecanismo que deixa a GPU usar memória do sistema além da VRAM dedicada. O SkillFishOS o amplia para 13,5 GiB (útil para a IA).
 
 ## Frequências, tensões, temperatura
 
@@ -45,7 +45,7 @@ Os termos que se repetem por toda a documentação, cada um explicado em uma lin
 
 **Vid** — a tensão que o chip pede numa dada frequência. Na BC-250 o máximo absoluto é **1,325 V**.
 
-**Proteção térmica** — o vigia do sistema que baixa as frequências se passar de 85 °C.
+**Proteção térmica** — o que baixa as frequências quando fica quente demais: o governador faz isso na GPU a partir de 88 °C, e com força aos 93; para a CPU o limite é de 95 °C, a não ser que você defina um mais baixo no Tuner.
 
 **Calor acumulado (heat-soak)** — o calor que se acumula e distorce testes rodados um atrás do outro: deixe a placa esfriar entre as passadas.
 
@@ -55,7 +55,7 @@ Os termos que se repetem por toda a documentação, cada um explicado em uma lin
 
 **Debian sid** — o ramo *unstable* do Debian, sempre atualizado mas sujeito a regressões: a base do SkillFishOS (veja [Atualizações](/pt/docs/aggiornamenti)).
 
-**KDE Plasma 6** — o ambiente de trabalho usado, vestido com o visual steampunk.
+**KDE Plasma 6** — a área de trabalho usada, vestida com o visual steampunk.
 
 **linux-tkg** — a receita de compilação do kernel (Frogging-Family) em que se baseia o kernel sob medida do SkillFishOS.
 
@@ -69,9 +69,9 @@ Os termos que se repetem por toda a documentação, cada um explicado em uma lin
 
 **Snapper** — a ferramenta que cria snapshots Btrfs automáticos antes e depois das atualizações.
 
-**grub-btrfs** — faz os snapshots aparecerem no menu do GRUB, para voltar atrás já no boot.
+**grub-btrfs** — faz os snapshots aparecerem no menu do GRUB, para iniciá-los em somente leitura e resgatar arquivos.
 
-**Fixação do APT (pinning)** — manter um pacote numa versão verificada, para os componentes frágeis neste hardware.
+**Fixação do APT (pinning)** — dizer ao APT quais pacotes ele não deve pegar. O SkillFishOS usa isso para deixar o Discover de fora.
 
 **reprepro** — a ferramenta com que se gerencia o repositório APT assinado do SkillFishOS.
 

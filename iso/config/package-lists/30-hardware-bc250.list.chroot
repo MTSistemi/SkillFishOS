@@ -1,29 +1,17 @@
-# --- Mesa (GPU drivers for RDNA2 / GFX1013) ---
-mesa-vulkan-drivers
-libgl1-mesa-dri
-vainfo
-radeontop
-nvtop
-figlet
-libvulkan1
-# skillfish-mesa-gfx1013 is our own tuned RADV Vulkan driver for the BC-250's
-# GFX1013 silicon (repository aetherium). It is amd64-only, so it belongs
-# here and not in 70-skillfish.list.chroot (which also ships on other arches).
-skillfish-mesa-gfx1013
+# Only in the edition for the BC-250: build.sh leaves this list out of the other one.
+# What every machine needs is in 25-graphics.list.chroot.
 
-# --- Vulkan tools ---
-vulkan-tools
+# our own tuned RADV Vulkan driver for the GFX1013 of the board (amd64 only)
+skillfish-mesa-gfx1013
+# H.264 and H.265 encoding on the GPU: the board has no encoder of its own in use
+skillfish-vaapi-encoder
+# the temperature of the eight memory chips
+skillfish-gddr6
+# the short benchmark behind the tests of the Tuner
+skillfish-vkpeak
+radeontop
 spirv-cross
 
-# --- Sensors ---
-lm-sensors
-
-# --- DKMS ---
-# dkms e build-essential erano elencati sia qui sia in 00-base. Restano in
-# 00-base perche' non servono solo a nct6687: servono a ricompilare qualunque
-# modulo esterno contro il kernel tkg, che e' una scelta di base, non hardware
-# specifica della BC-250.
-
-# Il controllo della ventola: senza, la scheda resta con la curva del
-# firmware. ⚠️ Vuole il modulo nct6687 (hook 0050), non nct6683.
+# The fan. Without it the board keeps the curve of the firmware.
+# It wants the nct6687 module (hook 0050), not nct6683.
 skillfish-fan

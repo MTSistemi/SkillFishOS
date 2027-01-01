@@ -28,6 +28,7 @@ import json
 import os
 import subprocess
 import sys
+import traceback
 
 from PyQt6.QtCore import Qt, QTimer, QRect, QPointF, QThread, pyqtSignal
 from PyQt6.QtGui import (QIcon, QPainter, QColor, QPen, QBrush, QFont,
@@ -1676,8 +1677,10 @@ class Finestra(QMainWindow):
 
     def _prova_uscita(self):
         sensori = (self.stato or {}).get("sensori") or []
-        ventole = [x for x in sensori if x.get("type") == "fan" and x.get("value")]
         pwm = self.conf.get("pwm") or self._scegli_pwm()
+        chip = pwm.rsplit(":", 1)[0] + ":"      # a fan of another chip would not move
+        ventole = [x for x in sensori if x.get("type") == "fan" and x.get("value") and x["key"].startswith(chip)]
+        ventole.sort(key=lambda x: x["key"] != pwm.replace(":pwm", ":fan"))
         if not ventole or not pwm:
             QMessageBox.information(self, L("Non si puo' provare", "Cannot test"), L(
                 "Serve un'uscita PWM e una ventola che dia i giri. Su questa macchina "
@@ -1958,29 +1961,13 @@ class Finestra(QMainWindow):
             QMessageBox.critical(self, L("Non riesco a salvare", "Could not save"), msg)
 
     def _scegli_pwm(self):
-        u"""L'uscita da comandare, se non e' gia' scelta.
-
-        Si prende quella gia' in modo manuale sullo stesso chip della ventola
-        che legge: sulla BC-250 e' pwm2, l'unica che non e' governata dal chip.
-        Non e' un indovinello — e' l'unica configurazione coerente possibile
-        quando c'e' una sola ventola vera."""
-        sensori = (self.stato or {}).get("sensori") or []
-        ventole = [x for x in sensori if x.get("type") == "fan" and x.get("value")]
-        chip = ventole[0]["key"].split(":")[0] if ventole else ""
+        """The output to drive, when none was chosen: see hwmon.suggested()."""
+        sys.path.insert(0, "/usr/share/skillfish")
         try:
-            sys.path.insert(0, "/usr/share/skillfish")
             import hwmon
-            _, pwm = hwmon.elenca()
-        except Exception:
+        except ImportError:
             return ""
-        candidate = [p for p in pwm if p.modo is not None and p.modo >= 0]
-        if chip:
-            stesso = [p for p in candidate if p.chiave.split(":")[0] == chip]
-            candidate = stesso or candidate
-        for p in candidate:
-            if p.modo == 1:
-                return p.chiave
-        return candidate[0].chiave if candidate else ""
+        return hwmon.suggested(*hwmon.elenca())[0]
 
     @staticmethod
     def _helper(azione, dati):
@@ -2001,6 +1988,11 @@ class Finestra(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFishOS Fan Control")
+    try:
+        from last_resort import install
+        install("SkillFishOS Fan Control")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = traceback.print_exception
     # ⚠️ SENZA QUESTA RIGA la barra delle applicazioni scrive «python3».
     # KDE lega la finestra al file .desktop attraverso questo nome, e senza il
     # legame ripiega sul nome dell'eseguibile — che per una applicazione Python

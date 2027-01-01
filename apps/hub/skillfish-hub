@@ -3,8 +3,9 @@
 # Categories (incl. Flatpak & Snap), search, app pages with remote screenshots,
 # ODRS ratings & reviews, rich metadata, sort/filter, full system updates,
 # repository/source management and per-backend on/off switches. PyQt6, brass.
-import sys, os, re, json, subprocess, html, hashlib, urllib.request, urllib.parse, urllib.error
+import sys, os, re, json, time, subprocess, threading, html, hashlib, urllib.request, urllib.parse, urllib.error, traceback
 
+from PyQt6 import sip
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize, QTimer, QRect, QPoint, QRectF
 from PyQt6.QtGui import QIcon, QPixmap, QPainter, QColor
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -75,6 +76,29 @@ try:
 except Exception:
     def _TR(en):
         return en
+
+
+# --- the colours of the desktop theme -----------------------------------------
+# Every style sheet in this file is written in brass. restyle() turns each brass
+# tone into the same role of the theme in use, so one hook covers them all, and
+# with the brass theme the sheets come back untouched. Without the module (an
+# older skillfish-base) the window stays brass.
+try:
+    from palette import adopt, qt_palette, restyle, watch
+    # loaded twice (by the tests), the hook must not end up hooking itself
+    _set_sheet = getattr(QWidget.setStyleSheet, "plain", QWidget.setStyleSheet)
+
+    def _themed_sheet(self, sheet):
+        # the sheet as it was written is kept: another theme starts from it
+        self._brass_sheet = sheet
+        _set_sheet(self, restyle(sheet))
+    _themed_sheet.plain = _set_sheet
+    QWidget.setStyleSheet = _themed_sheet
+except Exception:
+    qt_palette = watch = None
+
+    def restyle(sheet):
+        return sheet
 
 
 # Traduzione polacca di Cyryl Sochacki (github.com/cyryllo).
@@ -421,8 +445,10 @@ def load_cfg():
 def save_cfg(d):
     try:
         os.makedirs(CFG_DIR, exist_ok=True)
-        with open(CFG_FILE, "w") as f:
+        tmp = CFG_FILE + ".tmp"
+        with open(tmp, "w") as f:
             json.dump(d, f, indent=2)
+        os.replace(tmp, CFG_FILE)
     except Exception:
         pass  # best-effort: settings persistence is non-critical
 
@@ -439,15 +465,15 @@ def snapd_get(path):
 
 # Discover-style top categories -> freedesktop members + snapd category names
 CATEGORIES = [
-    ("Game",        L("Giochi", "Games"),              "🎮", {"Game"}, ["games"]),
-    ("Development", L("Sviluppo", "Development"),       "🛠️", {"Development"}, ["development"]),
-    ("Graphics",    L("Grafica", "Graphics"),           "🎨", {"Graphics"}, ["art-and-design"]),
-    ("AudioVideo",  L("Multimedia", "Multimedia"),      "🎬", {"AudioVideo", "Audio", "Video"}, ["music-and-audio", "photo-and-video"]),
-    ("Network",     L("Internet", "Internet"),          "🌐", {"Network"}, ["social", "news-and-weather"]),
-    ("Office",      L("Produttività", "Productivity"),  "📝", {"Office"}, ["productivity", "finance"]),
-    ("Education",   L("Istruzione e scienza", "Education & science"), "📚", {"Education", "Science"}, ["education", "science"]),
-    ("System",      L("Sistema", "System"),             "⚙️", {"System", "Settings"}, ["devices-and-iot", "server-and-cloud"]),
-    ("Utility",     L("Utilità", "Utilities"),          "🧰", {"Utility", "Accessibility"}, ["utilities", "personalisation"]),
+    ("Game",        L("Giochi", "Games"),              "applications-games", {"Game"}, ["games"]),
+    ("Development", L("Sviluppo", "Development"),       "applications-development", {"Development"}, ["development"]),
+    ("Graphics",    L("Grafica", "Graphics"),           "applications-graphics", {"Graphics"}, ["art-and-design"]),
+    ("AudioVideo",  L("Multimedia", "Multimedia"),      "applications-multimedia", {"AudioVideo", "Audio", "Video"}, ["music-and-audio", "photo-and-video"]),
+    ("Network",     L("Internet", "Internet"),          "applications-internet", {"Network"}, ["social", "news-and-weather"]),
+    ("Office",      L("Produttività", "Productivity"),  "applications-office", {"Office"}, ["productivity", "finance"]),
+    ("Education",   L("Istruzione e scienza", "Education & science"), "applications-education", {"Education", "Science"}, ["education", "science"]),
+    ("System",      L("Sistema", "System"),             "applications-system", {"System", "Settings"}, ["devices-and-iot", "server-and-cloud"]),
+    ("Utility",     L("Utilità", "Utilities"),          "applications-utilities", {"Utility", "Accessibility"}, ["utilities", "personalisation"]),
 ]
 CAT_NAME = {c[0]: c[1] for c in CATEGORIES}
 CAT_SNAP = {c[0]: c[4] for c in CATEGORIES}
@@ -479,6 +505,26 @@ SRC_LABEL = {"apt": "APT", "flatpak": "Flatpak", "snap": "Snap"}
 # ⚠️ Vestire QComboBox non basta: l'elenco che si apre e' un widget suo
 # (QAbstractItemView) e senza una regola propria resta con l'aspetto di sistema,
 # fondo chiaro e testo nero in mezzo all'ottone.
+# What the whole window shares: flat text (Kvantum draws a frame around bare
+# labels), thin scroll bars, one kind of button and of menu.
+STILE_APP = """
+QLabel{background:transparent;border:none;}
+QScrollBar:vertical{width:10px;margin:2px;background:transparent;}
+QScrollBar::handle:vertical{background:rgba(216,168,73,0.30);border-radius:3px;min-height:28px;}
+QScrollBar::handle:vertical:hover{background:rgba(216,168,73,0.55);}
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}
+QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent;}
+QToolTip{background:#1d1609;color:#f1e3c6;border:1px solid #7a6034;padding:4px;}
+QProgressBar{background:#120f0a;border:1px solid #33291f;border-radius:6px;color:#f1e3c6;text-align:center;}
+QProgressBar::chunk{background:#d8a849;border-radius:5px;}
+QMessageBox QPushButton,QDialogButtonBox QPushButton{background:rgba(216,168,73,0.18);color:#f1e3c6;
+    border-radius:9px;padding:7px 16px;min-width:64px;}
+QStatusBar{background:#0f0c07;color:#b9a07a;}
+QCheckBox{spacing:8px;background:transparent;}
+QCheckBox::indicator{width:16px;height:16px;border:1px solid #7a6034;border-radius:5px;background:#100c06;}
+QCheckBox::indicator:checked{background:#d8a849;border-color:#d8a849;image:url(/usr/share/skillfish/ui/check-dark.svg);}
+"""
+
 STILE_TENDINA = """
 QComboBox{background:#171206;color:#f1e3c6;border:1px solid rgba(216,168,73,0.30);
           border-radius:9px;padding:5px 30px 5px 11px;min-height:20px;}
@@ -486,10 +532,8 @@ QComboBox:hover{border-color:rgba(216,168,73,0.60);background:#1d1608;}
 QComboBox:focus{border-color:#d8a849;}
 QComboBox:on{border-color:#d8a849;background:#1d1608;}
 QComboBox::drop-down{border:none;width:26px;subcontrol-origin:padding;subcontrol-position:center right;}
-QComboBox::down-arrow{image:none;width:0;height:0;margin-right:10px;
-                      border-left:5px solid transparent;border-right:5px solid transparent;
-                      border-top:6px solid rgba(216,168,73,0.85);}
-QComboBox::down-arrow:on{border-top:none;border-bottom:6px solid #d8a849;}
+QComboBox::down-arrow{image:url(/usr/share/skillfish/ui/arrow-down.svg);width:12px;height:12px;margin-right:8px;}
+QComboBox::down-arrow:on{image:url(/usr/share/skillfish/ui/arrow-up.svg);}
 QComboBox QAbstractItemView{background:#1c150c;color:#f1e3c6;
                             border:1px solid rgba(216,168,73,0.45);border-radius:9px;
                             padding:5px;outline:none;
@@ -515,7 +559,7 @@ def vesti_tendina(c):
         # Non e' fatale: la tendina funziona lo stesso, solo con le voci meno
         # rifinite. Ma se succede vogliamo saperlo, perche' vuol dire che lo
         # stile non si applica e sembrera' che il foglio di stile sia rotto.
-        print("hub: delegato della tendina non applicato (%s)" % e, file=sys.stderr)
+        print("hub: the drop-down list keeps its plain look (%s)" % e, file=sys.stderr)
     v = c.view()
     if v is not None:
         v.setSpacing(1)
@@ -797,7 +841,7 @@ class Catalog:
 
     def search(self, q):
         ql = q.lower().strip(); res = []
-        for a in self.apps.values():
+        for a in list(self.apps.values()):
             if a.backend in ("apt", "flatpak") and (ql in a.name.lower() or ql in (a.summary or "").lower() or ql in a.pkgid.lower()):
                 res.append(a)
         if have("snap"):
@@ -813,7 +857,7 @@ class Catalog:
         return uniq
 
     def updates(self):
-        u"""Cosa c'e' da aggiornare, sorgente per sorgente.
+        u"""Cosa c'è da aggiornare, sorgente per sorgente.
 
         ⚠️ Le voci hanno CINQUE campi e il quinto vale solo per il firmware:
         e' l'identificativo del dispositivo, l'unica cosa con cui fwupd sa quale
@@ -857,7 +901,7 @@ class Catalog:
         l'aggiornamento vero parte da un pulsante suo, uno per dispositivo, e
         non dal pulsante «Aggiorna tutto».
 
-        ⚠️ `fwupdmgr get-updates` esce con codice diverso da zero quando non c'e'
+        ⚠️ `fwupdmgr get-updates` esce con codice diverso da zero quando non c'è
         niente da aggiornare: non e' un errore e non va trattato come tale.
         """
         if not have("fwupdmgr"):
@@ -875,8 +919,51 @@ class Catalog:
                           nuova, d.get("DeviceId", "")))
         return fuori
 
+def odrs_id(app):
+    return app.odrs_id if "." in app.odrs_id else app.odrs_id + ".desktop"
+
+
+def odrs_version(app):
+    """The version to declare to the reviews service. ⚠️ Never empty: it refuses
+    the whole request ("missing data, expected version"), reading included, and a
+    Flatpak that is not installed has none here: no review of those was ever shown."""
+    newest = app.releases[0][0] if app.releases else ""
+    return app.ver_inst or app.ver or newest or "unknown"
+
+
+def removal(pkgid):
+    """What goes away with a package: (allowed, names of the others).
+
+    Removing one can take a metapackage along, and the cleaning that follows then
+    takes everything that one had brought: a click on a text editor can end in
+    forty packages less. apt knows beforehand, and says it without touching
+    anything. ⚠️ In English: the answer is read here."""
+    rc, out, _err = run(["env", "LC_ALL=C", "apt-get", "-s", "purge", "--autoremove", "--", pkgid], 60)
+    if rc != 0:
+        return True, []         # no answer: apt itself will say what is wrong
+    if "essential packages will be removed" in out:
+        return False, []
+    gone = re.findall(r"^(?:Purg|Remv) (\S+)", out, re.M)
+    return True, sorted(set(gone) - {pkgid})
+
+
 # ============================ THREADS ============================
-class Loader(QThread):
+class Thread(QThread):
+    """A thread that stays alive until it has really finished.
+
+    The window keeps each one in a variable of its own and puts the next one in the
+    same place: opening two apps in a row drops the first while it is still waiting
+    for the network, and Qt ends the whole program when a running thread is
+    destroyed."""
+    alive = set()
+
+    def start(self, *a):
+        Thread.alive.add(self)
+        self.finished.connect(lambda: Thread.alive.discard(self))
+        super().start(*a)
+
+
+class Loader(Thread):
     done = pyqtSignal(object); msg = pyqtSignal(str)
     def run(self):
         c = Catalog()
@@ -886,14 +973,14 @@ class Loader(QThread):
         c.load_ratings()
         self.done.emit(c)
 
-class Worker(QThread):
+class Worker(Thread):
     done = pyqtSignal(object)
     def __init__(self, fn): super().__init__(); self.fn = fn
     def run(self):
         try: self.done.emit(self.fn())
         except Exception: self.done.emit(None)
 
-class Op(QThread):
+class Op(Thread):
     line = pyqtSignal(str); pct = pyqtSignal(int); done = pyqtSignal(int)
     def __init__(self, argv, t=3600): super().__init__(); self.argv = argv; self.t = t
     def run(self):
@@ -910,7 +997,7 @@ class Op(QThread):
         except Exception as e:
             self.line.emit(str(e)); self.done.emit(1)
 
-class ImgLoad(QThread):
+class ImgLoad(Thread):
     ready = pyqtSignal(int, QPixmap)
     def __init__(self, urls): super().__init__(); self.urls = urls
     def run(self):
@@ -920,10 +1007,16 @@ class ImgLoad(QThread):
             try:
                 if url.startswith("http"):
                     cf = os.path.join(CACHE_DIR, hashlib.sha1(url.encode()).hexdigest() + ".img")
-                    if not os.path.exists(cf):
+                    if not os.path.exists(cf) or not os.path.getsize(cf):
                         req = urllib.request.Request(url, headers={"User-Agent": "SkillFishOS-Hub"})
-                        with urllib.request.urlopen(req, timeout=20) as r, open(cf, "wb") as o:
-                            o.write(r.read())
+                        with urllib.request.urlopen(req, timeout=20) as r:
+                            data = r.read()
+                        # written beside and then moved: a download cut in the
+                        # middle would leave half a picture there for ever
+                        tmp = "%s.%d" % (cf, threading.get_ident())
+                        with open(tmp, "wb") as o:
+                            o.write(data)
+                        os.replace(tmp, cf)
                     pm.load(cf)
                 else:
                     # ⚠️ AppStream torna l'URI INTERO: per uno screenshot locale
@@ -974,8 +1067,34 @@ def tx_stato():
     return _leggi_json(TX_JSON)
 
 
+def tx_interrotta(st):
+    u"""The state says it is running, but nobody is working at it any more.
+
+    The state file is closed by the transaction itself. A power cut or a hang
+    leaves "in-corso" written for ever, and the Hub said an update was running at
+    every start, with a window that never came to an end. The systemd unit knows.
+    A file just written is not judged: the unit may still have to start.
+    """
+    if st.get("stato") != "in-corso" or not os.path.isdir("/run/systemd/system"):
+        return False
+    try:
+        if abs(time.time() - float(st["quando"])) < 15:
+            return False
+    except (KeyError, TypeError, ValueError):
+        return False
+    _rc, out, _e = run(["systemctl", "is-active", "skillfish-hub-tx.service"], 10)
+    return out.strip() in ("inactive", "failed")
+
+
 def tx_in_corso():
-    return tx_stato().get("stato") == "in-corso"
+    st = tx_stato()
+    return st.get("stato") == "in-corso" and not tx_interrotta(st)
+
+
+# What tx_avvia answers when the work was not started because another is running.
+ALTRA_IN_CORSO = "busy"
+# ... and when the person changed their mind.
+ANNULLATA = "cancelled"
 
 
 def tx_avvia(azione, *argomenti):
@@ -985,9 +1104,12 @@ def tx_avvia(azione, *argomenti):
     transazione e' partita, e a seguirla ci pensa la finestra.
     """
     porta = LOCALE if azione in DA_FUORI else HELPER
-    rc, out, err = run(["pkexec", porta, "tx-start", azione] + list(argomenti), 120)
-    if rc == 3:   # ne sta gia' girando una: ci si attacca a quella
-        return True, ""
+    # ten minutes: this includes the time the password takes to be typed
+    rc, out, err = run(["pkexec", porta, "tx-start", azione] + list(argomenti), 600)
+    if rc == 3:   # another one is running, and this one was NOT queued
+        return False, ALTRA_IN_CORSO
+    if rc == 126:   # the password window was closed: they know, nothing to say
+        return False, ANNULLATA
     return rc == 0, (err or out).strip()
 
 
@@ -1011,6 +1133,7 @@ class SeguiTransazione(QDialog):
         self.resize(720, 470)
         self._alla_fine = alla_fine
         self._pos = 0
+        self._giri = 0
         v = QVBoxLayout(self)
         t = QLabel(titolo)
         t.setStyleSheet("color:#e8c878;font-size:15px;font-weight:700;")
@@ -1070,6 +1193,20 @@ class SeguiTransazione(QDialog):
                             self.bar.setRange(0, 100)
                             self.bar.setValue(v)
         st = tx_stato()
+        self._giri += 1
+        if self._giri % 12 == 0 and tx_interrotta(st):      # about every 5 seconds
+            self._timer.stop()
+            self.bar.setRange(0, 100)
+            self.bar.setValue(0)
+            self.log.appendPlainText(
+                "\n" + L("! Interrotta: l'operazione si è fermata prima della fine. "
+                         "Premi «Aggiorna tutto» per riprenderla.",
+                         "! Interrupted: the operation stopped before the end. "
+                         "Press “Update all” to pick it up again."))
+            if self._alla_fine:
+                self._alla_fine(None)
+                self._alla_fine = None
+            return
         if st.get("stato") == "finita":
             self._timer.stop()
             self.bar.setRange(0, 100)
@@ -1095,10 +1232,10 @@ class ToggleSwitch(QAbstractButton):
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             on = self.isChecked()
-            track = QColor("#d8a849") if on else QColor(74, 64, 46)   # brass when on
+            track = QColor(restyle("#d8a849" if on else "#4a4036"))
             p.setPen(Qt.PenStyle.NoPen); p.setBrush(track)
             p.drawRoundedRect(0, self.TY, self.W, self.TH, self.TH / 2, self.TH / 2)
-            p.setBrush(QColor("#241b0f") if on else QColor("#c9b89a"))  # dark knob on brass
+            p.setBrush(QColor(restyle("#241b0f" if on else "#c9b89a")))  # dark knob on brass
             ky = self.TY + (self.TH - self.KD) / 2.0                    # vertically centred in the track
             kx = (self.W - self.KD - self.KM) if on else self.KM
             p.drawEllipse(QRectF(kx, ky, self.KD, self.KD))
@@ -1147,7 +1284,8 @@ def _icona_esatta(nome):
     if not nome or "/" in nome:
         return None
     for base in ("/usr/share/icons", os.path.expanduser("~/.local/share/icons")):
-        for tema in ("SkillFishSteampunk", "hicolor", "breeze-dark", "breeze"):
+        # the theme in use first: with Abyss our own applications wore brass here
+        for tema in (QIcon.themeName() or "hicolor", "SkillFishSteampunk", "hicolor", "breeze-dark", "breeze"):
             for misura in ("scalable", "256x256", "128x128", "64x64", "48x48"):
                 for est in (".svg", ".png"):
                     p = os.path.join(base, tema, misura, "apps", nome + est)
@@ -1224,12 +1362,18 @@ def src_label(app):
     if app.backend == "apt" and app.origin == AETHERIUM: return "SkillFishOS"
     return SRC_LABEL.get(app.backend, app.backend)
 
+def _set_picture(label, pm):
+    """A picture that has just been downloaded, unless its page is gone by now."""
+    if not sip.isdeleted(label):
+        label.setPixmap(pm.scaled(label.width(), label.height(), Qt.AspectRatioMode.KeepAspectRatio,
+                                  Qt.TransformationMode.SmoothTransformation))
+
+
 def _lazy_icon(card, app):
     url = getattr(app, "_snap_icon_url", None)
     if url and not app.icon:
         card._il = ImgLoad([url])
-        card._il.ready.connect(lambda _i, pm: card.ic.setPixmap(
-            pm.scaled(card.ic.width(), card.ic.height(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)))
+        card._il.ready.connect(lambda _i, pm: _set_picture(card.ic, pm))
         card._il.start()
 
 
@@ -1237,7 +1381,7 @@ class GridCard(QFrame):
     """Compact tile for the home grid (icon + name + summary + rating)."""
     def __init__(self, app, on_open, on_install=None):
         super().__init__(); self.app = app; self.on_open = on_open
-        self.setFixedSize(348, 98); self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedHeight(98); self.setMinimumWidth(300); self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet("QFrame{background:#171206;border:1px solid rgba(216,168,73,0.16);border-radius:14px;}"
                            "QFrame:hover{border-color:rgba(216,168,73,0.55);background:#1d1609;}"
                            "QLabel{background:transparent;border:none;}")
@@ -1253,6 +1397,36 @@ class GridCard(QFrame):
         h.addLayout(col, 1); _lazy_icon(self, app)
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton: self.on_open(self.app)
+
+
+class TileGrid(QWidget):
+    """Tiles in as many equal columns as fit, laid out again on resize."""
+    LEAST, GAP = 330, 14
+
+    def __init__(self, tiles):
+        super().__init__()
+        self.tiles, self.cols = tiles, 0
+        self.grid = QGridLayout(self)
+        self.grid.setSpacing(self.GAP); self.grid.setContentsMargins(0, 0, 0, 0)
+        self._arrange(1)
+
+    def minimumSizeHint(self):
+        # One column is always enough: without this the current number of
+        # columns would keep the window from being made narrower.
+        return QSize(self.LEAST, super().minimumSizeHint().height())
+
+    def _arrange(self, cols):
+        if cols == self.cols:
+            return
+        for c in range(max(cols, self.cols)):
+            self.grid.setColumnStretch(c, 1 if c < cols else 0)
+        self.cols = cols
+        for i, tile in enumerate(self.tiles):
+            self.grid.addWidget(tile, i // cols, i % cols)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._arrange(max(1, (self.width() + self.GAP) // (self.LEAST + self.GAP)))
 
 
 def install_btn(app, on_install):
@@ -1495,7 +1669,7 @@ def permessi_apt(pkgid, appid=""):
                 "auth_self": L("chiede la tua password", "asks for your password"),
                 "auth_self_keep": L("chiede la tua password una volta per sessione",
                                     "asks for your password once per session"),
-                "no": L("non e' permesso", "not allowed"),
+                "no": L("non è permesso", "not allowed"),
             }.get(regola, regola)
             testo_d = re.sub(r'\s+', " ", d.group(1)).strip()
             fuori.append("• %s — %s" % (testo_d, come) if come else "• " + testo_d)
@@ -1526,7 +1700,7 @@ class Hub(QMainWindow):
         root = QWidget(); self.setCentralWidget(root)
         outer = QHBoxLayout(root); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
         # sidebar
-        side = QFrame(); side.setFixedWidth(240); side.setStyleSheet("QFrame{background:#0f0c07;border-right:1px solid rgba(216,168,73,0.18);}")
+        side = QFrame(); side.setObjectName("side"); side.setFixedWidth(240); side.setStyleSheet("QFrame#side{background:#0f0c07;border-right:1px solid rgba(216,168,73,0.18);}")
         sv = QVBoxLayout(side); sv.setContentsMargins(0, 0, 0, 0); sv.setSpacing(0)
         logow = QWidget(); logo = QHBoxLayout(logow); logo.setContentsMargins(16, 16, 16, 8); lpm = QLabel(); pm = QPixmap(ICON)
         if not pm.isNull(): lpm.setPixmap(pm.scaled(30, 30, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
@@ -1534,7 +1708,7 @@ class Hub(QMainWindow):
         sv.addWidget(logow)
         navsc = QScrollArea(); navsc.setWidgetResizable(True); navsc.setFrameShape(QFrame.Shape.NoFrame)
         navsc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        navsc.setStyleSheet("QScrollArea{background:transparent;} QScrollBar:vertical{width:8px;background:transparent;}")
+        navsc.setStyleSheet("QScrollArea{background:transparent;} ")
         navhost = QWidget(); navhost.setStyleSheet("background:transparent;")
         nv = QVBoxLayout(navhost); nv.setContentsMargins(10, 4, 8, 14); nv.setSpacing(2)
         self.navgrp = QButtonGroup(self); self.nav = {}
@@ -1593,7 +1767,7 @@ class Hub(QMainWindow):
         # larghezza non cambia piu' e l'oscillazione non puo' innescarsi.
         self.p_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.p_scroll.setStyleSheet("QScrollArea{background:transparent;}"
-                                    "QScrollBar:vertical{width:10px;background:transparent;}")
+                                    "")
         self.p_host = QWidget(); self.p_lay = QVBoxLayout(self.p_host); self.p_lay.setContentsMargins(20, 10, 20, 18); self.p_lay.setSpacing(10); self.p_scroll.setWidget(self.p_host)
         self.p_detail = QScrollArea(); self.p_detail.setWidgetResizable(True); self.p_detail.setFrameShape(QFrame.Shape.NoFrame)
         for w in (self.p_loading, self.p_scroll, self.p_detail): self.stack.addWidget(w)
@@ -1602,7 +1776,8 @@ class Hub(QMainWindow):
         self.loader.done.connect(self.on_loaded); self.loader.start()
 
     def _mk_btn(self, text, cb, sub=False):
-        b = QPushButton(text); b.setCheckable(True)
+        # A lone "&" is a keyboard shortcut to Qt and would be eaten.
+        b = QPushButton(text.replace("&", "&&")); b.setCheckable(True)
         b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         b.setStyleSheet(self.SUBSTYLE if sub else self.NAVSTYLE)
         b.clicked.connect(cb); self.navgrp.addButton(b); return b
@@ -1615,9 +1790,10 @@ class Hub(QMainWindow):
             if w is not None: w.setParent(None)
         self.catbtns = {}; self.subbtns = {}
         active = getattr(self, "_active_cat", None)
-        for k, name, emoji, _m, _s in CATEGORIES:
+        for k, name, icon, _m, _s in CATEGORIES:
             caret = "▾" if k == active else "▸"
-            b = self._mk_btn("%s  %s   %s" % (caret, emoji, name), lambda _c, kk=k: self._click_category(kk))
+            b = self._mk_btn(" %s  %s" % (name, caret), lambda _c, kk=k: self._click_category(kk))
+            b.setIcon(QIcon.fromTheme(icon)); b.setIconSize(QSize(22, 22))
             self.catbtns[k] = b; self.catlay.addWidget(b)
             if k == active and self.cat:
                 present = set()
@@ -1640,16 +1816,6 @@ class Hub(QMainWindow):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self._posiziona_riquadro_app()
-        if not getattr(self, "cat", None): return
-        if not hasattr(self, "_rstimer"):
-            self._rstimer = QTimer(self); self._rstimer.setSingleShot(True)
-            self._rstimer.timeout.connect(self._on_resize_settled)
-        self._rstimer.start(220)
-
-    def _on_resize_settled(self):
-        cur = self._hist[-1] if self._hist else ("home",)
-        if cur and cur[0] == "home":
-            self.show_home()  # re-flow the tile grid for the new width
 
     def _loading_pane(self):
         w = QWidget(); v = QVBoxLayout(w); v.addStretch(1)
@@ -1668,7 +1834,7 @@ class Hub(QMainWindow):
         chiesta = getattr(self, "_app_da_aprire", None)
         if chiesta:
             self._app_da_aprire = None
-            a = next((x for x in self.cat.apps.values()
+            a = next((x for x in list(self.cat.apps.values())
                       if x.pkgid == chiesta or x.appid == chiesta), None)
             if a:
                 self.open_app(a)
@@ -1682,7 +1848,7 @@ class Hub(QMainWindow):
         if view:
             if view.startswith("cat:"): self.show_category(view[4:])
             elif view.startswith("app:"):
-                a = next((x for x in self.cat.apps.values() if x.pkgid == view[4:] or x.appid == view[4:]), None)
+                a = next((x for x in list(self.cat.apps.values()) if x.pkgid == view[4:] or x.appid == view[4:]), None)
                 if a: self.open_app(a)
             else: self.go(view)
 
@@ -1791,7 +1957,7 @@ class Hub(QMainWindow):
             QTimer.singleShot(0, self._build_categories)  # collapse sub-categories (deferred)
         if key == "home": self.show_home()
         elif key == "cats": self.show_categories()
-        elif key == "installed": self.show_list([a for a in self.cat.apps.values() if a.installed], L("Installati", "Installed"))
+        elif key == "installed": self.show_list([a for a in list(self.cat.apps.values()) if a.installed], L("Installati", "Installed"), push=False)
         elif key == "updates": self.show_updates()
         elif key == "sources": self.show_sources()
     def go_back(self):
@@ -1861,7 +2027,7 @@ class Hub(QMainWindow):
                 b = QPushButton(L("Mostra tutte le fonti", "Show all sources"))
                 b.setStyleSheet("QPushButton{background:rgba(216,168,73,0.18);color:#f1e3c6;border-radius:9px;padding:6px 14px;}")
                 b.clicked.connect(lambda: (self.cfg.__setitem__("filter", "all"),
-                                           save_cfg(self.cfg), self._refresh_current()))
+                                           save_cfg(self.cfg), QTimer.singleShot(0, self._refresh_current)))
                 self.p_lay.addWidget(b, alignment=Qt.AlignmentFlag.AlignLeft)
             else:
                 e = QLabel(L("Nessun risultato.", "No results.")); e.setStyleSheet("color:#b9a07a;")
@@ -1872,6 +2038,8 @@ class Hub(QMainWindow):
 
     def _render_more(self, first=False):
         CHUNK = 100
+        if not first and self._page_shown >= len(self._page_apps):
+            return      # a second click before the button was gone
         if not first:
             # drop the trailing stretch + "show more" button before adding the next page
             for _ in range(2):
@@ -1885,7 +2053,8 @@ class Hub(QMainWindow):
         rem = len(self._page_apps) - self._page_shown
         if rem > 0:
             b = QPushButton(L("Mostra altri (%d rimanenti)", "Show more (%d left)") % rem)
-            b.clicked.connect(lambda: self._render_more(False))
+            # later, not now: it takes this very button away (see _toolbar)
+            b.clicked.connect(lambda: QTimer.singleShot(0, self._render_more))
             b.setStyleSheet("QPushButton{background:rgba(216,168,73,0.16);color:#f1e3c6;border-radius:10px;padding:9px 16px;}QPushButton:hover{background:rgba(216,168,73,0.26);}")
             self.p_lay.addWidget(b)
         self.p_lay.addStretch(1)
@@ -1903,20 +2072,34 @@ class Hub(QMainWindow):
         self.do_op(app, "install")
 
     def card_remove(self, app):
-        if QMessageBox.question(self, "SkillFishOS",
-                L("Rimuovere %s?", "Remove %s?") % (app.name,)) == QMessageBox.StandardButton.Yes:
+        if app.backend != "apt":
+            self._ask_remove(app, (True, []))
+            return
+        self.statusBar().showMessage(L("Guardo cosa se ne va insieme…", "Looking at what goes away with it…"))
+        self._rmw = Worker(lambda: removal(app.pkgid))
+        self._rmw.done.connect(lambda r: self._ask_remove(app, r or (True, [])))
+        self._rmw.start()
+
+    def _ask_remove(self, app, answer):
+        self.statusBar().clearMessage()
+        allowed, others = answer
+        if not allowed:
+            QMessageBox.warning(self, "SkillFishOS Hub", L(
+                "%s non si può rimuovere: con lui se ne andrebbero pezzi di cui il sistema ha bisogno.",
+                "%s cannot be removed: parts the system needs would go away with it.") % app.name)
+            return
+        text = L("Rimuovere %s?", "Remove %s?") % app.name
+        if others:
+            text += "\n\n" + L("Se ne vanno anche questi pacchetti (%d):", "These packages go away too (%d):") % len(others)
+            text += "\n" + ", ".join(others[:20]) + ("…" if len(others) > 20 else "")
+        if QMessageBox.question(self, "SkillFishOS", text) == QMessageBox.StandardButton.Yes:
             self.do_op(app, "remove")
 
     def _section_title(self, text):
         l = QLabel(text); l.setStyleSheet("color:#e8c878;font-size:17px;font-weight:800;margin-top:8px;margin-bottom:2px;"); return l
 
     def _tile_grid(self, apps):
-        host = QWidget(); g = QGridLayout(host); g.setSpacing(14); g.setContentsMargins(0, 0, 0, 0)
-        cols = max(1, (self.width() - 250) // 362)
-        for i, a in enumerate(apps):
-            g.addWidget(GridCard(a, self.open_app, self.card_install), i // cols, i % cols)
-        g.setColumnStretch(cols, 1)
-        return host
+        return TileGrid([GridCard(a, self.open_app, self.card_install) for a in apps])
 
     def show_home(self):
         self.title.setText(""); self._clear()
@@ -1931,7 +2114,7 @@ class Hub(QMainWindow):
                     or (a.appid or "").startswith("os.skillfish."))
         # prima le applicazioni, poi i pacchetti di servizio: in vetrina si
         # mette cio' che si apre, non la base del sistema.
-        nostri = [a for a in self.cat.apps.values() if e_nostro(a)]
+        nostri = [a for a in list(self.cat.apps.values()) if e_nostro(a)]
         ours = (sorted([a for a in nostri if a.appid.startswith("os.skillfish.")],
                        key=lambda a: a.name.lower())
                 + sorted([a for a in nostri if not a.appid.startswith("os.skillfish.")],
@@ -1939,12 +2122,12 @@ class Hub(QMainWindow):
         if ours:
             self.p_lay.addWidget(self._section_title(L("In evidenza · SkillFishOS", "Featured · SkillFishOS")))
             self.p_lay.addWidget(self._tile_grid(ours))
-        pop = sorted([a for a in self.cat.apps.values() if a.rating_n and self.backend_on(a.backend)],
+        pop = sorted([a for a in list(self.cat.apps.values()) if a.rating_n and self.backend_on(a.backend)],
                      key=lambda a: (-a.rating_n, -a.rating))[:24]
         if pop:
             self.p_lay.addWidget(self._section_title(L("Più popolari", "Most popular")))
             self.p_lay.addWidget(self._tile_grid(pop))
-        best = sorted([a for a in self.cat.apps.values() if a.rating >= 4.6 and a.rating_n >= 20 and self.backend_on(a.backend)],
+        best = sorted([a for a in list(self.cat.apps.values()) if a.rating >= 4.6 and a.rating_n >= 20 and self.backend_on(a.backend)],
                       key=lambda a: (-a.rating, -a.rating_n))[:18]
         if best:
             self.p_lay.addWidget(self._section_title(L("Scelta della redazione", "Editor's choice")))
@@ -2018,6 +2201,8 @@ class Hub(QMainWindow):
     def do_search(self):
         q = self.search.text().strip()
         if len(q) < 2 or self.cat is None: return
+        fr = getattr(self, "_fr_app", None)
+        if fr is not None and fr.isVisible(): fr.hide()     # it would cover the results
         # search spans all categories: drop any category/nav highlight (Discover-style)
         self._active_cat = None; self._subcat = None
         for b in self.nav.values(): b.setChecked(False)
@@ -2065,7 +2250,7 @@ class Hub(QMainWindow):
         self.fr_scroll.setWidgetResizable(True)
         self.fr_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.fr_scroll.setStyleSheet("QScrollArea{background:transparent;}"
-                                     "QScrollBar:vertical{width:10px;background:transparent;}")
+                                     "")
         lay.addWidget(self.fr_scroll, 1)
         self._fr_app = fr
         fr.hide()
@@ -2074,7 +2259,7 @@ class Hub(QMainWindow):
     def _posiziona_riquadro_app(self):
         u"""Sopra all'area centrale, con un margine che lascia vedere l'elenco.
 
-        ⚠️ Il margine non e' estetica: e' quello che fa capire che sotto c'e'
+        ⚠️ Il margine non e' estetica: e' quello che fa capire che sotto c'è
         ancora la pagina di prima, e che questo si chiude.
         """
         fr = getattr(self, "_fr_app", None)
@@ -2098,6 +2283,9 @@ class Hub(QMainWindow):
 
     def open_app(self, app, push=True):
         if push: self._hist.append(("detail", app))
+        # Answers that arrive late (reviews, channels, permissions) carry this number:
+        # if another app has been opened in the meantime they are dropped.
+        self._scheda = quale = getattr(self, "_scheda", 0) + 1
         self.title.setText(""); self._snap_channel = None
         w = QWidget(); v = QVBoxLayout(w); v.setContentsMargins(28, 18, 28, 24); v.setSpacing(16)
         # ---------- hero ----------
@@ -2106,7 +2294,7 @@ class Hub(QMainWindow):
         hero.addWidget(ic, 0, Qt.AlignmentFlag.AlignTop)
         url = getattr(app, "_snap_icon_url", None)
         if url and not app.icon:
-            self._dil = ImgLoad([url]); self._dil.ready.connect(lambda _i, pm: ic.setPixmap(pm.scaled(96, 96, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))); self._dil.start()
+            self._dil = ImgLoad([url]); self._dil.ready.connect(lambda _i, pm: _set_picture(ic, pm)); self._dil.start()
         tcol = QVBoxLayout(); tcol.setSpacing(4)
         nm = QLabel(app.name); nm.setStyleSheet("font-size:28px;font-weight:800;color:#f1e3c6;background:transparent;"); tcol.addWidget(nm)
         if app.developer:
@@ -2147,7 +2335,7 @@ class Hub(QMainWindow):
         if app.confinement: cell("Sandbox", app.confinement)
         ml.addStretch(1)
         if app.homepage:
-            hb = QLabel('<a style="color:#9ccf6a;text-decoration:none;" href="%s">%s ↗</a>' % (html.escape(app.homepage), L("Sito web", "Website")))
+            hb = QLabel(restyle('<a style="color:#9ccf6a;text-decoration:none;" href="%s">%s ↗</a>') % (html.escape(app.homepage), L("Sito web", "Website")))
             hb.setOpenExternalLinks(True); ml.addWidget(hb)
         v.addWidget(mf)
         # ---------- screenshot carousel ----------
@@ -2166,10 +2354,14 @@ class Hub(QMainWindow):
                 rv = QLabel(("<b>%s</b>&nbsp; " % html.escape(ver)) + (body if body.strip().startswith("<") else html.escape(body)))
                 rv.setTextFormat(Qt.TextFormat.RichText); rv.setWordWrap(True); rv.setStyleSheet("color:#c9b8a8;font-size:13px;background:transparent;"); v.addWidget(rv)
         # ---------- permissions ----------
-        perms = self._permissions(app)
-        if perms:
-            v.addWidget(self._section_title(L("Permessi", "Permissions")))
-            pv = QLabel(perms); pv.setWordWrap(True); pv.setStyleSheet("color:#b9a07a;font-size:13px;background:transparent;"); v.addWidget(pv)
+        # asked in the background: for an app that is not installed Flathub answers,
+        # and it can take twenty seconds
+        permsbox = QVBoxLayout(); v.addLayout(permsbox)
+        def show_permissions(perms):
+            if not perms or quale != self._scheda: return
+            permsbox.addWidget(self._section_title(L("Permessi", "Permissions")))
+            pv = QLabel(perms); pv.setWordWrap(True); pv.setStyleSheet("color:#b9a07a;font-size:13px;background:transparent;"); permsbox.addWidget(pv)
+        self._pw = Worker(lambda: self._permissions(app)); self._pw.done.connect(show_permissions); self._pw.start()
         # ---------- reviews ----------
         self._rev_box = QVBoxLayout(); v.addLayout(self._rev_box)
         if app.odrs_id: self._load_reviews(app)
@@ -2192,8 +2384,11 @@ class Hub(QMainWindow):
 
     def _desktop_for(self, app):
         for d in ("/usr/share/applications", os.path.expanduser("~/.local/share/applications")):
-            p = os.path.join(d, app.pkgid + ".desktop")
-            if os.path.exists(p): return p
+            # VLC is in the package "vlc", LibreOffice Writer in "libreoffice-writer":
+            # the name of the menu entry is the one in the AppStream data
+            for name in (app.pkgid, re.sub(r"\.desktop$", "", app.appid or app.pkgid)):
+                p = os.path.join(d, name + ".desktop")
+                if os.path.exists(p): return p
         return None
     def launch(self, app):
         if app.backend == "flatpak": subprocess.Popen(["flatpak", "run", app.pkgid])
@@ -2207,9 +2402,9 @@ class Hub(QMainWindow):
             d = snapd_get("/v2/find?" + urllib.parse.urlencode({"name": app.pkgid}))
             r = d.get("result", [])
             return list((r[0].get("channels", {}) if r else {}).keys())
-        self._cw = Worker(fetch); self._cw.done.connect(lambda chs: self._set_channels(app, chs or [])); self._cw.start()
-    def _set_channels(self, app, chs):
-        if not chs or self._chanrow is None: return
+        self._cw = Worker(fetch); self._cw.done.connect(lambda chs, q=self._scheda: self._set_channels(chs or [], q)); self._cw.start()
+    def _set_channels(self, chs, quale):
+        if not chs or quale != self._scheda: return
         lab = QLabel(L("Canale:", "Channel:")); lab.setStyleSheet("color:#b9a07a;")
         cb = QComboBox(); cb.addItems(chs); vesti_tendina(cb)
         self._snap_channel = chs[0]; cb.currentTextChanged.connect(lambda t: setattr(self, "_snap_channel", t))
@@ -2291,7 +2486,7 @@ class Hub(QMainWindow):
         rw = QWidget(); rw.setLayout(rs); v.addWidget(rw)
 
         titolo = QLineEdit()
-        titolo.setPlaceholderText(L("In una riga: com'e'?", "In one line: what is it like?"))
+        titolo.setPlaceholderText(L("In una riga: com'è?", "In one line: what is it like?"))
         v.addWidget(titolo)
         corpo = QPlainTextEdit()
         corpo.setPlaceholderText(L("Cosa fa bene, cosa no, su che macchina.",
@@ -2337,17 +2532,19 @@ class Hub(QMainWindow):
             manda.setEnabled(False)
             esito.setText(L("Invio…", "Sending…"))
             dati = {
-                "app_id": (app.odrs_id if "." in app.odrs_id else app.odrs_id + ".desktop"),
+                "app_id": odrs_id(app),
                 "locale": LANG,
                 "distro": "SkillFishOS",
-                "version": app.ver or "",
+                "version": odrs_version(app),
+                "user_skey": getattr(self, "_odrs_keys", {}).get(app.key, ""),
                 # ⚠️ ODRS vuole il voto da 0 a 100 a passi di 20, non da 1 a 5:
                 # mandando 5 si pubblica una recensione da una stella.
                 "rating": stelle["n"] * 20,
-                "user_hash": hashlib.sha1(("skillfishos" + os.uname().nodename).encode()).hexdigest(),
+                "user_hash": self._odrs_user(),
                 "user_display": nome.text().strip() or "anon",
                 "summary": titolo.text().strip()[:70],
-                "description": corpo.toPlainText().strip()[:3000],
+                # the service refuses an empty one
+                "description": corpo.toPlainText().strip()[:3000] or titolo.text().strip(),
             }
             def spedisci():
                 try:
@@ -2368,7 +2565,7 @@ class Hub(QMainWindow):
                     self._load_reviews(app)
                 else:
                     manda.setEnabled(True)
-                    esito.setText(L("Non e' andata (%s). %s", "It did not go through (%s). %s")
+                    esito.setText(L("Non è andata (%s). %s", "It did not go through (%s). %s")
                                   % (codice or "-", testo))
             self._rev_send = Worker(spedisci)
             self._rev_send.done.connect(finito)
@@ -2377,37 +2574,56 @@ class Hub(QMainWindow):
         manda.clicked.connect(invia)
         dlg.exec()
 
+    def _odrs_user(self):
+        """Who is writing, for the reviews service: a number drawn once and kept here.
+
+        It used to come from the name of the computer, so everybody who had left the
+        same name was one person, and the second of them could not review an app."""
+        user = self.cfg.get("odrs_user")
+        if not isinstance(user, str) or len(user) != 40:
+            user = self.cfg["odrs_user"] = hashlib.sha1(os.urandom(32)).hexdigest()
+            save_cfg(self.cfg)
+        return user
+
     def _load_reviews(self, app):
+        uh = self._odrs_user()
         def fetch():
             try:
-                uh = hashlib.sha1(("skillfishos" + os.uname().nodename).encode()).hexdigest()
-                aid = app.odrs_id if app.odrs_id.endswith(".desktop") or "." in app.odrs_id else app.odrs_id + ".desktop"
-                body = json.dumps({"user_hash": uh, "app_id": aid, "locale": LANG, "distro": "SkillFishOS",
-                                   "version": app.ver or "", "limit": 8}).encode()
+                body = json.dumps({"user_hash": uh, "app_id": odrs_id(app), "locale": LANG, "distro": "SkillFishOS",
+                                   "version": odrs_version(app), "limit": 8}).encode()
                 req = urllib.request.Request(ODRS + "/fetch", data=body, headers={"Content-Type": "application/json"})
                 with urllib.request.urlopen(req, timeout=15) as r:
                     return json.loads(r.read().decode())
             except Exception:
                 return []
-        self._rw = Worker(fetch); self._rw.done.connect(self._show_reviews); self._rw.start()
-    def _show_reviews(self, reviews):
+        self._rw = Worker(fetch); self._rw.done.connect(lambda r, q=self._scheda, k=app.key: self._show_reviews(r, q, k)); self._rw.start()
+    def _show_reviews(self, reviews, quale, key=""):
+        # an answer that is not a list is the service saying no
+        reviews = [r for r in reviews if isinstance(r, dict)] if isinstance(reviews, list) else []
+        skey = next((r["user_skey"] for r in reviews if r.get("user_skey")), "")
+        if skey:    # what proves, when a review is sent, who had asked for them
+            self._odrs_keys = dict(getattr(self, "_odrs_keys", {}), **{key: skey})
+        if quale != self._scheda: return
         # ⚠️ ODRS restituisce anche voci senza testo: un voto e basta, o un
         # record vuoto. Disegnate cosi' com'erano davano un riquadro vuoto
         # firmato «anon» sotto al titolo «Recensioni» — sembrava un guasto
         # nostro. Una recensione senza parole non e' una recensione.
-        reviews = [r for r in (reviews or [])
+        reviews = [r for r in reviews
                    if (r.get("summary") or "").strip()
                    or (r.get("description") or "").strip()]
-        if not reviews or self._rev_box is None: return
+        if not reviews: return
+        def testo(t):
+            # written by strangers: shown as it is, never read as markup
+            q = QLabel(t); q.setTextFormat(Qt.TextFormat.PlainText); return q
         hl = QLabel(L("Recensioni", "Reviews")); hl.setStyleSheet("color:#e8c878;font-weight:700;margin-top:8px;"); self._rev_box.addWidget(hl)
         for rv in reviews[:8]:
-            fr = QFrame(); fr.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border-radius:8px;}")
+            fr = QFrame(); fr.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border-radius:8px;}QLabel{background:transparent;border:none;}")
             fv = QVBoxLayout(fr); fv.setContentsMargins(10, 7, 10, 7); fv.setSpacing(2)
             stars = int(round((rv.get("rating", 0) or 0) / 20.0))
-            hdr = QLabel(("★" * stars + "☆" * (5 - stars)) + "   " + html.escape(rv.get("summary", "")))
+            hdr = testo(("★" * stars + "☆" * (5 - stars)) + "   " + (rv.get("summary") or ""))
             hdr.setStyleSheet("color:#e8c878;font-weight:600;"); fv.addWidget(hdr)
-            bd = QLabel(html.escape(rv.get("description", ""))); bd.setWordWrap(True); bd.setStyleSheet("color:#d9c8a8;font-size:12px;"); fv.addWidget(bd)
-            au = QLabel("— %s" % html.escape(rv.get("user_display", "anon") or "anon")); au.setStyleSheet("color:#b9a07a;font-size:11px;"); fv.addWidget(au)
+            bd = testo(rv.get("description") or ""); bd.setWordWrap(True); bd.setStyleSheet("color:#d9c8a8;font-size:12px;"); fv.addWidget(bd)
+            au = testo("— %s" % (rv.get("user_display") or "anon")); au.setStyleSheet("color:#b9a07a;font-size:11px;"); fv.addWidget(au)
             self._rev_box.addWidget(fr)
 
     # ---------- operations ----------
@@ -2514,7 +2730,7 @@ class Hub(QMainWindow):
             allb.setStyleSheet("QPushButton{background:#9ccf6a;color:#10240a;border-radius:10px;padding:8px 20px;font-weight:800;}"); top.addWidget(allb)
         hw = QWidget(); hw.setLayout(top); self.p_lay.addWidget(hw)
         for backend, name, oldv, newv, _id in pacchetti:
-            row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}")
+            row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}QLabel{background:transparent;border:none;}")
             nm = QLabel(name); nm.setStyleSheet("color:#f1e3c6;font-weight:600;"); rl.addWidget(nm); rl.addWidget(badge(SRC_LABEL.get(backend, backend))); rl.addStretch(1)
             if newv: rl.addWidget(QLabel("→ %s" % newv))
             self.p_lay.addWidget(row)
@@ -2538,7 +2754,7 @@ class Hub(QMainWindow):
             self.p_lay.addWidget(av)
             for _b, name, oldv, newv, ident in firmware:
                 row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8)
-                row.setStyleSheet("QFrame{background:rgba(216,168,73,0.06);border:1px solid rgba(216,168,73,0.28);border-radius:10px;}")
+                row.setStyleSheet("QFrame{background:rgba(216,168,73,0.06);border:1px solid rgba(216,168,73,0.28);border-radius:10px;}QLabel{background:transparent;border:none;}")
                 nm = QLabel(name); nm.setStyleSheet("color:#f1e3c6;font-weight:600;"); rl.addWidget(nm)
                 if oldv: rl.addWidget(QLabel("%s → %s" % (oldv, newv or "?")))
                 rl.addStretch(1)
@@ -2584,7 +2800,29 @@ class Hub(QMainWindow):
         conto suo. Se la finestra muore — e durante un aggiornamento delle Qt
         muore — il lavoro continua lo stesso, ed e' tutto il punto.
         """
-        ok, messaggio = tx_avvia(azione, *argomenti)
+        # Off the window's thread: the answer comes only when the password has been
+        # typed, and until then the Hub would be frozen behind that dialog.
+        if getattr(self, "_avviando", False):
+            return
+        self._avviando = True
+        self._txw = Worker(lambda: tx_avvia(azione, *argomenti))
+        self._txw.done.connect(lambda r: self._transazione_partita(r, titolo))
+        self._txw.start()
+
+    def _transazione_partita(self, r, titolo):
+        self._avviando = False
+        ok, messaggio = r or (False, "")
+        if messaggio == ALTRA_IN_CORSO:
+            # ⚠️ This used to open the window with the title of the new work and the
+            # log of the old one: it ended in "Done" and nothing had been installed.
+            QMessageBox.information(
+                self, "SkillFishOS Hub",
+                L("Sta già girando un'altra operazione, quindi questa non è partita. Aspetta che finisca e chiedila di nuovo.",
+                  "Another operation is already running, so this one was not started. Wait for it to finish and ask again."))
+            self._segui(L("C'è un aggiornamento in corso", "An update is running"))
+            return
+        if messaggio == ANNULLATA:
+            return
         if not ok:
             QMessageBox.warning(self, "SkillFishOS Hub",
                                 messaggio or L("Non sono riuscito ad avviare l'operazione.",
@@ -2612,7 +2850,11 @@ class Hub(QMainWindow):
 
     def refresh_updates_badge(self):
         self._ub = Worker(self.cat.updates)
-        self._ub.done.connect(lambda u: self.nav["updates"].setText("  ⟳   " + L("Aggiornamenti", "Updates") + ((" (%d)" % len(u)) if u else ""))); self._ub.start()
+        self._ub.done.connect(lambda u: self._badge(u or [])); self._ub.start()
+
+    def _badge(self, ups):
+        n = sum(1 for u in ups if u[0] == "firmware" or self.backend_on(u[0]))      # as the page counts them
+        self.nav["updates"].setText("  ⟳   " + L("Aggiornamenti", "Updates") + (" (%d)" % n if n else ""))
 
     def manual_refresh(self):
         # un aggiornamento chiesto a mano deve saltare anche la cache di 24 ore
@@ -2632,6 +2874,11 @@ class Hub(QMainWindow):
     def _reloaded(self, cat):
         self._snap_fatte = set()
         self.cat = cat; self.statusBar().clearMessage(); self.refresh_updates_badge()
+        # The lists in the history hold the apps of the old catalogue, where what was
+        # just installed is still to install: take the same ones from the new one.
+        for i, h in enumerate(self._hist):
+            if h[0] in ("search", "list"):
+                self._hist[i] = (h[0], [cat.apps.get(a.key, a) for a in h[1]]) + tuple(h[2:])
         cur = self._hist[-1] if self._hist else ("home",)
         if cur[0] == "detail":
             a = self.cat.apps.get(cur[1].key, cur[1]); self.open_app(a, push=False)
@@ -2643,7 +2890,7 @@ class Hub(QMainWindow):
         # backend switches
         bl = QLabel(L("Backend", "Backends")); bl.setStyleSheet("color:#e8c878;font-size:16px;font-weight:700;"); self.p_lay.addWidget(bl)
         for b, label, present in [("flatpak", "Flatpak", have("flatpak")), ("snap", "Snap", have("snap"))]:
-            row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}")
+            row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}QLabel{background:transparent;border:none;}")
             nl = QLabel(label); nl.setStyleSheet("color:#f1e3c6;font-weight:700;"); rl.addWidget(nl)
             if not present:
                 st = QLabel(L("(non installato)", "(not installed)")); st.setStyleSheet("color:#b9a07a;font-size:12px;"); rl.addWidget(st)
@@ -2657,7 +2904,7 @@ class Hub(QMainWindow):
         addb.setStyleSheet("QPushButton{background:rgba(216,168,73,0.18);color:#f1e3c6;border-radius:9px;padding:6px 14px;}"); h.addWidget(addb)
         hw = QWidget(); hw.setLayout(h); self.p_lay.addWidget(hw)
         for name, info, enabled, path in self._list_apt_repos():
-            row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}")
+            row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}QLabel{background:transparent;border:none;}")
             cb = QCheckBox(); cb.setChecked(enabled)
             if path:
                 # A one-line source: shown so the user sees it, but repo-enable
@@ -2670,24 +2917,37 @@ class Hub(QMainWindow):
             col = QVBoxLayout(); col.setSpacing(0); nl = QLabel(name); nl.setStyleSheet("color:#f1e3c6;font-weight:700;")
             il = QLabel(info); il.setStyleSheet("color:#b9a07a;font-size:12px;"); il.setWordWrap(True); col.addWidget(nl); col.addWidget(il); rl.addLayout(col, 1)
             if not path and name not in ("debian", "skillfishos"):
-                rb = QPushButton("🗑"); rb.setFixedWidth(36); rb.clicked.connect(lambda _c, n=name: self.repo_remove(n)); rb.setStyleSheet("QPushButton{background:transparent;color:#cf8a6a;border:none;font-size:16px;}"); rl.addWidget(rb)
+                rb = QPushButton(); rb.setIcon(QIcon.fromTheme("edit-delete")); rb.setToolTip(L("Rimuovi", "Remove")); rb.setFixedWidth(36); rb.clicked.connect(lambda _c, n=name: self.repo_remove(n)); rb.setStyleSheet("QPushButton{background:transparent;color:#cf8a6a;border:none;font-size:16px;}"); rl.addWidget(rb)
             self.p_lay.addWidget(row)
         # flatpak remotes
         if have("flatpak"):
             fl = QLabel(L("Remote Flatpak", "Flatpak remotes")); fl.setStyleSheet("color:#e8c878;font-size:16px;font-weight:700;margin-top:8px;"); self.p_lay.addWidget(fl)
             for name, urlr in self._list_flatpak_remotes():
-                row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}")
+                row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}QLabel{background:transparent;border:none;}")
                 col = QVBoxLayout(); col.setSpacing(0); nl = QLabel(name); nl.setStyleSheet("color:#f1e3c6;font-weight:700;")
                 ul = QLabel(urlr); ul.setStyleSheet("color:#b9a07a;font-size:12px;"); col.addWidget(nl); col.addWidget(ul); rl.addLayout(col, 1); self.p_lay.addWidget(row)
         self.p_lay.addStretch(1); self.stack.setCurrentWidget(self.p_scroll)
 
     def toggle_backend(self, b, en):
-        self.cfg[b] = bool(en); save_cfg(self.cfg)
+        def fatto(ok):
+            if ok:
+                self.cfg[b] = bool(en); save_cfg(self.cfg)
+            self._sorgente_cambiata(ok, L("Backend aggiornato. Ricarico…", "Backend updated. Reloading…"))
         if b == "snap" and have("pkexec"):
-            unit = "snapd.socket snapd.service"
-            if en: run(["pkexec", "bash", "-c", "systemctl enable --now %s" % unit], 60)
-            else: run(["pkexec", "bash", "-c", "systemctl disable --now %s" % unit], 60)
-        self.statusBar().showMessage(L("Backend aggiornato. Ricarico…", "Backend updated. Reloading…")); self.reload_catalog()
+            cmd = ["pkexec", "systemctl", "enable" if en else "disable", "--now", "snapd.socket", "snapd.service"]
+            self._bw = Worker(lambda: run(cmd, 600)[0] == 0)
+            self._bw.done.connect(fatto); self._bw.start()
+        else:
+            fatto(True)
+
+    def _sorgente_cambiata(self, ok, testo):
+        """A switch of the sources page: said if it worked, put back if it did not."""
+        if ok:
+            self.statusBar().showMessage(testo)
+        else:
+            QMessageBox.warning(self, "SkillFishOS Hub", L("Non è cambiato niente: l'operazione è stata annullata o non è riuscita.",
+                                                           "Nothing has changed: the operation was cancelled or did not work."))
+        self.reload_catalog()
 
     def _list_apt_repos(self):
         """Every APT source the system uses, as (name, info, enabled, path).
@@ -2769,66 +3029,77 @@ class Hub(QMainWindow):
         if d.exec() != QDialog.DialogCode.Accepted: return
         nm = re.sub(r'[^a-zA-Z0-9_-]', '', name.text().strip())
         if not nm or not uri.text().strip(): return
+        if nm in [r[0] for r in self._list_apt_repos()]:
+            # it would take the place of the one that is there, Debian's included
+            QMessageBox.warning(self, "SkillFishOS Hub", L("C'è già un repository che si chiama %s: scegli un altro nome.",
+                                                           "There is already a repository called %s: choose another name.") % nm)
+            return
         import base64
         signed = ""
         if keyurl.text().strip():
-            rc, o, e = run(["bash", "-c", "curl -fsSL %s" % keyurl.text().strip()], 30)
+            # The address is an argument, never a piece of a shell command. And
+            # without the key the repository is not added: apt would refuse it, or
+            # worse, take it on the word of another key.
+            rc, o, e = run(["curl", "-fsSL", "--proto", "=https,http", "--max-time", "25",
+                            "--", keyurl.text().strip()], 30)
             if rc == 0 and o:
-                run(["pkexec", LOCALE, "key-add", nm, base64.b64encode(o.encode()).decode()], 30)
-                signed = "Signed-By: /usr/share/keyrings/%s.gpg\n" % nm
+                rc, _o, e = run(["pkexec", LOCALE, "key-add", nm, base64.b64encode(o.encode()).decode()], 120)
+            if rc != 0 or not o:
+                QMessageBox.warning(self, "SkillFishOS Hub",
+                                    L("La chiave non è stata aggiunta, e quindi nemmeno il repository.",
+                                      "The key was not added, and so neither was the repository.")
+                                    + ("\n\n" + e.strip()[-300:] if e.strip() else ""))
+                return
+            signed = "Signed-By: /usr/share/keyrings/%s.gpg\n" % nm
         content = "Types: deb\nURIs: %s\nSuites: %s\nComponents: %s\n%sEnabled: yes\n" % (uri.text().strip(), suite.text().strip(), comps.text().strip(), signed)
         self._run_op(["pkexec", LOCALE, "repo-add", nm, base64.b64encode(content.encode()).decode()], L("Aggiungo il repository…", "Adding the repository…"))
     def repo_remove(self, name):
         if QMessageBox.question(self, "SkillFishOS", L("Rimuovere il repository '%s'?", "Remove the '%s' repository?") % (name,)) == QMessageBox.StandardButton.Yes:
             self._run_op(["pkexec", LOCALE, "repo-remove", name], L("Rimuovo il repository…", "Removing the repository…"))
     def repo_enable(self, name, en):
-        run(["pkexec", LOCALE, "repo-enable", name, "1" if en else "0"], 90)
-        self.statusBar().showMessage(L("Repository aggiornato. Ricarico…", "Repository updated. Reloading…")); self.reload_catalog()
+        self._ew = Worker(lambda: run(["pkexec", LOCALE, "repo-enable", name, "1" if en else "0"], 600)[0] == 0)
+        self._ew.done.connect(lambda ok: self._sorgente_cambiata(ok, L("Repository aggiornato. Ricarico…", "Repository updated. Reloading…")))
+        self._ew.start()
 
 
-def _non_morire(tipo, valore, traccia):
-    u"""Un errore imprevisto si vede, non ammazza il programma.
-
-    ⚠️ PyQt6 chiama qFatal() quando una eccezione Python esce da uno slot, e
-    qFatal abortisce: e' il motivo per cui la issue #73 arrivava come core dump
-    da 9,8 MB invece che come messaggio. Con questo gancio la traccia va
-    comunque su stderr - quindi nel journal resta quello che restava prima - e
-    chi sta davanti allo schermo legge una frase invece di veder sparire la
-    finestra.
-    """
-    import traceback
-    # La traccia va SEMPRE nel log: e' da li' che questa segnalazione e'
-    # arrivata, dal journal di chi l'ha vista.
-    traceback.print_exception(tipo, valore, traccia)
-    if issubclass(tipo, (KeyboardInterrupt, SystemExit)):
-        return
-    # ⚠️ UNA finestra sola. Se l'errore nasce in qualcosa che si ripete (un
-    # ridisegno, un timer, un segnale che riparte) le modali si impilano e
-    # l'utente preme OK venti volte per riprendere in mano il programma: il
-    # crash sarebbe stato piu' gentile. Dalla seconda in poi resta il log.
-    if getattr(_non_morire, "_gia_detto", False):
-        return
-    _non_morire._gia_detto = True
-    try:
-        if QApplication.instance():
-            QMessageBox.warning(None, "SkillFishOS Hub",
-                                L("Qualcosa e' andato storto:\n\n%s\n\nLa finestra resta aperta.",
-                                  "Something went wrong:\n\n%s\n\nThe window stays open.")
-                                % ("%s: %s" % (tipo.__name__, valore)))
-    except Exception:
-        # The dialog itself failed. This is the excepthook, the last place an
-        # error can be reported from, so there is nowhere left to report to and
-        # raising here would swap one lost error for another. The window stays
-        # open, which was the whole point of catching it.
-        pass
+def _new_theme(app, window, colours):
+    """The desktop took another theme: the open window follows it. Every sheet
+    is written again from its brass original, so nothing on the page is lost."""
+    adopt(colours)
+    app.setPalette(qt_palette())
+    app.setStyleSheet(restyle(STILE_APP))
+    for w in app.allWidgets():
+        sheet = getattr(w, "_brass_sheet", None)
+        if sheet is not None:
+            _set_sheet(w, restyle(sheet))
+        if isinstance(w, (GridCard, ListCard)) and (w.app.pkgid or "").startswith("skillfish"):
+            w.ic.setPixmap(pixmap_for(w.app, 56))
+        w.update()
+    window._build_categories()
 
 
 def main():
-    sys.excepthook = _non_morire
-    app = QApplication(sys.argv); app.setApplicationName("SkillFishOS Hub"); app.setDesktopFileName("os.skillfish.hub"); app.setWindowIcon(QIcon(ICON_APP))
+    app = QApplication(sys.argv)
+    try:
+        from last_resort import install
+        install("SkillFishOS Hub")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = traceback.print_exception
+    app.setApplicationName("SkillFishOS Hub"); app.setDesktopFileName("os.skillfish.hub"); app.setWindowIcon(QIcon(ICON_APP))
     # Kvantum draws a frame around bare QLabels; keep our text boxes flat.
-    app.setStyleSheet("QLabel{background:transparent;border:none;}")
-    w = Hub(); w.show(); w.raise_(); w.activateWindow(); sys.exit(app.exec())
+    if qt_palette:
+        app.setPalette(qt_palette())
+    app.setStyleSheet(restyle(STILE_APP))
+    w = Hub()
+    if watch:
+        watch(w, lambda colours: _new_theme(app, w, colours))
+    w.show(); w.raise_(); w.activateWindow()
+    rc = app.exec()
+    if Thread.alive:
+        # still waiting for the network: taking Qt down under a running thread ends
+        # in a crash report instead of a closed window
+        os._exit(rc)
+    sys.exit(rc)
 
 if __name__ == "__main__":
     main()

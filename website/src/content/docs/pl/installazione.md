@@ -49,13 +49,13 @@ Po zakończeniu instalacji uruchom ponownie i wyjmij pendrive.
 
 ## 4. Pierwsze uruchomienie
 
-Przy pierwszym uruchomieniu **wszystko jest już skonfigurowane**: zoptymalizowane jądro, zarządca, podkręcanie, motyw, zestaw do grania i migawki są włączone. Nic nie trzeba stroić ręcznie.
+Przy pierwszym uruchomieniu jądro, sterownik graficzny, motyw i migawki są gotowe, a okno pyta, które programy chcesz. Regulator GPU i podkręcanie CPU są **wyłączone**, dopóki nie włączysz ich w [Tunerze](/pl/docs/control-center): [Szybki start](/pl/docs/guida-rapida) prowadzi przez to krok po kroku.
 
 Stąd możesz:
 
 - sparować swoje [kontrolery](/pl/docs/gaming) (DualShock 4 przez Bluetooth albo pada przez USB);
 - dodać swoje gry do [Steama/EmuDeck](/pl/docs/gaming);
-- włączyć [lokalną AI](/pl/docs/ai-locale), kiedy będzie potrzebna;
+- zainstalować silnik [lokalnej AI](/pl/docs/ai-locale), kiedy będzie potrzebny;
 - dostroić sprzęt [Tunerem](/pl/docs/control-center), jeśli chcesz.
 
 ## Układ dysku

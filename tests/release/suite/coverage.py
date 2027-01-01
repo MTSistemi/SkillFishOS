@@ -64,6 +64,7 @@ EXECUTABLES = {
     "/usr/local/bin/skillfish-rollback": ("run", "skillfish-rollback --elenco", {"out": r"\d"}),
     "/usr/local/bin/skillfish-secureboot": ("manual", "enrols keys in the firmware"),
     "/usr/local/bin/skillfish-snapshot-menu": ("manual", "rebuilds the GRUB snapshot menu; runs after every apt transaction"),
+    "/usr/local/bin/skillfish-snapshot-important": ("manual", "marks the snapshots of a kernel update; runs after every apt transaction"),
     "/usr/local/bin/skillfish-thermal-guard.sh": ("unit", "skillfish-thermal-guard.service"),
     "/usr/local/bin/skillfish-wipe-stale-luks": ("run", "skillfish-wipe-stale-luks --dry-run", {"out": r"nothing to do"}),
     "/usr/local/bin/skillfish-wol-arm": ("unit", "skillfish-wol.service"),
@@ -134,8 +135,8 @@ EXECUTABLES = {
     "/usr/local/bin/skillfish-primo-avvio": ("gui", "skillfish-primo-avvio"),
     "/usr/local/bin/skillfish-primo-avvio-helper": ("manual", "first boot installer helper"),
     # --- skillfish-scx --------------------------------------------------------
-    "/usr/bin/skillfish-gamemode-fine": ("manual", "GameMode end hook; runs when a game quits"),
-    "/usr/bin/skillfish-gamemode-inizio": ("manual", "GameMode start hook; runs when a game starts"),
+    "/usr/bin/skillfish-gamemode-fine": ("manual", "GameMode end hook; the scx-set test runs it"),
+    "/usr/bin/skillfish-gamemode-inizio": ("manual", "GameMode start hook; the scx-set test runs it"),
     "/usr/bin/skillfish-scx": ("run", "skillfish-scx stato", {}),
     "/usr/lib/skillfish-scx/scx_bpfland": ("manual", "the scheduler itself; loaded by skillfish-scx while a game runs"),
     # --- skillfish-snapshots --------------------------------------------------
@@ -200,7 +201,7 @@ PATHS_NOT_PACKAGED = {
 UNITS_ON_DEMAND = {
     "skillfish-dashboard.service": "the Remote Manager: a LAN panel, switched on from the Control Center",
     "skillfish-scx.path": "the gaming scheduler: switched on from the Tuner",
-    "skillfish-cluster.service": "AI cluster telemetry: set up by skillfish-cluster on the boards it joins",
+    "skillfish-cluster.service": "AI cluster telemetry: switched on by skillfish-cluster when the first board is added",
     "skillfish-llama.service": "AI mode without Unsloth: chosen on the AI page",
     "bc250-smu-oc.service": "CPU clock at boot: enabled by Save at boot in the Tuner, after it writes the conf",
     "skillfish-thermal-guard.service": "enabled when the user sets a limit in the Tuner",
@@ -222,7 +223,7 @@ CC_COMMANDS = {
     "ping": "read", "get": "read", "gov-get": "read", "gov-mode": "read", "cpu-limits": "read",
     "cpu-cores": "read", "core-unlock": "read", "coreunlock-efi": "read", "thermal-guard-get": "read",
     "cu-get": "read", "cpu-gov": "read", "scx": "read", "mesa-sistema": "read", "unsloth-conf": "read",
-    "cluster": "read", "ai-mode": "read",
+    "cluster": "read", "ai-mode": "read", "sorveglia-prove": "read",
     "gov-set": "write", "gov-prova": "write", "gov-conferma": "write", "gov-annulla": "write",
     "gov-attiva": "write", "apply-gpu": "write", "apply-cpu": "write", "persist-cpu": "write",
     "cpu-volatile": "write", "cpu-cores-set": "write", "cpu-smt": "write", "thermal-guard": "write",

@@ -49,9 +49,9 @@ cp -a "$F" "$F.prima-di-skillfish" 2>/dev/null || true
 sed -i "s|strncpy(valcp, val, 16);|strscpy(valcp, val, sizeof(valcp));|" "$F"
 
 if grep -q 'strscpy(valcp' "$F"; then
-    echo "skillfish: nct6687d corretto per i kernel dalla 7.2 in su (strncpy -> strscpy)"
+    echo "skillfish: nct6687d fixed for kernels from 7.2 on (strncpy -> strscpy)"
 else
-    echo "skillfish: NON sono riuscito a correggere $F" >&2
+    echo "skillfish: could NOT fix $F" >&2
     exit 0                                 # non si fa fallire un aggiornamento per questo
 fi
 exit 0

@@ -13,6 +13,7 @@ di Git Bash rompe i percorsi e ha gia' svuotato gh-pages una volta. Qui i file
 si copiano uno per uno con SFTP e si committano con git: l'archivio e' di 36
 file per 25 MB, non vale la pena rischiare per risparmiare qualche secondo.
 """
+import hashlib
 import io
 import re
 import os
@@ -132,6 +133,47 @@ def git(*args, cwd=CLONE):
 
 
 # --- 1. l'archivio dal container --------------------------------------------
+def not_matching(root):
+    """The files whose checksum is not the one in the index that lists them.
+
+    The archive is copied file by file while somebody may be adding to it, and a
+    copy can stop half way: signed and wrong, apt refuses it on every machine."""
+    def wrong(path, digest):
+        try:
+            with open(path, "rb") as f:
+                return hashlib.file_digest(f, "sha256").hexdigest() != digest
+        except OSError:
+            return True
+
+    bad = []
+    for folder, _, files in os.walk(os.path.join(root, "dists")):
+        if "Release" in files and "InRelease" in files:
+            inside = False
+            with io.open(os.path.join(folder, "Release"), encoding="utf-8") as f:
+                for line in f:
+                    if not line.startswith(" "):
+                        inside = line.startswith("SHA256:")
+                    elif inside:
+                        digest, _, name = line.split()
+                        path = os.path.join(folder, *name.split("/"))
+                        # an archive lists the plain index and keeps only the packed one
+                        if os.path.exists(path) and wrong(path, digest):
+                            bad.append(name)
+        if "Packages" in files:
+            name = ""
+            with io.open(os.path.join(folder, "Packages"), encoding="utf-8") as f:
+                for line in f:
+                    if line.startswith("Filename:"):
+                        name = line.split(None, 1)[1].strip()
+                    elif line.startswith("SHA256:"):
+                        digest = line.split()[1]
+                    elif not line.strip() and name:
+                        if wrong(os.path.join(root, *name.split("/")), digest):
+                            bad.append(name)
+                        name = ""
+    return bad
+
+
 butta(SCARICO)
 c = paramiko.SSHClient()
 # Qui dentro viaggia la password del container. Accettare qualunque chiave
@@ -159,10 +201,14 @@ for chiave in ("skillfishos-archive-keyring.asc", "skillfishos-archive-keyring.g
         sf.get("/srv/apt/" + chiave, os.path.join(SCARICO, chiave))
         tot += 1
     except IOError:
+        # not every archive has all three
         pass
 sf.close()
 c.close()
 print("   scaricati dal container: %d file" % tot)
+bad = not_matching(SCARICO)
+if bad:
+    sys.exit("   FERMO: %d file non combaciano con gli indici: %s" % (len(bad), ", ".join(bad[:5])))
 
 # --- 2. il ramo gh-pages ----------------------------------------------------
 butta(CLONE)
@@ -230,7 +276,8 @@ else:
 r = subprocess.run(["git", "clone", "--depth", "1", "--branch", "gh-pages", url, CLONE],
                    capture_output=True, text=True)
 if r.returncode != 0:
-    sys.exit("   clone fallito: " + (r.stderr or "")[:300])
+    # git repeats the address in its errors, and the address can hold the token
+    sys.exit("   clone fallito: " + re.sub(r"//[^/@\s]+@", "//***@", r.stderr or "")[:300])
 print("   ramo gh-pages clonato")
 
 # --- 3. sostituzione ---------------------------------------------------------
@@ -285,7 +332,9 @@ git("-c", "user.name=SkillFishOS", "-c", "user.email=info@mtsistemi.it",
         "silently stop receiving fixes and new images are built with stale\n"
         "packages." % VERSIONE)
 r = git("push", "origin", "gh-pages")
-print("   " + ((r.stderr or r.stdout).strip().splitlines() or ["push eseguito"])[-1])
+print("   " + (re.sub(r"//[^/@\s]+@", "//***@", r.stderr or r.stdout).strip().splitlines() or ["push eseguito"])[-1])
+if r.returncode != 0:
+    sys.exit("   FERMO: GitHub Pages NON e' stato aggiornato")
 
 butta(SCARICO)
 butta(CLONE)

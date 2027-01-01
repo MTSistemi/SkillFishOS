@@ -43,11 +43,18 @@ fi
 echo "    impronte uguali"
 
 NOMI=$(for f in "$@"; do printf '/srv/incoming/%s ' "$(basename "$f")"; done)
-ssh "$CONTAINER" "skillfish-rilascio $NOMI" | grep -E "messo|errore|ERRORE" || true
+# ⚠️ The result is the one of the archive, not of the grep that shortens it.
+remote() {
+    local filter=$1 rc; shift
+    ssh "$CONTAINER" "$@" | grep -E "$filter"
+    rc=${PIPESTATUS[0]}
+    [ "$rc" = 0 ] || { echo "the archive answered with an error ($rc): stopping here" >&2; exit 1; }
+}
+remote "messo|rimesso|errore|ERRORE" "skillfish-rilascio $NOMI"
 
 if [ "$SOLO_LOCALE" = 1 ]; then
     echo ">>> resta nel container: http://192.168.5.210/apt"
     exit 0
 fi
-ssh "$CONTAINER" "skillfish-rilascio --pubblica" | grep -E "FATTO|mirror|errore|ERRORE" || true
+remote "FATTO|mirror|errore|ERRORE" "skillfish-rilascio --pubblica"
 echo ">>> ricorda GitHub Pages: scripts/sincronizza-ghpages.py <versione>"

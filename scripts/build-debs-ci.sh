@@ -112,6 +112,18 @@ shot() { # shot <pkg> <metainfo-path>: install metainfo + its referenced screens
   done
 }
 
+# Commands a person types after sudo. Since 1.9.17p2-8 Debian's sudo no longer looks
+# in /usr/local/bin, so `sudo skillfish-rollback` answered "command not found".
+# A link in /usr/bin gives the name back without touching the policy of sudo.
+typed() { # typed <pkg> <command>...
+  local p="$1" c; shift
+  mkdir -p "$OUT/$p/usr/bin"
+  for c in "$@"; do
+    [ -x "$OUT/$p/usr/local/bin/$c" ] || { echo "typed: $c is not in $p" >&2; exit 1; }
+    ln -sf "../local/bin/$c" "$OUT/$p/usr/bin/$c"
+  done
+}
+
 P=skillfish-tuner
 # ⚠️ ISSUE #98: `systemctl enable` GOES OUTSIDE `if [ -d /run/systemd/system ]`.
 # Inside the ISO chroot that directory does not exist, so every enable written
@@ -129,6 +141,7 @@ put $P 0755 system/usr/local/bin/skillfish-cu     usr/local/bin/skillfish-cu
 # strumento di terzi in /opt che non e' ridistribuibile e che su una macchina
 # installata da apt non esisteva: la voce della VRAM era li' e non funzionava.
 put $P 0755 system/usr/local/bin/skillfish-memcfg usr/local/bin/skillfish-memcfg
+typed $P skillfish-cu skillfish-memcfg
 # I sensori della scheda madre. Sta nel pacchetto del HUD per lo stesso
 # motivo degli helper qui sotto: e' cio' che rende visibili le ventole su un
 # PC qualunque, dove i chip Super-I/O sono su bus ISA e nessun driver si
@@ -201,7 +214,7 @@ a wizard that finds what this chip holds. Also brings the HUD configurator."
 # ⚠️ Dopo ctrl, non prima: ctrl() scrive un postinst predefinito e lo
 # sovrascriverebbe. Qui si aggiunge l'accensione del servizio dei sensori,
 # come si fa gia' per skillfish-unsloth.
-printf '#!/bin/sh\nset -e\nupdate-desktop-database -q 2>/dev/null || true\ngtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true\nappstreamcli refresh-cache --force >/dev/null 2>&1 || true\nsystemctl enable skillfish-cu.service skillfish-sensori.service skillfish-gpu-calibrate-recovery.service 2>/dev/null || true\nif [ -d /run/systemd/system ]; then\n  systemctl daemon-reload || true\n  systemctl start skillfish-sensori.service 2>/dev/null || true\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
+printf '#!/bin/sh\nset -e\nupdate-desktop-database -q 2>/dev/null || true\ngtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true\nappstreamcli refresh-cache --force >/dev/null 2>&1 || true\nsf_enable skillfish-cu.service skillfish-sensori.service skillfish-gpu-calibrate-recovery.service\nif [ -d /run/systemd/system ]; then\n  systemctl daemon-reload || true\n  sf_start skillfish-sensori.service\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
 
 P=skillfish-control-center
@@ -220,6 +233,7 @@ done < <(cd apps/control-center/sfcc && find . -name '*.py' -printf '%P\n')
 # Our d3d12core.dll for the GE-Proton releases with the missing barrier. Built by
 # proton/build-d3d12core.sh, which also names the exact sources (LGPL 2.1).
 put $P 0644 apps/control-center/proton-fix/GE-Proton11-19.tar.xz usr/share/skillfish/control-center/proton-fix/GE-Proton11-19.tar.xz
+put $P 0644 apps/control-center/proton-fix/GE-Proton11-20.tar.xz usr/share/skillfish/control-center/proton-fix/GE-Proton11-20.tar.xz
 put $P 0644 apps/control-center/os.skillfish.control-center.desktop usr/share/applications/os.skillfish.control-center.desktop
 # the .sfmon recordings of the Monitor open here now
 put $P 0644 system/usr/share/mime/packages/os.skillfish.monitor.xml usr/share/mime/packages/os.skillfish.monitor.xml
@@ -234,7 +248,7 @@ for n in skillfish-control-center skillfish-giochi skillfish-profili; do
   done
 done
 shot $P apps/control-center/os.skillfish.control-center.metainfo.xml
-ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-base, skillfish-vf-governor, skillfish-smu-oc" "SkillFishOS Control Center - every tool in one window" \
+ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-base (>= $VER), skillfish-vf-governor, skillfish-smu-oc, sysbench" "SkillFishOS Control Center - every tool in one window" \
   "Status, Tuner, Fan, Monitor, Games, Profiles, Kernel, Snapshots, AI, Emulators,
 Console and ISO in one window. The Tuner is built around the V/F governor
 curve, with a trial countdown; Games switches our Mesa and installs GE-Proton."
@@ -317,11 +331,11 @@ gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
 # Enabling only writes symlinks, so it works in the ISO chroot as well: outside
 # the guard, or an image ships these off (see the note on skillfish-cu, #98).
 # --global: the notice is for EVERY user, including the ones created later.
-systemctl enable skillfish-hub-refresh.timer 2>/dev/null || true
-systemctl --global enable skillfish-hub-notify.timer 2>/dev/null || true
+sf_enable skillfish-hub-refresh.timer
+sf_enable --user skillfish-hub-notify.timer
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
-  systemctl start skillfish-hub-refresh.timer 2>/dev/null || true
+  sf_start skillfish-hub-refresh.timer
   # Il primo conteggio subito e in sottofondo, per non far aspettare fino a
   # domani chi ha appena installato.
   systemctl start --no-block skillfish-hub-refresh.service 2>/dev/null || true
@@ -361,7 +375,7 @@ put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-fan.svg usr/s
 # senza il quale il demone esce al primo giro. Meglio che lo sappia apt.
 # ⚠️ La scheda AppStream: senza, nell'Hub questa applicazione mostra solo la
 # riga del control, nessuno screenshot e nessuna novita'.
-ctrl $P "python3, python3-pyqt6, skillfish-base, polkitd | policykit-1, skillfish-control-center" "SkillFishOS Fan Control - fan curve with anticipation" \
+ctrl $P "python3, python3-pyqt6, skillfish-base (>= $VER), polkitd | policykit-1, skillfish-control-center" "SkillFishOS Fan Control - fan curve with anticipation" \
   "The fan curve, applied every second by a controller that runs with or without
 the window. It watches how fast the temperature climbs, and the watts on the
 BC-250, to start early. The emergency threshold cannot be switched off."
@@ -369,13 +383,37 @@ BC-250, to start early. The emergency threshold cannot be switched off."
 # Il servizio si accende all'installazione anche se non e' ancora configurato:
 # con `attivo` a falso non tocca la ventola, ma pubblica le letture, e senza di
 # lui la finestra si aprirebbe vuota con scritto che non gira niente.
-printf '#!/bin/sh\nset -e\nupdate-desktop-database -q 2>/dev/null || true\ngtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true\nappstreamcli refresh-cache --force >/dev/null 2>&1 || true\nsystemctl enable skillfish-fand.service 2>/dev/null || true\nif [ -d /run/systemd/system ]; then\n  systemctl daemon-reload || true\n  systemctl start skillfish-fand.service 2>/dev/null || true\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
+cat > "$OUT/$P/DEBIAN/postinst" <<'POSTFAN'
+#!/bin/sh
+set -e
+update-desktop-database -q 2>/dev/null || true
+gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
+appstreamcli refresh-cache --force >/dev/null 2>&1 || true
+if [ -n "${2:-}" ] && dpkg --compare-versions "$2" lt 26.12.8~; then
+  # The prerm of those versions disabled the service at every update too, so
+  # finding it disabled says nothing about what the person wants.
+  systemctl enable skillfish-fand.service 2>/dev/null || true
+fi
+sf_enable skillfish-fand.service
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload || true
+  # try-restart: the old program kept the fan while the new one was unpacked
+  systemctl try-restart skillfish-fand.service 2>/dev/null || true
+  sf_start skillfish-fand.service
+fi
+exit 0
+POSTFAN
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
 # ⚠️ prerm: disinstallando, la ventola deve tornare al firmware. Senza questo
 # resterebbe inchiodata sull'ultimo valore scritto da noi, su una macchina da
 # cui il programma e' appena stato tolto — cioe' senza piu' nessuno che la
 # guardi. E' il caso peggiore che ci sia.
-printf '#!/bin/sh\nset -e\nif [ -d /run/systemd/system ]; then\n  systemctl disable --now skillfish-fand.service 2>/dev/null || true\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/prerm"
+# Only when it goes away: an update used to disable it too, and to leave the fan to
+# the firmware until the new package was configured. Stopped, not disabled: the
+# record of what the person chose must survive a removal, as for any package.
+printf '#!/bin/sh\nset -e\nif [ "$1" = remove ] && [ -d /run/systemd/system ]; then\n  systemctl stop skillfish-fand.service 2>/dev/null || true\nfi\nexit 0\n' > "$OUT/$P/DEBIAN/prerm"
+printf '#!/bin/sh\nset -e\nif [ "$1" = purge ]; then deb-systemd-helper purge skillfish-fand.service >/dev/null 2>&1 || true; fi\nexit 0\n' > "$OUT/$P/DEBIAN/postrm"
+chmod 0755 "$OUT/$P/DEBIAN/postrm"
 chmod 0755 "$OUT/$P/DEBIAN/prerm"
 
 P=skillfish-monitor
@@ -442,6 +480,7 @@ next. Choose the next boot, remove the ones you no longer want."
 P=skillfish-ai-panel
 put $P 0755 apps/control-center/lanciatori/skillfish-ai-panel usr/local/bin/skillfish-ai-panel
 put $P 0755 apps/ai-panel/skillfish-gtt      usr/local/bin/skillfish-gtt
+typed $P skillfish-gtt
 # the setup wizard shells out to this to install the Unsloth engine
 put $P 0755 scripts/install-unsloth.sh       usr/local/share/skillfish/install-unsloth.sh
 # ⚠️ Il lanciatore del motore AI e la sua unit NON erano in nessun pacchetto:
@@ -455,7 +494,7 @@ put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-ai.svg usr/sh
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-ai.png usr/share/icons/hicolor/48x48/apps/skillfish-ai.png
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-ai.png usr/share/icons/hicolor/128x128/apps/skillfish-ai.png
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-ai.png usr/share/icons/hicolor/256x256/apps/skillfish-ai.png
-ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-control-center" "SkillFish AI - on-device LLM control panel" \
+ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-base (>= $VER), skillfish-control-center" "SkillFish AI - on-device LLM control panel" \
   "Downloads a language model and runs it on the integrated GPU, about five times
 faster than on the processor. Questions and answers stay on this machine."
 # The engine's unit is switched on at the FIRST install only. $2 is the version
@@ -561,11 +600,12 @@ chmod 0755 "$OUT/$P/DEBIAN/postinst"
 P=skillfish-audio-dolby
 # Real-time Dolby Digital 5.1 over HDMI/DisplayPort (MastaG/bc250-dual-audio):
 # a second sink that encodes AC-3 live for receivers that only take Dolby.
-# The ALSA monitor override is rebased on WirePlumber 0.5.18 EXACTLY, hence
+# The ALSA monitor override is rebased on WirePlumber 0.5.21 EXACTLY, hence
 # the pinned dependency: it replaces the stock monitors/alsa.lua, so a WirePlumber
 # that changes that file needs the override rebased first. Moved from 0.5.17 on
 # 2026-10-06, when sid dropped 0.5.17 and the package could no longer be
-# installed anywhere it was not already. License asked to the author (issue #1,
+# installed anywhere it was not already; from 0.5.18 to 0.5.21 on 2026-12-29 for the
+# same reason. License asked to the author (issue #1,
 # 2026-09-11).
 put $P 0644 system/etc/alsa/conf.d/61-bc250-a52.conf                          etc/alsa/conf.d/61-bc250-a52.conf
 put $P 0644 system/etc/pipewire/pipewire.conf.d/60-bc250-ac3-output.conf      etc/pipewire/pipewire.conf.d/60-bc250-ac3-output.conf
@@ -575,7 +615,7 @@ put $P 0644 system/usr/local/share/wireplumber/scripts/monitors/alsa.lua      us
 put $P 0644 system/usr/share/doc/skillfish-audio-dolby/README.upstream.md     usr/share/doc/skillfish-audio-dolby/README.upstream.md
 put $P 0644 system/usr/share/doc/skillfish-audio-dolby/UPSTREAM-COMMIT        usr/share/doc/skillfish-audio-dolby/UPSTREAM-COMMIT
 put $P 0644 system/usr/share/doc/skillfish-audio-dolby/CHANGES.SkillFishOS   usr/share/doc/skillfish-audio-dolby/CHANGES.SkillFishOS
-ctrl $P "wireplumber (>= 0.5.18), wireplumber (<< 0.5.19), pipewire-audio, libasound2-plugins" "SkillFishOS Dolby Digital 5.1 - live AC-3 encoding over HDMI/DisplayPort" \
+ctrl $P "wireplumber (>= 0.5.21), wireplumber (<< 0.5.22), pipewire-audio, libasound2-plugins" "SkillFishOS Dolby Digital 5.1 - live AC-3 encoding over HDMI/DisplayPort" \
   "Adds a second audio output, Dolby Digital 5.1 (AC3), that encodes the six
 channels live at 640 kbps for AV receivers, soundbars and TVs that do not take
 multichannel PCM. The normal HDMI/DisplayPort output stays as it is. Pick the
@@ -590,6 +630,7 @@ put $P 0755 system/usr/bin/skillfish-gamemode-inizio      usr/bin/skillfish-game
 put $P 0755 system/usr/bin/skillfish-gamemode-fine        usr/bin/skillfish-gamemode-fine
 put $P 0644 system/lib/systemd/system/skillfish-scx.path    lib/systemd/system/skillfish-scx.path
 put $P 0644 system/lib/systemd/system/skillfish-scx.service lib/systemd/system/skillfish-scx.service
+put $P 0644 system/usr/lib/tmpfiles.d/skillfish-scx.conf    usr/lib/tmpfiles.d/skillfish-scx.conf
 ctrl $P "systemd, gamemode" "SkillFishOS scheduler - scx_bpfland while a game runs" \
   "A CPU scheduler loaded into the kernel through sched_ext, the one CachyOS
 uses. It runs ONLY while a game runs: GameMode raises a flag when the game
@@ -619,6 +660,10 @@ if [ "$1" = configure ]; then
     fi
     mkdir -p /var/lib/skillfish
     [ -f /var/lib/skillfish/scx-espulsioni ] || echo 0 > /var/lib/skillfish/scx-espulsioni
+    # the folder of the flag, now and not at the next boot
+    if [ -d /run/systemd/system ]; then
+        systemd-tmpfiles --create /usr/lib/tmpfiles.d/skillfish-scx.conf 2>/dev/null || true
+    fi
     # ⚠️ NON si accende da solo: il .path si abilita dal Control Center. Il
     # servizio comunque non parte se il kernel non ha sched_ext.
     systemctl daemon-reload 2>/dev/null || true
@@ -735,6 +780,9 @@ put $P 0644 system/usr/lib/systemd/system/snapper-boot.service.d/10-skillfish-af
 # Il menu di ripristino: grub-btrfsd non lo aggiorna (durante apt fallisce, a
 # riposo non reagisce), quindi lo rigeneriamo noi a fine transazione apt.
 put $P 0755 system/usr/local/bin/skillfish-snapshot-menu               usr/local/bin/skillfish-snapshot-menu
+put $P 0755 system/usr/local/bin/skillfish-snapshot-important          usr/local/bin/skillfish-snapshot-important
+put $P 0644 system/etc/systemd/system/skillfish-snapshot-menu.service etc/systemd/system/skillfish-snapshot-menu.service
+put $P 0644 system/usr/lib/systemd/system/snapper-cleanup.service.d/10-skillfish-menu.conf usr/lib/systemd/system/snapper-cleanup.service.d/10-skillfish-menu.conf
 put $P 0644 system/etc/apt/apt.conf.d/99-skillfish-snapshots           etc/apt/apt.conf.d/99-skillfish-snapshots
 # Tornare a uno snapshot per davvero: dal menu di avvio ci si entra in sola
 # lettura, e `snapper rollback` non funziona perche' grub.cfg fissa subvol=@.
@@ -780,6 +828,8 @@ put $P 0755 system/usr/local/bin/skillfish-wipe-stale-luks usr/local/bin/skillfi
 # app. Serve le lingue NUOVE (ru, es, pt...); italiano, polacco e ucraino
 # restano dentro le app, dove hanno le sfumature per contesto.
 put $P 0644 system/usr/share/skillfish/i18n.py                       usr/share/skillfish/i18n.py
+# the same dictionary for the shell scripts: every one of them works without it, in English
+put $P 0644 system/usr/local/lib/skillfish/lang.sh                   usr/local/lib/skillfish/lang.sh
 # I dati del HUD, condivisi fra la finestra e il Remote Manager: sta qui per
 # lo stesso motivo di i18n.py, ed e' per questo che i due pacchetti che lo
 # usano dipendono da skillfish-base.
@@ -788,6 +838,16 @@ put $P 0644 system/usr/share/skillfish/hud_dati.py                   usr/share/s
 # Sta accanto a i18n.py perche' e' la stessa cosa — un modulo che tutte le
 # applicazioni importano da /usr/share/skillfish.
 put $P 0644 system/usr/share/skillfish/aiuto.py                      usr/share/skillfish/aiuto.py
+# The colours of every window, read from the desktop theme in use, and the
+# small pictures (tick, arrows) the style sheets draw with.
+put $P 0644 system/usr/share/skillfish/palette.py                    usr/share/skillfish/palette.py
+# What every window does with an error nobody caught: it says so and stays open.
+put $P 0644 system/usr/share/skillfish/last_resort.py                usr/share/skillfish/last_resort.py
+# Whose Unsloth Studio is it: asked by the service, the engine and both panels.
+put $P 0644 system/usr/share/skillfish/studio_user.py                usr/share/skillfish/studio_user.py
+for _u in system/usr/share/skillfish/ui/*.svg; do
+  put $P 0644 "$_u" "usr/share/skillfish/ui/$(basename "$_u")"
+done
 # Il riconoscimento dei sensori veri, condiviso come i due qui sopra: lo usa
 # il controllo ventola e sono gli stessi canali che leggono HUD e Monitor.
 put $P 0644 system/usr/share/skillfish/hwmon.py                      usr/share/skillfish/hwmon.py
@@ -811,6 +871,8 @@ put $P 0644 secureboot/SkillFishOS-SB.cer                        usr/share/skill
 put $P 0644 system/etc/systemd/system/skillfish-sshd-keygen.service etc/systemd/system/skillfish-sshd-keygen.service
 put $P 0644 system/etc/ssh/sshd_config.d/10-skillfish.conf        etc/ssh/sshd_config.d/10-skillfish.conf
 put $P 0644 system/etc/systemd/coredump.conf.d/10-skillfish.conf  etc/systemd/coredump.conf.d/10-skillfish.conf
+# A crash with no desktop to show it must not mark the system as degraded.
+put $P 0644 system/usr/lib/systemd/system/drkonqi-coredump-processor@.service.d/10-skillfish-no-desktop.conf usr/lib/systemd/system/drkonqi-coredump-processor@.service.d/10-skillfish-no-desktop.conf
 put $P 0644 system/etc/systemd/system/skillfish-core-unlock.service   etc/systemd/system/skillfish-core-unlock.service
 put $P 0755 system/usr/local/bin/skillfish-gpu-freq-sampler           usr/local/bin/skillfish-gpu-freq-sampler
 put $P 0644 system/etc/systemd/system/skillfish-gpu-freq.service      etc/systemd/system/skillfish-gpu-freq.service
@@ -844,9 +906,9 @@ put $P 0644 system/usr/share/skillfish/acpi/SSDT-CST.dsl              usr/share/
 put $P 0644 system/usr/share/skillfish/acpi/SSDT-STUBS.aml            usr/share/skillfish/acpi/SSDT-STUBS.aml
 put $P 0644 system/usr/share/skillfish/acpi/SSDT-STUBS.dsl            usr/share/skillfish/acpi/SSDT-STUBS.dsl
 put $P 0644 system/usr/share/skillfish/acpi/LICENSE.SSDT-STUBS        usr/share/skillfish/acpi/LICENSE.SSDT-STUBS
-# Mesa defaults for the APU (unified heap), the shader cache cap, the PipeWire
-# quantum for games: three small files the community converged on (2026-09).
-put $P 0644 system/usr/share/drirc.d/50-skillfish.conf                usr/share/drirc.d/50-skillfish.conf
+# The shader cache cap and the PipeWire quantum for games: two small files the
+# community converged on (2026-09). There was a third one, the unified heap of
+# RADV: with it the driver has no cached memory type left, see COMMUNITY.md.
 put $P 0644 system/etc/environment.d/50-skillfish-mesa.conf           etc/environment.d/50-skillfish-mesa.conf
 put $P 0644 system/etc/pipewire/pipewire.conf.d/50-skillfish-latency.conf etc/pipewire/pipewire.conf.d/50-skillfish-latency.conf
 # The 8-core unlock done before GRUB: an EFI program (Hexxeh, MIT) plus the
@@ -857,6 +919,7 @@ put $P 0644 system/usr/share/skillfish/coreunlock/LICENSE             usr/share/
 put $P 0644 system/usr/share/skillfish/coreunlock/main.c              usr/share/skillfish/coreunlock/main.c
 put $P 0644 system/usr/share/skillfish/coreunlock/Makefile            usr/share/skillfish/coreunlock/Makefile
 put $P 0755 system/usr/local/bin/skillfish-coreunlock-efi             usr/local/bin/skillfish-coreunlock-efi
+typed $P skillfish-coreunlock-efi skillfish-secureboot skillfish-rollback skillfish-repair-desktop skillfish-ai-mode skillfish-llama
 # La versione del SISTEMA (26.06.x), che non e' quella dei pacchetti (26.09.x).
 # Sta in iso/VERSIONE, cioe' nello stesso posto da cui la prende la ISO: un
 # numero solo, un posto solo. Cosi' chi aggiorna i pacchetti vede salire anche
@@ -923,7 +986,7 @@ echo "    os-release timbrato: $MEDIA"
 # and the like) start in CD-ROM installer mode, and only usb-modeswitch with its
 # data package flips them to the real device. docs/OPTIMIZATIONS.md promised it,
 # but nothing installed it (issue #136).
-ctrl $P "systemd, libnotify-bin, python3, cpio, locales, mokutil, systemd-zram-generator, sshpass, openssh-client, skillfish-boot, skillfish-desktop-guard, fastfetch, alsa-ucm-conf, alsa-topology-conf, sane-airscan, skanlite, print-manager, usb-modeswitch, usb-modeswitch-data" "SkillFishOS base - hardware watchdog + freeze detector + 8-core unlock" \
+ctrl $P "systemd, libnotify-bin, python3, cpio, locales, mokutil, systemd-zram-generator, systemd-timesyncd | time-daemon, sshpass, openssh-client, skillfish-boot, skillfish-desktop-guard, fastfetch, alsa-ucm-conf, alsa-topology-conf, sane-airscan, skanlite, print-manager, usb-modeswitch, usb-modeswitch-data" "SkillFishOS base - hardware watchdog + freeze detector + 8-core unlock" \
   "The watchdog that reboots the board if it stops answering, the freeze detector,
 the 8-core unlock, the shared translation dictionary and the sensor tables the
 applications read. It is also the one place that asks the SMU how much power the
@@ -957,17 +1020,14 @@ fi
 # /run/systemd/system test below, which is false in the ISO chroot. Written
 # inside it, none of these reached an image: the live session had its lock
 # screen and no snapshot permissions, and only hook 0140 saved the rest.
-# One line per unit: a single `systemctl enable a b c` gives up on all of them
-# if one is missing.
-for u in skillfish-sshd-keygen.service skillfish-live-no-lock.service \
+# sf_enable comes from scripts/deb-snippets: what a person disabled stays so.
+sf_enable skillfish-sshd-keygen.service skillfish-live-no-lock.service \
          skillfish-live-polkit.service skillfish-freeze-check.service \
          skillfish-core-unlock.service skillfish-gpu-freq.service \
          skillfish-wol.service skillfish-cpu-governor.service \
          skillfish-firstboot-snapshots.service skillfish-no-sleep.service \
          skillfish-apt-lists.service skillfish-heartbeat.service \
-         skillfish-panic.service skillfish-dp-hotswap.service; do
-  systemctl enable "$u" >/dev/null 2>&1 || true
-done
+         skillfish-panic.service skillfish-dp-hotswap.service
 # amdgpu reads its options from the initramfs too, so the gpu_recovery=-1 of
 # zz-skillfish-gpu-recovery.conf only counts at boot once the initramfs has it.
 # Rebuilt only where another file asks for gpu_recovery=0, so that an ordinary
@@ -1018,25 +1078,20 @@ if [ -d /run/systemd/system ] && [ -f /var/backups/skillfish/00recommends.live-b
 fi
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
-  # senza chiavi host ssh.service fallisce all'infinito su installazione fresca
-  systemctl enable skillfish-sshd-keygen.service || true
-  # Nella live il blocco schermo chiude fuori l'utente (password vuota):
-  # il servizio si accende sempre e non fa niente sul sistema installato,
-  # dove /run/live/medium non esiste.
-  systemctl enable skillfish-live-no-lock.service || true
-  # Stessa logica, altro problema della live: la password vuota fa
-  # rifiutare da polkit ogni autorizzazione, quindi il ripristino di uno
-  # snapshot su un disco installato non partiva mai. Il servizio mette la
-  # regola solo in live e la TOGLIE sul sistema installato, dove non deve
-  # esserci: l immagine clona la scheda, e un file dimenticato regalerebbe
-  # il permesso anche dopo l installazione.
-  systemctl enable skillfish-live-polkit.service || true
+  # Up to 26.12.7 that unit also started ssh.service at every boot, enabled or
+  # not, and some older images had it disabled: without this line, whoever reaches
+  # such a machine only over the network would be locked out by the next reboot.
+  # Once, and only where SSH is answering now. From here on "disable" holds.
+  if [ -n "${2:-}" ] && dpkg --compare-versions "$2" lt 26.12.8 \
+     && systemctl is-active --quiet ssh.service \
+     && [ "$(systemctl is-enabled ssh.service 2>/dev/null)" = disabled ]; then
+    systemctl enable ssh.service >/dev/null 2>&1 || true
+  fi
   [ -f /etc/ssh/ssh_host_ed25519_key ] || ssh-keygen -A || true
-  systemctl enable --now skillfish-freeze-check.service || true
+  sf_start skillfish-freeze-check.service
   # Now, not at the next reboot: the hang they catch does not wait. Both units
   # carry the BC-250 condition, so elsewhere starting them does nothing.
-  systemctl start skillfish-panic.service || true
-  systemctl start skillfish-heartbeat.service || true
+  sf_start skillfish-panic.service skillfish-heartbeat.service
   # Now, not at the next boot: the board that is updating may be the one that
   # goes to sleep in fifteen minutes and never comes back.
   /usr/local/bin/skillfish-no-sleep || true
@@ -1083,7 +1138,11 @@ if [ -d /run/systemd/system ]; then
   # perche' il vecchio servizio glieli sbloccava da solo: se al momento
   # dell'aggiornamento la maschera e' gia' 0xFF vuol dire che li stava usando, e
   # non glieli spegniamo sotto il naso. Chi non li aveva resta com'era.
-  if [ ! -e /etc/skillfish/core-unlock.abilitato ] \
+  # ⚠️ Only coming from those versions. Without the check, whoever turned the
+  # switch off and updated before the next power off (the 8 cores stay on until
+  # then) got it back on.
+  if [ -n "${2:-}" ] && dpkg --compare-versions "$2" lt 26.08.27 \
+     && [ ! -e /etc/skillfish/core-unlock.abilitato ] \
      && [ "$(/usr/local/bin/skillfish-core-unlock --maschera 2>/dev/null)" = "0xff" ]; then
     mkdir -p /etc/skillfish
     printf '%s\n' \
@@ -1092,7 +1151,6 @@ if [ -d /run/systemd/system ]; then
       "# Si spegne dall'interruttore 8 core in SkillFishOS Tuner." \
       > /etc/skillfish/core-unlock.abilitato
   fi
-  systemctl enable skillfish-core-unlock.service || true
   # ntsync serve a Proton: caricalo subito, non al prossimo riavvio
   modprobe ntsync 2>/dev/null || true
   # guardia hardware sui servizi specifici della BC-250: senza, su un PC
@@ -1113,19 +1171,16 @@ if [ -d /run/systemd/system ]; then
     sed -i '0,/^ExecStart=/s|^ExecStart=|ExecCondition=/usr/local/bin/skillfish-is-bc250\nExecStart=|' "$f" || true
   done
   systemctl daemon-reload || true
-  systemctl enable --now skillfish-gpu-freq.service || true
+  sf_start skillfish-gpu-freq.service
   # lo stato failed di prima resta appiccicato anche dopo la correzione
   systemctl reset-failed skillfish-wol.service bc250-smu-oc.service 2>/dev/null || true
-  systemctl enable --now skillfish-wol.service || true
-  # the CPU governor: enabled always, it does nothing until one is chosen
-  systemctl enable skillfish-cpu-governor.service || true
+  sf_start skillfish-wol.service
   udevadm control --reload 2>/dev/null || true
   # Snapshot Btrfs: abilita il servizio e falli adesso, non al prossimo riavvio.
   # Chi ha installato da una ISO precedente non ha /.snapshots come sottovolume e
   # quindi non ha nemmeno un punto di ripristino: con questo aggiornamento lo
   # ottiene subito. Sulla macchina di build lo script vede che c'e' gia' tutto ed
   # esce in un istante.
-  systemctl enable skillfish-firstboot-snapshots.service || true
   if [ -x /usr/local/bin/skillfish-firstboot-snapshots.sh ]; then
     /usr/local/bin/skillfish-firstboot-snapshots.sh || true
   fi
@@ -1259,14 +1314,14 @@ fi
 # instead of two. The in-OS service stays as the fallback and does nothing
 # when it finds the mask already at 0xFF.
 if [ "$1" = configure ] && [ -x /usr/local/bin/skillfish-is-bc250 ] && /usr/local/bin/skillfish-is-bc250 >/dev/null 2>&1 \
-   && [ -e /etc/skillfish/core-unlock.abilitato ] && [ -d /boot/efi/EFI ]; then
+   && [ -e /etc/skillfish/core-unlock.abilitato ] && [ ! -e /etc/skillfish/core-unlock-efi.off ] && [ -d /boot/efi/EFI ]; then
   /usr/local/bin/skillfish-coreunlock-efi installa >/dev/null 2>&1 || true
 fi
 
 # The Steam overlay fix is a user unit: --global covers every user, later ones
 # included. Who is logged in now gets it straight away, without logging out.
 if [ "$1" = configure ]; then
-  systemctl --global enable skillfish-steam-overlay-fix.service skillfish-steam-overlay-fix.path >/dev/null 2>&1 || true
+  sf_enable --user skillfish-steam-overlay-fix.service skillfish-steam-overlay-fix.path
   if [ -d /run/systemd/system ]; then
     for _run in /run/user/[0-9]*; do
       _uid=${_run##*/}
@@ -1286,6 +1341,8 @@ cat > "$OUT/$P/DEBIAN/prerm" <<'PRERM'
 set -e
 if [ "$1" = remove ] || [ "$1" = purge ]; then
   [ -x /usr/local/bin/skillfish-acpi-pstates ] && /usr/local/bin/skillfish-acpi-pstates disable || true
+  # the entry of the 8-core unlock is in the firmware: nothing else would take it out
+  [ -x /usr/local/bin/skillfish-coreunlock-efi ] && /usr/local/bin/skillfish-coreunlock-efi togli >/dev/null 2>&1 || true
 fi
 exit 0
 PRERM
@@ -1368,7 +1425,9 @@ PREINST
 cat > "$OUT/$P/DEBIAN/postrm" <<'POSTRM'
 #!/bin/sh
 set -e
-if [ "$1" = remove ] || [ "$1" = purge ]; then
+# abort-install: the preinst put Debian's files aside and the unpacking then failed (a
+# full disk), so nobody would bring them back and the machine had no os-release.
+if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = abort-install ]; then
     dpkg-divert --package skillfish-base --divert /usr/lib/os-release.debian \
         --rename --remove /usr/lib/os-release || true
     for F in /etc/xdg/kcm-about-distrorc /etc/issue /etc/issue.net; do
@@ -1436,10 +1495,16 @@ P=skillfish-dashboard
 put $P 0755 apps/dashboard/skillfish-dashboardd      usr/local/bin/skillfish-dashboardd
 put $P 0755 apps/dashboard/skillfish-remote-manager  usr/local/bin/skillfish-remote-manager
 put $P 0755 apps/dashboard/skillfish-remote-ctl      usr/local/bin/skillfish-remote-ctl
+# the public key of ZeroTier's archive, for who installs it from the panel
+put $P 0644 system/usr/share/skillfish/zerotier.asc  usr/share/skillfish/zerotier.asc
+typed $P skillfish-remote-ctl
 put $P 0755 system/usr/local/bin/skillfish-dashboard-stop usr/local/bin/skillfish-dashboard-stop
 put $P 0755 apps/dashboard/skillfish-hub-catalog     usr/local/bin/skillfish-hub-catalog
 put $P 0644 apps/dashboard/web/index.html  usr/share/skillfish/dashboard/index.html
 put $P 0644 apps/dashboard/web/app.js      usr/share/skillfish/dashboard/app.js
+put $P 0644 apps/dashboard/web/theme.css   usr/share/skillfish/dashboard/theme.css
+put $P 0644 apps/dashboard/web/theme.js    usr/share/skillfish/dashboard/theme.js
+put $P 0644 apps/dashboard/web/icons.js    usr/share/skillfish/dashboard/icons.js
 # ⚠️ telem.js PRIMA di tutto: contiene i grafici e la tabella TELEM che
 # app.js usa. Se manca, la dashboard resta a schermo bianco.
 put $P 0644 apps/dashboard/web/telem.js    usr/share/skillfish/dashboard/telem.js
@@ -1484,7 +1549,7 @@ Package: skillfish-dashboard
 Version: $VER
 Architecture: all
 Maintainer: SkillFishOS <info@skillfishos.com>
-Depends: python3, python3-pyqt6, python3-apt, gir1.2-appstream-1.0, appstream, curl, openssl, polkitd | policykit-1, skillfish-base
+Depends: python3, python3-pyqt6, python3-apt, gir1.2-appstream-1.0, appstream, curl, openssl, polkitd | policykit-1, skillfish-base (>= $VER), sysbench
 Recommends: ttyd, novnc, websockify, x11vnc, ethtool, wakeonlan, flatpak, snapd
 Suggests: zerotier-one, docker.io
 Section: utils
@@ -1506,7 +1571,7 @@ EOF
 # Disabilitarla non basta: ha Restart=, e un aggiornamento di ttyd la
 # rimetterebbe in piedi. Con `-O login` per giunta il terminale richiedeva di
 # nuovo utente e password, buttando via il single sign-on della dashboard.
-printf '#!/bin/sh\nset -e\nmkdir -p /etc/skillfish\n[ -f /etc/skillfish/dashboard.json ] || cp /usr/share/skillfish/dashboard-default.json /etc/skillfish/dashboard.json\nif [ -d /run/systemd/system ]; then\n  systemctl daemon-reload || true\n  systemctl disable --now ttyd.service 2>/dev/null || true\n  systemctl mask ttyd.service 2>/dev/null || true\n  systemctl try-restart skillfish-dashboard.service 2>/dev/null || true\nfi\nupdate-desktop-database -q 2>/dev/null || true\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
+printf '#!/bin/sh\nset -e\nmkdir -p /etc/skillfish\n[ -f /etc/skillfish/dashboard.json ] || cp /usr/share/skillfish/dashboard-default.json /etc/skillfish/dashboard.json\nsystemctl disable ttyd.service >/dev/null 2>&1 || true\nsystemctl mask ttyd.service >/dev/null 2>&1 || true\nif [ -d /run/systemd/system ]; then\n  systemctl daemon-reload || true\n  systemctl stop ttyd.service 2>/dev/null || true\n  systemctl try-restart skillfish-dashboard.service 2>/dev/null || true\nfi\nupdate-desktop-database -q 2>/dev/null || true\nexit 0\n' > "$OUT/$P/DEBIAN/postinst"
 printf '#!/bin/sh\nset -e\nif [ "$1" = remove ] || [ "$1" = purge ]; then systemctl disable --now skillfish-dashboard.service 2>/dev/null || true; fi\nexit 0\n' > "$OUT/$P/DEBIAN/prerm"
 chmod 0755 "$OUT/$P/DEBIAN/postinst" "$OUT/$P/DEBIAN/prerm"
 
@@ -1537,7 +1602,7 @@ cat > "$OUT/$P/DEBIAN/postinst" <<'POSTPA'
 #!/bin/sh
 set -e
 # outside the guard: the ISO chroot has no /run/systemd/system (issue #98)
-systemctl enable skillfish-firstboot-flatpaks.service 2>/dev/null || true
+sf_enable skillfish-firstboot-flatpaks.service
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
 fi
@@ -1591,6 +1656,18 @@ if [ -d /run/systemd/system ]; then
   fi
   if command -v update-grub >/dev/null 2>&1; then
     update-grub >/dev/null 2>&1 || true
+  fi
+  # ⚠️ THE SPARE GRUB. Many BC-250 boards start from \EFI\BOOT\BOOTX64.EFI, because the
+  # firmware forgets the other entries. The installer writes it once, and an update of
+  # GRUB renews the modules in /boot/grub but not that copy, unless it is told to: an
+  # old core with new modules stops at "grub rescue>". Only where that file is a GRUB
+  # already: on a PC with Windows it may be the one of Windows. And only where nobody
+  # else has a folder of its own there: with a second Linux it may be the one of that.
+  _altri=$(ls /boot/efi/EFI 2>/dev/null | grep -vicx 'BOOT' || true)
+  if { [ "$_altri" = 1 ] || /usr/local/bin/skillfish-is-bc250 2>/dev/null; } &&
+     grep -qsa 'grub' /boot/efi/EFI/BOOT/BOOTX64.EFI && command -v debconf-set-selections >/dev/null 2>&1; then
+    echo "grub-efi-amd64 grub2/force_efi_extra_removable boolean true" |
+      timeout 20 debconf-set-selections >/dev/null 2>&1 || true
   fi
   # La sessione proposta al primo accesso: Plasma su X11, non Wayland.
   [ -x /usr/local/bin/skillfish-sessione-x11 ] && /usr/local/bin/skillfish-sessione-x11 || true
@@ -1791,8 +1868,17 @@ done
 # costruisce l'initramfs dopo di noi: farlo qui vorrebbe dire generarlo due
 # volte, la seconda contro il kernel sbagliato.
 if [ -x /usr/sbin/plymouth-set-default-theme ] || command -v plymouth-set-default-theme >/dev/null 2>&1; then
-  plymouth-set-default-theme skillfish-brass >/dev/null 2>&1 || true
-  if [ -d /run/systemd/system ]; then
+  # On an update a boot theme that is not ours was chosen by the user: it stays,
+  # and there is nothing to rebuild.
+  now=$(plymouth-set-default-theme 2>/dev/null || true)
+  ours=1
+  if [ -n "${2:-}" ]; then
+    case "$now" in ""|skillfish*) ;; *) ours=0 ;; esac
+  fi
+  if [ "$ours" = 1 ]; then
+    plymouth-set-default-theme skillfish-brass >/dev/null 2>&1 || true
+  fi
+  if [ "$ours" = 1 ] && [ -d /run/systemd/system ]; then
     if command -v update-initramfs >/dev/null 2>&1; then
       update-initramfs -u >/dev/null 2>&1 || true
     elif command -v dracut >/dev/null 2>&1; then
@@ -2006,6 +2092,8 @@ for P in skillfish-primo-avvio skillfish-boot skillfish-control-center skillfish
   # .sources e' l'elenco di lavoro usato per generare il changelog: sta nella
   # radice del pacchetto, quindi finirebbe dentro il .deb come file spurio.
   rm -f "$OUT/$P/.sources"
+  # settings changed by hand and units turned off by hand survive an update
+  bash scripts/deb-snippets/apply.sh "$P" "$OUT/$P"
   dpkg-deb --root-owner-group --build "$OUT/$P" "$OUT/out/${P}_${VER}_all.deb" >/dev/null
 done
 ls -l "$OUT/out"
@@ -2168,7 +2256,12 @@ check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-gpu-calib
 # spegne lo schermo appena resta ferma. Il controllo pretende il valore lungo.
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-live-no-lock 'idleTime=86400'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n.py 'def traduttore'
+check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n.py '__main__'
+check skillfish-base_${VER}_all.deb          ./usr/local/lib/skillfish/lang.sh 'SF_LANG'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/aiuto.py 'class Aiuto'
+check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/palette.py 'def restyle'
+check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/last_resort.py 'def install'
+check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/ui/check-dark.svg '<svg'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/hwmon.py 'def scopri'
 # La ventola. Il demone deve contenere i suoi freni: l'emergenza che non
 # passa dalla curva, e il ripristino chiamato da ExecStopPost. Sono le due
@@ -2221,6 +2314,7 @@ check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-is-bc250 
 check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-sshd-keygen.service ssh-keygen
 check skillfish-base_${VER}_all.deb          ./etc/ssh/sshd_config.d/10-skillfish.conf PasswordAuthentication
 check skillfish-base_${VER}_all.deb          ./etc/systemd/coredump.conf.d/10-skillfish.conf ExternalSizeMax
+check skillfish-base_${VER}_all.deb          ./usr/lib/systemd/system/drkonqi-coredump-processor@.service.d/10-skillfish-no-desktop.conf ConditionPathExistsGlob
 # I tre guasti trovati installando la 26.06.4 in macchina virtuale.
 # 1. Il servizio degli snapshot deve decidere guardando il filesystem: se torna a
 #    fidarsi del solo marcatore, la ISO se lo porta dietro dalla macchina di
@@ -2380,7 +2474,7 @@ check skillfish-base_${VER}_all.deb          ./etc/skel/.config/autostart/bluema
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-kde-firstrun.sh 'blueman'
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-steam-overlay-fix 'steamrt'
 check skillfish-base_${VER}_all.deb          ./usr/lib/systemd/user/skillfish-steam-overlay-fix.path 'steamoverlayvulkanlayer.so'
-grep -q -- '--global enable skillfish-steam-overlay-fix' "$OUT/skillfish-base/DEBIAN/postinst" \
+grep -q -- 'sf_enable --user skillfish-steam-overlay-fix' "$OUT/skillfish-base/DEBIAN/postinst" \
   || { echo "FAIL skillfish-base: the postinst does not enable the Steam overlay fix" >&2; exit 1; }
 # L'icona dell'Hub: che sia davvero un'immagine e non un file vuoto.
 check skillfish-hub_${VER}_all.deb           ./usr/share/icons/hicolor/scalable/apps/skillfish-hub.svg "svg"
@@ -2627,6 +2721,7 @@ check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-cent
 check skillfish-control-center_${VER}_all.deb ./usr/local/bin/skillfish-freefg 'freefg.main'
 check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/sfcc/protonfix.py 'def make_copy'
 check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/proton-fix/GE-Proton11-19.tar.xz 7zXZ
+check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/proton-fix/GE-Proton11-20.tar.xz 7zXZ
 check skillfish-control-center_${VER}_all.deb ./usr/local/bin/skillfish-cc-helper 'reset-failed'
 check skillfish-control-center_${VER}_all.deb ./usr/local/bin/skillfish-cc-helper '/usr/bin/skillfish-mesa'
 check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/sfcc/pagine/tuner.py 'ProvaCurva'

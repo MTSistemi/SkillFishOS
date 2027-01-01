@@ -26,6 +26,9 @@
 #   sudo skillfish-repair-desktop --yes      no question
 #   sudo skillfish-repair-desktop --dry-run  only shows what it would do
 set -u
+# Everything below reads what apt prints ("Candidate:", "Depends:", "unmet
+# dependencies"), and apt translates it.
+export LC_ALL=C
 
 PROG=skillfish-repair-desktop
 SRC=/etc/apt/sources.list.d/zz-skillfish-repair-testing.sources
@@ -79,7 +82,7 @@ awk '
 # only what is still missing: a second run, or a package put back by hand, is fine
 : > "$WORK/removed"
 while read -r p; do
-  dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || echo "$p" >> "$WORK/removed"
+  dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q ' ok installed$' || echo "$p" >> "$WORK/removed"
 done < "$WORK/removed-all"
 echo "removed by that update: $(wc -l < "$WORK/removed-all") packages, still missing: $(wc -l < "$WORK/removed")"
 
@@ -119,7 +122,7 @@ dpkg-query -W -f='${db:Status-Abbrev}\t${Package}\t${Depends}\t${Breaks}, ${Conf
     done | sort -u > "$WORK/drop"
 [ -s "$WORK/drop" ] && echo "left out, replaced by newer packages: $(tr '\n' ' ' < "$WORK/drop")"
 grep -vxF -f "$WORK/drop" "$WORK/removed" > "$WORK/s" || true
-if [ ! -s "$WORK/s" ] && dpkg-query -W -f='${Status}' skillfish-desktop-guard 2>/dev/null | grep -q 'install ok installed'; then
+if [ ! -s "$WORK/s" ] && dpkg-query -W -f='${Status}' skillfish-desktop-guard 2>/dev/null | grep -q ' ok installed$'; then
   echo "Everything that update removed is installed again, and skillfish-desktop-guard too. Nothing to do."
   exit 0
 fi
@@ -146,6 +149,9 @@ if [ "$sid_ok" = 1 ]; then
   REQ=$(cat "$WORK/s")
 else
   MODE=testing
+  # the Qt sid moved to: 6.11 when this was written, whatever is installed now
+  QT=$(dpkg-query -W -f='${Version}' libqt6core6t64 2>/dev/null | grep -oE '^[0-9]+\.[0-9]+')
+  QT=${QT:-6.11}
   say "KDE is not rebuilt for the new Qt yet: taking the previous one from Debian testing"
   cat > "$SRC" <<EOF
 # Temporary, added by $PROG. It removes this file itself when it ends.
@@ -165,9 +171,9 @@ EOF
     in_testing "$p" && echo "$p" >> "$WORK/fromtesting"
   done
   # Qt itself and whatever is already built on the newer Qt: the installed
-  # packages that pin the private ABI of 6.11, and those from the Qt sources.
+  # packages that pin its private ABI, and those from the Qt sources.
   dpkg-query -W -f='${Package} ${Version} ${source:Package} ${Depends}\n' \
-    | awk '$2 ~ /^6\.11/ || /qt6-[a-z]+-private-abi \(= 6\.11/ || /qt6-base-abi \(= 6\.11/ {print $1}' \
+    | awk -v q="${QT/./[.]}" '$2 ~ ("^" q) || $0 ~ ("qt6-[a-z]+-private-abi [(]= " q) || $0 ~ ("qt6-base-abi [(]= " q) {print $1}' \
     | while read -r p; do in_testing "$p" && echo "$p"; done >> "$WORK/fromtesting"
   sort -u -o "$WORK/fromtesting" "$WORK/fromtesting"
 
@@ -202,7 +208,7 @@ simulate $REQ
 n_inst=$(grep -c '^Inst ' "$WORK/sim")
 say "Plan"
 echo "  packages to install or change: $n_inst"
-[ "$MODE" = testing ] && echo "  of which moved back to the Qt 6.10 versions: $(wc -l < "$WORK/t") (from Debian testing)"
+[ "$MODE" = testing ] && echo "  of which moved back to the previous Qt: $(wc -l < "$WORK/t") (from Debian testing)"
 echo "  packages removed: 0"
 echo "  plus skillfish-desktop-guard, so no update can remove the desktop again"
 if [ "$DRY" = 1 ]; then
@@ -225,5 +231,5 @@ systemctl set-default graphical.target >/dev/null 2>&1 || true
 say "Done"
 echo "The desktop is back. Reboot with: sudo reboot"
 echo "Update from the SkillFishOS Hub from now on. Discover is what caused this."
-[ "$MODE" = testing ] && echo "Qt stays on 6.10 until Debian has rebuilt KDE for 6.11; the Hub moves it forward by itself then."
+[ "$MODE" = testing ] && echo "Qt stays on the previous version until Debian has rebuilt KDE for $QT; the Hub moves it forward by itself then."
 exit 0

@@ -1,6 +1,7 @@
 """The installed system as a whole: packages, dpkg and apt, systemd units,
 AppStream cards and menu entries."""
 import glob
+import json
 import os
 import re
 
@@ -96,7 +97,8 @@ def t_units(ctx):
 
 
 GUARD = re.compile(r"^if \[ -d /run/systemd/system \]")
-ENABLE = re.compile(r"\b(systemctl( --global)?|deb-systemd-helper) (--\S+ )*enable\b")
+# sf_enable is the function of scripts/deb-snippets/enable-units.sh
+ENABLE = re.compile(r"\b(systemctl( --global)?|deb-systemd-helper) (--\S+ )*enable\b|^sf_enable\b(?!\()")
 
 
 def _enables_outside_guard(script):
@@ -247,6 +249,11 @@ def t_hang_reboot(ctx):
         check(hb.get("ActiveState") == "active", "skillfish-heartbeat is %s" % hb.get("ActiveState"))
         check(hb.get("FailureAction") == "reboot-immediate",
               "skillfish-heartbeat FailureAction=%s" % hb.get("FailureAction"))
+        # OnSuccess/failure split: only a missed beat may reboot, never a missing
+        # python or a killed process. systemd prints the statuses it accepts.
+        ok = _show("skillfish-heartbeat.service", "Type", "SuccessExitStatus")
+        check(ok.get("Type") == "simple" and "KILL" in ok.get("SuccessExitStatus", "").split(),
+              "a heartbeat that merely stops would reboot the board: %s" % ok)
         check(hb.get("WatchdogUSec") == "3min", "skillfish-heartbeat WatchdogUSec=%s" % hb.get("WatchdogUSec"))
         check(pn.get("ActiveState") == "active", "skillfish-panic is %s" % pn.get("ActiveState"))
         values = {k: read_text("/proc/sys/" + k.replace(".", "/")).strip() for k in PANIC}
@@ -332,6 +339,47 @@ def t_snapper_boot_order(ctx):
     return "ordered after skillfish-firstboot-snapshots, %s" % state.strip()
 
 
+def t_snapshots(ctx):
+    """The limit snapperd really applies (it once kept its own idea of it after
+    the file had changed), no snapshot at every start, and a GRUB menu that
+    offers only restore points that still exist."""
+    if not os.path.exists("/etc/snapper/configs/root"):
+        raise Skip("no snapper configuration: / is not btrfs")
+    on_disk = dict(re.findall(r'^(NUMBER_LIMIT\w*)="?([^"\n]*)', read_text("/etc/snapper/configs/root"), re.M))
+    rc, out, err = sh("snapper -c root --jsonout get-config", 60)
+    check(rc == 0, "snapper get-config: " + (err or out)[-300:])
+    live = json.loads(out)
+    live = live.get("root", live)
+    wrong = ["%s: file %s, snapperd %s" % (k, v, live.get(k)) for k, v in on_disk.items() if live.get(k) != v]
+    check(not wrong, "snapperd does not apply the file: " + "; ".join(wrong))
+    # the user may switch it back on: worth a word, not a failure
+    rc, state, _ = sh("systemctl is-enabled snapper-boot.timer", 15)
+    every_start = ", one more at every start" if state.strip() == "enabled" else ""
+    menu = "/boot/grub/grub-btrfs.cfg"
+    offered = set(re.findall(r"\.snapshots/(\d+)/snapshot", read_text(menu))) if os.path.exists(menu) else set()
+    there = {n for n in os.listdir("/.snapshots") if n.isdigit()} if os.path.isdir("/.snapshots") else set()
+    check(offered <= there, "the boot menu offers restore points that are gone: "
+          + ", ".join(sorted(offered - there, key=int)))
+    return "limit %s (important %s), %d in the boot menu, all there%s" % (
+        live.get("NUMBER_LIMIT"), live.get("NUMBER_LIMIT_IMPORTANT"), len(offered), every_start)
+
+
+def t_gpu_checker(ctx):
+    """The calibration trusts skillfish-gpu-verify: one light round must come out
+    right. Exit 2 means it was not carried out (no OpenCL), which the calibration
+    must be able to tell from a wrong result."""
+    if ctx.kind != "bc250":
+        raise Skip("the calibration is offered on the BC-250 only")
+    if not os.path.exists("/usr/local/bin/skillfish-gpu-verify"):
+        raise Skip("skillfish-tuner is not installed here")
+    rc, out, err = sh("/usr/local/bin/skillfish-gpu-verify compute 1 262144 200", 60,
+                      env={"RUSTICL_ENABLE": "radeonsi"})
+    if rc == 2:
+        raise Skip("no OpenCL for the checker: " + (err or out).strip()[-200:])
+    check(rc == 0, "skillfish-gpu-verify exit %s: %s" % (rc, (out + err).strip()[-300:]))
+    return "one round of compute, results right"
+
+
 def run(ctx):
     ctx.run("CPUs: all online before the check", t_all_cpus_online, ctx)
     ctx.run("packages: all at the release version", t_versions, ctx)
@@ -343,6 +391,8 @@ def run(ctx):
     ctx.run("systemd: units enabled by their package, ISO included", t_units_enabled_by_package, ctx)
     ctx.run("sleep: off on the BC-250, untouched elsewhere", t_no_sleep_on_bc250, ctx)
     ctx.run("snapper-boot waits for the first-boot snapshot setup", t_snapper_boot_order, ctx)
+    ctx.run("snapshots: limits applied, boot menu without dead entries", t_snapshots, ctx)
+    ctx.run("GPU checker: one light round", t_gpu_checker, ctx)
     ctx.run("hangs: disk heartbeat and panic reboot on the BC-250 only", t_hang_reboot, ctx)
     ctx.run("amdgpu: GPU recovery not switched off", t_gpu_recovery, ctx)
     ctx.run("V/F governor: floor changes by reload, not restart", t_governor_reload, ctx)

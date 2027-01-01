@@ -11,20 +11,20 @@ A **AMD BC-250** é uma placa compacta baseada numa **APU semipersonalizada** de
 
 | Componente | Detalhe |
 |---|---|
-| **CPU** | 8 núcleos / 16 threads **Zen 2** (a placa mostra 6; o SkillFishOS destrava os outros dois pelo SMU) (“Oberon”), até **3,9 GHz** com overclock, 4,0 GHz validados |
+| **CPU** | 8 núcleos / 16 threads **Zen 2** (“Oberon”): a placa mostra 6, os outros dois são destravados pelo Tuner; até **3,9 GHz** com overclock, 4,0 GHz validados |
 | **GPU** | **RDNA 2** “Cyan Skillfish” (`gfx1013`), até **40 unidades de computação** destraváveis |
 | **Memória** | **16 GB GDDR6** compartilhada (UMA) entre CPU e GPU |
 | **Computação** | ~**11,3 TFLOPS** FP32 com 40 CU / 2000 MHz (medido com o vkpeak) |
 | **Banda de memória** | ~350–367 GB/s (medido com o clpeak) |
 | **Saída de vídeo** | 1× DisplayPort |
 
-A memória é **unificada**: a GDDR6 é dividida entre o sistema e os gráficos. De fábrica cerca de 8 GB ficam como VRAM, mas no Linux o espaço de vídeo pode ser ampliado pelo **GTT** (Graphics Translation Table), fazendo o Vulkan enxergar uns 13 GiB — especialmente útil para os modelos de IA.
+A memória é **unificada**: a GDDR6 é dividida entre o sistema e os gráficos. Quanto dela fica reservado para a GPU se escolhe no Tuner (**VRAM**, de 512 MB a 12 GB); além disso, no Linux a GPU pode usar memória do sistema pelo **GTT** (Graphics Translation Table), que o SkillFishOS amplia para 13,5 GiB — especialmente útil para os modelos de IA.
 
 ## Destravamento dos 8 núcleos da CPU
 
 A placa se apresenta como **6 núcleos / 12 threads**, mas os núcleos físicos são **oito**: os dois que faltam não estão com defeito, estão desligados por configuração do produto. Quem entrega isso é a máscara de presença dos núcleos — em praticamente todas as placas ela vale `0x77`, um valor **simétrico**: quatro núcleos por complexo, com o quarto desativado nos dois. Um descarte real de fabricação deixaria um padrão assimétrico, porque defeitos não se distribuem com tanta arrumação.
 
-O SkillFishOS reescreve essa máscara pelo **SMU** no boot e a placa volta como **8 núcleos / 16 threads**. Sem BIOS modificada e sem ferro de solda. O mesmo desbloqueio também dá para fazer **antes do boot**, com um programa EFI, numa única reinicialização em vez da reinicialização extra que o serviço do sistema pede.
+O SkillFishOS pode reescrever essa máscara pelo **SMU**, e a placa volta como **8 núcleos / 16 threads**. Sem BIOS modificada e sem ferro de solda. É você quem pede: Control Center → Tuner → **Núcleos** → **Desbloquear os 8 núcleos**. A partir daí isso acontece a cada boot, com uma reinicialização extra; **Antes da inicialização (EFI)** faz isso com um programa EFI e evita essa reinicialização.
 
 O serviço traz duas salvaguardas: se a máscara **não** for `0x77`, ele não mexe em nada, porque um padrão diferente pode significar que os núcleos foram mesmo desativados de fábrica; e o reinício a quente só acontece **depois** de a escrita ter sido relida e confirmada, então não há como entrar num laço de reinícios.
 
@@ -44,11 +44,11 @@ A BC-250 é hardware de “mineração” reaproveitado: tem limitações que o 
 
 ### Hot-Plug Detect (HPD) do DisplayPort defeituoso
 
-A detecção do monitor no conector DisplayPort **não funciona**: a placa não “vê” quando você liga uma tela. O SkillFishOS resolve com um serviço próprio (`skillfish-dp-hotswap`) que força a detecção no boot e fica de olho nas trocas de monitor durante o uso, mais o parâmetro de kernel `video=DP-1:e` como reserva. Veja [Área de trabalho](/pt/docs/desktop) e [Solução de problemas](/pt/docs/risoluzione-problemi).
+A detecção do monitor no conector DisplayPort **não funciona**: a placa não “vê” quando você liga uma tela. O SkillFishOS resolve com um serviço próprio (`skillfish-dp-hotswap`) que fica de olho no monitor e volta a ligar a saída quando ele retorna. Veja [Área de trabalho](/pt/docs/desktop) e [Solução de problemas](/pt/docs/risoluzione-problemi).
 
 ### Suspensão ACPI quebrada
 
-A suspensão (**o s2idle está quebrado**): a placa dorme mas **não acorda** e precisa de um reset. Além disso, uma máquina suspensa fica inalcançável à distância. Por isso o SkillFishOS **desativa em definitivo** todos os estados de sono (veja [Área de trabalho](/pt/docs/desktop)). É uma medida obrigatória.
+A suspensão (**o s2idle está quebrado**): a placa dorme mas **não acorda** e precisa de um reset. Além disso, uma máquina suspensa fica inalcançável à distância. Por isso o SkillFishOS desliga a suspensão do sistema a cada boot (veja [Área de trabalho](/pt/docs/desktop)). É uma medida obrigatória.
 
 ### IOMMU inutilizável
 
@@ -56,17 +56,17 @@ A IOMMU da BC-250 é instável: **nunca deve ser ativada**. O sistema sempre dá
 
 ### Sensores térmicos
 
-Só está disponível o sensor de temperatura da *borda* da GPU; **não existe sensor de temperatura da VRAM**. A refrigeração de fábrica é justa, então comparar testes rodados um atrás do outro não vale (efeito de calor acumulado): deixe a placa esfriar alguns minutos entre as passadas.
+O Linux lê a temperatura da *borda* da GPU. Os chips de **GDDR6** não têm um sensor próprio pelo caminho habitual, mas a SMU sabe a temperatura deles: Control Center → **Monitor** → **Ler a memória** mostra as oito. A refrigeração de fábrica é justa, então comparar testes rodados um atrás do outro não vale (efeito de calor acumulado): deixe a placa esfriar alguns minutos entre as passadas.
 
 ## Refrigeração, gabinetes imprimíveis e ventoinhas
 
-A BC-250 chega **nua**, pensada para prateleiras de mineração com cinco ventoinhas “gritonas” de 80 mm alimentadas pelo conector de distribuição. Para uso em mesa é preciso refrigeração própria. É preciso esfriar **duas coisas**: o dissipador da APU **e** os chips de **GDDR6**, que esquentam muito e não têm sensor de temperatura (veja [GPU e overclock](/pt/docs/gpu-overclock)).
+A BC-250 chega **nua**, pensada para prateleiras de mineração com cinco ventoinhas “gritonas” de 80 mm alimentadas pelo conector de distribuição. Para uso em mesa é preciso refrigeração própria. É preciso esfriar **duas coisas**: o dissipador da APU **e** os chips de **GDDR6**, que esquentam muito (veja [GPU e overclock](/pt/docs/gpu-overclock)).
 
 **O que funciona (dicas da comunidade):**
 
 - **2 ventoinhas de 120 mm** de pressão estática apontadas para o dissipador é o arranjo de mesa mais comum; sem gabinete dá para apoiá-las direto sobre o dissipador (com abraçadeiras pelas aletas).
 - Uma **ventoinha dedicada à VRAM** é muito recomendada se você faz overclock: os módulos GDDR6 são o ponto mais quente.
-- A ventoinha se liga ao conector **PWM de 4 pinos** da placa — o SkillFishOS a controla pelo `nct6686` (sensores) e a deixa em **automático**.
+- A ventoinha se liga ao conector **PWM de 4 pinos** da placa. O firmware a controla até você ligar o controle em Control Center → **Ventoinha**: a partir daí ela segue a sua curva (driver `nct6687`).
 
 **Gabinetes e dutos (STL gratuitos, para imprimir em 3D):**
 
