@@ -326,7 +326,7 @@ git("add", "-A")
 git("-c", "user.name=SkillFishOS", "-c", "user.email=info@mtsistemi.it",
     "commit", "-m",
     "apt archive %s\n\n"
-        "Brings GitHub Pages level with skillfishos.com/apt. Installed images\n"
+        "Brings the public archive level with the one of the project. Installed images\n"
         "point their apt source at this branch, so while it lags behind, users\n"
         "silently stop receiving fixes and new images are built with stale\n"
         "packages." % VERSIONE)

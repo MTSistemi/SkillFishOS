@@ -188,9 +188,9 @@ imposta)
         # at the first chance instead of skipping the run. On a gaming console,
         # off more than on, without this the maintenance would almost never run.
         {
-            echo "# Scritto da SkillFishOS. Il nome comincia per zz perche' systemd"
-            echo "# legge i drop-in in ordine alfabetico e questo deve venire dopo"
-            echo "# schedule.conf, che btrfsmaintenance rigenera con la sola periodicita'."
+            echo "# Written by SkillFishOS. The name starts with zz because systemd reads"
+            echo "# the drop-ins in alphabetical order, and this one has to come after"
+            echo "# schedule.conf, which btrfsmaintenance writes again with the period only."
             echo "[Timer]"
             echo "OnCalendar="
             echo "OnCalendar=$(calendario "$P" "$ORA")"

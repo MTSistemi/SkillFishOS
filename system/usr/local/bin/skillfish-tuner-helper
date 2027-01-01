@@ -649,8 +649,8 @@ def thermal_guard(limit):
     # write just the limit it has to read.
     os.makedirs("/etc/skillfish", exist_ok=True)
     _wr("/etc/skillfish/thermal-guard.conf", "".join([
-        "# Scritto da SkillFishOS Tuner. Temperatura oltre la quale la CPU",
-        NL, "# viene rallentata di 100 MHz per volta.", NL,
+        "# Written by the SkillFishOS Tuner: above this temperature the CPU is",
+        NL, "# slowed down, 100 MHz at a time.", NL,
         "LIMITE=%d" % int(limit), NL]))
     sh("systemctl enable --now skillfish-thermal-guard.service;"
        " systemctl restart skillfish-thermal-guard.service")

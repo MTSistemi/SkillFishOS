@@ -60,13 +60,13 @@ def controlla():
 
     if i18n is None or go is None:
         return ["Cannot find website/src/i18n.ts or website/public/go.php: "
-                "check skipped, not failed."]
+                "the links cannot be checked."]
 
     # --- 1. the version announced and the one delivered --------------------
     annunciate = VERSIONE.findall(i18n)
     if not annunciate:
         return ["i18n.ts names no release on SourceForge: "
-                "check skipped, not failed."]
+                "the links cannot be checked."]
     if len(set(annunciate)) > 1:
         guai.append("**i18n.ts** names more than one release: %s."
                     % ", ".join(sorted(set(annunciate))))

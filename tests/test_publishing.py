@@ -109,3 +109,16 @@ def test_no_script_leaves_a_windows_checkout_with_windows_line_endings():
              if line.strip() and not line.startswith("#")]
     assert rules[0] == ["*", "text=auto", "eol=lf"]
     assert not [rule for rule in rules[1:] if "eol=crlf" in rule or "-eol" in rule]
+
+
+def test_an_archive_that_does_not_answer_says_nothing_about_the_texts(monkeypatch, capsys):
+    """The weekly check used to open an issue about stale texts when it could
+    not even read the archive."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "check_staleness", os.path.join(ROOT, "scripts", "check-staleness.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    monkeypatch.setattr(m, "versioni_pubblicate", lambda: None)
+    assert m.main() == 3
+    assert "check skipped" in capsys.readouterr().out
