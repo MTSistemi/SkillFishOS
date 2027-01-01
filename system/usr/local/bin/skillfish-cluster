@@ -302,6 +302,18 @@ def _versione_del_nodo():
         return ""
 
 
+def _parte(nodo):
+    """Do its libraries fit this system? What was built on a newer one does not start on
+    an older one: the C library of Debian 13 is older than that of sid."""
+    if not os.access(nodo, os.X_OK):
+        return False
+    try:
+        r = subprocess.run(["ldd", nodo], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    return "not found" not in r.stdout + r.stderr
+
+
 def _come_proprietario(cartella):
     """The command that runs the rest as the owner of a folder; nothing to add
     when that is us already."""
@@ -375,7 +387,7 @@ def compila_nodo(log=None):
     except OSError:
         costruito = ""
     # an update of llama.cpp leaves the old build where it was
-    if os.access(pronto, os.X_OK) and costruito == versione:
+    if costruito == versione and _parte(pronto):
         nota("the node is already built here")
         return _metti_nodo(os.path.dirname(pronto), di, versione)
     nota("building the node on this machine")
@@ -432,7 +444,7 @@ def installa_nodo(ip, utente, log=None):
 
     src = _dove_llama()
     voluta = _versione(src) if src else ""
-    locale_bin = NODO if os.access(NODO, os.X_OK) and voluta in ("", _versione_del_nodo()) else ""
+    locale_bin = NODO if voluta in ("", _versione_del_nodo()) and _parte(NODO) else ""
     if not locale_bin:
         # ⚠️ It may already be built inside the llama.cpp tree without having been
         # copied to /opt: in that case nothing is compiled, and saying so anyway

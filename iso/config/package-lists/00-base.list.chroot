@@ -12,6 +12,11 @@
 firmware-linux-free
 firmware-linux-nonfree
 firmware-amd-graphics
+# the radios: the BC-250 has none, and people add a USB adapter or a card
+firmware-realtek
+firmware-mediatek
+firmware-iwlwifi
+firmware-atheros
 amd64-microcode
 
 # --- Network ---

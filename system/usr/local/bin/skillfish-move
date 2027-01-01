@@ -38,6 +38,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -92,8 +93,12 @@ ROOT_OF_ALL = {"bin", "boot", "dev", "etc", "home", "lib", "lib32", "lib64", "li
                "opt", "proc", "root", "run", "sbin", "srv", "sys", "tmp", "usr", "var", ".snapshots", ASIDE,
                "initrd.img", "initrd.img.old", "vmlinuz", "vmlinuz.old", "snap"}
 # packages that are not asked for again: each release has its own
-NOT_PACKAGES = re.compile(r"linux-(image|headers|kbuild)-|skillfish|calamares|live-|grub-|shim-|penguins-eggs|gcc-\d|"
-                          r"firmware-|task-|lib(?!reoffice)")
+# (of ours, the one that is an extra: every other comes with the new system)
+NOT_PACKAGES = re.compile(r"linux-(image|headers|kbuild)-|skillfish(?!-audio-dolby$)|calamares|live-|grub-|shim-|penguins-eggs|gcc-\d|"
+                          r"task-|lib(?!reoffice)")
+# what puts the desktop right for a home that goes to an older Plasma and back. The earlier
+# system needs it too, and one from before 26.12.8 does not have it.
+DESKTOP = ("usr/local/bin/skillfish-plasma-settings", "etc/xdg/plasma-workspace/env/skillfish-plasma-settings.sh")
 UNITS = re.compile(r"systemd-|skillfish-live-|getty@|autovt@|dbus-|live-")
 
 
@@ -157,12 +162,13 @@ class Packages:
     PLACES = ("/etc/", "/opt/", "/usr/local/", "/var/lib/", "/usr/share/keyrings/")
 
     def __init__(self, root):
-        self.root, self.installed, self.sums, self.files = root, {}, {}, set()
+        self.root, self.installed, self.sums, self.files, self.blocks = root, {}, {}, set(), {}
         for block in read(f"{root}/var/lib/dpkg/status").split("\n\n"):
             field = dict(re.findall(r"^(Package|Status|Version|Architecture|Essential): (.*)$", block, re.M))
             if not field.get("Status", "").endswith(" installed"):
                 continue
             self.installed[field["Package"]] = field
+            self.blocks[field["Package"]] = block.strip("\n")
             m = re.search(r"^Conffiles:\n((?: .*\n?)+)", block, re.M)
             for line in (m.group(1).splitlines() if m else ()):
                 part = line.split()
@@ -591,17 +597,38 @@ def aside(top, root_name, mark=BEFORE):
     return sorted(n for n in os.listdir(top) if n.startswith(root_name + mark) and os.path.isdir(f"{top}/{n}/usr"))
 
 
+def nested(top, name):
+    """The subvolumes inside top/name, as paths from top: each after the one that holds it."""
+    for line in run("btrfs", "subvolume", "list", "-o", f"{top}/{name}", check=False).stdout.splitlines():
+        child = line.split(" path ", 1)[-1]
+        if child.startswith(name + "/") and os.path.isdir(f"{top}/{child}"):
+            yield child
+            yield from nested(top, child)
+
+
+def snapshot(top, name, new):
+    """A copy that can be written to. A snapshot stops at the subvolumes inside: it has an
+    empty folder there that cannot even be moved. The snapshots of the system stay with
+    it, the others (containers, virtual machines) are copied too."""
+    run("btrfs", "subvolume", "snapshot", f"{top}/{name}", f"{top}/{new}")
+    for child in nested(top, name):
+        rel = child[len(name) + 1:]
+        if rel.startswith(".snapshots/"):
+            continue
+        with contextlib.suppress(FileNotFoundError):
+            os.rmdir(f"{top}/{new}/{rel}")
+        if rel != ".snapshots":
+            run("btrfs", "subvolume", "snapshot", f"{top}/{child}", f"{top}/{new}/{rel}")
+
+
 def delete_subvolume(path):
     """With the ones inside it. Never the one that is running."""
     here = running()[1]
     if here and os.path.basename(path) == here:
         raise Stop(L("{} è il sistema che sta girando adesso: prima riavvia", "{} is the system running now: restart first").format(here))
-    top = os.path.dirname(path)
-    inside = run("btrfs", "subvolume", "list", "-o", path, check=False).stdout.splitlines()
-    for line in inside:
-        child = line.split(" path ", 1)[-1]
-        if child.startswith(os.path.basename(path) + "/"):
-            delete_subvolume(f"{top}/{child}") if os.path.isdir(f"{top}/{child}") else None
+    top, name = os.path.split(path)
+    for child in reversed(list(nested(top, name))):
+        run("btrfs", "subvolume", "delete", f"{top}/{child}")
     run("btrfs", "subvolume", "delete", path)
 
 
@@ -743,8 +770,40 @@ def previous_in_menu(root, old, old_name, uuid):
     write(f"{root}/etc/grub.d/13_skillfish_before", PREVIOUS.format(title=title, entries="\n".join(entries)), 0o755)
 
 
-def add_packages(chroot, root, wanted):
-    """Installs again what was added. Returns (installed, not in the new release)."""
+def repack(packages, name, folder):
+    """An installed package as a file again, or None: for the programs that came from a .deb
+    of their maker, which no archive has."""
+    old, info = packages.root, f"{packages.root}/var/lib/dpkg/info"
+    stem = next((s for s in (name, f"{name}:{packages.installed[name].get('Architecture')}") if os.path.isfile(f"{info}/{s}.list")), None)
+    if not stem:
+        return None
+    with tempfile.TemporaryDirectory(dir=folder) as tree:
+        for path in read(f"{info}/{stem}.list").splitlines():
+            rel = re.sub(r"^/(bin|sbin|lib|lib64)(/|$)", r"/usr/\1\2", path).strip("/")
+            a, b = f"{old}/{rel}", f"{tree}/{rel}"
+            if rel in ("", ".") or not os.path.lexists(a) or not parents(old, tree, rel):
+                continue
+            if os.path.isdir(a) and not os.path.islink(a):
+                if not os.path.isdir(b):
+                    os.mkdir(b)
+                    shutil.copystat(a, b)
+            else:
+                run("cp", "-a", "--reflink=auto", a, b)
+        control = re.sub(r"^(Status|Config-Version|Conffiles):.*\n(?: .*\n)*", "", packages.blocks[name] + "\n", flags=re.M)
+        write(f"{tree}/DEBIAN/control", control, 0o644)
+        kept = [line.split()[0] for line in re.findall(r"^ (/\S+ \S+)$", packages.blocks[name], re.M)]
+        write(f"{tree}/DEBIAN/conffiles", "".join(f"{p}\n" for p in kept if os.path.isfile(f"{tree}{p}")), 0o644)
+        for part in ("preinst", "postinst", "prerm", "postrm", "triggers"):
+            if os.path.isfile(f"{info}/{stem}.{part}"):
+                shutil.copy2(f"{info}/{stem}.{part}", f"{tree}/DEBIAN/{part}")
+        shutil.copystat(old, tree)           # a temporary folder is closed to everybody else
+        out = f"{folder}/{name}.deb"
+        return None if run("dpkg-deb", "-Zgzip", "-z1", "--build", tree, out, check=False).returncode else out
+
+
+def add_packages(chroot, root, wanted, old=None):
+    """Installs again what was added. Returns (installed, not in the new release). With the
+    Packages of the old system, what came from a file and not from an archive comes too."""
     have = Packages(root).installed
     wanted = [p for p in wanted if p not in have]
     if not wanted:
@@ -752,10 +811,21 @@ def add_packages(chroot, root, wanted):
     if chroot("apt-get", "-q", "update", check=False).returncode or not wanted:
         pass                             # a source that does not answer is no reason to stop
     known = set(re.findall(r"^Package: (\S+)$", chroot("apt-cache", "show", "--no-all-versions", *wanted, check=False).stdout, re.M))
-    good, bad = [], [p for p in wanted if p not in known]
+    good, bad, files = [], [p for p in wanted if p not in known], {}
+    lists = f"{root}/var/lib/apt/lists"
+    online = os.path.isdir(lists) and any("Packages" in n for n in os.listdir(lists))
+    folder = f"{root}/var/cache/skillfish-move"
+    if old and online and bad:           # without the archives everything would look unknown
+        os.makedirs(folder, exist_ok=True)
+        for name in bad:
+            if name in old.installed and repack(old, name, folder):
+                files[name] = f"/var/cache/skillfish-move/{name}.deb"
+
+    def asked(names):
+        return [files.get(n, n) for n in names]
 
     def fits(names):
-        r = chroot("apt-get", "-s", "-q", "install", *names, check=False)
+        r = chroot("apt-get", "-s", "-q", "install", *asked(names), check=False)
         # an old program is not worth the ones of the new system
         return r.returncode == 0 and not re.search(r"^Remv ", r.stdout, re.M)
 
@@ -770,13 +840,19 @@ def add_packages(chroot, root, wanted):
             grow(names[:len(names) // 2])
             grow(names[len(names) // 2:])
     grow([p for p in wanted if p in known])
+    bad = [p for p in bad if p not in files]
+    for name in files:                   # one at a time: most are of Debian sid and do not fit
+        grow([name])
     if good:
-        r = chroot("apt-get", "-y", "-q", "-o", "Dpkg::Options::=--force-confold", "install", *good, check=False)
+        # nobody lives in there yet: one sync at the end is enough, and it is much faster
+        r = chroot("apt-get", "-y", "-q", "-o", "Dpkg::Options::=--force-confold", "-o", "Dpkg::Options::=--force-unsafe-io",
+                   "install", *asked(good), check=False)
         if r.returncode:
             chroot("dpkg", "--configure", "-a", check=False)
             have = Packages(root).installed
             bad += [p for p in good if p not in have]
             good = [p for p in good if p in have]
+    shutil.rmtree(folder, ignore_errors=True)
     return good, sorted(bad)
 
 
@@ -784,7 +860,11 @@ def later():
     """The programs that could not be installed during the move, now that there is a network."""
     path = f"/{STATE}/report.json"
     report = json.loads(read(path) or "{}")
-    added, missing = add_packages(lambda *c, check=True: run(*c, check=check), "/", report.get("missing", []))
+    device, name = running()
+    with mounted(device, "-o", "ro,subvolid=5") if device else contextlib.nullcontext("/nowhere") as top:
+        last = aside(top, name)[-1:] if device else []
+        added, missing = add_packages(lambda *c, check=True: run(*c, check=check), "", report.get("missing", []),
+                                      Packages(f"{top}/{last[0]}") if last else None)
     say(L("Rimessi: {}", "Installed again: {}"), " ".join(added) or "-")
     if missing:
         say(L("Non ci sono nel sistema nuovo: {}", "Not there in the new system: {}"), " ".join(missing))
@@ -809,6 +889,36 @@ def check_target(top, root_name):
     return root, mounts
 
 
+def too_new(root):
+    """Programs compiled on the earlier system that do not start here: they ask for a C
+    library newer than the one of this release. Folders of /opt, files of /usr/local."""
+    version = re.match(r"\d+\.(\d+)", Packages(root).installed.get("libc6", {}).get("Version", ""))
+    if not version:
+        return []
+    found = set()
+    for top, parts in (("opt", 2), ("usr/local", 4)):
+        for folder, _dirs, names in os.walk(f"{root}/{top}"):
+            for name in names:
+                path = os.path.join(folder, name)
+                place = "/" + "/".join(os.path.relpath(path, root).split("/")[:parts])
+                if place in found or os.path.islink(path):
+                    continue
+                with contextlib.suppress(OSError), open(path, "rb") as f:
+                    if f.read(4) == b"\x7fELF" and os.path.getsize(path) < 1 << 28:
+                        asked = [int(n) for n in re.findall(rb"GLIBC_2\.(\d+)\0", f.read())]
+                        if max(asked, default=0) > int(version[1]):
+                            found.add(place)
+    return sorted(found)
+
+
+def lend(new, old):
+    """The earlier system gets the DESKTOP files of the new one, where it has none."""
+    for name in DESKTOP:
+        if os.path.isfile(f"{new}/{name}") and not os.path.lexists(f"{old}/{name}"):
+            os.makedirs(os.path.dirname(f"{old}/{name}"), exist_ok=True)
+            shutil.copy2(f"{new}/{name}", f"{old}/{name}")
+
+
 def prepare(top, device, root_name, source, packages_too=True):
     """Makes the new system on "<root>-trial". The present one is only read."""
     old, mounts = check_target(top, root_name)
@@ -823,7 +933,7 @@ def prepare(top, device, root_name, source, packages_too=True):
         raise Stop(L("{} non contiene una SkillFishOS", "there is no SkillFishOS in {}").format(source))
     try:
         step(2, L("guardo che cosa c'è da portare", "looking at what there is to take along"))
-        run("btrfs", "subvolume", "snapshot", old, new)
+        snapshot(top, root_name, new_name)
         before = f"{new}/{ASIDE}"
         os.mkdir(before, 0o700)
         for name in os.listdir(new):
@@ -889,18 +999,23 @@ def prepare(top, device, root_name, source, packages_too=True):
             added, missing = [], [p for p in what["packages"] if p not in have]
             if packages_too and missing:
                 step(65, L("rimetto i programmi aggiunti", "installing the added programs again"))
-                added, missing = add_packages(chroot, root, missing)
+                added, missing = add_packages(chroot, root, missing, Packages(old))
             step(85, L("preparo l'avvio", "preparing the start-up"))
             chroot("/usr/local/bin/skillfish-acpi-pstates", "auto", check=False)
             boot_files(root, chroot)
-            if not os.path.isdir(f"{root}/.snapshots") and os.path.isfile(f"{root}/etc/snapper/configs/root"):
+            if os.path.isfile(f"{root}/etc/snapper/configs/root"):
+                # a plain folder, as it comes out of an image, is not enough for snapper
+                with contextlib.suppress(OSError):
+                    os.rmdir(f"{root}/.snapshots")
                 chroot("btrfs", "subvolume", "create", "/.snapshots", check=False)
                 chroot("chmod", "750", "/.snapshots", check=False)
         report = {**what, "to": release(new).get("PRETTY_NAME", "?"), "to_debian": debian(new), "added": added,
-                  "missing": missing, "on": on, "off": off, "borrowed_kernel": borrowed, "root": root_name, "names": names,
+                  "missing": missing, "too_new": too_new(new), "on": on, "off": off, "borrowed_kernel": borrowed,
+                  "root": root_name, "names": names,
                   "when": datetime.datetime.now().isoformat(timespec="seconds")}
         write(f"{state}/report.json", json.dumps(report, indent=1, ensure_ascii=False) + "\n", 0o600)
         write(f"{new}/var/lib/skillfish/clean-shutdown", datetime.datetime.now().isoformat() + "\n")
+        lend(new, old)
         os.sync()
         return report
     except BaseException:
@@ -1050,6 +1165,8 @@ def main(args):
         raise Stop(L("serve essere root (usa sudo)", "this needs root (use sudo)"))
     if o.look and (o.source or o.keep or o.undo or o.clean or o.packages):
         p.error("--look only looks")
+    for number in (signal.SIGTERM, signal.SIGHUP):       # stopped from outside: tidy up all the same
+        signal.signal(number, lambda n, _frame: sys.exit(128 + n))
     alone()
     if o.systems:
         found = systems()
@@ -1096,6 +1213,9 @@ def main(args):
             if report["missing"]:
                 say(L("Da rimettere con «skillfish-move --packages»: {}", "To put back with «skillfish-move --packages»: {}") if o.no_packages
                     else L("Non ci sono nel sistema nuovo: {}", "Not there in the new system: {}"), " ".join(report["missing"]))
+            if report["too_new"]:
+                say(L("Compilati sul sistema di prima e da compilare di nuovo: {}", "Compiled on the earlier system, to be compiled again: {}"),
+                    " ".join(report["too_new"]))
             if o.trial:
                 trial_in_menu(f"{top}/{name}", name + TRIAL)
                 say(L("Pronto in {}: il sistema di adesso non è cambiato. «skillfish-move --keep» gli dà il suo posto.",

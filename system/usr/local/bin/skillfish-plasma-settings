@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Keep the desktop of a user who goes from a newer Plasma to an older one.
+
+It happens to whoever moves from a SkillFishOS based on Debian sid to one based on
+Debian 13: the home stays, and it was written by the newer Plasma. Up to 6.3 the system
+tray is a container of its own, written next to the desktops; later it lives inside the
+panel. The older Plasma finds no container, makes one with the first free number it knows
+of, and that number belongs to the desktop, which it has not read yet: the wallpaper, the
+widgets and the place of the icons are gone, without a word.
+
+Here the tray gets its container before Plasma starts, with a number nobody has. The file
+of before is set aside: whoever goes back to the earlier system within a month finds the
+desktop as it was. It runs at every login (/etc/xdg/plasma-workspace/env) and does nothing
+when there is nothing to do.
+"""
+import os
+import pathlib
+import re
+import sys
+import time
+
+PLUGINS = "/usr/lib/*/qt6/plugins/plasma/applets/org.kde.plasma.private.systemtray.so"
+NAME = "plasma-org.kde.plasma.desktop-appletsrc"
+ASIDE = NAME + ".newer-plasma"
+MONTH = 30 * 24 * 3600
+TRAY, CONTAINER = "org.kde.plasma.systemtray", "org.kde.plasma.private.systemtray"
+
+
+def read(text):
+    """The file as a list of [group, lines]; a group is a tuple of names."""
+    groups = [[(), []]]
+    for line in text.splitlines():
+        if line.startswith("["):
+            groups.append([tuple(re.findall(r"\[([^\]]*)\]", line)), []])
+        else:
+            groups[-1][1].append(line)
+    return groups
+
+
+def write(groups):
+    out = []
+    for name, lines in groups:
+        if name:
+            out.append("".join(f"[{part}]" for part in name))
+        out += lines
+    return "\n".join(out).rstrip("\n") + "\n"
+
+
+def value(groups, name, key):
+    for group, lines in groups:
+        if group == name:
+            for line in lines:
+                if line.startswith(key + "="):
+                    return line.partition("=")[2]
+    return None
+
+
+def older(text):
+    """The same settings as Plasma 6.3 writes them, or None if they are already so."""
+    groups = read(text)
+    numbers = [int(part) for group, _ in groups for before, part in zip(group, group[1:], strict=False)
+               if before in ("Containments", "Applets") and part.isdigit()]
+    trays = [group for group, lines in groups
+             if len(group) == 4 and group[0] == "Containments" and group[2] == "Applets" and f"plugin={TRAY}" in lines]
+    changed = False
+    for tray in trays:
+        number = value(groups, (*tray, "Configuration"), "SystrayContainmentId")
+        if number and value(groups, ("Containments", number), "plugin") == CONTAINER:
+            continue
+        numbers.append(max(numbers) + 1)
+        new = ("Containments", str(numbers[-1]))
+        panel = tray[:2]
+        container = [[new, ["activityId=", f"formfactor={value(groups, panel, 'formfactor') or 2}", "immutability=1",
+                            f"lastScreen={value(groups, panel, 'lastScreen') or 0}",
+                            f"location={value(groups, panel, 'location') or 4}", f"plugin={CONTAINER}",
+                            "wallpaperplugin=org.kde.image", ""]]]
+        rest = []
+        for group, lines in groups:
+            if group[:4] == tray and group[4:5] in (("Applets",), ("General",)):
+                container.append([new + group[4:], lines])
+            elif group == (*tray, "Configuration"):
+                continue
+            else:
+                rest.append([group, lines])
+        place = next(i for i, (group, _) in enumerate(rest) if group == tray) + 1
+        rest.insert(place, [(*tray, "Configuration"), [f"SystrayContainmentId={numbers[-1]}", ""]])
+        # next to the other containers, before what is not one of them
+        end = max(i for i, (group, _) in enumerate(rest) if group[:1] == ("Containments",)) + 1
+        if rest[end - 1][1][-1:] != [""]:
+            rest[end - 1][1].append("")
+        groups = rest[:end] + container + rest[end:]
+        changed = True
+    return write(groups) if changed else None
+
+
+def put(path, text):
+    temporary = path.with_name(path.name + ".new")
+    temporary.write_text(text, encoding="utf-8")
+    os.chmod(temporary, path.stat().st_mode & 0o777 if path.exists() else 0o600)
+    os.replace(temporary, path)
+
+
+def main():
+    folder = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config")
+    settings, aside = folder / NAME, folder / ASIDE
+    try:
+        text = settings.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return 0
+    if any(pathlib.Path("/").glob(PLUGINS.lstrip("/"))):
+        new = older(text)
+        if new:
+            put(aside, text)
+            put(settings, new)
+    elif aside.exists():
+        if time.time() - aside.stat().st_mtime < MONTH:
+            put(settings, aside.read_text(encoding="utf-8"))
+        aside.unlink()
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as error:             # a login never stops here
+        print(f"skillfish-plasma-settings: {error}", file=sys.stderr)
+        sys.exit(0)

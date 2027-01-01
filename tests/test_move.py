@@ -7,6 +7,8 @@ import importlib.machinery
 import importlib.util
 import os
 import pathlib
+import shutil
+import subprocess
 
 import pytest
 
@@ -240,3 +242,91 @@ def test_a_system_set_aside_is_not_taken_for_the_one_that_starts(tool, tmp_path,
         monkeypatch.setattr(tool, "running", lambda name=name: ("/dev/x", name))
         assert tool.find_root(str(tmp_path), "/dev/x") == "@"
     assert tool.aside(str(tmp_path), "@") == ["@-before-20270102-010101"]
+
+
+def test_subvolumes_inside_the_system(tool, monkeypatch, tmp_path):
+    """A snapshot has an empty folder for each, which cannot be moved: seen on a BC-250."""
+    held = {"@": ["@/.snapshots", "@/var/lib/docker/btrfs/a"], "@/.snapshots": ["@/.snapshots/1/snapshot"], "@/var/lib/docker/btrfs/a": ["@/var/lib/docker/btrfs/a/in"]}
+    for child in sum(held.values(), []):
+        (tmp_path / child).mkdir(parents=True)
+    for stub in (".snapshots", "var/lib/docker/btrfs/a"):
+        (tmp_path / "@-trial" / stub).mkdir(parents=True)
+    done = []
+
+    def run(*command, **_more):
+        what, rest = command[2], [str(x).replace(f"{tmp_path}/", "") for x in command[3:]]
+        out = "".join(f"ID 300 gen 9 top level 256 path {c}\n" for c in held.get(rest[-1], ())) if what == "list" else ""
+        if what != "list":
+            done.append((what, *rest))
+        return subprocess.CompletedProcess(command, 0, out, "")
+    monkeypatch.setattr(tool, "run", run)
+    tool.snapshot(str(tmp_path), "@", "@-trial")
+    assert done == [("snapshot", "@", "@-trial"), ("snapshot", "@/var/lib/docker/btrfs/a", "@-trial/var/lib/docker/btrfs/a"),
+                    ("snapshot", "@/var/lib/docker/btrfs/a/in", "@-trial/var/lib/docker/btrfs/a/in")]
+    assert not (tmp_path / "@-trial/.snapshots").exists() and not (tmp_path / "@-trial/var/lib/docker/btrfs/a").exists()
+    done.clear()
+    monkeypatch.setattr(tool, "running", lambda: (None, ""))
+    tool.delete_subvolume(f"{tmp_path}/@")
+    assert [d[1] for d in done] == ["@/var/lib/docker/btrfs/a/in", "@/var/lib/docker/btrfs/a", "@/.snapshots/1/snapshot", "@/.snapshots", "@"]
+
+
+@pytest.mark.skipif(not shutil.which("dpkg-deb"), reason="needs dpkg-deb")
+def test_a_program_that_came_from_a_file_is_packed_again(tool, tmp_path, new):
+    """Sunshine and Minecraft on the BC-250 of the developers: no archive has them."""
+    old = tmp_path / "theirs"
+    put(old, {"opt/game/run": "#!/bin/sh\n", "usr/lib/game.so": "so", "etc/game.conf": "mine\n", "usr/bin/game": "->../../opt/game/run",
+              "var/lib/dpkg/info/game.list": "/.\n/opt\n/opt/game\n/opt/game/run\n/lib\n/lib/game.so\n/usr\n/usr/bin\n/usr/bin/game\n/etc\n/etc/game.conf\n/gone\n",
+              "var/lib/dpkg/info/game.postinst": "#!/bin/sh\nexit 0\n",
+              "var/lib/dpkg/status": "Package: game\nStatus: install ok installed\nMaintainer: Maker <a@b.c>\nArchitecture: all\nVersion: 2.1\n"
+                                     "Conffiles:\n /etc/game.conf 0123\n /etc/old.conf 4567 obsolete\nDescription: a game\n with a second line\n"})
+    (old / "lib").symlink_to("usr/lib")
+    script = old / "var/lib/dpkg/info/game.postinst"
+    script.chmod(script.stat().st_mode | 0o111)
+    put(new, {"var/lib/apt/lists/x_Packages": ""})
+    calls = []
+
+    def chroot(*c, check=True):
+        calls.append(c)
+        return subprocess.CompletedProcess(c, 0, "", "")
+    (tmp_path / "out").mkdir()
+    deb = tool.repack(tool.Packages(str(old)), "game", str(tmp_path / "out"))
+    said = subprocess.run(["dpkg-deb", "-f", deb], capture_output=True, text=True, check=True).stdout
+    assert "Status" not in said and "Conffiles" not in said and said.endswith("Description: a game\n with a second line\n")
+    inside = subprocess.run(["dpkg-deb", "-c", deb], capture_output=True, text=True, check=True).stdout
+    assert all(x in inside for x in ("./usr/lib/game.so", "./opt/game/run", "./usr/bin/game -> ../../opt/game/run")) and "./lib" not in inside
+    subprocess.run(["dpkg-deb", "-e", deb, str(tmp_path / "control")], check=True)
+    assert (tmp_path / "control/conffiles").read_text() == "/etc/game.conf\n" and (tmp_path / "control/postinst").exists()
+    assert tool.add_packages(chroot, str(new), ["game", "lost"], tool.Packages(str(old))) == (["game"], ["lost"])
+    assert calls[-1][-1] == "/var/cache/skillfish-move/game.deb"
+    os.unlink(new / "var/lib/apt/lists/x_Packages")          # no network: nothing is known, and nothing is made up
+    assert tool.add_packages(chroot, str(new), ["game"], tool.Packages(str(old))) == ([], ["game"])
+
+
+def test_the_radios_are_not_left_without_firmware(tool):
+    """On a BC-250 the Wi-Fi and the Bluetooth of a USB adapter were gone after the move."""
+    assert not tool.NOT_PACKAGES.match("firmware-realtek")
+    assert tool.NOT_PACKAGES.match("linux-image-amd64")
+
+
+def test_the_earlier_system_learns_to_take_the_desktop_back(tool, tmp_path):
+    new, old = tmp_path / "new", tmp_path / "old"
+    put(new, dict.fromkeys(tool.DESKTOP, "new"))
+    put(old, {tool.DESKTOP[0]: "its own"})
+    tool.lend(str(new), str(old))
+    assert (old / tool.DESKTOP[0]).read_text() == "its own"
+    assert (old / tool.DESKTOP[1]).read_text() == "new"
+
+
+def test_our_extra_package_follows(tool):
+    assert not tool.NOT_PACKAGES.match("skillfish-audio-dolby")
+    assert tool.NOT_PACKAGES.match("skillfish-hub") and tool.NOT_PACKAGES.match("skillfishos-kernel")
+
+
+def test_programs_built_for_a_newer_system_are_named(tool, tmp_path):
+    put(tmp_path, {"var/lib/dpkg/status": "Package: libc6\nStatus: install ok installed\nVersion: 2.41-12+deb13u1\n"})
+    for name, wants in (("opt/llama/build/bin/server", 43), ("opt/fine/tool", 41), ("usr/local/bin/mine", 42)):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"\x7fELF....\0GLIBC_2.2.5\0GLIBC_2.%d\0" % wants)
+    (tmp_path / "opt/notes.txt").write_text("GLIBC_2.99\0")
+    assert tool.too_new(str(tmp_path)) == ["/opt/llama", "/usr/local/bin/mine"]
