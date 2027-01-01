@@ -2201,7 +2201,7 @@ check skillfishos-archive-keyring_${VER}_all.deb ./etc/apt/mirrors/skillfishos.l
 deve_esserci "$OUT/skillfishos-archive-keyring/usr/local/bin/skillfish-aggiorna-mirror" "keyring: the script that updates the mirrors"
 check skillfishos-archive-keyring_${VER}_all.deb ./etc/apt/sources.list.d/skillfishos.sources 'Suites: aetherium'
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-dp-hotswap.sh trigger_hotplug
-check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-dp-hotswap.sh 'card0-DP-1/status'
+check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-dp-hotswap.sh 'DP/status'
 check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-dp-hotswap.service 'ExecCondition=/usr/local/bin/skillfish-is-bc250'
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mode    have_screen
 # The name of the system subvolume is NOT derived from findmnt: after a restore it

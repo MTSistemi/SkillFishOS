@@ -1,7 +1,7 @@
 [Unit]
 Description=SkillFishOS — GPU gfxclk and power sampler (one gpu_metrics reader for the HUD and Monitor)
 After=cyan-skillfish-governor.service
-ConditionPathExists=/sys/class/drm/card0/device/gpu_metrics
+ConditionPathExistsGlob=/sys/class/drm/card*/device/gpu_metrics
 
 [Service]
 Type=simple

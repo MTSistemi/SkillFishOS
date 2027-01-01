@@ -6,9 +6,13 @@
 # ONLY when the EDID changes towards a monitor that is present. Result: zero blinks
 # at rest, one blink only during a real swap.
 # (Needs a cmdline WITHOUT the `:e` force, so the trigger makes a real transition.)
-edid_size() { wc -c < /sys/class/drm/card0-DP-1/edid 2>/dev/null; }
-edid_hash() { md5sum /sys/class/drm/card0-DP-1/edid 2>/dev/null | cut -d' ' -f1; }
-TRIG=/sys/kernel/debug/dri/0/DP-1/trigger_hotplug
+# The number of the card: 0 with our kernel, 1 with the one of Debian.
+DP=/sys/class/drm/card0-DP-1
+for d in /sys/class/drm/card[0-9]-DP-1; do [ -e "$d/edid" ] && { DP=$d; break; }; done
+N=${DP##*/card}; N=${N%%-*}
+edid_size() { wc -c < "$DP/edid" 2>/dev/null; }
+edid_hash() { md5sum "$DP/edid" 2>/dev/null | cut -d' ' -f1; }
+TRIG=/sys/kernel/debug/dri/$N/DP-1/trigger_hotplug
 do_trig() { [ -e "$TRIG" ] && echo 1 > "$TRIG" 2>/dev/null; }
 
 # BOOT: trigger until the monitor is detected (then stop) -> display ready quickly
@@ -27,7 +31,7 @@ while true; do
   # the kernel no longer looks and the EDID stays empty, so we ask for it as long
   # as nothing is connected. With the screen really off the driver reads the HPD
   # pin, finds nothing and stops there: no blink, no event.
-  [ "$(cat /sys/class/drm/card0-DP-1/status 2>/dev/null)" = connected ] || do_trig
+  [ "$(cat "$DP/status" 2>/dev/null)" = connected ] || do_trig
   cur=$(edid_hash)
   if [ "$cur" != "$last" ]; then
     if [ "$(edid_size)" -gt 0 ]; then

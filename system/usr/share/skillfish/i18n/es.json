@@ -1,6 +1,6 @@
 {
  "\n=== block found at 0x%02X ===": "\n=== bloque encontrado en 0x%02X ===",
- "\nNo 'CMSB' signature: this firmware is not one we know.": "\nNo hay firma 'CMSB': este firmware no lo conocemos.",
+ "\nNo known signature: this firmware is not one we know.": "\nNo hay ninguna firma conocida: este firmware no lo conocemos.",
  "\nThis cannot be undone. Continue?": "\nEsto no se puede deshacer. ¿Continuar?",
  "\n⚠ It's the default kernel: the default will move to the running one.": "\n⚠ Es el núcleo predeterminado: el predeterminado pasará al que está en marcha.",
  "\n✓ Unsloth Studio installed and started. On first sign-in it will ask you to set a password: you choose it.": "\n✓ Unsloth Studio instalado y en marcha. Al entrar por primera vez te pedirá una contraseña: la eliges tú.",

@@ -15,6 +15,7 @@
 # The load comes from skillfish-gpu-util.service, which samples the GRBM counters
 # with radeontop: the same source as the desktop HUD, so the two numbers agree.
 D=/sys/class/drm/card0/device
+for d in /sys/class/drm/card[0-9]/device; do [ -e "$d/mem_info_vram_total" ] && { D=$d; break; }; done
 u=$(cat /run/skillfish-gpu-util 2>/dev/null || echo '-')
 t=$(cat "$D"/hwmon/hwmon*/temp1_input 2>/dev/null | head -1)
 [ -n "$t" ] && t=$((t / 1000)) || t='-'

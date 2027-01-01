@@ -35,9 +35,11 @@
 # per-core arrays (that is what patch 0006 is about). 40 the whole package, 44 the
 # CPU cores, 46 the GPU, 76 current_gfxclk (gpu_metrics v2.x). 0xFFFF means "not
 # reported" and must never be shown as 65 W.
-import os, struct, sys, time
+import glob, os, struct, sys, time
 
-METRICS = "/sys/class/drm/card0/device/gpu_metrics"
+# card0 with our kernel, card1 with the one of Debian: the boot screen is first there.
+METRICS = (sorted(glob.glob("/sys/class/drm/card[0-9]/device/gpu_metrics"))
+           or ["/sys/class/drm/card0/device/gpu_metrics"])[0]
 OUT_FREQ = "/run/skillfish-gpu-freq"
 OUT_POWER = "/run/skillfish-potenze"
 POWER_OFFSETS = (40, 44, 46)               # apu, cpu, gpu
