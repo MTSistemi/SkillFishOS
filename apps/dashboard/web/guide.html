@@ -110,7 +110,7 @@ function toc() {
 }
 function show() {
   const [w, c, s] = decodeURIComponent(location.hash.slice(1)).split("/");
-  which = guide.manuals[w] ? w : which;
+  which = Object.keys(guide.manuals).find(k => k === w) || which;
   const all = guide.manuals[which].chapters, ch = all.find(x => x.id === c) || all[0];
   links = {};
   for (const x of all) {

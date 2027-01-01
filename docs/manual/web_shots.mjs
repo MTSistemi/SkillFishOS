@@ -34,9 +34,9 @@ for (let i = 0; i < 50 && !page; i++) {
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise(r => ws.addEventListener("open", r));
 let n = 0;
-const waiting = {};
-ws.addEventListener("message", e => { const m = JSON.parse(e.data); waiting[m.id]?.(m.result ?? m); });
-const cdp = (method, params = {}) => new Promise(r => { waiting[++n] = r; ws.send(JSON.stringify({ id: n, method, params })); });
+const waiting = new Map();
+ws.addEventListener("message", e => { const m = JSON.parse(e.data); const done = waiting.get(m.id); if (typeof done === "function") done(m.result ?? m); });
+const cdp = (method, params = {}) => new Promise(r => { waiting.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })); });
 const js = async code => (await cdp("Runtime.evaluate", { expression: code, awaitPromise: true, returnByValue: true })).result?.value;
 
 const marks = {}, failed = [];
