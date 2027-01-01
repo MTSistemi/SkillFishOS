@@ -376,6 +376,8 @@ class Pagina(PaginaBase):
         self.modelli = []
         self._chiave_morta = False
         self.varianti = []
+        self._accesso_st = None         # what Studio said about the sign-in, None until it does
+        self._accesso_chiesto = False
 
     # ---- build
     def costruisci(self):
@@ -836,10 +838,26 @@ class Pagina(PaginaBase):
         self._giro += 1
 
     def _accesso(self, on):
-        st = studio("/api/auth/status", t=3) if on else None
+        # Off the GUI thread: while it loads a model Studio can take seconds, and
+        # the window stood still for as long, every five.
+        if on and not self._accesso_chiesto:
+            self._accesso_chiesto = True
+            in_sfondo(lambda: studio("/api/auth/status", t=3) or {}, self._accesso_letto, self)
+        elif not on:
+            self._accesso_st = None
+        self._accesso_mostra(on)
+
+    def _accesso_letto(self, st):
+        self._accesso_chiesto = False
+        if self.attivo:
+            self._accesso_st = st
+            self._accesso_mostra(True)
+
+    def _accesso_mostra(self, on):
+        st = self._accesso_st
         primo = bool(st and st.get("requires_password_change"))
         self.w_primo.setVisible(on and primo and bool(bootstrap_password()))
-        self.w_chiave.setVisible(on and not primo and not self.chiave)
+        self.w_chiave.setVisible(on and st is not None and not primo and not self.chiave)
         self.b_togli_chiave.setVisible(bool(self.chiave))
         if self.chiave:
             self.r_chiave.setText(L("impostata", "set") + " (%s…)" % self.chiave[:14])
@@ -1542,8 +1560,8 @@ class Pagina(PaginaBase):
 
     def _invia(self):
         q = self.domanda.text().strip()
-        if not q:
-            return
+        if not q or not self.b_invia.isEnabled():
+            return                      # Enter, with an answer still on its way
         if not self.attivo or not self.chiave:
             self.toast(L("Serve il motore acceso e la chiave.", "Needs the engine on and the key."))
             return

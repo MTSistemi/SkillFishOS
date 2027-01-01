@@ -9,11 +9,11 @@ import os
 import subprocess
 import sys
 
-from PyQt6.QtCore import QRect, QSize, Qt, QThread, QTimer
+from PyQt6.QtCore import QEvent, QObject, QRect, QSize, Qt, QThread, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
-from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel,
-                             QMainWindow, QMessageBox, QPushButton, QScrollArea,
-                             QStackedWidget, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QAbstractSlider, QAbstractSpinBox, QApplication, QButtonGroup, QComboBox,
+                             QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
+                             QScrollArea, QScrollBar, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import VERSIONE, style
 from .common import ICONA, ICONE, L, e_bc250
@@ -49,6 +49,27 @@ def icona_sezione(nome):
     png = os.path.join(ICONE, nome + ".png")
     nostra = QIcon(png) if os.path.exists(png) else QIcon()
     return nostra if style.PALETTE["name"] == "steampunk" else QIcon.fromTheme(nome, nostra)
+
+
+class Rotella(QObject):
+    """The wheel over a list, a number or a slider scrolls the page, unless one was
+    clicked first. Scrolling the AI page used to change the level under the
+    pointer, and that is written to disk at once."""
+
+    def proteggi(self, pagina):
+        for tipo in (QComboBox, QAbstractSpinBox, QAbstractSlider):
+            for w in pagina.findChildren(tipo):
+                if isinstance(w, QScrollBar):
+                    continue
+                # by itself the wheel gives them the focus, before the event comes
+                w.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+                w.installEventFilter(self)
+
+    def eventFilter(self, w, ev):
+        if ev.type() == QEvent.Type.Wheel and not w.hasFocus():
+            ev.ignore()             # not accepted: it goes to what is behind
+            return True
+        return False
 
 
 class PaginaBase(QWidget):
@@ -98,6 +119,8 @@ class PaginaBase(QWidget):
         if not self.costruita:
             self.costruisci()
             self.costruita = True
+            self._rotella = Rotella(self)
+            self._rotella.proteggi(self)
         self.aggiorna()
         if self.intervallo_ms:
             self.timer.start(self.intervallo_ms)

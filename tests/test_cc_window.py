@@ -1211,3 +1211,68 @@ def test_the_list_of_images_is_not_drawn_again_under_a_click(window, monkeypatch
     mounted.append(("/home/x/b.iso", "/dev/loop1", ""))
     page.aggiorna()
     assert page.lista.count() == 2
+
+
+def test_the_wheel_scrolls_the_page_and_leaves_the_controls_alone(window):
+    from PyQt6.QtCore import QPoint, QPointF, Qt
+    from PyQt6.QtGui import QWheelEvent
+    w = window("ai", answers={"ai-livello": {"ok": True}})
+    page = w.pagine["ai"]
+    before = (page.livello.currentIndex(), page.slot.value())
+
+    def turn(widget):
+        ev = QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(0, 0), QPoint(0, -120), Qt.MouseButton.NoButton,
+                         Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+        QApplication.sendEvent(widget, ev)
+    for widget in (page.livello, page.slot, page.gtt):
+        assert widget.focusPolicy() == Qt.FocusPolicy.StrongFocus
+        turn(widget)
+    assert (page.livello.currentIndex(), page.slot.value()) == before
+    assert "ai-livello" not in w.demone.names()
+
+
+def test_studio_answering_late_does_not_stop_the_window(window, monkeypatch):
+    ai = module("ai")
+    gate = threading.Event()
+    where = []
+
+    def studio(path, *a, **k):
+        where.append(threading.current_thread() is threading.main_thread())
+        gate.wait(5)
+        return {"requires_password_change": False}
+    monkeypatch.setattr(ai, "studio", studio)
+    monkeypatch.setattr(ai, "chiave", lambda: "")
+    page = window("ai").pagine["ai"]
+    page.attivo = True
+    start = time.monotonic()
+    page._accesso(True)
+    page._accesso(True)
+    assert time.monotonic() - start < 1 and page.w_chiave.isHidden(), "nothing is asked before Studio has said who it is"
+    gate.set()
+    spin(lambda: not page.w_chiave.isHidden())
+    assert where == [False]
+
+
+def test_enter_does_not_send_over_an_answer_on_its_way(window):
+    page = window("ai").pagine["ai"]
+    page.b_invia.setEnabled(False)
+    page.domanda.setText("again")
+    page.domanda.returnPressed.emit()
+    assert page.msgs == [] and page.domanda.text() == "again"
+
+
+def test_a_recording_is_on_the_disk_while_it_is_made(window, monkeypatch, tmp_path):
+    monitor = module("monitor")
+    monkeypatch.setattr(monitor, "REC_DIR", str(tmp_path))
+    asked = []
+    monkeypatch.setattr(monitor, "sul_disco", lambda fh: asked.append(fh.name))
+    page = window("monitor").pagine["monitor"]
+    page._ferma_campionatore()
+    page._rec_toggle(True)
+    t0 = page._rec[3]
+    for i in range(8):
+        page._campione({"_t": t0 + i, "cpu_temp": 50.0 + i})
+    lines = pathlib.Path(page._rec_path).read_text().splitlines()
+    assert len(lines) == 3 + 8 and ",57.0" not in lines[3] and "57.0" in lines[-1]
+    assert len(asked) == 2
+    page._rec_toggle(False, riepilogo=False)
