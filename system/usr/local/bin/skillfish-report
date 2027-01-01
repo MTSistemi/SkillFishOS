@@ -146,8 +146,18 @@ def secure_boot():
 
 
 def disks():
-    return run("df", "-h", "--output=target,fstype,size,used,avail,pcent", "-x", "tmpfs", "-x", "devtmpfs", "-x",
-               "efivarfs", "-x", "overlay", "-x", "squashfs")
+    """One line per disk: the subvolumes of btrfs are ten mounts of the same one."""
+    rows, where = {}, {}
+    for line in run("df", "-h", "--output=source,fstype,size,used,avail,pcent,target", "-x", "tmpfs", "-x", "devtmpfs",
+                    "-x", "efivarfs", "-x", "overlay", "-x", "squashfs").splitlines()[1:]:
+        part = line.split(None, 6)
+        if len(part) == 7:
+            rows.setdefault(part[0], part[1:6])
+            where.setdefault(part[0], []).append(part[6].strip())
+    if not rows:
+        return ""
+    out = ["Type     Size  Used Avail Use%  Mounted on"]
+    return "\n".join(out + ["%-7s %5s %5s %5s %4s  %s" % (*r, " ".join(where[s])) for s, r in rows.items()])
 
 
 def graphics():

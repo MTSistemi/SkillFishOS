@@ -164,6 +164,16 @@ def photo(name, w):
             failed.append("%s: %r is not in the picture" % (name, m))
 
 
+def problem_report(kernel):
+    """What skillfish-report says on this machine, with the versions of the release."""
+    script = os.path.join(ROOT, "system/usr/local/bin/skillfish-report")
+    with open(script, encoding="utf-8") as f:
+        source = f.read().replace('"/usr/share/skillfish"', repr(os.path.join(ROOT, "system/usr/share/skillfish")))
+    text = subprocess.run([sys.executable, "-B", "-"], input=source, capture_output=True, text=True, timeout=90).stdout
+    text = re.sub(r"(?s)(### Worth a look\n).*?(?=\n### )", r"\1Nothing out of place was found.\n", text)
+    return re.sub(r"\b\d+\.\d+\.\d+~dev\d+", VERSION, text.replace(kernel, KERNEL))
+
+
 # --------------------------------------------------------------- the programs --
 def control_center():
     from sfcc import common, helper as cc_helper, style, window as cc_window
@@ -207,6 +217,8 @@ def control_center():
         replies = json.load(f)
     cc_helper.Demone.cmd = lambda self, insisti=True, **kw: replies.get(kw.get("cmd"), {"ok": False, "err": "?"})
 
+    # nor of what is out of place on the machine of the developers
+    status.health.findings = lambda: []
     w = cc_window.Finestra("stato")
     w.resize(1280, 860)
     w.show()
@@ -235,8 +247,17 @@ def control_center():
     s = page
     s.r_kernel.setText(KERNEL)
     s.r_cc.setText(VERSION)
+    s.r_governor.setText("skillfish-vf-governor " + VERSION)
     s.timer.stop()
     photo("status", w)
+
+    if not wanted or "report" in wanted:
+        replies["report"] = {"ok": True, "text": problem_report(release.release)}
+        s._report()
+        report = next(d for d in app.topLevelWidgets() if type(d).__name__ == "ReportWindow")
+        spin(5, report.b_copy.isEnabled)
+        photo("report", report)
+        report.close()
 
     if not wanted or "guide" in wanted:  # the manual inside the window, with what is in the repository
         go("guida", 1)

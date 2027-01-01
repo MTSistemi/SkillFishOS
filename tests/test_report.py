@@ -112,6 +112,15 @@ def test_what_stands_out_comes_first(rep, monkeypatch, tmp_path):
     assert "350:700 2100:1050" in text and "freq_max=2100" in text
 
 
+def test_the_subvolumes_of_a_disk_are_one_line(rep, monkeypatch):
+    monkeypatch.setattr(rep, "run", lambda *a, **k: (
+        "Filesystem Type Size Used Avail Use% Mounted on\n/dev/nvme0n1p2 btrfs 932G 460G 471G 50% /\n"
+        "/dev/nvme0n1p2 btrfs 932G 460G 471G 50% /home\n/dev/sda1 ext4 1T 1G 1T 1% /media/My games"))
+    assert rep.disks().splitlines()[1:] == ["btrfs    932G  460G  471G  50%  / /home", "ext4       1T    1G    1T   1%  /media/My games"]
+    monkeypatch.setattr(rep, "run", lambda *a, **k: "")
+    assert rep.disks() == ""
+
+
 def test_a_healthy_machine_and_a_poor_one(rep, monkeypatch, tmp_path):
     fake(rep, monkeypatch, tmp_path, **{"dpkg-query": dpkg("linux-image-7.4.0-skillfishos", "linux-image-7.3.8-skillfishos")})
     for where in (rep, rep.health):

@@ -1063,6 +1063,12 @@
           "it": "**Temperature normali:** da ferma fra 40 e 60 °C, nei giochi fra 70 e 85 °C. Sopra gli 88 °C il governor rallenta da solo.",
           "en": "**Normal temperatures:** idle between 40 and 60 °C, in games between 70 and 85 °C. Above 88 °C the governor slows down by itself."
          }
+        },
+        {
+         "p": {
+          "it": "**Da sistemare:** se in cima alla pagina compare questo riquadro, la scheda ha trovato qualcosa che non va e dice che cosa fare. Il pulsante accanto apre la sezione giusta. Quando è tutto a posto il riquadro non c'è.",
+          "en": "**Needs attention:** if this box appears at the top of the page, the board found something wrong and says what to do. The button next to it opens the right section. When all is well the box is not there."
+         }
         }
        ]
       },
@@ -3234,14 +3240,98 @@
        "blocks": [
         {
          "p": {
-          "it": "Scrivi che cosa stavi facendo, che cosa è successo e che cosa c'è scritto sullo schermo: una fotografia va benissimo. Aggiungi la versione, che trovi in **Stato**, riquadro **Sistema**.",
-          "en": "Write what you were doing, what happened and what is on the screen: a photograph is perfect. Add the version, which you find in **Status**, box **System**."
+          "it": "La scheda prepara da sola un testo con le versioni, le impostazioni e gli errori che ha trovato: a chi ti aiuta serve più di ogni descrizione. I nomi, gli indirizzi di rete e i numeri di serie vengono tolti, e niente parte da solo: lo incolli tu.",
+          "en": "The board prepares by itself a text with versions, settings and the errors it found: it helps who helps you more than any description. Names, network addresses and serial numbers are taken out, and nothing is sent by itself: you paste it."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Stato**.",
+            "en": "In the column on the left press **Status**."
+           },
+           "shot": "status",
+           "mark": {
+            "it": "Stato",
+            "en": "Status"
+           }
+          },
+          {
+           "do": {
+            "it": "In **Azioni** premi **Segnala un problema**.",
+            "en": "In **Actions** press **Report a problem**."
+           },
+           "shot": "status",
+           "mark": {
+            "it": "Segnala un problema",
+            "en": "Report a problem"
+           },
+           "then": {
+            "it": "Si apre una finestra. La password serve a leggere i messaggi del kernel: se la annulli il testo arriva lo stesso, più corto.",
+            "en": "A window opens. The password is for reading the messages of the kernel: if you cancel it the text comes all the same, shorter."
+           }
+          },
+          {
+           "do": {
+            "it": "Aspetta che compaia il testo, poi premi **Copia**.",
+            "en": "Wait for the text to appear, then press **Copy**."
+           },
+           "shot": "report",
+           "mark": {
+            "it": "Copia",
+            "en": "Copy"
+           },
+           "then": {
+            "it": "Accanto ai pulsanti compare **Copiato**.",
+            "en": "**Copied** appears next to the buttons."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Apri GitHub**.",
+            "en": "Press **Open GitHub**."
+           },
+           "shot": "report",
+           "mark": {
+            "it": "Apri GitHub",
+            "en": "Open GitHub"
+           },
+           "then": {
+            "it": "Si apre il modulo nel browser. Serve un account di GitHub, gratuito.",
+            "en": "The form opens in the browser. It takes a GitHub account, which is free."
+           }
+          },
+          {
+           "do": {
+            "it": "Scrivi che cosa stavi facendo, che cosa è successo e che cosa c'è scritto sullo schermo: una fotografia va benissimo. In inglese, se puoi.",
+            "en": "Write what you were doing, what happened and what is on the screen: a photograph is perfect. In English, if you can."
+           }
+          },
+          {
+           "do": {
+            "it": "Clicca nell'ultimo riquadro del modulo e premi **Ctrl** e **V** insieme: compare il testo copiato. Poi invia il modulo con il pulsante in fondo.",
+            "en": "Click in the last box of the form and press **Ctrl** and **V** together: the text you copied appears. Then send the form with the button at the bottom."
+           }
+          }
+         ]
+        },
+        {
+         "p": {
+          "it": "Se lo schermo è nero ma la scheda è accesa, lo stesso testo si prende dal telefono: nel Remote Manager, riquadro **Log**, scegli **Rapporto per una segnalazione** e premi **Copia**.",
+          "en": "If the screen is black but the board is on, the same text can be taken from the phone: in the Remote Manager, box **Log**, choose **Problem report** and press **Copy**."
          }
         },
         {
          "p": {
-          "it": "• Segnalazioni: **github.com/MTSistemi/SkillFishOS/issues** (in inglese, se puoi)",
-          "en": "• Reports: **github.com/MTSistemi/SkillFishOS/issues** (in English, if you can)"
+          "it": "• Segnalazioni: **github.com/MTSistemi/SkillFishOS/issues**",
+          "en": "• Reports: **github.com/MTSistemi/SkillFishOS/issues**"
          }
         },
         {
@@ -4531,6 +4621,16 @@
            {
             "it": "Remote Manager da terminale",
             "en": "Remote Manager from a terminal"
+           }
+          ],
+          [
+           {
+            "it": "sudo skillfish-report",
+            "en": "sudo skillfish-report"
+           },
+           {
+            "it": "Testo da allegare a una segnalazione, senza dati personali",
+            "en": "Text to attach to a report, without personal data"
            }
           ]
          ]
