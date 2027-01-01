@@ -108,6 +108,26 @@ function renderCores(root, threads) {
     : "";
 }
 
+// The telemetry stream, for both pages. `up(true|false)` is called when the numbers
+// start and stop arriving: a chart that stands still and says "live" is worse than one
+// that says "stopped". The browser calls back by itself after a drop, but not when the
+// server answered with an error: that one is ours to try again.
+function telemStream(data, up) {
+  let es = null, again = 0, over = false;
+  const open = () => {
+    es = new EventSource("/api/telemetry");
+    es.onopen = () => up(true);
+    es.onmessage = ev => { let v; try { v = JSON.parse(ev.data); } catch (e) { return; } data(v); };
+    es.onerror = () => {
+      if (over) return;
+      up(false);
+      if (es.readyState === 2) { clearTimeout(again); again = setTimeout(open, 5000); }
+    };
+  };
+  open();
+  return { close() { over = true; clearTimeout(again); es.close(); } };
+}
+
 const TELEM = [
   { t: "t_temp", u: "°C", s: [{ k: "cpu_temp", l: "CPU", c: "#e8c878" }, { k: "gpu_temp", l: "GPU", c: "#e07b39" }] },
   { t: "t_load", u: "%", s: [{ k: "cpu_load", l: "CPU", c: "#5fd24f" }, { k: "gpu_util", l: "GPU", c: "#49b6e0" }] },

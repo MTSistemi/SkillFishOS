@@ -145,10 +145,11 @@
   .mod h3{padding-right:78px}
   .mod-tools{position:absolute;top:12px;right:12px;display:flex;gap:4px;opacity:.5;transition:opacity .15s;z-index:2}
   .mod:hover .mod-tools{opacity:1}
+  .pill.off{opacity:.55}
   .mt{background:rgba(var(--gold-rgb),.1);border:1px solid var(--line);color:var(--gold-lt);border-radius:6px;
       cursor:pointer;width:24px;height:24px;font-size:.78rem;line-height:1;padding:0;display:grid;place-items:center}
   .mt:hover{background:rgba(var(--gold-rgb),.28)}
-  .mt.drag-h{cursor:grab}
+  .mt.drag-h{cursor:grab;touch-action:none}
   .mod.collapsed{grid-column:span 1!important;padding-bottom:16px}
   .mod.collapsed>*:not(h3):not(.mod-tools){display:none}
   .mod.dragging{opacity:.35;outline:2px dashed var(--gold);outline-offset:-2px}

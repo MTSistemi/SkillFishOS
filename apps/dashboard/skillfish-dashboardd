@@ -3302,37 +3302,93 @@ def _unsloth_key():
     return (chiave_unsloth() or os.environ.get("UNSLOTH_API_KEY") or "").strip()
 
 
+def _chat_open(model, messages, stream):
+    """The question sent to the engine: (answer to read, None), or (None, refusal)."""
+    if not isinstance(messages, list) or ai_engine() != "unsloth":
+        return None, {"ok": False, "error": "Invalid request."}
+    if not _studio_up():
+        return None, {"ok": False, "error": "The AI engine is off: turn it on from the On-device AI card."}
+    key = _unsloth_key()
+    if not key:
+        return None, {"ok": False, "error": "The chat needs an Unsloth key: create it from the On-device AI card."}
+    body = {"messages": messages, "stream": stream}
+    if model:
+        body["model"] = model
+    req = urllib.request.Request(
+        "http://127.0.0.1:%d/v1/chat/completions" % UNSLOTH_PORT,
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
+    try:
+        return urllib.request.urlopen(req, timeout=300), None
+    except urllib.error.HTTPError as e:
+        return None, {"ok": False, "error": "Unsloth: %s" % (_engine_said(e) or e)}
+    except (OSError, ValueError) as e:
+        return None, {"ok": False, "error": "Unsloth: %s" % e}
+
+
+def _engine_said(e):
+    """The reason inside a refusal of the engine: "HTTP Error 400" alone helps nobody."""
+    try:
+        d = json.loads(e.read(65536).decode("utf-8", "replace"))
+        said = d.get("error", d.get("detail", ""))
+        return str(said.get("message", "") if isinstance(said, dict) else said)[:400]
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
 def ai_chat(model, messages):
-    if not isinstance(messages, list):
-        return {"ok": False, "error": "Invalid request."}
+    answer, refused = _chat_open(model, messages, False)
+    if refused:
+        return refused
+    try:
+        with answer:
+            out = json.loads(answer.read().decode())
+        msg = (out.get("choices") or [{}])[0].get("message", {})
+        # reasoning models put the answer in reasoning_content when they run out of budget
+        return {"ok": True, "model": out.get("model", model or ""),
+                "message": msg.get("content") or msg.get("reasoning_content", "")}
+    except Exception as e:
+        return {"ok": False, "error": "Unsloth: %s" % e}
 
-    if ai_engine() == "unsloth":
-        if not _studio_up():
-            return {"ok": False, "error": "The AI engine is off: turn it on from the On-device AI card."}
-        key = _unsloth_key()
-        if not key:
-            return {"ok": False, "error": "The chat needs an Unsloth key: create it from the On-device AI card."}
-        try:
-            body = {"messages": messages, "stream": False}
-            if model:
-                body["model"] = model
-            req = urllib.request.Request(
-                "http://127.0.0.1:%d/v1/chat/completions" % UNSLOTH_PORT,
-                data=json.dumps(body).encode(),
-                headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
-            out = json.loads(urllib.request.urlopen(req, timeout=300).read().decode())
-            msg = (out.get("choices") or [{}])[0].get("message", {})
-            # reasoning models put the answer in reasoning_content when they run out of budget
-            return {"ok": True, "model": out.get("model", model or ""),
-                    "message": msg.get("content") or msg.get("reasoning_content", "")}
-        except Exception as e:
-            return {"ok": False, "error": "Unsloth: %s" % e}
 
-    # ai_engine() today always answers «unsloth», but it stayed a function on
-    # purpose because the engine may change. The day it answers something else,
-    # without this line None was returned: the caller does r.get("ok") and gets
-    # an AttributeError, i.e. a 500 error instead of a sentence.
-    return {"ok": False, "error": "Invalid request."}
+def chat_pieces(answer):
+    """What the engine writes, as it writes it: {"text"} and {"think"} for the words, at
+    the end {"done", "speed"}, or {"error"}. `speed` is tokens per second: the engine's own
+    figure when it gives one, else counted here, a piece being a token."""
+    count, first, speed, ended = 0, 0.0, None, False
+    try:
+        for line in answer:
+            line = line.strip()
+            if not line.startswith(b"data:"):
+                continue
+            line = line[5:].strip()
+            if line == b"[DONE]":
+                ended = True
+                break
+            d = json.loads(line.decode("utf-8", "replace"))
+            if d.get("error"):
+                said = d["error"]
+                yield {"error": "Unsloth: %s" % (said.get("message", said) if isinstance(said, dict) else said)}
+                return
+            speed = (d.get("timings") or {}).get("predicted_per_second") or speed
+            for choice in d.get("choices") or []:
+                ended = ended or bool(choice.get("finish_reason"))
+                delta = choice.get("delta") or {}
+                for ours, theirs in (("think", "reasoning_content"), ("text", "content")):
+                    if delta.get(theirs):
+                        count += 1
+                        first = first or time.monotonic()
+                        yield {ours: delta[theirs]}
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        yield {"error": "Unsloth: %s" % e}
+        return
+    if not ended:
+        yield {"error": "The answer was cut short: the AI engine stopped."}
+        return
+    took = time.monotonic() - first if first else 0
+    if not speed and count > 1 and took > 0:
+        speed = (count - 1) / took
+    yield {"done": True, "speed": round(speed, 1) if speed else None}
 
 
 # ---------------- Wake-on-LAN / power schedule ----------------
@@ -3356,7 +3412,20 @@ def wol_info():
         eth = ""  # ethtool may be missing; report what we can
     return {"ok": True, "nic": nic, "mac": mac,
             "wol_supported": "Supports Wake-on" in eth,
-            "wol_enabled": bool(re.search(r"Wake-on:\s*\w*g", eth))}
+            "wol_enabled": bool(re.search(r"Wake-on:\s*\w*g", eth)),
+            "planned": power_planned()}
+
+
+def power_planned():
+    """The timed power off or restart waiting to happen: {what, at}, else None."""
+    said = {}
+    try:
+        with open("/run/systemd/shutdown/scheduled") as f:
+            said = dict(line.strip().split("=", 1) for line in f if "=" in line)
+        return {"what": "reboot" if said["MODE"] in ("reboot", "kexec", "soft-reboot") else "poweroff",
+                "at": int(said["USEC"]) // 1000000}
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def _ran(argv, timeout=10):
@@ -3369,8 +3438,14 @@ def _ran(argv, timeout=10):
 
 
 def wol_enable(on):
+    """Now and at the next starts: the card forgets it when the board is switched off, and
+    skillfish-wol.service arms it again at every start, also for who had turned it off."""
     try:
-        return _ran(["ethtool", "-s", _primary_nic(), "wol", "g" if on else "d"])
+        r = _ran(["ethtool", "-s", _primary_nic(), "wol", "g" if on else "d"])
+        if r["ok"]:
+            subprocess.run(["systemctl", "enable" if on else "disable", "skillfish-wol.service"],
+                           capture_output=True, timeout=30)
+        return r
     except Exception as e:
         return {"ok": False, "error": str(e)}
 
@@ -3378,8 +3453,10 @@ def wol_enable(on):
 def wol_send(mac):
     if not re.match(r"^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$", mac or ""):
         return {"ok": False, "error": "Invalid MAC address."}
-    subprocess.run(["wakeonlan", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return {"ok": True, "mac": mac}
+    try:
+        return {**_ran(["wakeonlan", mac]), "mac": mac}
+    except (OSError, subprocess.SubprocessError) as e:
+        return {"ok": False, "error": str(e)}
 
 
 def power_schedule(action, minutes):
@@ -3399,7 +3476,7 @@ def power_schedule(action, minutes):
 
 
 # ---------------- auto rules + screen snapshot ----------------
-import urllib.request
+import http.client, urllib.error, urllib.request
 RULES_DEFAULT = {"enabled": True, "temp_limit": 92, "samples": 6}
 _RULES = {"hot": 0, "last_action": "", "refused": None, "armed": True}
 # Degrees the board has to come down below temp_limit before the rule may act
@@ -4826,6 +4903,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/ai/chat":
             if not self._guard("ai"):
                 return None
+            if data.get("stream"):
+                return self._chat_stream(data)
             return self._json(200, ai_chat(data.get("model"), data.get("messages")))
         if path == "/api/ai/update":
             if not self._guard("ai"):
@@ -4905,7 +4984,7 @@ class Handler(BaseHTTPRequestHandler):
         with open(full, "rb") as f:
             return self._send(200, f.read(), ctype)
 
-    def _sse_telemetry(self):
+    def _start_stream(self):
         self._sent = True
         self.close_connection = True
         self.send_response(200)
@@ -4913,6 +4992,28 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         self.send_header("Connection", "close")
         self.end_headers()
+
+    def _chat_stream(self, data):
+        """The answer of the model while it is being written. When the page goes away or
+        its Stop is pressed, writing fails: the connection with the engine closes too, and
+        the GPU stops working for nobody."""
+        answer, refused = _chat_open(data.get("model"), data.get("messages"), True)
+        if refused:
+            return self._json(200, refused)
+        with answer:
+            self._start_stream()
+            for piece in chat_pieces(answer):
+                if "error" in piece:
+                    piece = localized({"ok": False, **piece}, self._lang())
+                try:
+                    self.wfile.write(("data: %s\n\n" % json.dumps(piece)).encode())
+                    self.wfile.flush()
+                except OSError:
+                    return None
+        return None
+
+    def _sse_telemetry(self):
+        self._start_stream()
         st = [None]
         try:
             while True:
