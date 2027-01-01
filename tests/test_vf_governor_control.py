@@ -145,7 +145,7 @@ def rig(monkeypatch, tmp_path):
             quota=lambda _s: chip.load))
         monkeypatch.setattr(gov, "Grafica", lambda: types.SimpleNamespace(
             valore=0.0, assente=True, quota=lambda: None, chiudi=lambda: None))
-        for name in ("BATTITO", "USCITA", "LUCCHETTO", "AVVISO"):
+        for name in ("BATTITO", "USCITA", "LUCCHETTO", "AVVISO", "STATO"):
             monkeypatch.setattr(gov, name, str(tmp_path / name), raising=False)
         real = gov.Traccia
         monkeypatch.setattr(gov, "Traccia", lambda *_: real(None))
@@ -892,3 +892,52 @@ def test_an_upgrade_starts_the_governor_whatever_came_before():
     clear = next(i for i, r in enumerate(lines) if r.startswith("systemctl reset-failed") and "skillfish-vf-governor" in r)
     start = next(i for i, r in enumerate(lines) if r.startswith("systemctl start skillfish-vf-governor"))
     assert clear < start
+
+
+# --- what is in use, for whoever changes the configuration --------------------
+
+def state(r):
+    with open(r.gov.STATO, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def test_the_state_file_follows_the_reloads(rig):
+    r = rig()
+    r.g.scrivi_stato()
+    first = state(r)
+    assert first["pid"] == os.getpid() and first["ricariche"] == 0
+    assert first["curva"] == [list(p) for p in r.conf["curva"]]
+    conf = r.tmp / "conf.json"
+    conf.write_text(json.dumps(dict(r.conf, freq_max=1800)))
+    r.g.ricarica(str(conf))
+    assert (state(r)["ricariche"], state(r)["freq_max"]) == (1, 1800)
+    # a file it refuses leaves the counter alone: nobody is told it was taken
+    conf.write_text("{ half a file")
+    r.g.ricarica(str(conf))
+    conf.write_text(json.dumps(dict(r.conf, freq_max=100)))
+    r.g.ricarica(str(conf))
+    assert state(r)["ricariche"] == 1
+
+
+def test_a_reload_does_not_claim_a_curve_it_did_not_take(rig):
+    r = rig()
+    r.g.scrivi_stato()
+    conf = r.tmp / "conf.json"
+    conf.write_text(json.dumps(dict(r.conf, curva=[[350, 750], [2100, 1000]])))
+    r.g.ricarica(str(conf))
+    assert state(r)["curva"] == [list(p) for p in r.conf["curva"]]
+
+
+def test_the_state_file_goes_away_on_a_clean_exit(rig):
+    r = rig()
+    r.ticks(3, load=0)
+    r.g.scrivi_stato()
+    r.g.libera()
+    assert not os.path.exists(r.gov.STATO)
+
+
+def test_a_dry_run_says_nothing(rig):
+    r = rig()
+    r.g.prova = True
+    r.g.scrivi_stato()
+    assert not os.path.exists(r.gov.STATO)

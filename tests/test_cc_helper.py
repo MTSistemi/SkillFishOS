@@ -369,3 +369,76 @@ def test_limits_the_governor_would_ignore_are_refused(helper, monkeypatch):
     # an old file with such a value does not stop a new curve
     base["watt_max"] = 210
     assert helper.gov_valida(dict(base, freq_max=1900))[0]["freq_max"] == 1900
+
+
+# --- the governor: a reload when it is enough, a restart when it is not --------
+
+CURVE = [[350, 700], [1500, 850], [2100, 1050]]
+
+
+@pytest.fixture
+def governor(helper, monkeypatch, tmp_path):
+    """A governor in the other process: it answers a reload by counting it."""
+    state, conf = tmp_path / "state", tmp_path / "conf.json"
+    g = types.SimpleNamespace(pid=4242, answers=True, restarts=0, read=[], state=state, conf=conf)
+
+    def write(n, curve=CURVE):
+        state.write_text(json.dumps({"pid": 4242, "ricariche": n, "curva": curve}))
+
+    def sh(cmd, timeout=30, *a, **k):
+        helper.calls.append(cmd)
+        if cmd.startswith("systemctl reload") and g.answers:
+            g.read.append(json.loads(conf.read_text())["freq_max"])
+            write(len(g.read))
+        out = str(g.pid) + "\n" if "MainPID" in cmd else ""
+        return types.SimpleNamespace(returncode=0, stdout=out, stderr="")
+
+    def restart():
+        g.restarts += 1
+        g.read.append(json.loads(conf.read_text())["freq_max"])
+        return True
+    conf.write_text(json.dumps({"curva": CURVE, "freq_min": 350, "freq_max": 2100}))
+    write(0)
+    monkeypatch.setattr(helper, "sh", sh)
+    monkeypatch.setattr(helper, "gov_riavvia", restart)
+    monkeypatch.setattr(helper, "GOV_STATO", str(state))
+    monkeypatch.setattr(helper, "GOV_PROVA", str(tmp_path / "trial.json"))
+    monkeypatch.setattr(helper, "GOV_BUONO", str(tmp_path / "good.json"))
+    monkeypatch.setattr(helper, "gov_scrivi",
+                        lambda c, path=str(conf): open(path, "w").write(json.dumps(c)) and None)
+    monkeypatch.setattr(helper, "gov_leggi", lambda *a: json.loads(conf.read_text()))
+    return g
+
+
+def test_a_new_limit_is_a_reload(helper, governor):
+    r = helper.gov_set({"curva": CURVE, "freq_min": 350, "freq_max": 1800})
+    assert r["ok"] is True, r
+    assert governor.restarts == 0 and governor.read == [1800]
+
+
+def test_a_new_curve_is_a_restart(helper, governor):
+    r = helper.gov_set({"curva": CURVE[:-1] + [[2100, 1040]], "freq_min": 350, "freq_max": 2100})
+    assert r["ok"] is True, r
+    assert governor.restarts == 1 and not any("reload" in c for c in helper.calls)
+
+
+@pytest.mark.parametrize("trouble", ["no file", "another pid", "no answer", "broken file"])
+def test_a_governor_that_does_not_answer_is_restarted(helper, governor, trouble):
+    if trouble == "no file":              # an older governor, or a stopped one
+        governor.state.unlink()
+    elif trouble == "another pid":
+        governor.pid = 77
+    elif trouble == "broken file":
+        governor.state.write_text('{"pid": 4242}')
+    else:
+        governor.answers = False
+    assert helper.gov_set({"curva": CURVE, "freq_min": 350, "freq_max": 1800})["ok"] is True
+    assert governor.restarts == 1
+
+
+def test_a_trial_is_read_before_the_good_one_goes_back(helper, governor):
+    assert helper.gov_prova({"curva": CURVE, "freq_min": 350, "freq_max": 1900})["ok"] is True
+    assert governor.read == [1900]
+    assert json.loads(governor.conf.read_text())["freq_max"] == 2100
+    assert helper.gov_annulla()["ok"] is True
+    assert governor.read == [1900, 2100] and governor.restarts == 0

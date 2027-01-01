@@ -52,7 +52,7 @@ working with either. New commands:
 | command | what |
 |---|---|
 | `gov-get` | the governor: curve, ceiling, tunables, service state, heartbeat |
-| `gov-set` | validate and write the curve, restart the governor |
+| `gov-set` | validate and write the configuration; the governor reloads it, or restarts if the curve changed |
 | `gov-prova` / `gov-conferma` / `gov-annulla` | the trial (below) |
 | `gov-attiva` | switch between our governor and the stock one |
 | `scx`, `scx-set`, `scx-azzera` | scx_bpfland armed through GameMode |
@@ -68,7 +68,7 @@ hang is fixed by pulling the plug. So Apply never writes the candidate as the
 curve that boots:
 
 1. the current (known good) curve is copied aside;
-2. the candidate is written and the governor restarted, so it loads it;
+2. the candidate is written and the governor told to read it (a restart if the curve is new, a reload otherwise);
 3. the known good curve is written back at once;
 4. the window counts down 25 seconds; Keep writes the candidate for good,
    anything else (including the board dying) leaves the good curve on disk.

@@ -941,7 +941,7 @@
  "Set to": "Установлено",
  "Setting the schedule…": "Настраиваю расписание…",
  "Setting up your system": "Подготовка системы",
- "Settings applied, governor restarted": "Настройки применены, governor перезапущен",
+ "Settings applied": "Настройки применены",
  "Several BC-250 boards sharing a model too large for one. It is NOT faster: the network costs. It is for models that do not fit on a single board.": "Несколько плат BC-250 делят модель, слишком большую для одной. Это НЕ быстрее: сеть стоит своё. Это для моделей, которые не помещаются на одну плату.",
  "Share of RAM the model may use on top of VRAM. Kernel parameter: a reboot is needed.": "Доля RAM, которую модель может использовать сверх VRAM. Параметр ядра: нужна перезагрузка.",
  "Share the result (anonymous) in the silicon-lottery database on GitHub?": "Поделиться результатом (анонимно) в базе кремниевой лотереи на GitHub?",

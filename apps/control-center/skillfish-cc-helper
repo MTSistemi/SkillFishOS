@@ -46,6 +46,7 @@ GOV_PROVA = "/run/skillfish/gov-prova.json"
 GOV_UNIT = "skillfish-vf-governor.service"
 GOV_STOCK_UNIT = "cyan-skillfish-governor.service"
 GOV_BATTITO = "/run/skillfish-vf-governor.battito"
+GOV_STATO = "/run/skillfish-vf-governor.stato"
 MEMCFG = next((p for p in ("/usr/local/bin/skillfish-memcfg", "/opt/bc250_memcfg/bc250memcfg")
                if os.path.exists(p)), "/usr/local/bin/skillfish-memcfg")
 def find_vkpeak():
@@ -271,6 +272,55 @@ def gov_riavvia():
     return sh("systemctl start " + GOV_UNIT, 60).returncode == 0
 
 
+def _gov_curva(c):
+    """The knots as the governor keeps them, to tell one curve from another."""
+    return sorted([int(f), int(mv)] for f, mv in c["curva"])
+
+
+def _gov_in_uso():
+    """What the running governor says it is using, or None: it is not running, it is
+    an older version, or the file was left by one that died."""
+    try:
+        s = json.loads(_rd(GOV_STATO))
+        pid, curva, giro = int(s["pid"]), _gov_curva(s), int(s["ricariche"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    mio = sh("systemctl show -p MainPID --value " + GOV_UNIT, 30).stdout.strip()
+    if pid <= 0 or mio != str(pid):
+        return None
+    return {"pid": pid, "curva": curva, "ricariche": giro}
+
+
+def gov_applica(c):
+    """Have the governor use what is on disk, with a restart only for a new curve.
+
+    A restart lets go of the clock, parks the board and starts again: three V/F
+    transitions, and the sequence bc250-dev hung in on 13/12/2026. A limit or a
+    threshold needs none of them, the governor reads it between two ticks. It
+    never reloads the curve, so another curve is still a restart.
+
+    ⚠️ It returns when the file HAS BEEN READ: a trial puts the good curve back on
+    disk right after this.
+    """
+    uso = _gov_in_uso()
+    try:
+        if uso is None or uso["curva"] != _gov_curva(c):
+            return gov_riavvia()
+    except (ValueError, KeyError, TypeError):
+        # no usable curve on disk: the governor falls back to the shipped one
+        return gov_riavvia()
+    if sh("systemctl reload " + GOV_UNIT, 30).returncode == 0:
+        for _ in range(30):
+            time.sleep(0.1)
+            ora = _gov_in_uso()
+            if ora is None or ora["pid"] != uso["pid"]:
+                break
+            if ora["ricariche"] != uso["ricariche"]:
+                return True
+    _log("governor: ricarica non presa, lo riavvio")
+    return gov_riavvia()
+
+
 def gov_battito():
     try:
         p = _rd(GOV_BATTITO).split()
@@ -331,7 +381,7 @@ def gov_set(c):
     _log("curva GPU riscritta: tetto %d, %d punti, ultimo %s" % (
         pulita["freq_max"], len(pulita["curva"]), pulita["curva"][-1]))
     gov_scrivi(pulita)
-    return {"ok": gov_riavvia(), "conf": pulita}
+    return {"ok": gov_applica(pulita), "conf": pulita}
 
 
 def gov_prova(c):
@@ -345,7 +395,7 @@ def gov_prova(c):
     gov_scrivi(buona, GOV_BUONO)
     _log("PROVA curva GPU: tetto %d, ultimo punto %s" % (pulita["freq_max"], pulita["curva"][-1]))
     gov_scrivi(pulita)
-    ok = gov_riavvia()
+    ok = gov_applica(pulita)
     # the governor has read the candidate: put the good one back on disk NOW,
     # so a hang in the next minute reboots into it
     gov_scrivi(buona)
@@ -369,7 +419,8 @@ def gov_annulla():
     if os.path.exists(GOV_PROVA):
         os.unlink(GOV_PROVA)
     _log("prova curva GPU annullata: torno alla curva su disco")
-    return {"ok": gov_riavvia(), "conf": gov_leggi()}
+    buona = gov_leggi()
+    return {"ok": gov_applica(buona), "conf": buona}
 
 
 def gov_attiva(on):
