@@ -42,15 +42,15 @@ twice, once after nine and once after a dozen.
 
 ## `skillfish-mesa-gfx1013`
 
-A RADV build that opens the compute queues on GFX1013. Worth 4.2 per cent on
-Cyberpunk 2077 on a BC-250.
+The whole Mesa with our patches: the compute queues of GFX1013 open (worth 4.2 per
+cent on Cyberpunk 2077 on a BC-250) and FSR 4 lowered to INT8. It is built inside
+Debian 13, so that one package fits Debian 13 and sid.
 
 ```
-bash packages/skillfish-mesa-gfx1013/build-mesa.sh   # on a build host
-bash packages/skillfish-mesa-gfx1013/package-mesa.sh
+sudo packages/skillfish-mesa-gfx1013/in-debian-13.sh 26.12.8 26.3.4   # package, Mesa; on a build host
 ```
 
-It installs under `/opt/skillfish-gfx1013` and never touches the system Mesa;
+It installs under `/opt/skillfish-gfx1013` and leaves the files of Debian's Mesa alone;
 `skillfish-mesa on` writes the flatpak overrides for Steam and Heroic, `off`
 puts them back.
 

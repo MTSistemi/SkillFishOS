@@ -1272,7 +1272,7 @@ CC_MESA_ICD = "/opt/skillfish-gfx1013/share/vulkan/icd.d/radeon_icd.x86_64.json"
 CC_MESA_LIBS = "/opt/skillfish-gfx1013/flatpak-lib"
 # Where the Mesa package kept that copy before flatpak-lib existed. The two
 # packages are updated apart: with an older Mesa the new directory is missing,
-# RADV would not find libdisplay-info and the games would fall back to the
+# RADV would not find libdisplay-info (it needed it until 26.12.7) and the games would fall back to the
 # stock driver without a word.
 CC_MESA_LIBS_OLD = "/opt/skillfish-gfx1013/lib/x86_64-linux-gnu"
 CC_MESA_NOSTRE = ("VK_DRIVER_FILES", "LD_LIBRARY_PATH")

@@ -299,7 +299,10 @@ def t_flatpak_one_mesa(ctx):
     if not os.path.exists("/opt/skillfish-gfx1013/lib/x86_64-linux-gnu/libvulkan_radeon.so"):
         raise Skip("skillfish-mesa-gfx1013 is not installed here")
     names = os.listdir(libs) if os.path.isdir(libs) else []
-    check(any(n.startswith("libdisplay-info.so.") for n in names),
+    # up to 26.12.7 RADV needed this library, which the runtime lacks
+    with open("/opt/skillfish-gfx1013/lib/x86_64-linux-gnu/libvulkan_radeon.so", "rb") as f:
+        needed = b"libdisplay-info.so" in f.read()
+    check(not needed or any(n.startswith("libdisplay-info.so.") for n in names),
           "%s has no libdisplay-info: RADV would not load in the flatpaks" % libs)
     extra = [n for n in names if not n.startswith("libdisplay-info.so.")]
     check(not extra, "unexpected files in %s: %s" % (libs, ", ".join(extra)))
@@ -312,7 +315,7 @@ def t_flatpak_one_mesa(ctx):
                 bad += [f for l in read_text(f).splitlines()
                         if l.startswith("LD_LIBRARY_PATH=") and "/opt/skillfish-gfx1013/lib/" in l]
     check(not bad, "our whole Mesa is on LD_LIBRARY_PATH in: " + ", ".join(bad))
-    return "flatpaks see only libdisplay-info"
+    return "flatpaks see %s of ours" % (", ".join(names) or "no library")
 
 
 def t_kernel_package(ctx):

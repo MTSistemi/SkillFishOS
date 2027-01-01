@@ -39,6 +39,17 @@ done
 if objdump -p "$ALBERO/lib/x86_64-linux-gnu/libvulkan_radeon.so" | grep -q LLVM; then
     echo "RADV is linked to libLLVM: build again with -Damd-use-llvm=false" >&2; exit 1
 fi
+# The same trap with any library the sandbox of the games lacks: this one had to be
+# copied next to our driver until 26.12.7.
+if objdump -p "$ALBERO/lib/x86_64-linux-gnu/libvulkan_radeon.so" | grep -q "NEEDED *libdisplay-info"; then
+    echo "RADV is linked to libdisplay-info: build again with -Ddisplay-info=disabled" >&2; exit 1
+fi
+# One package for sid and for Debian 13, which has glibc 2.41: a build made on sid
+# asks for a newer one, and apt refuses it there.
+GLIBC=$(find "$ALBERO/lib" -type f -name "*.so*" -exec objdump -T {} + 2>/dev/null | grep -oE "GLIBC_2\.[0-9]+" | sort -uV | tail -1)
+if [ "${GLIBC#GLIBC_2.}" -gt 41 ]; then
+    echo "the libraries need $GLIBC, Debian 13 has 2.41: build inside Debian 13" >&2; exit 1
+fi
 # The LLVM the libraries link against must be the one asked for: it decides
 # which libllvm the package depends on, and so which one apt keeps installed.
 if ! objdump -p "$ALBERO/lib/x86_64-linux-gnu/libgallium-$MESA.so" | grep -q "NEEDED *libLLVM.so.$LLVM\."; then
@@ -70,7 +81,7 @@ cat > "$P/opt/skillfish-gfx1013/share/vulkan/icd.d/radeon_icd.x86_64.json" <<'JS
 }
 JSON
 
-# Shipped empty and filled by the postinst, so that dpkg knows whose it is.
+# Shipped empty: see the postinst.
 install -d "$P/opt/skillfish-gfx1013/flatpak-lib"
 install -m 0755 "$QUI/skillfish-mesa" "$P/usr/bin/skillfish-mesa" || exit 1
 install -m 0644 "$QUI/skillfish-mesa.service" "$P/usr/lib/systemd/system/skillfish-mesa.service" || exit 1
@@ -80,18 +91,29 @@ install -m 0644 "$QUI/skillfish-mesa.service" "$P/usr/lib/systemd/system/skillfi
 # rest. When Debian moved its Mesa to LLVM 22, libllvm21 became an orphan and
 # autoremove took it: every 64-bit EGL/GBM user broke with it, the desktop
 # included. dpkg-shlibdeps reads what the ELF files actually link against.
-# libdisplay-info is left out: the postinst copies the system one next to ours.
 SHL=$(mktemp -d)
 mkdir -p "$SHL/debian"
 printf 'Source: skillfish-mesa-gfx1013\n\nPackage: skillfish-mesa-gfx1013\nArchitecture: amd64\n' > "$SHL/debian/control"
-ELF=$(find "$P/opt/skillfish-gfx1013/lib" -type f -name '*.so*' ! -name 'libdisplay-info*' \
+ELF=$(find "$P/opt/skillfish-gfx1013/lib" -type f -name '*.so*' \
       -exec sh -c 'head -c4 "$1" | grep -q ELF && echo "$1"' _ {} \; | sort)
 (cd "$SHL" && dpkg-shlibdeps -O -l"$P/opt/skillfish-gfx1013/lib/x86_64-linux-gnu" $ELF) \
     > "$SHL/out" 2> "$SHL/err" || { cat "$SHL/err" >&2; exit 1; }
 SHLIBS=$(sed -n 's/^shlibs:Depends=//p' "$SHL/out")
+# ⚠️ libdrm BY HAND. shlibdeps looks at the functions we import, and they are all old:
+# it asks for 2.4.119. But the driver asks libdrm a question that only the version
+# Mesa requires can answer (the PRT control bit), and gives up on the GPU when it
+# gets an error: the package would install and the board would have no driver.
+DRM=$(git -C ~/mesa-fsr4-src show "mesa-$MESA:meson.build" | sed -n "/^  .amdgpu.: {/,/}/s/.*version.: .\([0-9.]*\).*/\1/p")
+[ -n "$DRM" ] || { echo "cannot read from Mesa $MESA which libdrm it needs" >&2; exit 1; }
+SHLIBS=$(echo "$SHLIBS" | sed -E "s/libdrm-amdgpu1 \(>= [^)]*\)/libdrm-amdgpu1 (>= $DRM)/")
 rm -rf "$SHL"
 case "$SHLIBS" in
-    *"libllvm$LLVM "*) ;;
+    *"libdrm-amdgpu1 (>= $DRM)"*) ;;
+    *) echo "no libdrm-amdgpu1 >= $DRM among the dependencies: '$SHLIBS'" >&2; exit 1 ;;
+esac
+# Debian 13 gives no minimum version for it, sid does
+case "$SHLIBS, " in
+    *"libllvm$LLVM "* | *"libllvm$LLVM,"*) ;;
     *) echo "dpkg-shlibdeps did not find libllvm$LLVM: '$SHLIBS'" >&2; exit 1 ;;
 esac
 echo "Depends: python3, $SHLIBS"
@@ -147,20 +169,11 @@ if [ "$1" = "triggered" ]; then
     /usr/bin/skillfish-mesa avvio || true
     exit 0
 fi
-# ⚠️ libdisplay-info: our .so is built on sid and needs it, but the games'
-# flatpak runtime does not have it. Copy the system one next to ours instead of
-# shipping our own copy: it stays in step with updates and we do not redistribute
-# someone else's binary.
-# ⚠️ It goes in flatpak-lib, the only directory on the flatpaks' LD_LIBRARY_PATH,
-# NOT next to our Mesa: see "LD_LIBRARY_PATH POINTS AT DIPENDENZE" in
-# skillfish-mesa. Copies left in the Mesa directory by older versions (and the
-# libsensors copy from the 26.12.1 workaround) are taken out.
-mkdir -p /opt/skillfish-gfx1013/flatpak-lib
-for f in /usr/lib/x86_64-linux-gnu/libdisplay-info.so.*; do
-    [ -e "$f" ] || continue
-    cp -a "$f" /opt/skillfish-gfx1013/flatpak-lib/ 2>/dev/null || true
-done
-rm -f /opt/skillfish-gfx1013/lib/x86_64-linux-gnu/libdisplay-info.so.* \
+# flatpak-lib is the only directory of ours on the LD_LIBRARY_PATH of the flatpaks, for
+# what our driver needs and their runtime lacks: nothing since 26.12.8. Until then it
+# held a copy of libdisplay-info, and before 26.12.2 the copies sat next to our Mesa.
+rm -f /opt/skillfish-gfx1013/flatpak-lib/libdisplay-info.so.* \
+      /opt/skillfish-gfx1013/lib/x86_64-linux-gnu/libdisplay-info.so.* \
       /opt/skillfish-gfx1013/lib/x86_64-linux-gnu/libsensors.so.*
 
 if [ -d /run/systemd/system ]; then
@@ -190,7 +203,7 @@ if [ "$1" = "remove" ] || [ "$1" = "deconfigure" ]; then
     [ -n "$SCELTA" ] || rm -f /etc/skillfish/mesa-off
     deb-systemd-invoke stop skillfish-mesa.service >/dev/null 2>&1 || true
     deb-systemd-helper disable skillfish-mesa.service >/dev/null 2>&1 || true
-    # made by the postinst, so dpkg does not know about it
+    # older versions filled it from the postinst, and dpkg does not know about it
     rm -rf /opt/skillfish-gfx1013/flatpak-lib
 fi
 exit 0
