@@ -37,6 +37,7 @@ off() {
     for l in "$MONITOR" "$WIREPLUMBER" "$PIPEWIRE"; do
         [ ! -L "$l" ] || rm -f "$l"
     done
+    rmdir "${MONITOR%/*}" 2>/dev/null || true    # nothing else of ours lives there
 }
 
 case "${1:-}" in
