@@ -46,6 +46,12 @@ inside bash -ec '
     cd /var/tmp/ttyd
     apt-get -qq --download-only source ttyd
     dpkg-source -x ttyd_*.dsc src >/dev/null; cd src
+    # the page of the terminal needs a newer node-xterm than Debian 13 has: the one
+    # ready in the source, with the patches of Debian applied, is used instead
+    sed -i "/^execute_before_dh_auto_build:/,\$ d; /rm -f src\/html.h/d" debian/rules
+    sed -i -E "/^ (node-|nodejs|ts-node|webpack|libjs-filesaver)/d; s/debhelper-compat \(= 14\)/debhelper-compat (= 13)/" debian/control
+    # debhelper 14 adds the libraries to Depends on its own, 13 wants to be told
+    sed -i "s/^ libwebsockets-evlib-uv,/&\n \${shlibs:Depends},/" debian/control
     apt-get -y -qq --no-install-recommends build-dep ./ >/dev/null
     # lower than any later version of Debian, so that one wins
     v=$(dpkg-parsechangelog -S Version)~skf13+1
@@ -54,4 +60,5 @@ inside bash -ec '
     mv ../changelog.new debian/changelog
     dpkg-buildpackage -b -uc -us -j"$(nproc)" >../build.log 2>&1 || { tail -30 ../build.log; exit 1; }'
 mv "$TREE"/var/tmp/ttyd/ttyd_*.deb "$OUT"/
+dpkg-deb -f "$OUT"/ttyd_*.deb Depends | grep -q libjson-c5 || { echo "ttyd without its libraries in Depends" >&2; exit 1; }
 ls -l "$OUT"
