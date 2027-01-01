@@ -59,26 +59,26 @@ def controlla():
     htaccess = leggi("public", ".htaccess")
 
     if i18n is None or go is None:
-        return ["Non trovo website/src/i18n.ts o website/public/go.php: "
-                "controllo saltato, non fallito."]
+        return ["Cannot find website/src/i18n.ts or website/public/go.php: "
+                "the links cannot be checked."]
 
     # --- 1. the version announced and the one delivered --------------------
     annunciate = VERSIONE.findall(i18n)
     if not annunciate:
-        return ["i18n.ts non nomina nessuna release su SourceForge: "
-                "controllo saltato, non fallito."]
+        return ["i18n.ts names no release on SourceForge: "
+                "the links cannot be checked."]
     if len(set(annunciate)) > 1:
-        guai.append("**i18n.ts** nomina piu' di una release: %s."
+        guai.append("**i18n.ts** names more than one release: %s."
                     % ", ".join(sorted(set(annunciate))))
     annunciata = annunciate[0]
 
     consegnate = set(VERSIONE.findall(go))
     if not consegnate:
-        guai.append("**go.php** non nomina nessuna release su SourceForge.")
+        guai.append("**go.php** names no release on SourceForge.")
     elif consegnate != {annunciata}:
-        guai.append("**go.php** manda alla %s, ma la pagina annuncia la %s. "
-                    "I pulsanti passano tutti da go.php, quindi il sito "
-                    "annuncia una release e ne consegna un'altra."
+        guai.append("**go.php** sends to %s, but the page announces %s. "
+                    "All the buttons go through go.php, so the site "
+                    "announces one release and delivers another."
                     % (", ".join(sorted(consegnate)), annunciata))
 
     # --- 2. a single version inside go.php ---------------------------------
@@ -86,8 +86,8 @@ def controlla():
     nelle_note = set(re.findall(r"RELEASE-NOTES-(\d+\.\d+\.\d+)\.md", go))
     mescolate = (nei_nomi | nelle_note) - {annunciata}
     if mescolate:
-        guai.append("**go.php** contiene ancora nomi di file della %s mentre "
-                    "annuncia la %s." % (", ".join(sorted(mescolate)), annunciata))
+        guai.append("**go.php** still holds file names of %s while it "
+                    "announces %s." % (", ".join(sorted(mescolate)), annunciata))
 
     # --- 3. the torrents we offer must exist -------------------------------
     # ⚠️ On 15/09/2026 the 26.06.5 .torrent files were on the server but NOT in
@@ -95,7 +95,7 @@ def controlla():
     # online two links to missing files, and the site would not have noticed.
     for nome in re.findall(r"/torrent/([A-Za-z0-9._-]+\.torrent)", go):
         if not os.path.isfile(os.path.join(SITO, "public", "torrent", nome)):
-            guai.append("**go.php** offre `%s`, che non esiste in "
+            guai.append("**go.php** offers `%s`, which does not exist in "
                         "website/public/torrent." % nome)
 
     # --- 4. the short link without a number --------------------------------
@@ -107,9 +107,9 @@ def controlla():
                 if re.search(r"SkillFishOS-26\\\.06-Aetherium", sinistra):
                     dove = VERSIONE.search(riga)
                     if dove and dove.group(1) != annunciata:
-                        guai.append("**.htaccess**: il collegamento breve senza "
-                                    "numero porta alla %s, ma quella corrente "
-                                    "e' la %s." % (dove.group(1), annunciata))
+                        guai.append("**.htaccess**: the short link without a "
+                                    "number leads to %s, but the current "
+                                    "one is %s." % (dove.group(1), annunciata))
 
     return guai
 
@@ -117,9 +117,9 @@ def controlla():
 def main():
     guai = controlla()
     if not guai:
-        print("I pulsanti consegnano la release che la pagina annuncia.")
+        print("The buttons deliver the release the page announces.")
         return 0
-    print("Trovate %d incoerenze fra quello che il sito dice e quello che da':\n"
+    print("Found %d differences between what the site says and what it gives:\n"
           % len(guai))
     for g in guai:
         print(" - " + g.replace("**", ""))

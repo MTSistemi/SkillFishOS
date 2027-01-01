@@ -37,14 +37,14 @@
 # there gets its fragments applied a second time, silently. Keep spare copies
 # outside the tree.
 set -u
-V="${1:?uso: build-kernel.sh <versione>   esempio: 7.2.6}"
+V="${1:?usage: build-kernel.sh <version>   example: 7.2.6}"
 cd ~/linux-tkg || exit 1
 C=customization.cfg
 REPO="$HOME/sfx-src/kernel-build"
 
 # The external config silently overrides customization.cfg. It must not exist.
 if [ -f ~/.config/frogminer/linux-tkg.cfg ]; then
-    echo "!!! ~/.config/frogminer/linux-tkg.cfg esiste e vince su customization.cfg" >&2
+    echo "!!! ~/.config/frogminer/linux-tkg.cfg exists and overrides customization.cfg" >&2
     exit 1
 fi
 
@@ -59,15 +59,15 @@ if [ ! -d "$UP" ]; then
     echo "new series: $UP filled from userpatches-350"
 fi
 if ! diff -rq "$REPO/userpatches-350/" "$UP/" >/dev/null; then
-    echo "!!! le patch in $UP non sono la ricetta userpatches-350" >&2
+    echo "!!! the patches in $UP are not the userpatches-350 recipe" >&2
     exit 1
 fi
-echo "patch: $(ls "$UP" | wc -l) in ${UP##*/} (ricetta 350, verificata)"
+echo "patches: $(ls "$UP" | wc -l) in ${UP##*/} (recipe 350, checked)"
 
 cp -n "$C" "$C.prima-del-$V"
 mkdir -p ~/DEBS-$V/bc250 ~/DEBS-$V/x64 ~/frammenti-skillfish
 cp -f "$REPO/config-fragments/"*.myfrag ~/frammenti-skillfish/
-echo "frammenti: $(ls ~/frammenti-skillfish/*.myfrag | wc -l)"
+echo "fragments: $(ls ~/frammenti-skillfish/*.myfrag | wc -l)"
 
 imposta() {
     sed -i "s|^_version=.*|_version=\"v$V\"|" "$C"
@@ -80,11 +80,11 @@ imposta() {
 costruisci() {
     rm -f DEBS/*.deb 2>/dev/null
     cp -f ~/frammenti-skillfish/*.myfrag .
-    ls ./*.myfrag | sed 's|^|   frammento |'
+    ls ./*.myfrag | sed 's|^|   fragment |'
     ./install.sh install > ~/build-$V-$1.log 2>&1
     local esito=$?
     cp DEBS/*.deb ~/DEBS-$V/$1/ 2>/dev/null
-    echo "$1: uscita $esito, $(ls ~/DEBS-$V/$1/*.deb 2>/dev/null | wc -l) pacchetti"
+    echo "$1: exit code $esito, $(ls ~/DEBS-$V/$1/*.deb 2>/dev/null | wc -l) packages"
     grep -iE "hunk.*FAILED|patch failed|^make.*Error" ~/build-$V-$1.log | head -5
     # A kfunc missing from BTF builds fine and then breaks sched_ext at boot
     # ("Failed to register kfunc sets (-22)"). On 7.3.7 it came back because
@@ -102,11 +102,11 @@ echo "=== BC-250 (znver2) $(date +%H:%M:%S) ==="
 imposta znver2 skillfishos
 costruisci bc250
 
-echo "=== x64 (x86-64 generico) $(date +%H:%M:%S) ==="
+echo "=== x64 (generic x86-64) $(date +%H:%M:%S) ==="
 imposta x86-64 skillfishos-x64
 costruisci x64
 
-echo "=== finito $(date +%H:%M:%S) ==="
+echo "=== done $(date +%H:%M:%S) ==="
 ls -la ~/DEBS-$V/bc250/ ~/DEBS-$V/x64/ 2>/dev/null | grep -E 'linux-image|linux-headers'
 # The .fatto marker means "both flavours built". It used to be written even
 # when both builds failed, so anything waiting on it read a failure as done.
@@ -118,10 +118,10 @@ if [ -n "$BTF_KO" ]; then
 fi
 if ls ~/DEBS-$V/bc250/linux-image-*.deb ~/DEBS-$V/x64/linux-image-*.deb >/dev/null 2>&1; then
     echo
-    echo "poi si firma, e solo dopo si pubblica:"
+    echo "now sign, and only then publish:"
     echo "  sudo bash kernel-build/scripts/sign-kernel.sh ~/DEBS-$V/*/linux-image-*.deb"
     date > ~/build-$V.fatto
 else
-    echo "!!! manca il linux-image di almeno un sapore: niente ~/build-$V.fatto" >&2
+    echo "!!! linux-image of at least one flavour is missing: no ~/build-$V.fatto" >&2
     exit 1
 fi

@@ -23,7 +23,7 @@ set -e
 
 cat > /etc/systemd/system/skillfish-live-session.service <<'UNIT'
 [Unit]
-Description=SkillFish - prepara la sessione live (accesso, blocco schermo, icona)
+Description=SkillFish - set up the live session (login, screen lock, icon)
 After=live-config.service
 Before=display-manager.service sddm.service
 ConditionKernelCommandLine=boot=live

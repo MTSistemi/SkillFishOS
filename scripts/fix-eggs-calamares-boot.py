@@ -212,21 +212,21 @@ CUSTPART_PATCH = """    // %s
 
 def patch_eggs_fslist():
     if not os.path.exists(CUSTPART):
-        print("ATTENZIONE: manca", CUSTPART)
+        print("WARNING: missing", CUSTPART)
         return False
     with open(CUSTPART, encoding="utf-8") as f:
         t = f.read()
     if CUSTPART_MARK in t:
-        print("OK  : customize-partitions.js gia' corretto")
+        print("OK  : customize-partitions.js already fixed")
         return True
     anchor = "    fs.writeFileSync(filePartition, yaml.dump(partition), 'utf-8');"
     if anchor not in t:
-        print("KO  : customize-partitions.js non ha la forma attesa, non lo tocco")
+        print("KO  : customize-partitions.js does not look as expected, not touching it")
         return False
     backup(CUSTPART)
     with open(CUSTPART, "w", encoding="utf-8") as f:
         f.write(t.replace(anchor, CUSTPART_PATCH + anchor, 1))
-    print("OK  : customize-partitions.js -> il predefinito va in cima al menu")
+    print("OK  : customize-partitions.js -> the default goes to the top of the menu")
     return True
 
 
@@ -259,7 +259,7 @@ SLIDESHOW_ADDONS = "/usr/lib/penguins-eggs/addons/*/theme/calamares/branding/sho
 def install_slideshow():
     src = os.path.normpath(SLIDESHOW_SRC)
     if not os.path.exists(src):
-        print("ATTENZIONE: manca", src)
+        print("WARNING: missing", src)
         return False
 
     sorgenti = 0
@@ -277,11 +277,11 @@ def install_slideshow():
         shutil.copy(src, dst)
         generati += 1
 
-    print("OK  : presentazione multilingua in %d sorgenti di eggs e %d branding generati"
+    print("OK  : multilingual slideshow in %d eggs sources and %d generated brandings"
           % (sorgenti, generati))
     if sorgenti == 0:
-        print("ATTENZIONE: nessun addon di eggs trovato in %s" % SLIDESHOW_ADDONS)
-        print("            senza quello, la produce la sovrascrivera' di nuovo")
+        print("WARNING: no eggs addon found in %s" % SLIDESHOW_ADDONS)
+        print("            without it, produce will overwrite it again")
     return sorgenti > 0
 
 
@@ -326,21 +326,21 @@ def scrivi_sottovolumi(percorso):
         t = f.read()
     i = t.find("btrfsSubvolumes:")
     if i == -1:
-        print("ATTENZIONE: %s non ha btrfsSubvolumes, non lo tocco" % percorso)
+        print("WARNING: %s has no btrfsSubvolumes, not touching it" % percorso)
         return False
     m = re.search(r"^btrfsSwapSubvol:", t[i:], re.M)
     if not m:
-        print("ATTENZIONE: %s non ha btrfsSwapSubvol, non so dove finisce l'elenco"
+        print("WARNING: %s has no btrfsSwapSubvol, I do not know where the list ends"
               % percorso)
         return False
     nuovo = t[:i] + WANT_SUBVOLS + "\n" + t[i + m.start():]
     if nuovo == t:
-        print("      gia' a posto:", percorso)
+        print("      already fine:", percorso)
         return True
     backup(percorso)
     with open(percorso, "w", encoding="utf-8", newline="\n") as f:
         f.write(nuovo)
-    print("OK  : sottovolumi (con /@games) scritti in", percorso)
+    print("OK  : subvolumes (with /@games) written to", percorso)
     return True
 
 
@@ -394,10 +394,10 @@ def aggancia_pulizia(percorso):
     for vecchio in ("shellprocess@pulizia_live",):
         s = "\n".join(r for r in s.split("\n") if vecchio not in r)
         if s != orig:
-            print("      tolto dalla sequenza il vecchio %s" % vecchio)
+            print("      removed the old %s from the sequence" % vecchio)
     s, aggiunta = dichiara_istanza(s)
     if aggiunta:
-        print("OK  : istanza %s dichiarata in %s" % (PULIZIA_ID, percorso))
+        print("OK  : instance %s declared in %s" % (PULIZIA_ID, percorso))
 
     if PULIZIA_NOME not in s.split("sequence:")[-1]:
         messo = False
@@ -405,15 +405,15 @@ def aggancia_pulizia(percorso):
             if riga in s:
                 sp = riga[:len(riga) - len(riga.lstrip())]
                 s = s.replace(riga, riga + sp + "- " + PULIZIA_NOME + "\n", 1)
-                print("OK  : %s agganciato dopo removeuser in %s"
+                print("OK  : %s added after removeuser in %s"
                       % (PULIZIA_NOME, percorso))
                 messo = True
                 break
         if not messo:
-            print("ATTENZIONE: in %s non c'e' removeuser: il passo non e' agganciato"
+            print("WARNING: there is no removeuser in %s: the step is not added"
                   % percorso)
     if s == orig:
-        print("      gia' a posto:", percorso)
+        print("      already fine:", percorso)
         return True
     backup(percorso)
     with open(percorso, "w", encoding="utf-8", newline="\n") as f:
@@ -425,24 +425,24 @@ def main():
     patch_eggs_fslist()
     install_slideshow()
     if not os.path.isdir(MODDIR):
-        raise SystemExit("FATAL: %s non esiste — eggs ha gia' generato la config?" % MODDIR)
+        raise SystemExit("FATAL: %s does not exist — has eggs generated the config yet?" % MODDIR)
 
     # 1) the eggs templates: these are what ends up in the ISO
     if not TPLDIRS:
-        print("ATTENZIONE: nessun template sotto /etc/penguins-eggs.d/distros/*/calamares/modules")
-        print("            senza il template la correzione NON entrera' nella ISO")
+        print("WARNING: no template under /etc/penguins-eggs.d/distros/*/calamares/modules")
+        print("            without the template the fix will NOT get into the ISO")
     for d in TPLDIRS:
         tpl = os.path.join(d, "shellprocess@boot_reconfigure.yaml")
         backup(tpl)
         with open(tpl, "w", encoding="utf-8") as f:
             f.write(RECONF_BODY)
-        print("OK  : scritto il TEMPLATE", tpl)
+        print("OK  : wrote the TEMPLATE", tpl)
 
     # 2) and the live configuration, for consistency
     backup(RECONF)
     with open(RECONF, "w", encoding="utf-8") as f:
         f.write(RECONF_BODY)
-    print("OK  : scritto", RECONF)
+    print("OK  : wrote", RECONF)
 
     # 2b) the autologin cleanup step: template + live config
     #     + the hook in the sequence, in the two places that matter.
@@ -451,15 +451,15 @@ def main():
             v = os.path.join(d, vecchio)
             if os.path.exists(v):
                 os.remove(v)
-                print("      rimosso il file del vecchio passo", v)
+                print("      removed the file of the old step", v)
     for d in TPLDIRS:
         tpl = os.path.join(d, PULIZIA_NOME + ".yaml")
         with open(tpl, "w", encoding="utf-8", newline="\n") as f:
             f.write(PULIZIA_BODY)
-        print("OK  : scritto il TEMPLATE", tpl)
+        print("OK  : wrote the TEMPLATE", tpl)
     with open(PULIZIA, "w", encoding="utf-8", newline="\n") as f:
         f.write(PULIZIA_BODY)
-    print("OK  : scritto", PULIZIA)
+    print("OK  : wrote", PULIZIA)
     for d in TPLDIRS:
         aggancia_pulizia(os.path.join(os.path.dirname(d), "settings.yaml"))
     aggancia_pulizia("/etc/calamares/settings.conf")
@@ -478,12 +478,12 @@ def main():
                     t = t.replace(a, b)
             t, fslist = btrfs_first(t)
             if fslist:
-                print("      elenco filesystem:", " ".join(fslist))
+                print("      filesystem list:", " ".join(fslist))
             if t != orig:
                 backup(f)
                 with open(f, "w", encoding="utf-8") as fh:
                     fh.write(t)
-                print("OK  : partizionamento corretto in", f)
+                print("OK  : partitioning fixed in", f)
             fs = "btrfs" if 'defaultFileSystemType:  "btrfs"' in t or "defaultFileSystemType: btrfs" in t else "?"
             sw = "file" if "initialSwapChoice: file" in t else "?"
             print("      %s -> filesystem=%s swap=%s" % (name, fs, sw))
@@ -497,16 +497,16 @@ def main():
         with open(mount, encoding="utf-8") as f:
             s = f.read()
         if "/@boot" in s:
-            print("ATTENZIONE: mount.conf contiene un sottovolume @boot — GRUB non lo trovera'")
+            print("WARNING: mount.conf holds a @boot subvolume — GRUB will not find it")
     else:
-        print("ATTENZIONE: manca", mount)
+        print("WARNING: missing", mount)
 
     boot = os.path.join(MODDIR, "bootloader.conf")
     if os.path.exists(boot):
         with open(boot, encoding="utf-8") as f:
             s = f.read()
         print("info: installEFIFallback =",
-              "true" if "installEFIFallback: true" in s else "NON impostato a true")
+              "true" if "installEFIFallback: true" in s else "NOT set to true")
 
     seq = "/etc/calamares/settings.conf"
     if os.path.exists(seq):
@@ -515,21 +515,21 @@ def main():
         i_boot = s.find("- bootloader\n")
         i_reco = s.find("- shellprocess@boot_reconfigure")
         if i_boot == -1 or i_reco == -1:
-            print("ATTENZIONE: non trovo i due moduli nella sequenza di settings.conf")
+            print("WARNING: cannot find the two modules in the sequence of settings.conf")
         elif i_reco < i_boot:
-            print("ATTENZIONE: boot_reconfigure viene PRIMA di bootloader: il fix non avrebbe effetto")
+            print("WARNING: boot_reconfigure comes BEFORE bootloader: the fix would have no effect")
         else:
-            print("OK  : boot_reconfigure viene dopo bootloader nella sequenza")
+            print("OK  : boot_reconfigure comes after bootloader in the sequence")
 
         i_rem = s.find("- removeuser")
         i_pul = s.find("- " + PULIZIA_NOME)
         if i_pul == -1:
-            print("ATTENZIONE: manca %s: l'accesso automatico della live"
-                  " resterebbe nel sistema installato" % PULIZIA_NOME)
+            print("WARNING: %s is missing: the automatic login of the live"
+                  " system would stay in the installed one" % PULIZIA_NOME)
         elif i_rem != -1 and i_pul < i_rem:
-            print("ATTENZIONE: la pulizia viene PRIMA di removeuser: non avrebbe effetto")
+            print("WARNING: the cleanup comes BEFORE removeuser: it would have no effect")
         else:
-            print("OK  : la pulizia dell'accesso automatico viene dopo removeuser")
+            print("OK  : the automatic login cleanup comes after removeuser")
 
 
 def sospendi_snapshot():
@@ -556,22 +556,22 @@ def sospendi_snapshot():
     """
     f = os.path.join(MODDIR, "shellprocess@boot_deploy.conf")
     if not os.path.exists(f):
-        print("ATTENZIONE: manca shellprocess@boot_deploy.conf, non sospendo grub-btrfs")
+        print("WARNING: shellprocess@boot_deploy.conf is missing, not suspending grub-btrfs")
         return
     with open(f, encoding="utf-8") as fh:
         s = fh.read()
     if "skillfish-grub-btrfs" in s:
-        print("OK  : grub-btrfs gia' sospeso in boot_deploy")
+        print("OK  : grub-btrfs already suspended in boot_deploy")
         return
     s = s.rstrip("\n") + (
-        "\n    # Sospende il rilevatore di snapshot PRIMA di grub-mkconfig: con snapshot\n"
-        "    # gia' sul bersaglio fallisce con 32 dentro il chroot. Lo riaccende\n"
-        "    # shellprocess@boot_reconfigure.\n"
+        "\n    # Suspends the snapshot detector BEFORE grub-mkconfig: with snapshots\n"
+        "    # already on the target it fails with 32 inside the chroot. It is\n"
+        "    # switched on again by shellprocess@boot_reconfigure.\n"
         "    - >-\n"
         "      ${ROOT}/usr/local/bin/skillfish-grub-btrfs spegni ${ROOT} || true\n")
     with open(f, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(s)
-    print("OK  : grub-btrfs sospeso durante l'installazione (boot_deploy)")
+    print("OK  : grub-btrfs suspended during the installation (boot_deploy)")
 
     # ⚠️ AND THAT IS NOT ENOUGH. Verified by opening the ISO of 19/08/2026: eggs
     # REGENERATES shellprocess@boot_deploy.conf while producing - in the image the
@@ -587,9 +587,9 @@ def sospendi_snapshot():
     sgb = "/usr/local/bin/skillfish-grub-btrfs"
     if os.path.exists(sgb):
         subprocess.run([sgb, "spegni"], check=False)
-        print("OK  : rilevatore sospeso anche sulla macchina che produce")
+        print("OK  : detector suspended on the producing machine too")
     else:
-        print("ATTENZIONE: manca %s, l'immagine partira' col rilevatore acceso" % sgb)
+        print("WARNING: %s is missing, the image will start with the detector on" % sgb)
 
 
 def verify():
@@ -605,23 +605,23 @@ def verify():
                 t = fh.read()
             bad = []
             if '"ext4"' in t and 'defaultFileSystemType:  "ext4"' in t:
-                bad.append("filesystem ancora ext4")
+                bad.append("filesystem still ext4")
             if "initialSwapChoice: none" in t:
-                bad.append("swap ancora none")
+                bad.append("swap still none")
             fs = re.search(r"^availableFileSystemTypes:\s*\n\s*-\s*(\S+)", t, re.M)
             if fs and fs.group(1) != "btrfs":
-                bad.append("nel menu comparirebbe %s per primo" % fs.group(1))
+                bad.append("the menu would show %s first" % fs.group(1))
             print(("KO  : %s -> %s" % (f, ", ".join(bad))) if bad
-                  else "OK  : %s -> btrfs + swap su file" % f)
+                  else "OK  : %s -> btrfs + swap file" % f)
             if bad:
                 ok = False
 
     if os.path.exists(CUSTPART):
         with open(CUSTPART, encoding="utf-8") as f:
             if CUSTPART_MARK in f.read():
-                print("OK  : eggs mettera' il filesystem predefinito in cima al menu")
+                print("OK  : eggs will put the default filesystem at the top of the menu")
             else:
-                print("KO  : customize-partitions.js NON corretto: il menu proporra' ext4")
+                print("KO  : customize-partitions.js NOT fixed: the menu will offer ext4")
                 ok = False
 
     # ⚠️ HAVING THE FOUR LANGUAGES IS NOT ENOUGH: they must be written properly.
@@ -638,22 +638,22 @@ def verify():
             t = f.read()
         manca = []
         if not ('"pl":' in t and '"uk":' in t and "Qt.locale()" in t):
-            manca.append("non e' in quattro lingue")
+            manca.append("not in four languages")
         if not any(c in t for c in diacritici):
-            manca.append("il polacco non ha un solo segno diacritico")
+            manca.append("the Polish has not a single diacritic")
         if not re.search(u"[Ѐ-ӿ]", t):
-            manca.append("l'ucraino non ha caratteri cirillici")
+            manca.append("the Ukrainian has no Cyrillic characters")
         if manca:
             print("KO  : %s -> %s" % (d, "; ".join(manca)))
             ok = False
         else:
-            print("OK  : %s -> presentazione in quattro lingue, scritte per bene" % d)
+            print("OK  : %s -> slideshow in four languages, properly written" % d)
 
     targets = [(os.path.join(d, "shellprocess@boot_reconfigure.yaml"), "template eggs")
-               for d in TPLDIRS] + [(RECONF, "config viva")]
+               for d in TPLDIRS] + [(RECONF, "live config")]
     for path, what in targets:
         if not os.path.exists(path):
-            print("KO  : manca %s (%s)" % (path, what)); ok = False; continue
+            print("KO  : missing %s (%s)" % (path, what)); ok = False; continue
         with open(path, encoding="utf-8") as f:
             t = f.read()
         # ⚠️ It used to look for three strings that were there anyway, so the
@@ -664,27 +664,27 @@ def verify():
                             "update-initramfs -c -k",
                                "skillfish-grub-btrfs riaccendi") if k not in t]
         if miss:
-            print("KO  : %s (%s) senza: %s" % (path, what, ", ".join(miss))); ok = False
+            print("KO  : %s (%s) without: %s" % (path, what, ", ".join(miss))); ok = False
         else:
-            print("OK  : %s (%s) contiene tutte le correzioni" % (path, what))
+            print("OK  : %s (%s) holds all the fixes" % (path, what))
 
     # The subvolumes, template included. ⚠️ This check was missing, and it is why
     # an ISO shipped without /@games while the rest of the chain was there: what
     # the script knows does not count, what ends up in the file does.
     for path, what in ([(os.path.join(d, "mount.yaml"), "template eggs")
                         for d in TPLDIRS] + [(os.path.join(MODDIR, "mount.conf"),
-                                              "config viva")]):
+                                              "live config")]):
         if not os.path.exists(path):
-            print("KO  : manca %s (%s)" % (path, what)); ok = False; continue
+            print("KO  : missing %s (%s)" % (path, what)); ok = False; continue
         with open(path, encoding="utf-8") as f:
             t = f.read()
         if "subvolume: /@games" not in t:
-            print("KO  : %s (%s) senza /@games: i giochi finirebbero dentro @"
+            print("KO  : %s (%s) without /@games: the games would end up inside @"
                   % (path, what)); ok = False
         elif "/@boot" in t:
-            print("KO  : %s (%s) ha un sottovolume @boot" % (path, what)); ok = False
+            print("KO  : %s (%s) has a @boot subvolume" % (path, what)); ok = False
         else:
-            print("OK  : %s (%s) -> sottovolumi con /@games" % (path, what))
+            print("OK  : %s (%s) -> subvolumes with /@games" % (path, what))
 
     # The step that runs after removeuser. THREE things are needed together, and
     # one out of place is enough for nothing to happen without anyone noticing:
@@ -695,31 +695,31 @@ def verify():
     for d in TPLDIRS:
         path = os.path.join(d, PULIZIA_NOME + ".yaml")
         if not os.path.exists(path):
-            print("KO  : manca %s (template del passo)" % path); ok = False
+            print("KO  : missing %s (template of the step)" % path); ok = False
         else:
             with open(path, encoding="utf-8") as f:
                 t = f.read()
             manca = [k for k in ("skillfish-clean-live-autologin",
                                  "skillfish-games-subvolume prepara") if k not in t]
             if manca:
-                print("KO  : %s senza: %s" % (path, ", ".join(manca))); ok = False
+                print("KO  : %s without: %s" % (path, ", ".join(manca))); ok = False
             else:
-                print("OK  : %s (template del passo)" % path)
+                print("OK  : %s (template of the step)" % path)
 
         seq = os.path.join(os.path.dirname(d), "settings.yaml")
         if not os.path.exists(seq):
-            print("KO  : manca %s" % seq); ok = False; continue
+            print("KO  : missing %s" % seq); ok = False; continue
         with open(seq, encoding="utf-8") as f:
             t = f.read()
         if ("id: " + PULIZIA_ID) not in t:
-            print("KO  : %s non dichiara l'istanza %s: il passo non eseguirebbe"
-                  " niente" % (seq, PULIZIA_ID)); ok = False
+            print("KO  : %s does not declare the instance %s: the step would run"
+                  " nothing" % (seq, PULIZIA_ID)); ok = False
         elif PULIZIA_NOME not in t.split("sequence:")[-1]:
-            print("KO  : %s non ha %s nella sequenza" % (seq, PULIZIA_NOME)); ok = False
+            print("KO  : %s does not have %s in the sequence" % (seq, PULIZIA_NOME)); ok = False
         elif t.rfind(PULIZIA_NOME) < t.find("- removeuser"):
-            print("KO  : %s: il passo viene prima di removeuser" % seq); ok = False
+            print("KO  : %s: the step comes before removeuser" % seq); ok = False
         else:
-            print("OK  : %s -> istanza dichiarata e passo dopo removeuser" % seq)
+            print("OK  : %s -> instance declared and step after removeuser" % seq)
     return ok
 
 

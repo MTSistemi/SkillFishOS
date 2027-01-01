@@ -40,7 +40,7 @@ SDDM
 # installing in a virtual machine on 12/09/2026: `loginctl` said Type=wayland.
 if [ -x /usr/local/bin/skillfish-sessione-x11 ]; then
     /usr/local/bin/skillfish-sessione-x11
-    echo "[sddm] sessione predefinita: $(grep -h Session= /var/lib/sddm/state.conf 2>/dev/null | tail -1)"
+    echo "[sddm] default session: $(grep -h Session= /var/lib/sddm/state.conf 2>/dev/null | tail -1)"
 else
-    echo "[sddm] ATTENZIONE: manca skillfish-sessione-x11 (skillfish-boot non e' entrato)"
+    echo "[sddm] WARNING: skillfish-sessione-x11 is missing (skillfish-boot did not get in)"
 fi

@@ -27,9 +27,9 @@ SRC=/usr/share/skillfish/skillfish-wallpaper.png
 PKG=/usr/share/wallpapers/SkillFishOS
 LNF=/usr/share/plasma/look-and-feel/org.skillfish.steampunk/contents/defaults
 
-[ -f "$SRC" ] || { echo "FATAL: manca $SRC" >&2; exit 1; }
+[ -f "$SRC" ] || { echo "FATAL: $SRC is missing" >&2; exit 1; }
 
-echo "=== creo il pacchetto wallpaper ==="
+echo "=== creating the wallpaper package ==="
 mkdir -p "$PKG/contents/images" "$PKG/contents/screenshots"
 
 # Plasma picks the image from its name <width>x<height>.png
@@ -41,7 +41,7 @@ print(struct.unpack('>II', d[16:24])[0], struct.unpack('>II', d[16:24])[1])
 PY
 )
 EOF
-echo "  risoluzione rilevata: ${W}x${H}"
+echo "  resolution found: ${W}x${H}"
 
 cp -f "$SRC" "$PKG/contents/images/${W}x${H}.png"
 cp -f "$SRC" "$PKG/contents/screenshots/${W}x${H}.png"
@@ -64,11 +64,11 @@ cat > "$PKG/metadata.json" <<'JSON'
 }
 JSON
 
-echo "  creato $PKG"
-find "$PKG" -type f -printf '     %p (%s byte)\n'
+echo "  created $PKG"
+find "$PKG" -type f -printf '     %p (%s bytes)\n'
 
 echo
-echo "=== punto il look-and-feel al pacchetto invece che al file ==="
+echo "=== pointing the look-and-feel at the package instead of the file ==="
 if [ -f "$LNF" ]; then
     [ -f "$LNF.skfbak" ] || cp "$LNF" "$LNF.skfbak"
     if grep -q '^Image=' "$LNF"; then
@@ -76,19 +76,19 @@ if [ -f "$LNF" ]; then
     else
         printf '\n[Wallpaper]\nImage=%s\n' "$PKG" >> "$LNF"
     fi
-    echo "  ora dichiara:"
+    echo "  it now says:"
     grep -A 1 '\[Wallpaper\]' "$LNF" | sed 's/^/     /'
 else
-    echo "  ATTENZIONE: manca $LNF"
+    echo "  WARNING: $LNF is missing"
 fi
 
 echo
-echo "=== allineo anche la configurazione di skel ==="
+echo "=== bringing the skel configuration in line too ==="
 for f in /etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc \
          /home/*/.config/plasma-org.kde.plasma.desktop-appletsrc; do
     [ -f "$f" ] || continue
     grep -q 'skillfish-wallpaper.png' "$f" || continue
-    echo "     $f (lasciato com'e': il percorso diretto funziona per chi ce l'ha gia')"
+    echo "     $f (left as it is: the direct path works for those who already have it)"
 done
 echo
-echo "fatto. Il pacchetto va spedito da skillfish-theme, vedi build-debs-ci.sh"
+echo "done. The package must be shipped by skillfish-theme, see build-debs-ci.sh"

@@ -38,7 +38,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 # they create empty files - and the first thing to break was the site.
 MIRROR = [
     ("GitHub Pages", "https://mtsistemi.github.io/SkillFishOS"),
-    ("casa", "https://deb.skillfishos.com"),
+    ("home", "https://deb.skillfishos.com"),
 ]
 
 
@@ -60,50 +60,50 @@ def impronta_release(base):
 
 def main():
     if len(sys.argv) < 2:
-        sys.exit("uso: publish-all.py <versione>   (esempio: 26.08.55)")
+        sys.exit("usage: publish-all.py <version>   (example: 26.08.55)")
     versione = sys.argv[1]
 
-    print("=== 1. archivio e mirror di casa, dal container ===")
+    print("=== 1. archive and home mirror, from the container ===")
     r = sul_container("skillfish-rilascio --pubblica")
     coda = (r.stdout or r.stderr).strip().split("\n")
     for riga in coda[-6:]:
         print("   " + riga)
     if r.returncode != 0:
-        sys.exit("   !! il rilascio dal container e' fallito, non proseguo")
+        sys.exit("   !! the release from the container failed, stopping")
 
     print()
-    print("=== 2. GitHub Pages, da qui ===")
+    print("=== 2. GitHub Pages, from here ===")
     sinc = os.path.join(QUI, "sync-ghpages.py")
     if not os.path.exists(sinc):
-        sys.exit("   !! manca %s" % sinc)
+        sys.exit("   !! %s is missing" % sinc)
     r = subprocess.run([sys.executable, "-u", sinc, versione], capture_output=True, text=True)
     for riga in (r.stdout or r.stderr).strip().split("\n")[-8:]:
         print("   " + riga)
     if r.returncode != 0:
-        sys.exit("   !! la sincronizzazione con Pages e' fallita")
+        sys.exit("   !! the sync with Pages failed")
 
     print()
-    print("=== 3. sono davvero pari? ===")
+    print("=== 3. are they really level? ===")
     # Pages takes a moment to serve the new commit: we wait, but not forever.
-    # Better to say «non combaciano» than to say «fatto» and hope.
+    # Better to say «they do not match» than to say «done» and hope.
     for tentativo in range(6):
         if tentativo:
             time.sleep(20)
         impronte = [(nome, impronta_release(url)) for nome, url in MIRROR]
         for nome, imp in impronte:
-            print("   %-14s %s" % (nome, (imp or "non risponde")[:16]))
+            print("   %-14s %s" % (nome, (imp or "no answer")[:16]))
         valori = set(i for _, i in impronte if i)
         if len(valori) == 1 and all(i for _, i in impronte):
             print()
-            print("   TUTTI PARI: %d mirror, stesso Release." % len(MIRROR))
+            print("   ALL LEVEL: %d mirrors, same Release." % len(MIRROR))
             return 0
         if tentativo < 5:
-            print("   ...non ancora, riprovo fra 20 secondi")
+            print("   ...not yet, trying again in 20 seconds")
     print()
-    print("   !! I MIRROR NON COMBACIANO.")
-    print("      Con il ripiego attivo un client puo' prendere il Release vecchio")
-    print("      da un mirror e vedersi rifiutare l'aggiornamento. Va sistemato")
-    print("      prima di considerare pubblicata questa versione.")
+    print("   !! THE MIRRORS DO NOT MATCH.")
+    print("      With the fallback on, a client can take the old Release from one")
+    print("      mirror and have the update refused. This must be fixed before")
+    print("      this version counts as published.")
     return 1
 
 

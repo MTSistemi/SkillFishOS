@@ -36,10 +36,10 @@ printf '  %s\n' "${DEBS[@]}"
 # where the private key is not available.
 CRT="$(cd "$(dirname "$0")/.." && pwd)/secureboot/SkillFishOS-SB.crt"
 if [ ! -f "$CRT" ]; then
-    echo "ERRORE: manca il certificato pubblico $CRT" >&2
+    echo "ERROR: the public certificate $CRT is missing" >&2
     exit 1
 fi
-command -v sbverify >/dev/null 2>&1 || { echo "ERRORE: manca sbverify (apt install sbsigntool)" >&2; exit 1; }
+command -v sbverify >/dev/null 2>&1 || { echo "ERROR: sbverify is missing (apt install sbsigntool)" >&2; exit 1; }
 
 nudi=0
 for deb in "${DEBS[@]}"; do
@@ -50,17 +50,17 @@ for deb in "${DEBS[@]}"; do
     k=$(find "$t/boot" -maxdepth 1 -name 'vmlinuz-*' 2>/dev/null | head -1)
     # ⚠️ look at the TEXT: sbverify exits 0 even without a signature.
     if [ -n "$k" ] && sbverify --cert "$CRT" "$k" 2>&1 | grep -q 'Signature verification OK'; then
-        printf '  firma ok   %s\n' "$(basename "$deb")"
+        printf '  signed     %s\n' "$(basename "$deb")"
     else
-        printf '  SENZA FIRMA %s\n' "$(basename "$deb")"
+        printf '  NOT SIGNED %s\n' "$(basename "$deb")"
         nudi=$((nudi + 1))
     fi
     rm -rf "$t"
 done
 if [ "$nudi" -gt 0 ]; then
     echo >&2
-    echo "NON pubblico: $nudi kernel non sono firmati." >&2
-    echo "Con Secure Boot acceso non partirebbero, e l'utente non saprebbe perche'." >&2
+    echo "NOT publishing: $nudi kernels are not signed." >&2
+    echo "With Secure Boot on they would not start, and the user would not know why." >&2
     echo >&2
     echo "  kernel-build/scripts/sign-kernel.sh $DEBS_DIR/linux-image-*.deb" >&2
     echo >&2

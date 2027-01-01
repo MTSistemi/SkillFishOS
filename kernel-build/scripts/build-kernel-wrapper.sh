@@ -208,7 +208,7 @@ sed -i \
 # is added, the package fails to build instead of coming out with a wrong line
 # inside.
 if grep -q '@[A-Z0-9_]*@' "$OUT/DEBIAN/postinst"; then
-  echo "ERRORE: segnaposto non sostituiti nel postinst:" >&2
+  echo "ERROR: placeholders left unreplaced in the postinst:" >&2
   grep -o '@[A-Z0-9_]*@' "$OUT/DEBIAN/postinst" | sort -u >&2
   exit 1
 fi
@@ -267,7 +267,7 @@ done
 sh -n "$OUT/usr/lib/skillfishos-kernel/nvidia-dkms-fix" || { echo "ERROR: nvidia-dkms-fix is not valid sh" >&2; exit 1; }
 # A postinst that is not valid sh breaks the install at the user's home, not
 # here: check it now.
-sh -n "$OUT/DEBIAN/postinst" || { echo "ERRORE: il postinst non e' sh valido" >&2; exit 1; }
+sh -n "$OUT/DEBIAN/postinst" || { echo "ERROR: the postinst is not valid sh" >&2; exit 1; }
 
 # ⚠️ THE STORE PAGE AND THE ICON GO HERE, not in scripts/build-debs-ci.sh.
 # This file writes this .deb, which is why it was the only package of ours left
@@ -280,4 +280,4 @@ for M in 48 128 256; do
 done
 dpkg-deb --root-owner-group --build "$OUT" "/root/skillfishos-kernel_${WRAPVER}_amd64.deb"
 echo "=== built ==="; dpkg-deb -I "/root/skillfishos-kernel_${WRAPVER}_amd64.deb" | grep -E 'Package|Version|Description' | head -3
-echo "--- quale kernel sceglie il postinst ---"; grep -nE 'KVER="|skillfish-is-bc250' "$OUT/DEBIAN/postinst" | head -8
+echo "--- which kernel the postinst picks ---"; grep -nE 'KVER="|skillfish-is-bc250' "$OUT/DEBIAN/postinst" | head -8

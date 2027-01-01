@@ -29,7 +29,7 @@ HOOK="$QUI/iso/config/hooks/normal/0112-live-session-setup.hook.chroot"
 BANCO=/tmp/banco-prepara-live
 GUASTI=0
 
-[ -f "$HOOK" ] || { echo "non trovo $HOOK"; exit 1; }
+[ -f "$HOOK" ] || { echo "cannot find $HOOK"; exit 1; }
 
 # The hook is a generator: the real code is inside a heredoc, and sh -n on the
 # wrapper does not even look at it.
@@ -37,9 +37,9 @@ rm -rf "$BANCO"; mkdir -p "$BANCO"
 sed -n '/^cat > \/usr\/local\/bin\/skillfish-prepara-live/,/^SCR$/p' "$HOOK" \
     | sed '1d;$d' > "$BANCO/originale.sh"
 
-echo "=== script generato: $(wc -l < "$BANCO/originale.sh") righe ==="
-sh -n "$BANCO/originale.sh" || { echo "   SINTASSI NON VALIDA"; exit 1; }
-echo "   sintassi valida"
+echo "=== generated script: $(wc -l < "$BANCO/originale.sh") lines ==="
+sh -n "$BANCO/originale.sh" || { echo "   INVALID SYNTAX"; exit 1; }
+echo "   syntax ok"
 
 prova() {   # $1 = name, $2 = fake boot line, $3 = user (empty = none)
     local nome="$1" cmdline="$2" utente="$3"
@@ -79,10 +79,10 @@ verifica() {   # $1 = description, $2 = "si" if the thing is expected, $3 = file
     local desc="$1" atteso="$2" file="$3"
     if [ -e "$file" ]; then
         if [ "$atteso" = "si" ]; then echo "   OK    $desc"
-        else echo "   GUASTO: $desc non doveva succedere"; GUASTI=$((GUASTI + 1)); fi
+        else echo "   BROKEN: $desc should not have happened"; GUASTI=$((GUASTI + 1)); fi
     else
-        if [ "$atteso" = "no" ]; then echo "   OK    $desc (giustamente assente)"
-        else echo "   GUASTO: $desc manca"; GUASTI=$((GUASTI + 1)); fi
+        if [ "$atteso" = "no" ]; then echo "   OK    $desc (rightly absent)"
+        else echo "   BROKEN: $desc is missing"; GUASTI=$((GUASTI + 1)); fi
     fi
 }
 
@@ -90,42 +90,42 @@ contiene() {   # $1 = descrizione, $2 = file, $3 = testo atteso
     if grep -q -- "$3" "$2" 2>/dev/null; then
         echo "   OK    $1"
     else
-        echo "   GUASTO: $1 (in $2 non c'e' \"$3\")"; GUASTI=$((GUASTI + 1))
+        echo "   BROKEN: $1 (there is no \"$3\" in $2)"; GUASTI=$((GUASTI + 1))
     fi
 }
 
 # --- 1. live with the live-build user ----------------------------------------
 prova "1-live-user" "BOOT_IMAGE=/live/vmlinuz boot=live components" "user"
 B="$BANCO/1-live-user"
-verifica "accesso automatico scritto"  si "$B/etc/sddm.conf.d/01-live-autologin.conf"
-contiene "nomina l'utente vero"           "$B/etc/sddm.conf.d/01-live-autologin.conf" "User=user"
-contiene "sessione X11, non Wayland"      "$B/etc/sddm.conf.d/01-live-autologin.conf" "Session=plasmax11"
-contiene "corregge anche /etc/sddm.conf"  "$B/etc/sddm.conf" "Session=plasmax11"
-contiene "blocco schermo spento"          "$B/home/user/.config/kscreenlockerrc" "Autolock=false"
-verifica "icona sulla scrivania"       si "$B/home/user/Desktop/calamares.desktop"
+verifica "automatic login written"     si "$B/etc/sddm.conf.d/01-live-autologin.conf"
+contiene "names the real user"            "$B/etc/sddm.conf.d/01-live-autologin.conf" "User=user"
+contiene "X11 session, not Wayland"       "$B/etc/sddm.conf.d/01-live-autologin.conf" "Session=plasmax11"
+contiene "fixes /etc/sddm.conf too"       "$B/etc/sddm.conf" "Session=plasmax11"
+contiene "screen lock off"                "$B/home/user/.config/kscreenlockerrc" "Autolock=false"
+verifica "icon on the desktop"         si "$B/home/user/Desktop/calamares.desktop"
 [ -x "$B/home/user/Desktop/calamares.desktop" ] \
-    && echo "   OK    l'icona e' eseguibile (KDE altrimenti chiede conferma)" \
-    || { echo "   GUASTO: icona non eseguibile"; GUASTI=$((GUASTI + 1)); }
+    && echo "   OK    the icon is executable (otherwise KDE asks to confirm)" \
+    || { echo "   BROKEN: icon not executable"; GUASTI=$((GUASTI + 1)); }
 
 # --- 2. live with the eggs user ----------------------------------------------
 prova "2-live-live" "BOOT_IMAGE=/live/vmlinuz boot=live components" "live"
 B="$BANCO/2-live-live"
-contiene "si adatta al nome diverso" "$B/etc/sddm.conf.d/01-live-autologin.conf" "User=live"
-verifica "icona anche qui"        si "$B/home/live/Desktop/calamares.desktop"
+contiene "adapts to the other name" "$B/etc/sddm.conf.d/01-live-autologin.conf" "User=live"
+verifica "icon here too"          si "$B/home/live/Desktop/calamares.desktop"
 
 # --- 3. installed system: it must touch NOTHING ------------------------------
 prova "3-installato" "BOOT_IMAGE=/vmlinuz root=UUID=abc ro quiet" "mattia"
 B="$BANCO/3-installato"
-verifica "nessun accesso automatico" no "$B/etc/sddm.conf.d/01-live-autologin.conf"
-verifica "blocco schermo non toccato" no "$B/home/mattia/.config/kscreenlockerrc"
-verifica "nessuna icona aggiunta"    no "$B/home/mattia/Desktop/calamares.desktop"
-contiene "sessione lasciata com'era"    "$B/etc/sddm.conf" "Session=plasma.desktop"
+verifica "no automatic login"        no "$B/etc/sddm.conf.d/01-live-autologin.conf"
+verifica "screen lock untouched"      no "$B/home/mattia/.config/kscreenlockerrc"
+verifica "no icon added"             no "$B/home/mattia/Desktop/calamares.desktop"
+contiene "session left as it was"       "$B/etc/sddm.conf" "Session=plasma.desktop"
 
 rm -rf "$BANCO"
 echo
 if [ "$GUASTI" -eq 0 ]; then
-    echo "=== tutto a posto ==="
+    echo "=== all fine ==="
     exit 0
 fi
-echo "=== $GUASTI controlli falliti ==="
+echo "=== $GUASTI checks failed ==="
 exit 1

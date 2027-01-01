@@ -112,7 +112,7 @@ def scarica(url):
         with urllib.request.urlopen(url, timeout=40) as f:
             return f.read().decode("utf-8", "replace")
     except Exception as e:
-        sys.stderr.write("non riesco a leggere %s: %s\n" % (url, e))
+        sys.stderr.write("cannot read %s: %s\n" % (url, e))
         return None
 
 
@@ -164,7 +164,7 @@ def dove_porta(percorso):
     except urllib.error.HTTPError as e:
         return e.code, e.headers.get("Location", "")
     except Exception as e:
-        sys.stderr.write("non riesco a chiedere a %s%s: %s\n" % (SITO, percorso, e))
+        sys.stderr.write("cannot ask %s%s: %s\n" % (SITO, percorso, e))
         return None, None
 
 
@@ -186,7 +186,9 @@ def controlla():
     guai = []
     pub = versioni_pubblicate()
     if pub is None:
-        return ["Could not read the apt archive: check skipped, not failed."]
+        # An archive that does not answer is the business of mirror-check.yml: the
+        # texts are not stale because of it.
+        return None
 
     kern = pub.get("skillfishos-kernel", "")
     kern_corto = kern.split("-")[0]                       # 7.2.0-2 -> 7.2.0
@@ -278,6 +280,9 @@ def controlla():
 
 def main():
     guai = controlla()
+    if guai is None:
+        print("::warning::could not read the apt archive: check skipped")
+        return 3
     if not guai:
         print("All aligned: the texts say what the archive serves.")
         return 0

@@ -21,7 +21,7 @@ import pathlib
 try:
     import paramiko
 except ImportError:
-    sys.exit("manca python3-paramiko:  apt-get install -y python3-paramiko")
+    sys.exit("python3-paramiko is missing:  apt-get install -y python3-paramiko")
 
 RADICE = pathlib.Path("/srv/apt")
 REMOTA = "www/apt"
@@ -30,8 +30,8 @@ CRED = pathlib.Path("/root/.skillfishos/deploy.env")
 
 def credenziali():
     if not CRED.is_file():
-        sys.exit("mancano le credenziali OVH in %s\n"
-                 "   servono le righe OVH_FTP_USER=... e OVH_FTP_PASS=..." % CRED)
+        sys.exit("OVH credentials are missing in %s\n"
+                 "   the lines OVH_FTP_USER=... and OVH_FTP_PASS=... are needed" % CRED)
     dati = {}
     for riga in CRED.read_text(encoding="utf-8").splitlines():
         riga = riga.strip()
@@ -39,7 +39,7 @@ def credenziali():
             chiave, valore = riga.split("=", 1)
             dati[chiave.strip()] = valore.strip()
     if not (dati.get("OVH_FTP_USER") and dati.get("OVH_FTP_PASS")):
-        sys.exit("in %s mancano OVH_FTP_USER o OVH_FTP_PASS" % CRED)
+        sys.exit("OVH_FTP_USER or OVH_FTP_PASS is missing in %s" % CRED)
     return dati
 
 
@@ -49,7 +49,7 @@ def main():
     trasporto = paramiko.Transport((host, 22))
     trasporto.connect(username=dati["OVH_FTP_USER"], password=dati["OVH_FTP_PASS"])
     sftp = paramiko.SFTPClient.from_transport(trasporto)
-    print("   collegato a OVH (%s)" % host)
+    print("   connected to OVH (%s)" % host)
 
     fatte = set()
 
@@ -80,7 +80,7 @@ def main():
         else:
             sftp.put(str(p), remoto)
             quanti += 1
-            print("   su %d: %s" % (quanti, rel))
+            print("   up %d: %s" % (quanti, rel))
 
     locali = set()
     for q in RADICE.rglob("*.deb"):
@@ -102,18 +102,18 @@ def main():
                     try:
                         sftp.remove(percorso)
                         tolti += 1
-                        print("   tolto (obsoleto): %s" % rel)
+                        print("   removed (obsolete): %s" % rel)
                     except IOError:
                         pass
         return tolti
 
     vecchi = spazza(REMOTA + "/pool")
     if vecchi:
-        print("   liberati %d pacchetti obsoleti" % vecchi)
+        print("   freed %d obsolete packages" % vecchi)
 
     sftp.close()
     trasporto.close()
-    print("   FATTO: %d file su https://skillfishos.com/apt" % quanti)
+    print("   DONE: %d files on https://skillfishos.com/apt" % quanti)
 
 
 if __name__ == "__main__":

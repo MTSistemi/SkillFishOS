@@ -28,7 +28,7 @@ secret = $IA_SECRET_KEY
 FINE
 chmod 600 /root/.config/internetarchive/ia.ini
 
-echo "== 1. checksum delle immagini (verifica anche che siano integre)"
+echo "== 1. image checksums (also checks that the images are intact)"
 cd "$ISO"
 for f in SkillFishOS-${VER}-Aetherium-*.iso; do
   [ -f "$f.sha256" ] || sha256sum "$f" > "$f.sha256"
@@ -36,14 +36,14 @@ for f in SkillFishOS-${VER}-Aetherium-*.iso; do
 done
 
 echo
-echo "== 2. note di rilascio da SourceForge"
+echo "== 2. release notes from SourceForge"
 curl -sSL --max-time 120 -o "$ISO/RELEASE-NOTES-${VER}.md" \
   "https://sourceforge.net/projects/skillfishos/files/${VER}-Aetherium/RELEASE-NOTES-${VER}.md/download" \
-  && echo "   prese ($(wc -c < "$ISO/RELEASE-NOTES-${VER}.md") byte)" \
-  || echo "   non scaricate, pazienza"
+  && echo "   downloaded ($(wc -c < "$ISO/RELEASE-NOTES-${VER}.md") bytes)" \
+  || echo "   not downloaded, never mind"
 
 echo
-echo "== 3. i file .torrent"
+echo "== 3. the .torrent files"
 for t in /srv/torrent/*.torrent.added; do
   [ -f "$t" ] || continue
   cp -f "$t" "$ISO/$(basename "${t%.added}")"
@@ -51,7 +51,7 @@ done
 ls -1 "$ISO" | sed 's/^/   /'
 
 echo
-echo "== 4. carico su archive.org come $NOME"
+echo "== 4. uploading to archive.org as $NOME"
 ia upload "$NOME" \
   "$ISO"/SkillFishOS-${VER}-Aetherium-BC250-amd64.iso \
   "$ISO"/SkillFishOS-${VER}-Aetherium-Generic-amd64.iso \
@@ -73,4 +73,4 @@ ia upload "$NOME" \
   2>&1 | sed 's/^/   /'
 
 echo
-echo "== 5. fatto: https://archive.org/details/$NOME"
+echo "== 5. done: https://archive.org/details/$NOME"

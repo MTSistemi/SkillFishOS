@@ -58,10 +58,10 @@ jobs:
           html=$(find "$DIST" -name '*.html' 2>/dev/null | wc -l)
           css=$(find "$DIST" -name '*.css' 2>/dev/null | wc -l)
           img=$(find "$DIST" -path '*img*' -type f 2>/dev/null | wc -l)
-          echo "HTML: $html   CSS: $css   immagini: $img"
-          [ "$html" -ge 100 ] || { echo "::error::solo $html pagine, ne aspettavo un centinaio"; exit 1; }
-          [ "$css"  -ge 1 ]   || { echo "::error::nessun CSS: e' il dist monco che ha gia' rotto il sito"; exit 1; }
-          [ "$img"  -ge 1 ]   || { echo "::error::nessuna immagine"; exit 1; }
+          echo "HTML: $html   CSS: $css   images: $img"
+          [ "$html" -ge 100 ] || { echo "::error::only $html pages, expected about a hundred"; exit 1; }
+          [ "$css"  -ge 1 ]   || { echo "::error::no CSS: this is the half-built dist that already broke the site"; exit 1; }
+          [ "$img"  -ge 1 ]   || { echo "::error::no images"; exit 1; }
 
       - name: Internal links must go somewhere
         run: |
@@ -76,11 +76,11 @@ jobs:
             done > /tmp/rotti.txt
           n=$(wc -l < /tmp/rotti.txt)
           if [ "$n" -gt 0 ]; then
-            echo "::error::$n collegamenti interni non portano da nessuna parte:"
+            echo "::error::$n internal links lead nowhere:"
             head -40 /tmp/rotti.txt
             exit 1
           fi
-          echo "Tutti i collegamenti interni portano a una pagina che esiste."
+          echo "All internal links point to a page that exists."
 
       - name: No links to releases we withdrew
         run: |
@@ -88,11 +88,11 @@ jobs:
           # 26.06, .1, .2 and .3 were withdrawn because they contained private
           # files of the build machine: they must not show up again.
           if grep -rqE 'SkillFishOS-26\.06(\.[123])?-Aetherium' "$DIST" 2>/dev/null; then
-            echo "::error::il sito offre ancora immagini ritirate:"
+            echo "::error::the site still offers withdrawn images:"
             grep -rhoE 'SkillFishOS-26\.06(\.[123])?-Aetherium[^"]*' "$DIST" | sort -u | head -10
             exit 1
           fi
-          echo "Nessun riferimento alle immagini ritirate."
+          echo "No reference to the withdrawn images."
 
       - name: The buttons must serve the release the page announces
         working-directory: .
@@ -116,10 +116,10 @@ jobs:
             fuori=$(grep -rnoE '\]\(/(docs|news|download|roadmap|gallery|hardware|contact|donate)[a-z0-9/-]*\)' "$d" || true)
             altre=$(grep -rnoE "\]\(/(en|pl|uk|it)/[a-z0-9/-]*\)" "$d" | grep -v "](/$lang/" || true)
             if [ -n "$fuori$altre" ]; then
-              echo "::error::i documenti in $lang rimandano fuori dalla propria lingua:"
+              echo "::error::documents in $lang link out of their own language:"
               { echo "$fuori"; echo "$altre"; } | grep . | head -12 | sed 's/^/    /'
               guasti=1
             fi
           done
           [ "$guasti" = 0 ] || exit 1
-          echo "Ogni documento resta nella propria lingua."
+          echo "Every document stays in its own language."

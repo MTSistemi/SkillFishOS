@@ -38,7 +38,7 @@ for f in sorted(pathlib.Path(THEME).rglob("*.svg")):
         continue
     prefix = own_prefix(defined)
     if not prefix:
-        report.append(f"  SKIP (nessun prefisso deducibile): {f.name} -> {orphans}")
+        report.append(f"  SKIP (no prefix can be worked out): {f.name} -> {orphans}")
         skipped += 1
         continue
     new = txt
@@ -47,7 +47,7 @@ for f in sorted(pathlib.Path(THEME).rglob("*.svg")):
         suf = next((s for s in SUFFIXES if o.endswith("_" + s)), None)
         target = f"{prefix}_{suf}" if suf else None
         if not suf or target not in defined:
-            report.append(f"  SKIP (manca {target or '?'} nel file): {f.name} <- #{o}")
+            report.append(f"  SKIP ({target or '?'} is not in the file): {f.name} <- #{o}")
             skipped += 1
             continue
         new = new.replace(f"url(#{o})", f"url(#{target})")
@@ -61,8 +61,8 @@ for f in sorted(pathlib.Path(THEME).rglob("*.svg")):
 
 print("\n".join(report[:40]))
 if len(report) > 40:
-    print(f"  ... e altre {len(report)-40} righe")
-print(f"\n=== {'APPLICATO' if APPLY else 'DRY-RUN'}: {files_changed} file, {changed} riferimenti riscritti, {skipped} saltati ===")
+    print(f"  ... and {len(report)-40} more lines")
+print(f"\n=== {'APPLIED' if APPLY else 'DRY-RUN'}: {files_changed} files, {changed} references rewritten, {skipped} skipped ===")
 
 # Non-zero exit if broken references remain: in dry-run this is the CI guard
 # (qtsvg >= 6.10.2-9 does not paint elements with unresolvable paint ->

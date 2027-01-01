@@ -28,15 +28,15 @@ KEY="$DIR/SkillFishOS-SB.key"
 CRT="$DIR/SkillFishOS-SB.crt"
 
 if [ $# -eq 0 ]; then
-    echo "uso: $0 <linux-image-*.deb> [altri.deb ...]" >&2
+    echo "usage: $0 <linux-image-*.deb> [more.deb ...]" >&2
     exit 2
 fi
 for c in sbsign sbverify sbattach dpkg-deb; do
-    command -v "$c" >/dev/null 2>&1 || { echo "manca $c (apt install sbsigntool)" >&2; exit 1; }
+    command -v "$c" >/dev/null 2>&1 || { echo "$c is missing (apt install sbsigntool)" >&2; exit 1; }
 done
 if [ ! -f "$KEY" ] || [ ! -f "$CRT" ]; then
-    echo "la chiave Secure Boot non e' su questa macchina: $DIR" >&2
-    echo "sta dove si firma, fuori dal repository. Portala qui, oppure firma da li'." >&2
+    echo "the Secure Boot key is not on this machine: $DIR" >&2
+    echo "it lives where signing is done, outside the repository. Bring it here, or sign there." >&2
     exit 1
 fi
 
@@ -52,12 +52,12 @@ for deb in "$@"; do
     nome=$(basename "$deb")
     case "$nome" in
         linux-image-*) ;;
-        *) printf '   %-56s non e un pacchetto immagine, lo salto\n' "$nome"; saltati=$((saltati+1)); continue ;;
+        *) printf '   %-56s is not an image package, skipping it\n' "$nome"; saltati=$((saltati+1)); continue ;;
     esac
     case "$nome" in
-        *-dbg_*) printf '   %-56s pacchetto di debug, lo salto\n' "$nome"; saltati=$((saltati+1)); continue ;;
+        *-dbg_*) printf '   %-56s debug package, skipping it\n' "$nome"; saltati=$((saltati+1)); continue ;;
     esac
-    [ -f "$deb" ] || { echo "   $nome: non esiste" >&2; exit 1; }
+    [ -f "$deb" ] || { echo "   $nome: does not exist" >&2; exit 1; }
 
     tmp=$(mktemp -d)
     # shellcheck disable=SC2064
@@ -66,12 +66,12 @@ for deb in "$@"; do
 
     k=$(find "$tmp/x/boot" -maxdepth 1 -name 'vmlinuz-*' 2>/dev/null | head -1)
     if [ -z "$k" ]; then
-        printf '   %-56s dentro non c e un vmlinuz\n' "$nome"
+        printf '   %-56s there is no vmlinuz inside\n' "$nome"
         rm -rf "$tmp"; trap - EXIT; saltati=$((saltati+1)); continue
     fi
 
     if firmato_da_noi "$k"; then
-        printf '   %-56s gia firmato da noi\n' "$nome"
+        printf '   %-56s already signed by us\n' "$nome"
         rm -rf "$tmp"; trap - EXIT; gia=$((gia+1)); continue
     fi
 
@@ -82,7 +82,7 @@ for deb in "$@"; do
     mv -f "$k.firmato" "$k"
     chmod 0644 "$k"
 
-    firmato_da_noi "$k" || { echo "   $nome: la firma non torna, non lo richiudo" >&2; exit 1; }
+    firmato_da_noi "$k" || { echo "   $nome: the signature does not verify, not repacking it" >&2; exit 1; }
 
     # ⚠️ md5sums must be redone: the vmlinuz has changed, and without this
     # `dpkg -V` reports the package as tampered with at every check.
@@ -93,17 +93,17 @@ for deb in "$@"; do
     fi
 
     dpkg-deb --root-owner-group --build "$tmp/x" "$deb" >/dev/null
-    printf '   %-56s firmato\n' "$nome"
+    printf '   %-56s signed\n' "$nome"
     fatti=$((fatti+1))
     rm -rf "$tmp"; trap - EXIT
 done
 
 echo
-echo "   firmati adesso: $fatti   gia a posto: $gia   saltati: $saltati"
+echo "   signed now: $fatti   already fine: $gia   skipped: $saltati"
 
 # --- counter-check, opening the real packages -------------------------------
 echo
-echo "   controprova (riaperti dal disco):"
+echo "   cross-check (opened again from disk):"
 for deb in "$@"; do
     nome=$(basename "$deb")
     case "$nome" in linux-image-*) ;; *) continue ;; esac
@@ -112,9 +112,9 @@ for deb in "$@"; do
     dpkg-deb -x "$deb" "$tmp" 2>/dev/null || { rm -rf "$tmp"; continue; }
     k=$(find "$tmp/boot" -maxdepth 1 -name 'vmlinuz-*' 2>/dev/null | head -1)
     if [ -n "$k" ] && firmato_da_noi "$k"; then
-        printf '      %-53s firma valida\n' "$nome"
+        printf '      %-53s valid signature\n' "$nome"
     else
-        printf '      %-53s ⚠️ SENZA FIRMA\n' "$nome"
+        printf '      %-53s ⚠️ NOT SIGNED\n' "$nome"
         rm -rf "$tmp"; exit 1
     fi
     rm -rf "$tmp"

@@ -46,7 +46,7 @@ docs() { # docs <pkg>
   local p="$1" d="$OUT/$1/usr/share/doc/$1"
   mkdir -p "$d"
 
-  # --- changelog dai commit veri ---
+  # --- changelog from the real commits ---
   local righe=""
   if [ -f "$OUT/$p/.sources" ] && git -C . rev-parse >/dev/null 2>&1; then
     # shellcheck disable=SC2046
@@ -54,7 +54,7 @@ docs() { # docs <pkg>
               $(sort -u "$OUT/$p/.sources" | tr '\n' ' ') 2>/dev/null \
             | sed 's/[[:space:]]*$//' | awk 'NF' | head -8)
   fi
-  [ -n "$righe" ] || righe="Nessuna modifica ai file di questo pacchetto in questa versione."
+  [ -n "$righe" ] || righe="No change to the files of this package in this version."
 
   {
     printf '%s (%s) unstable; urgency=medium\n\n' "$p" "$VER"
@@ -70,17 +70,17 @@ Upstream-Name: SkillFishOS
 Source: https://github.com/skillfishos/SkillFishOS
 
 Files: *
-Copyright: 2026 Mattia Tadini e collaboratori SkillFishOS
+Copyright: 2026 Mattia Tadini and SkillFishOS contributors
 License: GPL-3+
- Questo programma e' software libero: puoi ridistribuirlo e/o modificarlo nei
- termini della GNU General Public License come pubblicata dalla Free Software
- Foundation, versione 3 o (a tua scelta) una successiva.
+ This program is free software: you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation, either version 3 of the License, or (at your option) any later one.
  .
- E' distribuito nella speranza che sia utile, ma SENZA ALCUNA GARANZIA, senza
- nemmeno la garanzia implicita di COMMERCIABILITA' o IDONEITA' PER UNO SCOPO
- PARTICOLARE. Vedi la GNU General Public License per i dettagli.
+ It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY,
+ without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ PARTICULAR PURPOSE. See the GNU General Public License for more details.
  .
- Su un sistema Debian il testo completo della GPL versione 3 si trova in
+ On a Debian system the full text of the GPL version 3 is in
  /usr/share/common-licenses/GPL-3.
 COPY
 }
@@ -932,7 +932,7 @@ typed $P skillfish-coreunlock-efi skillfish-secureboot skillfish-rollback skillf
 # a single place. So whoever updates the packages also sees the system version go
 # up, instead of staying forever at that of the image they installed from.
 MEDIA=$(tr -d ' \n' < iso/VERSION 2>/dev/null)
-[ -n "$MEDIA" ] || { echo "manca iso/VERSION: non so che versione timbrare" >&2; exit 2; }
+[ -n "$MEDIA" ] || { echo "iso/VERSION is missing: I do not know which version to stamp" >&2; exit 2; }
 # ⚠️ PUT THE REPOSITORY FILE, THEN STAMP THE COPY. Every `put` records the
 # source, and `ctrl` further on builds the changelog by running `git log` on each:
 # given a file from /tmp, git exited 128 and the build died silently.
@@ -961,12 +961,12 @@ LSB
 # /etc/issue and issue.net belong to base-files: divert them too.
 printf 'SkillFishOS %s "Aetherium" \\n \\l\n\n' "$MEDIA" > "$OUT/$P/etc/issue"
 printf 'SkillFishOS %s "Aetherium"\n' "$MEDIA" > "$OUT/$P/etc/issue.net"
-echo "    versione anche in kcm-about-distrorc, lsb-release, issue: $MEDIA"
+echo "    version also in kcm-about-distrorc, lsb-release, issue: $MEDIA"
 sed -i -e "s|^PRETTY_NAME=.*|PRETTY_NAME=\"SkillFishOS ${MEDIA} (Aetherium)\"|" \
        -e "s|^VERSION=.*|VERSION=\"${MEDIA} (Aetherium)\"|" \
        -e "s|^VERSION_ID=.*|VERSION_ID=\"${MEDIA}\"|" \
        "$OUT/$P/usr/lib/os-release"
-echo "    os-release timbrato: $MEDIA"
+echo "    os-release stamped: $MEDIA"
 
 # ⚠️ skillfish-boot IS A DEPENDENCY, and the direction is intended.
 # That package brings the /etc/default/grub.d fragment that sets the board
@@ -1150,9 +1150,9 @@ if [ -d /run/systemd/system ]; then
      && [ "$(/usr/local/bin/skillfish-core-unlock --maschera 2>/dev/null)" = "0xff" ]; then
     mkdir -p /etc/skillfish
     printf '%s\n' \
-      "# Creato aggiornando da una versione in cui lo sblocco era automatico:" \
-      "# questa macchina aveva gia' gli 8 core attivi, quindi li tiene." \
-      "# Si spegne dall'interruttore 8 core in SkillFishOS Tuner." \
+      "# Created when updating from a version where the unlock was automatic:" \
+      "# this machine already had the 8 cores on, so it keeps them." \
+      "# Turn it off with the 8 cores switch in SkillFishOS Tuner." \
       > /etc/skillfish/core-unlock.abilitato
   fi
   # ntsync is needed by Proton: load it now, not at the next reboot
@@ -1201,7 +1201,7 @@ if [ -d /run/systemd/system ]; then
     u=$(sed -n 's/^ *User *= *//p' "$AL" | head -1)
     if [ -n "$u" ] && ! id "$u" >/dev/null 2>&1; then
       rm -f "$AL"
-      echo "SkillFishOS: tolto l'accesso automatico dell'utente «$u», che su questo sistema non esiste"
+      echo "SkillFishOS: removed the automatic login of user «$u», who does not exist on this system"
     fi
   fi
   # and the recovery entries in the menu, right away
@@ -1254,7 +1254,7 @@ if [ -f /etc/locale.gen ]; then
     fi
   done
   if [ "$need" = 1 ]; then
-    echo "skillfish-base: genero i locale it/en/pl/uk (ci vuole qualche secondo)"
+    echo "skillfish-base: generating the it/en/pl/uk locales (this takes a few seconds)"
     locale-gen >/dev/null 2>&1 || true
   fi
 fi
@@ -1270,7 +1270,7 @@ fi
 if [ ! -f /etc/skillfish/thermal-guard.conf ]; then
   mkdir -p /etc/skillfish
   {
-    echo '# Temperatura oltre la quale la CPU viene rallentata di 100 MHz.'
+    echo '# Temperature above which the CPU is slowed down by 100 MHz.'
     echo 'LIMITE=95'
   } > /etc/skillfish/thermal-guard.conf
 fi
@@ -1921,9 +1921,9 @@ import runpy, sys
 runpy.run_path(sys.argv[1], run_name="prova_di_avvio")
 PYAVVIO
   then
-    echo "OK  si avvia: $1"
+    echo "OK  starts: $1"
   else
-    echo "FAIL non si avvia: $1"
+    echo "FAIL does not start: $1"
     sed 's/^/     /' /tmp/avvio.$$ | tail -12
     rm -f /tmp/avvio.$$
     exit 1
@@ -2098,7 +2098,7 @@ for P in skillfish-primo-avvio skillfish-boot skillfish-control-center skillfish
 done
 ls -l "$OUT/out"
 
-echo "== ogni pacchetto ha changelog e copyright? =="
+echo "== does every package have a changelog and a copyright? =="
 # Debian Policy makes them mandatory, and until today they were NOT there: our
 # .debs did not even have /usr/share/doc/<pkg>/. Here we check they are all there,
 # because it is the sort of thing forgotten with the first new package.
@@ -2111,19 +2111,19 @@ for d in "$OUT"/out/*.deb; do
   # happened with skillfish-theme, 839 files).
   dpkg-deb -c "$d" > /tmp/elenco.$$ 2>/dev/null || true
   for f in "usr/share/doc/$p/changelog.Debian.gz" "usr/share/doc/$p/copyright"; do
-    grep -qF "$f" /tmp/elenco.$$ || { echo "FAIL $p: manca $f" >&2; manca=1; }
+    grep -qF "$f" /tmp/elenco.$$ || { echo "FAIL $p: $f is missing" >&2; manca=1; }
   done
-  grep -qF '/.sources' /tmp/elenco.$$ && { echo "FAIL $p: .sources finito dentro il pacchetto" >&2; manca=1; }
+  grep -qF '/.sources' /tmp/elenco.$$ && { echo "FAIL $p: .sources ended up inside the package" >&2; manca=1; }
   rm -f /tmp/elenco.$$
 done
-[ "$manca" = 0 ] && echo "OK  tutti i pacchetti hanno changelog e copyright" || exit 1
+[ "$manca" = 0 ] && echo "OK  all packages have a changelog and a copyright" || exit 1
 
 echo "== content verification (the bogus-deb guard) =="
 notcheck() { # like check, but FAILS if the text is present
-  dpkg-deb --fsys-tarfile "$OUT/out/$1" | tar -xO "$2" | grep -F "$3" >/dev/null   && { echo "FAIL $1: $2 contiene '$3' e non dovrebbe" >&2; exit 1; }   || echo "OK  $1: $2 non contiene '$3'"; }
+  dpkg-deb --fsys-tarfile "$OUT/out/$1" | tar -xO "$2" | grep -F "$3" >/dev/null   && { echo "FAIL $1: $2 contains '$3' and it should not" >&2; exit 1; }   || echo "OK  $1: $2 does not contain '$3'"; }
 # Like check(), but for a file that must EXIST in the staging folder instead of
 # for a string inside a file.
-deve_esserci() { [ -s "$1" ] && echo "OK  $2" || { echo "FAIL manca: $2 ($1)" >&2; exit 1; }; }
+deve_esserci() { [ -s "$1" ] && echo "OK  $2" || { echo "FAIL missing: $2 ($1)" >&2; exit 1; }; }
 check() { dpkg-deb --fsys-tarfile "$OUT/out/$1" | tar -xO "$2" | grep "$3" >/dev/null \
   && echo "OK  $1: $2 contains '$3'" || { echo "FAIL $1: $2 missing '$3'" >&2; exit 1; }; }
 check skillfish-tuner_${VER}_all.deb         ./usr/local/bin/skillfish-tuner-helper  gov-mode
@@ -2150,9 +2150,9 @@ dpkg-deb --fsys-tarfile "$OUT/out/skillfishos-archive-keyring_${VER}_all.deb" > 
 tar -xOf /tmp/kr.$$ ./usr/share/keyrings/skillfishos-archive-keyring.gpg > /tmp/krg.$$ 2>/dev/null || true
 gpg --show-keys --with-colons /tmp/krg.$$ 2>/dev/null | grep "^fpr" > /tmp/krf.$$ || true
 if grep -q "AD1BF591E4DF48164D93BF8A567685099ACF0C94" /tmp/krf.$$; then
-  echo "OK  keyring: contiene la chiave che firma davvero l archivio"
+  echo "OK  keyring: holds the key that really signs the archive"
 else
-  echo "FAIL keyring: la chiave non e quella che firma l archivio" >&2
+  echo "FAIL keyring: the key is not the one that signs the archive" >&2
   cat /tmp/krf.$$ >&2 || true
   rm -f /tmp/kr.$$ /tmp/krg.$$ /tmp/krf.$$; exit 1
 fi
@@ -2162,7 +2162,7 @@ check skillfishos-archive-keyring_${VER}_all.deb ./etc/apt/sources.list.d/skillf
 # the machine is left without an archive: check it.
 check skillfishos-archive-keyring_${VER}_all.deb ./etc/apt/sources.list.d/skillfishos.sources 'URIs: mirror+file:/etc/apt/mirrors/skillfishos.list'
 check skillfishos-archive-keyring_${VER}_all.deb ./etc/apt/mirrors/skillfishos.list 'https://mtsistemi.github.io/SkillFishOS'
-deve_esserci "$OUT/skillfishos-archive-keyring/usr/local/bin/skillfish-aggiorna-mirror" "keyring: lo script che aggiorna i mirror"
+deve_esserci "$OUT/skillfishos-archive-keyring/usr/local/bin/skillfish-aggiorna-mirror" "keyring: the script that updates the mirrors"
 check skillfishos-archive-keyring_${VER}_all.deb ./etc/apt/sources.list.d/skillfishos.sources 'Suites: aetherium'
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-dp-hotswap.sh trigger_hotplug
 check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-dp-hotswap.sh 'card0-DP-1/status'
@@ -2354,8 +2354,8 @@ check    skillfish-dashboard_${VER}_all.deb ./usr/local/bin/skillfish-dashboard-
 # port without -b /terminal. The postinst must mask it: if this line goes away,
 # the fault comes back and nobody connects it to the cause.
 grep -q 'mask ttyd.service' "$OUT/skillfish-dashboard/DEBIAN/postinst" \
-  && echo "OK  postinst della dashboard: ttyd.service mascherato" \
-  || { echo "FATAL: il postinst non maschera ttyd.service" >&2; exit 1; }
+  && echo "OK  dashboard postinst: ttyd.service masked" \
+  || { echo "FATAL: the postinst does not mask ttyd.service" >&2; exit 1; }
 check    skillfish-dashboard_${VER}_all.deb ./etc/systemd/system/skillfish-dashboard.service 'ExecStopPost=/usr/local/bin/skillfish-dashboard-stop'
 notcheck skillfish-dashboard_${VER}_all.deb ./etc/systemd/system/skillfish-dashboard.service 'ExecStopPost=/bin/sh'
 # the fan page, and that it talks to the daemon and not to the PWM
@@ -2370,9 +2370,9 @@ notcheck skillfish-dashboard_${VER}_all.deb ./usr/share/applications/os.skillfis
 #    It is in the postinst, which lives in the control archive and not in the data
 #    one: --fsys-tarfile would not see it, `dpkg-deb -I` is needed.
 if dpkg-deb -I "$OUT/out/skillfish-base_${VER}_all.deb" postinst 2>/dev/null | grep -q 'bc250-smu-oc'; then
-  echo "OK  skillfish-base: la guardia hardware copre anche bc250-smu-oc"
+  echo "OK  skillfish-base: the hardware guard covers bc250-smu-oc too"
 else
-  echo "FAIL skillfish-base: bc250-smu-oc non e' nell'elenco della guardia hardware" >&2; exit 1
+  echo "FAIL skillfish-base: bc250-smu-oc is not in the list of the hardware guard" >&2; exit 1
 fi
 check skillfish-console_${VER}_all.deb       ./opt/skillfish/steam-bin/steamos-session-select flatpak-spawn
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mode    /usr/games
@@ -2386,9 +2386,9 @@ check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-n
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-permessi 'system-talk-name=org.freedesktop.login1'
 check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-console-permessi '/opt/skillfish/steam-bin:ro'
 if dpkg-deb -I "$OUT/out/skillfish-console_${VER}_all.deb" postinst 2>/dev/null | grep -q 'skillfish-console-permessi'; then
-  echo "OK  skillfish-console: il postinst applica i permessi della console"
+  echo "OK  skillfish-console: the postinst applies the console permissions"
 else
-  echo "FAIL skillfish-console: il postinst non chiama skillfish-console-permessi" >&2; exit 1
+  echo "FAIL skillfish-console: the postinst does not call skillfish-console-permessi" >&2; exit 1
 fi
 check skillfish-primo-avvio_${VER}_all.deb     ./usr/local/bin/skillfish-giochi-cartella 'skillfish-console-permessi'
 # and that first boot ADDS to the overrides instead of rewriting them: rewritten,
@@ -2399,7 +2399,7 @@ check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-dashboard
 # as a result on a fresh install it started for nobody.
 # ⚠️ Check the CODE, not the comments: the script EXPLAINS the old defect, so the
 #    string /root rightly appears in a comment.
-dpkg-deb --fsys-tarfile "$OUT/out/skillfish-ai-panel_${VER}_all.deb"   | tar -xO ./usr/local/bin/skillfish-unsloth 2>/dev/null   | grep -vE '^[[:space:]]*#' | grep -qE '/root/\.unsloth|HOME=/root'   && { echo "FATAL: skillfish-unsloth punta ancora a /root nel codice" >&2; exit 1; }   || echo "OK  skillfish-unsloth: il codice non punta piu' a /root"
+dpkg-deb --fsys-tarfile "$OUT/out/skillfish-ai-panel_${VER}_all.deb"   | tar -xO ./usr/local/bin/skillfish-unsloth 2>/dev/null   | grep -vE '^[[:space:]]*#' | grep -qE '/root/\.unsloth|HOME=/root'   && { echo "FATAL: skillfish-unsloth still points to /root in the code" >&2; exit 1; }   || echo "OK  skillfish-unsloth: the code no longer points to /root"
 check    skillfish-ai-panel_${VER}_all.deb ./usr/local/bin/skillfish-unsloth '127.0.0.1'
 dpkg-deb --control "$OUT/out/skillfish-ai-panel_${VER}_all.deb" "$OUT/.ctrl-ai" >/dev/null 2>&1
 grep -q 'systemctl enable skillfish-unsloth' "$OUT/.ctrl-ai/postinst" \
@@ -2535,7 +2535,7 @@ check skillfish-theme_${VER}_all.deb         ./etc/skel/.config/plasma-org.kde.p
 # ...and the icon with that name must be INSIDE our theme. If it is missing, KDE
 # cuts after the hyphen, finds "skillfish" in the theme and draws the stylized
 # fish instead of the brass one, without telling anyone.
-deve_esserci "$OUT/skillfish-theme/usr/share/icons/SkillFishSteampunk/256x256/apps/skillfish-tuner.png" "skillfish-theme: l icona del Tuner e dentro al tema"
+deve_esserci "$OUT/skillfish-theme/usr/share/icons/SkillFishSteampunk/256x256/apps/skillfish-tuner.png" "skillfish-theme: the Tuner icon is inside the theme"
 # Both spellings of every emulator icon must be in the package: the repository
 # only carries the lowercase one, the capitalised one is made at build time.
 for n in $EMU_ICON_ALIASES; do
@@ -2585,9 +2585,9 @@ for _app in apps/fan/skillfish-fan apps/hud/skillfish-hud-editor \
             apps/kernel-manager/skillfish-kernel-manager \
             apps/dashboard/skillfish-remote-manager; do
   if grep -q 'setDesktopFileName' "$_app"; then
-    echo "OK  dice il suo .desktop: $_app"
+    echo "OK  names its .desktop: $_app"
   else
-    echo "FAIL $_app non chiama setDesktopFileName: nella barra si chiamera' python3" >&2
+    echo "FAIL $_app does not call setDesktopFileName: the taskbar will call it python3" >&2
     exit 1
   fi
 done
@@ -2666,7 +2666,7 @@ check skillfish-hub_${VER}_all.deb ./usr/local/lib/skillfish/hub-comune.sh 'perc
 # It used to be in a file called «skillfish-tuner» — an application name holding
 # the logo — and the day the Tuner got its own icon the menu ended up with the
 # sliders.
-deve_esserci "$OUT/skillfish-theme/usr/share/icons/SkillFishSteampunk/256x256/apps/skillfish-menu-button.png" "skillfish-theme: il pesce del pannello"
+deve_esserci "$OUT/skillfish-theme/usr/share/icons/SkillFishSteampunk/256x256/apps/skillfish-menu-button.png" "skillfish-theme: the fish of the panel"
 check skillfish-theme_${VER}_all.deb ./etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc 'customButtonImage=skillfish-menu-button$'
 check skillfish-theme_${VER}_all.deb ./usr/local/bin/skillfish-menu-icon-fix 'org.kde.plasma.kickoff'
 

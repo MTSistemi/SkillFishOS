@@ -59,7 +59,7 @@ CFG
 # We start from Debian's metadata (we are their grub rebuilt) and add our own
 # line. Every distribution does this, and it lets us revoke OUR versions without
 # touching theirs.
-echo "=== metadati SBAT ==="
+echo "=== SBAT metadata ==="
 objcopy -O binary --only-section=.sbat \
     /usr/lib/grub/x86_64-efi/monolithic/grubx64.efi "$W/sbat-debian.csv" 2>/dev/null
 tr -d '\000' < "$W/sbat-debian.csv" | grep -E '^[a-z]' > "$W/sbat.csv"
@@ -67,7 +67,7 @@ printf 'grub.skillfishos,1,SkillFishOS,grub2,2.14-3,https://skillfishos.com\n' >
 sed 's/^/   /' "$W/sbat.csv"
 
 echo
-echo "=== costruisco ==="
+echo "=== building ==="
 # ⚠️ NOT all 293 modules. With all of them the image is 15 MB, and the EFI
 # partition has 16 in total, which must also hold shim (1 MB) and MokManager
 # (0.9 MB). Here is what is really needed: find the medium, draw the menu with
@@ -92,23 +92,23 @@ grub-mkimage -O x86_64-efi -o "$OUT" -c "$W/grub-dentro.cfg" -p /boot/grub \
 ls -sh "$OUT" | sed 's/^/   /'
 
 echo
-echo "=== la configurazione e' davvero dentro? ==="
+echo "=== is the configuration really inside? ==="
 if strings -a "$OUT" | grep -q 'label SkillFishOS'; then
-    echo "   sì, si legge dentro il binario"
+    echo "   yes, it can be read inside the binary"
 else
-    echo "   ⚠️ NO: non la trovo, non ha senso firmarlo" >&2
+    echo "   ⚠️ NO: not found, no point in signing it" >&2
     exit 1
 fi
-strings -a "$OUT" | grep -E '^/boot/grub$' | sort -u | sed 's/^/   prefisso: /'
+strings -a "$OUT" | grep -E '^/boot/grub$' | sort -u | sed 's/^/   prefix: /'
 if objdump -h "$OUT" 2>/dev/null | grep -q '\.sbat'; then
-    echo "   sezione .sbat: c'e'"
+    echo "   .sbat section: present"
 else
-    echo "   ⚠️ sezione .sbat ASSENTE: lo shim lo rifiuterebbe anche firmato" >&2
+    echo "   ⚠️ .sbat section MISSING: the shim would reject it even if signed" >&2
     exit 1
 fi
 
 echo
-echo "=== firmo ==="
+echo "=== signing ==="
 sbattach --remove "$OUT" >/dev/null 2>&1 || true
 sbsign --key "$D/SkillFishOS-SB.key" --cert "$D/SkillFishOS-SB.crt" \
        --output "$OUT.firmato" "$OUT" >/dev/null

@@ -51,6 +51,9 @@ jobs:
           set -e
           if [ "$rc" -eq 0 ]; then
             echo "invecchiato=no" >> "$GITHUB_OUTPUT"
+          elif [ "$rc" -eq 3 ]; then
+            # the archive did not answer: the open issue, if any, stays as it is
+            echo "invecchiato=unknown" >> "$GITHUB_OUTPUT"
           else
             echo "invecchiato=si" >> "$GITHUB_OUTPUT"
           fi

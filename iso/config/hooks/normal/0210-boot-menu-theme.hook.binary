@@ -29,10 +29,10 @@ TEMA_SRC=../chroot/boot/grub/themes/skillfish
 DEST=boot/grub
 
 if [ ! -f "$TEMA_SRC/background.png" ]; then
-    echo "[menu di avvio] ERRORE: manca $TEMA_SRC" >&2
-    echo "[menu di avvio] skillfish-boot non e' entrato nel chroot: senza di" >&2
-    echo "[menu di avvio] lui l'immagine esce con la schermata di live-build," >&2
-    echo "[menu di avvio] segnaposto compresi. Meglio fermarsi." >&2
+    echo "[boot menu] ERROR: $TEMA_SRC is missing" >&2
+    echo "[boot menu] skillfish-boot did not get into the chroot: without it" >&2
+    echo "[boot menu] the image comes out with the live-build screen," >&2
+    echo "[boot menu] placeholders included. Better to stop." >&2
     exit 1
 fi
 
@@ -154,9 +154,9 @@ THEMECFG
 # cannot read ended up in the file, that is characters outside ASCII. It is
 # exactly the mistake I made on 12/09/2026.
 if LC_ALL=C grep -qP '[^\x00-\x7F]' "$DEST/live-theme/theme.txt" 2>/dev/null; then
-    echo "[menu di avvio] ERRORE: caratteri non ASCII dentro theme.txt" >&2
+    echo "[boot menu] ERROR: non-ASCII characters in theme.txt" >&2
     LC_ALL=C grep -nP '[^\x00-\x7F]' "$DEST/live-theme/theme.txt" >&2
     exit 1
 fi
 
-echo "[menu di avvio] tema SkillFishOS: sfondo, font ottone e 1920x1080"
+echo "[boot menu] SkillFishOS theme: background, brass font and 1920x1080"

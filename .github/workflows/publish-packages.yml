@@ -21,7 +21,7 @@ name: Packages — build from git and attach to the release
 
 on:
   push:
-    tags: ['pkg-*']            # esempio: pkg-26.08.26
+    tags: ['pkg-*']            # example: pkg-26.08.26
   workflow_dispatch:
     inputs:
       versione:
@@ -53,10 +53,10 @@ jobs:
           fi
           case "$v" in
             [0-9]*.[0-9]*.[0-9]*) ;;
-            *) echo "::error::versione non riconosciuta: '$v' (attesa tipo 26.08.26)"; exit 1 ;;
+            *) echo "::error::unknown version: '$v' (expected something like 26.08.26)"; exit 1 ;;
           esac
           echo "versione=$v" >> "$GITHUB_OUTPUT"
-          echo "Costruisco la $v"
+          echo "Building $v"
 
       - name: Build every package from the git sources
         run: |
@@ -72,7 +72,7 @@ jobs:
           sha256sum *.deb | tee SHA256SUMS
           ls -l *.deb | awk '{printf "%-52s %8.1f KB\n", $9, $5/1024}'
           n=$(ls *.deb | wc -l)
-          [ "$n" -ge 13 ] || { echo "::error::solo $n pacchetti, ne aspettavo almeno 13"; exit 1; }
+          [ "$n" -ge 13 ] || { echo "::error::only $n packages, expected at least 13"; exit 1; }
 
       - name: Attach them to the release
         uses: softprops/action-gh-release@v3

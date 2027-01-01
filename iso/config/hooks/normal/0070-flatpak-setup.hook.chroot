@@ -15,8 +15,8 @@ flatpak remote-add --system --if-not-exists flathub \
 # arrived, because without it a freshly installed system is left without Steam
 # and without a browser and nobody knows why.
 if [ -x /usr/local/bin/skillfish-primo-avvio ]; then
-    echo "[flatpak] remote pronto; la scelta la fa skillfish-primo-avvio."
+    echo "[flatpak] remote ready; skillfish-primo-avvio makes the choice."
 else
-    echo "[flatpak] ATTENZIONE: manca skillfish-primo-avvio: un sistema"
-    echo "[flatpak] installato da questa immagine non avrebbe nessun browser."
+    echo "[flatpak] WARNING: skillfish-primo-avvio is missing: a system"
+    echo "[flatpak] installed from this image would have no browser."
 fi

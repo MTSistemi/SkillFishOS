@@ -50,11 +50,11 @@ def _credenziali():
     manca = [k for k in ("APT_HOST", "APT_USER", "APT_PASS") if not valori.get(k)]
     if manca:
         sys.exit(
-            "manca %s in %s\n"
-            "   Aggiungi queste righe (il file NON sta nel repository):\n"
+            "%s missing in %s\n"
+            "   Add these lines (the file is NOT in the repository):\n"
             "      APT_HOST=192.168.5.103\n"
             "      APT_USER=root\n"
-            "      APT_PASS=<la password del container>"
+            "      APT_PASS=<the password of the container>"
             % (", ".join(manca), percorso))
     return valori["APT_HOST"], valori["APT_USER"], valori["APT_PASS"]
 
@@ -89,7 +89,7 @@ def butta(percorso):
         return
     shutil.rmtree(percorso, onerror=riprova)
     if os.path.exists(percorso):
-        sys.exit("   non riesco a cancellare %s: chiudi i programmi che lo tengono aperto" % percorso)
+        sys.exit("   cannot delete %s: close the programs that keep it open" % percorso)
 
 # ⚠️ The version is passed in from outside. It used to be written inside, in two
 # places: the safety check and the commit message. At the next release the check
@@ -97,15 +97,15 @@ def butta(percorso):
 # story of the previous release.
 #     python sync-ghpages.py 26.08.26
 if len(sys.argv) < 2:
-    sys.exit("uso: sync-ghpages.py <versione>   (esempio: 26.08.26)")
+    sys.exit("usage: sync-ghpages.py <version>   (example: 26.08.26)")
 VERSIONE = sys.argv[1]
 # ⚠️ Two forms, and rightly so: our applications are numbered 26.08.51, the
 # kernel meta-package uses the Debian form 7.2.0-1. Only the first used to pass,
 # and to publish the kernel one had to bypass this check - that is, remove the
 # safety net on the most delicate release.
 if not re.match(r"^\d+\.\d+\.\d+(-\d+)?$", VERSIONE):
-    sys.exit("versione non riconosciuta: %r (attesa tipo 26.08.26 oppure 7.2.0-1)" % VERSIONE)
-print("   allineo GitHub Pages alla %s" % VERSIONE)
+    sys.exit("unknown version: %r (expected something like 26.08.26 or 7.2.0-1)" % VERSIONE)
+print("   bringing GitHub Pages to %s" % VERSIONE)
 
 
 def scarica_ricorsivo(sftp, remoto, locale):
@@ -183,8 +183,8 @@ c.set_missing_host_key_policy(paramiko.RejectPolicy())
 try:
     c.connect(APT_HOST, username=APT_USER, password=APT_PASS, timeout=40)
 except paramiko.SSHException as e:
-    sys.exit("   FERMO: la chiave host di %s non e' fra quelle conosciute (%s).\n"
-             "   Collegati una volta a mano con «ssh %s@%s» per registrarla."
+    sys.exit("   STOP: the host key of %s is not among the known ones (%s).\n"
+             "   Connect once by hand with «ssh %s@%s» to record it."
              % (APT_HOST, e, APT_USER, APT_HOST))
 sf = c.open_sftp()
 tot = 0
@@ -204,10 +204,10 @@ for chiave in ("skillfishos-archive-keyring.asc", "skillfishos-archive-keyring.g
         pass
 sf.close()
 c.close()
-print("   scaricati dal container: %d file" % tot)
+print("   downloaded from the container: %d files" % tot)
 bad = not_matching(SCARICO)
 if bad:
-    sys.exit("   FERMO: %d file non combaciano con gli indici: %s" % (len(bad), ", ".join(bad[:5])))
+    sys.exit("   STOP: %d files do not match the indexes: %s" % (len(bad), ", ".join(bad[:5])))
 
 # --- 2. the gh-pages branch -------------------------------------------------
 butta(CLONE)
@@ -215,7 +215,7 @@ def _token():
     """The token, from wherever it is.
 
     ⚠️ It used to ask only `gh`, which is on the laptop: on a machine that
-    publishes by itself the script died with "niente token". The order is that
+    publishes by itself the script died with "no token". The order is that
     of trust: the environment for a single run, the 600 file next to the other
     credentials, and gh last.
     """
@@ -266,18 +266,18 @@ def _url_ssh():
 
 url = _url_ssh()
 if url:
-    print("   la chiave ssh di questa macchina e' autorizzata: niente token")
+    print("   the ssh key of this machine is authorised: no token needed")
 else:
     tok = _token()
     if not tok:
-        sys.exit("   ne' chiave ssh ne' token: non posso pubblicare")
+        sys.exit("   neither ssh key nor token: I cannot publish")
     url = REPO.replace("https://", "https://MTSistemi:%s@" % tok)
 r = subprocess.run(["git", "clone", "--depth", "1", "--branch", "gh-pages", url, CLONE],
                    capture_output=True, text=True)
 if r.returncode != 0:
     # git repeats the address in its errors, and the address can hold the token
-    sys.exit("   clone fallito: " + re.sub(r"//[^/@\s]+@", "//***@", r.stderr or "")[:300])
-print("   ramo gh-pages clonato")
+    sys.exit("   clone failed: " + re.sub(r"//[^/@\s]+@", "//***@", r.stderr or "")[:300])
+print("   gh-pages branch cloned")
 
 # --- 3. replacement -----------------------------------------------------------
 # ONLY dists and pool are replaced: index.html, .nojekyll and .gitattributes
@@ -298,7 +298,7 @@ for chiave in ("skillfishos-archive-keyring.asc", "skillfishos-archive-keyring.g
 
 rimasti = [n for n in (".nojekyll", "index.html", ".gitattributes")
            if os.path.exists(os.path.join(CLONE, n))]
-print("   file del sito lasciati intatti: %s" % ", ".join(rimasti))
+print("   site files left untouched: %s" % ", ".join(rimasti))
 
 # --- 4. check BEFORE publishing ---------------------------------------------
 pacchetti = []
@@ -310,31 +310,31 @@ for radice, _, files in os.walk(os.path.join(CLONE, "pool")):
 # and that the tree is not truncated.
 base = [p for p in pacchetti if p.startswith("skillfish-base_")]
 con_versione = [p for p in pacchetti if ("_%s_" % VERSIONE) in p]
-print("   pacchetti nell'albero: %d, alla %s: %s"
-      % (len(pacchetti), VERSIONE, ", ".join(sorted(con_versione)) or "NESSUNO"))
+print("   packages in the tree: %d, at %s: %s"
+      % (len(pacchetti), VERSIONE, ", ".join(sorted(con_versione)) or "NONE"))
 if not base:
-    sys.exit("   FERMO: nell'albero non c'e' skillfish-base, e' monco: non pubblico")
+    sys.exit("   STOP: there is no skillfish-base in the tree, it is incomplete: not publishing")
 if len(pacchetti) < 10:
-    sys.exit("   FERMO: solo %d pacchetti nell'albero, sembra monco: non pubblico"
+    sys.exit("   STOP: only %d packages in the tree, it looks incomplete: not publishing"
              % len(pacchetti))
 if not con_versione:
-    sys.exit("   FERMO: nell'albero non c'e' nessun pacchetto alla %s.\n"
-             "   Hai gia' fatto «skillfish-rilascio --pubblica» sul container?"
+    sys.exit("   STOP: there is no package at %s in the tree.\n"
+             "   Did you already run «skillfish-rilascio --publish» on the container?"
              % VERSIONE)
 
 git("add", "-A")
 git("-c", "user.name=SkillFishOS", "-c", "user.email=info@mtsistemi.it",
     "commit", "-m",
     "apt archive %s\n\n"
-        "Brings GitHub Pages level with skillfishos.com/apt. Installed images\n"
+        "Brings the public archive level with the one of the project. Installed images\n"
         "point their apt source at this branch, so while it lags behind, users\n"
         "silently stop receiving fixes and new images are built with stale\n"
         "packages." % VERSIONE)
 r = git("push", "origin", "gh-pages")
-print("   " + (re.sub(r"//[^/@\s]+@", "//***@", r.stderr or r.stdout).strip().splitlines() or ["push eseguito"])[-1])
+print("   " + (re.sub(r"//[^/@\s]+@", "//***@", r.stderr or r.stdout).strip().splitlines() or ["push done"])[-1])
 if r.returncode != 0:
-    sys.exit("   FERMO: GitHub Pages NON e' stato aggiornato")
+    sys.exit("   STOP: GitHub Pages has NOT been updated")
 
 butta(SCARICO)
 butta(CLONE)
-print("   copie locali rimosse")
+print("   local copies removed")

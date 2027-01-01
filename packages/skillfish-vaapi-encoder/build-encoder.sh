@@ -26,10 +26,10 @@ LAVORO=~/encoder-bc250
 ALBERO=$LAVORO/costruito
 
 for c in cmake glslangValidator pkg-config; do
-    command -v "$c" >/dev/null || { echo "manca $c" >&2; exit 1; }
+    command -v "$c" >/dev/null || { echo "$c is missing" >&2; exit 1; }
 done
 for l in libva libdrm vulkan; do
-    pkg-config --exists "$l" || { echo "manca il pacchetto di sviluppo $l" >&2; exit 1; }
+    pkg-config --exists "$l" || { echo "the development package $l is missing" >&2; exit 1; }
 done
 
 if [ -d "$LAVORO/sorgente/.git" ]; then
@@ -42,17 +42,17 @@ else
 fi
 
 COMMIT=$(git -C "$LAVORO/sorgente" rev-parse --short HEAD)
-echo ">>> ramo $RAMO, commit $COMMIT"
+echo ">>> branch $RAMO, commit $COMMIT"
 
 rm -rf "$ALBERO"
 cmake -S "$LAVORO/sorgente/approach1-compute-encoder" -B "$ALBERO" \
       -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr >/dev/null
 cmake --build "$ALBERO" -j"$(nproc)" --target bc250_drv_video compile_shaders
 
-[ -f "$ALBERO/bc250_drv_video.so" ] || { echo "la libreria non e' uscita" >&2; exit 1; }
+[ -f "$ALBERO/bc250_drv_video.so" ] || { echo "the library was not built" >&2; exit 1; }
 N=$(ls "$ALBERO"/*.spv 2>/dev/null | wc -l)
-[ "$N" -ge 9 ] || { echo "solo $N shader compilati, ne servono 9" >&2; exit 1; }
+[ "$N" -ge 9 ] || { echo "only $N shaders compiled, 9 are needed" >&2; exit 1; }
 
 echo "$COMMIT" > "$LAVORO/commit.txt"
-echo ">>> pronto: $ALBERO ($(stat -c %s "$ALBERO/bc250_drv_video.so") byte, $N shader)"
-echo ">>> adesso: package-encoder.sh"
+echo ">>> ready: $ALBERO ($(stat -c %s "$ALBERO/bc250_drv_video.so") bytes, $N shaders)"
+echo ">>> next: package-encoder.sh"

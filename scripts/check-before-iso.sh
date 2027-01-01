@@ -18,7 +18,7 @@ U=skillfish; UID_N=$(id -u $U 2>/dev/null || echo 1000)
 # ABORTS - the test died instead of giving a result.
 AS="sudo -u $U env XDG_RUNTIME_DIR=/run/user/$UID_N QT_QPA_PLATFORM=offscreen"
 
-sec "1. Le app compilano e sono tradotte"
+sec "1. The apps compile and are translated"
 python3 - <<'PY'
 import ast, io, re, sys
 ph = lambda s: re.findall(r'%(?:\d+\$)?[-+ #0]*[\d.*]*[a-zA-Z%]', s)
@@ -30,9 +30,9 @@ for a in apps:
     try:
         src = io.open(p, encoding="utf-8").read(); t = ast.parse(src)
     except FileNotFoundError:
-        print("  \033[33m??\033[0m   %s: non installato" % a); continue
+        print("  \033[33m??\033[0m   %s: not installed" % a); continue
     except SyntaxError as e:
-        print("  \033[31mNO\033[0m   %s: NON COMPILA (%s)" % (a, e)); continue
+        print("  \033[31mNO\033[0m   %s: DOES NOT COMPILE (%s)" % (a, e)); continue
     D = {}
     for n in ast.walk(t):
         if isinstance(n, ast.Assign) and isinstance(n.value, ast.Dict):
@@ -47,35 +47,35 @@ for a in apps:
     miss = [k for k in ks for d in ("PL", "UK") if k not in D.get(d, {})]
     bad  = [k for k in ks for d in ("PL", "UK") if k in D.get(d, {}) and ph(D[d][k]) != ph(k)]
     if dyn or miss or bad:
-        print("  \033[31mNO\033[0m   %-16s formattate=%s  senza pl/uk=%d  segnaposto errati=%d"
+        print("  \033[31mNO\033[0m   %-16s formatted=%s  without pl/uk=%d  wrong placeholders=%d"
               % (a, dyn or "-", len(miss), len(bad)))
     else:
-        print("  \033[32mOK\033[0m   %-16s %3d chiavi, pl+uk complete, nessuna formattata" % (a, len(ks)))
+        print("  \033[32mOK\033[0m   %-16s %3d keys, pl+uk complete, none formatted" % (a, len(ks)))
 PY
 
-sec "2. Voci di menu: base in inglese, traduzioni presenti"
+sec "2. Menu entries: base in English, translations present"
 for f in /usr/share/applications/os.skillfish.*.desktop /usr/share/applications/skillfish-info.desktop; do
     [ -f "$f" ] || continue
     b=$(basename "$f")
     if ! desktop-file-validate "$f" >/dev/null 2>&1; then
-        ko "$b non valido: $(desktop-file-validate "$f" 2>&1 | head -1 | cut -c1-110)"; continue
+        ko "$b not valid: $(desktop-file-validate "$f" 2>&1 | head -1 | cut -c1-110)"; continue
     fi
     it=$(grep -c '^\(Name\|Comment\|GenericName\)\[it\]=' "$f")
     pl=$(grep -c '^\(Name\|Comment\|GenericName\)\[pl\]=' "$f")
     uk=$(grep -c '^\(Name\|Comment\|GenericName\)\[uk\]=' "$f")
     itl=$(grep -E '^(Name|Comment|GenericName)=' "$f" | grep -cE '\b(Regola|Mostra|Accendi|Monta|Grafici|Sfoglia|Scegli|Installa|Attiva)\b')
-    if [ "$itl" -gt 0 ]; then ko "$b ha il campo BASE in italiano"
-    elif [ "$pl" -eq 0 ] || [ "$uk" -eq 0 ]; then warn "$b senza pl/uk (it=$it pl=$pl uk=$uk)"
+    if [ "$itl" -gt 0 ]; then ko "$b has the BASE field in Italian"
+    elif [ "$pl" -eq 0 ] || [ "$uk" -eq 0 ]; then warn "$b without pl/uk (it=$it pl=$pl uk=$uk)"
     else ok "$b (it=$it pl=$pl uk=$uk)"; fi
 done
 
-sec "3. Icone - con il tema ATTIVO, non con breeze"
+sec "3. Icons - with the ACTIVE theme, not with breeze"
 TEMA=$($AS grep -m1 '^Theme=' /home/$U/.config/kdeglobals 2>/dev/null | cut -d= -f2)
-[ -n "$TEMA" ] && ok "tema attivo: $TEMA" || warn "non leggo il tema attivo"
+[ -n "$TEMA" ] && ok "active theme: $TEMA" || warn "cannot read the active theme"
 if [ -e /usr/share/icons/SkillFishSteampunk/icon-theme.cache ]; then
-    ko "c'e' una icon-theme.cache nel tema steampunk: svuota le icone della barra, va tolta"
+    ko "there is an icon-theme.cache in the steampunk theme: it empties the panel icons, remove it"
 else
-    ok "nessuna icon-theme.cache nel tema steampunk (giusto cosi')"
+    ok "no icon-theme.cache in the steampunk theme (as it should be)"
 fi
 $AS python3 - "$TEMA" <<'PY'
 import sys
@@ -83,7 +83,7 @@ try:
     from PyQt6.QtWidgets import QApplication
     from PyQt6.QtGui import QIcon
 except Exception as e:
-    print("  \033[33m??\033[0m   non posso provare le icone: %s" % e); sys.exit()
+    print("  \033[33m??\033[0m   cannot test the icons: %s" % e); sys.exit()
 a = QApplication(["x"]); QIcon.setThemeSearchPaths(["/usr/share/icons"])
 QIcon.setThemeName(sys.argv[1] or "SkillFishSteampunk")
 def px(n):
@@ -91,49 +91,49 @@ def px(n):
     return sum(1 for y in range(im.height()) for x in range(im.width())
                if im.pixelColor(x, y).alpha() > 0)
 hub, disc, logo = px("skillfish-hub"), px("plasmadiscover"), px("skillfishos")
-if hub == 0:            print("  \033[31mNO\033[0m   skillfish-hub non si risolve")
-elif hub == disc != 0:  print("  \033[32mOK\033[0m   skillfish-hub identica a plasmadiscover (%d px)" % hub)
+if hub == 0:            print("  \033[31mNO\033[0m   skillfish-hub does not resolve")
+elif hub == disc != 0:  print("  \033[32mOK\033[0m   skillfish-hub identical to plasmadiscover (%d px)" % hub)
 else:                   print("  \033[33m??\033[0m   skillfish-hub %d px, plasmadiscover %d px" % (hub, disc))
-print("  \033[32mOK\033[0m   il logo skillfishos resta diverso (%d px)" % logo if logo != hub
-      else "  \033[31mNO\033[0m   l'Hub usa ancora il logo generico")
+print("  \033[32mOK\033[0m   the skillfishos logo stays different (%d px)" % logo if logo != hub
+      else "  \033[31mNO\033[0m   the Hub still uses the generic logo")
 PY
 
 sec "4. HUD"
-[ -x /usr/local/bin/skillfish-hud ] && ok "skillfish-hud installato ed eseguibile" || ko "skillfish-hud manca"
+[ -x /usr/local/bin/skillfish-hud ] && ok "skillfish-hud installed and executable" || ko "skillfish-hud is missing"
 grep -q 'skillfish-hud-config' /usr/local/bin/skillfish-hud 2>/dev/null \
-    && ok "si appoggia al generatore: va anche fuori dalla BC-250" || ko "non chiama skillfish-hud-config: fuori dalla BC-250 esce un puntino"
+    && ok "it relies on the generator: works outside the BC-250 too" || ko "does not call skillfish-hud-config: outside the BC-250 it shows only a dot"
 E=$(grep -m1 '^Exec=' /etc/skel/.config/autostart/skillfish-conky.desktop 2>/dev/null)
 case "$E" in
-    "Exec=/usr/local/bin/skillfish-hud") ok "autostart: percorso assoluto, niente quoting" ;;
-    *'$HOME'*) ko "autostart cita ancora \$HOME: non verra' espanso" ;;
+    "Exec=/usr/local/bin/skillfish-hud") ok "autostart: absolute path, no quoting" ;;
+    *'$HOME'*) ko "autostart still quotes \$HOME: it will not be expanded" ;;
     *) warn "autostart: $E" ;;
 esac
 /usr/local/bin/skillfish-is-bc250 >/dev/null 2>&1 \
-    && ok "questa e' una BC-250: qui il HUD deve partire" \
-    || warn "questa non risulta una BC-250"
+    && ok "this is a BC-250: the HUD must start here" \
+    || warn "this does not look like a BC-250"
 
-sec "5. Barra e skel"
+sec "5. Panel and skel"
 L=$(grep -m1 'launchers=' /etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null)
 case "$L" in
-    *os.skillfish.hub.desktop*) ok "skel: nella barra c'e' il nostro Hub" ;;
-    *discover*) ko "skel: nella barra c'e' ancora Discover" ;;
+    *os.skillfish.hub.desktop*) ok "skel: our Hub is in the panel" ;;
+    *discover*) ko "skel: Discover is still in the panel" ;;
     *) warn "skel: $L" ;;
 esac
-grep -q 'discover' <<<"$L" && ko "skel: Discover ancora presente" || ok "skel: nessun riferimento a Discover"
+grep -q 'discover' <<<"$L" && ko "skel: Discover still present" || ok "skel: no reference to Discover"
 
-sec "6. Emulatori"
+sec "6. Emulators"
 for f in /usr/local/share/skillfish/install-emudeck.sh /usr/local/share/skillfish/install-emulators.sh; do
-    [ -x "$f" ] && ok "$(basename $f) installato" || ko "$(basename $f) manca"
-    bash -n "$f" 2>/dev/null && ok "$(basename $f) sintassi corretta" || ko "$(basename $f) errore di sintassi"
+    [ -x "$f" ] && ok "$(basename $f) installed" || ko "$(basename $f) is missing"
+    bash -n "$f" 2>/dev/null && ok "$(basename $f) syntax ok" || ko "$(basename $f) syntax error"
 done
 for d in emudeck emulators; do
     f=/usr/share/applications/os.skillfish.$d.desktop
     if [ -f "$f" ]; then
-        grep -q 'Categories=.*Game' "$f" && ok "os.skillfish.$d nel menu Giochi" || ko "os.skillfish.$d fuori da Giochi"
-    else ko "os.skillfish.$d.desktop manca"; fi
+        grep -q 'Categories=.*Game' "$f" && ok "os.skillfish.$d in the Games menu" || ko "os.skillfish.$d outside Games"
+    else ko "os.skillfish.$d.desktop is missing"; fi
 done
 
-sec "7. Pacchetti .deb"
+sec "7. .deb packages"
 # CAUTION: this section looked in /tmp/debs/out and /tmp/newdebs/out, which are
 # the folders of the OLD build scripts. After a reboot /tmp is empty: the loop
 # found no files, skipped everything and the summary still said "nessun errore".
@@ -145,12 +145,12 @@ for d in /root/debs-new/out /tmp/sfx-debs/out /tmp/debs/out /tmp/newdebs/out; do
     [ -d "$d" ] && ls "$d"/*.deb >/dev/null 2>&1 && { DEBDIR="$d"; break; }
 done
 if [ -z "$DEBDIR" ]; then
-    ko "nessun .deb trovato: ricostruisci con scripts/build-debs-ci.sh prima di generare le ISO"
+    ko "no .deb found: build again with scripts/build-debs-ci.sh before making the ISOs"
 else
-    ok "pacchetti in $DEBDIR"
+    ok "packages in $DEBDIR"
     for d in "$DEBDIR"/*.deb; do
         n=$(basename "$d")
-        dpkg-deb -I "$d" >/dev/null 2>&1 && ok "$n leggibile ($(du -h "$d" | cut -f1))" || ko "$n corrotto"
+        dpkg-deb -I "$d" >/dev/null 2>&1 && ok "$n readable ($(du -h "$d" | cut -f1))" || ko "$n corrupt"
     done
     # the listing goes to a file: with `dpkg-deb -c | grep -q` grep closes the
     # pipe at the first match and dpkg-deb dies of SIGPIPE, giving false
@@ -159,26 +159,26 @@ else
     if [ -n "$T" ]; then
         dpkg-deb -c "$T" > /tmp/vpi.$$ 2>/dev/null
         grep -qF 'usr/local/bin/skillfish-hud' /tmp/vpi.$$ \
-            && ok "skillfish-hud e' dentro skillfish-tuner" || ko "skillfish-hud NON e' nel pacchetto"
+            && ok "skillfish-hud is inside skillfish-tuner" || ko "skillfish-hud is NOT in the package"
         grep -qF 'tuner-presets.json' /tmp/vpi.$$ \
-            && ok "tuner-presets.json e' nel pacchetto" || ko "tuner-presets.json manca"
+            && ok "tuner-presets.json is in the package" || ko "tuner-presets.json is missing"
         grep -qF 'Wydajność' <(dpkg-deb --fsys-tarfile "$T" | tar -xO ./usr/share/skillfish/tuner-presets.json 2>/dev/null) \
-            && ok "diacritici polacchi nei preset" || ko "diacritici polacchi persi"
+            && ok "Polish diacritics in the presets" || ko "Polish diacritics lost"
         rm -f /tmp/vpi.$$
-    else ko "skillfish-tuner non costruito"; fi
+    else ko "skillfish-tuner not built"; fi
 
     H=$(ls "$DEBDIR"/skillfish-hub_*.deb 2>/dev/null | head -1)
     if [ -n "$H" ]; then
         dpkg-deb -c "$H" > /tmp/vpi.$$ 2>/dev/null
         N=$(grep -c 'skillfish-hub\.\(png\|svg\)' /tmp/vpi.$$)
-        [ "$N" -ge 4 ] && ok "icone dell'Hub nel pacchetto ($N file)" || ko "solo $N icone dell'Hub nel pacchetto"
+        [ "$N" -ge 4 ] && ok "Hub icons in the package ($N files)" || ko "only $N Hub icons in the package"
         rm -f /tmp/vpi.$$
         # the fix that made every flatpak installation fail
         dpkg-deb --fsys-tarfile "$H" | tar -xO ./usr/local/bin/skillfish-hub 2>/dev/null \
             | grep -qF '"--system", "flathub"' \
-            && ok "Hub: le installazioni flatpak indicano l'ambito" \
-            || ko "Hub: manca --system, nessuna installazione flatpak funzionerebbe"
-    else ko "skillfish-hub non costruito"; fi
+            && ok "Hub: flatpak installs give the scope" \
+            || ko "Hub: --system is missing, no flatpak install would work"
+    else ko "skillfish-hub not built"; fi
 
     # changelog and copyright, mandatory under Debian Policy
     senza=0
@@ -189,11 +189,11 @@ else
         grep -qF "usr/share/doc/$p/copyright" /tmp/vpi.$$ || senza=$((senza+1))
         rm -f /tmp/vpi.$$
     done
-    [ "$senza" = 0 ] && ok "tutti i pacchetti hanno changelog e copyright" \
-                     || ko "$senza documenti obbligatori mancanti"
+    [ "$senza" = 0 ] && ok "all packages have a changelog and a copyright" \
+                     || ko "$senza mandatory documents missing"
 fi
 
-sec "8. Versione e marchio"
+sec "8. Version and brand"
 grep -m1 PRETTY_NAME /etc/os-release
 for f in /etc/os-release /etc/lsb-release /etc/issue; do
     [ -f "$f" ] && printf '  %-20s %s\n' "$(basename $f)" "$(grep -m1 -oE '26\.[0-9.]+' $f | head -1)"
@@ -204,7 +204,7 @@ sec "9. Calamares"
 # looking in skillfishos/, but the one in use is eggs/ and the skillfish/ folder
 # holds an old Italian version that is never shown.
 BR=$(grep -m1 "^branding:" /etc/calamares/settings.conf | cut -d: -f2 | tr -d " ")
-ok "branding attivo: $BR"
+ok "active branding: $BR"
 
 # THE SOURCE, not just the result.
 # eggs REGENERATES /etc/calamares/branding/*/show.qml at every produce, taking
@@ -216,31 +216,31 @@ for f in /usr/lib/penguins-eggs/addons/*/theme/calamares/branding/show.qml; do
     [ -f "$f" ] || continue
     n_sorg=$((n_sorg + 1))
     if grep -q 'Qt.locale()' "$f"; then
-        ok "sorgente eggs multilingua: $(basename "$(dirname "$(dirname "$(dirname "$(dirname "$f")")")")")"
+        ok "multilingual eggs source: $(basename "$(dirname "$(dirname "$(dirname "$(dirname "$f")")")")")"
     else
-        ko "sorgente eggs A LINGUA FISSA: $f — la produce la rimettera' nella ISO"
+        ko "eggs source with a FIXED LANGUAGE: $f — produce will put it back into the ISO"
     fi
 done
-[ "$n_sorg" -gt 0 ] || ko "nessuna show.qml trovata negli addon di eggs: la produce usera' la sua"
+[ "$n_sorg" -gt 0 ] || ko "no show.qml found in the eggs addons: produce will use its own"
 
 S=/etc/calamares/branding/$BR/show.qml
 if [ -f "$S" ]; then
-    grep -q 'Qt.locale()' "$S" && ok "presentazione multilingua (legge la lingua scelta)" || ko "presentazione a lingua fissa"
+    grep -q 'Qt.locale()' "$S" && ok "multilingual slideshow (reads the chosen language)" || ko "slideshow with a fixed language"
     for l in it pl uk en; do
-        grep -q "\"$l\":" "$S" && ok "  diapositive in $l" || ko "  diapositive in $l mancanti"
+        grep -q "\"$l\":" "$S" && ok "  slides in $l" || ko "  slides in $l missing"
     done
-else warn "show.qml non trovato in $S"; fi
+else warn "show.qml not found in $S"; fi
 
-printf '\n\033[1m== 10. Roba della scheda che non deve finire nell'"'"'immagine ==\033[0m\n'
+printf '\n\033[1m== 10. Board files that must not end up in the image ==\033[0m\n'
 # The image is built from the live system: everything on the board ends up in it.
 # Here we list what has to be removed BEFORE produce.
 n=$(find /usr/local/bin /usr/share/skillfish /etc/calamares /etc/skillfish \
       \( -name '*.bak' -o -name '*.bak.*' -o -name '*.bak-*' -o -name '*.skfbak' -o -name '*~' -o -name '*.pre-respin' -o -name '*.dpkg-old' -o -name '*.dpkg-new' \) \
       2>/dev/null | wc -l)
 if [ "$n" = 0 ]; then
-    ok "nessun file di scarto sulla scheda"
+    ok "no leftover files on the board"
 else
-    ko "$n file di scarto: finirebbero nell'immagine di tutti"
+    ko "$n leftover files: they would end up in the image everyone gets"
     find /usr/local/bin /usr/share/skillfish /etc/calamares /etc/skillfish \
       \( -name '*.bak' -o -name '*.bak.*' -o -name '*.bak-*' -o -name '*.skfbak' -o -name '*~' -o -name '*.pre-respin' -o -name '*.dpkg-old' -o -name '*.dpkg-new' \) \
       2>/dev/null | head -12 | sed 's/^/       /'
@@ -251,18 +251,18 @@ fi
 for f in /usr/lib/penguins-eggs/addons/*/theme/calamares/branding/show.qml; do
     [ -f "$f" ] || continue
     grep -q 'presentation.lang = ' "$f" \
-      && ok "presentazione: rilegge la lingua in onActivate()" \
-      || ko "presentazione: lingua letta una volta sola, restera' in inglese"
+      && ok "slideshow: reads the language again in onActivate()" \
+      || ko "slideshow: language read only once, it will stay in English"
 done
 
 grep -q '^  auto)' /usr/local/bin/skillfish-acpi-pstates 2>/dev/null \
-  && ok "skillfish-acpi-pstates ha la modalita' auto" \
-  || ko "skillfish-acpi-pstates senza modalita' auto: la Generic imbarchera' la tabella della BC-250"
+  && ok "skillfish-acpi-pstates has the auto mode" \
+  || ko "skillfish-acpi-pstates without the auto mode: Generic will ship the BC-250 table"
 
 grep -q 'skillfish-dashboard-stop' /etc/systemd/system/skillfish-dashboard.service 2>/dev/null \
-  && ok "spegnimento dashboard in uno script" \
-  || ko "ExecStopPost ancora dentro la unit: la dashboard restera' in failed"
+  && ok "dashboard stop is in a script" \
+  || ko "ExecStopPost still inside the unit: the dashboard will stay in failed"
 
-printf '\n\033[1m== RIEPILOGO ==\033[0m\n'
-printf '  superati %d   falliti %d   da guardare %d\n' "$PASS" "$FAIL" "$WARN"
-[ "$FAIL" -eq 0 ] && echo "  Nessun errore bloccante." || echo "  CI SONO ERRORI: non generare le ISO prima di averli risolti."
+printf '\n\033[1m== SUMMARY ==\033[0m\n'
+printf '  passed %d   failed %d   to check %d\n' "$PASS" "$FAIL" "$WARN"
+[ "$FAIL" -eq 0 ] && echo "  No blocking errors." || echo "  THERE ARE ERRORS: do not make the ISOs before fixing them."

@@ -33,28 +33,28 @@ VER="${1:-}"
 DRY=0
 [ "${2:-}" = "--dry" ] && DRY=1
 if [ -z "$VER" ]; then
-    echo "uso: $0 <versione> [--dry]   esempio: $0 26.06.3" >&2
+    echo "usage: $0 <version> [--dry]   example: $0 26.06.3" >&2
     exit 2
 fi
 CODENAME="Aetherium"
 FULL="SkillFishOS $VER $CODENAME"
 
-echo "=== porto tutto a: $FULL ==="
+echo "=== bringing everything to: $FULL ==="
 echo
 
 ed() {  # ed <file> <sed-expr...>
     local f="$1"; shift
-    [ -f "$f" ] || { printf "   MANCA  %s\n" "$f"; return; }
+    [ -f "$f" ] || { printf "   MISSING  %s\n" "$f"; return; }
     if [ "$DRY" = 1 ]; then
         printf "   [dry]  %s\n" "$f"
         return
     fi
     [ -f "$f.pre-$VER" ] || cp "$f" "$f.pre-$VER"
     sed -i "$@" "$f"
-    printf "   scritto %s\n" "$f"
+    printf "   written %s\n" "$f"
 }
 
-echo "--- 1. identita' del sistema ---"
+echo "--- 1. system identity ---"
 for f in /etc/os-release /usr/lib/os-release; do
     ed "$f" \
         -e "s|^PRETTY_NAME=.*|PRETTY_NAME=\"SkillFishOS $VER ($CODENAME)\"|" \
@@ -68,13 +68,13 @@ ed /etc/issue     -e "s|^SkillFishOS .*|SkillFishOS $VER \"$CODENAME\" \\\\n \\\
 ed /etc/issue.net -e "s|^SkillFishOS .*|SkillFishOS $VER \"$CODENAME\"|"
 
 echo
-echo "--- 2. eggs: e' lui che genera il branding di Calamares nella ISO ---"
+echo "--- 2. eggs: it generates the Calamares branding in the ISO ---"
 B=/usr/lib/penguins-eggs/dist/classes/incubation/branding.js
 if [ -f "$B" ]; then
     if ! grep -q "const version = " "$B"; then
-        echo "   ATTENZIONE: branding.js non ha la forma attesa."
-        echo "   Probabilmente eggs e' stato aggiornato e ha rimesso la data di"
-        echo "   build al posto del nome della release: va ripatchato a mano."
+        echo "   WARNING: branding.js does not look as expected."
+        echo "   eggs was probably updated and put the build date back"
+        echo "   in place of the release name: patch it again by hand."
     else
         # The substitutions run to the end of the line (`.*`) on purpose:
         # without it, rerunning the script duplicated the trailing comment each
@@ -92,11 +92,11 @@ if [ -f "$B" ]; then
             -e "s|const releaseNotesUrl = bugReportUrl;.*|const releaseNotesUrl = 'https://github.com/MTSistemi/SkillFishOS/releases';|"
     fi
 else
-    echo "   MANCA $B"
+    echo "   MISSING $B"
 fi
 
 echo
-echo "--- 3. i branding di Calamares gia' generati ---"
+echo "--- 3. the Calamares brandings already generated ---"
 for d in /etc/calamares/branding/*/branding.desc \
          /etc/penguins-eggs.d/distros/*/calamares/branding/*/branding.desc; do
     [ -f "$d" ] || continue
@@ -117,12 +117,12 @@ for d in /etc/calamares/branding/*/branding.desc \
 done
 
 echo
-echo "=== verifica: cosa dicono adesso ==="
+echo "=== check: what they say now ==="
 grep -h "^PRETTY_NAME" /etc/os-release /usr/lib/os-release 2>/dev/null | sed 's/^/   /'
 grep -h "^DISTRIB_DESCRIPTION" /etc/lsb-release 2>/dev/null | sed 's/^/   /'
 head -1 /etc/issue 2>/dev/null | sed 's/^/   issue: /'
 grep -h "const versionedName" "$B" 2>/dev/null | sed 's/^/   eggs: /'
-echo "   branding usato da Calamares: $(grep -E '^\s*branding:' /etc/calamares/settings.conf 2>/dev/null | awk '{print $2}')"
+echo "   branding used by Calamares: $(grep -E '^\s*branding:' /etc/calamares/settings.conf 2>/dev/null | awk '{print $2}')"
 for d in /etc/calamares/branding/*/branding.desc; do
     printf "      %-46s %s\n" "$d" "$(grep -E '^\s*versionedName:' "$d" | sed 's/.*versionedName:\s*//')"
 done
@@ -132,7 +132,7 @@ n=$(grep -rhoE "26\.06(\.[0-9]+)?" /etc/os-release /usr/lib/os-release /etc/lsb-
         /etc/issue /etc/issue.net "$B" /etc/calamares/branding/*/branding.desc 2>/dev/null \
     | sort -u | grep -v "^$VER$" | tr '\n' ' ')
 if [ -n "$n" ]; then
-    echo "   ATTENZIONE: restano in giro altre versioni: $n"
+    echo "   WARNING: other versions are still around: $n"
 else
-    echo "   tutti i punti dicono $VER"
+    echo "   every place says $VER"
 fi

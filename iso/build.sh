@@ -24,7 +24,7 @@ EDIZIONE="${EDIZIONE:-generic}"
 case "$EDIZIONE" in
     bc250)   CODA="-skillfishos";     VARIANTE="bc250"; DESCR="BC-250 (znver2)" ;;
     generic) CODA="-skillfishos-x64"; VARIANTE="x64";   DESCR="generic x86-64" ;;
-    *) echo "EDIZIONE sconosciuta: $EDIZIONE (bc250 o generic)" >&2; exit 2 ;;
+    *) echo "unknown EDIZIONE: $EDIZIONE (bc250 or generic)" >&2; exit 2 ;;
 esac
 # ⚠️ The environment does NOT cross the chroot: live-build runs the hooks
 # inside it, and SKILLFISH_KERNEL_VARIANT does not get there. The first "BC-250"
@@ -37,38 +37,38 @@ install -d config/includes.chroot/etc
 VAR_FILE=config/includes.chroot/etc/skillfish-kernel-variant
 [ -e "$VAR_FILE" ] && [ ! -w "$VAR_FILE" ] && sudo rm -f "$VAR_FILE"
 printf '%s\n' "$VARIANTE" > "$VAR_FILE"
-echo "    variante del kernel per gli hook: $VARIANTE"
+echo "    kernel variant for the hooks: $VARIANTE"
 
 # ⚠️ THE VERSION NUMBER IS IN iso/VERSION, AND THE RULE IS +1 OVER THE LAST
 # ONE PUBLISHED ON SOURCEFORGE. Not over the last one built: two different
 # images with the same number are the quickest way to lose track of which one
 # is running on a machine.
 VERSIONE=$(tr -d ' \n' < VERSION 2>/dev/null)
-[ -n "$VERSIONE" ] || { echo "manca iso/VERSION" >&2; exit 2; }
+[ -n "$VERSIONE" ] || { echo "iso/VERSION is missing" >&2; exit 2; }
 
 # ⚠️ AND HERE IT IS ACTUALLY CHECKED. The comment above has been there since
 # day one and did not prevent two 26.06.6 images while SourceForge had 26.06.4.
 ATTESA=$(bash "$(dirname "$0")/../scripts/expected-iso-version.sh" 2>/dev/null)
 if [ -z "$ATTESA" ]; then
-    echo "FERMO: non riesco a chiedere a SourceForge qual e' l'ultima" >&2
-    echo "       immagine pubblicata, quindi non so se $VERSIONE e' giusta." >&2
-    echo "       Guarda https://sourceforge.net/projects/skillfishos/files/ e," >&2
-    echo "       se il numero e' quello, rilancia con SALTA_CONTROLLO_VERSIONE=1" >&2
+    echo "STOP: cannot ask SourceForge which image was published last," >&2
+    echo "       so I do not know whether $VERSIONE is right." >&2
+    echo "       Look at https://sourceforge.net/projects/skillfishos/files/ and," >&2
+    echo "       if the number is right, run again with SALTA_CONTROLLO_VERSIONE=1" >&2
     [ "${SALTA_CONTROLLO_VERSIONE:-0}" = 1 ] || exit 2
 elif [ "$VERSIONE" != "$ATTESA" ]; then
-    echo "FERMO: iso/VERSION dice $VERSIONE, ma l'ultima pubblicata su" >&2
-    echo "       SourceForge chiede la $ATTESA." >&2
-    echo "       Il numero e' +1 sull'ULTIMA PUBBLICATA, non sull'ultima" >&2
-    echo "       costruita: i file di prova sul disco non contano. Se il nome" >&2
-    echo "       e' gia' occupato si sposta il vecchio." >&2
+    echo "STOP: iso/VERSION says $VERSIONE, but after the last image published" >&2
+    echo "       on SourceForge the next one is $ATTESA." >&2
+    echo "       The number is +1 over the LAST PUBLISHED, not over the last" >&2
+    echo "       built: test files on disk do not count. If the name is" >&2
+    echo "       already taken, move the old file aside." >&2
     exit 2
 fi
-echo "    versione: $VERSIONE (ultima pubblicata + 1)"
+echo "    version: $VERSIONE (last published + 1)"
 NOME_EDIZIONE=$([ "${EDIZIONE:-generic}" = bc250 ] && echo BC250 || echo Generic)
 ISO_FINALE="SkillFishOS-${VERSIONE}-Aetherium-${NOME_EDIZIONE}-amd64.iso"
 
 echo "=== SkillFish OS Build ==="
-echo "Edizione: $EDIZIONE | Kernel: linux-tkg $DESCR"
+echo "Edition: $EDIZIONE | Kernel: linux-tkg $DESCR"
 echo "Distribution: Debian sid | Desktop: KDE Plasma 6"
 echo ""
 
@@ -125,10 +125,10 @@ if [ -d .build ] && [ ! -w .build ]; then sudo rm -rf .build; fi
 # be redone from scratch. A HEAD now costs one second.
 ARCHIVIO=https://mtsistemi.github.io/SkillFishOS
 INDICE="$ARCHIVIO/dists/aetherium/main/binary-amd64/Packages"
-echo ">>> controllo dell'archivio ..."
+echo ">>> checking the archive ..."
 PKGS=$(curl -fsS --max-time 30 "$INDICE" 2>/dev/null) || {
-    echo "L'archivio non risponde: $INDICE" >&2
-    echo "Senza quello esce un Debian sid con KDE, non SkillFishOS." >&2
+    echo "The archive does not answer: $INDICE" >&2
+    echo "Without it you get a Debian sid with KDE, not SkillFishOS." >&2
     exit 3
 }
 field() {   # field <package> <field>: what the index of our archive says
@@ -139,18 +139,18 @@ field() {   # field <package> <field>: what the index of our archive says
 for ATTESO in $(cat config/package-lists/*.list.chroot | grep '^skillfish'); do
     FILE=$(field "$ATTESO" Filename)
     if [ -z "$FILE" ]; then
-        echo "L'indice dell'archivio non elenca $ATTESO." >&2
-        echo "Hai pubblicato? scripts/publish-apt.sh e poi sync-ghpages.py" >&2
+        echo "The archive index does not list $ATTESO." >&2
+        echo "Did you publish? scripts/publish-apt.sh and then sync-ghpages.py" >&2
         exit 3
     fi
     if ! curl -fsI --max-time 30 "$ARCHIVIO/$FILE" >/dev/null 2>&1; then
-        echo "$ATTESO e' nell'indice ma il file non si scarica ancora:" >&2
+        echo "$ATTESO is in the index but the file does not download yet:" >&2
         echo "   $ARCHIVIO/$FILE" >&2
-        echo "GitHub Pages sta ancora pubblicando: aspetta un paio di minuti." >&2
+        echo "GitHub Pages is still publishing: wait a couple of minutes." >&2
         exit 3
     fi
 done
-echo "    archivio a posto"
+echo "    archive is fine"
 
 # Issue #103: hook 0005 installs the kernel skillfishos-kernel names, and live-build
 # must boot that one: the name comes from the same package.
@@ -170,7 +170,7 @@ if [ "$DENTRO_BASE" != "$VERSIONE" ]; then
     echo "      The installed system would show the second. Publish skillfish-base again." >&2
     exit 3
 fi
-echo "    versione dentro l'immagine: $VERSIONE"
+echo "    version inside the image: $VERSIONE"
 
 echo ">>> Running auto/config ..."
 bash auto/config
@@ -200,5 +200,5 @@ if [ -f "$ISO_FINALE" ]; then
     sha256sum "$ISO_FINALE" | tee "$ISO_FINALE.sha256"
     ls -lh "$ISO_FINALE"
 else
-    echo "Nessuna ISO: guarda build.log"
+    echo "No ISO: look at build.log"
 fi

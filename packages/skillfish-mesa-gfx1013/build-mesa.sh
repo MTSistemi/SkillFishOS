@@ -52,10 +52,10 @@ rm -f ~/mesa-completa-$CORTO.fatto
 
 cd "$SORG" || exit 1
 git checkout -q -- .
-git checkout -q "$TAG" || { echo "non ho il tag $TAG: serve git fetch --tags"; exit 1; }
-echo "=== $(date +%H:%M:%S) sorgente $(git describe --tags 2>/dev/null || echo $TAG), patch FSR4 $(cd $REPO && git log -1 --format=%h), file $(basename "$FSR4")"
-git apply --check --exclude=src/amd/common/ac_gpu_info.c "$FSR4" || { echo "la patch FSR4 non si applica: mi fermo"; exit 1; }
-git apply --exclude=src/amd/common/ac_gpu_info.c "$FSR4" && echo "    FSR4 v3 applicata (senza ac_gpu_info.c)"
+git checkout -q "$TAG" || { echo "I do not have the tag $TAG: run git fetch --tags"; exit 1; }
+echo "=== $(date +%H:%M:%S) source $(git describe --tags 2>/dev/null || echo $TAG), patch FSR4 $(cd $REPO && git log -1 --format=%h), file $(basename "$FSR4")"
+git apply --check --exclude=src/amd/common/ac_gpu_info.c "$FSR4" || { echo "the FSR4 patch does not apply: stopping"; exit 1; }
+git apply --exclude=src/amd/common/ac_gpu_info.c "$FSR4" && echo "    FSR4 v3 applied (without ac_gpu_info.c)"
 
 # gl_SubgroupID and gl_LocalInvocationIndex on the graphics queue (see the patch
 # header): without it FSR 4 can flicker until the next restart. It touches the
@@ -92,14 +92,14 @@ n3 = """            ASICREV_IS(device_info->external_rev, NAVI14) ||
 # Upstream took the ver_minor change in Mesa 26.3 (e3ac5454af48), with its own
 # indentation: compare without whitespace so it is recognised as already there.
 squash = lambda x: "".join(x.split())
-for v, n, nome in ((v1, n1, "code compute esposte"), (v2, n2, "bug threadgroup"), (v3, n3, "GFX10.1 (ver_minor)")):
+for v, n, nome in ((v1, n1, "compute queues exposed"), (v2, n2, "threadgroup bug"), (v3, n3, "GFX10.1 (ver_minor)")):
     if n in t or squash(n) in squash(t):
-        print("    %s: gia' presente" % nome)
+        print("    %s: already there" % nome)
         continue
     if v not in t:
-        raise SystemExit("    %s: contesto non trovato, mi fermo" % nome)
+        raise SystemExit("    %s: context not found, stopping" % nome)
     t = t.replace(v, n, 1)
-    print("    %s: applicato" % nome)
+    print("    %s: applied" % nome)
 open(f, "w").write(t)
 PY
 [ $? -eq 0 ] || exit 1
@@ -130,18 +130,18 @@ meson setup "$BUILD" "$SORG" \
     -Dvideo-codecs=all \
     -Dgallium-va=enabled \
     -Dlmsensors=disabled \
-    -Db_ndebug=true || { echo "meson setup fallito"; exit 1; }
+    -Db_ndebug=true || { echo "meson setup failed"; exit 1; }
 
-echo "=== $(date +%H:%M:%S) compilo"
-ninja -C "$BUILD" -j 20 || { echo "compilazione fallita"; exit 1; }
+echo "=== $(date +%H:%M:%S) compiling"
+ninja -C "$BUILD" -j 20 || { echo "the build failed"; exit 1; }
 
-echo "=== $(date +%H:%M:%S) installo nello stage"
+echo "=== $(date +%H:%M:%S) installing into the stage"
 DESTDIR="$STAGE" ninja -C "$BUILD" install || exit 1
 
-echo "=== $(date +%H:%M:%S) fatto"
+echo "=== $(date +%H:%M:%S) done"
 find "$STAGE" -name '*.so*' -printf '%s\t%P\n' | sort -k2 | head -40
-echo "--- versione dentro le librerie:"
+echo "--- version inside the libraries:"
 strings "$STAGE$PREFISSO/lib/x86_64-linux-gnu/libvulkan_radeon.so" | grep -oE 'Mesa 26[^"]*' | head -1
 strings "$STAGE$PREFISSO/lib/x86_64-linux-gnu/dri/radeonsi_dri.so" 2>/dev/null | grep -oE 'Mesa 26[^"]*' | head -1
-echo "--- totale: $(du -sh "$STAGE" | cut -f1)"
+echo "--- total: $(du -sh "$STAGE" | cut -f1)"
 date > ~/mesa-completa-$CORTO.fatto

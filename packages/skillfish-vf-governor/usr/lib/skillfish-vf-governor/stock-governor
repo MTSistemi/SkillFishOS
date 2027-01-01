@@ -160,11 +160,11 @@ case "${1:-}" in
     release)                  release ;;
     release-if-disabled)      release_se_disabilitato ;;
     status)
-        echo "unita':      $(systemctl is-enabled $UNITA 2>/dev/null || echo assente)"
+        echo "unit:        $(systemctl is-enabled $UNITA 2>/dev/null || echo absent)"
         echo "file:        $(percorso_unita)"
-        echo "riposta in:  $(ls -1 $RIPOSTIGLIO 2>/dev/null | tr '\n' ' ')"
+        echo "stored in:   $(ls -1 $RIPOSTIGLIO 2>/dev/null | tr '\n' ' ')"
         ;;
     *)
-        echo "uso: $0 claim|release|release-if-disabled|status" >&2
+        echo "usage: $0 claim|release|release-if-disabled|status" >&2
         exit 2 ;;
 esac

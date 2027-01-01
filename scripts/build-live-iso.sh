@@ -33,7 +33,7 @@ QUI="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ALBERO="$QUI/iso"
 LOG=/root/build-live-kde.log
 
-cd "$ALBERO" || { echo "ALBERO ASSENTE: $ALBERO"; exit 1; }
+cd "$ALBERO" || { echo "TREE MISSING: $ALBERO"; exit 1; }
 
 # --- leftovers of an interrupted build --------------------------------------
 # They must always be removed, even before a build from scratch: `rm -rf chroot`
@@ -43,50 +43,50 @@ pulisci_montaggi() {
     local trovati=0
     while read -r M; do
         [ -n "$M" ] || continue
-        umount -l "$M" 2>/dev/null && echo "   staccato $M"
+        umount -l "$M" 2>/dev/null && echo "   detached $M"
         trovati=$((trovati + 1))
     done < <(awk -v p="$ALBERO/chroot" '$5 ~ "^" p {print $5}' /proc/self/mountinfo | tac)
-    [ "$trovati" -eq 0 ] && echo "   nessun montaggio residuo"
+    [ "$trovati" -eq 0 ] && echo "   no leftover mounts"
     return 0
 }
 
-echo "=== montaggi rimasti da prima ==="
+echo "=== mounts left over from before ==="
 pulisci_montaggi
 
 if [ "$MODO" = "riprendi" ]; then
     echo
-    echo "=== ripresa: si rifa' solo quello che manca ==="
+    echo "=== resume: only what is missing is done again ==="
     # chroot.files: if the chroot is complete but the file is missing, regenerate
     # it with the same live-build command instead of redoing everything.
     if [ -d chroot/usr ] && [ ! -f chroot.files ]; then
-        echo "   chroot.files mancante, lo rigenero (come fa lb chroot)"
+        echo "   chroot.files missing, generating it again (as lb chroot does)"
         chroot chroot ls -lR > chroot.files 2>/dev/null
-        echo "   $(wc -l < chroot.files) righe"
+        echo "   $(wc -l < chroot.files) lines"
     fi
-    echo "   fasi gia' concluse: $(ls .build 2>/dev/null | wc -l)"
-    date '+   inizio: %H:%M:%S'
+    echo "   stages already done: $(ls .build 2>/dev/null | wc -l)"
+    date '+   start:  %H:%M:%S'
     nice -n 19 ionice -c3 lb binary noauto > /root/build-binary.log 2>&1
     ESITO=$?
-    date '+   fine:   %H:%M:%S'
-    echo "   codice di uscita: $ESITO"
-    ls -lh "$ALBERO"/*.iso 2>/dev/null | sed 's/^/   /' || echo "   nessuna ISO"
+    date '+   end:    %H:%M:%S'
+    echo "   exit code: $ESITO"
+    ls -lh "$ALBERO"/*.iso 2>/dev/null | sed 's/^/   /' || echo "   no ISO"
     exit $ESITO
 fi
 
 echo
-echo "=== stato di partenza ==="
+echo "=== starting state ==="
 echo "   live-build: $(dpkg-query -W -f='${Version}' live-build 2>/dev/null)"
-echo "   spazio: $(df -h --output=avail / | tail -1 | tr -d ' ')"
-echo "   carico: $(uptime | sed 's/.*load average: //')"
+echo "   free space: $(df -h --output=avail / | tail -1 | tr -d ' ')"
+echo "   load: $(uptime | sed 's/.*load average: //')"
 
 echo
-echo "=== l'albero e' quello giusto? ==="
+echo "=== is this the right tree? ==="
 if [ -f config/package-lists/10-desktop-kde.list.chroot ]; then
-    echo "   lista KDE presente ($(grep -vc '^#\|^$' config/package-lists/10-desktop-kde.list.chroot) pacchetti)"
+    echo "   KDE list present ($(grep -vc '^#\|^$' config/package-lists/10-desktop-kde.list.chroot) packages)"
 else
-    echo "   ERRORE: manca la lista KDE, l'albero e' ancora quello vecchio"; exit 1
+    echo "   ERROR: the KDE list is missing, the tree is still the old one"; exit 1
 fi
-[ -f config/package-lists/10-desktop-hyprland.list.chroot ] && { echo "   ERRORE: c'e' ancora la lista Hyprland"; exit 1; }
+[ -f config/package-lists/10-desktop-hyprland.list.chroot ] && { echo "   ERROR: the Hyprland list is still there"; exit 1; }
 # The kernel is the one skillfishos-kernel names (#103): the hook must read it
 # from the package, and the package must be in the list.
 grep -q 'skillfishos-kernel/kernel.conf' config/hooks/normal/0005-install-tkg-kernel.hook.chroot \
@@ -100,77 +100,77 @@ if ls config/includes.chroot/usr/local/bin/skillfish-* >/dev/null 2>&1; then
 fi
 
 echo
-echo "=== le correzioni ci sono tutte? ==="
+echo "=== are all the fixes there? ==="
 # Each one cost an installation test to find. Building an image without it would
 # mean redoing everything: better to stop now than find out in three hours.
 controlla() {   # $1 = description, $2 = file, $3 = text that must be there
     if grep -q -- "$3" "$2" 2>/dev/null; then
         echo "   $1"
     else
-        echo "   ERRORE: manca $1"
-        echo "          atteso \"$3\" dentro $2"
+        echo "   ERROR: missing: $1"
+        echo "          expected \"$3\" in $2"
         exit 1
     fi
 }
-controlla "Flatpak non si scarica dentro la RAM della live" \
+controlla "Flatpak does not download into the RAM of the live system" \
     config/hooks/normal/0070-flatpak-setup.hook.chroot 'ConditionKernelCommandLine=!boot=live'
-controlla "vmlinuz riscritto senza buchi (issue #12)" \
+controlla "vmlinuz rewritten without holes (issue #12)" \
     'config/includes.chroot/etc/calamares/modules/shellprocess@boot_reconfigure.conf' 'skillfish-fix-boot-extents'
-controlla "Kbuild per il modulo nct6687 (issue #30)" \
+controlla "Kbuild for the nct6687 module (issue #30)" \
     config/hooks/normal/0050-nct6687.hook.chroot 'Kbuild'
-controlla "un modulo rotto non ferma l'installazione" \
+controlla "a broken module does not stop the installation" \
     'config/includes.chroot/etc/calamares/modules/shellprocess@boot_reconfigure.conf' 'update-initramfs'
-controlla "sessione live: accesso, blocco schermo, icona" \
+controlla "live session: login, screen lock, icon" \
     config/hooks/normal/0112-live-session-setup.hook.chroot 'skillfish-prepara-live'
-controlla "servizio snapshot abilitato" \
+controlla "snapshot service enabled" \
     config/hooks/normal/0090-snapper-grub-btrfs.hook.chroot 'systemctl enable skillfish-firstboot-snapshots'
-controlla "zstd, o l'initrd esce compresso con gzip" \
+controlla "zstd, or the initrd comes out compressed with gzip" \
     config/package-lists/00-base.list.chroot 'zstd'
-controlla "i servizi vengono abilitati E verificati" \
+controlla "the services are enabled AND checked" \
     config/hooks/normal/0140-enable-services.hook.chroot 'skillfish-core-unlock'
 [ -f config/bootloaders/splash.svg ] \
-    && echo "   menu di avvio col nostro marchio" \
-    || { echo "   ERRORE: manca config/bootloaders/splash.svg"; exit 1; }
+    && echo "   boot menu with our brand" \
+    || { echo "   ERROR: config/bootloaders/splash.svg is missing"; exit 1; }
 [ -f config/hooks/normal/0112-live-autologin-session.hook.chroot ] \
-    && { echo "   ERRORE: c'e' ancora il vecchio hook 0112-live-autologin-session"; exit 1; }
+    && { echo "   ERROR: the old hook 0112-live-autologin-session is still there"; exit 1; }
 
 echo
-echo "=== la ISO precedente si mette da parte, non si butta ==="
+echo "=== the previous ISO is set aside, not thrown away ==="
 # It is the only image we know installs and boots: until the new one is tested,
 # the old one stays as the safety net.
 for I in "$ALBERO"/*.iso; do
     [ -e "$I" ] || continue
     mv -f "$I" "$I.precedente"
-    echo "   messa da parte: $(basename "$I").precedente"
+    echo "   set aside: $(basename "$I").precedente"
 done
 
 echo
-echo "=== pulizia ==="
+echo "=== cleanup ==="
 lb clean --purge >/dev/null 2>&1 || true
 pulisci_montaggi
 rm -rf .build cache/stages chroot binary 2>/dev/null || true
-echo "   fatto"
+echo "   done"
 
 echo
-echo "=== avvio (priorita' bassa, registro in $LOG) ==="
-date '+   inizio: %H:%M:%S'
+echo "=== start (low priority, log in $LOG) ==="
+date '+   start:  %H:%M:%S'
 nice -n 19 ionice -c3 ./build.sh > "$LOG" 2>&1
 ESITO=$?
-date '+   fine:   %H:%M:%S'
-echo "   codice di uscita: $ESITO"
+date '+   end:    %H:%M:%S'
+echo "   exit code: $ESITO"
 
 if [ $ESITO -ne 0 ]; then
     echo
-    echo "   La costruzione si e' interrotta. Se il chroot e' completo"
-    echo "   (iso/chroot/usr esiste), quasi sempre basta:"
+    echo "   The build stopped. If the chroot is complete"
+    echo "   (iso/chroot/usr exists), this is almost always enough:"
     echo "       scripts/build-live-iso.sh riprendi"
-    echo "   invece di rifare tutto da capo."
+    echo "   instead of doing everything again."
 fi
 
 echo
-echo "=== cosa e' uscito ==="
-ls -lh "$ALBERO"/*.iso 2>/dev/null | sed 's/^/   /' || echo "   nessuna ISO prodotta"
+echo "=== what came out ==="
+ls -lh "$ALBERO"/*.iso 2>/dev/null | sed 's/^/   /' || echo "   no ISO produced"
 echo
-echo "=== ultime righe del registro ==="
+echo "=== last lines of the log ==="
 tail -25 "$LOG" | sed 's/^/   /'
 exit $ESITO
