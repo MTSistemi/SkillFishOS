@@ -1785,6 +1785,13 @@ putdir $P theme/icons/SkillFishAbyss                  usr/share/icons/SkillFishA
 putdir $P theme/look-and-feel/org.skillfish.abyss     usr/share/plasma/look-and-feel/org.skillfish.abyss
 putdir $P theme/wallpapers-abyss/SkillFishAbyss       usr/share/wallpapers/SkillFishAbyss
 put $P 0644 theme/color-scheme/SkillFishAbyss.colors  usr/share/color-schemes/SkillFishAbyss.colors
+# Three more, all made by theme/make-theme.py from the palettes of our windows.
+for look in Coral Medusa Pearl; do
+  putdir $P theme/icons/SkillFish$look                    usr/share/icons/SkillFish$look
+  putdir $P theme/look-and-feel/org.skillfish.${look,,}   usr/share/plasma/look-and-feel/org.skillfish.${look,,}
+  putdir $P theme/wallpapers-looks/SkillFish$look         usr/share/wallpapers/SkillFish$look
+  put $P 0644 theme/color-scheme/SkillFish$look.colors    usr/share/color-schemes/SkillFish$look.colors
+done
 put $P 0644 system/etc/xdg/plasma-workspace/env/skillfish-qt-style.sh etc/xdg/plasma-workspace/env/skillfish-qt-style.sh
 # A home written by the Plasma of sid, on Debian 13: without this the desktop is lost.
 put $P 0755 system/usr/local/bin/skillfish-plasma-settings usr/local/bin/skillfish-plasma-settings
@@ -1899,7 +1906,7 @@ put $P 0644 system/etc/skel/.config/kscreenlockerrc    etc/skel/.config/kscreenl
 for a in theme/avatars/steampunk-*.png; do
   put $P 0644 "$a" "usr/share/plasma/avatars/$(basename "$a")"
 done
-ctrl $P "hicolor-icon-theme, plymouth, plymouth-label" "SkillFishOS themes - Steampunk (default) and Abyss: icons, cursors, Plasma theme and colours" \
+ctrl $P "hicolor-icon-theme, plymouth, plymouth-label" "SkillFishOS themes - Steampunk (default), Abyss, Coral, Medusa and Pearl: icons, cursors, Plasma theme and colours" \
   "Icons, cursors, Plasma theme, colours and panel layout. Also puts the menu
 button back if an update changed it."
 # Do NOT generate an icon-theme.cache for our themes: REMOVE it.
@@ -2622,6 +2629,12 @@ check skillfish-theme_${VER}_all.deb         ./usr/share/icons/SkillFishSteampun
 check skillfish-theme_${VER}_all.deb ./usr/share/icons/SkillFishAbyss/index.theme "Inherits=breeze-dark,hicolor"
 check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.abyss/contents/defaults ColorScheme=SkillFishAbyss
 check skillfish-theme_${VER}_all.deb ./usr/share/wallpapers/SkillFishAbyss/metadata.json SkillFishAbyss
+for look in Coral Medusa Pearl; do
+  check skillfish-theme_${VER}_all.deb ./usr/share/icons/SkillFish$look/index.theme "Name=SkillFish $look"
+  check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.${look,,}/contents/defaults ColorScheme=SkillFish$look
+  check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.${look,,}/contents/previews/preview.png PNG
+  check skillfish-theme_${VER}_all.deb ./usr/share/wallpapers/SkillFish$look/metadata.json SkillFish$look
+done
 check skillfish-theme_${VER}_all.deb ./etc/xdg/plasma-workspace/env/skillfish-qt-style.sh QT_STYLE_OVERRIDE
 check skillfish-theme_${VER}_all.deb ./etc/xdg/plasma-workspace/env/skillfish-plasma-settings.sh skillfish-plasma-settings
 check skillfish-theme_${VER}_all.deb ./usr/local/bin/skillfish-plasma-settings SystrayContainmentId

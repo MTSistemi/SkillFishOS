@@ -259,7 +259,10 @@ def giri_ventola(stato=None):
 # The desktop themes the image can carry: name for skillfish-theme, the
 # directory that says it is installed, the name to show.
 TEMI = [("steampunk", "org.skillfish.steampunk", "Steampunk"),
-        ("abyss", "org.skillfish.abyss", "Abyss")]
+        ("abyss", "org.skillfish.abyss", "Abyss"),
+        ("coral", "org.skillfish.coral", "Coral"),
+        ("medusa", "org.skillfish.medusa", "Medusa"),
+        ("pearl", "org.skillfish.pearl", "Pearl")]
 CMD_TEMA = "/usr/local/bin/skillfish-theme"
 
 

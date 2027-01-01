@@ -1535,7 +1535,7 @@
  "unknown date": "data sconosciuta",
  "unpacking into %s": "estraggo in %s",
  "unreadable answer": "risposta non leggibile",
- "usage: skillfish-theme [steampunk|abyss]": "uso: skillfish-theme [steampunk|abyss]",
+ "usage: skillfish-theme [{}]": "uso: skillfish-theme [{}]",
  "use": "uso",
  "used": "usato",
  "user": "utente",

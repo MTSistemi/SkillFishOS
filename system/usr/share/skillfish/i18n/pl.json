@@ -1923,7 +1923,7 @@
  "unpacking into %s": "rozpakowywanie do %s",
  "unreadable answer": "nieczytelna odpowiedź",
  "usage": "użycie",
- "usage: skillfish-theme [steampunk|abyss]": "użycie: skillfish-theme [steampunk|abyss]",
+ "usage: skillfish-theme [{}]": "użycie: skillfish-theme [{}]",
  "use": "użyc.",
  "used": "użyte",
  "user": "użytkownik",

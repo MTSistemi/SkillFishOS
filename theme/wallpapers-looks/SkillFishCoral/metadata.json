@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "SkillFishOS"
+            }
+        ],
+        "Id": "SkillFishCoral",
+        "License": "CC-BY-SA-4.0",
+        "Name": "SkillFish Coral"
+    }
+}

@@ -1923,7 +1923,7 @@
  "unpacking into %s": "a extrair para %s",
  "unreadable answer": "resposta ilegível",
  "usage": "uso",
- "usage: skillfish-theme [steampunk|abyss]": "uso: skillfish-theme [steampunk|abyss]",
+ "usage: skillfish-theme [{}]": "uso: skillfish-theme [{}]",
  "use": "uso",
  "used": "usado",
  "user": "usuário",

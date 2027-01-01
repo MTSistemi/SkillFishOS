@@ -1,4 +1,4 @@
-"""SkillFish Abyss: complete where it must be, and nothing more than that."""
+"""The themes next to the brass one: complete where they must be, and nothing more."""
 import importlib.machinery
 import importlib.util
 import os
@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-ICONS = ROOT / "theme" / "icons" / "SkillFishAbyss"
+LOOKS = ["Abyss", "Coral", "Medusa", "Pearl"]
 HICOLOR = ROOT / "system" / "usr" / "share" / "icons" / "hicolor"
 ENV = ROOT / "system" / "etc" / "xdg" / "plasma-workspace" / "env" / "skillfish-qt-style.sh"
 
@@ -20,30 +20,43 @@ def names(folder):
     return {p.stem for p in folder.rglob("*") if p.suffix in (".svg", ".png")}
 
 
-def test_every_app_of_ours_has_its_icon():
+@pytest.fixture(params=LOOKS)
+def icons(request):
+    return ROOT / "theme" / "icons" / ("SkillFish" + request.param)
+
+
+def test_every_app_of_ours_has_its_icon(icons):
     # a missing "skillfish-x" would silently fall back to "skillfish", the fish
     ours = {n for n in names(HICOLOR) if n.startswith("skillfish")}
-    assert ours - names(ICONS) == set()
+    assert ours - names(icons) == set()
+    assert names(icons / "scalable" / "places") == names(ROOT / "theme/icons/SkillFishAbyss/scalable/places")
 
 
-def test_no_other_app_is_overridden():
-    apps = names(ICONS / "scalable" / "apps") | names(ICONS / "256x256")
+def test_an_icon_is_a_drawing_or_a_picture_in_every_size(icons):
+    drawn = names(icons / "scalable" / "apps")
+    for size in (22, 32, 48, 64, 128, 256, 512):
+        pictures = names(icons / f"{size}x{size}")
+        assert pictures == names(icons / "256x256") and not pictures & drawn
+
+
+def test_no_other_app_is_overridden(icons):
+    apps = names(icons / "scalable" / "apps") | names(icons / "256x256")
     assert {n for n in apps if not n.startswith(("skillfish", "start-here"))} == set()
 
 
-def test_svgs_use_only_what_qt_draws():
+def test_svgs_use_only_what_qt_draws(icons):
     allowed = {"svg", "defs", "linearGradient", "radialGradient", "stop", "path", "rect", "circle"}
-    for f in ICONS.rglob("*.svg"):
+    for f in icons.rglob("*.svg"):
         text = f.read_text(encoding="utf-8")
         tags = {e.tag.split("}")[1] for e in ET.fromstring(text).iter()}
         assert tags <= allowed, (f.name, tags - allowed)
         assert set(re.findall(r"url\(#(\w+)\)", text)) <= set(re.findall(r'id="(\w+)"', text)), f.name
 
 
-def test_index_lists_every_folder():
-    index = (ICONS / "index.theme").read_text(encoding="utf-8")
+def test_index_lists_every_folder(icons):
+    index = (icons / "index.theme").read_text(encoding="utf-8")
     listed = set(re.search(r"^Directories=(.*)$", index, re.M).group(1).split(","))
-    there = {"/".join(p.relative_to(ICONS).parts[:2]) for p in ICONS.rglob("*") if p.suffix in (".svg", ".png")}
+    there = {"/".join(p.relative_to(icons).parts[:2]) for p in icons.rglob("*") if p.suffix in (".svg", ".png")}
     assert listed == there
     assert all(f"[{d}]" in index for d in listed)
 
@@ -76,14 +89,52 @@ def command():
 
 
 def test_there_and_back_gives_the_same_files():
+    """Through all the themes one after the other, and home again."""
     theme = command()
     skel = ROOT / "system" / "etc" / "skel" / ".config"
-    for name, pairs in (("gtk-3.0/gtk.css", theme.GTK), ("gtk-4.0/gtk.css", theme.GTK)):
+    for name, colours in (("gtk-3.0/gtk.css", theme.GTK), ("gtk-4.0/gtk.css", theme.GTK), ("conky/skillfish.conf", theme.HUD)):
         brass = (skel / name).read_text(encoding="utf-8")
-        abyss = theme.recolour(brass, pairs, "abyss")
-        assert not re.search("d8a849|216,168,73|1a130a", abyss, re.I)
-        assert theme.recolour(abyss, pairs, "steampunk") == brass
-        assert theme.recolour(abyss, pairs, "abyss") == abyss
+        text = theme.recolour(brass, colours, "steampunk")
+        assert text == brass
+        for look in ("abyss", "coral", "medusa", "pearl"):
+            text = theme.recolour(text, colours, look)
+            assert not re.search("d8a849|216,168,73|1a130a", text, re.I) and theme.recolour(text, colours, look) == text
+            assert theme.THEMES[look]["accent"].lstrip("#") in text.lower()
+        assert theme.recolour(text, colours, "steampunk").lower() == brass.lower()
+
+
+def test_a_colour_has_one_place_only():
+    """With the same colour in two places there would be no way back."""
+    theme = command()
+    for colours in (theme.HUD, theme.GTK):
+        assert set(colours) == set(theme.THEMES)
+        place = {}
+        for row in colours.values():
+            for n, colour in enumerate(row):
+                assert place.setdefault(colour, n) == n, colour
+            assert len(set(row)) == len(row)
+
+
+@pytest.mark.parametrize("look", LOOKS[1:])
+def test_what_the_generator_makes_is_what_is_kept(look, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "system/usr/share/skillfish"))
+    spec = importlib.util.spec_from_file_location("make_theme", ROOT / "theme" / "make-theme.py")
+    make = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(make)
+    name, palette = look.lower(), make.pal.OWN[look.lower()]
+    kept = (ROOT / "theme" / "color-scheme" / f"SkillFish{look}.colors").read_text(encoding="utf-8")
+    assert make.scheme(name, palette) == kept
+    for file, text in make.look(name).items():
+        assert (ROOT / "theme/look-and-feel" / f"org.skillfish.{name}" / file).read_text(encoding="utf-8") == text
+    assert command().THEMES[name]["accent"] == palette["accent"]
+    # every text of the scheme can be read where it stands
+    for block in kept.split("\n\n"):
+        row = dict(re.findall(r"^(\w+)=([\d,]+)$", block, re.M))
+        if "BackgroundNormal" in row:
+            hexa = {k: make.pal.hexa(int(x) for x in v.split(",")) for k, v in row.items()}
+            assert make.pal.contrast(hexa["ForegroundNormal"], hexa["BackgroundNormal"]) >= 4.5, block[:30]
+            for key in ("ForegroundInactive", "ForegroundLink", "ForegroundNegative", "ForegroundPositive"):
+                assert make.pal.contrast(hexa[key], hexa["BackgroundNormal"]) >= 3, (block[:30], key)
 
 
 def test_only_our_colours_and_pictures_change(tmp_path, monkeypatch):

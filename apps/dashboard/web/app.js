@@ -1159,7 +1159,7 @@ function applicaTitoli() {
     if (t) el.title = t;
   });
   const m = $("#theme");
-  if (m) SF.menu(m, { desktop: T("th_desktop"), steampunk: T("th_steampunk"), abyss: T("th_abyss"), light: T("th_light") });
+  if (m) SF.menu(m, { desktop: T("th_desktop"), steampunk: T("th_steampunk"), abyss: T("th_abyss"), coral: "Coral", medusa: "Medusa", pearl: "Pearl", light: T("th_light") });
 }
 
 // The closed box of the drop-down shows the language in use. Without this,

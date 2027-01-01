@@ -57,10 +57,10 @@ def test_theme_is_recognised(tmp_path, monkeypatch, user, defaults, name):
     assert load(tmp_path, monkeypatch, user, defaults).PALETTE["name"] == name
 
 
-@pytest.mark.parametrize("scheme", ["brass", "abyss", LIGHT, DARK, FAINT])
+@pytest.mark.parametrize("scheme", ["steampunk", "abyss", "coral", "medusa", "pearl", LIGHT, DARK, FAINT])
 def test_every_text_can_be_read(tmp_path, monkeypatch, scheme):
     m = load(tmp_path, monkeypatch, "[General]\nColorScheme=Mine\n" + scheme if "[" in scheme else "")
-    p = {"brass": m.BRASS, "abyss": m.ABYSS}.get(scheme, m.PALETTE)
+    p = m.OWN.get(scheme, m.PALETTE)
     assert set(p) == set(m.BRASS)
     for role, least in (("text", 7), ("text2", 4.5), ("text3", 3), ("accent", 3), ("accent_hi", 4.5)):
         assert m.contrast(p[role], p["card"]) >= least, (role, p[role], p["card"])
