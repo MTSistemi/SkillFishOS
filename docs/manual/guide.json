@@ -4149,7 +4149,7 @@
          }
         },
         {
-         "code": "sudo skillfish-move --check                    # what would go along; changes nothing\nsudo skillfish-move --from SkillFishOS.iso --try  # ready beside the present one, in the boot menu\nsudo skillfish-move --keep                     # the system on trial takes its place\nsudo skillfish-move --undo                     # the earlier one comes back\nsudo skillfish-move --clean                    # delete what was set aside\nsudo skillfish-move --packages                 # added programs, if there was no network"
+         "code": "sudo skillfish-move --check                    # what would go along; changes nothing\nsudo skillfish-move --from SkillFishOS.iso --try  # ready beside the present one, in the boot menu\nsudo skillfish-move --keep                     # the system on trial takes its place\nsudo skillfish-move --undo                     # the earlier one comes back\nsudo skillfish-move --clean                    # delete what was set aside, and a system only tried\nsudo skillfish-move --packages                 # added programs, if there was no network"
         },
         {
          "table": [
