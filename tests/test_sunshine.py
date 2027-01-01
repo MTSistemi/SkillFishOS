@@ -20,11 +20,12 @@ def start(box, monkeypatch):  # noqa: F811
     monkeypatch.setenv("XDG_CACHE_HOME", str(box.tmp / "cache"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(box.tmp / "config"))
 
-    def go(bc250=True, desktop="kwin_x11", version="one"):
+    def go(bc250=True, desktop="kwin_x11", version="one", addresses=""):
         program.write_text('#!/bin/sh\necho "%s $0 $*"\n' % version)
         program.chmod(0o755)
         box.fake("is-bc250", "exit %d" % (0 if bc250 else 1))
         box.fake("pgrep", 'case "$*" in *"-x %s") exit 0;; esac; exit 1' % desktop)
+        box.fake("hostname", '[ -z "$1" ] && echo board || echo "%s"' % addresses if addresses else "exit 1")
         s = box.script(PACKAGE / "skillfish-sunshine", **{
             "/usr/bin/sunshine": program, "/usr/local/bin/skillfish-is-bc250": box.bin / "is-bc250"})
         return box.run("sh", s, "a b", "c")
@@ -46,6 +47,22 @@ def test_the_capture_the_user_chose_is_kept(start, box, line, added):  # noqa: F
     conf.parent.mkdir(parents=True)
     conf.write_text("fps = 60\n%s\n" % line)
     assert start().stdout.endswith("capture=x11\n") is added
+
+
+@pytest.mark.parametrize("conf, added", [
+    (None, 47990), ("port = 48100\n", 48101), ("port = abc\n", 47990), ("csrf_allowed_origins = https://mine\n", None)])
+def test_the_settings_page_answers_from_another_computer(start, box, conf, added):  # noqa: F811
+    if conf:
+        path = box.tmp / "config/sunshine/sunshine.conf"
+        path.parent.mkdir(parents=True)
+        path.write_text(conf)
+    for where in ({}, {"bc250": False}):
+        out = start(addresses="192.168.1.9 fd00::9 ", **where).stdout
+        if added is None:
+            assert "csrf" not in out                # the list of the user is not touched
+        else:
+            hosts = ("192.168.1.9", "[fd00::9]", "board", "board.local")
+            assert "csrf_allowed_origins=" + ",".join("https://%s:%d" % (h, added) for h in hosts) in out.split()
 
 
 def test_an_updated_sunshine_replaces_the_old_copy(start):

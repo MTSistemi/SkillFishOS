@@ -1,14 +1,14 @@
 #!/bin/bash
 set -e
-# Questo hook non fa piu' niente, apposta.
+# This hook no longer does anything, on purpose.
 #
-# Scriveva la sua copia di /usr/local/bin/skillfish-gaming-mode e un secondo
-# gamescope-steam.desktop. Ma gli hook girano DOPO l'installazione dei
-# pacchetti, quindi sovrascriveva il file che arriva da skillfish-console: e
-# la sua copia e' quella vecchia, che chiama gamescope per nome invece che con
-# il percorso assoluto e fallisce con "Failed to start process gamescopereaper".
-# Il guasto e' documentato riga per riga nel commento del file buono.
+# It wrote its own copy of /usr/local/bin/skillfish-gaming-mode and a second
+# gamescope-steam.desktop. But hooks run AFTER the packages are installed, so it
+# overwrote the file coming from skillfish-console: and its copy is the old one,
+# which calls gamescope by name instead of by absolute path and fails with
+# "Failed to start process gamescopereaper". The fault is documented line by
+# line in the comment of the good file.
 #
-# Ora che il repository aetherium e i nostri .deb sono nell'immagine, la
-# sessione di gioco la porta il pacchetto. Un file solo, una versione sola.
+# Now that the aetherium repository and our .debs are in the image, the game
+# session comes from the package. One file, one version.
 exit 0

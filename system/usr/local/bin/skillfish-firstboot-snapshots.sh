@@ -18,15 +18,14 @@ if [ "$ROOTFS" != "btrfs" ]; then
   touch "$MARK"; exit 0
 fi
 
-# Il marcatore da solo NON basta come prova che il lavoro sia stato fatto.
-# La ISO e' un'istantanea della macchina di build, dove gli snapshot erano gia'
-# configurati: il marcatore finiva dentro il squashfs (trovato con data
-# 7 giugno su un'installazione dell'11 agosto) e questo servizio veniva saltato
-# su OGNI macchina installata. Risultato: /.snapshots restava una cartella
-# normale, snapper-boot moriva con ".snapshots is not a btrfs subvolume" e non
-# esisteva un solo punto di ripristino - cioe' proprio la rete di sicurezza che
-# promettiamo a chi sta su sid.
-# Da qui in avanti la verita' e' il filesystem, non il marcatore.
+# The marker alone is NOT proof that the work was done.
+# The ISO is a snapshot of the build machine, where snapshots were already
+# configured: the marker ended up inside the squashfs (found dated 7 June on an
+# installation of 11 August) and this service was skipped on EVERY installed
+# machine. Result: /.snapshots stayed a normal folder, snapper-boot died with
+# ".snapshots is not a btrfs subvolume" and there was not a single restore point -
+# precisely the safety net we promise to those running sid.
+# From here on the truth is the filesystem, not the marker.
 # How many snapshots to keep. Five updates in all, and not out of meanness: on sid
 # the updates are large and frequent, and every snapshot holds on to the old blocks.
 # With the earlier values (10 numbered + 6 important + 5 hourly + 7 daily) the disk
@@ -37,28 +36,28 @@ fi
 # ⚠️ snapper counts SNAPSHOTS, not pairs. With 3 and 2 there was room for an update
 # and a half, and since snapper-boot added one more at every start (see below), three
 # starts after an update the way back from it was gone.
-# La linea temporale e' spenta: su una console di casa fare uno snapshot ogni
-# ora significa solo consumare disco senza che nessuno li guardi mai.
+# The timeline is off: on a home console an hourly snapshot only means using up
+# disk without anyone ever looking at them.
 LIMITI="TIMELINE_CREATE=no TIMELINE_CLEANUP=yes NUMBER_CLEANUP=yes
         NUMBER_LIMIT=6 NUMBER_LIMIT_IMPORTANT=4
         EMPTY_PRE_POST_CLEANUP=yes
         TIMELINE_LIMIT_HOURLY=0 TIMELINE_LIMIT_DAILY=0 TIMELINE_LIMIT_WEEKLY=0
         TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_YEARLY=0"
 
-# I limiti si riapplicano SEMPRE, anche quando il resto e' gia' a posto: se li
-# scrivessimo solo alla prima configurazione, cambiarli in un aggiornamento non
-# avrebbe effetto su chi ha gia' installato.
-# Si passa dal demone quando c'e', e solo in mancanza si scrive il file a mano.
-# Con --no-dbus il file viene scritto bene, ma snapperd, se sta girando, continua
-# a usare i valori che ha in memoria: `get-config` racconta i vecchi limiti e
-# soprattutto la pulizia automatica continua a lavorare con quelli fino al
-# riavvio. Misurato: file NUMBER_LIMIT="3", demone convinto che fosse 10.
+# The limits are ALWAYS reapplied, even when the rest is already in place: written
+# only at first configuration, changing them in an update would have no effect on
+# those who have already installed.
+# We go through the daemon when it is there, and write the file by hand only if not.
+# With --no-dbus the file is written correctly, but snapperd, if running, keeps
+# using the values it has in memory: `get-config` reports the old limits and above
+# all the automatic cleanup keeps working with those until the reboot. Measured:
+# file NUMBER_LIMIT="3", daemon convinced it was 10.
 applica_limiti() {
   # shellcheck disable=SC2086
   snapper -c root set-config $LIMITI >/dev/null 2>&1 && return 0
   # shellcheck disable=SC2086
   snapper --no-dbus -c root set-config $LIMITI >/dev/null 2>&1 || return 1
-  # scritto senza demone: se sta girando, va rimesso in pari
+  # written without the daemon: if it is running, it must be brought in line
   systemctl try-restart snapperd.service >/dev/null 2>&1 || true
 }
 
@@ -92,25 +91,25 @@ if snapper --no-dbus -c root get-config >/dev/null 2>&1; then
   systemctl start --no-block skillfish-snapshot-menu.service >/dev/null 2>&1 || true
 fi
 
-# grub-btrfsd resta SPENTO, apposta (issue #29).
-# Dovrebbe aggiornare da solo le voci di ripristino nel menu di avvio, e non lo
-# fa: su una 26.06.3 installata in macchina virtuale scriveva a ogni avvio
+# grub-btrfsd stays OFF, on purpose (issue #29).
+# It should update the restore entries in the boot menu by itself, and it does not:
+# on a 26.06.3 installed in a virtual machine it wrote at every boot
 #   grub-btrfsd: [!] Error during grub menu creation (grub/ grub-btrfs error)
-# e lo snapshot PRE-aggiornamento non compariva nel menu, cioe' mancava proprio
-# quando serve. Il menu lo rigeneriamo noi con skillfish-snapshot-menu, chiamato
-# dall'hook apt 99-skillfish-snapshots e qui sotto al primo avvio: il generatore
-# funziona, il problema era solo chi lo chiamava.
-# Lo si maschera invece di limitarsi a disabilitarlo perche' un aggiornamento del
-# pacchetto grub-btrfs lo riabiliterebbe, e ci ritroveremmo l'errore a ogni avvio
-# senza capire da dove arriva.
+# and the PRE-update snapshot did not show in the menu, that is, it was missing
+# right when needed. We regenerate the menu ourselves with skillfish-snapshot-menu,
+# called by the apt hook 99-skillfish-snapshots and below here at first boot: the
+# generator works, the problem was only who called it.
+# It is masked rather than just disabled because an update of the grub-btrfs
+# package would re-enable it, and we would get the error at every boot again
+# without knowing where it comes from.
 systemctl disable --now grub-btrfsd.service >/dev/null 2>&1 || true
 systemctl mask grub-btrfsd.service >/dev/null 2>&1 || true
-# ⚠️ Sta PRIMA dell'uscita anticipata qui sotto, e non dopo, perche' altrimenti
-#    non arriva mai a chi ha gia' fatto il primo avvio - cioe' a ogni 26.06.3
-#    installata, cioe' esattamente a chi ha aperto la issue #29. Sono comandi
-#    idempotenti: rifarli a ogni avvio non costa niente.
-# Anche grub-btrfs.path va spento: sveglia lui il demone, e con il demone
-# mascherato l'unico effetto sarebbe cambiare l'errore, non toglierlo.
+# ⚠️ It goes BEFORE the early exit below, not after, because otherwise it never
+#    reaches those who have already done the first boot - that is every installed
+#    26.06.3, exactly the people who opened issue #29. These are idempotent
+#    commands: running them again at every boot costs nothing.
+# grub-btrfs.path must be turned off too: it wakes the daemon, and with the daemon
+# masked the only effect would be to change the error, not to remove it.
 systemctl disable --now grub-btrfs.path >/dev/null 2>&1 || true
 systemctl mask grub-btrfs.path >/dev/null 2>&1 || true
 
@@ -136,7 +135,7 @@ fi
 snapper --no-dbus -c root set-config $LIMITI >/dev/null 2>&1 || true
 
 # 3. enable the snapshot services on the installed system
-# Niente snapper-timeline.timer: la linea temporale e' spenta apposta.
+# No snapper-timeline.timer: the timeline is off on purpose.
 systemctl enable --now snapperd.service snapper-cleanup.timer >/dev/null 2>&1 || true
 systemctl disable --now snapper-timeline.timer >/dev/null 2>&1 || true
 
@@ -148,8 +147,8 @@ else
   grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || true
 fi
 
-# Il marcatore si scrive solo se il lavoro e' RIUSCITO davvero: se lo scrivessimo
-# comunque, un errore qui si trasformerebbe in "gia' fatto" per sempre.
+# The marker is written only if the work really SUCCEEDED: if we wrote it anyway,
+# an error here would turn into "already done" forever.
 if btrfs subvolume show /.snapshots >/dev/null 2>&1; then
   log "done"
   touch "$MARK"
@@ -157,7 +156,7 @@ else
   log "WARNING: /.snapshots is not a btrfs subvolume, trying again at the next start"
 fi
 
-# Niente `systemctl disable`: il servizio si disabilitava da solo dopo la prima
-# riuscita, quindi nell'immagine finiva gia' disabilitato. Adesso resta attivo e
-# alla partenza costa una `findmnt` piu' una `btrfs subvolume show`.
+# No `systemctl disable`: the service used to disable itself after the first success,
+# so it ended up already disabled in the image. Now it stays enabled and at startup
+# costs a `findmnt` plus a `btrfs subvolume show`.
 exit 0

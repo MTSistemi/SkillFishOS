@@ -26,14 +26,14 @@ if [ ${#DEBS[@]} -eq 0 ]; then
 fi
 printf '  %s\n' "${DEBS[@]}"
 
-# --- i kernel devono essere firmati, o non si pubblicano --------------------
-# Con Secure Boot acceso un kernel che nessuno ha firmato viene rifiutato dallo
-# shim e la macchina non parte (segnalazione #53). Firmare e' un passaggio in
-# piu' fra la compilazione e il rilascio, e i passaggi in piu' si dimenticano:
-# quindi non e' un promemoria, e' un rifiuto.
+# --- kernels must be signed, or they are not published ------------------------
+# With Secure Boot on, a kernel nobody signed is rejected by the shim and the
+# machine does not boot (report #53). Signing is one more step between build and
+# release, and extra steps get forgotten: so it is not a reminder, it is a
+# refusal.
 #
-# Si verifica col certificato PUBBLICO del repository, cosi' il controllo gira
-# anche dove la chiave privata non c'e'.
+# Verification uses the repository's PUBLIC certificate, so the check also works
+# where the private key is not available.
 CRT="$(cd "$(dirname "$0")/.." && pwd)/secureboot/SkillFishOS-SB.crt"
 if [ ! -f "$CRT" ]; then
     echo "ERRORE: manca il certificato pubblico $CRT" >&2
@@ -48,7 +48,7 @@ for deb in "${DEBS[@]}"; do
     # an unreadable package counts as unsigned below: it must not go out either
     dpkg-deb -x "$deb" "$t" 2>/dev/null || true
     k=$(find "$t/boot" -maxdepth 1 -name 'vmlinuz-*' 2>/dev/null | head -1)
-    # ⚠️ si guarda il TESTO: sbverify esce 0 anche senza firma.
+    # ⚠️ look at the TEXT: sbverify exits 0 even without a signature.
     if [ -n "$k" ] && sbverify --cert "$CRT" "$k" 2>&1 | grep -q 'Signature verification OK'; then
         printf '  firma ok   %s\n' "$(basename "$deb")"
     else

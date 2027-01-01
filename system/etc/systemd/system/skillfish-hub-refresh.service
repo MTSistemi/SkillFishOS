@@ -1,12 +1,11 @@
 [Unit]
-# Conta cosa c'e' da aggiornare, per SkillFishOS Hub.
+# Counts what there is to update, for SkillFishOS Hub.
 #
-# ⚠️ Il conteggio sta QUI, in un servizio di sistema, e non nella sessione
-# dell'utente: aggiornare gli elenchi vuol dire prendere il lock di apt, e un
-# programma dell'utente che se lo prende ogni tanto e' un modo sicuro per far
-# fallire l'aggiornamento vero mentre parte.
-# ⚠️ L'helper si sfila da solo se una transazione sta girando: aspettare il lock
-# qui vorrebbe dire un timer appeso per mezz'ora.
+# ⚠️ The count is HERE, in a system service, and not in the user's session:
+# refreshing the lists means taking the apt lock, and a user program taking it
+# every now and then is a sure way to make the real update fail as it starts.
+# ⚠️ The helper backs off by itself if a transaction is running: waiting for the
+# lock here would mean a timer hanging for half an hour.
 Description=Count available updates for SkillFishOS Hub
 Documentation=https://github.com/MTSistemi/SkillFishOS
 After=network-online.target
@@ -15,7 +14,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/skillfish-hub-helper conta
-# Senza rete non e' un guasto: si riprovera' domani.
+# No network is not a fault: it will try again tomorrow.
 SuccessExitStatus=0 1
 Nice=10
 IOSchedulingClass=idle

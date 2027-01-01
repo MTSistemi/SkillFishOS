@@ -1,44 +1,44 @@
 #!/bin/bash
-# skillfish-btrfs-manutenzione — legge e imposta la manutenzione programmata di
-# btrfs. Si chiama con pkexec dalla nostra applicazione.
+# skillfish-btrfs-manutenzione — reads and sets the scheduled maintenance of
+# btrfs. Called with pkexec by our application.
 #
-#   stato                              stampa com'e' messa, una riga per lavoro
-#   imposta <lavoro> <periodo> <ora>   programma un lavoro
+#   stato                              prints the current state, one line per job
+#   imposta <lavoro> <periodo> <ora>   schedules a job
 #
 #   lavoro:  verifica | spazio | trim | deframmenta
 #   periodo: mai | giorno | settimana | mese
 #   ora:     HH:MM
 #
-# SU COSA SI APPOGGIA, E PERCHE'
-# Il lavoro vero lo fa `btrfsmaintenance`, che c'e' gia' ed e' il modo standard
-# di fare queste cose su Debian: i suoi script sanno espandere i punti di
-# mount, applicare i filtri del balance e scrivere nel giornale. Riscriverlo
-# per avere una finestra nostra sarebbe rifare peggio una cosa che funziona.
-# Noi mettiamo davanti la parte che manca: poterlo programmare senza aprire un
-# file di configurazione a mano.
+# WHAT IT RELIES ON, AND WHY
+# The real work is done by `btrfsmaintenance`, which is already there and is the
+# standard way of doing these things on Debian: its scripts know how to expand
+# mount points, apply the balance filters and write to the journal. Rewriting it
+# to have a window of our own would be redoing worse something that works.
+# We put the missing part in front: scheduling it without opening a
+# configuration file by hand.
 #
-# ⚠️ TRE COSE IMPARATE GUARDANDO LA MACCHINA, non la documentazione:
+# ⚠️ THREE THINGS LEARNED BY LOOKING AT THE MACHINE, not the documentation:
 #
-# 1. `btrfsmaintenance-refresh.path` e' SPENTO. Dovrebbe accorgersi che
-#    /etc/default/btrfsmaintenance e' cambiato e rigenerare i timer; essendo
-#    spento, scrivere la configurazione da sola non cambia NIENTE. Qui lo
-#    script di rigenerazione lo chiamiamo noi, sempre.
+# 1. `btrfsmaintenance-refresh.path` is OFF. It should notice that
+#    /etc/default/btrfsmaintenance changed and regenerate the timers; being off,
+#    writing the configuration alone changes NOTHING. Here we always call the
+#    regeneration script ourselves.
 #
-# 2. Il periodo di btrfsmaintenance e' grossolano (daily/weekly/monthly) e non
-#    dice a che ora. L'ora esatta si ottiene con un drop-in del timer che viene
-#    letto DOPO il suo: si chiama zz-skillfish.conf apposta, perche' systemd
-#    legge i drop-in in ordine alfabetico e l'ultimo vince.
+# 2. The btrfsmaintenance period is coarse (daily/weekly/monthly) and does not say
+#    at what time. The exact time comes from a timer drop-in read AFTER its own:
+#    it is called zz-skillfish.conf on purpose, because systemd reads drop-ins in
+#    alphabetical order and the last one wins.
 #
-# 3. Il TRIM non passa da btrfsmaintenance: su Debian lo fa `fstrim.timer`, che
-#    e' gia' acceso. Accendere anche btrfs-trim.timer vorrebbe dire farlo due
-#    volte. Qui si programma quello di sistema.
+# 3. TRIM does not go through btrfsmaintenance: on Debian `fstrim.timer` does it,
+#    and it is already on. Enabling btrfs-trim.timer too would mean doing it
+#    twice. Here we schedule the system one.
 set -u
 export LC_ALL=C
 
 CONF=/etc/default/btrfsmaintenance
 REFRESH=/usr/share/btrfsmaintenance/btrfsmaintenance-refresh-cron.sh
 
-# lavoro -> unita' systemd e chiave nella configurazione
+# job -> systemd unit and key in the configuration
 unita() {
     case "$1" in
         verifica)     echo "btrfs-scrub" ;;
@@ -53,7 +53,7 @@ chiave() {
         verifica)     echo "BTRFS_SCRUB_PERIOD" ;;
         spazio)       echo "BTRFS_BALANCE_PERIOD" ;;
         deframmenta)  echo "BTRFS_DEFRAG_PERIOD" ;;
-        trim)         echo "" ;;          # fstrim non sta in quel file
+        trim)         echo "" ;;          # fstrim is not in that file
         *) return 1 ;;
     esac
 }
@@ -66,9 +66,9 @@ periodo_btrfsmaintenance() {
         *) return 1 ;;
     esac
 }
-# L'espressione OnCalendar con l'ora scelta. Il giorno del mese e' il primo, e
-# il giorno della settimana il lunedi': sono gli stessi che usa systemd per
-# "weekly" e "monthly", cosi' cambiando solo l'ora non si sposta anche il giorno.
+# The OnCalendar expression with the chosen time. The day of the month is the
+# first, and the day of the week Monday: the same systemd uses for "weekly" and
+# "monthly", so changing only the time does not move the day too.
 calendario() {
     case "$1" in
         giorno)    echo "*-*-* $2:00" ;;
@@ -78,12 +78,12 @@ calendario() {
     esac
 }
 
-leggi_conf() {   # leggi_conf <chiave>: il valore senza virgolette
+leggi_conf() {   # leggi_conf <key>: the value without quotes
     [ -r "$CONF" ] || { echo ""; return; }
     sed -n "s/^[[:space:]]*$1=[\"']\\?\\([^\"']*\\)[\"']\\?.*/\\1/p" "$CONF" | tail -1
 }
 
-scrivi_conf() {  # scrivi_conf <chiave> <valore>
+scrivi_conf() {  # scrivi_conf <key> <value>
     if grep -qE "^[[:space:]]*$1=" "$CONF"; then
         sed -i "s|^[[:space:]]*$1=.*|$1=\"$2\"|" "$CONF"
     else
@@ -95,9 +95,9 @@ scrivi_conf() {  # scrivi_conf <chiave> <valore>
 case "${1:-stato}" in
 
 stato)
-    # Una riga per lavoro, con tutto quello che serve alla finestra. Il
-    # formato e' a tabulazioni come quello degli snapshot: chi lo legge non
-    # deve indovinare dove finisce un campo.
+    # One line per job, with everything the window needs. The format is
+    # tab-separated like the snapshot one: the reader does not have to guess
+    # where a field ends.
     for L in verifica spazio trim deframmenta; do
         U=$(unita "$L")
         K=$(chiave "$L")
@@ -125,10 +125,10 @@ stato)
             monthly) PERIODO=mese ;;
             *)       PERIODO="$P" ;;
         esac
-        # ⚠️ `systemctl is-enabled` esce con codice DIVERSO DA ZERO quando
-        # l'unita' e' spenta, pur avendo stampato "disabled". Con
-        # `|| echo sconosciuto` scattava anche il ripiego e la riga usciva
-        # spezzata in due: la finestra leggeva un campo per un altro.
+        # ⚠️ `systemctl is-enabled` exits with a NON-ZERO code when the unit is
+        # off, even though it printed "disabled". With `|| echo sconosciuto` the
+        # fallback also ran and the line came out split in two: the window read
+        # one field for another.
         ATTIVO=$(systemctl is-enabled "$U.timer" 2>/dev/null)
         [ -n "$ATTIVO" ] || ATTIVO=sconosciuto
         PROSSIMA=$(systemctl show "$U.timer" -p NextElapseUSecRealtime --value 2>/dev/null)
@@ -141,13 +141,13 @@ stato)
             "$L" "$PERIODO" "${ORA:-}" "$ATTIVO" "$PROSSIMA" "$ULTIMA" "$ESITO"
     done
 
-    # lo stato del disco, che e' il motivo per cui uno guarda questa pagina
+    # the state of the disk, which is why one looks at this page
     LIB=$(btrfs filesystem usage -b / 2>/dev/null | sed -n 's/.*Free (estimated):[[:space:]]*\([0-9]*\).*/\1/p' | head -1)
     ALLOC=$(btrfs filesystem df -b / 2>/dev/null | sed -n 's/^Data.*total=\([0-9]*\),.*/\1/p' | head -1)
     USATO=$(btrfs filesystem df -b / 2>/dev/null | sed -n 's/^Data.*used=\([0-9]*\).*/\1/p' | head -1)
     printf 'DISCO\t%s\t%s\t%s\n' "${LIB:-0}" "${ALLOC:-0}" "${USATO:-0}"
 
-    # l'esito dell'ultima verifica: e' il dato che dice se il disco sta bene
+    # the result of the last scrub: the figure that says whether the disk is fine
     S=$(btrfs scrub status / 2>/dev/null)
     QUANDO=$(printf '%s' "$S" | sed -n 's/^[[:space:]]*Scrub started:[[:space:]]*//p' | head -1)
     DURATA=$(printf '%s' "$S" | sed -n 's/^[[:space:]]*Duration:[[:space:]]*//p' | head -1)
@@ -169,9 +169,9 @@ imposta)
     K=$(chiave "$L")
     [ -n "$K" ] && scrivi_conf "$K" "$PB"
 
-    # ⚠️ Il refresh lo chiamiamo NOI: il .path che dovrebbe accorgersene e'
-    # spento su queste macchine, e senza questo passo la configurazione
-    # cambierebbe senza che cambi un solo timer.
+    # ⚠️ WE call the refresh: the .path that should notice is off on these
+    # machines, and without this step the configuration would change without a
+    # single timer changing.
     if [ -x "$REFRESH" ]; then
         "$REFRESH" >/dev/null 2>&1 || true
     fi
@@ -184,10 +184,9 @@ imposta)
         echo "OK spento $L"
     else
         mkdir -p "$DROP"
-        # Persistent: se la macchina era spenta all'ora prevista, il lavoro
-        # parte al primo avvio utile invece di saltare il giro. Su una console
-        # da gioco, che sta spenta piu' che accesa, senza questo la
-        # manutenzione non girerebbe quasi mai.
+        # Persistent: if the machine was off at the scheduled time, the job starts
+        # at the first chance instead of skipping the run. On a gaming console,
+        # off more than on, without this the maintenance would almost never run.
         {
             echo "# Scritto da SkillFishOS. Il nome comincia per zz perche' systemd"
             echo "# legge i drop-in in ordine alfabetico e questo deve venire dopo"

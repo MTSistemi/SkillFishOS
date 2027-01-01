@@ -1,70 +1,68 @@
 #!/bin/bash
-# Toglie dalla ISO quello che non c'entra niente con SkillFishOS.
+# Removes from the ISO what has nothing to do with SkillFishOS.
 #
-# PERCHE'
-# La 26.06.3-rc2 pesa 10,19 GB contro i 6,66 GB della 26.06. Ho dato la colpa
-# prima ai flatpak e poi a /root: sbagliato tutte e due le volte. La risposta e'
-# arrivata solo montando le due immagini e confrontandone il contenuto:
+# WHY
+# 26.06.3-rc2 weighs 10.19 GB against 6.66 GB of 26.06. I blamed the flatpaks
+# first and then /root: wrong both times. The answer only came by mounting the
+# two images and comparing their content:
 #
-#   +3,10 GB  /var/lib/systemd     <- la causa
-#   +0,68 GB  /usr/libexec/gcc
-#   +0,19 GB  /usr/lib/jvm
-#   +0,15 GB  /var/lib/flatpak     <- non erano loro
+#   +3.10 GB  /var/lib/systemd     <- the cause
+#   +0.68 GB  /usr/libexec/gcc
+#   +0.19 GB  /usr/lib/jvm
+#   +0.15 GB  /var/lib/flatpak     <- it was not them
 #
-# In /var/lib/systemd/coredump c'erano cinque core dump lasciati dai nostri test
-# degli emulatori: 1,6 GB di Ryujinx, 826 e 767 MB di eden, piu' python3 e
-# plasmashell. La configurazione predefinita di systemd li tiene fino al 10% del
-# disco senza limite per singolo file, e siccome l'immagine si costruisce dal
-# sistema vivo, quei gigabyte finiscono nella ISO di tutti.
+# In /var/lib/systemd/coredump were five core dumps left by our emulator tests:
+# 1.6 GB of Ryujinx, 826 and 767 MB of eden, plus python3 and plasmashell. The
+# default systemd configuration keeps them up to 10% of the disk with no
+# per-file limit, and since the image is built from the live system, those
+# gigabytes end up in everyone's ISO.
 #
-# La cura vera e' il tetto in system/etc/systemd/coredump.conf.d/10-skillfish.conf,
-# spedito da skillfish-base, che impedisce che si riaccumulino. Qui li togliamo
-# dall'immagine e basta.
+# The real cure is the cap in system/etc/systemd/coredump.conf.d/10-skillfish.conf,
+# shipped by skillfish-base, which stops them piling up again. Here we just
+# remove them from the image.
 #
-# LA CACHE DI APT, CHE EGGS CREDE DI ESCLUDERE E NON ESCLUDE
-# Nella exclude.list predefinita di eggs c'e' questa riga:
+# THE APT CACHE, WHICH EGGS THINKS IT EXCLUDES AND DOES NOT
+# The default eggs exclude.list has this line:
 #
 #     var/cache/* var/lib/aide/*
 #
-# due pattern sulla stessa riga. mksquashfs legge il file una riga per pattern,
-# quindi cerca un percorso che si chiama letteralmente "var/cache/* var/lib/aide/*"
-# e non lo trova mai: /var/cache finisce intero nell'immagine, 601 MB di cui 509
-# di cache di apt. Qui riscriviamo le voci che contano una per riga.
+# two patterns on the same line. mksquashfs reads the file one pattern per line,
+# so it looks for a path literally called "var/cache/* var/lib/aide/*" and never
+# finds it: /var/cache goes whole into the image, 601 MB of which 509 are apt
+# cache. Here we rewrite the entries that matter one per line.
 #
-# Non escludiamo tutto /var/cache: swcatalog (47 MB) e' il catalogo di AppStream
-# che riempie il negozio software. Toglierlo farebbe aprire un negozio vuoto a
-# chi avvia la live senza rete, che e' un peggioramento visibile per risparmiare
-# 47 MB.
+# We do not exclude all of /var/cache: swcatalog (47 MB) is the AppStream
+# catalogue that fills the software store. Removing it would give an empty store
+# to whoever boots the live without network, a visible regression to save 47 MB.
 #
-# LE REGOLE SU /root SONO RIDONDANTI, E RESTANO APPOSTA
-# eggs esclude gia' root/* e root/.* da solo, a meno che non gli si passi
-# --includeRootHome, e noi lanciamo `eggs produce -n -N -K ... --basename=...`
-# senza quel flag: verificato montando la ISO, dentro /root e' vuota. Le regole
-# qui sotto non recuperano quindi nemmeno un byte. Le lascio come rete: se un
-# giorno qualcuno aggiunge -i alla riga di comando per qualsiasi motivo, senza
-# queste regole si ritroverebbe nell'immagine pubblica 5 GB di ambiente Unsloth,
-# i pesi degli LLM, /root/.ssh, la cronologia della shell e una ventina di
-# script di prova con dentro in chiaro le password della scheda, di SourceForge
-# e di OVH. Costano niente e coprono un errore che sarebbe grave.
+# THE /root RULES ARE REDUNDANT, AND STAY ON PURPOSE
+# eggs already excludes root/* and root/.* by itself, unless given
+# --includeRootHome, and we run `eggs produce -n -N -K ... --basename=...`
+# without that flag: verified by mounting the ISO, /root is empty in it. So the
+# rules below do not recover a single byte. I leave them as a net: if one day
+# someone adds -i to the command line for any reason, without these rules the
+# public image would get 5 GB of Unsloth environment, the LLM weights,
+# /root/.ssh, the shell history and about twenty test scripts with the board,
+# SourceForge and OVH passwords in clear text. They cost nothing and cover a
+# mistake that would be serious.
 #
-# COSA **NON** SI TOCCA
-# /root/bc250_smu_oc, /root/bc250_memcfg e /root/bench NON vanno esclusi:
-# skillfish-tuner-helper e skillfish-thermal-guard li cercano li' con il
-# percorso scritto dentro. Oggi il Tuner funziona sui sistemi installati solo
-# perche' /root finisce nella ISO - una dipendenza fragile che andra' sistemata
-# spostando quei programmi in /opt e mettendoli in un pacchetto, ma e' un lavoro
-# a parte: farlo qui significherebbe rischiare di rompere l'overclock per
-# guadagnare 6 MB.
+# WHAT IS **NOT** TOUCHED
+# /root/bc250_smu_oc, /root/bc250_memcfg and /root/bench must NOT be excluded:
+# skillfish-tuner-helper and skillfish-thermal-guard look for them there with
+# the path written inside. Today the Tuner works on installed systems only
+# because /root ends up in the ISO - a fragile dependency to be fixed by moving
+# those programs to /opt and packaging them, but that is a separate job: doing
+# it here would risk breaking the overclock to gain 6 MB.
 #
-# Uso:  sudo bash slim-iso.sh          mostra e applica
-#       sudo bash slim-iso.sh --dry    mostra soltanto
+# Usage:  sudo bash slim-iso.sh          shows and applies
+#       sudo bash slim-iso.sh --dry    only shows
 set -u
 
-# ⚠️ NON /etc/penguins-eggs.d/exclude.list: eggs lo RIGENERA dal proprio
-# modello a ogni produce, e quello che ci si aggiunge sparisce. Verificato
-# il 16/08/2026 nel modo peggiore: le regole c'erano, il file risultava
-# giusto, e nella ISO prodotta il codice escluso c'era ancora. I file di
-# exclude.list.d/ invece eggs li concatena e sopravvivono.
+# ⚠️ NOT /etc/penguins-eggs.d/exclude.list: eggs REGENERATES it from its own
+# template at every produce, and whatever is added disappears. Verified on
+# 16/08/2026 in the worst way: the rules were there, the file looked right, and
+# the excluded code was still in the produced ISO. The files in exclude.list.d/
+# instead are concatenated by eggs and survive.
 EXCL=/etc/penguins-eggs.d/exclude.list.d/skillfish.list
 DRY=0
 [ "${1:-}" = "--dry" ] && DRY=1
@@ -72,7 +70,7 @@ DRY=0
 MARK_A="# --- SkillFishOS: fuori dall'immagine (slim-iso.sh) ---"
 MARK_B="# --- fine SkillFishOS ---"
 
-# I percorsi sono relativi alla radice, come tutti gli altri in exclude.list.
+# Paths are relative to the root, like all the others in exclude.list.
 read -r -d '' RULES <<'EOF'
 var/lib/systemd/coredump/*
 var/cache/apt/archives/*
@@ -108,16 +106,16 @@ root/.viminfo
 home/*/.ssh/*
 home/*/.bash_history
 home/*/.python_history
-# --- Codice di terzi senza licenza: non puo' stare in un'immagine che
-# --- distribuiamo. Al posto di bc250_memcfg c'e' skillfish-memcfg, nostro e
-# --- GPL-3.0, dentro skillfish-base.
+# --- Third-party code with no licence: it cannot be in an image we
+# --- distribute. In place of bc250_memcfg there is skillfish-memcfg, ours and
+# --- GPL-3.0, inside skillfish-base.
 opt/bc250_memcfg/*
 opt/bc250_memcfg
 opt/bc250-cu-ref/*
 opt/bc250-cu-ref
 root/bc250_memcfg/*
 root/bc250_memcfg
-# --- Il mio ambiente di sviluppo sulla scheda: non e' prodotto.
+# --- My development environment on the board: not product.
 opt/aider-venv/*
 opt/aider-venv
 opt/dockge/*
@@ -153,17 +151,17 @@ printf "   gia' fuori dall'immagine:              %s (nessun guadagno, e' una re
 
 echo
 echo "=== metto al riparo gli script che contengono credenziali ==="
-# Spostati, non cancellati: sono cose che potrebbero servire ancora, e .attic
-# e' comunque escluso dall'immagine. Cancellare e' irreversibile, spostare no.
+# Moved, not deleted: they are things that might still be useful, and .attic is
+# excluded from the image anyway. Deleting is irreversible, moving is not.
 mkdir -p /root/.attic
 moved=0
 for f in /root/*.sh; do
     [ -f "$f" ] || continue
-    # ⚠️ Si cerca la FORMA di una credenziale, non il suo valore. Prima qui
-    # c'era scritta la password vera: un rilevatore di segreti che contiene un
-    # segreto e' un controsenso — ed e' finito su un repository pubblico.
-    # Cercare la forma prende anche gli script con una password DIVERSA, che
-    # con l'elenco dei valori non sarebbero mai stati trovati.
+    # ⚠️ Look for the SHAPE of a credential, not its value. The real password
+    # used to be written here: a secret detector containing a secret is
+    # nonsense - and it ended up in a public repository. Looking for the shape
+    # also catches scripts with a DIFFERENT password, which a list of values
+    # would never have found.
     if grep -qIE 'password[[:space:]]*=|passwd[[:space:]]*=|sshpass|PRIVATE KEY|github_pat_|ghp_[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}' "$f" 2>/dev/null; then
         if [ "$DRY" = 1 ]; then
             echo "   [dry] $(basename "$f") -> /root/.attic/"
@@ -185,7 +183,7 @@ if [ "$DRY" = 1 ]; then
     echo "$RULES" | sed 's/^/   [dry] /'
 else
     [ -f "$EXCL.pre-slim" ] || cp "$EXCL" "$EXCL.pre-slim"
-    # blocco delimitato: rieseguire lo script non duplica le righe
+    # delimited block: rerunning the script does not duplicate the lines
     if grep -qF "$MARK_A" "$EXCL"; then
         sed -i "/$(printf '%s' "$MARK_A" | sed 's/[][\.*^$/]/\\&/g')/,/$(printf '%s' "$MARK_B" | sed 's/[][\.*^$/]/\\&/g')/d" "$EXCL"
     fi
@@ -195,37 +193,37 @@ fi
 
 echo
 echo "=== compressione dell'immagine ==="
-# ATTENZIONE: la chiave `compression:` di eggs.yaml NON conta.
+# CAUTION: the `compression:` key in eggs.yaml does NOT count.
 #
-# Ci sono cascato: l'avevo impostata a "xz -Xbcj x86 -b 1M" e il comando che
-# eggs ha davvero eseguito era `-comp zstd -b 1M -Xcompression-level 3`. La
-# compressione la decide un FLAG di `eggs produce`, non il file di configurazione:
+# I fell for it: I had set it to "xz -Xbcj x86 -b 1M" and the command eggs
+# actually ran was `-comp zstd -b 1M -Xcompression-level 3`. Compression is
+# decided by a FLAG of `eggs produce`, not by the configuration file:
 #
-#   (nessun flag)   zstd -Xcompression-level 3      veloce e grosso
+#   (no flag)       zstd -Xcompression-level 3      fast and large
 #   -S --standard   xz -b 1M
 #   -p --pendrive   zstd -b 1M -Xcompression-level 15
-#   -m --max        xz -Xbcj x86 -b 1M              <- quello che vogliamo
+#   -m --max        xz -Xbcj x86 -b 1M              <- the one we want
 #
-# Quindi la riga che conta e' in scripts/build-iso.sh: `eggs produce -n -N -m`.
-# Il valore in eggs.yaml lo scriviamo lo stesso, per coerenza e per il caso in
-# cui qualcuno lanci eggs a mano senza flag, ma non e' lui a decidere.
+# So the line that counts is in scripts/build-iso.sh: `eggs produce -n -N -m`.
+# We write the value in eggs.yaml anyway, for consistency and in case someone
+# runs eggs by hand without flags, but it is not what decides.
 #
-# La misura che ha portato a scegliere -m, fatta sulla scheda su un campione di
-# 641 MB di binari (/usr/bin):
+# The measurement that led to choosing -m, taken on the board on a sample of
+# 641 MB of binaries (/usr/bin):
 #
-#   -comp xz                       190,0 MB   14 s   <- quello che facciamo ora
-#   -comp xz -Xbcj x86             180,0 MB   28 s   -5,5%
-#   -comp xz -Xbcj x86 -b 1M       166,0 MB   36 s   -13,0%
-#   -comp zstd -Xcompression-level 19 -b 1M  190,0 MB  21 s   -0,2%
+#   -comp xz                       190.0 MB   14 s   <- what we do now
+#   -comp xz -Xbcj x86             180.0 MB   28 s   -5.5%
+#   -comp xz -Xbcj x86 -b 1M       166.0 MB   36 s   -13.0%
+#   -comp zstd -Xcompression-level 19 -b 1M  190.0 MB  21 s   -0.2%
 #
-# Il filtro BCJ x86 riscrive gli indirizzi relativi delle istruzioni di salto
-# in forma assoluta prima di comprimere: sul codice macchina i pattern
-# diventano molto piu' ripetitivi. Il blocco da 1 MB da' a xz una finestra piu'
-# grande su cui trovare ripetizioni. Insieme valgono il 13% sui binari, meno
-# sul resto, ma sono gratis: il prezzo e' solo tempo di costruzione.
+# The x86 BCJ filter rewrites the relative addresses of jump instructions into
+# absolute form before compressing: on machine code the patterns become much
+# more repetitive. The 1 MB block gives xz a larger window to find repetitions
+# in. Together they are worth 13% on binaries, less on the rest, but they are
+# free: the price is only build time.
 #
-# zstd al massimo livello non serve: comprime come xz predefinito ma non come
-# xz regolato. Va bene per chi vuole un boot piu' rapido, non per la dimensione.
+# zstd at the maximum level is no use: it compresses like default xz but not
+# like tuned xz. Fine for who wants a faster boot, not for size.
 Y=/etc/penguins-eggs.d/eggs.yaml
 WANT='compression: xz -Xbcj x86 -b 1M'
 if [ -f "$Y" ]; then

@@ -1,29 +1,28 @@
 #!/bin/bash
-# skillfish-unsloth-update — aggiorna Unsloth Studio, che rilascia molto spesso.
+# skillfish-unsloth-update — updates Unsloth Studio, which releases very often.
 #
-#   skillfish-unsloth-update            aggiorna, se c'e' qualcosa di nuovo
-#   skillfish-unsloth-update --versione dice solo quale versione c'e' adesso
-#   skillfish-unsloth-update --forza    reinstalla anche se sembra aggiornato
+#   skillfish-unsloth-update            update, if there is something new
+#   skillfish-unsloth-update --versione only say which version is installed now
+#   skillfish-unsloth-update --forza    reinstall even if it looks up to date
 #
-# PERCHE' ESISTE
-# Unsloth pubblica versioni nuove quasi ogni giorno, e noi non possiamo
-# impacchettarlo: sono 4 GB e cambierebbe piu' in fretta della distribuzione.
-# Quindi l'aggiornamento resta il loro installatore ufficiale, ma passa da qui,
-# che gli mette a posto tre cose che l'installatore fa a modo suo.
+# WHY IT EXISTS
+# Unsloth publishes new versions almost every day, and we cannot package it: it
+# is 4 GB and would change faster than the distribution.
+# So the update is still their official installer, but it goes through here,
+# which fixes three things the installer does its own way.
 #
-# ⚠️ 1. SI INSTALLA NELLA HOME DELL'UTENTE, NON IN /root. Il 16/08/2026 Mattia
-#       ha aggiornato e si e' ritrovato DUE installazioni da 4 GB - una in
-#       /root e una nella sua home - perche' il nostro install-unsloth.sh
-#       faceva `export HOME=/root`. Su un'immagine /root non viene nemmeno
-#       spedito, quindi quella copia non serviva a nessuno.
+# ⚠️ 1. IT IS INSTALLED IN THE USER'S HOME, NOT IN /root. On 16/08/2026 Mattia
+#       updated and ended up with TWO 4 GB installations - one in /root and one
+#       in his home - because our install-unsloth.sh did `export HOME=/root`.
+#       On an image /root is not even shipped, so that copy was no use to anyone.
 #
-# ⚠️ 2. TOGLIE L'ICONA CHE L'INSTALLATORE LASCIA SULLA SCRIVANIA. Unsloth crea
-#       da solo ~/Desktop/unsloth-studio.desktop a ogni installazione. La voce
-#       di menu la teniamo, l'icona sulla scrivania no: la scrivania e' di chi
-#       usa il computer, non di chi installa i programmi.
+# ⚠️ 2. IT REMOVES THE ICON THE INSTALLER LEAVES ON THE DESKTOP. Unsloth creates
+#       ~/Desktop/unsloth-studio.desktop by itself at every installation. We keep
+#       the menu entry, not the desktop icon: the desktop belongs to whoever uses
+#       the computer, not to whoever installs programs.
 #
-# ⚠️ 3. RIAVVIA IL SERVIZIO. Se non lo si fa resta in piedi il motore vecchio,
-#       e si crede di aver aggiornato mentre gira ancora la versione di prima.
+# ⚠️ 3. IT RESTARTS THE SERVICE. Otherwise the old engine stays up, and you think
+#       you have updated while the previous version is still running.
 set -u
 L() { printf '%s' "$2"; }
 Lf() { shift; _f="$1"; shift; printf "$_f" "$@"; }
@@ -32,7 +31,7 @@ export LC_ALL=C
 
 AZIONE="${1:-aggiorna}"
 
-# --- chi e' l'utente vero -----------------------------------------------------
+# --- who the real user is -----------------------------------------------------
 utente_vero() {
     if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then echo "$SUDO_USER"; return; fi
     # launched through pkexec from the Control Center: the caller is the user
@@ -74,11 +73,11 @@ fi
 PRIMA=$(versione_installata)
 echo ">>> $(Lf "Unsloth per l'utente %s — versione attuale: %s" "Unsloth for the user %s — present version: %s" "$U" "$PRIMA")"
 
-# --- l'aggiornamento e' l'installatore ufficiale, rilanciato -------------------
-# Non c'e' un comando `unsloth update`: il modo previsto da loro e' rieseguire
-# install.sh, che sostituisce sul posto. UNSLOTH_FORCE_VULKAN va messo PRIMA,
-# perche' decide quale pacchetto di llama.cpp viene scaricato e non si puo'
-# cambiare al lancio: senza, si finisce sulla CPU (41 tok/s invece di 210).
+# --- the update is the official installer, run again ----------------------------
+# There is no `unsloth update` command: their intended way is to run install.sh
+# again, which replaces in place. UNSLOTH_FORCE_VULKAN must be set BEFORE,
+# because it decides which llama.cpp package gets downloaded and cannot be
+# changed at launch: without it you end up on the CPU (41 tok/s instead of 210).
 echo ">>> $(Lf "scarico ed eseguo l'installatore ufficiale come %s" "downloading and running the official installer as %s" "$U")"
 # ⚠️ Two things learned on 2026-09-12: install.unsloth.ai answers 404 now, the
 # installer lives at unsloth.ai/install.sh; and uv reads a uv.toml from the
@@ -98,12 +97,12 @@ sudo -u "$U" HOME="$CASA" UNSLOTH_FORCE_VULKAN=1 sh -c '
 
 DOPO=$(versione_installata)
 
-# --- le tre cose che l'installatore fa a modo suo ------------------------------
+# --- the three things the installer does its own way ----------------------------
 if [ -f "$CASA/Desktop/unsloth-studio.desktop" ]; then
     rm -f "$CASA/Desktop/unsloth-studio.desktop"
     echo ">>> $(L "tolta l'icona che l'installatore aveva messo sulla scrivania" "removed the icon the installer had put on the desktop")"
 fi
-# la stessa cosa per chiunque altro abbia una scrivania
+# the same for anyone else who has a desktop
 for d in /home/*/Desktop; do
     [ -f "$d/unsloth-studio.desktop" ] && rm -f "$d/unsloth-studio.desktop"
 done

@@ -1,32 +1,32 @@
 #!/bin/bash
-# Modulo DKMS nct6687 per i sensori e la ventola. Costruito contro il kernel
-# tkg installato. Se non riesce, non e' un guaio: si va avanti.
+# nct6687 DKMS module for the sensors and the fan. Built against the installed
+# tkg kernel. If it fails it is no big deal: we carry on.
 #
-# ⚠️ IL SORGENTE NON SI SCARICA PIU'. Sta in
-# config/includes.chroot/usr/src/nct6687d-1.0, quindi e' gia' dentro il chroot
-# quando questo hook parte. Due motivi, trovati il 12/09/2026 costruendo la
-# prima immagine dalla VM:
-#   - a monte non esiste nessun rilascio: l'indirizzo del .deb risponde 404 da
-#     sempre, quindi si finiva comunque a clonare;
-#   - e il sorgente di HEAD non compila piu' con il nostro kernel 7.2.5. Quello
-#     che spediamo ha due correzioni nostre del 18/08 (include esplicito di
-#     string.h e strscpy al posto di strncpy), senza le quali il 7.2 rifiuta il
-#     modulo. Clonare HEAD significava costruire un'immagine diversa ogni volta,
-#     a seconda di cosa era cambiato a monte quel giorno.
+# ⚠️ THE SOURCE IS NO LONGER DOWNLOADED. It is in
+# config/includes.chroot/usr/src/nct6687d-1.0, so it is already inside the
+# chroot when this hook starts. Two reasons, found on 12/09/2026 while building
+# the first image from the VM:
+#   - there is no release upstream: the address of the .deb has always answered
+#     404, so we ended up cloning anyway;
+#   - and the HEAD source no longer compiles with our 7.2.5 kernel. What we ship
+#     has two fixes of ours from 18/08 (explicit include of string.h and strscpy
+#     instead of strncpy), without which 7.2 rejects the module. Cloning HEAD
+#     meant building a different image each time, depending on what had changed
+#     upstream that day.
 #
-# ⚠️ MANCAVA Kbuild, ED E' PER QUESTO CHE NON COMPILAVA (15/08/2026)
-# Il progetto di partenza tiene l'`obj-m := nct6687.o` in un file `Kbuild`
-# separato, non nel Makefile. Copiando solo `*.c`, `*.h`, `Makefile` e
-# `dkms.conf` kbuild non sa COSA compilare: make attraversa la cartella, non
-# trova moduli, scrive un Module.symvers vuoto ed esce con **successo**. Nel
-# registro si legge "exit code: 0" e subito sotto "Error! Build of nct6687.ko
-# failed". Il sorgente che spediamo ha il Kbuild al suo posto.
+# ⚠️ Kbuild WAS MISSING, AND THAT IS WHY IT DID NOT COMPILE (15/08/2026)
+# The original project keeps `obj-m := nct6687.o` in a separate `Kbuild` file,
+# not in the Makefile. Copying only `*.c`, `*.h`, `Makefile` and `dkms.conf`,
+# kbuild does not know WHAT to compile: make walks the folder, finds no modules,
+# writes an empty Module.symvers and exits with **success**. The log shows
+# "exit code: 0" and right below "Error! Build of nct6687.ko failed". The source
+# we ship has its Kbuild in place.
 #
-# ⚠️ E SE NON RIESCE, IL MODULO VA TOLTO DAL REGISTRO DI DKMS
-# Un modulo registrato che non compila non fa danni oggi, ma fa restituire 1
-# al postinst del kernel a OGNI aggiornamento futuro sul computer di chi ci
-# usa. E' cosi' che una cosa cosmetica ha fatto fallire un'installazione
-# intera. Meglio nessun modulo che un modulo rotto.
+# ⚠️ AND IF IT FAILS, THE MODULE MUST BE REMOVED FROM THE DKMS REGISTRY
+# A registered module that does not compile does no harm today, but makes the
+# kernel postinst return 1 at EVERY future update on our users' computers. That
+# is how a cosmetic thing made a whole installation fail. Better no module than
+# a broken module.
 set +e
 KVER=$(ls /lib/modules 2>/dev/null | sort -V | tail -1)
 V=1.0
@@ -38,7 +38,7 @@ costruisci_e_verifica() {
     dkms add -m nct6687d -v "$V" >/dev/null 2>&1
     dkms build   -m nct6687d -v "$V" -k "$KVER" --force
     dkms install -m nct6687d -v "$V" -k "$KVER" --force
-    # dkms puo' dire di aver finito senza aver prodotto niente: si guarda il file
+    # dkms may say it finished without having produced anything: check the file
     find "/lib/modules/$KVER" -name 'nct6687.ko*' -print -quit 2>/dev/null | grep -q .
 }
 
@@ -50,9 +50,9 @@ rinuncia() {
     sed -i '/^nct6687$/d' /etc/modules 2>/dev/null
 }
 
-# ⚠️ Si guarda il Makefile, non Kbuild: nel sorgente che spediamo l'`obj-m`
-# sta nella prima riga del Makefile stesso, e un Kbuild separato non c'e'.
-# Cercare Kbuild qui ha fatto uscire un'immagine senza modulo (12/09/2026).
+# ⚠️ We look at the Makefile, not Kbuild: in the source we ship `obj-m` is in
+# the first line of the Makefile itself, and there is no separate Kbuild.
+# Looking for Kbuild here produced an image without the module (12/09/2026).
 if [ ! -f "$SORGENTE/Makefile" ] || [ ! -f "$SORGENTE/dkms.conf" ]; then
     echo "[nct6687] sorgente incompleto in $SORGENTE: niente da costruire"
     exit 0
@@ -60,15 +60,16 @@ fi
 
 if costruisci_e_verifica; then
     echo "[nct6687] modulo costruito e installato per $KVER"
-    # ⚠️ nct6687, NON nct6683: quello di serie accetta i comandi PWM e non li
-    # esegue, in silenzio. Il nostro va caricato con force=1.
+    # ⚠️ nct6687, NOT nct6683: the stock one accepts PWM commands and silently
+    # does not carry them out. Ours must be loaded with force=1.
     grep -q '^nct6687$' /etc/modules 2>/dev/null || echo nct6687 >> /etc/modules
     install -d /etc/modprobe.d
     cat > /etc/modprobe.d/skillfish-nct6687.conf <<'CONF'
-# Il sensore della ventola della BC-250. force=1 perche' il chip non si
-# dichiara con un ID che il driver riconosce da solo.
+# The BC-250 fan sensor. force=1 because the chip does not report an ID that
+# the driver recognizes by itself.
 options nct6687 force=1
-# E il driver di serie va tenuto fuori: accetta i comandi PWM e non li esegue.
+# And the stock driver must be kept out: it accepts PWM commands and does not
+# carry them out.
 blacklist nct6683
 CONF
 else

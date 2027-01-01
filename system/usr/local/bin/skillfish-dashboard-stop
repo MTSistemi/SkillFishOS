@@ -1,24 +1,24 @@
 #!/bin/sh
-# Chiude i processi ausiliari della dashboard: il terminale web, il ponte VNC e
-# il server VNC. Girano fuori dal cgroup del servizio, quindi systemd da solo non
-# li porta via.
+# Closes the dashboard's auxiliary processes: the web terminal, the VNC bridge and
+# the VNC server. They run outside the service's cgroup, so systemd alone does not
+# take them down.
 #
-# PERCHE' NON STA PIU' DENTRO LA UNIT
-# Prima era una riga sola in ExecStopPost:
+# WHY IT IS NO LONGER INSIDE THE UNIT
+# It used to be a single line in ExecStopPost:
 #
 #     /bin/sh -c 'pkill -f "ttyd -i lo"; pkill -f "websockify --web"; ...'
 #
-# `pkill -f` confronta il pattern con la riga di comando INTERA di ogni processo,
-# e la riga di comando di quella shell contiene per forza il pattern che sta per
-# cercare. Quindi la shell ammazzava se stessa al primo pkill: systemd vedeva
-# "Control process exited, code=killed, status=15/TERM" e marcava il servizio
-# come FAILED. Ogni volta che si spegneva la dashboard dal Remote Manager,
-# restava una riga rossa in `systemctl --failed` su un sistema perfettamente sano.
+# `pkill -f` matches the pattern against the WHOLE command line of every process,
+# and that shell's command line necessarily contains the pattern it is about to
+# look for. So the shell killed itself at the first pkill: systemd saw
+# "Control process exited, code=killed, status=15/TERM" and marked the service
+# as FAILED. Every time the dashboard was turned off from the Remote Manager, a red
+# line stayed in `systemctl --failed` on a perfectly healthy system.
 #
-# Qui la riga di comando del processo e' solo il percorso di questo script: il
-# pattern non ci compare, e il suicidio non e' piu' possibile.
+# Here the process command line is only the path of this script: the pattern does
+# not appear in it, and suicide is no longer possible.
 #
-# Uscita sempre 0: se un processo ausiliario non c'era, non e' un errore.
+# Always exits 0: if an auxiliary process was not there, it is not an error.
 
 for pattern in \
     "^ttyd -i " \

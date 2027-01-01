@@ -4,19 +4,19 @@ Reads one JSON command per line on stdin, writes one JSON reply per line on stdo
 This way the user authenticates ONCE at startup, not per-action."""
 import sys, os, json, shutil, subprocess, re, glob, time
 
-# Gli strumenti di overclock vanno cercati in /opt, non in /root.
+# The overclock tools must be looked for in /opt, not in /root.
 #
-# Avevano il percorso /root/... scritto dentro, e funzionavano solo sulla
-# scheda di sviluppo: eggs esclude /root dall'immagine (root/* e root/.* sono
-# fra le sue esclusioni predefinite, a meno di --includeRootHome, che noi non
-# passiamo). Verificato montando la 26.06.3-rc2: dentro lo squashfs /root e'
-# vuota. Quindi su OGNI sistema installato bc250_apply.py e bc250memcfg non
-# esistevano, e il pulsante "applica" del Tuner falliva in silenzio.
+# They had the /root/... path written inside, and worked only on the development
+# board: eggs leaves /root out of the image (root/* and root/.* are among its
+# default exclusions, unless --includeRootHome is given, and we do not pass it).
+# Verified by mounting 26.06.3-rc2: /root is empty inside the squashfs. So on
+# EVERY installed system bc250_apply.py and bc250memcfg did not exist, and the
+# Tuner's "apply" button failed silently.
 #
-# bc250-smu-oc.service era gia' stato spostato su /opt e infatti l'overclock
-# all'avvio funzionava: era rimasto indietro solo il percorso di qui.
+# bc250-smu-oc.service had already been moved to /opt and indeed the overclock
+# at boot worked: only the path here had been left behind.
 #
-# /root resta come ricaduta per le macchine gia' installate che ce l'hanno.
+# /root stays as a fallback for machines already installed that have it.
 def _first_dir(*paths):
     for p in paths:
         if os.path.isdir(p):
@@ -34,11 +34,11 @@ OC_CONF = "/etc/bc250-smu-oc.conf"
 # tried from memory first, see the same name in skillfish-cc-helper
 OC_PROVA = "/run/skillfish-cpu-trial.conf"
 GOV_CONF= "/etc/cyan-skillfish-governor/config.toml"
-# skillfish-memcfg e' NOSTRO (GPL-3.0) e sta in un pacchetto, mentre lo
-# strumento che stava in /opt era di terzi, senza licenza dichiarata e
-# quindi non ridistribuibile: non poteva stare nella ISO e su una macchina
-# installata da apt non c'era proprio. I due percorsi vecchi restano come
-# ripiego per le schede aggiornate da una versione precedente.
+# skillfish-memcfg is OURS (GPL-3.0) and is in a package, while the tool in
+# /opt was third party, with no declared license and therefore not
+# redistributable: it could not go in the ISO, and on a machine installed from
+# apt it was not there at all. The two old paths stay as a fallback for boards
+# upgraded from an earlier version.
 MEMCFG  = _first_file("/usr/local/bin/skillfish-memcfg",
                       "/opt/bc250_memcfg/bc250memcfg",
                       "/root/bc250_memcfg/bc250memcfg")
@@ -62,7 +62,7 @@ def _rd(path, mode="r"):
     with open(path, mode) as f:
         return f.read()
 
-NL = chr(10)  # a capo, senza scriverlo come sequenza
+NL = chr(10)  # newline, without writing it as an escape sequence
 
 
 def _wr(path, data):
@@ -199,10 +199,10 @@ def _gpu_curve(minmhz,minmv,maxmhz,maxmv):
     return out
 
 def _log(msg):
-    """Una riga nel registro di sistema. Si legge con
+    """A line in the system log. Read it with
        journalctl -t skillfish-tuner-helper
-    Non esisteva: il helper faceva cose che cambiano l'hardware senza lasciare
-    traccia da nessuna parte."""
+    It did not exist: the helper did things that change the hardware without
+    leaving a trace anywhere."""
     try:
         import syslog
         syslog.openlog("skillfish-tuner-helper")
@@ -213,11 +213,11 @@ def _log(msg):
 
 
 def _chi_mi_ha_chiamato():
-    """La riga di comando del processo padre, per il registro.
+    """The command line of the parent process, for the log.
 
-    Il helper viene lanciato e muore subito: da fuori si vede solo che
-    «qualcosa» ha riscritto la curva. Il padre invece resta, ed e' lui il
-    responsabile."""
+    The helper is launched and dies at once: from outside one only sees that
+    «something» rewrote the curve. The parent stays, and it is the one
+    responsible."""
     try:
         with open("/proc/%d/stat" % os.getppid()) as f:
             ppid = int(f.read().split(") ", 1)[1].split()[1])
@@ -228,10 +228,10 @@ def _chi_mi_ha_chiamato():
 
 
 def apply_gpu(minmhz,minmv,maxmhz,maxmv):
-    # ⚠️ Ogni riscrittura della curva lascia traccia. Riscriverla e' una delle
-    # poche cose che possono inchiodare la GPU a meta' frequenza, o farle
-    # calcolare sbagliato, senza che nessuno se ne accorga: se succede, si deve
-    # poter risalire a chi l'ha chiesto e con quali valori.
+    # ⚠️ Every rewrite of the curve leaves a trace. Rewriting it is one of the
+    # few things that can pin the GPU at half frequency, or make it compute
+    # wrong results, without anyone noticing: if that happens, we must be able
+    # to trace who asked for it and with which values.
     try:
         _log("curva GPU riscritta: %s/%s -> %s/%s mV, chiesto da: %s"
              % (minmhz, minmv, maxmhz, maxmv, _chi_mi_ha_chiamato()))
@@ -303,13 +303,13 @@ def fan_set(mode,pct):
     except Exception: return True,0
 
 def set_vram(mb):
-    """Cambia la memoria riservata alla GPU. Ha effetto al prossimo avvio.
+    """Changes the memory reserved for the GPU. Takes effect at the next boot.
 
-    ⚠️ Ogni strumento ha la SUA sintassi giusta: il nostro skillfish-memcfg
-    vuole `set 4096`, quello di terzi vuole `UMA_SIZE 4096`. Chiamare il
-    secondo con la sintassi del primo non da' errore: non riconosce gli
-    argomenti, non scrive niente ed esce con 0. Cosi' rispondevamo "fatto" su
-    un lavoro mai svolto.
+    ⚠️ Each tool has its OWN correct syntax: our skillfish-memcfg wants
+    `set 4096`, the third party one wants `UMA_SIZE 4096`. Calling the second
+    with the syntax of the first gives no error: it does not recognize the
+    arguments, writes nothing and exits with 0. So we were answering "done" for
+    work never performed.
     """
     if not os.path.exists(MEMCFG): return False
     mb = max(256, int(mb))
@@ -317,8 +317,8 @@ def set_vram(mb):
     cmd = "%s set %d" % (MEMCFG, mb) if nostro else "%s UMA_SIZE %d" % (MEMCFG, mb)
     if sh(cmd).returncode != 0:
         return False
-    # E si rilegge: il codice di uscita dice che il programma non e' morto,
-    # non che il valore sia cambiato.
+    # And read it back: the exit code says the program did not die, not that
+    # the value changed.
     letto = sh("%s %s" % (MEMCFG, "get" if nostro else "")).stdout or ""
     import re as _re
     m = _re.search(r"UMA_SIZE\s*[=:]?\s*(\d+)", letto)
@@ -378,22 +378,21 @@ def cu_test():
 def cu_apply(rows):
     """Apply live per-row WGP masks (24..40 CU) via skillfish-cu. No reboot.
 
-    ⚠️ L'ERRORE DI skillfish-cu VA RIPORTATO, NON BUTTATO.
-    Prima qui si teneva solo il codice di uscita e si restituiva {"ok": False}
-    senza "err": il Tuner cadeva sul suo ripiego e mostrava «apply failed», che
-    non dice niente e non permette nemmeno di fare una domanda sensata. Un
-    utente ci ha scritto proprio con quella frase e non avevamo modo di sapere
-    cosa fosse andato storto.
+    ⚠️ THE ERROR FROM skillfish-cu MUST BE PASSED ON, NOT THROWN AWAY.
+    Before, only the exit code was kept and {"ok": False} was returned without
+    "err": the Tuner fell back to its default and showed «apply failed», which
+    says nothing and does not even allow a sensible question. A user wrote to us
+    with exactly that sentence and we had no way of knowing what had gone wrong.
 
-    skillfish-cu l'errore ce l'ha e va bene com'e': «nessuna CU leggibile: umr
-    non sta parlando con la GPU» oppure «chieste N CU, ottenute M». Si prende
-    da stderr e si passa su.
+    skillfish-cu has the error and it is fine as it is: «nessuna CU leggibile:
+    umr non sta parlando con la GPU» or «chieste N CU, ottenute M». It is taken
+    from stderr and passed up.
     """
     try:
-        # ⚠️ Due pezzi, e per un po' ne spedivamo uno solo: il programma umr e il
-        # database dei registri che il programma legge. Senza il secondo umr
-        # parte e fallisce con «Cannot open pci.did», che a un utente non dice
-        # niente. Successo davvero, sulla seconda BC-250 installata da ISO.
+        # ⚠️ Two pieces, and for a while we shipped only one: the umr program
+        # and the register database it reads. Without the second, umr starts and
+        # fails with «Cannot open pci.did», which tells a user nothing. It did
+        # happen, on the second BC-250 installed from ISO.
         if not os.path.exists("/usr/local/bin/umr"):
             return {"ok": False, "err": "/usr/local/bin/umr is missing: "
                     "without it the CUs cannot be routed"}
@@ -608,9 +607,9 @@ def test_cpu(mhz,scale,tmp):
     return {"ok":True,"applied":True,"bench":b}
 
 def suggest_uv(mhz):
-    """Suggerisce l'undervolt (scale) ottimale per la frequenza data: applica, scende di
-    scale finche' un breve stress resta stabile (min-freq non crolla). NON persiste:
-    ripristina la config corrente alla fine. Ritorna il miglior scale trovato."""
+    """Suggests the optimal undervolt (scale) for the given frequency: applies it, lowers
+    the scale while a short stress stays stable (min-freq does not collapse). NOT
+    persistent: restores the current config at the end. Returns the best scale found."""
     missing=no_sysbench()
     if missing: return missing
     prev=get()["cpu"]
@@ -639,15 +638,15 @@ def test_gpu(minmhz,minmv,maxmhz,maxmv):
     return {"ok":True,"applied":True,"bench":b}
 
 def thermal_guard(limit):
-    # ⚠️ Qui dentro, fino al 27/08/2026, c'era l'INTERO script della guardia
-    # termica incorporato in una stringa, e ogni chiamata lo riscriveva sopra
-    # quello del pacchetto. Due copie della stessa logica in due posti: una
-    # correzione fatta nel file vero spariva alla prima modifica del limite
-    # dal Tuner. Peggio: la copia scritta da qui non aveva l'ExecCondition
-    # che limita il servizio alla BC-250, quindi bastava toccare il limite
-    # per togliere quella protezione su una macchina qualunque.
-    # Adesso lo script sta in un posto solo, dentro il pacchetto, e qui si
-    # scrive soltanto il limite che deve leggere.
+    # ⚠️ Until 27/08/2026 the WHOLE thermal guard script was embedded here in
+    # a string, and every call wrote it over the one from the package. Two
+    # copies of the same logic in two places: a fix made in the real file
+    # vanished at the first limit change from the Tuner. Worse: the copy
+    # written from here lacked the ExecCondition that restricts the service to
+    # the BC-250, so touching the limit was enough to remove that protection on
+    # any machine.
+    # Now the script lives in one place only, inside the package, and here we
+    # write just the limit it has to read.
     os.makedirs("/etc/skillfish", exist_ok=True)
     _wr("/etc/skillfish/thermal-guard.conf", "".join([
         "# Scritto da SkillFishOS Tuner. Temperatura oltre la quale la CPU",
@@ -662,15 +661,15 @@ COREUNLOCK_EFI = "/usr/local/bin/skillfish-coreunlock-efi"
 
 
 def core_unlock_get():
-    """Stato dello sblocco degli 8 core (6c/12t -> 8c/16t).
+    """State of the 8 core unlock (6c/12t -> 8c/16t).
 
-    Lo sblocco non e' piu' automatico dal 16/08/2026: scrive la maschera SMU e
-    poi RIAVVIA, e una accensione a freddo la azzera, quindi il riavvio si
-    ripete a ogni avvio da spenta. Sulla ISO rilasciata partiva da solo anche
-    nella live e uccideva l'installazione a meta'. Adesso decide l'utente.
+    Since 16/08/2026 the unlock is no longer automatic: it writes the SMU mask
+    and then REBOOTS, and a cold power-on clears it, so the reboot repeats at
+    every boot from off. On the released ISO it also started by itself in the
+    live session and killed the installation halfway. Now the user decides.
     """
-    # niente shell: sched_getaffinity conta i thread davvero ONLINE, che e'
-    # esattamente il numero che l'utente vede (12 bloccato, 16 sbloccato)
+    # no shell: sched_getaffinity counts the threads actually ONLINE, which is
+    # exactly the number the user sees (12 locked, 16 unlocked)
     try:
         n = len(os.sched_getaffinity(0))
     except (AttributeError, OSError):
@@ -682,7 +681,7 @@ def core_unlock_get():
 
 
 def core_unlock_set(on):
-    """Accende o spegne lo sblocco. Ha effetto dal prossimo avvio."""
+    """Turns the unlock on or off. Takes effect from the next boot."""
     try:
         if on:
             os.makedirs("/etc/skillfish", exist_ok=True)
@@ -720,12 +719,12 @@ def _testo(percorso):
 
 
 def scx_get():
-    """Stato dello schedulatore sched_ext (scx_lavd).
+    """State of the sched_ext scheduler (scx_lavd).
 
-    ⚠️ Tre stati diversi, non uno: il servizio ABILITATO (torna al prossimo
-    avvio), il servizio ATTIVO adesso, e lo schedulatore davvero CARICATO nel
-    kernel. Se il kernel non ha sched_ext l'ultimo resta spento comunque, e
-    l'interruttore va disattivato invece di far credere di aver acceso qualcosa.
+    ⚠️ Three different states, not one: the service ENABLED (comes back at the
+    next boot), the service ACTIVE now, and the scheduler actually LOADED in the
+    kernel. If the kernel has no sched_ext the last one stays off anyway, and
+    the switch must be disabled instead of suggesting something was turned on.
     """
     supportato = (os.path.isdir("/sys/kernel/sched_ext")
                   and os.path.exists("/usr/local/bin/scx_lavd"))
@@ -744,11 +743,11 @@ def scx_set(on):
     r = sh("systemctl %s %s" % ("enable --now" if on else "disable --now", SERVIZIO_SCX))
     if r.returncode != 0:
         return {"ok": False, "err": "systemctl refused (%d)" % r.returncode}
-    # ⚠️ systemctl torna appena il processo e' partito, ma lavd ci mette qualche
-    # secondo a caricare il programma BPF e agganciarsi al kernel: misurato,
-    # circa cinque. Leggendo subito si rispondeva «acceso ma non caricato», che
-    # sembra un guasto e non lo e'. Si aspetta il kernel, con un tetto per non
-    # restare appesi se qualcosa e' andato storto davvero.
+    # ⚠️ systemctl returns as soon as the process has started, but lavd takes
+    # a few seconds to load the BPF program and attach to the kernel: measured,
+    # about five. Reading at once we answered «on but not loaded», which looks
+    # like a fault and is not. We wait for the kernel, with a cap so as not to
+    # hang if something really went wrong.
     if on:
         for _ in range(20):
             if _testo(SCX_STATO) == "enabled":

@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Manda il repository apt su OVH, da qui invece che dal portatile.
+"""Sends the apt repository to OVH, from here instead of from the laptop.
 
-Le credenziali si leggono da /root/.skillfishos/deploy.env, con le stesse
-chiavi usate dagli script su Windows:
+Credentials are read from /root/.skillfishos/deploy.env, with the same keys
+used by the Windows scripts:
 
     OVH_FTP_USER=...
     OVH_FTP_PASS=...
-    OVH_SFTP_HOST=ssh.cluster129.hosting.ovh.net    (facoltativo)
+    OVH_SFTP_HOST=ssh.cluster129.hosting.ovh.net    (optional)
 
-La pulizia dei pacchetti obsoleti non e' un vezzo: il 12 agosto 2026 il pool
-remoto, cresciuto a ogni rilascio senza che nessuno togliesse mai niente, ha
-riempito la quota a meta' caricamento e ha lasciato il repository monco, con
-apt in errore per chi stava aggiornando. Cio' che non c'e' in locale non serve
-neanche la'.
+Cleaning up obsolete packages is not a whim: on 12 August 2026 the remote pool,
+which had grown at every release without anyone removing anything, filled the
+quota halfway through an upload and left the repository truncated, with apt
+erroring for those who were updating. What is not here locally is not needed
+there either.
 """
 import sys
 import pathlib
@@ -71,7 +71,7 @@ def main():
     quanti = 0
     for p in sorted(RADICE.rglob("*")):
         rel = p.relative_to(RADICE).as_posix()
-        # il database e la configurazione di reprepro restano a casa nostra
+        # the reprepro database and configuration stay with us
         if rel.split("/")[0] in ("db", "conf"):
             continue
         remoto = REMOTA + "/" + rel

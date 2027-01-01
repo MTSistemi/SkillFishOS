@@ -7,9 +7,9 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-# La logica sta in uno script: dentro la unit systemd si mangiava gli escape
-# della regex (\K e \S) e il comando arrivava storpiato a sh. Lo script esce
-# sempre con 0, cosi' una scheda senza Wake-on-LAN non lascia un servizio rosso.
+# The logic lives in a script: inside the systemd unit the regex escapes (\K and \S)
+# were eaten and the command reached sh mangled. The script always exits with 0, so a
+# board without Wake-on-LAN does not leave a service in red.
 ExecStart=/usr/local/bin/skillfish-wol-arm
 
 [Install]

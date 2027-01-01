@@ -1,29 +1,30 @@
 #!/bin/bash
-# SkillFishOS - installazione di EmuDeck.
+# SkillFishOS - EmuDeck installation.
 #
-# COS'E' E PERCHE' CONVIENE
-# EmuDeck installa e configura da solo quasi tutti gli emulatori, le cartelle
-# delle ROM, i BIOS e i controlli. E' la stessa strada usata sulla board, dove
-# ha portato RetroArch, Dolphin, melonDS, PPSSPP, MAME, ScummVM, xemu,
-# Supermodel, Primehack piu' gli AppImage di Cemu, DuckStation e azahar.
+# WHAT IT IS AND WHY IT IS WORTH IT
+# EmuDeck installs and configures by itself almost all emulators, ROM folders,
+# BIOS files and controls. It is the same road used on the board, where it
+# brought RetroArch, Dolphin, melonDS, PPSSPP, MAME, ScummVM, xemu, Supermodel,
+# Primehack plus the AppImages of Cemu, DuckStation and azahar.
 #
-# PERCHE' NON E' GIA' NELLA ISO
-# EmuDeck installa TUTTO nella home dell'utente: i flatpak con --user (cioe' in
-# ~/.local/share/flatpak) e gli AppImage in ~/Applications. La ISO replica
-# /etc/skel, non la home di chi ha costruito il sistema, quindi quelle
-# installazioni non arrivano a nessun altro. Non e' un difetto della ISO: e'
-# come funziona EmuDeck, e va rifatto su ogni macchina. Da qui questo script.
+# WHY IT IS NOT ALREADY IN THE ISO
+# EmuDeck installs EVERYTHING in the user's home: flatpaks with --user (that is,
+# in ~/.local/share/flatpak) and AppImages in ~/Applications. The ISO replicates
+# /etc/skel, not the home of whoever built the system, so those installations
+# reach nobody else. It is not a fault of the ISO: it is how EmuDeck works, and
+# it has to be redone on every machine. Hence this script.
 #
-# COSA FA
-# Scarica l'AppImage ufficiale dal repository EmuDeck/emudeck-electron, lo mette in
-# ~/Applications, gli crea una voce di menu e lo avvia. Da li' in poi comanda
-# EmuDeck: sceglie tu quali emulatori installare e dove tenere le ROM.
+# WHAT IT DOES
+# Downloads the official AppImage from the EmuDeck/emudeck-electron repository,
+# puts it in ~/Applications, creates a menu entry and starts it. From there on
+# EmuDeck is in charge: you choose which emulators to install and where to keep
+# the ROMs.
 #
-# NOTA ONESTA
-# EmuDeck nasce per Steam Deck. Su Linux normale funziona, ma alcune cose sono
-# pensate per SteamOS: l'integrazione con la modalita' gaming di Steam e i temi
-# di Steam Rom Manager possono comportarsi in modo diverso. Gli emulatori e le
-# cartelle, che sono il grosso, funzionano.
+# HONEST NOTE
+# EmuDeck was born for Steam Deck. It works on normal Linux, but some things are
+# designed for SteamOS: the integration with Steam gaming mode and the Steam Rom
+# Manager themes may behave differently. The emulators and folders, which are
+# the bulk of it, work.
 #
 # --yes  asks nothing: for the Control Center, which has no terminal to answer in
 #        and has already asked. EmuDeck then starts on its own, and stays open when
@@ -35,16 +36,16 @@ YES=0
 APPDIR="$HOME/Applications"
 APPIMG="$APPDIR/EmuDeck.AppImage"
 DESKTOP="$HOME/.local/share/applications/emudeck.desktop"
-# ATTENZIONE, ci ho sbagliato due volte di fila:
+# CAUTION, I got this wrong twice in a row:
 #
-# 1) il repository NON e' dragoonDorise/EmuDeck. Quello contiene gli script del
-#    backend e le sue release non hanno nessun allegato. L'AppImage, che e' la
-#    GUI Electron, sta in EmuDeck/emudeck-electron.
-# 2) il file NON si chiama EmuDeck.AppImage ma EmuDeck-<versione>.AppImage
-#    (oggi EmuDeck-2.5.0.AppImage), quindi cercare il nome esatto non trova mai
-#    niente. Per questo il motivo cerca "EmuDeck" seguito da qualsiasi cosa.
+# 1) the repository is NOT dragoonDorise/EmuDeck. That one holds the backend
+#    scripts and its releases have no assets. The AppImage, which is the
+#    Electron GUI, is in EmuDeck/emudeck-electron.
+# 2) the file is NOT called EmuDeck.AppImage but EmuDeck-<versione>.AppImage
+#    (today EmuDeck-2.5.0.AppImage), so looking for the exact name never finds
+#    anything. That is why the pattern matches "EmuDeck" followed by anything.
 #
-# Ricavato leggendo l'installatore ufficiale, che fa esattamente questo:
+# Worked out by reading the official installer, which does exactly this:
 #   https://raw.githubusercontent.com/dragoonDorise/EmuDeck/main/install.sh
 API="https://api.github.com/repos/EmuDeck/emudeck-electron/releases/latest"
 
@@ -57,22 +58,22 @@ ok()   { printf "  ${GREEN}OK${PLAIN} %s\n" "$1"; }
 ko()   { printf "  ${RED}!!${PLAIN} %s\n" "$1"; }
 info() { printf '%s\n' "$1"; }
 
-# --- requisiti -------------------------------------------------------------
+# --- requirements ----------------------------------------------------------
 for c in curl flatpak; do
     command -v "$c" >/dev/null || { ko "$(Lf 'manca %s. Installalo con: %s' '%s is missing. Install it with: %s' "$c" "sudo apt install $c")"; exit 1; }
 done
 
-# EmuDeck installa i suoi emulatori da Flathub, con --user. Senza il remote non
-# potrebbe scaricare niente, e fallirebbe a meta' lavoro invece che subito.
+# EmuDeck installs its emulators from Flathub, with --user. Without the remote
+# it could not download anything, and would fail halfway instead of at once.
 if ! flatpak remotes --user 2>/dev/null | grep -q flathub; then
     info "$(L "Aggiungo il repository Flathub per l'utente..." "Adding the Flathub repository for the user...")"
     flatpak remote-add --user --if-not-exists flathub \
         https://dl.flathub.org/repo/flathub.flatpakrepo || exit 1
 fi
 
-# --- spazio ----------------------------------------------------------------
-# Un set completo di emulatori con i loro runtime supera facilmente i 10 GB, e
-# EmuDeck non avvisa: si ferma a meta' con un errore poco chiaro.
+# --- space ------------------------------------------------------------------
+# A full set of emulators with their runtimes easily exceeds 10 GB, and EmuDeck
+# does not warn: it stops halfway with an unclear error.
 LIBERI=$(df -BG --output=avail "$HOME" | tail -1 | tr -dc '0-9')
 if [ "${LIBERI:-0}" -lt 15 ]; then
     ko "$(Lf 'solo %s GB liberi in %s.' 'only %s GB free in %s.' "$LIBERI" "$HOME")"
@@ -82,7 +83,7 @@ if [ "${LIBERI:-0}" -lt 15 ]; then
     case "$r" in s|S|y|Y) ;; *) exit 1 ;; esac
 fi
 
-# --- scarico ---------------------------------------------------------------
+# --- download --------------------------------------------------------------
 mkdir -p "$APPDIR" "$(dirname "$DESKTOP")"
 
 if [ -f "$APPIMG" ]; then
@@ -90,11 +91,11 @@ if [ -f "$APPIMG" ]; then
     info "  $(L "Lo sovrascrivo con l'ultima versione." "The latest version takes its place.")"
 fi
 
-# 3) dalla 2.7 ci sono DUE AppImage, EmuDeck-<versione>-arm64.AppImage e
-#    EmuDeck-<versione>-x86_64.AppImage, e l'API le elenca in ordine
-#    alfabetico: prendere la prima scaricava quella ARM, che qui non parte.
-#    Quindi si sceglie quella dell'architettura della macchina; le release
-#    vecchie, con un solo AppImage senza suffisso, restano come ripiego.
+# 3) since 2.7 there are TWO AppImages, EmuDeck-<versione>-arm64.AppImage and
+#    EmuDeck-<versione>-x86_64.AppImage, and the API lists them alphabetically:
+#    taking the first one downloaded the ARM one, which does not run here.
+#    So we pick the one for the machine's architecture; old releases, with a
+#    single AppImage without suffix, remain as the fallback.
 case "$(uname -m)" in
     x86_64)        ARCH=x86_64; ALTRE='arm64|aarch64' ;;
     aarch64|arm64) ARCH=arm64;  ALTRE='x86_64|amd64'  ;;
@@ -113,26 +114,26 @@ if [ -z "$URL" ]; then
 fi
 info "  $URL"
 
-# scarico su un file temporaneo e sposto solo a scaricamento riuscito, cosi' un
-# download interrotto non lascia al suo posto un AppImage monco che poi non parte
+# download to a temporary file and move only after success, so an interrupted
+# download does not leave a truncated AppImage in place that then will not start
 TMP=$(mktemp "$APPDIR/.emudeck.XXXXXX") || exit 1
 trap 'rm -f "$TMP"' EXIT
 if ! curl -fL "$([ -t 2 ] && echo --progress-bar || echo -sS)" -o "$TMP" "$URL"; then
     ko "$(L "scaricamento fallito." "download failed.")"; exit 1
 fi
-# un AppImage valido comincia con l'intestazione ELF: se GitHub ha risposto con
-# una pagina di errore HTML, questo se ne accorge subito
+# a valid AppImage starts with the ELF header: if GitHub answered with an HTML
+# error page, this catches it at once
 if ! head -c 4 "$TMP" | grep -q ELF; then
     ko "$(L "il file scaricato non e' un eseguibile (probabilmente una pagina di errore)." "what was downloaded is not a program (probably an error page).")"
     exit 1
 fi
 mv "$TMP" "$APPIMG"; trap - EXIT
-# 755 e non "chmod +x": mktemp crea a 600, e +x lasciava un 711 che funziona ma
-# e' scomodo da ispezionare
+# 755 and not "chmod +x": mktemp creates with 600, and +x left a 711 that works
+# but is awkward to inspect
 chmod 755 "$APPIMG"
 ok "$(Lf 'scaricato in %s (%s)' 'downloaded to %s (%s)' "$APPIMG" "$(du -h "$APPIMG" | cut -f1)")"
 
-# --- voce di menu ----------------------------------------------------------
+# --- menu entry ------------------------------------------------------------
 cat > "$DESKTOP" <<EOF
 [Desktop Entry]
 Type=Application
@@ -153,11 +154,11 @@ Keywords=emulator;emudeck;retro;roms;
 EOF
 ok "$(L "voce di menu creata (Giochi > EmuDeck)" "menu entry made (Games > EmuDeck)")"
 
-# Il menu di KDE tiene una cache dei .desktop: senza questo la voce puo' non
-# comparire finche' non si riavvia la sessione.
+# The KDE menu keeps a cache of .desktop files: without this the entry may not
+# appear until the session is restarted.
 command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 --noincremental >/dev/null 2>&1
 
-# --- avvio -----------------------------------------------------------------
+# --- start -----------------------------------------------------------------
 echo
 info "$(L "Da qui in avanti comanda EmuDeck: ti chiedera' dove tenere le ROM (consigliato un disco con spazio, non la partizione di sistema) e quali emulatori installare." \
           "From here on EmuDeck is in charge: it asks where to keep the ROMs (better a roomy disk than the system partition) and which emulators to install.")"
@@ -166,9 +167,10 @@ info "$(L "Sulla BC-250 vanno bene RetroArch, Dolphin, PCSX2, DuckStation, PPSSP
           "RetroArch, Dolphin, PCSX2, DuckStation, PPSSPP, melonDS and Flycast run well on the BC-250. RPCS3 and Vita3K do not.")"
 echo
 
-# EmuDeck e' una applicazione Electron: senza server grafico non parte e muore
-# con "Missing X server or $DISPLAY". Chi lancia questo script da SSH ha appena
-# scaricato 107 MB e se lo vedrebbe buttare via con un errore poco chiaro.
+# EmuDeck is an Electron application: without a graphical server it does not
+# start and dies with "Missing X server or $DISPLAY". Whoever runs this script
+# over SSH has just downloaded 107 MB and would see it wasted on an unclear
+# error.
 if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
     ok "$(L "installazione completata." "installed.")"
     info "  $(L "Non avvio EmuDeck perche' qui non c'e' un desktop (probabilmente sei collegato via SSH)." "EmuDeck is not started, because there is no desktop here (you are probably connected over SSH).")"

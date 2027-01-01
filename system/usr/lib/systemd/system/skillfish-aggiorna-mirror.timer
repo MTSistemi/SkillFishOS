@@ -3,11 +3,11 @@ Description=SkillFishOS: controlla ogni settimana se ci sono mirror nuovi
 
 [Timer]
 OnCalendar=weekly
-# ⚠️ Sparpagliato su sei ore. Senza, tutte le macchine chiederebbero l'elenco
-# nello stesso istante e ci faremmo un piccolo attacco da soli.
+# ⚠️ Spread over six hours. Without it, every machine would ask for the list at the
+# same instant and we would be running a small attack on ourselves.
 RandomizedDelaySec=6h
-# Se la macchina era spenta quando toccava, si recupera al primo avvio utile:
-# un portatile acceso due volte a settimana non deve restare indietro per sempre.
+# If the machine was off when it was due, catch up at the first boot: a laptop
+# switched on twice a week must not stay behind forever.
 Persistent=true
 
 [Install]

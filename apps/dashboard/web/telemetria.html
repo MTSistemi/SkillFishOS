@@ -4,19 +4,18 @@
 <link rel="icon" href="/static/badge.png" type="image/png">
 <title>SkillFishOS Telemetria</title>
 <!--
-  SkillFishOS Telemetria, a schermo intero.
+  SkillFishOS Telemetry, full screen.
 
-  ⚠️ QUESTA PAGINA NON DISEGNA NIENTE DI SUO. Grafici, barre per core e scala
-  degli assi stanno in telem.js, che carica anche la dashboard: sono lo stesso
-  codice, non due copie. Copiarlo qui sarebbe stata la strada corta e avrebbe
-  fatto divergere le due viste al primo ritocco, che in questo progetto e' gia'
-  successo con gli elenchi dei moduli.
+  ⚠️ THIS PAGE DRAWS NOTHING OF ITS OWN. Charts, per-core bars and axis scales are
+  in telem.js, which the dashboard loads too: the same code, not two copies.
+  Copying it here would have been the short way and would have made the two views
+  diverge at the first touch, as already happened here with the module lists.
 
-  I dati arrivano da /api/telemetry, lo stesso flusso della scheda nella
-  dashboard: nessun secondo lettore dei sensori.
+  The data come from /api/telemetry, the same stream as the dashboard's tab: no
+  second reader of the sensors.
 
-  La disposizione e' quella della scheda, ma larga: i grafici in griglia e le
-  barre per core sotto, cosi' chi conosce la dashboard sa gia' dov'e' cosa.
+  The layout is the tab's, only wider: the charts in a grid and the per-core bars
+  below, so whoever knows the dashboard already knows where things are.
 -->
 <link rel="stylesheet" href="/static/theme.css"/>
 <script src="/api/theme.js"></script>
@@ -38,13 +37,12 @@
   .lab{display:flex;justify-content:space-between;font-size:.78rem;color:var(--muted);margin-bottom:4px;gap:10px}
   .lab b{color:var(--cream)}
   .cores{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
-  /* ⚠️ Queste regole sono le stesse di index.html, e devono restarlo: il
-     disegno lo fa renderCores() in telem.js per tutte e due le pagine. La
-     versione che stava qui prima era scritta a mano e diversa, e le barre non
-     si vedevano affatto: le etichette dell'asse si accavallavano tutte nello
-     stesso punto (senza `.cat{position:relative}`) e le barre venivano alte
-     zero, perche' una percentuale dentro un flex senza altezza non ha di cosa
-     essere percentuale. */
+  /* ⚠️ These rules are the same as index.html's, and must stay so: the
+     drawing is done by renderCores() in telem.js for both pages. The version that
+     was here before was written by hand and different, and the bars could not be
+     seen at all: the axis labels all piled up on one point (without
+     `.cat{position:relative}`) and the bars came out zero high, because a
+     percentage inside a flex with no height has nothing to be a percentage of. */
   .cwrap{position:relative;display:flex;gap:6px;height:190px;margin-top:4px}
   .cgrid{position:absolute;left:40px;right:0;top:14px;bottom:14px;pointer-events:none;
     border-bottom:1px solid rgba(var(--gold-rgb),.18);
@@ -63,9 +61,9 @@
   .cbar.off .b{background:none!important;border:1px dashed rgba(var(--gold-rgb),.35);height:12px!important}
   .cbar.off .v{color:var(--dim)}
   .vuoto{color:var(--muted);padding:18px;text-align:center}
-  /* La scheda memoria e il riquadro sicurezza: stessa disposizione della finestra
-     del Monitor, perche' chi impara una delle due sa gia' usare l'altra. Tessere
-     a sinistra come legenda e valore insieme, UN grafico solo a destra. */
+  /* The memory card and the security box: same layout as the window
+     of the Monitor, so whoever learns one can already use the other. Tiles on the
+     left, legend and value together, ONE chart only on the right. */
   .card{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:9px 11px}
   .card h3{font-size:.84rem;color:var(--gold);font-weight:700;letter-spacing:.5px;margin-bottom:7px}
   .memrow{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap}
@@ -74,8 +72,8 @@
     font:700 .68rem 'DejaVu Sans Mono',monospace;background:rgba(var(--gold-rgb),.12);
     border:1px solid currentColor}
   .tess button.off{color:var(--dim)!important;background:rgba(var(--gold-rgb),.03)}
-  /* Il disegno e' piu' alto che largo da quando e' ritagliato sulla memoria:
-     sta in colonna accanto alle tessere, non in una fascia sopra a tutto. */
+  /* The drawing is taller than wide since it was cropped to the memory:
+     it goes in a column beside the tiles, not in a band above everything. */
   .memboard{flex:0 0 268px;max-width:268px}
   .memboard canvas{width:100%;display:block;border-radius:8px}
   .memchart{flex:1;min-width:280px}
@@ -86,9 +84,9 @@
   .memfoot button:disabled{color:var(--dim);cursor:default;border-color:rgba(var(--gold-rgb),.1)}
   .memnota{color:var(--muted);font-size:.72rem;flex:1}
   .riass{color:var(--muted);font:.68rem 'DejaVu Sans Mono',monospace;white-space:pre-line;margin-top:5px}
-  /* Oro se il fatto vale, ottone spento se non vale. Niente rosso e niente verde:
-     nessuna di queste righe e' un guasto, e colorarle da allarme direbbe a chi
-     legge una cosa falsa sulla sua scheda. */
+  /* Gold if the fact holds, dull brass if not. No red and no green:
+     none of these lines is a fault, and alarm colours would tell the reader
+     something false about their board. */
   .sec{display:grid;grid-template-columns:auto auto 1fr;gap:3px 12px;align-items:center}
   .sec .dot{font-size:.7rem}
   .sec .on{color:var(--gold)} .sec .no{color:var(--dim)}
@@ -128,26 +126,26 @@
   <div class="vuoto" id="vuoto" style="display:none"></div>
 </main>
 
-<!-- ⚠️ `$` va definito PRIMA di telem.js, che lo usa dentro renderCores. E in
-     app.js e' un `const`: qui non si carica app.js proprio per non trovarsi due
-     dichiarazioni dello stesso nome. -->
+<!-- ⚠️ `$` must be defined BEFORE telem.js, which uses it inside renderCores. In
+     app.js it is a `const`: app.js is not loaded here precisely to avoid two
+     declarations of the same name. -->
 <script>
   const $ = (s, r = document) => r.querySelector(s);
 </script>
 <script src="/static/telem.js"></script>
 <script>
 (() => {
-  // Le etichette: si prendono dal dizionario condiviso, lo stesso che usa la
-  // dashboard, cosi' questa pagina parla la lingua dell'utente senza avere un
-  // suo elenco di traduzioni da tenere allineato.
-  // ⚠️ Se il dizionario non risponde si resta in inglese, non in italiano:
-  // e' la regola del progetto per ogni ripiego.
+  // The labels: taken from the shared dictionary, the same the dashboard uses,
+  // so this page speaks the user's language without having its own list of
+  // translations to keep aligned.
+  // ⚠️ If the dictionary does not answer we stay in English, not Italian: it is
+  // the project rule for every fallback.
   let VOCI = {};
 
-  // ⚠️ Il dizionario condiviso e' indicizzato per stringa INGLESE, non per
-  // chiave simbolica: chiedergli "t_temp" non poteva funzionare, e infatti la
-  // pagina mostrava t_temp, t_load, t_freq. Le chiavi che usa telem.js si
-  // traducono qui nella stringa inglese corrispondente, e quella si cerca.
+  // ⚠️ The shared dictionary is indexed by ENGLISH string, not by symbolic key:
+  // asking it for "t_temp" could not work, and indeed the page showed t_temp,
+  // t_load, t_freq. The keys telem.js uses are translated here into the matching
+  // English string, and that one is looked up.
   const INGLESE = {
     t_temp: "Temperature", t_load: "Load", t_freq: "Frequency",
     t_pow: "Power", t_volt: "Voltage", t_fan: "Fan",
@@ -184,8 +182,8 @@
     const es = new EventSource("/api/telemetry");
     es.onopen = () => { $("#live").classList.remove("off"); $("#live").textContent = T("live", "live"); };
     es.onerror = () => {
-      // Non si nasconde la caduta: un grafico fermo che sembra vivo e' peggio
-      // di uno che dice «fermo». Il browser riprova da solo.
+      // Do not hide the drop: a frozen chart that looks alive is worse than one
+      // that says «fermo». The browser retries by itself.
       $("#live").classList.add("off");
       $("#live").textContent = T("x_off", "stopped");
     };
@@ -215,20 +213,19 @@
       $("#mem-tit").textContent = T("mem_tit", "GDDR6 memory") + " (°C)";
       memCostruisci();
       memGiro();
-      // Il collettore pubblica ogni tre secondi: chiedere piu' spesso ripete gli
-      // stessi numeri, e l'intervallo non e' nostro da accorciare.
+      // The collector publishes every three seconds: asking more often repeats
+      // the same numbers, and the interval is not ours to shorten.
       setInterval(memGiro, 3000);
       sicCarica();
     });
 
-  // ---- scheda memoria GDDR6 e stato di sicurezza -------------------------
-  // ⚠️ QUESTA PAGINA NON COMANDA NIENTE DA SOLA. Chi accende e spegne la lettura
-  // e' skillfish-gddr6-helper, e il demone e' l'unico che lo chiama: da qui si
-  // mostra cio' che il demone pubblica e si chiede a lui di accendere o
-  // spegnere. Il tetto di dieci minuti e la pausa fra una lettura e l'altra che
-  // stavano nell'helper non ci sono piu': servivano a stare alla larga da un
-  // guasto del payload SMU che adesso e' corretto (attese contate, vedi
-  // payload/main.c e UPSTREAM.md).
+  // ---- GDDR6 memory card and security state ------------------------------
+  // ⚠️ THIS PAGE COMMANDS NOTHING BY ITSELF. skillfish-gddr6-helper turns the
+  // reading on and off, and the daemon is the only one that calls it: here we
+  // show what the daemon publishes and ask it to turn on or off. The ten-minute
+  // cap and the pause between reads that were in the helper are gone: they
+  // served to stay clear of a fault in the SMU payload that is now fixed
+  // (counted waits, see payload/main.c and UPSTREAM.md).
   const MEMCOL = ["#e8c878","#d8a849","#c98a3a","#e07b39","#e0d24f","#9bd24f","#5fd24f","#49b6e0"];
   const SICRIGHE = [
     ["fused_part",           "Silicon",         "production part, fuses blown",   "pre-production sample"],
@@ -240,40 +237,41 @@
     ["anti_rollback_status", "Older firmware",  "blocked",                        "allowed"],
     ["rpmc_spirom_available","Rollback counter","present on the flash",           "absent"],
   ];
-  // ---------------- il disegno della scheda ----------------
-  // Posizioni misurate, non disegnate a occhio: vengono da
-  // ASRock_AMD_BC-250_ISL_X5R_r1.00.cad, il boardview GenCAD 1.4 della scheda
-  // vera pubblicato su bc-250.com, 2163 componenti su un PCB di 304,66 x 139,98
-  // mm. E' la stessa pianta della classe DisegnoScheda nel Control Center: chi
-  // guarda la finestra e chi guarda il browser deve vedere la stessa scheda.
+  // ---------------- the board drawing ----------------
+  // Positions are measured, not drawn by eye: they come from
+  // ASRock_AMD_BC-250_ISL_X5R_r1.00.cad, the GenCAD 1.4 boardview of the real
+  // board published on bc-250.com, 2163 components on a 304,66 x 139,98 mm PCB.
+  // It is the same floor plan as the DisegnoScheda class in the Control Center:
+  // whoever looks at the window and at the browser must see the same board.
   //
-  // ⚠️ LA MEMORIA STA DIETRO, L'APU DAVANTI. U25 e' LAYER TOP, U27..U43 sono
-  // tutti LAYER BOTTOM. Il lato di un pezzo sta nel blocco $COMPONENTS del CAD;
-  // il campo layer di un PIN dentro $SHAPES dice TOP per quasi tutto e vuol dire
-  // un'altra cosa. Leggendo quello i nove chip finivano sulla stessa faccia, e
-  // il disegno ha mostrato una scheda inesistente finche' Mattia non ha guardato
-  // quella vera.
+  // ⚠️ THE MEMORY IS ON THE BACK, THE APU ON THE FRONT. U25 is LAYER TOP,
+  // U27..U43 are all LAYER BOTTOM. The side of a part is in the $COMPONENTS
+  // block of the CAD; the layer field of a PIN inside $SHAPES says TOP for
+  // almost everything and means something else. Reading that one, the nine chips
+  // ended up on the same face, and the drawing showed a board that does not
+  // exist until Mattia looked at the real one.
   //
-  // ⚠️ Quindi questa e' la faccia di SOTTO e la x va specchiata: x schermo =
-  // LARGO - x. Le coordinate qui sono quelle della scheda, non specchiate, e lo
-  // specchio lo fa px() una volta sola per tutto. Una vista del retro che si
-  // dimentica lo specchio e' il davanti con sopra i pezzi sbagliati, e sembra
-  // perfetta. Le y sono gia' ribaltate (GenCAD ha la y che sale, il canvas no).
+  // ⚠️ So this is the BOTTOM face and x must be mirrored: screen x = LARGO - x.
+  // The coordinates here are the board's, not mirrored, and px() does the mirror
+  // once for everything. A rear view that forgets the mirror is the front with
+  // the wrong parts on it, and it looks perfect. The y values are already
+  // flipped (GenCAD has y going up, the canvas does not).
   //
-  // ⚠️ U27, U33, U37 e U43 stanno a 45 gradi ai quattro angoli diagonali del
-  // die. Nel CAD si vede dal campo pin, quadrato da 15,9 mm contro 9,8 x 12,7
-  // dei dritti, e (9,8 + 12,7) / radice(2) fa 15,9 preciso.
+  // ⚠️ U27, U33, U37 and U43 sit at 45 degrees at the four diagonal corners of
+  // the die. In the CAD it shows from the pin field, a 15,9 mm square against
+  // the 9,8 x 12,7 of the straight ones, and (9,8 + 12,7) / root(2) is exactly
+  // 15,9.
   //
-  // ⚠️ QUALE SENSORE SIA QUALE CHIP RESTA IGNOTO. Le otto posizioni sono vere,
-  // l'ordine in cui la SMU risponde non lo documenta nessuno. Percio' ogni chip
-  // porta il suo numero e il bordo del colore della sua linea nel grafico.
-  // ⚠️ LA SCHEDA INTERA E' QUASI TUTTA VUOTA. Il PCB e' 304,66 x 139,98 mm e
-  // tutti e otto i chip stanno dentro una finestra di circa 95 x 112 mm intorno
-  // all'APU: disegnata da bordo a bordo, meta' del quadro era verde spoglio e
-  // ogni chip veniva venti pixel. Si disegna quella finestra. I bordi alto e
-  // basso della scheda ci sono ancora dentro, quindi resta un pezzo di scheda
-  // vera e non uno schema, e tutto il resto esce dai lati.
-  // ⚠️ Gli stessi quattro numeri stanno in DisegnoScheda nel Control Center.
+  // ⚠️ WHICH SENSOR IS WHICH CHIP REMAINS UNKNOWN. The eight positions are true,
+  // the order in which the SMU answers is documented nowhere. So each chip
+  // carries its number and a border in the colour of its line in the chart.
+  // ⚠️ THE WHOLE BOARD IS ALMOST ENTIRELY EMPTY. The PCB is 304,66 x 139,98 mm
+  // and all eight chips sit inside a window of about 95 x 112 mm around the APU:
+  // drawn edge to edge, half the picture was bare green and each chip came out
+  // twenty pixels. We draw that window. The top and bottom edges of the board
+  // are still inside, so it remains a piece of real board and not a diagram,
+  // and everything else runs off the sides.
+  // ⚠️ The same four numbers are in DisegnoScheda in the Control Center.
   const MEMPIANTA = {
     w: 304.66, h: 139.98,
     vx0: 125.0, vx1: 220.0, vy0: 4.0, vy1: 116.0,
@@ -282,7 +280,7 @@
           [184.59, 105.83, 9.75, 12.75, 0], [209.24, 90.33, 8.78, 11.25, 1],
           [135.24, 29.33, 8.78, 11.25, 1], [159.89, 13.83, 9.75, 12.75, 0],
           [184.59, 13.83, 9.75, 12.75, 0], [209.24, 29.33, 8.78, 11.25, 1]],
-    // sull'altra faccia: si disegnano tratteggiati, per orientarsi
+    // on the other face: drawn dashed, for orientation
     apu: [172.20, 59.80, 42.4, 42.4],
     fch: [60.50, 82.20, 23.1, 23.1],
     lontani: [[7.8, 56.1, 10.3, 16.5, "DP"], [12.0, 96.1, 13.5, 15.6, "LAN"],
@@ -292,8 +290,8 @@
               [96.50, 104.20, 15.7, 15.7, ""]],
     buchi: [[7.5, 11.1, 2.5], [7.5, 111.1, 2.5],
             [298.8, 17.3, 2.9], [298.8, 27.3, 2.9]],
-    // cosa c'e' davvero su questa faccia oltre alla memoria. Il blocco fitto in
-    // mezzo e' il disaccoppiamento dell'APU, sul retro proprio sotto il die.
+    // what is really on this face besides the memory. The dense block in the
+    // middle is the APU decoupling, on the back right under the die.
     minuteria: [[54.74, 6.18, 11.43, 4.06], [25.06, 91.31, 1.3, 2.38],
                 [23.87, 85.35, 2.38, 1.3], [22.98, 80.32, 1.3, 2.38],
                 [68.19, 3.94, 2.38, 1.3], [112.01, 7.02, 1.57, 0.9],
@@ -305,7 +303,7 @@
                 [181.69, 69.46, 0.9, 1.35]]
   };
 
-  // il disaccoppiamento: due colonne e sei file, generate invece che elencate
+  // the decoupling: two columns and six rows, generated rather than listed
   for (let i = 0; i < 10; i++) MEMPIANTA.minuteria.push([161.74, 50.33 + i * 2, 1.35, 0.9]);
   for (let i = 0; i < 7; i++) MEMPIANTA.minuteria.push([180.24, 55.33 + i * 2, 1.35, 0.9]);
   for (let i = 0; i < 5; i++) MEMPIANTA.minuteria.push([182.69, 55.33 + i * 2, 1.35, 0.9]);
@@ -313,17 +311,16 @@
   for (const y of [51.83, 54.83, 57.83, 60.83, 63.83, 66.83])
     for (let i = 0; i < 8; i++) MEMPIANTA.minuteria.push([163.74 + i * 2, y, 0.9, 1.35]);
 
-  // Blu se e' freddo, verde se e' normale, giallo se e' caldo, rosso se e'
-  // troppo caldo. Quattro parole, quattro fermate, e i numeri in mezzo vengono
-  // da cosa fanno davvero questi chip: a riposo stanno sui 44, sotto carico sui
-  // 50, il picco misurato e' 60. Percio' il verde copre da 48 a 72 e il riposo
-  // ci cade dentro, il blu vuol dire freddo davvero e il giallo comincia dove
-  // una lettura smette di essere ordinaria. Il rosso e' a 90 perche' e' li' che
-  // la GDDR6 e' data per buona: deve voler dire vai a guardare, o non vuol dire
-  // niente.
-  // ⚠️ Le stesse quattro fermate stanno in colore_temp() nella finestra. Un chip
-  // verde nella finestra e giallo nel browser sono due affermazioni diverse
-  // sulla stessa temperatura.
+  // Blue if cold, green if normal, yellow if warm, red if too hot. Four words,
+  // four stops, and the numbers in between come from what these chips really
+  // do: at idle they sit around 44, under load around 50, the measured peak is
+  // 60. So green covers 48 to 72 and idle falls inside it, blue means really
+  // cold and yellow starts where a reading stops being ordinary. Red is at 90
+  // because that is up to where GDDR6 is considered fine: it must mean go and
+  // look, or it means nothing.
+  // ⚠️ The same four stops are in colore_temp() in the window. A chip green in
+  // the window and yellow in the browser is two different claims about the same
+  // temperature.
   const MEMFERMATE = [[35, "#5a8fd8"], [48, "#8fbf6a"],
                       [72, "#d8a849"], [90, "#d85a5a"]];
 
@@ -361,15 +358,15 @@
 
     const k = Math.min((w - 4) / vw, (h - 4) / vh);
     const x0 = (w - vw * k) / 2, y0 = (h - vh * k) / 2;
-    // da millimetri a pixel, specchiando: si guarda la scheda da sotto, e lo
-    // specchio e' la stessa sottrazione del ritaglio (vx1 - mx)
+    // from millimetres to pixels, mirroring: the board is seen from below, and
+    // the mirror is the same subtraction as the crop (vx1 - mx)
     const cx = mx => x0 + (P.vx1 - mx) * k;
     const cy = my => y0 + (my - P.vy0) * k;
     const px = (mx, mw) => cx(mx) - mw * k / 2;
     const py = (my, mh) => cy(my) - mh * k / 2;
 
-    // roundRect non c'e' su tutti i browser: senza di lui si disegna squadrato,
-    // che e' brutto ma leggibile, invece di non disegnare niente.
+    // roundRect is not on every browser: without it we draw square corners,
+    // which is ugly but readable, instead of drawing nothing.
     function box(mx, my, mw, mh, r) {
       x.beginPath();
       if (x.roundRect) x.roundRect(px(mx, mw), py(my, mh), mw * k, mh * k, (r || 0.8) * k);
@@ -382,13 +379,13 @@
     x.fillStyle = "#1a2a1d";
     box(172, 60, 112, 112, 10); x.fill();
 
-    // l'altra faccia, solo di contorno: sta dietro la scheda, non sopra
+    // the other face, outline only: it is behind the board, not on it
     x.setLineDash([3, 3]); x.strokeStyle = "#4d6e56";
     [...P.lontani.map(l => [l[0], l[1], l[2], l[3]]), P.fch]
       .forEach(([mx, my, mw, mh]) => { box(mx, my, mw, mh, 0.8); x.stroke(); });
-    // L'APU e' cio' intorno a cui stanno tutti e otto - fra 47,6 e 48,0 mm dal
-    // suo centro - e da riquadro vuoto era la cosa piu' pallida del disegno che
-    // spiega. Riempito, ma scuro e tratteggiato: resta sull'altra faccia.
+    // The APU is what all eight sit around - between 47,6 and 48,0 mm from its
+    // centre - and as an empty box it was the faintest thing in the drawing it
+    // explains. Filled, but dark and dashed: it stays on the other face.
     x.fillStyle = "#0b140f"; x.strokeStyle = "#6d8f74"; x.lineWidth = 1.2;
     box(P.apu[0], P.apu[1], P.apu[2], P.apu[3], 0.8); x.fill(); x.stroke();
     x.setLineDash([]);
@@ -405,9 +402,9 @@
     P.minuteria.forEach(([mx, my, mw, mh]) =>
       x.fillRect(px(mx, mw), py(my, mh), mw * k, mh * k));
 
-    // la memoria: il pieno dice quanto scalda, il bordo dice quale chip e'
+    // the memory: the fill says how hot, the border says which chip it is
     x.font = "700 " + Math.max(8, 3.8 * k).toFixed(1) + "px 'DejaVu Sans Mono',monospace";
-    // il punto caldo e' il numero che la scheda grida in alto: qui si dice QUALE
+    // the hot spot is the number the card shouts at the top: here we say WHICH
     const caldo = gradi && gradi.length ? Math.max(...gradi.filter(v => v != null)) : null;
     P.mem.forEach(([mx, my, mw, mh, girato], i) => {
       const c = (gradi && gradi.length > i) ? gradi[i] : null;
@@ -431,7 +428,7 @@
         x.globalAlpha = 1;
       }
       x.restore();
-      // il numero resta dritto anche dove il chip e' girato
+      // the number stays upright even where the chip is rotated
       x.fillStyle = c == null ? "#6b5a34" : "#f0e6d2";
       x.fillText(String(i), cx(mx), cy(my));
     });
@@ -509,7 +506,7 @@
   function sicCarica() {
     fetch("/api/sicurezza").then(r => r.ok ? r.json() : null).then(d => {
       const st = d && d.stato;
-      if (!st) return;                       // nessun processore sicuro: niente riquadro
+      if (!st) return;                       // no security processor: no box
       $("#sic").style.display = "";
       $("#sic-tit").textContent = T("sic_tit", "Platform security state");
       $("#sic-bl").textContent = st.bootloader ? "bootloader " + st.bootloader : "";

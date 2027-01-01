@@ -1,22 +1,22 @@
 #!/bin/bash
-# Prepara i dati che il HUD non puo' leggersi da solo, e accende i sensori che
-# Debian non accende mai. Gira una volta all'avvio, come root.
+# Prepares the data the HUD cannot read by itself, and turns on the sensors that
+# Debian never turns on. Runs once at boot, as root.
 #
-# PERCHE' SERVE
-# 1. LE VENTOLE NON SI VEDONO. I chip Super-I/O stanno su bus ISA: il kernel non
-#    puo' enumerarli, quindi nessun driver si carica da solo e le ventole
-#    semplicemente non esistono per il sistema. Misurato sul Fujitsu della
-#    macchina di sviluppo: zero contagiri, e dentro c'era un Nuvoton NCT6792D
-#    che appena caricato il driver ha mostrato due ventole a 956 e 1824 giri.
-#    Su una edizione che si installa su PC qualunque questo vale per quasi tutti.
-# 2. dmidecode E debugfs VOGLIONO ROOT. Il HUD gira come utente. Cose che non
-#    cambiano mai - la velocita' della RAM, la dimensione della VRAM, il numero
-#    di unita' di calcolo - si leggono una volta qui e si depositano in /run,
-#    da dove il HUD le prende senza privilegi e senza costo.
+# WHY IT IS NEEDED
+# 1. THE FANS ARE NOT VISIBLE. Super-I/O chips sit on the ISA bus: the kernel
+#    cannot enumerate them, so no driver loads by itself and the fans simply do
+#    not exist for the system. Measured on the development machine's Fujitsu:
+#    zero tachometers, and inside there was a Nuvoton NCT6792D which, as soon as
+#    the driver was loaded, showed two fans at 956 and 1824 rpm.
+#    On an edition that installs on any PC this is true for almost all of them.
+# 2. dmidecode AND debugfs WANT ROOT. The HUD runs as a user. Things that never
+#    change - RAM speed, VRAM size, number of compute units - are read once here
+#    and dropped in /run, where the HUD picks them up without privileges and at no
+#    cost.
 #
-# ⚠️ SULLA BC-250 NON SI TOCCA NIENTE dei moduli: li' la ventola la governa
-# nct6687 con force=1 e nct6683 e' in lista nera. Caricare altri driver
-# Super-I/O e' inutile e rischia solo di rompere un equilibrio che funziona.
+# ⚠️ ON THE BC-250 NO module is touched: there the fan is driven by nct6687 with
+# force=1 and nct6683 is blacklisted. Loading other Super-I/O drivers is useless
+# and only risks breaking a balance that works.
 set -u
 export LC_ALL=C
 
@@ -26,32 +26,32 @@ mkdir -p "$D"
 E_BC250=/usr/local/bin/skillfish-is-bc250
 e_bc250() { [ -x "$E_BC250" ] && "$E_BC250" 2>/dev/null; }
 
-# --- 1. i sensori della scheda madre ----------------------------------------
-# Si provano i driver dei chip piu' diffusi. Se il chip non c'e' il modulo si
-# rifiuta di caricarsi e non succede niente: nessuno di questi tocca hardware
-# che non riconosce.
+# --- 1. motherboard sensors -------------------------------------------------
+# Try the drivers of the most common chips. If the chip is not there the module
+# refuses to load and nothing happens: none of these touches hardware it does not
+# recognize.
 if ! e_bc250; then
     for m in nct6775 it87 f71882fg w83627ehf; do
         modprobe -q "$m" 2>/dev/null
     done
 fi
 
-# --- 2. la velocita' della RAM ----------------------------------------------
-# ⚠️ SI SCRIVE SOLO SE IL FIRMWARE DICHIARA ANCHE IL TIPO.
+# --- 2. RAM speed -----------------------------------------------------------
+# ⚠️ WRITTEN ONLY IF THE FIRMWARE ALSO DECLARES THE TYPE.
 #
-# Sul Fujitsu di sviluppo dmidecode dice "Type: DDR4, Speed: 2400 MT/s": il 2400
-# e' un transfer rate, il numero che la gente conosce. Sulla BC-250 dice
-# "Type: Unknown, Speed: Unknown" e riempie solo Configured Memory Speed con
-# 1750 - che e' il CLOCK DI COMANDO della GDDR6, non il transfer rate: quella
-# memoria muove 8 bit per clock, quindi il dato confrontabile sta un ordine di
-# grandezza piu' in alto.
+# On the development Fujitsu dmidecode says "Type: DDR4, Speed: 2400 MT/s": 2400
+# is a transfer rate, the number people know. On the BC-250 it says
+# "Type: Unknown, Speed: Unknown" and fills only Configured Memory Speed with
+# 1750 - which is the GDDR6 COMMAND CLOCK, not the transfer rate: that memory
+# moves 8 bits per clock, so the comparable figure is an order of magnitude
+# higher.
 #
-# Mostrare i due numeri uno accanto all'altro faceva sembrare la GDDR6 della
-# scheda piu' lenta di una DDR4 vecchia: il contrario del vero. Moltiplicare per
-# 8 sarebbe peggio - un numero calcolato da noi, non misurato, su un tipo di
-# memoria che il firmware non ha nemmeno dichiarato.
+# Showing the two numbers side by side made the board's GDDR6 look slower than an
+# old DDR4: the opposite of the truth. Multiplying by 8 would be worse - a number
+# computed by us, not measured, for a memory type the firmware has not even
+# declared.
 #
-# Quindi: niente tipo dichiarato, niente velocita', e la voce non compare.
+# So: no declared type, no speed, and the entry does not appear.
 tipo_ram() {
     dmidecode -t memory 2>/dev/null \
         | awk '/^[[:space:]]*Type:/ { print $2 }' \
@@ -74,15 +74,15 @@ if command -v dmidecode >/dev/null 2>&1 && [ -n "$(tipo_ram)" ]; then
     [ -n "$v" ] && printf '%s\n' "$v" > "$D/ram_mhz"
 fi
 
-# --- 3. la GPU: dimensione della VRAM e unita' di calcolo -------------------
-# Su AMD stanno in sysfs e le legge il HUD da solo. Altrove l'unica fonte
-# generica e' Vulkan, che dichiara la memoria del dispositivo e - dove il driver
-# lo supporta - il numero di unita' di calcolo. Costa ~60 ms, quindi si fa qui
-# una volta e non a ogni aggiornamento del HUD.
+# --- 3. the GPU: VRAM size and compute units --------------------------------
+# On AMD they are in sysfs and the HUD reads them by itself. Elsewhere the only
+# generic source is Vulkan, which declares the device memory and - where the
+# driver supports it - the number of compute units. It costs ~60 ms, so it is
+# done here once and not at every HUD refresh.
 if [ ! -e /sys/class/drm/card0/device/mem_info_vram_total ] \
    && command -v vulkaninfo >/dev/null 2>&1; then
     vulkaninfo 2>/dev/null | awk '
-        # si salta llvmpipe: resa via software, non una scheda vera
+        # llvmpipe is skipped: software rendering, not a real card
         /deviceName/       { sw = ($0 ~ /llvmpipe/) }
         !sw && /memoryHeaps\[/ { inheap = 1 }
         !sw && inheap && /size *=/ && !fatto {
@@ -98,8 +98,8 @@ if [ ! -e /sys/class/drm/card0/device/mem_info_vram_total ] \
         case "$chiave" in
             vram) printf '%s\n' "$valore" > "$D/vram_total" ;;
             cu)   printf '%s\n' "$valore" > "$D/gpu_cores" ;;
-            # Su NVIDIA il conto che la gente conosce non e' il numero di SM ma
-            # i "CUDA core": 128 per SM su tutto quello che gira con nouveau.
+            # On NVIDIA the count people know is not the number of SMs but the
+            # "CUDA cores": 128 per SM on everything that runs with nouveau.
             sm)   printf '%s\n' "$((valore * 128))" > "$D/gpu_cores" ;;
         esac
     done

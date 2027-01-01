@@ -12,3 +12,11 @@ The FSR 4 INT8 lowering for GFX1013 (V3) comes from
   License: MIT (added upstream on 2026-09-11)
   Rebased onto Mesa 26.3 by SkillFishOS (bc250-fsr4-v3-26.3.patch): only the
   context of one radv_shader.c hunk changed, the code is upstream v3 as is.
+
+The wave numbers of compute shaders on GFX1013 come from
+  erewego, in MastaG/linux-cachyos-bc250 (patches/mesa/0010)
+  https://github.com/MastaG/linux-cachyos-bc250
+  License: GPL-2.0 (the licence of that repository; the Mesa files it changes
+  are MIT)
+  Adapted to Mesa 26.3 without DirectMesh by SkillFishOS
+  (bc250-wave-id-26.3.patch).

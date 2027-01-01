@@ -3,18 +3,18 @@
 # Boot-time setting written into the GRUB kernel command line, so it needs a
 # reboot. Runs as root (the AI panel calls it through pkexec).
 #
-# ⚠️ amdgpu.gttsize non si usa piu'. Il kernel 7.x lo dichiara deprecato a ogni
-#    avvio ("please use ttm.pages_limit") e, se le due leve indicano numeri
-#    diversi, avverte pure che la cosa e' anomala. Il driver decide cosi': se
-#    amdgpu.gttsize c'e' ed e' diverso da -1 vince lui, altrimenti il GTT vale
-#    ttm.pages_limit pagine. Quindi la leva e' una sola, ed e' espressa in
-#    PAGINE da 4 KiB: 1 MB = 256 pagine.
+# ⚠️ amdgpu.gttsize is no longer used. Kernel 7.x reports it as deprecated at
+#    every boot ("please use ttm.pages_limit") and, if the two knobs give
+#    different numbers, also warns that this is unusual. The driver decides
+#    like this: if amdgpu.gttsize is there and differs from -1 it wins,
+#    otherwise the GTT is ttm.pages_limit pages. So there is only one knob,
+#    expressed in 4 KiB PAGES: 1 MB = 256 pages.
 set -euo pipefail
 MB="${1:-}"
 case "$MB" in (''|*[!0-9]*) echo "usage: skillfish-gtt <megabytes>"; exit 2;; esac
 
-# Il GTT esce dalla RAM di sistema: chiederne piu' di quanta ce n'e' non da'
-# memoria in piu', toglie soltanto il tetto che tiene in piedi il sistema.
+# GTT comes out of system RAM: asking for more than there is does not give
+# more memory, it only removes the ceiling that keeps the system standing.
 RAM_MB=$(( $(awk '/^MemTotal:/{print $2}' /proc/meminfo) / 1024 ))
 MAX_MB=$(( RAM_MB > 1536 ? RAM_MB - 1024 : 512 ))
 if [ "$MB" -lt 512 ] || [ "$MB" -gt "$MAX_MB" ]; then
@@ -27,7 +27,7 @@ cp -f "$G" "${G}.skf-gtt.bak"
 
 PAGES=$(( MB * 256 ))
 
-# via il parametro deprecato, dovunque si trovi nella riga
+# drop the deprecated parameter, wherever it is on the line
 sed -i -E 's/ ?amdgpu\.gttsize=-?[0-9]+//g' "$G"
 
 for key in ttm.pages_limit ttm.page_pool_size; do
@@ -38,10 +38,10 @@ for key in ttm.pages_limit ttm.page_pool_size; do
   fi
 done
 
-# Controprova prima di rigenerare GRUB: quello che volevamo scrivere dev'essere
-# li' dentro e il parametro deprecato non deve piu' esserci. Se la riga non e'
-# come dovrebbe si rimette quella di prima, perche' una riga di avvio sbagliata
-# non da' errore adesso: da' una scheda che non si accende dopo.
+# Cross-check before regenerating GRUB: what we meant to write must be in
+# there and the deprecated parameter must be gone. If the line is not as it
+# should be, put the previous one back, because a wrong boot line gives no
+# error now: it gives a board that does not come up later.
 if ! grep -q "ttm.pages_limit=${PAGES}" "$G" || grep -q 'amdgpu\.gttsize=' "$G"; then
   echo "kernel command line not as expected, restoring the previous one"
   cp -f "${G}.skf-gtt.bak" "$G"

@@ -267,7 +267,7 @@ T_NUOVO_SALVA = '''        r = self.demone.cmd(cmd="persist-cpu", mhz=m, scale=s
 
 cambia(TUNER, T_VECCHIO_SALVA, T_NUOVO_SALVA, "Salva al boot dice perche' non e' andata")
 
-# --------------------------------------------------------------- applica
+# --------------------------------------------------------------- apply
 
 testi = {}
 for percorso, vecchio, nuovo, etichetta in CAMBI:

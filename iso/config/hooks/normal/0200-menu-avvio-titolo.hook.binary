@@ -1,23 +1,23 @@
 #!/bin/sh
-# Toglie dal tema del menu di avvio il titolo "Live Boot Menu with GRUB".
+# Removes the title "Live Boot Menu with GRUB" from the boot menu theme.
 #
-# PERCHE' SERVE UN GANCIO E NON BASTA IL FILE DEL TEMA
-# live-build azzera quel titolo da solo, ma SOLO quando usa la propria immagine
-# di ripiego (binary_bootloader_splash, riga 28: la condizione confronta la
-# sorgente con _FALLBACK_SPLASH_LOCATION). Dal momento in cui gli diamo il
-# nostro config/bootloaders/splash.svg, la condizione e' falsa e il titolo
-# resta: una scritta bianca in inglese stampata sopra il nostro ingranaggio.
+# WHY A HOOK IS NEEDED AND THE THEME FILE IS NOT ENOUGH
+# live-build clears that title by itself, but ONLY when it uses its own fallback
+# image (binary_bootloader_splash, line 28: the condition compares the source
+# with _FALLBACK_SPLASH_LOCATION). Once we give it our
+# config/bootloaders/splash.svg, the condition is false and the title stays: a
+# white English caption printed over our gear.
 #
-# E non si puo' correggere mettendo il nostro live-theme/theme.txt dentro
-# config/bootloaders/grub-pc/, perche' binary_grub_cfg fa
+# And it cannot be fixed by putting our live-theme/theme.txt into
+# config/bootloaders/grub-pc/, because binary_grub_cfg does
 #     cp -af config/bootloaders/grub-pc/* binary/boot/grub/
-# e `cp -a` di una CARTELLA dentro una cartella che esiste gia' non la
-# sostituisce: la annida. Si otterrebbe live-theme/live-theme, e il tema vero
-# resterebbe quello di Debian. Sui FILE in cima funziona, sulle cartelle no.
+# and `cp -a` of a FOLDER into a folder that already exists does not replace it:
+# it nests it. We would get live-theme/live-theme, and the real theme would
+# still be Debian's. It works on top level FILES, not on folders.
 #
-# I ganci .binary girano al momento giusto: binary_grub_cfg e
-# binary_bootloader_splash hanno gia' scritto il tema, e binary_iso non ha
-# ancora chiuso l'immagine. La cartella di lavoro e' binary/.
+# .binary hooks run at the right moment: binary_grub_cfg and
+# binary_bootloader_splash have already written the theme, and binary_iso has
+# not closed the image yet. The working folder is binary/.
 set -e
 
 TEMA=boot/grub/live-theme/theme.txt
@@ -26,7 +26,7 @@ if [ -f "$TEMA" ]; then
     sed -i 's|^title-text:.*|title-text: ""|' "$TEMA"
     echo "[menu di avvio] titolo tolto: l'immagine parla da sola"
 else
-    # Non e' un errore da fermare tutto: senza tema grafico GRUB mostra il
-    # menu testuale, che funziona lo stesso.
+    # Not an error worth stopping everything: without a graphical theme GRUB
+    # shows the text menu, which works just the same.
     echo "[menu di avvio] nessun tema in $TEMA, non c'e' niente da togliere"
 fi

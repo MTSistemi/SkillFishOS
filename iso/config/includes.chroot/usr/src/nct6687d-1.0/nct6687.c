@@ -37,9 +37,9 @@
 #include <linux/mutex.h>
 #include <linux/platform_device.h>
 #include <linux/slab.h>
-// 18/08/2026: dal kernel 7.2 <linux/string.h> non arriva piu' per traverso,
-// e il kernel compila con -Werror sulle dichiarazioni implicite: senza questa
-// riga strncpy() e' un errore, non un avviso, e il modulo non si costruisce.
+// 18/08/2026: since kernel 7.2 <linux/string.h> no longer comes in indirectly,
+// and the kernel builds with -Werror on implicit declarations: without this
+// line strncpy() is an error, not a warning, and the module does not build.
 #include <linux/string.h>
 #include <linux/version.h>
 
@@ -477,11 +477,11 @@ static int nct6687_fan_config_op_write_handler(const char *val, const struct ker
 	char valcp[16];
 	char *s;
 
-	// 18/08/2026: dal kernel 7.2 strncpy() non esiste piu' - in string.h resta
-	// solo nominata come "funzione sostituita" - e il kernel compila con -Werror
-	// sulle dichiarazioni implicite, quindi il modulo non si costruiva. strscpy fa
-	// esattamente quel che serviva qui (tronca e termina sempre) ed esiste da anni,
-	// quindi il sorgente resta buono anche per il 7.1.7.
+	// 18/08/2026: since kernel 7.2 strncpy() no longer exists - string.h only
+	// names it as a "replaced function" - and the kernel builds with -Werror on
+	// implicit declarations, so the module did not build. strscpy does exactly
+	// what was needed here (truncates and always terminates) and has existed for
+	// years, so the source stays good for 7.1.7 too.
 	strscpy(valcp, val, sizeof(valcp));
 	valcp[15] = '\0';
 

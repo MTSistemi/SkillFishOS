@@ -3,26 +3,24 @@
  "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
 <!--
-  Due autorizzazioni, e questo è il motivo per cui i programmi privilegiati
-  dell'Hub sono due invece di uno.
+  Two authorizations, and this is why the Hub has two privileged programs instead
+  of one.
 
-  DAI NOSTRI REPOSITORY (aggiornare, installare, rimuovere, firmware): la
-  password una volta per sessione. Quello che arriva da lì è firmato dalla
-  nostra chiave, e un aggiornamento tocca decine di pacchetti: chiedere a ogni
-  passo vorrebbe dire cinque richieste per un clic.
+  FROM OUR REPOSITORIES (update, install, remove, firmware): the password once per
+  session. What comes from there is signed with our key, and an update touches dozens
+  of packages: asking at each step would mean five requests for one click.
 
-  DA FUORI (un .deb scaricato, un file di Flathub, una sorgente o una chiave
-  nuova): la password ogni volta. Nessuna nostra chiave li ha firmati, e
-  aggiungere una sorgente vuol dire fidarsi di chi la tiene da adesso in avanti.
+  FROM OUTSIDE (a downloaded .deb, a Flathub file, a new source or key): the password
+  every time. No key of ours has signed them, and adding a source means trusting
+  whoever keeps it from now on.
 
-  ⚠️ Prima l'Hub non aveva nessuna politica. pkexec ricadeva sul suo
-  comportamento predefinito — password di amministratore a ogni operazione — e
-  la finestra diceva soltanto «serve autenticarsi per eseguire
-  /usr/local/bin/skillfish-hub-helper come root», che non dice all'utente cosa
-  sta per succedere.
+  ⚠️ The Hub used to have no policy at all. pkexec fell back to its default
+  behaviour, the administrator password at every operation, and the window only said
+  that authentication was needed to run /usr/local/bin/skillfish-hub-helper as root,
+  which does not tell the user what is about to happen.
 
-  ⚠️ polkit lega l'autorizzazione al PERCORSO del programma. Se uno dei due si
-  sposta, va cambiato anche qui, oppure si torna al ripiego predefinito.
+  ⚠️ polkit ties the authorization to the PATH of the program. If one of the two
+  moves, it has to be changed here too, or we are back to the default fallback.
 -->
 <policyconfig>
   <vendor>SkillFishOS</vendor>

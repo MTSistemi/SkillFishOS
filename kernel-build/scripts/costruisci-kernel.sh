@@ -4,7 +4,7 @@
 #     kernel-build/scripts/costruisci-kernel.sh 7.2.6
 #
 # Output lands in ~/DEBS-<versione>/bc250/ and ~/DEBS-<versione>/x64/, and
-# ~/build-<versione>.fatto is written when both are done.
+# ~/build-<version>.fatto is written when both are done.
 #
 # ⚠️ THE VERSION IS AN ARGUMENT NOW. It used to be a constant edited by hand at
 # every release, which meant the file said 7.2.5 while it built 7.2.6 and the

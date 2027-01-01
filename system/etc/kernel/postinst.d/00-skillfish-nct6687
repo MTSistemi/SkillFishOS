@@ -1,15 +1,14 @@
 #!/bin/sh
-# Corregge il sorgente del driver della ventola PRIMA che DKMS provi a
-# costruirlo per il kernel appena installato.
+# Fixes the fan driver source BEFORE DKMS tries to build it for the kernel just
+# installed.
 #
-# Il nome comincia per "00-" apposta: run-parts esegue /etc/kernel/postinst.d
-# in ordine alfabetico e il gancio di DKMS si chiama "dkms". Chiamandolo
-# "zz-..." avremmo corretto il sorgente subito DOPO il fallimento, cioe' mai in
-# tempo. Vedi /usr/local/bin/skillfish-fix-nct6687 per il perche' della
-# correzione.
+# The name starts with "00-" on purpose: run-parts runs /etc/kernel/postinst.d
+# in alphabetical order and the DKMS hook is called "dkms". Calling it "zz-..."
+# we would have fixed the source right AFTER the failure, that is never in time.
+# See /usr/local/bin/skillfish-fix-nct6687 for the reason for the fix.
 #
-# Non si fa mai fallire l'installazione di un kernel per colpa nostra: se lo
-# script non c'e' o non riesce, si tira dritto e sara' DKMS a lamentarsi, che e'
-# comunque piu' chiaro di un gancio che muore senza spiegazioni.
+# A kernel installation is never made to fail because of us: if the script is
+# missing or does not succeed, we carry on and DKMS will complain, which is
+# still clearer than a hook dying without explanation.
 [ -x /usr/local/bin/skillfish-fix-nct6687 ] && /usr/local/bin/skillfish-fix-nct6687 || true
 exit 0

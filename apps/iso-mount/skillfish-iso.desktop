@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-# ⚠️ Questo Name mancava: desktop-file-validate lo pretende nel gruppo
-# principale anche quando il file serve solo a portare delle Actions. KDE lo
-# accettava lo stesso, quindi l'errore non si vedeva; ma un file che non passa
-# la validazione e' un file che il prossimo strumento puo' rifiutare.
+# ⚠️ This Name was missing: desktop-file-validate requires it in the main group
+# even when the file only carries Actions. KDE accepted it anyway, so the error
+# did not show; but a file that fails validation is a file the next tool may
+# reject.
 Name=ISO image
 Name[it]=Immagine ISO
 Name[pl]=Obraz ISO

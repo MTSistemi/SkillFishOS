@@ -925,7 +925,7 @@ def mv_bersaglio(curva, mhz, sale, margine):
     ⚠️ WHY ONLY CLIMBING. On 04/09/2026 bc250-dev hung at 15:02:51 inside an
     upward transition, at 100 per cent load, on the fifth 25 MHz rung of a ceiling
     recovery ramp: 1900 -> 1925 -> 1950 -> 1975 -> 2000 -> 2025, one rung every
-    0.6 s, each of them raising the rail. The trail's last line was the CAMBIO to
+    0.6 s, each of them raising the rail. The trail's last line was the CHANGE to
     2025 MHz / 1030 mV with no confirmation after it, so neither SMU message ever
     came back. Nothing had collapsed: the load was full and the board was drawing
     123-203 W.
@@ -1022,7 +1022,7 @@ class Traccia:
         except OSError as e:
             # Not fatal. A governor that refuses to run because it cannot keep a
             # diary is worse than a governor with no diary.
-            print(f"  traccia su disco non disponibile: {e}", flush=True)
+            print(f"  trail on disk not available: {e}", flush=True)
 
     def _apri(self, nuovo_giro=True):
         """Open a fresh trail, putting the old one somewhere it will survive.
@@ -1056,12 +1056,12 @@ class Traccia:
         if self.aperto is not None:
             # Still inside a change: applica() gave up half way, which it does
             # when an SMU write fails. That is worth saying out loud.
-            passi = self.passi or "nessun passo"
+            passi = self.passi or "no step"
             self.aperto = None
             self.passi = ""
-            return f"   [prec. INTERROTTO dopo {passi}]"
+            return f"   [prev. BROKEN OFF after {passi}]"
         if self.durata is not None:
-            testo = f"   [prec: {self.passi or '?'} in {self.durata:.1f}ms]"
+            testo = f"   [prev: {self.passi or '?'} in {self.durata:.1f}ms]"
             self.durata = None
             self.passi = ""
             return testo
@@ -1089,7 +1089,7 @@ class Traccia:
         # margin has to be visible here or a run gets credited with volts it
         # never had. See mv_bersaglio.
         extra = f" (+{margine} mV)" if margine else ""
-        self.riga(f"CAMBIO {da}->{a} MHz  {mv_da}->{mv_a} mV{extra}  {verso}",
+        self.riga(f"CHANGE {da}->{a} MHz  {mv_da}->{mv_a} mV{extra}  {verso}",
                   attesa=self.ATTESA_DISCO)
         self.aperto = time.monotonic()
         self.passi = ""
@@ -1170,7 +1170,7 @@ class Traccia:
             return
         self.ultimo_battito = ora
         quanto = "?" if carico is None else f"{carico:.0f}"
-        self.riga(f"{mhz} MHz {mv} mV  tetto {tetto}  "
+        self.riga(f"{mhz} MHz {mv} mV  ceiling {tetto}  "
                   f"{'?' if gradi_ is None else gradi_}C {watt_}W  "
                   f"carico {quanto}%")
 
@@ -1182,12 +1182,12 @@ class Governor:
         self.parlante = parlante
         self.tetto = c["freq_max"]
         self.freq = c["freq_min"]
-        self.droop = 0          # mV di compensazione, misurati sul rail vivo
+        self.droop = 0          # compensation mV, measured on the live rail
         self.corta_da = 0       # ticks in a row short of volts with none left
         self.tetto_linea = 0    # the highest clock the rail could feed...
         self.linea_fino = 0.0   # ...and until when we believe it
-        self.riagganci = 0      # quante volte abbiamo dovuto rimandare il comando
-        self.crollato_da = 0    # giri consecutivi con il clock a terra
+        self.riagganci = 0      # how many times the command had to be sent again
+        self.crollato_da = 0    # consecutive rounds with the clock at idle
         # The clock we have commanded and that took. None only until the first one:
         # nothing sets it back to None, because everything below does arithmetic
         # with it. (It used to be cleared when the clock collapsed, and the
@@ -1207,8 +1207,8 @@ class Governor:
         self.occupata_da = None          # since when the SMU lock is refused to us
         self.anticipato = False          # the last pause was cut short by a load
         self.temperatura_persa = None    # when the sensor stopped answering
-        # letture lente di fila con il carico sotto soglia: si scende solo
-        # quando ne sono passate abbastanza (vedi conferme_giu)
+        # slow readings in a row with load below the threshold: go down only
+        # when enough have passed (see conferme_giu)
         self.giu_di_fila = 0
         # The mV actually on the rail, which is NOT mv_per(curva, applicata) once
         # an ascent margin is in play. Everything that reports the rail reads
@@ -1237,15 +1237,15 @@ class Governor:
         # The margin goes in the startup line because it is the one setting that
         # changes what the trail MEANS: two runs with different margins are two
         # different experiments, and after the fact the file has to say which.
-        self.traccia.riga(f"avvio: curva {c['curva'][0][0]}-{c['curva'][-1][0]} MHz, "
-                          f"tetto {c['freq_max']}, limiti {c['gradi_max']}C "
-                          f"{c['watt_max']}W, margine salita "
+        self.traccia.riga(f"start: curve {c['curva'][0][0]}-{c['curva'][-1][0]} MHz, "
+                          f"ceiling {c['freq_max']}, limits {c['gradi_max']}C "
+                          f"{c['watt_max']}W, climb margin "
                           f"{c['margine_salita']} mV")
         for n in note:
-            self.traccia.riga(f"configurazione: {n}")
+            self.traccia.riga(f"configuration: {n}")
         self.riposo = self.calibra()
         if parlante and not self.grbm.vivo:
-            print("  GRBM diretto non disponibile: uso radeontop (1 s di ritardo)")
+            print("  GRBM not readable directly: using radeontop (1 s late)")
         if not prova:
             # leftovers of a previous run: they say nothing about this one
             for p in (AVVISO, USCITA):
@@ -1273,7 +1273,7 @@ class Governor:
             if r is not None:
                 picco = max(picco, r)
         if self.parlante:
-            print(f"  riposo misurato: picco {picco:.0f} operazioni al secondo")
+            print(f"  idle measured: peak {picco:.0f} operations a second")
         return max(picco, 10.0)
 
     def ritmo_fence(self):
@@ -1376,8 +1376,8 @@ class Governor:
                 # other program is doing, that is safe.
                 if (ora - self.occupata_da >= OCCUPATA_MASSIMO
                         and (self.incerto or mhz < self.applicata)):
-                    self.traccia.riga(f"SMU occupata da {ora - self.occupata_da:.0f}"
-                                      f" s: scendo al fondo lo stesso")
+                    self.traccia.riga(f"SMU busy for {ora - self.occupata_da:.0f}"
+                                      f" s: going to the bottom anyway")
                     self._riallinea()
                 return
             self.presa = ora
@@ -1413,8 +1413,8 @@ class Governor:
         if motivo == "caldo":
             self.tetto = self.fondo_curva()
             self.ultima_discesa = time.monotonic()
-        self.traccia.riga(f"il guardiano ha parcheggiato ({motivo}): riparto da "
-                          f"{mhz} MHz {mv} mV, tetto {self.tetto}")
+        self.traccia.riga(f"the watchdog has parked ({motivo}): starting again from "
+                          f"{mhz} MHz {mv} mV, ceiling {self.tetto}")
         return True
 
     def _riallinea(self):
@@ -1462,9 +1462,9 @@ class Governor:
         # asked for.
         self.traccia.cambio(partenza, mhz,
                             self.mv_applicata if self.mv_applicata else "?",
-                            mv, "su" if sale else "giu", margine)
+                            mv, "up" if sale else "down", margine)
         if self.prova:
-            print(f"  [prova] applicherei {mhz} MHz a {mv} mV")
+            print(f"  [dry run] would apply {mhz} MHz at {mv} mV")
             self.applicata, self.mv_applicata = mhz, mv
         elif sale:
             self._sali(partenza, mhz)
@@ -1518,17 +1518,17 @@ class Governor:
             return False
         self.mv_applicata = mv       # from here on this is what the rail was told
         if not aspetta_tensione(mv, letti, prima):
-            self.traccia.passo("V!attesa ")
+            self.traccia.passo("V!wait ")
             return False
         if time.monotonic() - inizio > STALLO_MASSIMO or self._in_ritardo():
-            self.traccia.passo("V!stallo ")
+            self.traccia.passo("V!stall ")
             return False
         # ⚠️ And read what the firmware answers: above a certain clock it refuses
         # (2200 passes, 2250 does not).
         if smu(MSG_FORCE_FREQ, mhz) is None:
-            self.traccia.passo("V+attesa!F ")
+            self.traccia.passo("V+wait!F ")
             return False
-        self.traccia.passo("V+attesa+F ")
+        self.traccia.passo("V+wait+F ")
         self.applicata = mhz
         self.linea_alta = False
         return True
@@ -1542,7 +1542,7 @@ class Governor:
         the board hung with nothing in the kernel log.
         """
         if self._in_ritardo():
-            self.traccia.passo("stallo!F ")
+            self.traccia.passo("stall!F ")
             return
         if smu(MSG_FORCE_FREQ, mhz) is None:
             self.traccia.passo("!F ")
@@ -1561,9 +1561,9 @@ class Governor:
         if mv is None:
             mv = self._linea(self.applicata, False)[0]
         if not aspetta_frequenza(self.applicata):
-            self.traccia.passo("!attesa ")
+            self.traccia.passo("!wait ")
             return
-        self.traccia.passo("+attesa")
+        self.traccia.passo("+wait")
         time.sleep(ASSESTAMENTO_DISCESA)
         if smu(MSG_FORCE_VID, vid_da_mv(mv)) is None:
             self.traccia.passo("!V ")
@@ -1626,7 +1626,7 @@ class Governor:
         # what hangs the board, a line written afterwards is a line nobody reads.
         # This is the line that answers "who put the clock at the bottom", which
         # on 04/09/2026 we could not answer at all.
-        self.traccia.riga(f"PARCHEGGIO (governor): vado a {riposo} MHz {mv} mV",
+        self.traccia.riga(f"PARK (governor): going to {riposo} MHz {mv} mV",
                           attesa=0.2)
         # Three tries: a message refused once is not a reason to leave.
         arrivato = False
@@ -1649,12 +1649,12 @@ class Governor:
         if arrivato:
             time.sleep(ASSESTAMENTO_DISCESA)
             smu(MSG_FORCE_VID, vid_da_mv(mv))
-            print(f"  parcheggiato a {riposo} MHz, {mv} mV", flush=True)
-            self.traccia.riga(f"parcheggiato a {riposo} MHz {mv} mV")
+            print(f"  parked at {riposo} MHz, {mv} mV", flush=True)
+            self.traccia.riga(f"parked at {riposo} MHz {mv} mV")
         else:
-            print(f"  parcheggio: il clock non e' sceso a {riposo}, "
-                  f"lascio la linea alta (e' lo stato sicuro)", flush=True)
-            self.traccia.riga("parcheggio: il clock non e' sceso, linea lasciata alta")
+            print(f"  park: the clock did not come down to {riposo}, "
+                  f"leaving the rail high (the safe state)", flush=True)
+            self.traccia.riga("park: the clock did not come down, rail left high")
         return arrivato
 
     def _rilascia(self):
@@ -1675,7 +1675,7 @@ class Governor:
         """Leave the board in good hands. True if the stock governor has it."""
         rilasciato = False
         if not self.prova:
-            self.traccia.riga("uscita: rilascio in corso")
+            self.traccia.riga("exit: letting go")
             if c_e_il_governor_di_serie():
                 # ⚠️ THE RELEASE ORDER IS THE MIRROR OF THE APPLY ORDER, and it
                 # was wrong here too. Unforcing the frequency first hands the
@@ -1686,11 +1686,11 @@ class Governor:
                 # which is a voltage that clock can live at; then the frequency
                 # goes back too.
                 rilasciato = self._rilascia()
-                self.traccia.riga("rilasciato al governor di serie" if rilasciato
-                                  else "il firmware non molla la linea: parcheggio")
+                self.traccia.riga("handed back to the stock governor" if rilasciato
+                                  else "the firmware does not let go of the rail: parking")
             # Nobody to hand back to, or it did not work. See parcheggia().
             a_posto = rilasciato or self.parcheggia()
-            print("  attese: frequenza %d ok / %d scadute, tensione %d ok / %d scadute"
+            print("  waits: clock %d ok / %d timed out, voltage %d ok / %d timed out"
                   % (ATTESE["freq_ok"], ATTESE["freq_scaduta"],
                      ATTESE["volt_ok"], ATTESE["volt_scaduta"]), flush=True)
             # A clean exit: the watchdog has nothing to rescue. See USCITA.
@@ -1750,7 +1750,7 @@ class Governor:
             if ora - self.temperatura_persa >= 5.0:
                 self.tetto -= c["passo_tetto_giu"]
                 self.ultima_discesa = ora
-                motivo = "temperatura illeggibile"
+                motivo = "temperature unreadable"
             self.tetto = max(self.fondo_curva(), min(c["freq_max"], self.tetto))
             return motivo
         self.temperatura_persa = None
@@ -1760,11 +1760,11 @@ class Governor:
         if t >= c["gradi_rottura"] or w >= c["watt_rottura"]:
             self.tetto -= c["passo_tetto_urgente"]
             self.ultima_discesa = ora
-            motivo = f"ROTTURA {t}C {w}W"
+            motivo = f"CRITICAL {t}C {w}W"
         elif t >= c["gradi_max"]:
             self.tetto -= c["passo_tetto_giu"]
             self.ultima_discesa = ora
-            motivo = f"caldo {t}C"
+            motivo = f"hot {t}C"
         elif w >= c["watt_max"]:
             self.tetto = max(min(self.tetto, c["freq_min"]),
                              self.tetto - c["passo_tetto_giu"])
@@ -1775,7 +1775,7 @@ class Governor:
             medi = sum(x for _, x in self.storia_watt) / len(self.storia_watt)
             if t <= c["gradi_ok"] and medi <= c["watt_ok"]:
                 self.tetto += c["passo_tetto_su"]
-                motivo = f"rientro {medi:.0f}W"
+                motivo = f"recovering {medi:.0f}W"
         self.tetto = max(self.fondo_curva(), min(massimo, self.tetto))
         return motivo
 
@@ -1808,14 +1808,14 @@ class Governor:
             if w:
                 self.watt_visti = True
             if self.muti >= LETTURE_MUTE_MAX:
-                self.traccia.riga(f"la GPU risponde di nuovo dopo {self.muti} "
-                                  f"letture a 0 W: riprendo a muovere")
+                self.traccia.riga(f"the GPU answers again after {self.muti} "
+                                  f"readings at 0 W: moving again")
             self.muti = 0
         inchiodato = self.muti >= LETTURE_MUTE_MAX
         if self.muti == LETTURE_MUTE_MAX:
-            self.traccia.riga(f"{self.muti} letture a 0 W di fila: la GPU non "
-                              f"risponde, INCHIODO il punto a {self.applicata} "
-                              f"MHz e non tocco piu' l'SMU")
+            self.traccia.riga(f"{self.muti} readings at 0 W in a row: the GPU does "
+                              f"not answer, HOLDING the point at {self.applicata} "
+                              f"MHz and leaving the SMU alone")
 
         lento_ora = ora >= self.prossimo_lento
         if lento_ora:
@@ -1826,34 +1826,34 @@ class Governor:
         motivo_tetto = self.muovi_tetto(ora, t, w) if lento_ora else ""
 
         if veloce is None:
-            motivo = "carico ignoto: tengo"
+            motivo = "load unknown: holding"
         elif c.get("isteresi_fine"):
-            # ⚠️ Due soglie per lato, prese da Oberon: la soglia alta salta agli
-            # estremi, quella bassa si muove di un gradino. Sotto un carico che
-            # ondeggia — un gioco vero — la frequenza si assesta invece di
-            # rimbalzare fra tetto e fondo, e ogni rimbalzo risparmiato e' una
-            # transizione in meno, cioe' un'occasione in meno di piantarsi.
-            # ⚠️ Il carico VELOCE per salire, il LENTO per scendere: salire tardi
-            # si paga in fotogrammi, scendere presto si paga in stabilita'.
+            # ⚠️ Two thresholds per side, taken from Oberon: the high one jumps
+            # to the extremes, the low one moves one step. Under a wavering load
+            # (a real game) the frequency settles instead of bouncing between top
+            # and bottom, and every bounce saved is one transition less, that is
+            # one chance less of hanging.
+            # ⚠️ FAST load to go up, SLOW to go down: going up late costs
+            # frames, going down early costs stability.
             if veloce >= c["carico_salto"]:
                 self.freq = self.tetto
                 self.giu_di_fila = 0
-                motivo = f"salto {veloce:.0f}%"
+                motivo = f"jump {veloce:.0f}%"
             elif veloce >= c["carico_passo_su"]:
                 self.freq = min(self.tetto, self.freq + c["gradino"])
                 self.giu_di_fila = 0
                 motivo = f"+1 ({veloce:.0f}%)"
             elif lento <= c["carico_fondo"] and lento_ora:
-                # ⚠️ anche il tuffo al fondo vuole le sue conferme: una
-                # schermata di caricamento e' "ferma" per la GPU e senza
-                # conferme il governor parcheggia a 350 in mezzo al gioco
+                # ⚠️ the dive to the bottom also wants its confirmations: a
+                # loading screen is "idle" for the GPU and without confirmations
+                # the governor parks at 350 in the middle of the game
                 self.giu_di_fila += 1
                 if self.giu_di_fila >= c.get("conferme_giu", 3):
                     self.freq = self.pavimento()
                     self.giu_di_fila = 0
-                    motivo = f"fondo ({lento:.0f}%)"
+                    motivo = f"bottom ({lento:.0f}%)"
                 else:
-                    motivo = f"aspetto il fondo ({lento:.0f}%, {self.giu_di_fila})"
+                    motivo = f"waiting for the bottom ({lento:.0f}%, {self.giu_di_fila})"
             elif lento <= c["carico_passo_giu"] and lento_ora:
                 self.giu_di_fila += 1
                 if self.giu_di_fila >= c.get("conferme_giu", 3):
@@ -1861,34 +1861,34 @@ class Governor:
                     self.giu_di_fila = 0
                     motivo = f"-1 ({lento:.0f}%)"
                 else:
-                    motivo = f"aspetto ({lento:.0f}%, {self.giu_di_fila})"
+                    motivo = f"waiting ({lento:.0f}%, {self.giu_di_fila})"
             else:
-                # ⚠️ si azzera SOLO su una lettura lenta: nei giri veloci il
-                # carico non e' stato guardato, e azzerare li' significa non
-                # scendere mai piu'
+                # ⚠️ reset ONLY on a slow reading: in the fast rounds the load
+                # was not looked at, and resetting there means never going down
+                # again
                 if lento_ora:
                     self.giu_di_fila = 0
-                motivo = f"fermo ({lento:.0f}%)"
+                motivo = f"steady ({lento:.0f}%)"
         elif veloce >= c["carico_su"]:
-            # ⚠️ NON PIU' DRITTO AL TETTO: l'08/09/2026 due blocchi su un salto
-            # da 350 a 2230 MHz in un giro solo, col carico all'1%.
+            # ⚠️ NO LONGER STRAIGHT TO THE TOP: on 08/09/2026 two hangs on a jump
+            # from 350 to 2230 MHz in a single round, with load at 1%.
             self.freq = min(self.tetto, self.freq + c.get("passo_su", 400))
-            motivo = f"su {veloce:.0f}%"
+            motivo = f"up {veloce:.0f}%"
         elif lento <= c["carico_giu"] and lento_ora:
             self.freq -= c["passo_giu"]
-            motivo = f"respira ({lento:.0f}%)"
+            motivo = f"easing ({lento:.0f}%)"
         else:
-            motivo = f"stabile ({lento:.0f}%)"
+            motivo = f"stable ({lento:.0f}%)"
 
         # The ceiling always wins: this is how a thermal event reaches the clock,
         # one 50 MHz step at a time instead of one 300 MHz drop.
         self.freq = max(self.pavimento(), min(self.freq, self.tetto))
 
-        # --- il clock e' davvero dove lo abbiamo messo? ---------------------
-        # ⚠️ Il governor puo' credere di aver applicato 2100 mentre il chip sta
-        # a 350: successo l'08/09 con il governor inchiodato, e per 109 secondi
-        # su 150 di banco. Senza questo controllo non se ne accorge nessuno,
-        # perche' MSG_GET_FREQ ripete la richiesta invece di misurare.
+        # --- is the clock really where we put it? ---------------------------
+        # ⚠️ The governor may believe it has applied 2100 while the chip sits at
+        # 350: it happened on 08/09 with the governor stuck, for 109 seconds out of
+        # 150 of a bench run. Without this check nobody notices, because
+        # MSG_GET_FREQ repeats the request instead of measuring.
         #
         # ⚠️ ONLY UNDER A REAL LOAD. When the load goes away the chip drops to 350
         # by itself, and that is not a fault. Reading it as one forced 2100 MHz back
@@ -1908,8 +1908,8 @@ class Governor:
                 if not self.muti and (self.crollato_da in (2, 10)
                                       or self.crollato_da % 150 == 0):
                     self.riagganci += 1
-                    testo = (f"clock crollato: chiesti {self.applicata} MHz, il "
-                             f"sensore ne legge {vera}: risalgo ({self.riagganci})")
+                    testo = (f"clock collapsed: asked for {self.applicata} MHz, the "
+                             f"sensor reads {vera}: climbing back ({self.riagganci})")
                     print("  " + testo, flush=True)
                     self.traccia.riga(testo)
                     self.incerto = True
@@ -1923,15 +1923,15 @@ class Governor:
         else:
             self.sopra_da += 1
             if self.sopra_da == 3 or self.sopra_da % 25 == 0:
-                self.traccia.riga(f"clock troppo alto: chiesti {self.applicata} MHz,"
-                                  f" il sensore ne legge {vera}: riparto dal fondo")
+                self.traccia.riga(f"clock too high: asked for {self.applicata} MHz,"
+                                  f" the sensor reads {vera}: starting again from the bottom")
                 self.incerto = True
 
-        # --- inseguimento del rail ------------------------------------------
-        # ⚠️ Si guarda quello che ARRIVA, non quello che si e' chiesto. Con
-        # Superposition il rail cade di 100 mV sotto il valore di curva e il
-        # chip finisce sotto il suo pavimento: e' li' che nascono gli errori di
-        # parita' e i bit sbagliati negli indirizzi.
+        # --- rail tracking ---------------------------------------------------
+        # ⚠️ Look at what ARRIVES, not at what was requested. With Superposition
+        # the rail drops 100 mV below the curve value and the chip ends up under
+        # its floor: that is where parity errors and wrong address bits come
+        # from.
         if c.get("droop_attivo") and self.applicata and \
                 self.applicata >= c.get("droop_da", 1600):
             vero = millivolt()
@@ -1942,8 +1942,8 @@ class Governor:
                         or self.droop >= c.get("droop_max", 120))
             if vero is not None:
                 if corta:
-                    # sotto il pavimento: si sale SUBITO, un errore di calcolo
-                    # costa la scheda, qualche grado no
+                    # below the floor: go up AT ONCE, a wrong sum costs the
+                    # board, a few degrees do not
                     #
                     # ⚠️ BUT ONLY ON TOP OF WHAT THE RAIL WAS REALLY GIVEN. Until
                     # 26.12.5 this kept adding at a steady clock and applied nothing
@@ -1956,7 +1956,7 @@ class Governor:
                         self.droop = min(c.get("droop_max", 120),
                                          self.droop + c.get("droop_su", 15))
                 elif vero > pavimento + c.get("droop_tolleranza", 10) * 3:
-                    # abbondantemente sopra: si molla piano, per non oscillare
+                    # well above: back off slowly, to avoid oscillating
                     self.droop = max(0, self.droop - c.get("droop_giu", 5))
             # No more volts to give and the rail is still short: this clock cannot
             # be fed on this board, under this load. The other way out is down.
@@ -1967,8 +1967,8 @@ class Governor:
                 self.linea_fino = ora + CORTA_ATTESA
                 self.tetto = min(self.tetto, self.tetto_linea)
                 self.freq = min(self.freq, self.tetto)
-                self.traccia.riga(f"tensione al massimo ({chiesti} mV) e la linea ne "
-                                  f"segna {vero}: tetto {self.tetto} per "
+                self.traccia.riga(f"voltage at its limit ({chiesti} mV) and the rail reads "
+                                  f"{vero}: ceiling {self.tetto} for "
                                   f"{CORTA_ATTESA:.0f} s")
         else:
             self.corta_da = 0
@@ -1994,11 +1994,11 @@ class Governor:
         if motivo_tetto:
             # The ceiling moving is rare and is exactly the kind of thing we want
             # named in the trail, not averaged into a heartbeat line.
-            self.traccia.riga(f"tetto -> {self.tetto} ({motivo_tetto})")
+            self.traccia.riga(f"ceiling -> {self.tetto} ({motivo_tetto})")
 
-        if self.parlante and (lento_ora or motivo.startswith("su")):
+        if self.parlante and (lento_ora or motivo.startswith("up")):
             print(f"  {self.applicata or 0:>4} MHz  {self.mv_applicata or 0:>4} mV"
-                  f"  tetto {self.tetto:>4}  {t or 0:>3}C  {w:>3}W"
+                  f"  ceiling {self.tetto:>4}  {t or 0:>3}C  {w:>3}W"
                   f"  grbm {veloce or 0:>3.0f}/{lento or 0:>3.0f}%"
                   f"  fence {self.fence_ritmo:>5.0f}/s={self.fence_quota:>3.0f}%"
                   f"  rtop {self.grafica.valore:>3.0f}%   {motivo} {motivo_tetto}",
@@ -2047,24 +2047,24 @@ class Governor:
             with open(percorso, encoding="utf-8") as f:
                 nuova, note = prepara(json.load(f))
             for n in note:
-                self.traccia.riga(f"ricarica: {n}")
+                self.traccia.riga(f"reload: {n}")
             fmin, fmax = int(nuova["freq_min"]), int(nuova["freq_max"])
         except (OSError, ValueError, TypeError, KeyError) as e:
-            self.traccia.riga(f"ricarica rifiutata, configurazione illeggibile: {e}")
+            self.traccia.riga(f"reload refused, configuration unreadable: {e}")
             return
         if [list(p) for p in nuova["curva"]] != [list(p) for p in self.c["curva"]]:
-            self.traccia.riga("ricarica: la curva e' cambiata, ma una curva nuova "
-                              "vuole un riavvio: tengo quella in uso")
+            self.traccia.riga("reload: the curve has changed, but a new curve "
+                              "needs a restart: keeping the one in use")
         nuova["curva"] = self.c["curva"]
         fondo, cima = self.c["curva"][0][0], self.c["curva"][-1][0]
         if not (fondo <= fmin <= fmax <= cima):
-            self.traccia.riga(f"ricarica rifiutata: pavimento {fmin} e tetto {fmax} "
-                              f"devono stare fra {fondo} e {cima} MHz, in ordine")
+            self.traccia.riga(f"reload refused: floor {fmin} and ceiling {fmax} "
+                              f"must be between {fondo} and {cima} MHz, in order")
             return
         alto = max(tetto_di_tensione(self.c["curva"]), fondo)
         if fmax > alto:
-            self.traccia.riga(f"ricarica: oltre {alto} MHz la curva chiede piu' di "
-                              f"{MV_MASSIMI} mV, il tetto resta li'")
+            self.traccia.riga(f"reload: above {alto} MHz the curve asks for more than "
+                              f"{MV_MASSIMI} mV, the ceiling stays there")
             fmin, fmax = min(fmin, alto), alto
         prima_min, prima_max = self.c["freq_min"], self.c["freq_max"]
         # A ceiling that heat had lowered stays where it is, capped by the new
@@ -2075,10 +2075,10 @@ class Governor:
             self.tetto = min(self.tetto, fmax)
         nuova["freq_min"], nuova["freq_max"] = fmin, fmax
         self.c = nuova
-        self.traccia.riga(f"ricarica: pavimento {prima_min} -> {fmin}, "
-                          f"freq_max {prima_max} -> {fmax}, tetto {self.tetto}")
+        self.traccia.riga(f"reload: floor {prima_min} -> {fmin}, "
+                          f"freq_max {prima_max} -> {fmax}, ceiling {self.tetto}")
         if self.parlante:
-            print(f"  configurazione ricaricata: pavimento {fmin}, freq_max {fmax}",
+            print(f"  configuration reloaded: floor {fmin}, freq_max {fmax}",
                   flush=True)
 
     def corri(self, percorso=CONF_PREDEFINITA):
@@ -2147,10 +2147,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=CONF_PREDEFINITA)
     ap.add_argument("--dry-run", action="store_true",
-                    help="decide senza toccare il firmware")
+                    help="decide without touching the firmware")
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--secondi", type=float, default=0,
-                    help="fermati da solo dopo N secondi (per le prove)")
+                    help="stop by itself after N seconds (for tests)")
     a = ap.parse_args()
 
     # `systemctl reload skillfish-vf-governor`: see Governor.ricarica. The
@@ -2175,10 +2175,10 @@ def main():
 
     c, note = carica(a.config)
     for n in note:
-        print(f"  configurazione: {n}", flush=True)
+        print(f"  configuration: {n}", flush=True)
 
     if not a.dry_run and os.geteuid() != 0:
-        sys.exit("serve root per parlare col firmware")
+        sys.exit("root is needed to talk to the firmware")
 
     if not a.dry_run:
         subprocess.run(["systemctl", "stop", "cyan-skillfish-governor"],
@@ -2218,18 +2218,18 @@ def main():
     try:
         g.corri(a.config)
     except BaseException as e:
-        g.traccia.riga(f"ECCEZIONE {type(e).__name__}: {e}", attesa=0.2)
+        g.traccia.riga(f"EXCEPTION {type(e).__name__}: {e}", attesa=0.2)
         raise
     finally:
         if orologio:
             orologio.cancel()
         if g.segnale is not None:
-            g.traccia.riga(f"segnale {g.segnale} ricevuto, mi fermo")
+            g.traccia.riga(f"signal {g.segnale} received, stopping")
         # ⚠️ Not on a rail that is still forced: it would climb on it.
         if g.libera() and not a.dry_run:
             subprocess.run(["systemctl", "start", "cyan-skillfish-governor"],
                            check=False, capture_output=True)
-        print("  fermato", flush=True)
+        print("  stopped", flush=True)
 
 
 if __name__ == "__main__":

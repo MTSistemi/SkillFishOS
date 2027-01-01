@@ -106,11 +106,11 @@
   .grouphdr{grid-column:1/-1;color:var(--gold);font-weight:700;font-size:.78rem;letter-spacing:.14em;
             text-transform:uppercase;margin:18px 2px 2px;padding-bottom:6px;border-bottom:1px solid var(--line)}
   .grouphdr:first-child{margin-top:4px}
-  /* Selettore della lingua: una tendina, come sul sito.
-     Con nove lingue la fila di bottoni andava a capo nella barra in alto e ne
-     occupava tre righe sul telefono. <details> si apre e si chiude da solo,
-     senza JavaScript. Il nome esteso compare da 900px in su: sotto resta la
-     sigla, che e' quello che sullo schermo di un telefono ci sta davvero. */
+  /* Language selector: a drop-down, as on the website.
+     With nine languages the row of buttons wrapped in the top bar and took three
+     lines on a phone. <details> opens and closes by itself, without JavaScript.
+     The full name shows from 900px up: below that only the code is left, which is
+     what really fits on a phone screen. */
   .langmenu{position:relative;flex-shrink:0}
   .langmenu>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;
     border:1px solid var(--line);border-radius:10px;padding:6px 10px;color:var(--muted);
@@ -131,13 +131,13 @@
   .lang-btn:hover{background:rgba(var(--gold-rgb),.12);color:var(--gold-lt)}
   .lang-btn.active{background:rgba(var(--gold-rgb),.16);color:var(--gold-lt)}
   .lang-btn .langcode{font-weight:700;font-size:.72rem;opacity:.75;min-width:22px}
-  /* Sulla pagina di accesso la tendina si apre verso il basso al centro: li'
-     non c'e' una barra, e ancorata a destra finirebbe fuori dalla scheda. */
+  /* On the login page the drop-down opens downwards, centred: there
+     is no bar, and anchored to the right it would end up outside the card. */
   #login .langmenu{margin:16px auto 0;width:max-content}
-  /* Sulla pagina di accesso la tendina si apre VERSO L'ALTO: il selettore sta
-     in fondo alla scheda, centrata verticalmente, e un elenco di nove voci
-     aperto verso il basso esce dallo schermo e fa comparire la barra di
-     scorrimento. Verificato con una fotografia della pagina, non a occhio. */
+  /* On the login page the drop-down opens UPWARDS: the selector sits
+     at the bottom of the card, vertically centred, and a list of nine entries
+     opening downwards leaves the screen and brings up the scroll bar. Checked
+     with a screenshot of the page, not by eye. */
   #login .langmenu ul{right:auto;left:50%;transform:translateX(-50%);
     top:auto;bottom:calc(100% + 6px)}
   /* card tools: move handle, collapse, close */
@@ -231,9 +231,9 @@
 <script src="/static/telem.js"></script>
 <script src="/static/app.js"></script>
 <script>
-  // ⚠️ Il pulsante del desktop si mostra SOLO con la modalita' AI accesa.
-  // A desktop acceso non serve, e un pulsante che spegne lo schermo di una
-  // macchina in uso non deve stare a portata di clic distratto.
+  // ⚠️ The desktop button is shown ONLY with AI mode on. With the desktop up it
+  // is of no use, and a button that switches off the screen of a machine in use
+  // must not be within reach of a careless click.
   (function () {
     const b = document.getElementById("desk-top");
     if (!b) return;

@@ -1,20 +1,19 @@
 # -*- coding: utf-8 -*-
-u"""Pubblica il sito costruito su OVH, via SFTP.
+u"""Publishes the built site to OVH, over SFTP.
 
-⚠️ PRIMA di questo va costruito il sito: sulla macchina di costruzione con
-`scripts/costruisci-sito.sh`, da Windows con C:\\sfweb\\build.ps1 e non con
-"npm run build" a mano:
-dentro Dropbox il filtro dei file mangia parte della cartella prodotta e il sito
-finisce online senza CSS. build.ps1 costruisce fuori da Dropbox
-(%TEMP%\\skillfishos-website-dist) proprio per questo.
+⚠️ The site must be built BEFORE this: on the build machine with
+`scripts/costruisci-sito.sh`, from Windows with C:\\sfweb\\build.ps1 and not
+with "npm run build" by hand:
+inside Dropbox the file filter eats part of the output folder and the site goes
+online without CSS. build.ps1 builds outside Dropbox
+(%TEMP%\\skillfishos-website-dist) for exactly this reason.
 
-⚠️ QUESTO SCRIPT NON CANCELLA NIENTE sul server. Caricare e' sicuro, cancellare
-no: un errore di percorso qui svuoterebbe il sito. Quando qualcosa va tolto
-davvero, lo si toglie a mano sapendo cosa si sta facendo.
+⚠️ THIS SCRIPT DELETES NOTHING on the server. Uploading is safe, deleting is
+not: a path mistake here would empty the site. When something really has to go,
+it is removed by hand, knowing what one is doing.
 
-Alla fine si controlla quello che vede un visitatore: la pagina, il CSS e una
-pagina per ogni lingua. Un caricamento andato a buon fine non e' la stessa cosa
-di un sito che funziona.
+At the end it checks what a visitor sees: the page, the CSS and one page per
+language. A successful upload is not the same thing as a working site.
 """
 import os
 import pathlib
@@ -24,8 +23,8 @@ import urllib.request
 
 import paramiko
 
-# ⚠️ TMPDIR per primo: su Linux TEMP non c'e', e la cartella costruita sta dove
-# la mette costruisci-sito.sh (la home, non /tmp). TEMP resta per Windows.
+# ⚠️ TMPDIR first: Linux has no TEMP, and the built folder is where
+# costruisci-sito.sh puts it (the home, not /tmp). TEMP stays for Windows.
 _TMP = os.environ.get("TMPDIR") or os.environ.get("TEMP") or "/tmp"
 DIST = pathlib.Path(_TMP) / "skillfishos-website-dist"
 CRED = pathlib.Path(os.path.expanduser("~")) / ".skillfishos" / "deploy.env"
@@ -35,8 +34,8 @@ if not DIST.is_dir():
              "lancia prima scripts/costruisci-sito.sh (o C:\\sfweb\\build.ps1 da Windows)"
              % DIST)
 
-# controllo di sanita': se il CSS non c'e', la costruzione e' monca e caricarla
-# vorrebbe dire mettere online un sito senza grafica.
+# sanity check: without the CSS the build is truncated, and uploading it would
+# mean putting a site with no styling online.
 css = list((DIST / "_astro").glob("*.css")) if (DIST / "_astro").is_dir() else []
 html = list(DIST.rglob("*.html"))
 print("   da caricare: %d pagine, %d fogli di stile" % (len(html), len(css)))
@@ -61,7 +60,7 @@ fatte = set()
 
 
 def assicura(d):
-    """mkdir -p, ma via SFTP e senza chiedere due volte la stessa cartella"""
+    """mkdir -p, but over SFTP and without asking twice for the same folder"""
     if d in fatte or d in ("", ".", "/"):
         return
     assicura(posixpath.dirname(d))
@@ -83,8 +82,8 @@ for p in sorted(DIST.rglob("*")):
     rel = p.relative_to(DIST).as_posix()
     remoto = base + "/" + rel
     dim = p.stat().st_size
-    # se e' identico per dimensione e non piu' vecchio, si salta: sono oltre
-    # duecento file e la linea verso OVH non e' veloce
+    # if identical in size and not older, skip it: there are over two hundred
+    # files and the line to OVH is not fast
     try:
         st = s.stat(remoto)
         if st.st_size == dim and st.st_mtime >= p.stat().st_mtime:
@@ -101,7 +100,7 @@ print("   caricati %d file (%.1f MB), gia' aggiornati %d" % (caricati, byte / 1e
 s.close()
 t.close()
 
-# --- e adesso quello che vede un visitatore ---------------------------------
+# --- and now what a visitor sees -------------------------------------------
 print("\n   controllo dal vivo:")
 prove = ["https://skillfishos.com/",
          "https://skillfishos.com/news",

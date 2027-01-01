@@ -41,7 +41,7 @@ LLAMA = "/usr/local/bin/skillfish-llama"
 UNSLOTH_SVC = "skillfish-unsloth.service"
 PORTA = 8888
 UNSLOTH_URL = "http://127.0.0.1:%d" % PORTA
-# Lo scrive skillfish-cluster.service: leggibile da tutti, niente pkexec.
+# Written by skillfish-cluster.service: readable by everyone, no pkexec.
 CLUSTER_STATO = "/run/skillfish/cluster.json"
 CASA = os.path.expanduser("~")
 BIN_UTENTE = os.path.join(CASA, ".unsloth", "studio", "unsloth_studio", "bin", "unsloth")
@@ -179,7 +179,7 @@ def perche(r, ripiego):
 
 
 def dim_n(n):
-    """12862655 -> 12,9M. Un numero a sette cifre non lo legge nessuno."""
+    """12862655 -> 12,9M. Nobody reads a seven-digit number."""
     try:
         n = int(n)
     except (TypeError, ValueError):
@@ -194,10 +194,10 @@ CARTELLE_MODELLI = ("modelli", "models", ".unsloth/models", ".cache/unsloth/mode
 
 
 def quant_dal_nome(nome):
-    """La quantizzazione, letta dalla coda del nome: Q4_K_M, UD-Q6_K, IQ3_XXS.
+    """The quantization, read from the tail of the name: Q4_K_M, UD-Q6_K, IQ3_XXS.
 
-    ⚠️ Non la chiediamo a Studio perche' Studio non ce l'ha: /v1/models
-    restituisce id, loaded e display_name e basta.
+    ⚠️ We do not ask Studio because Studio does not have it: /v1/models returns
+    id, loaded and display_name and nothing else.
     """
     m = re.search(r"((?:UD-)?(?:IQ|Q)\d+(?:_[A-Za-z0-9]+)*)$", nome or "")
     return m.group(1) if m else ""
@@ -207,12 +207,12 @@ _GGUF = {}
 
 
 def _gguf_sul_disco(rinfresca=False):
-    """Nome del file (senza .gguf) -> quanto occupa.
+    """File name (without .gguf) -> how much space it takes.
 
-    ⚠️ Si guardano le cartelle dove i modelli finiscono davvero, non l'Hub:
-    /api/hub/cached-gguf conosce solo quelli scaricati da li', e chi si copia
-    un .gguf a mano - che e' il caso normale su una scheda di prova - non
-    comparirebbe mai.
+    ⚠️ Look in the folders where models really end up, not in the Hub:
+    /api/hub/cached-gguf only knows those downloaded from there, and whoever
+    copies a .gguf by hand - the normal case on a test board - would never
+    show up.
     """
     if _GGUF and not rinfresca:
         return _GGUF
@@ -223,9 +223,9 @@ def _gguf_sul_disco(rinfresca=False):
         if not os.path.isdir(d) or d in viste:
             continue
         viste.add(d)
-        # ⚠️ Due livelli, non di piu': dentro .unsloth c'e' la cache di uv con
-        # decine di migliaia di file, e scandagliarla a ogni apertura della
-        # pagina si sentirebbe.
+        # ⚠️ Two levels, no more: inside .unsloth there is the uv cache with tens
+        # of thousands of files, and scanning it every time the page opens would
+        # be noticeable.
         for radice, cartelle, file in os.walk(d):
             if radice[len(d):].count(os.sep) >= 2:
                 cartelle[:] = []
@@ -235,7 +235,7 @@ def _gguf_sul_disco(rinfresca=False):
                 try:
                     _GGUF[n[:-5]] = os.path.getsize(os.path.join(radice, n))
                 except OSError:
-                    # sparito fra la lettura e lo stat: non e' un guasto
+                    # gone between the listing and the stat: not a fault
                     pass
     # Issue #105: Studio downloads into the Hugging Face cache, three levels
     # deeper than the walk above goes (models--x/snapshots/<rev>/file.gguf,
@@ -251,17 +251,16 @@ def _gguf_sul_disco(rinfresca=False):
 
 
 def cerca_hf(q, limite=40):
-    """I GGUF di Hugging Face che somigliano a quello che uno ha scritto.
+    """The Hugging Face GGUFs that look like what was typed.
 
-    Restituisce (elenco, errore). Ogni voce e' (repo_id, scaricamenti, like).
+    Returns (list, error). Each entry is (repo_id, downloads, likes).
 
-    ⚠️ Niente chiave: questa API risponde in chiaro a chiunque, ed e' un bene,
-    perche' vuol dire che la ricerca funziona anche su una scheda dove Studio
-    non e' ancora configurato.
+    ⚠️ No key: this API answers anyone in the clear, which is good, because it
+    means search also works on a board where Studio is not configured yet.
 
-    ⚠️ filter=gguf, sempre. Altrimenti escono i modelli in safetensors, che
-    llama.cpp non apre: si vedrebbero nell'elenco, si scaricherebbero decine di
-    gigabyte e si scoprirebbe dopo.
+    ⚠️ filter=gguf, always. Otherwise safetensors models show up, which
+    llama.cpp does not open: they would appear in the list, tens of gigabytes
+    would be downloaded and you would find out afterwards.
     """
     q = (q or "").strip()
     if not q:
@@ -471,17 +470,17 @@ class Pagina(PaginaBase):
             "Sul BC-250 VRAM e RAM sono lo stesso chip: il GTT è la quota di RAM che il modello può usare oltre alla VRAM. Parametro del kernel: serve un riavvio.",
             "On the BC-250 VRAM and RAM are the same chip: the GTT is the share of RAM the model may use on top of VRAM. Kernel parameter: a reboot is needed."))
         self.r_vram = self.c_mem.riga("VRAM")
-        # ⚠️ Con la modalita' accesa questa finestra non c'e' piu': il desktop
-        # si spegne. Per tornare indietro c'e' il Remote Manager da un altro
-        # computer, oppure ssh. Il testo lo dice prima di farlo.
+        # ⚠️ With the mode on this window is gone: the desktop shuts down. To go
+        # back there is the Remote Manager from another computer, or ssh. The
+        # text says so before doing it.
         self.r_ai_mode = self.c_mem.riga(
             L("Modalità AI", "AI mode"), L("desktop acceso", "desktop running"))
-        # --- il livello: quanto si spegne quando si spegne ----------------
-        # ⚠️ Misurato sulla .32 il 13/09/2026: con Studio acceso il sistema
-        # tiene 567 MB, senza ne tiene 115. La differenza e' tutta Unsloth
-        # Studio da fermo, che mentre il modello gira non fa altro che passare
-        # le richieste a llama-server. Chi vuole quei 450 MB per il modello se
-        # li prende, sapendo cosa perde.
+        # --- the level: how much gets switched off ------------------------
+        # ⚠️ Measured on the .32 on 13/09/2026: with Studio on, the system holds
+        # 567 MB, without it 115. The whole difference is Unsloth Studio idling,
+        # which while the model runs only forwards requests to llama-server.
+        # Whoever wants those 450 MB for the model takes them, knowing what is
+        # lost.
         w = QWidget()
         rl = QHBoxLayout(w)
         rl.setContentsMargins(0, 4, 0, 0)
@@ -582,8 +581,8 @@ class Pagina(PaginaBase):
         self.tab.setMinimumHeight(120)
         self.tab.setMaximumHeight(180)
         self.c_modelli.aggiungi(self.tab)
-        # La ricerca su Hugging Face: sopra la tendina, perche' e' da li' che
-        # si parte quando non si sa gia' come si chiama il modello.
+        # The Hugging Face search: above the drop-down, because that is where
+        # you start when you do not already know the model's name.
         r = QHBoxLayout()
         self.cerca_txt = QLineEdit()
         self.cerca_txt.setPlaceholderText(
@@ -668,15 +667,14 @@ class Pagina(PaginaBase):
         r.addStretch(1)
         self.c_rete.aggiungi(r)
         self.c_rete.bottoni((L("Applica", "Apply"), self._rete, True))
-        # --- il cluster ------------------------------------------------
-        # ⚠️ IL CLUSTER NON FA ANDARE PIU' VELOCE. Misurato fra .32 e .40 il
-        # 12/09/2026: un modello che entra in una scheda sola perde il 35%
-        # quando lo si divide (35,7 contro 23,3 token al secondo), perche' ogni
-        # confine fra strati e' un viaggio sulla rete. Serve a far girare quello
-        # che da solo non gira: il 27B a Q6 su una scheda non si carica
-        # nemmeno, su due fa 7,6 token al secondo. Il testo della scheda lo
-        # dice, perche' e' la prima cosa che uno deve sapere prima di
-        # accenderlo.
+        # --- the cluster -----------------------------------------------
+        # ⚠️ THE CLUSTER DOES NOT MAKE THINGS FASTER. Measured between .32 and
+        # .40 on 12/09/2026: a model that fits in one board loses 35% when split
+        # (35,7 against 23,3 tokens per second), because every boundary between
+        # layers is a trip over the network. It is for running what does not run
+        # alone: the 27B at Q6 does not even load on one board, on two it does
+        # 7,6 tokens per second. The card text says so, because it is the first
+        # thing one must know before turning it on.
         self.c_cluster = Scheda(L("Cluster", "Cluster"), L(
             "Più schede BC-250 che si dividono un modello troppo grande per una "
             "sola. NON va più veloce: la rete costa. Serve per i modelli che "
@@ -687,7 +685,7 @@ class Pagina(PaginaBase):
         self.cluster = Cluster()
         self.c_cluster.aggiungi(self.cluster)
 
-        # il pannello per aggiungerne una, chiuso finche' non serve
+        # the panel to add one, closed until needed
         self.w_agg = QWidget()
         ag = QVBoxLayout(self.w_agg)
         ag.setContentsMargins(0, 6, 0, 0)
@@ -826,13 +824,12 @@ class Pagina(PaginaBase):
             in_sfondo(self._leggi_studio, self._studio_letto, self)
         if on and self.barra.isVisible() and self._giro % 1 == 0:
             in_sfondo(self._leggi_download, self._download_letto, self)
-        # ⚠️ Il cluster si rilegge nel giro, non solo all'apertura. La prima
-        # stesura lo leggeva una volta sola nel costruttore: a quel punto
-        # l'helper non e' ancora autenticato (pkexec deve ancora chiedere la
-        # password), la risposta e' un errore e il grafico restava a zero
-        # schede per sempre.
-        # Ogni cinque giri: la telemetria passa da ssh e una scheda spenta
-        # costa otto secondi di attesa, che non si vogliono ogni secondo.
+        # ⚠️ The cluster is re-read in the loop, not only at opening. The first
+        # version read it once in the constructor: at that point the helper is
+        # not authenticated yet (pkexec still has to ask for the password), the
+        # answer is an error and the chart stayed at zero boards forever.
+        # Every five turns: telemetry goes over ssh and a powered-off board
+        # costs an eight-second wait, which you do not want every second.
         if self._giro % 5 == 0:
             self._cluster_leggi()
             self._llama_leggi()
@@ -886,10 +883,10 @@ class Pagina(PaginaBase):
         if be.get("backend"):
             self.r_backend.setText("llama.cpp %s (%s)" % (be["backend"], be.get("installed_tag") or ""))
         v1 = r.get("v1") or {}
-        # ⚠️ 401 = la chiave e' stata revocata (di solito da un reset della
-        # password, anche fatto da un'altra parte). Senza questo controllo la
-        # pagina resta muta: schede vuote, "nessun modello scaricato" con i
-        # modelli sul disco, e la riga della chiave che dice "impostata".
+        # ⚠️ 401 = the key has been revoked (usually by a password reset, even
+        # one done from elsewhere). Without this check the page stays silent:
+        # empty cards, "no model downloaded" with the models on disk, and the
+        # key row saying "set".
         if isinstance(v1, dict) and v1.get("_errore") in (401, 403):
             self.chiave = ""
             salva_chiave("")
@@ -899,11 +896,10 @@ class Pagina(PaginaBase):
             self.modello.clear()
             self._riempi_modelli([], [])
             return
-        # ⚠️ Solo una lettura andata a buon fine con una chiave in mano
-        # cancella il segno. Azzerarlo sempre lo faceva sparire al giro dopo,
-        # quando la chiave revocata era gia' stata tolta e il 401 non arrivava
-        # piu': il messaggio durava sei secondi e poi tornava un innocuo
-        # "nessun modello scaricato".
+        # ⚠️ Only a successful read with a key in hand clears the flag. Always
+        # clearing it made it vanish on the next turn, when the revoked key had
+        # already been removed and the 401 no longer came: the message lasted
+        # six seconds and then an innocent "no model downloaded" came back.
         if self.chiave:
             self._chiave_morta = False
         dati = [m for m in v1.get("data", []) if m.get("id")]
@@ -922,7 +918,7 @@ class Pagina(PaginaBase):
         """/v1/models says what can be served (and what is loaded), the Hub
         cache says how big each repository is on disk."""
         dimensioni = {rp.get("repo_id"): rp.get("size_bytes") for rp in repos}
-        # Quello che l'Hub non sa lo sa il disco.
+        # What the Hub does not know, the disk does.
         sul_disco = _gguf_sul_disco(rinfresca=True)
         righe = []
         for m in sorted(dati, key=lambda x: x["id"]):
@@ -1045,11 +1041,11 @@ class Pagina(PaginaBase):
         self.aggiorna()
 
     def _llama_leggi(self):
-        """Il livello scelto e i modelli sul disco.
+        """The chosen level and the models on disk.
 
-        ⚠️ Si legge senza root: skillfish-llama guarda un file in /etc e la
-        cartella dei modelli, e tutte e due si leggono. Passare dall'helper
-        vorrebbe dire una richiesta di password per mostrare una tendina.
+        ⚠️ Read without root: skillfish-llama looks at a file in /etc and at the
+        model folder, and both are readable. Going through the helper would mean
+        a password prompt just to show a drop-down.
         """
         import json as _json
         if not os.path.exists(LLAMA):
@@ -1135,12 +1131,12 @@ class Pagina(PaginaBase):
             self.toast(r.get("errore") or r.get("err") or L("non riuscito", "failed"))
 
     def _ai_mode(self):
-        """Spegne il desktop per lasciare la memoria al modello.
+        """Shuts down the desktop to leave the memory to the model.
 
-        ⚠️ Da qui si puo' solo ACCENDERE. Per spegnerla servirebbe una finestra
-        che, un secondo dopo, non esiste piu': il ritorno si fa dal Remote
-        Manager di un altro computer, o da ssh. Dirlo prima e' l'unica cosa
-        onesta da fare.
+        ⚠️ From here it can only be turned ON. Turning it off would take a window
+        that, a second later, no longer exists: the way back is from the Remote
+        Manager on another computer, or from ssh. Saying so first is the only
+        honest thing to do.
         """
         testo = (L("Spengo il desktop?\n\n"
                   "Si chiude tutto quello che hai aperto, senza salvare, e "
@@ -1165,18 +1161,17 @@ class Pagina(PaginaBase):
                 "network connections, tick “All users may connect to this network”.") % rete
         if QMessageBox.question(self, L("Modalità AI", "AI mode"), testo) != QMessageBox.StandardButton.Yes:
             return
-        # ⚠️ La risposta si guarda. Prima si buttava via: se l'helper non
-        # partiva (password annullata) il pulsante non faceva niente e non
-        # diceva niente, ed e' esattamente cosi' che il guasto e' arrivato in
-        # mano a chi usa la macchina.
+        # ⚠️ Look at the answer. It used to be thrown away: if the helper did not
+        # start (password cancelled) the button did nothing and said nothing,
+        # and that is exactly how the fault reached the people using the machine.
         r = self.demone.cmd(cmd="ai-mode", azione="on", insisti=True)
         if not r.get("ok"):
             QMessageBox.warning(self, L("Modalità AI", "AI mode"),
                                 r.get("errore") or r.get("err") or L(
                                     "non ci sono riuscito", "could not do it"))
             return
-        # Se il desktop e' ancora in piedi dopo la risposta, qualcosa non ha
-        # funzionato: meglio dirlo che lasciare un pulsante che sembra inerte.
+        # If the desktop is still up after the answer, something did not work:
+        # better say so than leave a button that looks dead.
         if not r.get("attiva"):
             QMessageBox.warning(self, L("Modalità AI", "AI mode"), L(
                 "La modalità AI non si è accesa. Da ssh: "
@@ -1185,14 +1180,13 @@ class Pagina(PaginaBase):
                 "says why."))
 
     def _cluster_leggi(self):
-        """La telemetria di tutte le schede, letta da /run.
+        """The telemetry of all the boards, read from /run.
 
-        ⚠️ NON si passa dall'helper. Chiedere la telemetria a root vuol dire
-        pkexec, cioe' una password: il riquadro restava vuoto finche' l'utente
-        non la digitava per qualche altro motivo, e diceva "0 schede" con due
-        schede accese e funzionanti (visto sulla .32 il 12/09/2026). La
-        raccolta la fa skillfish-cluster.service e lascia il risultato in un
-        file che leggono tutti.
+        ⚠️ NOT through the helper. Asking root for telemetry means pkexec, i.e. a
+        password: the box stayed empty until the user typed it for some other
+        reason, and it said "0 boards" with two boards on and working (seen on
+        the .32 on 12/09/2026). skillfish-cluster.service does the collection
+        and leaves the result in a file everyone can read.
         """
         try:
             with open(CLUSTER_STATO, encoding="utf-8") as f:
@@ -1244,9 +1238,8 @@ class Pagina(PaginaBase):
                   self._cluster_aggiunta, self)
 
     def _cluster_aggiunta(self, r):
-        # ⚠️ La password si cancella SUBITO dal campo: e' servita per mettere
-        # la chiave, da adesso in poi non serve piu' a niente e non deve
-        # restare a schermo.
+        # ⚠️ The password is cleared from the field RIGHT AWAY: it was needed to
+        # set the key, from now on it is of no use and must not stay on screen.
         self.cl_pw.clear()
         passi = r.get("passi") or []
         righe = []
@@ -1305,14 +1298,14 @@ class Pagina(PaginaBase):
         self._cluster_leggi()
 
     def _reset_password(self):
-        """Ruota la password di Studio e la mostra una volta sola.
+        """Rotates the Studio password and shows it only once.
 
-        ⚠️ Si chiede conferma prima: ruotarla butta fuori chi era dentro, e i
-        collegamenti di anteprima gia' condivisi restano validi (vanno
-        rigenerati dalle impostazioni di Studio).
+        ⚠️ Ask for confirmation first: rotating it throws out whoever was logged
+        in, and preview links already shared stay valid (they have to be
+        regenerated from Studio's settings).
         """
-        # La password la sceglie chi usa la macchina. Lasciando vuoto si
-        # prende quella casuale che genera Studio, e la si copia.
+        # The user of the machine chooses the password. Left empty, the random
+        # one generated by Studio is used, and gets copied.
         d = QDialog(self)
         d.setWindowTitle(L("Password di Studio", "Studio password"))
         g = QVBoxLayout(d)
@@ -1342,9 +1335,9 @@ class Pagina(PaginaBase):
             QMessageBox.warning(self, "AI", L("le due password non coincidono",
                                               "the two passwords do not match"))
             return
-        # ⚠️ In sottofondo: fra il reset, i tentativi di rientro e la chiave
-        # nuova si arriva a piu' di un minuto, e una finestra che non ridisegna
-        # per un minuto la si chiude credendo che sia piantata.
+        # ⚠️ In the background: reset, login retries and new key add up to more
+        # than a minute, and a window that does not repaint for a minute gets
+        # closed on the belief that it is stuck.
         self.b_reset.setEnabled(False)
         self.b_reset.setText(L("Cambio la password…", "Changing the password…"))
         in_sfondo(lambda: self.demone.cmd(cmd="unsloth-password-reset", scelta=scelta, insisti=True),
@@ -1358,9 +1351,9 @@ class Pagina(PaginaBase):
             salva_chiave(self.chiave)
             self._chiave_morta = False
         if not r.get("ok"):
-            # ⚠️ `errore` lo mette la nostra funzione, `err` il demone quando e'
-            # lui a non partire (pkexec annullato, nessun agente polkit). Senza
-            # il secondo si vedeva un "non ci sono riuscito" muto.
+            # ⚠️ `errore` is set by our function, `err` by the daemon when it is
+            # the daemon that does not start (pkexec cancelled, no polkit agent).
+            # Without the latter all you saw was a mute "I could not do it".
             QMessageBox.warning(self, "AI", r.get("errore") or r.get("err") or L(
                 "non ci sono riuscito", "could not do it"))
             return
@@ -1373,8 +1366,8 @@ class Pagina(PaginaBase):
                 "you chose."))
             return
         if nuova and r.get("errore"):
-            # La casuale e' valida, la scelta no: si dice come stanno le cose
-            # invece di far credere che sia andata.
+            # The random one is valid, the chosen one is not: say how things
+            # stand instead of pretending it worked.
             QMessageBox.warning(self, "AI", L(
                 "La password è stata cambiata, ma NON in quella che hai "
                 "scelto:\n\n%s\n\nUsa quella qui sotto.",
@@ -1387,7 +1380,7 @@ class Pagina(PaginaBase):
                         "The new password is:\n\n%s\n\nUser: unsloth") % nuova)
             m.setInformativeText(L("Non la salviamo da nessuna parte.",
                                    "We do not store it anywhere."))
-            # Un pulsante per copiarla: nessuno ricopia a mano trenta caratteri.
+            # A button to copy it: nobody retypes thirty characters by hand.
             copia = m.addButton(L("Copia", "Copy"), QMessageBox.ButtonRole.ActionRole)
             m.addButton(QMessageBox.StandardButton.Ok)
             m.exec()
@@ -1424,7 +1417,7 @@ class Pagina(PaginaBase):
 
     # ---- models
     def _cerca_hf(self):
-        """Cerca su Hugging Face e riempie la tendina con quello che esce."""
+        """Searches Hugging Face and fills the drop-down with the results."""
         q = self.cerca_txt.text().strip()
         if not q:
             return
@@ -1436,25 +1429,24 @@ class Pagina(PaginaBase):
         if errore:
             self.r_trovati.setText(errore)
             return
-        # ⚠️ Dopo una ricerca si mostra il PRIMO RISULTATO, non quello che
-        # c'era prima. La prima stesura conservava il valore precedente per non
-        # cancellare quello che uno stava scrivendo: provata sulla scheda, il
-        # risultato era che la tendina non cambiava e la ricerca sembrava non
-        # aver fatto niente.
+        # ⚠️ After a search show the FIRST RESULT, not what was there before. The
+        # first version kept the previous value so as not to wipe what was being
+        # typed: tried on the board, the drop-down did not change and the search
+        # seemed to have done nothing.
         self.repo.clear()
         for rid, scar, like in elenco:
-            # Gli scaricamenti sono l'unico indizio utile per capire, fra dieci
-            # repository con lo stesso nome, quale usa la gente.
+            # Downloads are the only useful clue to tell, among ten repositories
+            # with the same name, which one people use.
             self.repo.addItem("%s   (%s ↓)" % (rid, dim_n(scar)), rid)
         self.r_trovati.setText(L("%d modelli", "%d models") % len(elenco))
         self.repo.setCurrentIndex(0)
-        # e si guardano subito le quantizzazioni del primo: e' il passo dopo,
-        # e farlo fare a mano sarebbe un clic in piu' per nessun motivo.
+        # and look up the first one's quantizations right away: it is the next
+        # step, and doing it by hand would be an extra click for no reason.
         self._cerca_varianti()
 
     def _cerca_varianti(self):
-        # ⚠️ L'etichetta della tendina ha appeso il numero di scaricamenti:
-        # a Unsloth va l'id nudo, che sta nel dato della voce.
+        # ⚠️ The drop-down label has the download count appended: Unsloth gets
+        # the bare id, which is in the item data.
         repo = (self.repo.currentData() or self.repo.currentText().split("   ")[0]).strip()
         if not repo or "/" not in repo:
             self.toast(L("Indica il repository come utente/nome.", "Give the repository as user/name."))
@@ -1490,8 +1482,8 @@ class Pagina(PaginaBase):
         if i < 0 or i >= len(self.varianti):
             return
         v = self.varianti[i]
-        # ⚠️ L'etichetta della tendina ha appeso il numero di scaricamenti:
-        # a Unsloth va l'id nudo, che sta nel dato della voce.
+        # ⚠️ The drop-down label has the download count appended: Unsloth gets
+        # the bare id, which is in the item data.
         repo = (self.repo.currentData() or self.repo.currentText().split("   ")[0]).strip()
         self._dl_repo = repo
         self.b_scarica.setEnabled(False)

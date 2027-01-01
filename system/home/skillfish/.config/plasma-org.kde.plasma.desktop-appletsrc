@@ -71,13 +71,13 @@ popupWidth=651
 
 [Containments][2][Applets][3][Configuration][General]
 favoritesPortedToKAstats=true
-# ⚠️ NOME dell'icona, non percorso. Fino a Plasma 6.7.2 qui stava scritto
+# ⚠️ Icon NAME, not path. Up to Plasma 6.7.2 this said
 #   icon=/usr/share/icons/hicolor/256x256/apps/skillfish-tuner.png
-# e funzionava. Da 6.7.4 quel percorso non viene piu' risolto e il pulsante del
-# menu resta VUOTO: nessun errore nel giornale, semplicemente niente disegnato.
-# Misurato sulle nostre due macchine: 6.7.2 lo mostra, 6.7.4 no, stesso file e
-# stessa impronta. Col nome lo risolve il tema di icone, che e' anche il modo
-# giusto: sceglie da solo la dimensione buona per l'altezza del pannello.
+# and it worked. From 6.7.4 that path is no longer resolved and the menu button
+# stays EMPTY: no error in the journal, simply nothing drawn.
+# Measured on our two machines: 6.7.2 shows it, 6.7.4 does not, same file and
+# same checksum. With the name the icon theme resolves it, which is also the
+# right way: it picks the size suited to the panel height by itself.
 icon=skillfish-tuner
 
 [Containments][2][Applets][4]

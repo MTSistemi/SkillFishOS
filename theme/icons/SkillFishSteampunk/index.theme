@@ -53,28 +53,27 @@ MaxSize=512
 Type=Scalable
 Context=Emblems
 
-# ⚠️ OGNI applicazione SkillFishOS deve avere la sua icona QUI DENTRO.
-# Il ripiego sul prefisso descritto qui sotto vale per tutte: senza il file
-# nel tema, «skillfish-qualcosa» diventa «skillfish» e nel menu escono piu'
-# applicazioni con lo stesso pesce, anche se in hicolor l'icona giusta c'e'.
-# Il 21/08 e' successo con Telemetria, Gestore Kernel, Remote Manager, Info e AI.
-# ⚠️ QUI NON C'E' PIU' IL PESCE DEL PULSANTE DEL MENU.
-# C'era, salvato col nome «skillfish-tuner», e il pannello lo otteneva
-# chiedendo quel nome. Ha funzionato finche' il Tuner non ha avuto
-# un'icona sua: il 21/08 gliel'abbiamo data, e il pulsante del menu si e'
-# ritrovato i cursori del Tuner. Ora il pannello chiede «skillfishos» —
-# il nome del logo, senza trattini da tagliare — e lo trova nel hicolor
-# ereditato. Un nome che dice una cosa e contiene un'altra e' una
-# trappola che scatta al primo che tocca l'icona giusta.
-# Le misure qui sotto restano quelle del Tuner, che e' quello che sono.
+# ⚠️ EVERY SkillFishOS application must have its icon IN HERE.
+# The prefix fallback described below applies to all of them: without the file in
+# the theme, «skillfish-qualcosa» becomes «skillfish» and the menu shows several
+# applications with the same fish, even if hicolor has the right icon.
+# On 21/08 it happened with Telemetria, Gestore Kernel, Remote Manager, Info and AI.
+# ⚠️ THE MENU BUTTON'S FISH IS NO LONGER HERE.
+# It was, saved under the name «skillfish-tuner», and the panel got it by asking
+# for that name. It worked until the Tuner got an icon of its own: on 21/08 we
+# gave it one, and the menu button ended up with the Tuner's sliders. Now the
+# panel asks for «skillfishos» — the logo's name, with no hyphens to cut — and
+# finds it in the inherited hicolor. A name that says one thing and contains
+# another is a trap that springs on the first person who touches the right icon.
+# The sizes below remain the Tuner's, which is what they are.
 #
-# PERCHE' STA QUI E NON SOLO IN hicolor
-# Il pannello chiede l'icona per nome, "skillfish-tuner". Quel nome nel tema non
-# c'era, e KDE allora taglia dopo l'ultimo trattino e riprova con "skillfish" -
-# che nel tema C'E', ed e' il pesce stilizzato con l'ingranaggio. Il tema attivo
-# vince su hicolor ereditato, quindi al posto del pesce di ottone usciva quello
-# stilizzato: nessun errore da nessuna parte, solo l'icona sbagliata.
-# Col nome esatto dentro il tema la ricerca finisce al primo colpo.
+# WHY IT IS HERE AND NOT ONLY IN hicolor
+# The panel asks for the icon by name, "skillfish-tuner". That name was not in the
+# theme, and KDE then cuts after the last hyphen and retries with "skillfish" -
+# which IS in the theme, and is the stylized fish with the gear. The active theme
+# wins over inherited hicolor, so the stylized one came out instead of the brass
+# fish: no error anywhere, just the wrong icon.
+# With the exact name inside the theme the lookup ends at the first try.
 
 [48x48/apps]
 Size=48
@@ -87,9 +86,9 @@ Type=Fixed
 Context=Applications
 
 [128x128/apps]
-# ⚠️ C'ERA GIA' LA CARTELLA, MANCAVA LA RIGA. Senza questa sezione le icone in
-# 128x128 non esistono per nessuno, comprese quelle che i flatpak esportano
-# solo in questa misura (Heroic e' una di quelle).
+# ⚠️ THE FOLDER WAS ALREADY THERE, THE LINE WAS MISSING. Without this section the
+# 128x128 icons do not exist for anyone, including those that flatpaks export only
+# at this size (Heroic is one of them).
 Size=128
 MinSize=64
 MaxSize=256
@@ -104,7 +103,7 @@ Type=Threshold
 Context=Applications
 
 [512x512/apps]
-# Stessa storia: la cartella c'e' da sempre, la dichiarazione no.
+# Same story: the folder has always been there, the declaration has not.
 Size=512
 MinSize=256
 MaxSize=512

@@ -28,8 +28,8 @@ on:
       - "SECURITY.md"
       - "docs/**"
       - "scripts/controlla-invecchiamento.py"
-      # Il passaggio dei download: se qualcuno cambia go.php si ricontrolla
-      # subito dove portano i pulsanti, invece di aspettare il lunedi'.
+      # The download hop: if someone changes go.php, check right away where
+      # the buttons lead, instead of waiting for Monday.
       - "website/public/**"
 
 permissions:
@@ -63,9 +63,9 @@ jobs:
             const fs = require('fs');
             const corpo = fs.readFileSync('rapporto-invecchiamento.md', 'utf8');
             const titolo = 'Some texts no longer match what we publish';
-            // ⚠️ Si RIUSA la issue aperta invece di aprirne una nuova ogni
-            // settimana: un controllo che accumula dieci issue identiche viene
-            // ignorato come lo spam, che è la stessa fine dell'essere spento.
+            // ⚠️ The open issue is REUSED instead of opening one every week: a
+            // check that piles up ten identical issues gets ignored like spam,
+            // which is the same as being switched off.
             const aperte = await github.rest.issues.listForRepo({
               owner: context.repo.owner, repo: context.repo.repo,
               state: 'open', labels: 'documentation', per_page: 50 });

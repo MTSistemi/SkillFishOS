@@ -1,31 +1,31 @@
 #!/bin/bash
-# Allinea la versione di SkillFishOS in TUTTI i posti dove compare.
+# Aligns the SkillFishOS version in ALL the places where it appears.
 #
-# PERCHE' ESISTE
-# La versione era scritta a mano in sette file diversi e nessuno era d'accordo
-# con gli altri. Sulla scheda, prima di questo script:
+# WHY IT EXISTS
+# The version was written by hand in seven different files and none agreed with
+# the others. On the board, before this script:
 #
 #   /etc/os-release                              26.06.2
 #   /usr/lib/os-release                          26.06
 #   /etc/lsb-release                             26.06
 #   /etc/issue, /etc/issue.net                   26.06
 #   eggs branding.js                             26.06
-#   calamares/branding/eggs/branding.desc        26.06     <- QUESTO si vede
-#   calamares/branding/skillfish/branding.desc   26.06.2   <- e questo no
+#   calamares/branding/eggs/branding.desc        26.06     <- THIS one shows
+#   calamares/branding/skillfish/branding.desc   26.06.2   <- and this does not
 #
-# Il dettaglio che conta: /etc/calamares/settings.conf dice `branding: eggs`,
-# quindi l'installer mostrava 26.06 mentre il sistema installato si dichiarava
-# 26.06.2. La cartella "skillfish", curata a mano, non la guardava nessuno.
+# The detail that matters: /etc/calamares/settings.conf says `branding: eggs`,
+# so the installer showed 26.06 while the installed system declared itself
+# 26.06.2. Nothing read the hand-maintained "skillfish" folder.
 #
-# Il branding di Calamares lo GENERA eggs da branding.js al momento del
-# produce, quindi la patch autorevole e' quella: le branding.desc gia' presenti
-# le allineiamo comunque, cosi' il sistema vivo e la ISO raccontano lo stesso.
+# eggs GENERATES the Calamares branding from branding.js at produce time, so
+# that is the authoritative patch: the branding.desc files already there are
+# aligned anyway, so the live system and the ISO tell the same story.
 #
-# NOTA su branding.js: appartiene al pacchetto penguins-eggs. Un aggiornamento
-# di eggs lo sovrascrive e riporta la data di build al posto del nome della
-# release. Dopo ogni `apt upgrade` che tocchi eggs, rilanciare questo script.
+# NOTE on branding.js: it belongs to the penguins-eggs package. An eggs update
+# overwrites it and brings back the build date in place of the release name.
+# After every `apt upgrade` that touches eggs, rerun this script.
 #
-# Uso:  sudo bash set-release-branding.sh 26.06.3
+# Usage:  sudo bash set-release-branding.sh 26.06.3
 #       sudo bash set-release-branding.sh 26.06.3 --dry
 set -u
 
@@ -76,14 +76,15 @@ if [ -f "$B" ]; then
         echo "   Probabilmente eggs e' stato aggiornato e ha rimesso la data di"
         echo "   build al posto del nome della release: va ripatchato a mano."
     else
-        # Le sostituzioni arrivano a fine riga (`.*`) apposta: senza, rilanciando
-        # lo script il commento in coda si duplicava a ogni giro.
+        # The substitutions run to the end of the line (`.*`) on purpose:
+        # without it, rerunning the script duplicated the trailing comment each
+        # time.
         #
-        # knownIssuesUrl qui e' cablato al tracker di penguins-eggs. E' questo
-        # il punto che conta: eggs RIGENERA branding.desc a ogni produce, quindi
-        # correggere solo il .desc non serve a niente, torna com'era.
+        # knownIssuesUrl is hardcoded here to the penguins-eggs tracker. This is
+        # the point that matters: eggs REGENERATES branding.desc at every
+        # produce, so fixing only the .desc is useless, it comes back.
         ed "$B" \
-            -e "s|const version = '[^']*';.*|const version = '$VER'; // SkillFishOS release (era la data di build)|" \
+            -e "s|const version = '[^']*';.*|const version = '$VER'; // SkillFishOS release (it used to be the build date)|" \
             -e "s|const shortVersion = '[^']*';.*|const shortVersion = '$VER';|" \
             -e "s|const versionedName = remix.fullname + '[^']*';.*|const versionedName = remix.fullname + ' $VER $CODENAME';|" \
             -e "s|const shortVersionedName = remix.fullname + '[^']*';.*|const shortVersionedName = remix.fullname + ' $VER $CODENAME';|" \
@@ -99,12 +100,13 @@ echo "--- 3. i branding di Calamares gia' generati ---"
 for d in /etc/calamares/branding/*/branding.desc \
          /etc/penguins-eggs.d/distros/*/calamares/branding/*/branding.desc; do
     [ -f "$d" ] || continue
-    # shortVersion e' una chiave a parte e se la si dimentica resta indietro:
-    # e' successo, l'installer mostrava 26.06.3 nel titolo e 26.06 nel piede.
+    # shortVersion is a separate key and if forgotten it falls behind: it
+    # happened, the installer showed 26.06.3 in the title and 26.06 in the
+    # footer.
     #
-    # knownIssuesUrl arriva dal branding di eggs e punta al tracker di
-    # penguins-eggs: chi installa SkillFishOS e clicca "problemi noti" finiva
-    # sulle issue di un altro progetto.
+    # knownIssuesUrl comes from the eggs branding and points to the
+    # penguins-eggs tracker: someone installing SkillFishOS and clicking "known
+    # issues" ended up on another project's issues.
     ed "$d" \
         -e "s|^\(\s*version:\).*|\1 '$VER'|" \
         -e "s|^\(\s*shortVersion:\).*|\1 '$VER'|" \

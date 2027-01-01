@@ -3,20 +3,20 @@ sleep 5
 plasma-apply-wallpaperimage /usr/share/skillfish/wallpaper_brass.png
 plasma-apply-cursortheme SkillFish-Steampunk-Cursors 2>/dev/null
 
-# ⚠️ DUE INDICATORI BLUETOOTH NEL VASSOIO.
-# Blueman e' l'applet Bluetooth di GTK; Plasma ha gia' il suo, che usa le icone
-# del nostro tema. Con tutti e due accesi ne compaiono due, e quello di Blueman
-# passa da xembedsniproxy: esce col suo fondo scuro quadrato e la sua icona, che
-# accanto alle nostre stona.
-# Trovato confrontando le due macchine di sviluppo: le icone bluetooth del tema
-# erano identiche byte per byte, eppure i vassoi diversi — la differenza non era
-# l'icona, era che su una girava anche Blueman.
+# ⚠️ TWO BLUETOOTH INDICATORS IN THE TRAY.
+# Blueman is GTK's Bluetooth applet; Plasma already has its own, which uses the
+# icons of our theme. With both on, two show up, and Blueman's goes through
+# xembedsniproxy: it comes out with its own dark square background and its own
+# icon, which clashes next to ours.
+# Found by comparing the two development machines: the theme's bluetooth icons
+# were identical byte for byte, yet the trays differed — the difference was not
+# the icon, it was that one of them also ran Blueman.
 #
-# /etc/skel copre gli utenti NUOVI; questa riga copre chi il suo profilo ce
-# l'ha gia', cioe' chi aggiorna da una ISO in cui Blueman c'era.
-# ⚠️ Non si disinstalla niente e non si tocca il file di un altro pacchetto: si
-# scrive la disattivazione nella cartella dell'utente, che ha la precedenza. Chi
-# vuole Blueman toglie quel file e torna come prima.
+# /etc/skel covers NEW users; this line covers those who already have a profile,
+# that is, those upgrading from an ISO that included Blueman.
+# ⚠️ Nothing is uninstalled and no other package's file is touched: the disabling
+# is written in the user's folder, which takes precedence. Whoever wants Blueman
+# removes that file and gets things back as before.
 if [ -f /etc/xdg/autostart/blueman.desktop ] \
    && [ ! -e "$HOME/.config/autostart/blueman.desktop" ]; then
   mkdir -p "$HOME/.config/autostart"

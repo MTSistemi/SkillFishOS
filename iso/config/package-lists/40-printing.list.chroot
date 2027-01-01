@@ -3,10 +3,10 @@ cups
 cups-browsed
 cups-filters
 system-config-printer
-# cups-pk-helper e' un Recommends: senza, system-config-printer non riesce ad
-# autenticarsi via polkit e aggiungere una stampante fallisce in silenzio.
-# Sulla scheda 192.168.5.40 risulta installato proprio perche' li' i Recommends
-# sono attivi.
+# cups-pk-helper is a Recommends: without it system-config-printer cannot
+# authenticate through polkit and adding a printer fails silently.
+# It is installed on board 192.168.5.40 precisely because Recommends are
+# enabled there.
 cups-pk-helper
 ipp-usb
 foomatic-db

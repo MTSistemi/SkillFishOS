@@ -1,6 +1,6 @@
 #!/bin/sh
-# Crea alias di icone copiando un SVG ottone esistente sul nome mancante.
-# Uso: apply_alias.sh <theme_root> < alias_map.txt
+# Creates icon aliases by copying an existing brass SVG onto the missing name.
+# Usage: apply_alias.sh <theme_root> < alias_map.txt
 export LANG=C
 TH="$1"
 ok=0; skip=0

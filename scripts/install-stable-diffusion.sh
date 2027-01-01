@@ -27,7 +27,7 @@ echo ">>> [1/5] dipendenze di build"
 apt-get update
 apt-get install -y --no-install-recommends \
   git cmake build-essential libvulkan-dev vulkan-tools libcurl4-openssl-dev
-# glslc (shaderc) è richiesto dal backend Vulkan di ggml; fallback a glslang-tools
+# glslc (shaderc) is required by the ggml Vulkan backend; fallback to glslang-tools
 apt-get install -y --no-install-recommends glslc 2>/dev/null \
   || apt-get install -y --no-install-recommends glslang-tools
 

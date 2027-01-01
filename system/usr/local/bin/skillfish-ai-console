@@ -25,9 +25,9 @@ ARTE=/usr/share/skillfish/ai-mode-art.txt
 LC=$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | tr -d '"' | cut -c1-2)
 case "$LC" in it|pl|uk|ru|es|pt|de|fr) L="$LC" ;; *) L=en ;; esac
 
-# L'indirizzo con cui si raggiunge la scheda: quello della rotta di default,
-# non il primo che capita, o su una macchina con piu' schede di rete si
-# stamperebbe un indirizzo da cui nessuno arriva.
+# The address the board is reached at: the one of the default route, not the first
+# that turns up, or on a machine with several network cards we would print an
+# address nobody can reach it from.
 IP=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)
 [ -n "$IP" ] || IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 [ -n "$IP" ] || IP="127.0.0.1"
@@ -113,9 +113,9 @@ fr) T1="le bureau est éteint, la mémoire est au modèle"
     T13="AI program at work" ;;
 esac
 
-# ⚠️ Niente `clear`: senza TERM impostato stampa "TERM environment variable not
-# set" sopra al disegno, e systemd a un servizio TERM non lo passa. Le due
-# sequenze fanno la stessa cosa e non dipendono da niente.
+# ⚠️ No `clear`: without TERM set it prints "TERM environment variable not set" over
+# the drawing, and systemd does not pass TERM to a service. The two sequences do the
+# same thing and depend on nothing.
 # Before them: UTF-8, because the reset systemd does leaves the console in the old
 # 8-bit mode, where every line nvtop draws is garbage; and the whole screen, in
 # case the region of an earlier run is still there.

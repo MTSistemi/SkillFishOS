@@ -1,43 +1,40 @@
 #!/bin/sh
-# Mette lo sfondo di SkillFishOS al primo accesso.
+# Sets the SkillFishOS wallpaper at first login.
 #
-# Ci abbiamo provato in tre modi, tutti ragionevoli e tutti inutili:
-#   1. look-and-feel con Image=<percorso del PNG>  -> Plasma vuole un pacchetto
-#   2. pacchetto wallpaper vero + Image=<percorso> -> giusto, ma mai letto
-#   3. la stessa riga in /etc/skel/...appletsrc    -> Plasma RISCRIVE quel file
+# We tried three ways, all reasonable and all useless:
+#   1. look-and-feel with Image=<path of the PNG>  -> Plasma wants a package
+#   2. real wallpaper package + Image=<path>       -> correct, but never read
+#   3. the same line in /etc/skel/...appletsrc     -> Plasma REWRITES that file
 #
-# Il punto e' il terzo: al primo accesso Plasma rigenera
-# `plasma-org.kde.plasma.desktop-appletsrc` e butta via la nostra sezione. Sul
-# sistema installato quella riga semplicemente non c'era piu'. E il `defaults`
-# del look-and-feel viene consultato solo quando il tema viene APPLICATO, non a
-# ogni nuovo utente.
+# The point is the third: at first login Plasma regenerates
+# `plasma-org.kde.plasma.desktop-appletsrc` and throws away our section. On the
+# installed system that line was simply gone. And the look-and-feel `defaults` is
+# only consulted when the theme is APPLIED, not for every new user.
 #
-# Verificato dal vivo sull'installato: `plasma-apply-wallpaperimage` con il
-# PERCORSO del pacchetto funziona ("Impostato correttamente lo sfondo per tutti
-# i desktop ... basato su KPackage"), mentre col solo nome no. Quindi il
-# pacchetto e' valido: mancava solo qualcuno che glielo dicesse al momento
-# giusto.
+# Verified live on the installed system: `plasma-apply-wallpaperimage` with the
+# PATH of the package works ("Impostato correttamente lo sfondo per tutti
+# i desktop ... basato su KPackage"), while with the name alone it does not. So the
+# package is valid: it only needed someone to tell Plasma at the right moment.
 #
-# ⚠️ PERCHE' E' STATO RISCRITTO (25/08/2026). La versione precedente provava
-# dieci volte a distanza di tre secondi e poi RINUNCIAVA IN SILENZIO. Su due
-# avvii identici della 26.06.6 da chiavetta, uno e' arrivato al desktop con lo
-# sfondo predefinito di Plasma e ci e' rimasto: trenta secondi non bastano
-# sempre, e nessuno se ne accorgeva perche' lo script usciva 0 comunque.
-# E' la prima cosa che si vede di SkillFishOS.
+# ⚠️ WHY IT WAS REWRITTEN (25/08/2026). The previous version tried ten times three
+# seconds apart and then GAVE UP SILENTLY. Of two identical boots of 26.06.6 from a
+# USB stick, one reached the desktop with Plasma's default wallpaper and stayed
+# there: thirty seconds are not always enough, and nobody noticed because the script
+# exited 0 anyway.
+# It is the first thing you see of SkillFishOS.
 #
-# Due cose cambiano:
-#   - PRIMA SI ASPETTA PLASMA, invece di sparare comandi nel vuoto. Si aspetta
-#     che risponda su D-Bus, fino a tre minuti. `X-KDE-autostart-phase=2` dice
-#     "dopo plasmashell", ma "avviato" non vuol dire "pronto a rispondere".
-#   - POI SI CONTROLLA CHE SIA ANDATA, invece di fidarsi dell'uscita del
-#     comando: si rilegge la configurazione e si guarda se lo sfondo e' il
-#     nostro. Il segnaposto si scrive SOLO a conferma avvenuta, quindi al
-#     prossimo accesso si riprova invece di dare per fatto qualcosa che non e'
-#     successo. Chi si sceglie un altro sfondo non viene disturbato: il
-#     segnaposto a quel punto c'e' gia'.
+# Two things change:
+#   - FIRST WAIT FOR PLASMA, instead of firing commands into the void. We wait for
+#     it to answer on D-Bus, up to three minutes. `X-KDE-autostart-phase=2` says
+#     "after plasmashell", but "started" does not mean "ready to answer".
+#   - THEN CHECK THAT IT WORKED, instead of trusting the command's exit status:
+#     the configuration is read back to see whether the wallpaper is ours. The
+#     marker file is written ONLY once confirmed, so at the next login we retry
+#     instead of taking for granted something that did not happen. Whoever picks
+#     another wallpaper is not disturbed: by then the marker is already there.
 #
-# Quello che va storto finisce in ~/.cache/skillfish-wallpaper.log: senza, un
-# guasto come quello di prima resta invisibile.
+# What goes wrong ends up in ~/.cache/skillfish-wallpaper.log: without it, a fault
+# like the previous one stays invisible.
 set -u
 
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -69,20 +66,20 @@ messo() {
     ' "$CFG"
 }
 
-# --- 0. la schermata di blocco e l'avatar -----------------------------------
-# ⚠️ Queste due non aspettano Plasma e non c'entrano con lo sfondo della
-# scrivania: si fanno subito, una volta, e non toccano niente che l'utente
-# abbia gia' scelto. Servono a chi ha installato PRIMA che i file entrassero
-# nel pacchetto: per chi installa adesso ci pensa /etc/skel.
+# --- 0. the lock screen and the avatar --------------------------------------
+# ⚠️ These two do not wait for Plasma and are unrelated to the desktop wallpaper:
+# done right away, once, without touching anything the user has already chosen.
+# They are for whoever installed BEFORE the files were in the package: for new
+# installations /etc/skel takes care of it.
 AVATAR=/usr/share/skillfish/avatar-fish.png
 SFONDO=/usr/share/wallpapers/SkillFishOS/contents/images/3840x2160.png
 BLOCCO="$CONF/kscreenlockerrc"
 
-# ⚠️ NON "se non c'e'": il file arriva SEMPRE, e' /etc/skel/.face di
-# desktop-base, quindi quella condizione non sarebbe mai vera e il nostro pesce
-# non comparirebbe mai. Si scrive una volta sola e si segna: chi dopo si mette
-# la sua foto non viene piu' toccato.
-# .face.icon lo legge KDE (KUser::faceIconPath), .face accountsservice.
+# ⚠️ NOT "if it is not there": the file ALWAYS arrives, it is desktop-base's
+# /etc/skel/.face, so that condition would never be true and our fish would never
+# appear. It is written only once and marked: whoever sets their own picture later
+# is not touched again.
+# .face.icon is read by KDE (KUser::faceIconPath), .face by accountsservice.
 SEGNO_AVATAR="$CONF/skillfish-avatar-applied"
 if [ -f "$AVATAR" ] && [ ! -f "$SEGNO_AVATAR" ]; then
     mkdir -p "$CONF" 2>/dev/null || true
@@ -112,13 +109,12 @@ if [ -f "$SFONDO" ] && [ ! -f "$SEGNO_BLOCCO" ]; then
     fi
 fi
 
-# ⚠️ IL SEGNAPOSTO NON BASTA PIU'.
-# Prima bastava, e infatti sulla VM di build ha tenuto in piedi una settimana di
-# sfondo sbagliato: c'era il segnaposto, quindi lo script usciva subito, quindi
-# nessuno rimetteva a posto niente. Adesso il segnaposto vale solo se anche la
-# configurazione e' davvero a posto; se non lo e' si riprova, e chi si e'
-# scelto un altro sfondo di suo non viene disturbato perche' quella e'
-# un'immagine che non contiene SkillFishOS e il controllo la lascia stare.
+# ⚠️ THE MARKER IS NO LONGER ENOUGH.
+# It used to be, and on the build VM it kept a week of wrong wallpaper in place:
+# the marker was there, so the script exited at once, so nobody fixed anything.
+# Now the marker only counts if the configuration is really right too; if not we
+# retry, and whoever chose another wallpaper is not disturbed, because that is an
+# image that does not contain SkillFishOS and the check leaves it alone.
 REPAIR=0
 if [ -f "$STAMP" ]; then
     messo && exit 0
@@ -135,10 +131,10 @@ fi
 command -v plasma-apply-wallpaperimage >/dev/null 2>&1 || {
     nota "no plasma-apply-wallpaperimage"; exit 0; }
 
-# --- 1. aspettare che Plasma risponda davvero -------------------------------
-# ⚠️ Il binario si chiama qdbus6 su trixie/sid: cercarne solo "qdbus" vuol dire
-# non trovarlo e ripiegare sul controllo del processo, che dice "esiste" molto
-# prima che sia pronto.
+# --- 1. wait for Plasma to really answer ------------------------------------
+# ⚠️ The binary is called qdbus6 on trixie/sid: looking only for "qdbus" means not
+# finding it and falling back to the process check, which says "exists" long before
+# it is ready.
 i=0
 pronto=0
 while [ "$i" -lt 90 ]; do
@@ -152,19 +148,19 @@ while [ "$i" -lt 90 ]; do
 done
 [ "$pronto" = 1 ] || nota "Plasma did not answer in 3 minutes: trying anyway"
 
-# --- 2. applicare, e verificare ---------------------------------------------
-# Si guarda dentro la sezione giusta: un "SkillFishOS" trovato altrove nel file
-# (il tema, le icone, il nome di un pannello) non c'entra niente con lo sfondo.
-# ⚠️ NON BASTA CHE Image= SIA LA NOSTRA.
-# Con DynamicMode=2 (presentazione) il plugin ignora quell'immagine e pesca a
-# rotazione da SlidePaths, dove c'e' anche lo sfondo di Debian. Sulla VM di
-# build e' rimasto cosi' per una settimana: il file diceva SkillFishOS, lo
-# schermo mostrava Debian, e lo script aveva scritto il segnaposto.
+# --- 2. apply, and verify ---------------------------------------------------
+# Look inside the right section: a "SkillFishOS" found elsewhere in the file (the
+# theme, the icons, the name of a panel) has nothing to do with the wallpaper.
+# ⚠️ IT IS NOT ENOUGH THAT Image= IS OURS.
+# With DynamicMode=2 (slideshow) the plugin ignores that image and rotates through
+# SlidePaths, which also holds the Debian wallpaper. On the build VM it stayed like
+# that for a week: the file said SkillFishOS, the screen showed Debian, and the
+# script had written the marker.
 
-# La modalita' immagine fissa, scritta con lo scripting di Plasma: e' l'unico
-# modo di toccare la configurazione mentre la sessione gira senza che Plasma la
-# riscriva sopra un attimo dopo.
-# ⚠️ Il binario si chiama qdbus6 su trixie/sid.
+# Fixed image mode, written with Plasma scripting: the only way to touch the
+# configuration while the session is running without Plasma writing over it a
+# moment later.
+# ⚠️ The binary is called qdbus6 on trixie/sid.
 # While repairing, only the desktops that already have our picture.
 ferma_la_presentazione() {
     [ -n "$QD" ] || return 1
@@ -191,8 +187,8 @@ fi
 while [ "$i" -lt "$TRIES" ]; do
     # this one speaks to every desktop: not when only one of them needs mending
     [ "$REPAIR" = 1 ] || plasma-apply-wallpaperimage "$PKG" >/dev/null 2>&1
-    # ⚠️ plasma-apply-wallpaperimage scrive Image= e NIENTE ALTRO: se la
-    # configurazione e' in presentazione, quell'immagine non si vede.
+    # ⚠️ plasma-apply-wallpaperimage writes Image= and NOTHING ELSE: if the
+    # configuration is in slideshow mode, that image does not show.
     ferma_la_presentazione
     sleep 2
     if messo; then
@@ -205,7 +201,6 @@ while [ "$i" -lt "$TRIES" ]; do
     sleep 2
 done
 
-# Nessun segnaposto: al prossimo accesso si riprova. Meglio riprovare che
-# dichiarare fatto.
+# No marker: retry at the next login. Better to retry than to declare it done.
 nota "could NOT set the wallpaper after $TRIES tries"
 exit 0

@@ -257,7 +257,7 @@ def test_the_values_share_a_column_in_every_language(lang):
     """Labels of any length and alphabet: same column, no overlap, and it fits in 80."""
     text = SCRIPT.read_text(encoding="utf-8")
     code = "L=%s; IP=192.168.100.100; S=; C=; O=; Z=; PULISCI=; ARTE=/none\n" % lang
-    code += text[text.index('case "$L" in'):text.index("# \u26a0\ufe0f Niente `clear`")]
+    code += text[text.index('case "$L" in'):text.index("# \u26a0\ufe0f No `clear`")]
     code += text[text.index("value_column() {"):text.index("memory_line() {")]
     code += 'header; row "$T7" "$C" "$T8"\n'
     out = subprocess.run(["bash", "-c", code], capture_output=True, text=True, encoding="utf-8",

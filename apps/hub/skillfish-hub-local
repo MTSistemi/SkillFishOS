@@ -1,10 +1,10 @@
 #!/bin/bash
-# skillfish-hub-local — quello che arriva da FUORI dai nostri repository.
+# skillfish-hub-local — what arrives from OUTSIDE our repositories.
 #
-# Chiede la password OGNI VOLTA (os.skillfish.hub.local), e la differenza non è
-# il capriccio: qui passano un .deb scaricato, un file di Flathub, una sorgente
-# nuova o una chiave nuova. Nessuna delle nostre chiavi li ha firmati, e
-# aggiungere una sorgente vuol dire fidarsi di chi la tiene, da adesso in poi.
+# Asks for the password EVERY TIME (os.skillfish.hub.local), and the difference
+# is not a whim: a downloaded .deb, a Flathub file, a new source or a new key go
+# through here. None of our keys signed them, and adding a source means trusting
+# whoever runs it, from now on.
 #
 #   tx-start deb|flatpakref|flatpakrepo|flatpakbundle <percorso>
 #   repo-add <nome> <base64>   repo-remove <nome>   repo-enable <nome> <0|1>

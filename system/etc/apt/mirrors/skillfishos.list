@@ -1,36 +1,35 @@
-# Da dove SkillFishOS scarica gli aggiornamenti, in ordine di preferenza.
+# Where SkillFishOS downloads updates from, in order of preference.
 #
-# ⚠️ NON E' UN ELENCO DECORATIVO: apt li prova davvero uno dopo l'altro. Se il
-# primo non risponde lo scarta e passa al successivo, e l'aggiornamento va
-# avanti lo stesso. Prima c'era un indirizzo solo: se cadeva quello, nessuno
-# aggiornava piu' niente.
+# ⚠️ THIS IS NOT A DECORATIVE LIST: apt really tries them one after another. If
+# the first does not answer it is discarded, the next one is used, and the
+# update goes ahead anyway. There used to be a single address: if that one went
+# down, nobody could update anything any more.
 #
-# L'ordine conta due volte. Il primo e' quello che porta il traffico normale, e
-# quando il primo e' morto si perdono un paio di secondi per tentativo prima di
-# passare oltre.
+# The order counts twice. The first carries the normal traffic, and when the
+# first is dead a couple of seconds are lost per attempt before moving on.
 #
-# ⚠️ TUTTI I MIRROR DEVONO SERVIRE LO STESSO Release. Se uno resta indietro, un
-# client che ha gia' in cache quello nuovo rifiuta il vecchio e l'aggiornamento
-# si pianta. Per questo si pubblica con scripts/pubblica-tutto.py, che alla fine
-# confronta le impronte e non dice «fatto» finche' non combaciano.
+# ⚠️ ALL MIRRORS MUST SERVE THE SAME Release. If one falls behind, a client that
+# already has the new one cached rejects the old one and the update gets stuck.
+# That is why publishing is done with scripts/pubblica-tutto.py, which compares
+# the checksums at the end and does not say «fatto» until they match.
 #
-# ⚠️ La firma dei pacchetti non dipende da questo file. Qualunque mirror serve lo
-# stesso Release firmato con la nostra chiave, e Signed-By nel file .sources la
-# pretende: un mirror ostile non puo' infilare pacchetti, al massimo servire roba
-# vecchia. Per questo pero' l'elenco stesso viaggia firmato (vedi
-# skillfish-aggiorna-mirror): chi decide l'elenco decide da dove scarichi.
+# ⚠️ Package signing does not depend on this file. Any mirror serves the same
+# Release signed with our key, and Signed-By in the .sources file requires it: a
+# hostile mirror cannot slip in packages, at most serve old stuff. For that
+# reason, though, the list itself travels signed (see
+# skillfish-aggiorna-mirror): whoever decides the list decides where you
+# download from.
 #
-# Questo file lo aggiorna da solo skillfish-aggiorna-mirror.timer, una volta a
-# settimana, cosi' i mirror nuovi arrivano senza aspettare un aggiornamento del
-# pacchetto. Modificarlo a mano funziona, ma al prossimo giro viene riscritto.
+# This file is updated by skillfish-aggiorna-mirror.timer, once a week, so new
+# mirrors arrive without waiting for a package update. Editing it by hand works,
+# but it gets rewritten on the next round.
 
-# ⚠️ https://skillfishos.com/apt NON C'E' PIU', dal 13/09/2026. Lo spazio web
-# di OVH e' piccolo, l'archivio ne occupava 80 MB su 91, e quando si e' riempito
-# ha smesso di accettare scritture: il sito e' finito online senza foglio di
-# stile, perche' una put su spazio pieno crea il file a zero byte invece di
-# fallire. OVH adesso fa solo il sito.
+# ⚠️ https://skillfishos.com/apt IS GONE, since 13/09/2026. The OVH web space is
+# small, the archive took 80 MB of 91, and when it filled up it stopped taking
+# writes: the site went online without a stylesheet, because a put on a full
+# disk creates a zero-byte file instead of failing. OVH now serves the site only.
 https://mtsistemi.github.io/SkillFishOS
-# Il secondo, in casa: ci arriva una copia gia' firmata da Rilasci-SkillFishOS.
-# Ultimo di proposito: la banda in salita di una linea di casa non regge il
-# traffico normale, ma come riserva vale quanto gli altri.
+# The second one, at home: it receives an already signed copy from
+# Rilasci-SkillFishOS. Last on purpose: the upload bandwidth of a home line
+# cannot carry the normal traffic, but as a backup it is as good as the others.
 https://deb.skillfishos.com

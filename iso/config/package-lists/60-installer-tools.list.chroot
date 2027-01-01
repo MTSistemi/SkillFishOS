@@ -8,8 +8,8 @@ e2fsprogs
 dracut-core
 # btrfs-progs already in base; calamares + calamares-data installed via hook 0130
 
-# Senza questi due, chi installa cifrando il disco si ritrova un sistema che non
-# parte: il sistema installato e' una copia del live, e se qui manca lo
-# strumento per aprire un volume cifrato manca anche li' (issue #61).
+# Without these two, whoever installs with disk encryption ends up with a system
+# that does not boot: the installed system is a copy of the live one, and if the
+# tool to open an encrypted volume is missing here it is missing there (issue #61).
 cryptsetup
 cryptsetup-initramfs

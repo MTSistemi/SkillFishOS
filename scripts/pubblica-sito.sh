@@ -3,9 +3,10 @@
 #
 #     pubblica-sito.sh
 #
-# ⚠️ La stessa TMPDIR di costruisci-sito.sh, o si pubblica una cartella vuota:
-# pubblica-sito.py cerca in os.tmpdir()/skillfishos-website-dist e su questa
-# macchina il temporaneo sta nella home, non in /tmp (vedi costruisci-sito.sh).
+# ⚠️ The same TMPDIR as costruisci-sito.sh, or an empty folder gets published:
+# pubblica-sito.py looks in os.tmpdir()/skillfishos-website-dist and on this
+# machine the temporary directory is in the home, not in /tmp (see
+# costruisci-sito.sh).
 set -u
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export TMPDIR="${SKILLFISH_TMPDIR:-$HOME/tmp}"

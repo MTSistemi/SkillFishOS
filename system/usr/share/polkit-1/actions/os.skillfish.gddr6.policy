@@ -3,25 +3,25 @@
  "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
 <!--
-  Una sola autorizzazione, e con la password.
+  One authorization only, and with the password.
 
-  Come per la ventola, la finestra non ha bisogno di privilegi per MOSTRARE
-  niente: il collettore pubblica /run/bc250-memory/telemetry leggibile da
-  chiunque. Root serve solo per ACCENDERE la lettura, che ritocca la SMU.
+  As for the fan, the window needs no privileges to SHOW anything: the collector
+  publishes /run/bc250-memory/telemetry, which anyone can read. Root is only needed
+  to TURN ON the reading, which touches the SMU.
 
-  E la password si chiede davvero, perche' questa non e' una lettura come le
-  altre. Interrogare i sensori nella memoria passa dalla SMU, e la SMU e' lo
-  stesso chip che regge frequenze e tensioni: misurato il 19/09/2026, a un
-  secondo si incastra in mezz'ora e a tre in un'ora, e da li' si esce solo
-  riavviando. L'helper impone un tetto di dieci minuti e una pausa fra una
-  sessione e l'altra, ma chi la accende deve sapere che sta accendendo qualcosa.
+  And the password is really asked for, because this is not a reading like the
+  others. Querying the sensors in the memory goes through the SMU, and the SMU is
+  the same chip that holds clocks and voltages: measured on 19/09/2026, at one
+  second it jams within half an hour and at three within an hour, and only a reboot
+  gets out of it. The helper sets a limit of ten minutes and a pause between
+  sessions, but whoever turns it on must know they are turning something on.
 
-  auth_admin_keep e non auth_admin: dieci minuti finiscono presto, e chi sta
-  guardando scaldare la memoria durante un banco non deve digitare la password
-  a ogni sessione.
+  auth_admin_keep and not auth_admin: ten minutes are soon over, and whoever is
+  watching the memory heat up during a benchmark must not type the password at
+  every session.
 
-  ⚠️ polkit lega l'autorizzazione al PERCORSO del programma, non al nome: se un
-  giorno l'helper si sposta, va cambiato anche qui.
+  ⚠️ polkit ties the authorization to the PATH of the program, not to its name: if
+  the helper ever moves, it has to be changed here too.
 -->
 <policyconfig>
   <vendor>SkillFishOS</vendor>

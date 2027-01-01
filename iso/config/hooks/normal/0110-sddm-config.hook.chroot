@@ -1,20 +1,19 @@
 #!/bin/sh
 set -e
-# Aspetto di SDDM: tema scuro e puntatore steampunk.
+# SDDM look: dark theme and steampunk pointer.
 #
-# L'accesso automatico NON si scrive qui. Prima c'era, con l'utente scritto a
-# mano come "live": ma con live-build l'utente creato da live-config si chiama
-# "user", quindi quell'impostazione nominava qualcuno che non esisteva e non
-# faceva niente. Lo decide a tempo di avvio skillfish-prepara-live, che il nome
-# se lo legge da /etc/passwd invece di indovinarlo, e che gira solo da live.
+# Autologin is NOT written here. It used to be, with the user hardcoded as
+# "live": but with live-build the user created by live-config is called "user",
+# so that setting named someone who did not exist and did nothing. It is decided
+# at boot time by skillfish-prepara-live, which reads the name from /etc/passwd
+# instead of guessing it, and runs only in the live session.
 
 mkdir -p /etc/sddm.conf.d
 
-# ⚠️ skillfish-brass, NON breeze. Questa riga diceva `breeze` da prima che il
-# nostro tema di accesso esistesse, e cosi' l'immagine scriveva a mano il tema
-# di serie sopra il nostro: la schermata di accesso della live e del sistema
-# installato era quella di KDE. Il tema arriva con skillfish-theme, che e'
-# nella lista 70.
+# ⚠️ skillfish-brass, NOT breeze. This line said `breeze` since before our
+# login theme existed, so the image wrote the stock theme by hand over ours:
+# the login screen of the live and installed system was KDE's. The theme comes
+# with skillfish-theme, which is in list 70.
 cat > /etc/sddm.conf.d/00-skillfish.conf << 'SDDM'
 [Theme]
 Current=skillfish-brass
@@ -28,17 +27,17 @@ MaximumUid=60000
 MinimumUid=1000
 SDDM
 
-# La sessione proposta al primo accesso: Plasma su X11, non Wayland.
+# The session offered at first login: Plasma on X11, not Wayland.
 #
-# ⚠️ QUI E NON SOLO NEL POSTINST DEL PACCHETTO. Nell'immagine skillfish-boot e'
-# gia' configurato dentro il squashfs: quando l'utente installa, dpkg non
-# riesegue niente, quindi il postinst non arriva mai a creare state.conf. Il
-# file va scritto adesso, nel chroot, e viene ereditato dal sistema installato.
+# ⚠️ HERE AND NOT ONLY IN THE PACKAGE POSTINST. In the image skillfish-boot is
+# already configured inside the squashfs: when the user installs, dpkg reruns
+# nothing, so the postinst never gets to create state.conf. The file has to be
+# written now, in the chroot, and the installed system inherits it.
 #
-# Senza, l'installazione nasce in WAYLAND: SDDM al primo accesso propone la
-# prima sessione dell'elenco e plasma.desktop viene prima di plasmax11.desktop.
-# Sulla BC-250 giriamo in X11 di proposito. Verificato installando davvero in
-# macchina virtuale il 12/09/2026: `loginctl` diceva Type=wayland.
+# Without it the installation is born in WAYLAND: at first login SDDM offers
+# the first session in the list and plasma.desktop comes before
+# plasmax11.desktop. On the BC-250 we run X11 on purpose. Verified by actually
+# installing in a virtual machine on 12/09/2026: `loginctl` said Type=wayland.
 if [ -x /usr/local/bin/skillfish-sessione-x11 ]; then
     /usr/local/bin/skillfish-sessione-x11
     echo "[sddm] sessione predefinita: $(grep -h Session= /var/lib/sddm/state.conf 2>/dev/null | tail -1)"

@@ -36,11 +36,11 @@ SFMON_EXT = ".sfmon"
 
 # the charts: (key, title, unit, [(series key, label, colour)], y_min, y_max, minimo)
 #
-# ⚠️ L'ULTIMO NUMERO E' LA CAMPATA MINIMA DELL'ASSE, e serve dove i bordi non si
-# sanno in anticipo. Con l'asse libero, meno una cosa si muove piu' sembra
-# drammatica: le temperature ferme fra 47 e 53 gradi riempivano il riquadro come
-# se stesse succedendo qualcosa. Carico e ventola non ne hanno bisogno, hanno
-# gia' lo zero sotto.
+# ⚠️ THE LAST NUMBER IS THE MINIMUM SPAN OF THE AXIS, needed where the edges are
+# not known in advance. With a free axis, the less something moves the more
+# dramatic it looks: temperatures sitting between 47 and 53 degrees filled the
+# box as if something were going on. Load and fan do not need it, they already
+# have zero at the bottom.
 GRAFICI = [
     ("temp", ("Temperature", "Temperatures"), "°C", [
         ("cpu_temp", "CPU", stile.PALETTE["sand"]), ("gpu_temp", "GPU", stile.ARANCIO),
@@ -52,12 +52,11 @@ GRAFICI = [
         ("tetto", ("Tetto GPU", "GPU ceiling"), stile.PALETTE["copper"])], 0, None, 0),
     ("load", ("Carico", "Load"), "%", [
         ("cpu_load", "CPU", stile.VERDE), ("gpu_load", "GPU", stile.AZZURRO)], 0, 100, 0),
-    # ⚠️ TRE LINEE, E QUELLA DI MEZZO PRIMA ERA L'UNICA - CON IL NOME SBAGLIATO.
-    # Quella che questo grafico chiamava "GPU" era power1_average, che su questo
-    # APU e' il consumo di TUTTO il pacchetto: 29,6 W a riposo contro i 4,1 W che
-    # la grafica tira davvero. La tabella metriche della SMU li tiene separati, e
-    # quale campo sia quale lo abbiamo misurato caricando un core alla volta
-    # invece di fidarci di un'intestazione.
+    # ⚠️ THREE LINES, AND THE MIDDLE ONE USED TO BE THE ONLY ONE - WRONGLY NAMED.
+    # What this chart called "GPU" was power1_average, which on this APU is the
+    # draw of the WHOLE package: 29,6 W at idle against the 4,1 W the graphics
+    # really pull. The SMU metrics table keeps them apart, and we measured which
+    # field is which by loading one core at a time instead of trusting a header.
     ("power", ("Potenza", "Power"), "W", [
         ("apu_w", "APU", stile.OTTONE), ("cpu_w", "CPU", stile.PALETTE["lime"]),
         ("gpu_w", "GPU", stile.COL_VOLT)], 0, None, 0),
@@ -69,34 +68,33 @@ GRAFICI = [
         ("gtt_used", "GTT", stile.PALETTE["copper"])], 0, None, 0),
 ]
 REC_KEYS = [k for _g, _t, _u, serie, _lo, _hi, _m in GRAFICI for k, _e, _c in serie]
-# ⚠️ Le registrazioni vecchie chiamavano "gpu_w" il consumo del pacchetto. Da
-# oggi quel nome vuol dire la GPU e basta, quindi una registrazione di prima
-# riaperta qui mostrerebbe 30 W sulla linea della GPU. Non si puo' indovinare
-# quale delle due cose sia un file vecchio, e riscrivere la storia e' peggio:
-# resta scritto qui.
+# ⚠️ Old recordings called the package draw "gpu_w". From now on that name
+# means the GPU only, so an earlier recording reopened here would show 30 W on
+# the GPU line. There is no way to guess which of the two an old file is, and
+# rewriting history is worse: it is noted here.
 # names the first Monitor used in its .sfmon files
 VECCHI_NOMI = {"gpu_util": "gpu_load", "gpu_freq": "gpu_mhz", "gpu_power": "gpu_w", "vram": "vram_used"}
 _TOPO = {}
 
 
-# ⚠️ I TRE CONSUMI NON SI LEGGONO DA QUI, E NON DEVONO TORNARE A FARLO. Stanno
-# nella tabella metriche della SMU, e ogni lettura di quel file e' un messaggio
-# alla SMU. Il 20/09/2026 questa pagina e skillfish-hud-val la leggevano ognuno
-# per conto suo, piu' volte al secondo: traffico verso la SMU raddoppiato, e la
-# scheda si e' riavviata da sola TRE VOLTE in mezz'ora - la SMU smette di
-# rispondere, le letture hwmon si piantano nel kernel, fand sfonda il suo
-# watchdog e il watchdog hardware resetta la macchina.
+# ⚠️ THE THREE POWER DRAWS ARE NOT READ FROM HERE, AND MUST NOT GO BACK TO IT.
+# They are in the SMU metrics table, and every read of that file is a message
+# to the SMU. On 20/09/2026 this page and skillfish-hud-val each read it on
+# their own, several times a second: traffic to the SMU doubled, and the board
+# rebooted by itself THREE TIMES in half an hour - the SMU stops answering,
+# hwmon reads hang in the kernel, fand blows its watchdog and the hardware
+# watchdog resets the machine.
 #
 # Exactly one program reads the table, skillfish-gpu-freq-sampler, every two
 # seconds, and publishes the three numbers here. Reading this file costs nothing
 # and talks to nobody.
 POTENZE = "/run/skillfish-potenze"
-# se il campionatore non gira, un numero fermo da un'ora e' peggio di nessuno
+# if the sampler is not running, an hour-old number is worse than none
 POTENZE_SCADENZA = 10.0
 
 
 def potenze():
-    """{apu_w, cpu_w, gpu_w} in watt, per quel che il campionatore pubblica."""
+    """{apu_w, cpu_w, gpu_w} in watts, as far as the sampler publishes them."""
     try:
         if time.time() - os.path.getmtime(POTENZE) > POTENZE_SCADENZA:
             return {}
@@ -110,8 +108,8 @@ def potenze():
             try:
                 fuori[chiave] = float(pezzo)
             except ValueError:
-                # Una riga storta in /run: si salta quel valore e si tengono gli
-                # altri due. Meglio due consumi su tre che nessuno.
+                # A bad line in /run: skip that value and keep the other two.
+                # Two power draws out of three beat none.
                 pass
     return fuori
 
@@ -209,8 +207,8 @@ def leggi_tutto():
                 v["gpu_load"] = float(fh.read().strip())
         except Exception:
             v["gpu_load"] = None
-    # I tre consumi separati vincono su qualunque ripiego: il battito e
-    # power1_average danno tutti e due il pacchetto intero.
+    # The three separate draws win over any fallback: the heartbeat and
+    # power1_average both give the whole package.
     v.update(potenze())
     v.setdefault("apu_w", v.get("gpu_w"))
     v["gpu_mv"] = hwmon_valore("amdgpu", "in0_input")
@@ -756,8 +754,8 @@ class DisegnoScheda(QWidget):
             self._minuteria(p, rett)
             self._memoria(p, rett, penna, k)
         except Exception:
-            # Un disegno che si rompe non deve portarsi via la finestra: la
-            # scheda resta vuota e tutto il resto continua a funzionare.
+            # A drawing that breaks must not take the window with it: the card
+            # stays empty and everything else keeps working.
             pass
         finally:
             if p.isActive():

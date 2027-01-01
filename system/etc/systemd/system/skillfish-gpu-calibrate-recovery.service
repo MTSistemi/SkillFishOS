@@ -1,15 +1,15 @@
 [Unit]
-# Rete di sicurezza della taratura della GPU.
+# Safety net of the GPU calibration.
 #
-# Tarare vuol dire, per mestiere, provare valori che possono piantare la
-# macchina. Prima di toccare la curva, skillfish-gpu-calibrate lascia un
-# segnaposto con dentro la curva buona di partenza. Se la scheda si pianta a
-# meta' taratura e riparte, questo servizio trova il segnaposto e rimette quella
-# curva PRIMA che parta il governor — cioe' prima che qualcuno possa ritrovarsi
-# di nuovo al valore che ha appena piantato la macchina.
+# Calibrating means, by its very nature, trying values that can hang the
+# machine. Before touching the curve, skillfish-gpu-calibrate leaves a marker
+# holding the good starting curve. If the board hangs halfway through and
+# restarts, this service finds the marker and puts that curve back BEFORE the
+# governor starts - that is before anyone can find themselves again at the value
+# that just hung the machine.
 #
-# ⚠️ Deve girare prima del governor, se no il governor legge la curva cattiva e
-# la applica per tutto il tempo che ci mettiamo a correggerla.
+# ⚠️ It must run before the governor, otherwise the governor reads the bad curve
+# and applies it for as long as it takes us to correct it.
 Description=SkillFishOS - rimette la curva GPU se una taratura e' rimasta a meta'
 DefaultDependencies=no
 After=local-fs.target

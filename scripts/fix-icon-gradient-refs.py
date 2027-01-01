@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Ripara i riferimenti a gradienti orfani nel tema SkillFishSteampunk.
+"""Repairs orphaned gradient references in the SkillFishSteampunk theme.
 
-Ogni icona definisce i propri gradienti <prefisso>_<suffisso> (brass, brassR,
-copper, glow, recess, rivet, sh). Un bug di generazione ha lasciato in 88 file
-dei riferimenti url(#<ALTRA_icona>_<suffisso>) che qtsvg >= 6.10.2-9 non
-risolve piu -> l'elemento non viene dipinto e l'icona appare vuota.
+Each icon defines its own gradients <prefix>_<suffix> (brass, brassR,
+copper, glow, recess, rivet, sh). A generation bug left, in 88 files,
+references url(#<OTHER_icon>_<suffix>) that qtsvg >= 6.10.2-9 no longer
+resolves -> the element is not painted and the icon looks empty.
 
-Fix: riscrive ogni riferimento orfano usando il gradiente OMONIMO del file
-stesso (stesso suffisso). Se il file non ha quel suffisso, lo segnala e NON
-tocca il file.
+Fix: rewrite each orphaned reference using the file's own gradient of the SAME
+NAME (same suffix). If the file lacks that suffix, report it and do NOT touch
+the file.
 """
 import re, sys, pathlib, collections
 
@@ -18,7 +18,7 @@ APPLY = "--apply" in sys.argv
 SUFFIXES = ["brassR", "brass", "copper", "glow", "recess", "rivet", "sh"]
 
 def own_prefix(defined):
-    """Deduce il prefisso proprio del file dagli id definiti."""
+    """Infers the file's own prefix from the defined ids."""
     cand = collections.Counter()
     for d in defined:
         for s in SUFFIXES:
@@ -64,8 +64,8 @@ if len(report) > 40:
     print(f"  ... e altre {len(report)-40} righe")
 print(f"\n=== {'APPLICATO' if APPLY else 'DRY-RUN'}: {files_changed} file, {changed} riferimenti riscritti, {skipped} saltati ===")
 
-# Uscita non-zero se restano riferimenti rotti: in dry-run e' la guardia CI
-# (qtsvg >= 6.10.2-9 non dipinge gli elementi con paint irrisolvibile ->
-# icone vuote nel menu), in --apply segnala i casi che non ha saputo riparare.
+# Non-zero exit if broken references remain: in dry-run this is the CI guard
+# (qtsvg >= 6.10.2-9 does not paint elements with unresolvable paint ->
+# empty icons in the menu), with --apply it flags what it could not repair.
 if skipped or (files_changed and not APPLY):
     sys.exit(1)

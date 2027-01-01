@@ -1,30 +1,30 @@
 #!/bin/bash
-# Costruisce l'immagine live-build con KDE. Da lanciare sulla BC-250.
+# Builds the live-build image with KDE. To be run on the BC-250.
 #
-#   scripts/costruisci-iso.sh              costruzione da capo
-#   scripts/costruisci-iso.sh riprendi     riprende dopo un'interruzione
+#   scripts/costruisci-iso.sh              build from scratch
+#   scripts/costruisci-iso.sh riprendi     resume after an interruption
 #
-# La scheda e' anche la console di casa: si costruisce con priorita' bassa su
-# CPU e disco, cosi' se qualcuno si mette a giocare non se ne accorge. Ci mette
-# di piu', ma nessuno ha fretta.
+# The board is also the home console: build at low CPU and disk priority, so
+# anyone who starts playing does not notice. It takes longer, but nobody is in a
+# hurry.
 #
-# Non si chiama "lb build" diretto: build.sh applica prima una toppa a
-# live-build (che con --linux-packages none non copierebbe mai il kernel
-# nell'immagine) e poi chiama lb. Saltarlo produrrebbe una ISO senza kernel.
+# Do not call "lb build" directly: build.sh first patches live-build (which with
+# --linux-packages none would never copy the kernel into the image) and then
+# calls lb. Skipping it would produce an ISO without a kernel.
 #
-# ⚠️ COSA E' SUCCESSO IL 15/08/2026, ED E' IL MOTIVO DELLA MODALITA' "riprendi"
-# La costruzione e' morta a fine fase chroot con
+# ⚠️ WHAT HAPPENED ON 15/08/2026, THE REASON FOR THE "riprendi" MODE
+# The build died at the end of the chroot stage with
 #     umount: .../chroot/proc: target is busy
-# senza che un solo processo stesse usando quel punto di mount (verificato con
-# fuser e leggendo /proc/*/root): e' un montaggio propagato a un altro spazio
-# dei nomi, e si stacca solo con `umount -l`. Ripartire da zero avrebbe voluto
-# dire rifare ore di chroot per un difetto di dieci secondi.
+# with not a single process using that mount point (checked with fuser and by
+# reading /proc/*/root): it is a mount propagated to another namespace, and only
+# `umount -l` detaches it. Starting over would have meant redoing hours of chroot
+# for a ten-second defect.
 #
-# E c'era un secondo colpo dietro: la coda di `lb chroot` scrive `chroot.files`
-# (chroot:64, `Chroot chroot "ls -lR" > chroot.files`). Morendo prima, non lo
-# aveva scritto, e la fase finale si fermava subito dopo con
+# And there was a second blow behind it: the tail of `lb chroot` writes
+# `chroot.files` (chroot:64, `Chroot chroot "ls -lR" > chroot.files`). Dying
+# before that, it had not written it, and the final stage stopped right away with
 #     cp: cannot stat 'chroot.files': No such file or directory
-# Un errore che non nomina la causa vera ed e' facile scambiare per altro.
+# An error that does not name the real cause and is easily taken for something else.
 set -u
 export LC_ALL=C
 
@@ -35,10 +35,10 @@ LOG=/root/build-live-kde.log
 
 cd "$ALBERO" || { echo "ALBERO ASSENTE: $ALBERO"; exit 1; }
 
-# --- residui di una costruzione interrotta ----------------------------------
-# Vanno tolti sempre, anche prima di una costruzione da capo: `rm -rf chroot`
-# su una cartella con dentro un mount fallisce a meta' e lascia un albero
-# monco, che poi da' errori incomprensibili tre fasi piu' avanti.
+# --- leftovers of an interrupted build --------------------------------------
+# They must always be removed, even before a build from scratch: `rm -rf chroot`
+# on a folder with a mount inside fails halfway and leaves a maimed tree, which
+# then gives incomprehensible errors three stages later.
 pulisci_montaggi() {
     local trovati=0
     while read -r M; do
@@ -56,8 +56,8 @@ pulisci_montaggi
 if [ "$MODO" = "riprendi" ]; then
     echo
     echo "=== ripresa: si rifa' solo quello che manca ==="
-    # chroot.files: se il chroot e' completo ma il file non c'e', lo si
-    # rigenera con lo stesso comando di live-build invece di rifare tutto.
+    # chroot.files: if the chroot is complete but the file is missing, regenerate
+    # it with the same live-build command instead of redoing everything.
     if [ -d chroot/usr ] && [ ! -f chroot.files ]; then
         echo "   chroot.files mancante, lo rigenero (come fa lb chroot)"
         chroot chroot ls -lR > chroot.files 2>/dev/null
@@ -101,10 +101,9 @@ fi
 
 echo
 echo "=== le correzioni ci sono tutte? ==="
-# Ognuna e' costata una prova di installazione per essere trovata. Costruire
-# un'immagine che ne sia priva vorrebbe dire rifare tutto: meglio fermarsi
-# adesso che accorgersene fra tre ore.
-controlla() {   # $1 = descrizione, $2 = file, $3 = testo che deve esserci
+# Each one cost an installation test to find. Building an image without it would
+# mean redoing everything: better to stop now than find out in three hours.
+controlla() {   # $1 = description, $2 = file, $3 = text that must be there
     if grep -q -- "$3" "$2" 2>/dev/null; then
         echo "   $1"
     else
@@ -137,8 +136,8 @@ controlla "i servizi vengono abilitati E verificati" \
 
 echo
 echo "=== la ISO precedente si mette da parte, non si butta ==="
-# E' l'unica immagine di cui sappiamo che si installa e si avvia: finche' la
-# nuova non e' provata, quella vecchia resta la rete di sicurezza.
+# It is the only image we know installs and boots: until the new one is tested,
+# the old one stays as the safety net.
 for I in "$ALBERO"/*.iso; do
     [ -e "$I" ] || continue
     mv -f "$I" "$I.precedente"

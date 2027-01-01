@@ -1,41 +1,40 @@
 #!/bin/bash
-# Abilita i servizi di SkillFishOS che il postinst dei pacchetti non riesce ad
-# abilitare, e VERIFICA che ci sia riuscito.
+# Enables the SkillFishOS services that the package postinst fails to enable,
+# and VERIFIES that it worked.
 #
-# ⚠️ IL GUASTO CHE HA FATTO NASCERE QUESTO GANCIO (16/08/2026)
-# Il postinst di skillfish-base fa `systemctl enable` per sei servizi. Dentro
-# il chroot di live-build **nessuno dei sei attecchisce**: alla fine della
-# costruzione /etc/systemd/system/multi-user.target.wants non contiene nessuno
-# di loro. Gli stessi `systemctl enable` scritti in un GANCIO funzionano
-# invece benissimo: i tre servizi abilitati dagli hook 0070, 0090 e 0112 il
-# collegamento ce l'hanno. Il motivo di questa differenza non e' accertato;
-# quello che conta e' che il risultato si misura, ed e' misurato qui sotto.
+# ⚠️ THE FAULT THAT GAVE BIRTH TO THIS HOOK (16/08/2026)
+# The skillfish-base postinst runs `systemctl enable` for six services. In the
+# live-build chroot **none of the six sticks**: at the end of the build
+# /etc/systemd/system/multi-user.target.wants holds none of them. The same
+# `systemctl enable` written in a HOOK works fine instead: the three services
+# enabled by hooks 0070, 0090 and 0112 do have the link. The reason for this
+# difference is not established; what counts is that the result can be
+# measured, and it is measured below.
 #
-# Come si e' visto: installando la ISO in macchina virtuale, ssh.service
-# risultava fallito con "sshd: no hostkeys available -- exiting". Le chiavi le
-# toglie apposta l'hook 8050 (se restassero, ogni installazione al mondo
-# avrebbe le stesse chiavi), e a rigenerarle dovrebbe essere
-# skillfish-sshd-keygen, che pero' era `disabled`.
+# How it showed up: installing the ISO in a virtual machine, ssh.service had
+# failed with "sshd: no hostkeys available -- exiting". Hook 8050 removes the
+# keys on purpose (if they stayed, every installation in the world would have
+# the same keys), and skillfish-sshd-keygen should regenerate them, but it was
+# `disabled`.
 #
-# Tirando quel filo sono venuti fuori gli altri cinque, e uno fa molto piu'
-# male di ssh: **skillfish-core-unlock**, cioe' lo sblocco degli otto core.
-# Sarebbe uscita un'immagine in cui la funzione di punta del prodotto e'
-# semplicemente spenta, e nessuno se ne sarebbe accorto guardando il codice,
-# perche' il codice e' giusto.
+# Pulling that thread brought out the other five, and one hurts much more than
+# ssh: **skillfish-core-unlock**, the eight core unlock. An image would have
+# shipped with the product's flagship feature simply off, and nobody would have
+# noticed reading the code, because the code is right.
 #
-# ⚠️ skillfish-core-unlock viene ABILITATO ma di serie NON PARTE: dal 16/08 e'
-# subordinato al segnaposto /etc/skillfish/core-unlock.abilitato, che crea
-# SkillFishOS Tuner quando l'utente lo chiede. Un'unita' abilitata e ferma per
-# condizione e' lo stato giusto, non un difetto: cosi' basta creare il file per
-# accenderlo, senza dover anche abilitare il servizio.
+# ⚠️ skillfish-core-unlock gets ENABLED but by default does NOT START: since
+# 16/08 it depends on the marker /etc/skillfish/core-unlock.abilitato, which
+# SkillFishOS Tuner creates when the user asks. A unit that is enabled and held
+# by a condition is the right state, not a defect: creating the file is enough
+# to turn it on, without also having to enable the service.
 #
-# I servizi hardware hanno gia' la loro guardia (ExecCondition con
-# skillfish-is-bc250): abilitarli su un computer che non e' una BC-250 non fa
-# danni, l'unita' viene semplicemente saltata.
+# The hardware services already have their guard (ExecCondition with
+# skillfish-is-bc250): enabling them on a computer that is not a BC-250 does no
+# harm, the unit is just skipped.
 #
-# ⚠️ QUESTO GANCIO FALLISCE LA COSTRUZIONE se un servizio non si abilita.
-# E' voluto. Un'immagine che si costruisce benissimo e arriva all'utente con
-# gli otto core spenti e SSH morto e' peggio di una costruzione che si ferma.
+# ⚠️ THIS HOOK FAILS THE BUILD if a service does not get enabled.
+# That is intended. An image that builds fine and reaches the user with the
+# eight cores off and SSH dead is worse than a build that stops.
 set -u
 
 SERVIZI="
@@ -63,20 +62,19 @@ skillfish-dp-hotswap.service
 
 mancanti=0
 for S in $SERVIZI; do
-    # Se l'unita' non esiste non e' un guasto: puo' arrivare da un pacchetto
-    # che in questa immagine non c'e'. Si salta dicendolo.
+    # A missing unit is not a fault: it may come from a package that is not in
+    # this image. Skip it and say so.
     if [ ! -f "/etc/systemd/system/$S" ] && [ ! -f "/lib/systemd/system/$S" ] \
        && [ ! -f "/usr/lib/systemd/system/$S" ]; then
         echo "[servizi] $S non c'e' in questa immagine, salto"
         continue
     fi
 
-    # ⚠️ Lo sblocco degli 8 core si abilita SOLO se l'unita' presente
-    # nell'immagine sa fermarsi da sola. I file arrivano dal .deb pubblicato,
-    # non dal nostro albero: se skillfish-base e' piu' vecchio delle guardie,
-    # abilitarlo vorrebbe dire costruire una ISO che riavvia la scheda durante
-    # l'installazione. Non si perde niente a lasciarlo spento: dal 16/08/2026
-    # lo sblocco e' comunque su richiesta.
+    # ⚠️ The 8 core unlock is enabled ONLY if the unit in the image can stop by
+    # itself. The files come from the published .deb, not from our tree: if
+    # skillfish-base is older than the guards, enabling it would mean building
+    # an ISO that reboots the board during installation. Nothing is lost by
+    # leaving it off: since 16/08/2026 the unlock is on request anyway.
     if [ "$S" = "skillfish-core-unlock.service" ]; then
         U=$(find /etc/systemd/system /lib/systemd/system /usr/lib/systemd/system \
                  -maxdepth 1 -name "$S" -type f 2>/dev/null | head -1)
@@ -90,9 +88,9 @@ for S in $SERVIZI; do
 
     systemctl enable "$S" >/dev/null 2>&1 || true
 
-    # La verifica e' il punto di tutto il gancio: `systemctl enable` puo'
-    # uscire con successo senza aver creato niente, ed e' esattamente quello
-    # che succedeva nel postinst.
+    # The check is the point of the whole hook: `systemctl enable` can exit
+    # successfully without having created anything, and that is exactly what
+    # happened in the postinst.
     if find /etc/systemd/system -name "$S" -type l 2>/dev/null | grep -q .; then
         echo "[servizi] $S abilitato"
     else

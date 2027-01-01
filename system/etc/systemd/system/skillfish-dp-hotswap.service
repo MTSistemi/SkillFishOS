@@ -5,11 +5,11 @@ Before=display-manager.service
 
 [Service]
 Type=simple
-# ⚠️ La guardia hardware sta QUI e non solo nel postinst di
-# skillfish-base. Prima veniva iniettata con una sed al momento
-# dell'installazione: funziona, ma basta che qualcosa riscriva questo
-# file dopo e la macchina resta scoperta. Su un PC che non e' una
-# BC-250 il servizio parte, non trova le CU e fallisce a ogni avvio.
+# ⚠️ The hardware guard is HERE and not only in the postinst of
+# skillfish-base. It used to be injected with a sed at installation
+# time: it works, but if anything rewrites this file afterwards the
+# machine is left unprotected. On a PC that is not a BC-250 the service
+# starts, finds no CUs and fails at every boot.
 ExecCondition=/usr/local/bin/skillfish-is-bc250
 ExecStart=/usr/local/bin/skillfish-dp-hotswap.sh
 Restart=always

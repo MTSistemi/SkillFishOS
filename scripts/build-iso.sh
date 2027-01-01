@@ -1,31 +1,30 @@
 #!/bin/bash
-# Costruisce una ISO di SkillFishOS e la verifica.
+# Builds a SkillFishOS ISO and verifies it.
 #
-# Stava solo su /root della scheda di sviluppo, quindi non era ripetibile da
-# nessun altro e non aveva storia. Ora sta nel repo.
+# It lived only in /root on the development board, so nobody else could repeat it
+# and it had no history. Now it is in the repo.
 #
-# LA COMPRESSIONE LA DECIDE IL FLAG, NON eggs.yaml
-# Questo e' il dettaglio che costa un'ora di build se lo si sbaglia. Avevo
-# impostato `compression: xz -Xbcj x86 -b 1M` in /etc/penguins-eggs.d/eggs.yaml
-# e il comando realmente eseguito era `-comp zstd -b 1M -Xcompression-level 3`.
-# eggs sceglie in base a un flag di `produce`:
+# COMPRESSION IS DECIDED BY THE FLAG, NOT BY eggs.yaml
+# This is the detail that costs an hour of build if you get it wrong. I had set
+# `compression: xz -Xbcj x86 -b 1M` in /etc/penguins-eggs.d/eggs.yaml and the
+# command actually run was `-comp zstd -b 1M -Xcompression-level 3`.
+# eggs chooses based on a flag of `produce`:
 #
-#   (nessuno)       zstd -Xcompression-level 3      veloce, immagine grossa
+#   (none)          zstd -Xcompression-level 3      fast, big image
 #   -S --standard   xz -b 1M
 #   -p --pendrive   zstd -b 1M -Xcompression-level 15
 #   -m --max        xz -Xbcj x86 -b 1M
 #
-# Misurato su 641 MB di binari, -m vale il 13% in meno di -comp xz liscio: il
-# filtro BCJ x86 riscrive gli indirizzi dei salti prima di comprimere e il
-# blocco da 1 MB allarga la finestra di ricerca delle ripetizioni. Si paga in
-# tempo di costruzione, il che per una ISO che si scarica migliaia di volte e'
-# un ottimo cambio.
+# Measured on 641 MB of binaries, -m is 13% smaller than plain -comp xz: the x86
+# BCJ filter rewrites jump addresses before compressing and the 1 MB block widens
+# the window searched for repetitions. The price is build time, which for an ISO
+# downloaded thousands of times is an excellent trade.
 #
-# Gli altri flag: -n nessuna interazione, -N nessuna icona di eggs sul desktop,
-# -K il kernel da mettere nell'immagine. NON usare -i: includerebbe /root, cioe'
-# il nostro banco di lavoro, dentro l'immagine pubblica.
+# The other flags: -n no interaction, -N no eggs icon on the desktop, -K the
+# kernel to put in the image. Do NOT use -i: it would include /root, that is our
+# workbench, in the public image.
 #
-# Uso:  sudo bash build-iso.sh 7.1.7-skillfishos-generic SkillFishOS-26.06.3-Aetherium-Generic-amd64.iso
+# Usage:  sudo bash build-iso.sh 7.1.7-skillfishos-generic SkillFishOS-26.06.3-Aetherium-Generic-amd64.iso
 set -u
 
 KVER="${1:-}"
@@ -73,101 +72,96 @@ else
     echo "FAIL-KERNELPKGOLD" > "$ST"; exit 1
 fi
 
-# --- profilo di overclock di sicurezza, per la durata della build ----------
-# L'immagine si costruisce dal sistema vivo, quindi /etc/bc250-smu-oc.conf ci
-# finisce COM'E'. Sulla scheda di sviluppo c'e' il profilo di Mattia, che e'
-# tarato su QUESTO esemplare: spedirlo vorrebbe dire applicare il suo overclock
-# alla scheda di chiunque installi, e la lotteria del silicio non la si vince
-# per procura. La ISO 26.06.3 costruita senza questo accorgimento imbarcava
-# frequency = 3600.
+# --- safe overclock profile, for the duration of the build ----------------
+# The image is built from the live system, so /etc/bc250-smu-oc.conf goes in AS
+# IS. The development board has Mattia's profile, tuned on THIS unit: shipping
+# it would apply his overclock to the board of whoever installs, and you cannot
+# win the silicon lottery by proxy. ISO 26.06.3, built without this precaution,
+# shipped frequency = 3600.
 #
-# Il trap fa il ripristino anche se la build fallisce a meta' o viene
-# interrotta: senza, la scheda resterebbe a 3500 e ce ne accorgeremmo tardi.
+# The trap restores even if the build fails halfway or is interrupted: without
+# it the board would stay at 3500 and we would find out late.
 OCF=/etc/bc250-smu-oc.conf
 OCBAK=/root/oc.conf.user
 GOVF=/etc/cyan-skillfish-governor/config.toml
 GOVBAK=/root/governor.conf.user
 
-# --- e la lingua di partenza dell'immagine --------------------------------
-# Stessa storia: /etc/default/locale finisce nell'immagine com'e', e sulla
-# scheda di sviluppo dice it_IT. Ecco perche' la live partiva in italiano anche
-# per chi in Italia non ci vive. La ISO deve partire in INGLESE e lasciare
-# scegliere la lingua all'installazione: e' quello che ci siamo detti dopo la
-# recensione, ed e' anche la scelta sensata per una distro che si scarica da
-# mezzo mondo.
+# --- and the image's default language -------------------------------------
+# Same story: /etc/default/locale ends up in the image as is, and on the
+# development board it says it_IT. That is why the live started in Italian even
+# for people who do not live in Italy. The ISO must start in ENGLISH and let the
+# language be chosen at installation: that is what we agreed after the review,
+# and it is also the sensible choice for a distro downloaded from half the world.
 LOCF=/etc/default/locale
 LOCBAK=/root/locale.user
 
-# --- e la tabella ACPI della BC-250 ---------------------------------------
-# Stessa storia ancora una volta, e questa faceva danno vero. La scheda ha la
-# SSDT con i P-state iniettata via GRUB (GRUB_EARLY_INITRD_LINUX_CUSTOM +
-# /boot/SkillFishOS-acpi.cpio). Tutti e due finiscono nell'immagine, quindi
-# l'edizione GENERIC arrivava sul PC di chiunque con la tabella della BC-250 gia'
-# attiva. La tabella si aggancia a \_PR.P000..P00F, che su un'altra macchina non
-# esistono: misurate 32 righe di "ACPI BIOS Error (bug): Could not resolve
-# symbol" a ogni avvio, installando la Generic in macchina virtuale.
-# La guardia dentro skillfish-acpi-pstates non serviva a niente qui: impedisce di
-# ATTIVARE la tabella, ma l'immagine se la portava dietro gia' attivata.
+# --- and the BC-250 ACPI table --------------------------------------------
+# Same story once more, and this one did real damage. The board has the SSDT with
+# the P-states injected via GRUB (GRUB_EARLY_INITRD_LINUX_CUSTOM +
+# /boot/SkillFishOS-acpi.cpio). Both end up in the image, so the GENERIC edition
+# reached anyone's PC with the BC-250 table already enabled. The table attaches
+# to \_PR.P000..P00F, which do not exist on another machine: 32 lines of
+# "ACPI BIOS Error (bug): Could not resolve symbol" measured at every boot,
+# installing Generic in a virtual machine.
+# The guard inside skillfish-acpi-pstates was no use here: it prevents ENABLING
+# the table, but the image carried it already enabled.
 ACPIMARK=/root/acpi-da-riattivare
 
-# --- e la tastiera, che nell'immagine finisce com'e' sulla scheda ------------
-# ⚠️ TROVATO PROVANDO LA LIVE il 26/08/2026: scrivendo nel terminale i due punti
-# uscivano «ç» e la barra verticale «§». La scheda di sviluppo ha la tastiera
-# italiana, e /etc/default/keyboard finisce nell'immagine tale e quale — quindi
-# un polacco o un brasiliano si ritrovano una tastiera italiana. E' la stessa
-# storia della lingua, e si sistema allo stesso modo: nell'immagine si spedisce
-# «us», poi l'installatore chiede all'utente quale vuole.
+# --- and the keyboard, which goes into the image as set on the board ---------
+# ⚠️ FOUND TESTING THE LIVE on 26/08/2026: typing a colon in the terminal gave
+# «ç» and the pipe gave «§». The development board has an Italian keyboard, and
+# /etc/default/keyboard goes into the image unchanged — so a Polish or Brazilian
+# user gets an Italian keyboard. Same story as the language, same fix: the image
+# ships with «us», then the installer asks the user which one they want.
 KBDF=/etc/default/keyboard
 KBDBAK=/root/keyboard.user
 
-# --- il nome della macchina -------------------------------------------------
-# L'immagine Generic si chiamava «BC-250» anche su un PC normale, perche' eggs
-# clona questa scheda. Si vede nel prompt del terminale e in rete.
+# --- the machine name ------------------------------------------------------
+# The Generic image was called «BC-250» even on a normal PC, because eggs clones
+# this board. It shows in the terminal prompt and on the network.
 HOSTF=/etc/hostname
 HOSTBAK=/root/hostname.user
 
-# --- e la riga di comando del kernel ----------------------------------------
-# ⚠️ TROVATO IL 01/09/2026. /etc/default/grub finisce nell'immagine com'e', e
-# Calamares ci genera sopra il grub.cfg del sistema installato: qualunque
-# parametro che teniamo sulla scheda per prova arriverebbe sul PC di chiunque.
-# Il caso concreto e' amdgpu.gpu_recovery=0, che stiamo provando qui perche' su
-# questo hardware un reset della GPU si porta via la macchina - ma il kernel si
-# marchia da solo («Setting dangerous option») e la prova non e' finita.
+# --- and the kernel command line --------------------------------------------
+# ⚠️ FOUND ON 01/09/2026. /etc/default/grub goes into the image as is, and
+# Calamares generates the installed system's grub.cfg from it: any parameter we
+# keep on the board for testing would reach everyone's PC. The case at hand is
+# amdgpu.gpu_recovery=0, which we are testing here because on this hardware a
+# GPU reset takes the machine down - but the kernel flags itself
+# («Setting dangerous option») and the test is not over.
 #
-# Si toglie SOLO quello che sta in questa lista. tsc=directsync resta: e' una
-# scelta fatta, non un esperimento. E i parametri bc250_* servono all'edizione
-# BC-250.
+# ONLY what is in this list is removed. tsc=directsync stays: it is a decision
+# taken, not an experiment. And the bc250_* parameters are needed by the BC-250
+# edition.
 GRUBF=/etc/default/grub
 GRUBBAK=/root/grub.default.user
-# Questi non escono MAI dalla scheda.
+# These NEVER leave the board.
 PARAMETRI_FUORI_DALLA_ISO="amdgpu.gpu_recovery="
 
-# ⚠️ E QUESTI ESCONO SOLO NELL'EDIZIONE BC-250. Trovato il 01/09/2026
-# guardando la riga di comando di una Generic INSTALLATA in macchina
-# virtuale: si portava dietro i parametri della scheda.
-# amdgpu.bc250_cc_write_mode su un PC normale viene ignorato, ma
-# ttm.pages_limit FISSA il limite a 6 GB qualunque sia la RAM della
-# macchina: su un PC da 4 GB e' troppo, su uno da 64 e' troppo poco.
-# E' la stessa famiglia della tabella ACPI della BC-250 che per mesi
-# abbiamo spedito a tutti.
+# ⚠️ AND THESE LEAVE ONLY IN THE BC-250 EDITION. Found on 01/09/2026 looking at
+# the command line of a Generic INSTALLED in a virtual machine: it carried the
+# board's parameters.
+# amdgpu.bc250_cc_write_mode is ignored on a normal PC, but ttm.pages_limit FIXES
+# the limit at 6 GB whatever the machine's RAM: on a 4 GB PC that is too much,
+# on a 64 GB one too little.
+# Same family as the BC-250 ACPI table we shipped to everyone for months.
 PARAMETRI_SOLO_BC250="amdgpu.bc250_cc_write_mode= ttm.pages_limit= ttm.page_pool_size="
 case "$FINAL" in
     *BC250*) ;;
     *) PARAMETRI_FUORI_DALLA_ISO="$PARAMETRI_FUORI_DALLA_ISO $PARAMETRI_SOLO_BC250" ;;
 esac
 
-# ⚠️ UN BACKUP RIMASTO DA UNA BUILD INTERROTTA RIMETTE VALORI VECCHI SOPRA A
-# QUELLI VIVI. Le righe `[ -f "$X" ] || cp ...` piu' sotto salvano solo se il
-# file non c'e' gia': serve a non sovrascrivere il backup buono se la stessa
-# build ripassa di li'. Ma se una build PRECEDENTE e' morta prima del
-# ripristino, quel file resta - e alla fine di QUESTA build viene rimesso al
-# posto della configurazione attuale.
-# Il 31/08/2026 e' successo davvero: finita la ISO, la scheda si e' ritrovata
-# l'overclock a 3900, valore di una sessione vecchia, al posto dei 3700
-# dell'utente. E la build aveva scritto «profilo overclock dell'utente
-# ripristinato», quindi sembrava tutto a posto.
-# Qui i residui si mettono da parte con la data: la configurazione VIVA e'
-# l'unica verita', e quella si salva adesso.
+# ⚠️ A BACKUP LEFT BY AN INTERRUPTED BUILD PUTS OLD VALUES BACK OVER THE LIVE
+# ONES. The `[ -f "$X" ] || cp ...` lines below save only if the file is not
+# already there: this avoids overwriting the good backup if the same build goes
+# through again. But if a PREVIOUS build died before restoring, that file stays -
+# and at the end of THIS build it is put in place of the current configuration.
+# It really happened on 31/08/2026: with the ISO done, the board found itself
+# with the overclock at 3900, a value from an old session, instead of the user's
+# 3700. And the build had written «profilo overclock dell'utente ripristinato»,
+# so everything looked fine.
+# Here leftovers are set aside with the date: the LIVE configuration is the only
+# truth, and that one is saved now.
 for _vecchio in "$OCBAK" "$GOVBAK" "$LOCBAK" "$KBDBAK" "$HOSTBAK" "$GRUBBAK"; do
     if [ -f "$_vecchio" ]; then
         mv -f "$_vecchio" "$_vecchio.interrotta-$(date +%Y%m%d-%H%M%S)"
@@ -175,16 +169,17 @@ for _vecchio in "$OCBAK" "$GOVBAK" "$LOCBAK" "$KBDBAK" "$HOSTBAK" "$GRUBBAK"; do
     fi
 done
 
-# --- sudo nella live --------------------------------------------------------
-# ⚠️ NELLA LIVE NON SI DIVENTAVA ROOT. L'utente `live` sta nel gruppo sudo, ma la
-# sua password e' VUOTA e sudo le password vuote non le accetta: usciva
-# «sudo: 3 incorrect password attempts». L'unica regola senza password era per
-# /usr/bin/calamares, quindi l'installatore partiva e nient'altro.
+# --- sudo in the live -------------------------------------------------------
+# ⚠️ IN THE LIVE ONE COULD NOT BECOME ROOT. The `live` user is in the sudo group,
+# but its password is EMPTY and sudo does not accept empty passwords: it printed
+# «sudo: 3 incorrect password attempts». The only passwordless rule was for
+# /usr/bin/calamares, so the installer started and nothing else did.
 #
-# ⚠️ E NON SI RIMEDIA DANDOGLI UNA PASSWORD. Con una password nota (eggs dice
-# «live/evolution») sshd la accetterebbe e chiunque sulla stessa rete entrerebbe
-# in una sessione live altrui. Con la password vuota sshd rifiuta, e va bene
-# cosi': si lascia vuota e si da' il permesso via sudoers, come fa Debian Live.
+# ⚠️ AND GIVING IT A PASSWORD IS NOT THE FIX. With a known password (eggs says
+# «live/evolution») sshd would accept it and anyone on the same network could
+# get into someone else's live session. With an empty password sshd refuses,
+# which is fine: leave it empty and grant the permission via sudoers, as Debian
+# Live does.
 SUDOF=/etc/sudoers.d/99-skillfish-live
 SUDOMARK=/root/sudoers-live-da-togliere
 
@@ -229,32 +224,32 @@ restore_build_env() {
 }
 trap restore_build_env EXIT INT TERM
 
-# ⚠️ NON si sovrascrive un backup che c'e' gia'. Il 19/08/2026 due build
-# di fila hanno perso il profilo di Mattia: la prima non l'aveva ripristinato,
-# la seconda ha salvato come "profilo dell'utente" il 3500 di sicurezza che
-# aveva trovato, e il 3700/-16 e' rimasto solo dentro gli snapshot btrfs.
+# ⚠️ Do NOT overwrite a backup that is already there. On 19/08/2026 two builds in
+# a row lost Mattia's profile: the first had not restored it, the second saved
+# as "the user's profile" the safe 3500 it found, and 3700/-16 survived only in
+# the btrfs snapshots.
 if [ -f "$OCF" ]; then
     [ -f "$OCBAK" ] || cp -f "$OCF" "$OCBAK"
     printf '[overclock]\nfrequency = 3500\nscale = 0\nmax_temperature = 95\n' > "$OCF"
     echo "profilo overclock: messo quello di sicurezza (3500) per la durata della build"
 fi
 
-# La riga di comando del kernel. Si salva com'e' e si tolgono i parametri che
-# non devono uscire dalla scheda. Il trap la rimette anche se la build muore.
+# The kernel command line. Saved as is, then the parameters that must not leave
+# the board are removed. The trap puts it back even if the build dies.
 if [ -f "$GRUBF" ]; then
     [ -f "$GRUBBAK" ] || cp -f "$GRUBF" "$GRUBBAK"
     for _p in $PARAMETRI_FUORI_DALLA_ISO; do
         grep -q -- "$_p" "$GRUBF" || continue
-        # ⚠️ NIENTE ESCAPE COSTRUITO CON sed. Provato il 01/09/2026: passando
-        # dalla shell il backslash si perdeva, la sostituzione non toglieva
-        # niente, e il parametro restava nell'immagine SENZA UN ERRORE. I
-        # parametri qui sono parole semplici (lettere, cifre, punto,
-        # underscore, uguale) e si tolgono cosi' come sono.
-        # Le voci finiscono con «=» e si tolgono CON IL VALORE: cosi' la
-        # pulizia regge anche se un domani quel valore cambia.
+        # ⚠️ NO ESCAPE BUILT WITH sed. Tried on 01/09/2026: going through the
+        # shell the backslash got lost, the substitution removed nothing, and the
+        # parameter stayed in the image WITHOUT AN ERROR. The parameters here are
+        # simple words (letters, digits, dot, underscore, equals) and are removed
+        # as they are.
+        # Entries ending with «=» are removed WITH THE VALUE: so the cleanup
+        # still works if that value changes one day.
         sed -i "s| *$_p[^ \"]*||g" "$GRUBF"
-        # ⚠️ E SI CONTROLLA. Una pulizia che fallisce in silenzio spedisce a
-        # tutti quello che volevamo tenerci: meglio fermare la build.
+        # ⚠️ AND CHECK IT. A cleanup that fails silently ships to everyone what
+        # we wanted to keep: better to stop the build.
         if grep -q -- "$_p" "$GRUBF"; then
             echo "FAIL: «$_p» è ancora nella riga di comando del kernel"
             exit 1
@@ -263,11 +258,11 @@ if [ -f "$GRUBF" ]; then
     done
 fi
 
-# La curva tensione/frequenza della GPU. Stessa storia dell'overclock: l'immagine
-# clona la scheda, quindi senza questo passaggio spediremmo a tutti la curva
-# PERSONALE di questa scheda invece di quella di serie.
-# ⚠️ E la curva di serie ora e' quella a 1080 mV di punta: quella a 1000 fa
-# calcolare SBAGLIATO le schede meno tolleranti, in silenzio (issue GPU 29/08).
+# The GPU voltage/frequency curve. Same story as the overclock: the image clones
+# the board, so without this step we would ship everyone this board's PERSONAL
+# curve instead of the stock one.
+# ⚠️ And the stock curve is now the one peaking at 1080 mV: the 1000 one makes
+# less tolerant boards compute WRONG, silently (GPU issue 29/08).
 if [ -f "$GOVF" ]; then
     [ -f "$GOVBAK" ] || cp -f "$GOVF" "$GOVBAK"
     python3 - "$GOVF" <<'FINEGOV'
@@ -302,9 +297,9 @@ if [ -f "$KBDF" ]; then
     echo "tastiera: l'immagine partira' con la disposizione us"
 fi
 if [ ! -f "$SUDOF" ]; then
-    # ⚠️ Il file si crea QUI, non si spedisce in un pacchetto: vale solo per la
-    # sessione live. skillfish-base lo toglie dai sistemi installati, dove
-    # l'utente `live` non esiste.
+    # ⚠️ The file is created HERE, not shipped in a package: it applies only to
+    # the live session. skillfish-base removes it from installed systems, where
+    # the `live` user does not exist.
     printf '%s\n' \
         '# Solo per la sessione live di SkillFishOS.' \
         '# L utente live ha la password vuota (cosi sshd rifiuta gli accessi da' \
@@ -316,11 +311,11 @@ if [ ! -f "$SUDOF" ]; then
     echo "sudo: nella live l'utente potra' fare l'amministratore"
 fi
 
-# Per quale macchina e' questa immagine. Lo dice il nome della ISO, che e'
-# l'unico posto dove l'edizione e' stata davvero decisa da qualcuno.
+# Which machine this image is for. The ISO name says it, the only place where
+# the edition was really decided by someone.
 #
-# ⚠️ QUESTO BLOCCO STAVA PIU' IN BASSO, e l'ha spostato qui il fatto che la
-# decisione sulla tabella ACPI, qui sotto, ne ha bisogno.
+# ⚠️ THIS BLOCK USED TO BE FURTHER DOWN; it was moved here because the decision
+# about the ACPI table, below, needs it.
 case "$FINAL" in
   *Generic*|*generic*) EDIZIONE=generic ;;
   *BC250*|*bc250*)     EDIZIONE=bc250 ;;
@@ -332,16 +327,16 @@ case "$FINAL" in
     ;;
 esac
 
-# Il nome della macchina nella live. Sull'edizione Generic diceva «BC-250» anche
-# su un PC normale, perche' eggs clona questa scheda: si vedeva nel prompt del
-# terminale e in rete. Sull'edizione BC-250 invece e' giusto e resta.
-# Il nome definitivo lo chiede comunque l'installatore.
+# The machine name in the live. On the Generic edition it said «BC-250» even on a
+# normal PC, because eggs clones this board: it showed in the terminal prompt and
+# on the network. On the BC-250 edition it is correct and stays.
+# The installer asks for the final name anyway.
 if [ "$EDIZIONE" = generic ] && [ -f "$HOSTF" ]; then
     cp -f "$HOSTF" "$HOSTBAK"
     VECCHIO_HOST=$(cat "$HOSTF")
     printf 'skillfishos\n' > "$HOSTF"
-    # /etc/hosts nomina la macchina: se resta il vecchio nome, ogni comando che
-    # risolve l'hostname aspetta il timeout del DNS prima di arrendersi.
+    # /etc/hosts names the machine: if the old name stays, every command that
+    # resolves the hostname waits for the DNS timeout before giving up.
     if [ -n "$VECCHIO_HOST" ] && grep -q "$VECCHIO_HOST" /etc/hosts 2>/dev/null; then
         cp -f /etc/hosts "$HOSTBAK.hosts"
         sed -i "s/\b$VECCHIO_HOST\b/skillfishos/g" /etc/hosts
@@ -349,16 +344,16 @@ if [ "$EDIZIONE" = generic ] && [ -f "$HOSTF" ]; then
     echo "nome: nell'immagine la macchina si chiamera' skillfishos (era $VECCHIO_HOST)"
 fi
 
-# L'edizione Generic non deve imbarcare la tabella ACPI della BC-250. Quella per
-# la BC-250 invece se la tiene: li' e' proprio il motivo per cui esiste.
+# The Generic edition must not carry the BC-250 ACPI table. The BC-250 one keeps
+# it: there it is the very reason it exists.
 #
-# ⚠️ SI GUARDA L'EDIZIONE, NON IL NOME DEL KERNEL. Prima c'era
+# ⚠️ LOOK AT THE EDITION, NOT AT THE KERNEL NAME. There used to be
 #     case "$KVER" in *generic*)
-# e ha smesso di funzionare il giorno in cui il kernel per i PC normali si e'
-# chiamato -x64 invece di -generic: quella riga cadeva nel ramo «BC-250» e la
-# tabella ACPI della scheda sarebbe finita dentro un'immagine per PC normali,
-# senza un errore e senza un avviso. Dedurre l'edizione da come si chiama il
-# kernel era comodo finche' i due nomi combaciavano.
+# and it stopped working the day the kernel for normal PCs was named -x64
+# instead of -generic: that line fell into the «BC-250» branch and the board's
+# ACPI table would have ended up in an image for normal PCs, with no error and
+# no warning. Deducing the edition from the kernel's name was convenient as long
+# as the two names matched.
 if [ "$EDIZIONE" = generic ]; then
     if [ -f /boot/SkillFishOS-acpi.cpio ] || grep -q '^GRUB_EARLY_INITRD_LINUX_CUSTOM=' /etc/default/grub 2>/dev/null; then
         touch "$ACPIMARK"
@@ -369,45 +364,44 @@ else
     echo "ACPI: edizione BC-250, la tabella resta"
 fi
 
-# --- correzione di GRUB prima di ogni produce (issue #12 e #20) --------------
-# eggs rigenera /etc/calamares dai propri modelli a OGNI produce, quindi la
-# correzione (secondo grub-install piu' update-grub dopo il modulo bootloader,
-# e riparazione degli extent del kernel scritto da unpackfs) va riapplicata
-# ogni volta, non solo la prima. Un aggiornamento del pacchetto penguins-eggs
-# puo' perfino sovrascrivere i modelli stessi: e' gia' successo a show.qml e a
+# --- GRUB fix before every produce (issue #12 and #20) ------------------------
+# eggs regenerates /etc/calamares from its templates at EVERY produce, so the fix
+# (second grub-install plus update-grub after the bootloader module, and repair
+# of the extents of the kernel written by unpackfs) must be reapplied each time,
+# not just the first. An update of the penguins-eggs package can even overwrite
+# the templates themselves: it has already happened to show.qml and
 # customize-partitions.js.
 #
-# Prima questo passaggio andava ricordato a mano. Se qualcuno se lo dimentica,
-# la ISO esce con GRUB rotto e nessuno se ne accorge finche' non prova a
-# installarla: meglio fermare la build. Segnalato da Cyryl Sochacki (cyryllo)
-# nella PR #26.
+# This step used to be remembered by hand. If someone forgets it, the ISO ships
+# with a broken GRUB and nobody notices until they try to install it: better to
+# stop the build. Reported by Cyryl Sochacki (cyryllo) in PR #26.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# La versione mostrata dall'installatore. Lo script esisteva da mesi ma NON
-# LO CHIAMAVA NESSUNO: era stato lanciato a mano una volta e poi dimenticato,
-# cosi' il numero e' rimasto fermo al rilascio di allora. La 26.06.5 del
-# 19/08/2026 presentava l'installatore come "SkillFishOS 26.06.4 Aetherium".
-# Il numero si ricava dal nome del file .iso, che e' l'unico posto dove lo
-# scriviamo gia'.
-# ⚠️ Niente sed qui: la riga di prima era
+# The version shown by the installer. The script had existed for months but
+# NOTHING CALLED IT: it had been run by hand once and then forgotten, so the
+# number stayed at that release. 26.06.5 of 19/08/2026 presented the installer
+# as "SkillFishOS 26.06.4 Aetherium".
+# The number is taken from the .iso file name, the only place where we already
+# write it.
+# ⚠️ No sed here: the previous line was
 #      sed -n "s/^SkillFishOS-\([0-9.]*\)-.*//p"
-#    cioe' con la sostituzione VUOTA, perche' il \1 se l'erano mangiato le
-#    virgolette doppie quando e' stata scritta. Restituiva sempre stringa
-#    vuota, scattava il ripiego, e ogni ISO ha continuato a presentare
-#    l'installatore come "26.06": la correzione non ha mai corretto niente.
-#    Due tagli di shell fanno lo stesso lavoro e non hanno niente da
-#    proteggere: via il prefisso, poi via tutto dal primo trattino.
+#    that is with an EMPTY replacement, because the double quotes had eaten the
+#    \1 when it was written. It always returned an empty string, the fallback
+#    kicked in, and every ISO kept presenting the installer as "26.06": the fix
+#    never fixed anything.
+#    Two shell cuts do the same job and have nothing to protect: drop the
+#    prefix, then drop everything from the first hyphen.
 VERSIONE_ISO="${FINAL#SkillFishOS-}"
 VERSIONE_ISO="${VERSIONE_ISO%%-*}"
 python3 "$SCRIPT_DIR/fix-eggs-calamares-version.py" "${VERSIONE_ISO:-26.06}"
 
-# La versione dichiarata dal sistema, che finisce in neofetch, nell'HUD e in
-# ogni segnalazione di errore.
-# ⚠️ Prima nessuno la toccava: veniva clonata dalla scheda, quindi la ISO
-# diceva il numero dell'ULTIMA immagine costruita, non il proprio. La 26.06.5
-# di stanotte si presentava come 26.06.6. Ora la decide il nome del file, come
-# per l'installatore, e i due numeri non possono piu' divergere.
-# ⚠️ I file sono DUE per via del dpkg-divert su /usr/lib/os-release: scriverne
-# uno solo lascia due risposte diverse alla stessa domanda.
+# The version declared by the system, which ends up in neofetch, in the HUD and
+# in every bug report.
+# ⚠️ Before, nothing touched it: it was cloned from the board, so the ISO reported
+# the number of the LAST image built, not its own. Last night's 26.06.5 presented
+# itself as 26.06.6. Now the file name decides it, as for the installer, and the
+# two numbers can no longer diverge.
+# ⚠️ There are TWO files because of the dpkg-divert on /usr/lib/os-release:
+# writing only one leaves two different answers to the same question.
 for OSREL in /usr/lib/os-release /etc/os-release; do
     [ -f "$OSREL" ] || continue
     sed -i \
@@ -426,14 +420,14 @@ else
 fi
 
 python3 "$SCRIPT_DIR/fix-eggs-calamares-boot.py"
-# Il menu di avvio: titolo in inglese, e Safe/Text Mode che fanno davvero
-# qualcosa invece di essere copie della voce normale. Sta qui perche' i file
-# appartengono al pacchetto penguins-eggs e un suo aggiornamento li riscrive.
-# Per quale macchina e' questa immagine. Le due edizioni si chiamavano tutte
-# e due "SkillFishOS Live/Installation": chi scaricava la BC-250 e la metteva
-# in un PC normale vedeva il menu e poi lo schermo nero, senza mai leggere da
-# nessuna parte che quel kernel e' fatto per quella scheda e non parte
-# altrove (issue #53). Il menu e' l'ultimo posto in cui glielo si puo' dire.
+# The boot menu: title in English, and Safe/Text Mode that really do something
+# instead of being copies of the normal entry. It is here because the files
+# belong to the penguins-eggs package and an update of it rewrites them.
+# Which machine this image is for. Both editions were called
+# "SkillFishOS Live/Installation": whoever downloaded the BC-250 one and put it
+# in a normal PC saw the menu and then a black screen, without ever reading
+# anywhere that this kernel is made for that board and does not boot elsewhere
+# (issue #53). The menu is the last place where we can tell them.
 python3 "$SCRIPT_DIR/fix-eggs-menu-avvio.py" "$EDIZIONE"
 RC=$?
 echo "fix GRUB rc=$RC"
@@ -443,42 +437,41 @@ if [ $RC -ne 0 ]; then
     exit 1
 fi
 
-# --- firmware: la Generic va sui portatili, e li' serve ----------------------
-# ⚠️ TROVATO IL 23/08/2026 APRENDO L'IMMAGINE PUBBLICATA, non leggendo una
-# lista. Nella 26.06.5 Generic i pacchetti di firmware erano DUE:
-# firmware-amd-graphics e firmware-realtek. Niente iwlwifi, niente atheros,
-# niente brcm80211, niente mediatek. Su un portatile recente il Wi-Fi e' quasi
-# sempre Intel: senza firmware-iwlwifi la scheda non compare proprio, e a
-# schermo non c'e' niente che dica che manca un file. Sembra la rete rotta
-# invece che assente. Jim l'aveva segnalato il 25/06/2026 e gli avevamo
-# risposto "e' uscita una versione nuova".
+# --- firmware: Generic goes on laptops, and it is needed there ---------------
+# ⚠️ FOUND ON 23/08/2026 BY OPENING THE PUBLISHED IMAGE, not by reading a list.
+# Generic 26.06.5 had TWO firmware packages: firmware-amd-graphics and
+# firmware-realtek. No iwlwifi, no atheros, no brcm80211, no mediatek. On a
+# recent laptop the Wi-Fi is almost always Intel: without firmware-iwlwifi the
+# adapter does not show up at all, and nothing on screen says a file is
+# missing. It looks like broken networking rather than a missing one. Jim had
+# reported it on 25/06/2026 and we had answered "a new version is out".
 #
-# ⚠️ NON CERCARE LA RISPOSTA IN iso/config/package-lists: quello e' l'albero di
-# live-build, che con --firmware-chroot true si tira dentro 34 pacchetti di
-# firmware. Le immagini pubblicate pero' le fa eggs CLONANDO QUESTA SCHEDA,
-# quindi conta solo cosa e' installato qui. I due alberi raccontano cose
-# diverse, e la prima volta ho creduto all'albero sbagliato.
+# ⚠️ DO NOT LOOK FOR THE ANSWER IN iso/config/package-lists: that is the
+# live-build tree, which with --firmware-chroot true pulls in 34 firmware
+# packages. The published images, though, are made by eggs CLONING THIS BOARD,
+# so only what is installed here counts. The two trees tell different stories,
+# and the first time I believed the wrong one.
 #
-# Le due edizioni escono dallo stesso clone, quindi la differenza si fa qui:
-# per la Generic si installano, per la BC-250 si tolgono. Idempotente nei due
-# versi, cosi' non conta in che ordine si costruiscono le due immagini.
+# Both editions come from the same clone, so the difference is made here: they
+# are installed for Generic and removed for BC-250. Idempotent both ways, so the
+# order in which the two images are built does not matter.
 #
-# ⚠️ firmware-realtek e firmware-amd-graphics NON si toccano: il primo serve
-# alla rete cablata di questa scheda, il secondo alla sua GPU.
+# ⚠️ firmware-realtek and firmware-amd-graphics are NOT touched: the first serves
+# this board's wired network, the second its GPU.
 #
-# Quanto pesano, misurati il 23/08/2026 con la stessa compressione che usa
-# eggs (xz, filtro BCJ x86, blocchi da 1 MB): 679 MB sul disco, 293 MB dentro
-# la ISO. Il grosso e' nvidia-graphics (102 MB), iwlwifi (63), atheros (42) e
-# mediatek (35). Comprimendoli tutti insieme si guadagna mezzo MB rispetto alla
-# somma dei singoli: non c'e' nessuno sconto nascosto da sperare.
+# Their weight, measured on 23/08/2026 with the same compression eggs uses (xz,
+# x86 BCJ filter, 1 MB blocks): 679 MB on disk, 293 MB inside the ISO. The bulk
+# is nvidia-graphics (102 MB), iwlwifi (63), atheros (42) and mediatek (35).
+# Compressing them all together gains half a MB over the sum of the single ones:
+# there is no hidden discount to hope for.
 #
-# firmware-nvidia-graphics da solo vale un terzo del totale, ed era rimasto
-# fuori per quello. Ci entra perche' i portatili a grafica ibrida sono
-# esattamente il caso da cui e' partita questa correzione, e su una NVIDIA
-# recente senza quel firmware nouveau non accende lo schermo.
+# firmware-nvidia-graphics alone is a third of the total, and had been left out
+# for that reason. It goes in because hybrid graphics laptops are exactly the
+# case this fix started from, and on a recent NVIDIA without that firmware
+# nouveau does not light up the screen.
 #
-# ⚠️ Se un giorno la ISO diventa troppo grossa, questo e' il primo posto dove
-# guardare, ma si tolga sapendo cosa si perde, non a caso.
+# ⚠️ If one day the ISO gets too big, this is the first place to look, but remove
+# knowing what is lost, not at random.
 # ⚠️ ISSUE #102: THE NVIDIA DRIVER STACK HAS NO BUSINESS ON A BC-250.
 # The 26.06.5 image carried nvidia-tesla-470-kernel-support and what it drags
 # in (nvidia-kernel-common, nvidia-modprobe, nvidia-installer-cleanup,
@@ -494,9 +487,9 @@ FW_PORTATILI="firmware-iwlwifi firmware-atheros firmware-brcm80211 firmware-medi
 if [ "$EDIZIONE" = "generic" ]; then
     echo "firmware: installo quelli dei portatili (Wi-Fi, Bluetooth, audio, grafica Intel)"
     if ! DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $FW_PORTATILI; then
-        # Non si va avanti: un'immagine Generic senza firmware Wi-Fi e'
-        # esattamente il difetto che stiamo chiudendo, e chi la scarica non
-        # ha modo di capire perche' la rete non c'e'.
+        # Stop here: a Generic image without Wi-Fi firmware is exactly the defect
+        # we are closing, and whoever downloads it has no way to understand why
+        # there is no network.
         echo "FAIL-FIRMWARE" > "$ST"
         echo "==== FALLITA: i firmware non si sono installati ===="
         echo "     serve rete su questa scheda al momento della build"
@@ -511,8 +504,8 @@ else
         fi
     done
     if [ -n "$DA_TOGLIERE" ]; then
-        # Se non se ne vanno non e' un disastro: l'immagine BC-250 esce piu'
-        # grossa di 191 MB, non rotta. Quindi si avvisa e si prosegue.
+        # If they do not go away it is no disaster: the BC-250 image comes out
+        # 191 MB bigger, not broken. So warn and carry on.
         DEBIAN_FRONTEND=noninteractive apt-get purge -y $DA_TOGLIERE \
             || echo "ATTENZIONE: non tolti, l'immagine BC-250 sara' piu' pesante"
     else
@@ -522,49 +515,47 @@ fi
 
 rm -f /home/eggs/mnt/*.iso 2>/dev/null
 
-# --- l'identita' della macchina di build resta fuori dall'immagine -----------
-# eggs clona questa scheda, e con lei si porterebbe dietro la chiave privata
-# della dashboard, il suo certificato e il segreto delle sessioni: ogni
-# installazione fatta da quella ISO avrebbe gli STESSI. E' lo stesso problema
-# delle chiavi host di ssh, che escludiamo da sempre; a questi non ci aveva
-# pensato nessuno, e sono dentro anche alle ISO 26.06.x gia' pubblicate.
+# --- the build machine's identity stays out of the image ---------------------
+# eggs clones this board, and with it would carry the dashboard's private key, its
+# certificate and the session secret: every install from that ISO would have the
+# SAME ones. Same problem as the ssh host keys, which we have always excluded;
+# nobody had thought of these, and they are also in the 26.06.x ISOs already
+# published.
 #
-# Piu' i due segnaposto, che sono bugie: dicono a ogni macchina che installa
-# l'immagine che un lavoro e' gia' stato fatto quando non e' vero.
-# core-unlock.abilitato in particolare ACCENDE lo sblocco degli 8 core, cioe'
-# la issue #31 ripresa dalla parte opposta.
+# Plus the two placeholders, which are lies: they tell every machine installing
+# the image that a job has already been done when it has not.
+# core-unlock.abilitato in particular TURNS ON the unlock of the 8 cores, that is
+# issue #31 again from the opposite side.
 #
-# ⚠️ Non si usa una regola di exclude.list perche' su un FILE singolo non
-# morde: le regole di eggs funzionano solo se finiscono con /*. La prova e'
-# che .snapshots-setup-done era escluso da mesi ed era comunque nell'immagine.
-# Qui si sposta e si rimette: deterministico, e il trap lo garantisce anche se
-# la costruzione fallisce a meta'.
+# ⚠️ No exclude.list rule, because it does not bite on a single FILE: eggs rules
+# work only if they end with /*. The proof is that .snapshots-setup-done had been
+# excluded for months and was in the image anyway.
+# Here they are moved away and put back: deterministic, and the trap guarantees it
+# even if the build fails halfway.
 DAPARTE=/root/.identita-macchina
 
-# Cartelle che non devono uscire di casa, per due motivi diversi.
+# Folders that must not leave the house, for two different reasons.
 #
-# Licenza: bc250-cu-ref deriva da un progetto senza licenza e qui non si perde
-# niente a toglierlo, perche' skillfish-cu e' nostro e lavora con umr.
+# Licence: bc250-cu-ref derives from a project with no licence and nothing is lost
+# by removing it here, because skillfish-cu is ours and works with umr.
 #
-# ⚠️ bc250_memcfg NON e' in questa lista, ed e' una scelta consapevole. Non ha
-# licenza - gliela abbiamo chiesta e aspettiamo risposta - ma e' l'unico modo
-# che c'e' oggi per cambiare lo split della RAM, cioe' per dare memoria all'AI.
-# skillfish-memcfg, che avevamo scritto per sostituirlo, SCRIVE il blocco CMOS
-# correttamente ma il firmware lo rimette identico al riavvio (misurato il
-# 15/08): quel blocco e' dove il firmware SCRIVE, non da dove legge. Togliere
-# una funzione che funziona per rimpiazzarla con una che non funziona sarebbe
-# una regressione con una buona motivazione. La via d'uscita e' scrivere
-# qualcosa di nostro che funzioni davvero, non togliere e basta.
+# ⚠️ bc250_memcfg is NOT in this list, on purpose. It has no licence - we asked
+# for one and are waiting - but it is the only way there is today to change the
+# RAM split, that is to give memory to AI. skillfish-memcfg, which we wrote to
+# replace it, WRITES the CMOS block correctly but the firmware puts it back
+# unchanged at reboot (measured on 15/08): that block is where the firmware
+# WRITES, not where it reads from. Removing a feature that works to replace it
+# with one that does not would be a regression with a good excuse. The way out is
+# to write something of our own that really works, not just to remove.
 #
-# Ambiente di sviluppo: aider-venv, dockge, realesrgan sono roba della scheda,
-# non prodotto.
+# Development environment: aider-venv, dockge, realesrgan belong to the board,
+# not to the product.
 #
-# ⚠️ Perche' non bastano le regole di esclusione: mksquashfs riceve un solo
-# file (-ef /etc/penguins-eggs.d/exclude.list) e eggs quel file lo rigenera dal
-# proprio modello a ogni produce; exclude.list.d/ non viene concatenata, e'
-# solo la cartella da cui eggs copia i modelli all'installazione. Provato: con
-# le regole scritte in entrambi i posti, nella ISO /opt/bc250_memcfg aveva
-# ancora 48 file dentro.
+# ⚠️ Why exclusion rules are not enough: mksquashfs gets a single file
+# (-ef /etc/penguins-eggs.d/exclude.list) and eggs regenerates that file from its
+# own template at every produce; exclude.list.d/ is not concatenated, it is just
+# the folder eggs copies the templates from at installation. Tried: with the
+# rules written in both places, /opt/bc250_memcfg in the ISO still had 48 files.
 FUORI_IMMAGINE="
 /opt/bc250-cu-ref
 /opt/aider-venv
@@ -582,43 +573,41 @@ IDENTITA="
 "
 
 
-# --- i kernel che non appartengono a QUESTA edizione ------------------------
-# ⚠️ VERIFICATO APRENDO LE ISO: l'edizione Generic si e' sempre portata dentro
-# anche il kernel della BC-250, 26.06.4 pubblicata compresa. La live avvia
-# quello giusto, ma il sistema INSTALLATO se li ritrova tutti e due in /boot e
-# GRUB li elenca entrambi. Il kernel della scheda e' compilato -march=znver2:
-# su un Intel quella voce di menu puo' non partire affatto. Un kernel che a
-# volte si avvia e' peggio di uno che non c'e'.
+# --- the kernels that do not belong to THIS edition ------------------------
+# ⚠️ VERIFIED BY OPENING THE ISOS: the Generic edition has always carried the
+# BC-250 kernel too, published 26.06.4 included. The live boots the right one,
+# but the INSTALLED system finds both in /boot and GRUB lists both. The board's
+# kernel is built with -march=znver2: on an Intel that menu entry may not boot at
+# all. A kernel that sometimes boots is worse than one that is not there.
 #
-# ⚠️ SI SPOSTA SOLO /boot, NON /lib/modules. I moduli del kernel IN ESECUZIONE
-# servono mentre la build gira: portarli via vorrebbe dire rompere la macchina a
-# meta' produzione. Senza vmlinuz e initrd in /boot, pero', GRUB del sistema
-# installato non ha nulla da elencare, che e' la parte pericolosa. I moduli
-# rimasti sono spazio sprecato, non un rischio, e si vedono nel controllo finale.
+# ⚠️ MOVE ONLY /boot, NOT /lib/modules. The modules of the RUNNING kernel are
+# needed while the build runs: taking them away would break the machine halfway
+# through production. Without vmlinuz and initrd in /boot, though, the installed
+# system's GRUB has nothing to list, and that is the dangerous part. The leftover
+# modules are wasted space, not a risk, and show up in the final check.
 ALTRI_KERNEL=/root/.kernel-da-parte
 
-# --- l'officina non si spedisce ---------------------------------------------
-# ⚠️ TROVATO IL 01/09/2026 CONFRONTANDO DUE IMMAGINI. La 26.06.4 pesava 4,8 GB e
-# la 26.06.5 ne pesava 6,0. Aperte tutte e due e confrontate file per file, i
-# 7,65 GB di differenza da scompattati non erano funzionalita' nuove: era la
-# NOSTRA officina, clonata dentro l'immagine pubblica.
+# --- the workshop is not shipped --------------------------------------------
+# ⚠️ FOUND ON 01/09/2026 COMPARING TWO IMAGES. 26.06.4 weighed 4.8 GB and
+# 26.06.5 weighed 6.0. Both opened and compared file by file, the 7.65 GB of
+# unpacked difference were not new features: it was OUR workshop, cloned into the
+# public image.
 #
-#   mingw-w64 e libwine     dall'esperimento FSR4, chiuso il 22/08      1,3 GB
-#   llvm/clang di sviluppo  dalla Mesa nostra, che avevamo scartato     0,7 GB
-#   rustc, cargo, rustlib   da quando abbiamo compilato scx_lavd        0,2 GB
-#   valgrind, intestazioni di quattro kernel, /opt/bc250-fsr4           0,4 GB
-#   qBittorrent             21 MB di app che si tirava dietro 1,06 GB
-#                           di runtime KDE, usato solo da lei
+#   mingw-w64 and libwine   from the FSR4 experiment, closed on 22/08   1.3 GB
+#   llvm/clang dev          from our own Mesa, which we had dropped     0.7 GB
+#   rustc, cargo, rustlib   since we built scx_lavd                     0.2 GB
+#   valgrind, headers of four kernels, /opt/bc250-fsr4                  0.4 GB
+#   qBittorrent             a 21 MB app that dragged in 1.06 GB
+#                           of KDE runtime, used only by it
 #
-# Ce ne siamo accorti DOPO, a immagine fatta, e non era la prima volta. Adesso
-# la build si ferma PRIMA di produrre e dice cosa c'e' di troppo: la pulizia e'
-# una decisione da prendere qui, non un giro di rifiniture dopo.
+# We noticed AFTERWARDS, with the image made, and not for the first time. Now the
+# build stops BEFORE producing and says what is too much: the cleanup is a
+# decision to take here, not a round of touch-ups later.
 #
-# ⚠️ Gli elenchi si allungano, non si aggirano. Se una cosa va spedita davvero,
-# la si mette in FLATPAK_SPEDITI; se serve solo a noi, si toglie dalla scheda.
-# Il compilatore di sistema NON e' in questa lista: da quando il kernel della
-# BC-250 si compila sulla scheda, gcc-16 e le intestazioni del kernel in corso
-# devono restare.
+# ⚠️ The lists get longer, they are not bypassed. If something really has to ship,
+# put it in FLATPAK_SPEDITI; if only we need it, remove it from the board.
+# The system compiler is NOT in this list: since the BC-250 kernel is built on
+# the board, gcc-16 and the running kernel's headers must stay.
 PACCHETTI_VIETATI="mingw-w64 mingw-w64-common mingw-w64-tools gcc-mingw-w64-base binutils-mingw-w64-x86-64 binutils-mingw-w64-i686 libwine wine wine64 wine64-tools libwine-dev llvm-21-dev libclang-21-dev libclang-dev clang clang-21 rustc cargo libstd-rust-dev valgrind bindgen"
 FLATPAK_SPEDITI="com.valvesoftware.Steam com.heroicgameslauncher.hgl io.github.ryubing.Ryujinx net.davidotek.pupgui2 org.onlyoffice.desktopeditors org.vinegarhq.Sober"
 
@@ -656,9 +645,9 @@ kernel_estranei() {
         base=$(basename "$f")
         mv -f "$f" "$ALTRI_KERNEL/boot/$base" && echo "   messo da parte $base (non e' di questa edizione)"
     done
-    # ⚠️ E I MODULI, che fino al 01/09/2026 restavano. In /boot il kernel era
-    # uno solo e i controlli passavano, ma usr/lib/modules li conteneva tutti:
-    # ogni immagine si portava dietro 194 MB di moduli dell'altra edizione.
+    # ⚠️ AND THE MODULES, which stayed until 01/09/2026. /boot had a single kernel
+    # and the checks passed, but usr/lib/modules held them all: every image
+    # carried 194 MB of the other edition's modules.
     for f in /usr/lib/modules/*; do
         [ -d "$f" ] || continue
         base=$(basename "$f")
@@ -673,10 +662,10 @@ kernel_estranei() {
     done
 }
 
-# --- il compilatore non si spedisce -----------------------------------------
-# Serve alla scheda per compilare i kernel della BC-250, e a nessun altro:
-# dentro all'immagine sono 800 MB che non apre nessuno. Si sposta per la durata
-# del produce. Niente di quello che gira nel frattempo compila.
+# --- the compiler is not shipped --------------------------------------------
+# The board needs it to build the BC-250 kernels, and nobody else does: inside the
+# image it is 800 MB that no one opens. It is moved aside for the duration of the
+# produce. Nothing running in the meantime compiles.
 OFFICINA_DAPARTE=/root/.officina-da-parte
 OFFICINA_CARTELLE="/usr/libexec/gcc /usr/lib/gcc"
 
@@ -722,17 +711,17 @@ rimetti_kernel_estranei() {
 }
 
 rimetti_identita() {
-    # ⚠️ PRIMA l'igiene: e' quella che tiene da parte l'identita' ZeroTier, le
-    # chiavi Bluetooth, la chiave di firma DKMS e l'hash di root di Mattia. Se
-    # il produce muore a meta' e questa non gira, la scheda resta monca.
-    # ⚠️ Si prende lo script DA DOVE C'E'. /root/sfx-src e' nella lista di cio'
-    # che l'igiene mette da parte, quindi applicandola lo script sposta via la
-    # cartella che contiene lo script stesso: chiamarlo dal percorso di prima
-    # dava "No such file or directory" e il ripristino non partiva. Il 19/08/2026
-    # la scheda e' rimasta senza identita' ZeroTier, con root bloccato, col
-    # profilo di overclock di sicurezza al posto di quello di Mattia e senza le
-    # cartelle condivise dei flatpak. Ora l'igiene si deposita una copia di se'
-    # stessa, e qui si usa quella se l'originale non c'e' piu'.
+    # ⚠️ The hygiene step FIRST: it is what holds aside the ZeroTier identity, the
+    # Bluetooth keys, the DKMS signing key and Mattia's root hash. If the produce
+    # dies halfway and this does not run, the board is left maimed.
+    # ⚠️ Take the script FROM WHERE IT IS. /root/sfx-src is in the list of what
+    # the hygiene step sets aside, so applying it the script moves away the
+    # folder holding the script itself: calling it by the old path gave
+    # "No such file or directory" and the restore did not start. On 19/08/2026
+    # the board was left without its ZeroTier identity, with root locked, with
+    # the safe overclock profile instead of Mattia's and without the flatpak
+    # shared folders. Now the hygiene script drops a copy of itself, and that
+    # one is used here if the original is gone.
     IGIENE="$SCRIPT_DIR/igienizza-immagine.sh"
     [ -x "$IGIENE" ] || IGIENE=/root/.igiene-immagine/igienizza-immagine.sh
     if [ -x "$IGIENE" ]; then
@@ -740,21 +729,20 @@ rimetti_identita() {
     else
         echo "   ATTENZIONE: non trovo l'igienizzatore, la scheda resta IGIENIZZATA"
     fi
-    # ⚠️ Queste righe stavano DENTRO il ramo else, cioe' correvano solo
-    # quando l'igienizzatore non si trovava: sul percorso normale non sono
-    # mai state eseguite, e la scheda e' rimasta due volte col profilo di
-    # sicurezza. Vanno fuori dall'if, sempre.
-    # ⚠️ DOPO l'igiene, non prima. L'igiene rimette /etc/bc250-smu-oc.conf
-    # com'era quando ha applicato, cioe' col profilo di SICUREZZA che questo
-    # script aveva appena scritto. Affidarsi alla sola trap EXIT non basta:
-    # il 19/08/2026 la scheda e' rimasta a 3500/0 invece di 3700/-16 e me ne
-    # sono accorto solo controllando a mano.
+    # ⚠️ These lines were INSIDE the else branch, so they ran only when the
+    # sanitizer was not found: on the normal path they never ran, and twice the
+    # board was left with the safe profile. They go outside the if, always.
+    # ⚠️ AFTER the hygiene step, not before. It restores
+    # /etc/bc250-smu-oc.conf as it was when it applied, that is with the SAFE
+    # profile this script had just written. Relying on the EXIT trap alone is
+    # not enough: on 19/08/2026 the board stayed at 3500/0 instead of 3700/-16
+    # and I only noticed by checking by hand.
     rimetti_kernel_estranei
     rimetti_officina
-    restore_build_env  # esplicito, dopo l'igiene
-    # Il rilevatore di snapshot era stato sospeso PRIMA di produrre, perche'
-    # l'immagine lo eredita spento. Sulla scheda va riacceso, se no il menu
-    # degli snapshot sparisce a chi ci lavora tutti i giorni.
+    restore_build_env  # explicit, after the cleaning
+    # The snapshot detector had been suspended BEFORE producing, because the image
+    # inherits it switched off. On the board it must be turned back on, or the
+    # snapshot menu disappears for whoever works there every day.
     [ -x /usr/local/bin/skillfish-grub-btrfs ] && \
         /usr/local/bin/skillfish-grub-btrfs riaccendi >/dev/null 2>&1 || true
     for f in $IDENTITA $FUORI_IMMAGINE; do
@@ -776,32 +764,32 @@ done
 echo "messi da parte prima del produce: $tolti fra file e cartelle"
 echo "   (identita' della macchina, codice di terzi senza licenza, ambiente di sviluppo)"
 
-# --- i nostri backup non viaggiano ------------------------------------------
-# I nostri script salvano una copia prima di riscrivere un file di sistema
-# (.skfbak). Sulla scheda di sviluppo servono; dentro l'immagine no. E uno di
-# loro e' peggio che inutile: skillfish-core-unlock.service.skfbak conserva la
-# unit PRIMA delle guardie, cioe' quella che riavviava la scheda durante
-# l'installazione. Il vecchio file difettoso accanto a quello corretto e' il
-# modo migliore per far perdere mezza giornata a chi ci mettera' le mani.
-# Sono tutte copie di file che stanno in git: cancellarle non perde niente.
-# --- igiene: fuori tutto quello che appartiene a QUESTA macchina ------------
-# I .skfbak li gestisce ora igienizza-immagine.sh insieme a tutto il resto, e li
-# SPOSTA invece di cancellarli: non si perde niente e la scheda torna com'era.
+# --- our backups do not travel ----------------------------------------------
+# Our scripts save a copy before rewriting a system file (.skfbak). They are
+# useful on the development board; not inside the image. And one of them is worse
+# than useless: skillfish-core-unlock.service.skfbak keeps the unit from BEFORE
+# the guards, the one that rebooted the board during installation. The old broken
+# file next to the fixed one is the best way to make whoever works on it lose
+# half a day.
+# They are all copies of files kept in git: deleting them loses nothing.
+# --- hygiene: out with everything that belongs to THIS machine --------------
+# igienizza-immagine.sh now handles the .skfbak files with all the rest, and
+# MOVES them instead of deleting: nothing is lost and the board goes back as it was.
 #
-# Cosa copre, e perche' e' nata (16/08/2026, aprendo le immagini gia' fatte):
-#   identita' privata ZeroTier   chi installava diventava un nodo della rete
-#                                privata di Mattia, con la sua chiave
-#   chiave API Unsloth           dentro dashboard.json, vera, pubblicata
-#   chiave di firma DKMS         uguale per tutti: firma moduli che il Secure
-#                                Boot di chiunque accetta
-#   chiavi Bluetooth             accoppiamenti e MAC dei suoi dispositivi
-#   hash password di root        della scheda di sviluppo
-#   800 MB di journal            i registri della sua macchina
-# Gli stessi file sono anche nella 26.06.3 pubblicata: non e' una regressione,
-# e' che non aveva mai guardato nessuno.
+# What it covers, and why it exists (16/08/2026, opening images already made):
+#   ZeroTier private identity    whoever installed became a node of Mattia's
+#                                private network, with his key
+#   Unsloth API key              inside dashboard.json, real, published
+#   DKMS signing key             the same for everyone: signs modules that
+#                                anyone's Secure Boot accepts
+#   Bluetooth keys               pairings and MACs of his devices
+#   root password hash           of the development board
+#   800 MB of journal            his machine's logs
+# The same files are also in the published 26.06.3: not a regression, nobody had
+# ever looked.
 bash "$SCRIPT_DIR/igienizza-immagine.sh" applica 2>&1 | sed 's/^/   /'
 
-# controprova prima di comprimere: se un segreto e' ancora li', non si produce
+# cross-check before compressing: if a secret is still there, do not produce
 resti=0
 for s in /var/lib/zerotier-one/identity.secret /var/lib/dkms/mok.key \
          /var/lib/bluetooth /var/log/journal; do
@@ -831,10 +819,10 @@ mv -f "$ISO" "$OUT/$FINAL"
 ( cd "$OUT" && sha256sum "$FINAL" > "$FINAL.sha256" )
 SZ=$(du -h "$OUT/$FINAL" | cut -f1)
 
-# --- verifica di quello che e' finito dentro -------------------------------
-# Non fidarsi: la ISO si costruisce dal sistema vivo e basta una esclusione
-# scritta male per perdere pezzi. Qui controlliamo le cose che sono gia'
-# andate storte almeno una volta.
+# --- check of what ended up inside ------------------------------------------
+# Do not trust it: the ISO is built from the live system and one badly written
+# exclusion is enough to lose pieces. Here we check the things that have already
+# gone wrong at least once.
 M=/mnt/verif-$BASE; mkdir -p "$M"; mount -o loop,ro "$OUT/$FINAL" "$M" 2>/dev/null
 VK=$(ls "$M"/live/vmlinuz* 2>/dev/null; ls "$M"/boot/vmlinuz* 2>/dev/null)
 SQ=$(find "$M" -name '*.squashfs' | head -1)

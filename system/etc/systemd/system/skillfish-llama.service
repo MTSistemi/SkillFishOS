@@ -1,8 +1,8 @@
 [Unit]
 Description=SkillFishOS bare llama.cpp engine (AI mode without Unsloth Studio)
 Documentation=https://skillfishos.com/docs/control-center
-# ⚠️ I due non possono stare accesi insieme: vogliono la stessa porta 8888.
-# Chi accende questo spegne Studio, e viceversa. Lo fa skillfish-ai-mode.
+# ⚠️ The two cannot run together: they want the same port 8888. Whoever starts
+# this one stops Studio, and vice versa. skillfish-ai-mode does it.
 Conflicts=skillfish-unsloth.service
 After=network-online.target skillfish-cluster.service
 # A model that does not fit fails the same way every time: after five attempts in
@@ -21,9 +21,9 @@ RestartSec=5
 # 78 = no engine or no model on the disk. Trying again changes nothing; the
 # reason is in the journal.
 RestartPreventExitStatus=78
-# ⚠️ Niente limiti di memoria: il senso di questa modalita' e' dare al modello
-# tutto quello che c'e'. Un MemoryMax qui lo farebbe uccidere dall'OOM proprio
-# quando ha finito di caricare.
+# ⚠️ No memory limits: the point of this mode is to give the model everything
+# there is. A MemoryMax here would get it OOM-killed just when it has finished
+# loading.
 OOMPolicy=continue
 
 [Install]

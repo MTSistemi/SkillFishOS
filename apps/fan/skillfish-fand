@@ -1,97 +1,95 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-u"""SkillFishOS Fan Control — il pezzo che gira sempre e muove la ventola.
+u"""SkillFishOS Fan Control — the part that always runs and moves the fan.
 
-La finestra si apre e si chiude; il raffreddamento no. Quindi la curva la
-applica questo, che parte all'avvio e non ha bisogno che ci sia nessuno.
+The window opens and closes; the cooling does not. So this applies the curve: it
+starts at boot and needs nobody to be there.
 
-PERCHE' PRIMA NON C'ERA NIENTE
-Sulla BC-250 la ventola l'ha sempre governata il firmware. L'unica cosa nostra
-era skillfish-thermal-guard, che sopra gli 85 gradi ABBASSA LA FREQUENZA: cioe'
-toglie prestazioni invece di togliere calore. Con una curva vera si arriva a
-quel punto molto piu' tardi, e spesso mai.
+WHY THERE WAS NOTHING BEFORE
+On the BC-250 the firmware has always driven the fan. Our only piece was
+skillfish-thermal-guard, which above 85 degrees LOWERS THE CLOCK: it takes away
+performance instead of taking away heat. With a real curve that point is reached
+much later, and often never.
 
-⚠️ QUESTO PROGRAMMA PUO' FAR FRIGGERE UNA SCHEDA. Tutto quello che segue e'
-scritto perche' non succeda.
+⚠️ THIS PROGRAM CAN FRY A BOARD. Everything below is written so that it does not.
 
-  1. IL RIPRISTINO E' LA PRIMA COSA SCRITTA, NON L'ULTIMA.
-     Prima di toccare qualunque PWM si salvano il valore e il modo originali in
-     /run/skillfish/ventola-originale.json. Si rimettono quando il demone si
-     ferma, in tre modi diversi perche' uno solo non basta: sui segnali normali
-     (SIGTERM/SIGINT), su qualunque uscita (atexit), e dall'esterno con
-     skillfish-fand-restore chiamato da ExecStopPost, che e' l'unico che
-     sopravvive a un SIGKILL.
+  1. THE RESTORE IS THE FIRST THING WRITTEN, NOT THE LAST.
+     Before touching any PWM the original value and mode are saved to
+     /run/skillfish/ventola-originale.json. They are restored when the daemon
+     stops, in three different ways because one is not enough: on the normal
+     signals (SIGTERM/SIGINT), on any exit (atexit), and from outside with
+     skillfish-fand-restore called by ExecStopPost, the only one that survives
+     a SIGKILL.
      (The outside restore is plain sh, not this program with `--ripristina`:
      under memory pressure Python could not even start within the stop timeout.
      `--ripristina` stays for manual use and as the script's fallback.)
-  2. NEL DUBBIO SI VA AL MASSIMO, MAI AL MINIMO.
-     Sensore sparito, lettura assurda, file di configurazione rotto: 100%. Una
-     ventola rumorosa e' un fastidio, una ventola ferma e' un danno.
-  3. L'EMERGENZA NON PASSA DALLA CURVA.
-     Sopra `emergenza` si scrive 100% e basta, senza interpolare niente: e' la
-     strada piu' corta possibile fra il termometro e la ventola.
-  4. IL MINIMO NON PUO' ESSERE ZERO SE LA VENTOLA NON RIPARTE.
-     Molte ventole a 3 fili sotto una certa soglia si fermano e NON ripartono da
-     sole finche' il PWM non risale parecchio. Il minimo di sicurezza e'
-     configurabile ma non scende sotto SOGLIA_MINIMA.
-  5. SE IL DEMONE SI IMPALLA, systemd LO SA.
-     WatchdogSec nell'unita' e sd_notify a ogni giro: un ciclo bloccato viene
-     ammazzato e riavviato invece di restare li' con la ventola congelata sul
-     valore di dieci minuti fa.
+  2. WHEN IN DOUBT GO TO MAXIMUM, NEVER TO MINIMUM.
+     Sensor gone, absurd reading, broken configuration file: 100%. A noisy fan
+     is a nuisance, a stopped fan is damage.
+  3. THE EMERGENCY DOES NOT GO THROUGH THE CURVE.
+     Above `emergenza` 100% is written and that is it, no interpolation: it is
+     the shortest possible path between the thermometer and the fan.
+  4. THE MINIMUM CANNOT BE ZERO IF THE FAN DOES NOT RESTART.
+     Many 3-wire fans stop below a certain threshold and do NOT restart on their
+     own until the PWM goes well up again. The safety minimum is configurable
+     but never goes below SOGLIA_MINIMA.
+  5. IF THE DAEMON HANGS, systemd KNOWS.
+     WatchdogSec in the unit and sd_notify on every pass: a stuck loop is killed
+     and restarted instead of sitting there with the fan frozen at the value of
+     ten minutes ago.
 
-COME DECIDE
-Ogni secondo:
+HOW IT DECIDES
+Every second:
 
-  temperatura = la PIU' ALTA fra quelle scelte come sorgente
-                (la piu' alta, non la media: la media nasconde il punto caldo)
-  base        = curva interpolata su quella temperatura
-  anticipo    = quanto sta salendo, tradotto in gradi (vedi sotto)
-  duty        = curva(temperatura + anticipo)
-  se un gioco pesante e' appena partito: duty non scende sotto `preraffredda`
-  se temperatura >= emergenza: duty = 100
+  temperature = the HIGHEST among those chosen as source
+                (the highest, not the average: the average hides the hot spot)
+  base        = curve interpolated at that temperature
+  lead        = how fast it is rising, turned into degrees (see below)
+  duty        = curve(temperature + lead)
+  if a heavy game has just started: duty does not go below `preraffredda`
+  if temperature >= emergenza: duty = 100
 
-L'ANTICIPO, CIOE' LA PARTE «PREDITTIVA»
-Non serve indovinare il futuro, servono tre secondi di vantaggio. Una ventola
-impiega un paio di secondi a salire di giri e l'APU si scalda in pochi secondi:
-chi aspetta che il termometro salga arriva sempre tardi.
+THE LEAD, THAT IS THE "PREDICTIVE" PART
+No need to guess the future, three seconds of head start are enough. A fan takes
+a couple of seconds to spin up and the APU heats up in a few seconds: waiting for
+the thermometer to rise is always too late.
 
-Due segnali, tutti e due gia' disponibili:
+Two signals, both already available:
 
-  * LA PENDENZA DELLA TEMPERATURA. dT/dt misurata sulla finestra. Moltiplicata
-    per il guadagno da' i gradi da aggiungere: se sale di 2 gradi al secondo e
-    il guadagno e' 2,5, la curva viene letta 5 gradi piu' in alto. E' un termine
-    derivativo, la stessa idea della D di un PID, scritta in modo che si capisca
-    guardandola.
-  * LA PENDENZA DELLA POTENZA. Sulla BC-250 amdgpu espone i watt veri (PPT).
-    I watt salgono PRIMA della temperatura — sono la causa, non l'effetto —
-    quindi sono il segnale che arriva per primo in assoluto. Una salita oltre
-    `soglia_watt` W/s vale `bonus_watt` gradi di anticipo.
+  * THE TEMPERATURE SLOPE. dT/dt measured over the window. Multiplied by the
+    gain it gives the degrees to add: if it rises 2 degrees per second and the
+    gain is 2.5, the curve is read 5 degrees higher. It is a derivative term,
+    the same idea as the D of a PID, written so that you can understand it by
+    looking at it.
+  * THE POWER SLOPE. On the BC-250 amdgpu exposes the real watts (PPT). The
+    watts rise BEFORE the temperature — they are the cause, not the effect — so
+    they are the very first signal to arrive. A rise above `soglia_watt` W/s
+    is worth `bonus_watt` degrees of lead.
 
-  ⚠️ L'anticipo puo' solo ALZARE la ventola, mai abbassarla: `max(0, ...)`.
-  Una temperatura che scende non e' un motivo per raffreddare di meno adesso;
-  a quello ci pensa gia' la curva, con l'isteresi.
+  ⚠️ The lead can only RAISE the fan, never lower it: `max(0, ...)`.
+  A falling temperature is no reason to cool less right now; the curve already
+  takes care of that, with hysteresis.
 
-IL GIOCO CHE PARTE
-Il segnale che arriva prima di tutti e' l'avvio del programma: Cyberpunk carica
-per venti secondi prima di scaldare, e quello e' tempo regalato.
+THE GAME THAT STARTS
+The signal that comes before all others is the program launch: Cyberpunk loads
+for twenty seconds before heating up, and that is free time.
 
-  * si guardano i processi nuovi una volta al secondo; quelli lanciati da Steam
-    si riconoscono dal percorso (steamapps/common), che vale anche per lo Steam
+  * new processes are checked once a second; those launched by Steam are
+    recognised by their path (steamapps/common), which also holds for the Steam
     Flatpak;
-  * un titolo GIA' VISTO si tratta secondo quanto ha DAVVERO consumato l'ultima
-    volta, misurato e scritto in /var/lib/skillfish/ventola-appresi.json. E'
-    questo che distingue Cyberpunk da Roblox senza dover tenere un elenco di
-    tutti i giochi del mondo;
-  * un titolo MAI VISTO si tratta come pesante, per prudenza, e alla fine della
-    partita si scrive quanto ha consumato davvero. Quindi Roblox pre-raffredda
-    una volta sola, la prima, e mai piu'.
-  Un piccolo elenco di partenza (ventola-giochi.json) serve solo a indovinare
-  gia' al primo avvio i titoli piu' noti.
+  * a title ALREADY SEEN is treated by what it REALLY drew last time, measured
+    and written to /var/lib/skillfish/ventola-appresi.json. This is what tells
+    Cyberpunk from Roblox without keeping a list of every game in the world;
+  * a title NEVER SEEN is treated as heavy, to be safe, and at the end of the
+    session what it really drew is written down. So Roblox pre-cools only once,
+    the first time, and never again.
+  A small starting list (ventola-giochi.json) only serves to guess the best
+  known titles on their first launch.
 
-uso:
-    skillfish-fand              gira (lo lancia il servizio)
-    skillfish-fand --ripristina rimette la ventola come l'ha trovata ed esce
-    skillfish-fand --stato      stampa cosa vede e cosa farebbe, senza scrivere
+usage:
+    skillfish-fand              runs (started by the service)
+    skillfish-fand --ripristina puts the fan back as it found it and exits
+    skillfish-fand --stato      prints what it sees and would do, without writing
 """
 import atexit
 import errno
@@ -128,8 +126,8 @@ ANSWERED = "/run/skillfish/ventola-answered.json"
 APPRESI = "/var/lib/skillfish/ventola-appresi.json"
 CATALOGO = "/usr/share/skillfish/ventola-giochi.json"
 
-PERIODO = 1.0          # un giro al secondo
-SOGLIA_MINIMA = 20     # sotto questo il PWM non si scrive mai (vedi punto 4)
+PERIODO = 1.0          # one pass per second
+SOGLIA_MINIMA = 20     # the PWM is never written below this (see point 4)
 PWM_MAX = 255
 # How long the memory of the recent power is, to tell a new load from a load that
 # was already there and only wobbles (see Demone._load_step).
@@ -151,12 +149,12 @@ SENSOR_PATIENCE = 4.0
 DISK = re.compile(r"(nvme\d+|\d+:\d+:\d+:\d+):")
 # A session shorter than this says nothing about how much a game draws.
 MEASURE_AFTER = 180.0
-# Quanti secondi di storia il demone tiene e pubblica per il grafico.
+# How many seconds of history the daemon keeps and publishes for the chart.
 STORIA = 300
 
-# Cosa si fa quando non si sa cosa fare.
+# What to do when we do not know what to do.
 CONF_PREDEFINITA = {
-    "attivo": False,           # ⚠️ di serie NON prende il comando: lo fa fare a chi apre la finestra
+    "attivo": False,           # ⚠️ by default it does NOT take control: whoever opens the window turns it on
     "pwm": "",
     "sorgente": [],
     "curva": [[40, 30], [55, 40], [65, 60], [75, 85], [85, 100]],
@@ -166,18 +164,18 @@ CONF_PREDEFINITA = {
     "preset": "equilibrato",
     "predittivo": {
         "attivo": True,
-        "guadagno": 2.5,       # gradi di anticipo per ogni grado al secondo di salita
-        "finestra": 6,         # su quanti secondi si misura la pendenza
-        "soglia_watt": 4.0,    # W/s oltre i quali si considera una salita di carico
-        "bonus_watt": 6.0,     # gradi di anticipo che vale quella salita
-        "preraffredda": 55,    # duty minimo quando parte un gioco pesante
-        "durata_prelancio": 25,  # per quanti secondi vale, dal lancio
-        "watt_pesante": 45.0,  # oltre questi watt di picco un titolo e' «pesante»
+        "guadagno": 2.5,       # degrees of lead per degree per second of rise
+        "finestra": 6,         # seconds over which the slope is measured
+        "soglia_watt": 4.0,    # W/s above which it counts as a load increase
+        "bonus_watt": 6.0,     # degrees of lead that increase is worth
+        "preraffredda": 55,    # minimum duty when a heavy game starts
+        "durata_prelancio": 25,  # for how many seconds it applies, from launch
+        "watt_pesante": 45.0,  # above this peak wattage a title is «pesante»
     },
 }
 
 
-# ---------------------------------------------------------------- utilita'
+# ---------------------------------------------------------------- utilities
 def _leggi_json(percorso, ripiego):
     try:
         with io.open(percorso, encoding="utf-8") as f:
@@ -276,11 +274,11 @@ def _number(v, low, high, otherwise):
 
 
 def carica_conf():
-    u"""La configurazione, con i buchi riempiti dai valori predefiniti.
+    u"""The configuration, with the gaps filled from the defaults.
 
-    ⚠️ Una configurazione rotta non deve fermare il demone: si torna ai valori
-    predefiniti, che con `attivo` a falso vuol dire lasciare la ventola al chip.
-    Fermarsi sarebbe la scelta peggiore: il demone e' anche l'emergenza."""
+    ⚠️ A broken configuration must not stop the daemon: fall back to the
+    defaults, which with `attivo` false means leaving the fan to the chip.
+    Stopping would be the worst choice: the daemon is also the emergency."""
     c = dict(CONF_PREDEFINITA)
     letta = _leggi_json(CONF, {})
     p = dict(CONF_PREDEFINITA["predittivo"])
@@ -288,7 +286,7 @@ def carica_conf():
         p.update(letta["predittivo"])
     c.update(letta)
     c["predittivo"] = p
-    # I limiti si fanno rispettare qui, una volta, invece di fidarsi del file.
+    # The limits are enforced here, once, instead of trusting the file.
     # A value that is not a number becomes the default one: this file can also be
     # written by hand, and stopping here would leave nobody at the fan.
     c["minimo"] = int(_number(c.get("minimo"), SOGLIA_MINIMA, 100, SOGLIA_MINIMA))
@@ -311,12 +309,12 @@ def carica_conf():
 
 
 def interpola(curva, t):
-    u"""Il duty per una temperatura, fra i punti della curva.
+    u"""The duty for a temperature, between the curve points.
 
-    Sotto il primo punto vale il primo, sopra l'ultimo vale l'ultimo: la curva
-    non si estrapola. Estrapolare vorrebbe dire inventare numeri fuori da quello
-    che la persona ha disegnato, e verso il basso significherebbe inventare
-    ventole piu' lente di quanto abbia chiesto."""
+    Below the first point the first applies, above the last the last: the curve
+    is not extrapolated. That would mean inventing numbers outside what the
+    person drew, and downwards it would mean inventing slower fans than they
+    asked for."""
     if not curva:
         return 100
     if t <= curva[0][0]:
@@ -333,12 +331,12 @@ def interpola(curva, t):
     return float(curva[-1][1])
 
 
-# ------------------------------------------------------- il PWM e il ripristino
+# ------------------------------------------------------- the PWM and the restore
 class Uscita(object):
-    u"""L'uscita PWM, con il dovere di rimettere le cose come stavano."""
+    u"""The PWM output, with the duty to put things back as they were."""
 
     def __init__(self, chiave):
-        # vero quando il registro rifiuta quello che ci scriviamo
+        # true when the register rejects what we write to it
         self.rifiutato = False
         self.written = []       # the last values written, newest last
         self.ignored = 0        # rounds in a row in which none of them was there
@@ -356,24 +354,22 @@ class Uscita(object):
         return bool(self.percorso and os.path.exists(self.percorso))
 
     def prendi(self):
-        u"""Salva com'era e passa al comando manuale.
+        u"""Save the current state and switch to manual control.
 
-        ⚠️ Il salvataggio va su DISCO prima di cambiare qualunque cosa. Se il
-        demone muore fra il cambio e la scrittura, il ripristino esterno non
-        saprebbe a cosa tornare e lascerebbe la ventola bloccata sul nostro
-        valore per sempre.
+        ⚠️ The save goes to DISK before anything is changed. If the daemon dies
+        between the change and the write, the external restore would not know
+        what to go back to and would leave the fan stuck at our value forever.
 
-        ⚠️ E SI SALVA UNA VOLTA SOLA PER ACCENSIONE. Trovato provando: dopo un
-        SIGKILL systemd riavvia il demone, che rilegge il PWM e ci trova dentro
-        IL VALORE SCRITTO DA NOI — e se lo segna come «originale». Di riavvio in
-        riavvio il valore del firmware si perde, e alla fine «rimettere le cose
-        come stavano» vuol dire rimettere le nostre. Peggio ancora per il MODO:
-        il chip poteva governarsela da solo (modo 2) e ci si ritroverebbe con un
-        modo 1 e nessuno al comando, cioe' la ventola inchiodata per sempre su
-        un numero fisso.
-        Il file sta in /run, che e' un tmpfs: si svuota al riavvio della
-        macchina, che e' esattamente la durata giusta. Il valore del firmware si
-        legge una volta per accensione, la prima, quando e' ancora suo."""
+        ⚠️ AND IT IS SAVED ONLY ONCE PER BOOT. Found while testing: after a
+        SIGKILL systemd restarts the daemon, which re-reads the PWM and finds THE
+        VALUE WE WROTE — and records it as the "original". Restart after restart
+        the firmware value is lost, and in the end "putting things back as they
+        were" means putting back ours. Worse for the MODE: the chip may have been
+        driving the fan itself (mode 2) and we would end up with mode 1 and nobody
+        in charge, the fan nailed to a fixed number forever.
+        The file is in /run, a tmpfs: it is emptied at reboot, which is exactly
+        the right lifetime. The firmware value is read once per boot, the first
+        time, while it is still the firmware's."""
         if not self.esiste() or self.preso:
             return self.preso
         gia = _leggi_json(ORIGINALE, {})
@@ -384,14 +380,13 @@ class Uscita(object):
             if gia["percorso"] != self.percorso:
                 _scrivi_json(ORIGINALE, self.originale)
         else:
-            # ⚠️ IL DRIVER TIENE I REGISTRI IN CACHE PER CIRCA UN SECONDO.
-            # Misurato sul nct6687: si scrive 255 e per 1,0-1,2 secondi la
-            # rilettura restituisce ancora il valore di prima. Chi legge subito
-            # dopo una scrittura si porta a casa un numero vecchio - e qui il
-            # numero vecchio finirebbe salvato come «valore del firmware».
-            # Mezzo secondo di attesa costa niente e la lettura diventa vera:
-            # il demone ha appena aperto il file e non ha ancora scritto nulla,
-            # quindi non c'e' fretta.
+            # ⚠️ THE DRIVER CACHES THE REGISTERS FOR ABOUT A SECOND.
+            # Measured on the nct6687: write 255 and for 1.0-1.2 seconds reading
+            # back still returns the previous value. Reading right after a write
+            # gets a stale number - and here the stale number would be saved as
+            # the "firmware value". Half a second of waiting costs nothing and
+            # makes the reading true: the daemon has just opened the file and has
+            # not written anything yet, so there is no hurry.
             time.sleep(1.2)
             self.originale = {"chiave": self.chiave, "percorso": self.percorso,
                               "valore": self._leggi(self.percorso),
@@ -400,8 +395,8 @@ class Uscita(object):
         # Written on both paths: a daemon upgraded from a version that only
         # kept the JSON finds the JSON and still needs the line for the restore.
         _scrivi_originale_sh(self.originale)
-        # modo 1 = comandata da noi. Senza, molti chip ignorano la scrittura in
-        # silenzio: il file accetta il valore e la ventola non cambia di un giro.
+        # mode 1 = driven by us. Without it many chips silently ignore the write:
+        # the file accepts the value and the fan does not change by one RPM.
         self._scrivi(self.percorso + "_enable", 1)
         self.preso = True
         return True
@@ -410,11 +405,11 @@ class Uscita(object):
         if not self.preso:
             return
         v = int(round(max(0, min(100, percento)) * PWM_MAX / 100.0))
-        # ⚠️ SI RILEGGE. Su alcune macchine il registro lo tiene il firmware e la
-        # scrittura viene scartata senza un errore: sul Fujitsu PRIMERGY si
-        # scrive 255 su pwm1 e si rilegge 51. Senza questo controllo l'utente
-        # muove una curva che non tocca niente, e non c'e' niente che glielo
-        # dica. Una tolleranza serve perche' certi chip arrotondano il valore.
+        # ⚠️ READ IT BACK. On some machines the firmware owns the register and the
+        # write is discarded without an error: on the Fujitsu PRIMERGY you write
+        # 255 to pwm1 and read back 51. Without this check the user moves a curve
+        # that touches nothing, and nothing tells them. A tolerance is needed
+        # because some chips round the value.
         # ⚠️ What is read is what was written in the rounds BEFORE this one: the
         # driver answers with the old value for about a second, so reading right
         # after writing said "refused" every time the fan changed speed.
@@ -436,8 +431,8 @@ class Uscita(object):
         if not self.preso or not self.originale:
             return
         o = self.originale
-        # Prima il valore, poi il modo: al contrario, il chip potrebbe applicare
-        # per un istante il NOSTRO valore con la sua logica gia' riattivata.
+        # Value first, then mode: the other way round, the chip could apply OUR
+        # value for an instant with its own logic already back on.
         if o.get("valore") is not None:
             self._scrivi(o["percorso"], o["valore"])
         if o.get("modo") is not None:
@@ -464,10 +459,10 @@ class Uscita(object):
 
 
 def ripristina_da_fuori():
-    u"""Rimette la ventola come l'ha trovata, leggendo il file salvato.
+    u"""Put the fan back as it was found, reading the saved file.
 
-    La chiama ExecStopPost. E' l'unica strada che funziona anche dopo un
-    SIGKILL, quando dentro al processo non gira piu' niente."""
+    Called by ExecStopPost. It is the only path that works even after a SIGKILL,
+    when nothing runs inside the process any more."""
     o = _leggi_json(ORIGINALE, {})
     if not o.get("percorso"):
         print("niente da ripristinare")
@@ -482,20 +477,20 @@ def ripristina_da_fuori():
     return 0
 
 
-# ------------------------------------------------------------- i giochi
+# ------------------------------------------------------------- the games
 # What Steam keeps next to the games. Not everything that starts with "Steam":
 # SteamWorld Dig is a game.
 NOT_GAMES = re.compile(r"(Proton($|[ -])|SteamLinuxRuntime|Steamworks Shared|SteamVR|Steam Controller Configs)")
 
 
 class Giochi(object):
-    u"""Chi e' partito, e se vale la pena raffreddare prima."""
+    u"""What has started, and whether it is worth cooling ahead."""
 
     def __init__(self, conf):
         self.conf = conf
         self.appresi = _leggi_json(APPRESI, {})
         self.catalogo = _leggi_json(CATALOGO, {})
-        self.in_corso = {}       # nome -> watt di picco misurati
+        self.in_corso = {}       # name -> peak watts measured
         self.started = {}        # name -> when it was first seen running
         self.lancio = 0.0
         self.titolo = ""
@@ -504,7 +499,7 @@ class Giochi(object):
         self._righe = {}
 
     def _processi(self):
-        u"""(pid, riga di comando) di tutto quello che gira adesso.
+        u"""(pid, command line) of everything running now.
 
         ⚠️ The command line is read ONCE per process, when it first shows up,
         and remembered until the pid disappears. It used to be read for every
@@ -544,18 +539,18 @@ class Giochi(object):
 
     @staticmethod
     def _nome_gioco(riga):
-        u"""Il nome del gioco da una riga di comando, se e' un gioco.
+        u"""The game name from a command line, if it is a game.
 
-        Si riconosce dal percorso: tutto quello che Steam installa sta sotto
-        steamapps/common/<Titolo>/. Vale anche per lo Steam Flatpak, che cambia
-        la radice ma non quel pezzo — ed e' proprio il nostro caso.
+        Recognised by the path: everything Steam installs is under
+        steamapps/common/<Title>/. This also holds for the Steam Flatpak, which
+        changes the root but not that part — and that is exactly our case.
 
         A Windows game is started by a line that names the runtime first, then
         Proton, then the game, and the game's own process has a Windows path
         (Z:\\...\\steamapps\\common\\...): so every name in the line is looked at."""
         for part in riga.replace("\\", "/").split("steamapps/common/")[1:]:
             nome = part.split("/")[0].strip()
-            # Roba di servizio che sta nella stessa cartella ma non e' un gioco.
+            # Support stuff that lives in the same folder but is not a game.
             if nome and not NOT_GAMES.match(nome):
                 return nome
         return ""
@@ -566,20 +561,19 @@ class Giochi(object):
         return watt if isinstance(watt, (int, float)) else None
 
     def peso(self, nome):
-        u"""«pesante» o no, dando la precedenza a cio' che si e' misurato."""
+        u"""«pesante» or not, giving precedence to what was measured."""
         watt = self._learnt(nome)
         if watt is not None:
             return watt >= self.conf["predittivo"]["watt_pesante"]
         c = self.catalogo.get(nome)
         if isinstance(c, dict) and "pesante" in c:
             return bool(c["pesante"])
-        # Mai visto: si tratta come pesante. Sbagliare per eccesso costa un
-        # minuto di ventola alta una volta sola; sbagliare per difetto costa
-        # calore proprio nel momento in cui ne arriva di piu'.
+        # Never seen: treated as heavy. Erring high costs one minute of fast fan,
+        # once; erring low costs heat just when the most of it arrives.
         return True
 
     def aggiorna(self, watt):
-        u"""Da chiamare a ogni giro. Restituisce True se stiamo pre-raffreddando."""
+        u"""To be called on every pass. Returns True if we are pre-cooling."""
         # Not the clock on the wall: that one jumps when the network sets it.
         adesso = time.monotonic()
         vivi = {}
@@ -596,12 +590,12 @@ class Giochi(object):
                 self.pesante = self.peso(nome)
                 self.in_corso[nome] = 0.0
                 self.started[nome] = adesso
-        # i watt di picco, che serviranno la prossima volta
+        # the peak watts, needed next time
         if vivi and watt:
             for nome in set(vivi.values()):
                 if watt > self.in_corso.get(nome, 0.0):
                     self.in_corso[nome] = watt
-        # partita finita: si scrive quello che si e' imparato
+        # session over: write down what was learned
         finiti = [n for n in list(self.in_corso) if n not in set(vivi.values())]
         for nome in finiti:
             picco = self.in_corso.pop(nome)
@@ -618,7 +612,7 @@ class Giochi(object):
                     and adesso - self.lancio < p["durata_prelancio"])
 
 
-# ------------------------------------------------------------- il demone
+# ------------------------------------------------------------- the daemon
 class Demone(object):
     def __init__(self):
         self.conf = carica_conf()
@@ -637,14 +631,14 @@ class Demone(object):
         self.sources = {str(k): (time.monotonic(), None)
                         for k in (before if isinstance(before, list) else [])}
         self.silent = []            # sources that should answer and do not
-        # i canali che hanno letto qualcosa di diverso da zero almeno
-        # una volta da quando la macchina e' accesa (vedi pubblica)
+        # the channels that have read something other than zero at least
+        # once since the machine was switched on (see pubblica)
         self.mai_vivi = set()
         self.proposed = False       # the temperatures in use are ours, nobody chose them
-        # la storia per il grafico: chiave -> [[secondo, valore], ...]
+        # the history for the chart: key -> [[second, value], ...]
         self.storia = {}
 
-    # -- i sensori ---------------------------------------------------------
+    # -- the sensors -------------------------------------------------------
     def _canali(self):
         veri, scartati, fermi, pwm = hwmon.scopri(durata=0.0, campioni=1)
         # a source that refuses to be read stays in the list: temperatura() has to see
@@ -654,11 +648,11 @@ class Demone(object):
         return {c.chiave: c for c in veri + fermi + refusing}, {p.chiave: p for p in pwm}
 
     def temperatura(self, canali):
-        u"""La piu' alta fra le sorgenti scelte.
+        u"""The highest of the chosen sources.
 
-        ⚠️ Se NESSUNA sorgente risponde si restituisce None, e chi chiama va al
-        massimo. E' il caso «il chip e' sparito», che senza questa riga
-        lascerebbe la ventola all'ultimo valore scritto.
+        ⚠️ If NO source answers, None is returned and the caller goes to full
+        speed. It is the "chip has disappeared" case, which without this line
+        would leave the fan at the last value written.
 
         ⚠️ The same when ONE of them stops answering: with the processor and the
         SSD chosen, losing the processor left the fan to a cool SSD. A sensor that
@@ -739,9 +733,9 @@ class Demone(object):
                     return v
         return None
 
-    # -- la decisione ------------------------------------------------------
+    # -- the decision ------------------------------------------------------
     def decidi(self, t, adesso, prelancio):
-        u"""Da temperatura e pendenze al duty, con il motivo scritto accanto."""
+        u"""From temperature and slopes to duty, with the reason written next to it."""
         conf = self.conf
         if t is None:
             self.motivo = "no temperature: full speed"
@@ -756,8 +750,8 @@ class Demone(object):
         self.decided_at = adesso
         wanted = 0.0
         if p.get("attivo"):
-            # ⚠️ solo salite: max(0, ...). Una discesa non deve mai togliere giri
-            # adesso — a quello ci pensa la curva con l'isteresi.
+            # ⚠️ climbs only: max(0, ...). A fall must never take speed away now:
+            # the curve with its hysteresis takes care of that.
             # The gain is degrees of anticipation for each degree per second, as
             # the window and the guide say. It used to be multiplied by the window
             # too, so one degree of jitter was worth five and a real start sixty.
@@ -776,8 +770,8 @@ class Demone(object):
 
         duty = interpola(conf["curva"], t + anticipo)
 
-        # isteresi: si scende solo se la temperatura e' scesa davvero, non per
-        # il tremolio di mezzo grado di un sensore.
+        # hysteresis: go down only if the temperature really dropped, not because
+        # of a sensor's half-degree jitter.
         if self.ultimo_duty is not None and duty < self.ultimo_duty:
             if interpola(conf["curva"], t + anticipo + conf["isteresi"]) >= self.ultimo_duty:
                 duty = self.ultimo_duty
@@ -794,7 +788,7 @@ class Demone(object):
 
         return max(conf["minimo"], min(100.0, duty))
 
-    # -- il giro -----------------------------------------------------------
+    # -- the loop ---------------------------------------------------------
     def ricarica_se_cambiata(self):
         try:
             m = os.path.getmtime(CONF)
@@ -806,7 +800,7 @@ class Demone(object):
             self.proposed = False
             self.giochi.conf = self.conf
             self.ultimo_duty = None
-            # la sorgente o l'uscita possono essere cambiate
+            # the source or the output may have changed
             if self.uscita and self.uscita.chiave != self.conf.get("pwm"):
                 self.uscita.rilascia()
                 self.uscita = None
@@ -860,32 +854,30 @@ class Demone(object):
         return t, duty
 
     def pubblica(self, canali, t, w, duty, prelancio, pwm=None):
-        u"""Lo stato per la finestra, che gira da utente e non puo' leggere tutto.
+        u"""The state for the window, which runs as a user and cannot read it all.
 
-        ⚠️ NON SI PUBBLICA CIO' CHE NON E' MAI STATO VIVO. Sulla BC-250 il chip
-        dichiara otto canali ventola e ne esiste UNO: gli altri sette si
-        chiamano «System Fan #1..#6» e danno zero da sempre. Passandoli alla
-        finestra si otteneva una legenda con sette voci identiche e inutili.
-        Non basta pero' togliere quelli che leggono zero ADESSO: una ventola
-        ferma legge zero e una ventola staccata pure. La regola e' un'altra:
-        **si tiene un canale che sia stato vivo almeno una volta da quando la
-        macchina e' accesa**. Cosi' un connettore vuoto non compare mai, e una
-        ventola collegata domani compare entro un secondo da quando gira.
-        L'elenco di chi e' stato vivo sta in memoria e si azzera allo
-        spegnimento, che e' la durata giusta: e' li' che si cambiano i cavi.
+        ⚠️ WHAT HAS NEVER BEEN ALIVE IS NOT PUBLISHED. On the BC-250 the chip
+        declares eight fan channels and ONE exists: the other seven are called
+        «System Fan #1..#6» and have always read zero. Passing them to the window
+        gave a legend with seven identical, useless entries.
+        Dropping those reading zero NOW is not enough, though: a stopped fan reads
+        zero and so does an unplugged one. The rule is different:
+        **keep a channel that has been alive at least once since the machine was
+        switched on**. So an empty header never appears, and a fan connected
+        tomorrow appears within a second of spinning.
+        The list of those that have been alive is in memory and is cleared at
+        shutdown, which is the right lifetime: that is when cables are changed.
 
-        ⚠️ LA STORIA LA TIENE IL DEMONE, NON LA FINESTRA. Prima il grafico si
-        costruiva la sua: la finestra leggeva a ogni aggiornamento e accodava un
-        punto. Funzionava finche' si aggiornava ogni secondo, ma bastava
-        rallentare a trenta secondi per avere dieci punti in cinque minuti —
-        cioe' un grafico che peggiora perche' lo si guarda meno spesso, che e'
-        il contrario di quello che deve succedere.
-        Adesso i campioni li prende il demone, sempre una volta al secondo, e li
-        pubblica insieme ai valori: la finestra li disegna e basta. Il tempo di
-        aggiornamento torna a essere solo il ritmo con cui si RIDISEGNA, e in
-        piu' riaprendo la finestra il grafico e' gia' pieno invece di ripartire
-        da zero.
-        Costo: qualche decina di kilobyte riscritti al secondo su un tmpfs.
+        ⚠️ THE DAEMON KEEPS THE HISTORY, NOT THE WINDOW. The chart used to build
+        its own: the window read on every refresh and appended a point. That
+        worked while it refreshed every second, but slowing to thirty seconds
+        gave ten points in five minutes — a chart that gets worse because you
+        look at it less often, the opposite of what should happen.
+        Now the daemon takes the samples, always once a second, and publishes
+        them with the values: the window just draws them. The refresh time is
+        again only how often it REDRAWS, and on reopening the window the chart is
+        already full instead of starting from zero.
+        Cost: a few tens of kilobytes rewritten per second on a tmpfs.
         """
         etichette = hwmon.etichette_utente()
         adesso = int(time.time())
@@ -894,8 +886,8 @@ class Demone(object):
             v = c.leggi()
             if v is not None and v != 0:
                 self.mai_vivi.add(k)
-            # le temperature e le tensioni sono gia' state filtrate da hwmon:
-            # qui si tratta soprattutto dei canali ventola dichiarati e vuoti.
+            # temperatures and voltages have already been filtered by hwmon:
+            # this is mostly about fan channels that are declared and empty.
             if c.tipo == "fan" and k not in self.mai_vivi:
                 continue
             sensori.append({"key": k, "label": c.etichetta(etichette),
@@ -911,7 +903,7 @@ class Demone(object):
             now_at = pwm[output].valore
             duty = 100.0 * now_at / 255 if now_at is not None else duty
 
-        # le due grandezze che non sono sensori ma si guardano come tali
+        # the two quantities that are not sensors but are watched like them
         if duty is not None:
             self._segna("__ventola__", adesso, round(duty, 1))
         if t is not None:
@@ -924,10 +916,10 @@ class Demone(object):
             "sorgente": self.conf["sorgente"],
             "attivo": bool(self.conf.get("attivo")),
             "in_controllo": in_control,
-            # ⚠️ Vero quando il registro PWM non accetta cio' che ci scriviamo:
-            # su quelle macchine la ventola la governa il firmware e la curva
-            # non tocca niente. Misurato sul Fujitsu PRIMERGY: scritto 255,
-            # riletto 51. Senza dirlo, la finestra sarebbe una bugia ben fatta.
+            # ⚠️ True when the PWM register does not accept what we write to it:
+            # on those machines the firmware drives the fan and the curve touches
+            # nothing. Measured on the Fujitsu PRIMERGY: wrote 255, read back 51.
+            # Without saying it, the window would be a well-made lie.
             "pwm_rifiutato": bool(getattr(self.uscita, "rifiutato", False)),
             "temperatura": t,
             "watt": w,
@@ -943,18 +935,18 @@ class Demone(object):
         }, compact=True)
 
     def _segna(self, chiave, adesso, valore):
-        u"""Un campione nella storia, e via quelli piu' vecchi della finestra.
+        u"""One sample into the history, and drop those older than the window.
 
-        ⚠️ NON si scrive un istante per ogni valore. I campioni sono a cadenza
-        fissa — uno al secondo — quindi basta il secondo del primo e poi la fila
-        dei valori: `{"t0": 1787…, "v": [49.6, 49.7, …]}`. Con quindici serie e
-        cinquecento secondi la differenza e' fra 250 e 80 kilobyte riscritti a
-        ogni giro, e questo file si riscrive una volta al secondo.
+        ⚠️ A timestamp is NOT written for every value. Samples come at a fixed
+        rate — one per second — so the second of the first one and then the row
+        of values is enough: `{"t0": 1787…, "v": [49.6, 49.7, …]}`. With fifteen
+        series and five hundred seconds it is the difference between 250 and 80
+        kilobytes rewritten on every pass, and this file is rewritten once a
+        second.
 
-        I buchi si riempiono con `null`: se un canale salta un secondo — un
-        sensore che sparisce per un attimo — senza il riempimento tutti i valori
-        successivi scivolerebbero indietro nel tempo, e il grafico mostrerebbe
-        cose vere all'ora sbagliata.
+        Gaps are filled with `null`: if a channel skips a second — a sensor
+        vanishing for a moment — without the filler all later values would slide
+        back in time, and the chart would show true things at the wrong time.
         """
         s = self.storia.get(chiave)
         buchi = adesso - (s["t0"] + len(s["v"])) if s else 0
@@ -981,15 +973,15 @@ class Demone(object):
             try:
                 self.ricarica_se_cambiata()
                 if scad is None or time.monotonic() > scad:
-                    # I chip non compaiono e spariscono di continuo: rileggerli ogni
-                    # dieci secondi basta e avanza, e a ogni giro costerebbe.
+                    # Chips do not keep appearing and disappearing: re-reading them
+                    # every ten seconds is plenty, and on every pass it would cost.
                     canali, pwm = self._canali()
                     scad = time.monotonic() + 10
                 self.giro(canali, pwm)
             except Exception as e:      # noqa: BLE001 — vedi sotto
-                # ⚠️ Qualunque cosa vada storta, la ventola va al massimo e il
-                # demone continua. Morire qui vorrebbe dire lasciare il PWM
-                # sull'ultimo valore scritto, che e' lo scenario peggiore.
+                # ⚠️ Whatever goes wrong, the fan goes to maximum and the daemon
+                # carries on. Dying here would leave the PWM at the last value
+                # written, which is the worst case.
                 sys.stderr.write("giro fallito: %s\n" % e)
                 if self.uscita:
                     self.uscita.scrivi(100)
@@ -997,8 +989,8 @@ class Demone(object):
             time.sleep(PERIODO)
 
 
-# systemd: un colpetto a ogni giro. Se smettono di arrivare, ci ammazza e ci
-# riavvia — che e' esattamente quello che si vuole da un ciclo bloccato.
+# systemd: a ping on every pass. If they stop arriving, it kills and restarts us
+# — which is exactly what you want from a stuck loop.
 _WD = None
 
 

@@ -1,24 +1,23 @@
 #!/bin/bash
-# Carica una versione di SkillFishOS su Internet Archive.
+# Uploads a SkillFishOS version to Internet Archive.
 #
-#     skillfish-archivia 26.06.5            carica
-#     skillfish-archivia 26.06.5 --prova    dice cosa farebbe e si ferma
+#     skillfish-archivia 26.06.5            uploads
+#     skillfish-archivia 26.06.5 --prova    says what it would do and stops
 #
-# ⚠️ LA VERSIONE SI PASSA, NON SI SCRIVE QUI DENTRO. I due script che questo
-# sostituisce l'avevano cablata: skillfish-archivia era fermo alla 26.06.3 e
-# carica_archive.sh era scritto tutto per la 26.06.4. Ogni rilascio voleva un
-# file nuovo o una modifica a mano, ed e' il modo piu' veloce per caricare la
-# versione sbagliata.
+# ⚠️ THE VERSION IS PASSED IN, NOT WRITTEN HERE. The two scripts this one
+# replaces had it hardcoded: skillfish-archivia was stuck at 26.06.3 and
+# carica_archive.sh was written entirely for 26.06.4. Every release needed a new
+# file or a hand edit, which is the quickest way to upload the wrong version.
 #
-# Perche' si carica da qui e non dalla scheda: sono quasi sei gigabyte dalla
-# linea di casa, e la BC-250 e' la console con cui giocano i bambini. Questo
-# container e' sempre acceso e non serve a nessun altro.
+# Why upload from here and not from the board: it is almost six gigabytes over
+# the home line, and the BC-250 is the console the kids play on. This container
+# is always on and nobody else needs it.
 #
-# Il motivo vero del caricamento non e' avere un posto in piu': l'indirizzo
-# diretto di archive.org diventa il webseed dei nostri torrent, cioe' una
-# seconda fonte sempre viva accanto al seeder di casa, che da solo non basta.
-# Misurato il 14/08/2026: archive.org 5,04 MB/s contro 0,35-0,45 di
-# SourceForge, che per il nostro progetto ha un mirror solo, San Diego.
+# The real reason for uploading is not one more place: archive.org's direct URL
+# becomes the webseed of our torrents, that is a second source always alive next
+# to the home seeder, which alone is not enough.
+# Measured on 14/08/2026: archive.org 5.04 MB/s against 0.35-0.45 of
+# SourceForge, which for our project has a single mirror, San Diego.
 set -u
 export LC_ALL=C
 
@@ -38,37 +37,37 @@ NOTE="RELEASE-NOTES-${VER}.md"
 
 cd "$ISO" || { echo "non trovo $ISO" >&2; exit 1; }
 
-# --- 1. c'e' tutto quello che serve? ----------------------------------------
-# ⚠️ Si controlla PRIMA. Il vecchio script tirava dritto e se ne accorgeva a
-# meta' caricamento, lasciando un elemento monco su archive.org.
+# --- 1. is everything needed there? -------------------------------------------
+# ⚠️ Checked FIRST. The old script ploughed on and noticed halfway through the
+# upload, leaving a truncated item on archive.org.
 manca=0
 for f in "$BC" "$GEN"; do
     [ -f "$f" ] || { echo "MANCA: $f" >&2; manca=1; }
 done
 [ "$manca" = 0 ] || exit 1
 
-# ⚠️ Le note si leggono QUI, non si scaricano da SourceForge. Il vecchio script
-# le prendeva da li' con un `|| echo "non scaricate, pazienza"`: al primo
-# rilascio l'immagine non e' ancora su SourceForge, quindi non le trovava mai e
-# l'elemento usciva senza. Il file lo copiamo noi dal repository.
+# ⚠️ The notes are read HERE, not downloaded from SourceForge. The old script
+# took them from there with a `|| echo "non scaricate, pazienza"`: at the first
+# release the image is not on SourceForge yet, so it never found them and the
+# item went out without. We copy the file from the repository ourselves.
 if [ ! -f "$NOTE" ]; then
     echo "MANCA: $NOTE" >&2
     echo "  copialo dal repository: RELEASE-NOTES-${VER}.md" >&2
     exit 1
 fi
 
-# --- 2. le impronte ---------------------------------------------------------
-# Si calcolano se non ci sono: servono a chi scarica, e intanto dicono a noi
-# che il file e' arrivato intero.
+# --- 2. the checksums ---------------------------------------------------------
+# Computed if missing: downloaders need them, and meanwhile they tell us the
+# file arrived whole.
 echo "== impronte"
 for f in "$BC" "$GEN"; do
     [ -f "$f.sha256" ] || sha256sum "$f" > "$f.sha256"
     echo "   $(cat "$f.sha256")"
 done
 
-# --- 3. i torrent, se esistono ----------------------------------------------
-# Non sono obbligatori: al primo giro l'elemento non c'e' ancora, quindi non
-# c'e' nemmeno il webseed da metterci dentro. Si caricano al secondo passaggio.
+# --- 3. the torrents, if they exist -------------------------------------------
+# Not mandatory: on the first round the item does not exist yet, so there is no
+# webseed to put in either. They are uploaded on the second pass.
 FILE=("$BC" "$BC.sha256" "$GEN" "$GEN.sha256" "$NOTE")
 for t in "$BC.torrent" "$GEN.torrent"; do
     [ -f "$t" ] && FILE+=("$t")
@@ -94,7 +93,7 @@ if [ "$PROVA" = 1 ]; then
     exit 0
 fi
 
-# --- 4. le chiavi -----------------------------------------------------------
+# --- 4. the keys ------------------------------------------------------------
 . /root/.skillfishos/archive.env
 export IA_ACCESS_KEY IA_SECRET_KEY
 mkdir -p /root/.config/internetarchive

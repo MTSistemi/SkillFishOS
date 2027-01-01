@@ -1,19 +1,19 @@
 #!/bin/bash
-# Copia l'archivio gia' firmato sul terzo mirror (Mirror-SkillFishOS).
+# Copies the already signed archive to the third mirror (Mirror-SkillFishOS).
 #
-# ⚠️ SI SPINGE DA QUI, NON SI TIRA DA LA'. Un mirror che tira avrebbe bisogno di
-# una chiave capace di LEGGERE questa macchina, che e' quella che tiene la
-# chiave privata di firma. Meglio il contrario: una chiave qui che sul mirror sa
-# scrivere solo /srv/apt. Se il mirror finisse in mani sbagliate, di qui non si
-# porta via niente.
+# ⚠️ WE PUSH FROM HERE, IT DOES NOT PULL FROM THERE. A mirror that pulls would
+# need a key able to READ this machine, which is the one holding the private
+# signing key. Better the other way round: a key here that on the mirror can only
+# write /srv/apt. If the mirror fell into the wrong hands, nothing can be taken
+# from here.
 #
-# ⚠️ conf/ e db/ RESTANO FUORI. Sono la configurazione e il database di
-# reprepro, cioe' gli arnesi con cui si indicizza e si firma. Sul mirror non
-# servono e non ci devono essere: il posto dove si firma e' uno solo.
+# ⚠️ conf/ AND db/ STAY OUT. They are reprepro's configuration and database, that
+# is, the tools used to index and sign. The mirror does not need them and must not
+# have them: there is only one place where signing happens.
 #
-# ⚠️ Un mirror che non risponde NON deve far fallire la pubblicazione. Gli altri
-# hanno gia' ricevuto tutto, e questo si riallinea al giro dopo. Esce comunque
-# 0, ma lo dice forte.
+# ⚠️ A mirror that does not answer must NOT make publishing fail. The others have
+# already received everything, and this one catches up at the next round. It still
+# exits 0, but says so loudly.
 set -u
 MIRROR="${1:-192.168.5.211}"
 CHIAVE=/root/.ssh/id_mirror

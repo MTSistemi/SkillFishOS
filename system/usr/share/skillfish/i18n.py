@@ -1,42 +1,40 @@
 # -*- coding: utf-8 -*-
-u"""Dizionario condiviso delle traduzioni di SkillFishOS.
+u"""Shared translation dictionary of SkillFishOS.
 
-PERCHE' ESISTE
-Fino a oggi ogni applicazione si portava dentro i propri dizionari, uno per
-lingua. Con sei app e quattro lingue erano ventiquattro dizionari incollati nel
-codice; arrivando a otto lingue diventerebbero quarantotto, e ogni stringa
-nuova andrebbe toccata in otto punti diversi. Prima o poi divergono - e' solo
-questione di quando.
+WHY IT EXISTS
+Until today each application carried its own dictionaries, one per language. With
+six apps and four languages that was twenty-four dictionaries pasted into the
+code; at eight languages it would be forty-eight, and every new string would have
+to be touched in eight different places. Sooner or later they diverge - it is
+only a matter of when.
 
-C'e' un motivo piu' importante del nostro comodo, pero'. Il polacco delle app
-lo ha scritto Cyryl Sochacki, che non aveva il permesso di scrittura sul
-repository: ha dovuto tenere un fork e riscrivere le stesse modifiche a ogni
-nostro rilascio. Con le traduzioni in un file di dati per lingua, chi vuole
-aiutare manda UN FILE, non una modifica dentro sei sorgenti Python che non ha
-mai visto. Con la Spagna diventata il nostro primo paese non anglofono, e la
-Russia subito dietro, la differenza fra "possiamo tradurre" e "possono
-tradurci" e' tutta qui.
+There is a more important reason than our convenience, though. The Polish of the
+apps was written by Cyryl Sochacki, who did not have write access to the
+repository: he had to keep a fork and rewrite the same changes at every release of
+ours. With translations in one data file per language, whoever wants to help sends
+ONE FILE, not a change inside six Python sources they have never seen. With Spain
+now our first non-English-speaking country, and Russia right behind, the
+difference between "we can translate" and "they can translate us" is all here.
 
-COME FUNZIONA
-Le chiavi sono le stringhe INGLESI, esattamente come gia' erano nei dizionari
-delle app: `L(it, en)` cerca `en`. Un file per lingua, comune a tutte le app,
-in /usr/share/skillfish/i18n/<lingua>.json.
+HOW IT WORKS
+The keys are the ENGLISH strings, exactly as they already were in the apps'
+dictionaries: `L(it, en)` looks up `en`. One file per language, common to all
+apps, in /usr/share/skillfish/i18n/<language>.json.
 
-⚠️ PER POLACCO E UCRAINO L'APP RESTA L'AUTORITA', QUESTO E' SOLO UN RIPIEGO.
-Unendo i dizionari e' saltato fuori che "off" in polacco compare tradotto in
-due modi diversi - "wył." su un interruttore e "wyłączona" riferito a una
-ventola - e hanno ragione entrambi. Un dizionario unico appiattirebbe quel
-genere di sfumature su una scelta sola, cancellando lavoro fatto bene. Quindi
-l'app cerca PRIMA nel proprio dizionario e solo dopo qui.
+⚠️ FOR POLISH AND UKRAINIAN THE APP STAYS THE AUTHORITY, THIS IS ONLY A FALLBACK.
+Merging the dictionaries showed that "off" is translated in two different ways in
+Polish - "wył." on a switch and "wyłączona" referring to a fan - and both are
+right. A single dictionary would flatten such nuances into one choice, wiping out
+work well done. So the app looks FIRST in its own dictionary and only then here.
 
-Il ripiego serve perche' ogni traduzione viveva dentro una sola app: il Tuner
-traduce "Apply", il Monitor usa la stessa stringa senza averla nel proprio
-dizionario, e l'utente polacco leggeva "Apply" nel Monitor. La traduzione
-c'era gia', era solo nel file sbagliato.
+The fallback is needed because each translation lived inside a single app: the
+Tuner translates "Apply", the Monitor uses the same string without having it in
+its own dictionary, and the Polish user read "Apply" in the Monitor. The
+translation already existed, it was just in the wrong file.
 
-⚠️ NON DEVE MAI FAR MORIRE UNA APP. Se il file manca, e' rotto o illeggibile,
-si torna all'inglese e basta: una traduzione assente e' un fastidio, una app
-che non parte e' un guasto.
+⚠️ IT MUST NEVER MAKE AN APP DIE. If the file is missing, broken or unreadable,
+we just go back to English: a missing translation is a nuisance, an app that does
+not start is a fault.
 """
 import io
 import json
@@ -44,8 +42,8 @@ import os
 
 CARTELLA = "/usr/share/skillfish/i18n"
 
-# L'italiano non passa mai di qui: e' la lingua sorgente, la stringa arriva
-# gia' scritta nel codice come primo argomento di L().
+# Italian never goes through here: it is the source language, the string already
+# comes written in the code as the first argument of L().
 INTERNE = ("it",)
 
 _cache = {}
@@ -57,13 +55,13 @@ def _pulisci(codice):
         return ""
     c = str(codice).replace("-", "_").split(".")[0].split("@")[0]
     c = c.split("_")[0].strip().lower()
-    # ⚠️ Nei locale scritti a mano capita il PAESE al posto della lingua
-    # ("UA" invece di "uk"): due lettere maiuscole non sono una lingua.
+    # ⚠️ In hand-written locales the COUNTRY shows up in place of the language
+    # ("UA" instead of "uk"): two capital letters are not a language.
     return c if c.isalpha() and len(c) == 2 else ""
 
 
 def lingua(ambiente=None):
-    u"""La lingua dell'utente, con l'ordine standard dei locale."""
+    u"""The user's language, with the standard locale order."""
     env = ambiente if ambiente is not None else os.environ
     for chiave in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
         c = _pulisci((env.get(chiave) or "").split(":")[0])
@@ -73,7 +71,7 @@ def lingua(ambiente=None):
 
 
 def carica(codice):
-    u"""Il dizionario di una lingua, o vuoto se non c'e' o non si legge."""
+    u"""The dictionary of a language, or empty if missing or unreadable."""
     c = _pulisci(codice)
     if not c or c in INTERNE or c == "en":
         return {}
@@ -85,7 +83,7 @@ def carica(codice):
         with io.open(percorso, encoding="utf-8") as f:
             dati = json.load(f)
         if isinstance(dati, dict):
-            # Si accetta sia il file piatto sia quello con un'intestazione:
+            # Both the flat file and the one with a header are accepted:
             # {"_meta": {...}, "voci": {...}}
             d = dati.get("voci") if isinstance(dati.get("voci"), dict) else dati
             d = dict((k, v) for k, v in d.items()
@@ -97,7 +95,7 @@ def carica(codice):
 
 
 def disponibili():
-    u"""Le lingue per cui esiste un file, in ordine."""
+    u"""The languages for which a file exists, in order."""
     try:
         return sorted(n[:-5] for n in os.listdir(CARTELLA) if n.endswith(".json"))
     except Exception:
@@ -105,9 +103,9 @@ def disponibili():
 
 
 def traduttore(codice=None):
-    u"""Restituisce una funzione tr(en) -> testo tradotto (o l'inglese).
+    u"""Return a function tr(en) -> translated text (or the English one).
 
-    Si usa cosi', dentro l'app:
+    Inside the app it is used like this:
 
         import sys; sys.path.insert(0, "/usr/share/skillfish")
         from i18n import traduttore

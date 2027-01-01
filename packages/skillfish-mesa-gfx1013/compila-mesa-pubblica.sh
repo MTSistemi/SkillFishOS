@@ -57,6 +57,14 @@ echo "=== $(date +%H:%M:%S) sorgente $(git describe --tags 2>/dev/null || echo $
 git apply --check --exclude=src/amd/common/ac_gpu_info.c "$FSR4" || { echo "la patch FSR4 non si applica: mi fermo"; exit 1; }
 git apply --exclude=src/amd/common/ac_gpu_info.c "$FSR4" && echo "    FSR4 v3 applicata (senza ac_gpu_info.c)"
 
+# gl_SubgroupID and gl_LocalInvocationIndex on the graphics queue (see the patch
+# header): without it FSR 4 can flicker until the next restart. It touches the
+# cache key of RADV, so it is kept per Mesa series like the FSR4 one.
+WAVE="$QUI/bc250-wave-id-${VER%.*}.patch"
+[ -f "$WAVE" ] || { echo "no $(basename "$WAVE"): rebase it on Mesa ${VER%.*} first"; exit 1; }
+git apply "$WAVE" || { echo "the wave ID patch does not apply: stopping"; exit 1; }
+echo "    wave IDs of compute shaders: $(basename "$WAVE")"
+
 echo "=== $(date +%H:%M:%S) code compute in ac_gpu_info.c"
 python3 - <<'PY'
 f = "src/amd/common/ac_gpu_info.c"

@@ -1,31 +1,31 @@
 #!/bin/bash
-# skillfish-snapshots-helper — le operazioni che modificano qualcosa, per
-# «SkillFishOS Snapshot». Si chiama con pkexec e chiede la password.
+# skillfish-snapshots-helper — the operations that change something, for
+# «SkillFishOS Snapshot». It is called with pkexec and asks for the password.
 #
-#   crea <descrizione>     fa uno snapshot adesso
-#   cancella <numero>      cancella uno snapshot
-#   cancella-molti <n,n,n> la pulizia: piu' snapshot in un colpo solo
-#   ripristina <numero>    riporta il sistema a quello snapshot (al riavvio)
-#   annulla                torna al sistema com'era prima dell'ultimo ripristino
-#   pulisci                butta i sistemi vecchi lasciati da parte
+#   crea <descrizione>     takes a snapshot now
+#   cancella <numero>      deletes a snapshot
+#   cancella-molti <n,n,n> the cleanup: several snapshots in one go
+#   ripristina <numero>    brings the system back to that snapshot (at reboot)
+#   annulla                goes back to the system as it was before the last restore
+#   pulisci                throws away the old systems that were set aside
 #
-# Il lavoro vero non e' qui: ripristinare e' `skillfish-rollback`, che esiste
-# gia' e sa le due cose difficili (il sottovolume .snapshots annidato e /home
-# separato). Qui si controllano gli argomenti e si chiama lui.
+# The real work is not here: restoring is `skillfish-rollback`, which already
+# exists and knows the two hard things (the nested .snapshots subvolume and the
+# separate /home). Here the arguments are checked and it gets called.
 #
-# ⚠️ Ogni argomento che arriva da fuori va controllato PRIMA di finire in un
-# comando: questo programma gira da root per volonta' di polkit, e chi lo chiama
-# e' un'applicazione che gira da utente normale.
+# ⚠️ Every argument coming from outside must be checked BEFORE it ends up in a
+# command: this program runs as root by will of polkit, and its caller is an
+# application running as a normal user.
 set -u
 
-# --- il bersaglio, quando si ripara un altro disco dalla live ---------------
-# Vale solo per ripristina/annulla/pulisci: vedi la nota in cima al file.
+# --- the target, when repairing another disk from the live session ----------
+# Only valid for ripristina/annulla/pulisci: see the note at the top of the file.
 DISCO=""
 if [ "${1:-}" = "--disco" ]; then
     DISCO="${2:-}"
     shift 2 2>/dev/null || { echo "ERR:disco --disco wants a partition" >&2; exit 2; }
-    # ⚠️ Controllato QUI, non solo in skillfish-rollback: questo e' il punto in
-    # cui arriva roba da un processo non privilegiato.
+    # ⚠️ Checked HERE, not only in skillfish-rollback: this is where stuff
+    # from an unprivileged process comes in.
     case "$DISCO" in
         /dev/*) ;;
         *) echo "ERR:disco «$DISCO» is not a device path" >&2; exit 2 ;;
@@ -41,7 +41,7 @@ fi
 AZIONE="${1:-}"
 CONF=root
 
-# Con un bersaglio esplicito passano solo le azioni di riparazione.
+# With an explicit target only the repair actions get through.
 if [ -n "$DISCO" ]; then
     case "$AZIONE" in
         ripristina|annulla|pulisci) ;;
@@ -50,7 +50,7 @@ if [ -n "$DISCO" ]; then
     esac
 fi
 
-numero() {  # accetta solo cifre, e rifiuta lo snapshot 0 (e' il sistema vivo)
+numero() {  # accepts digits only, and refuses snapshot 0 (it is the live system)
     case "$1" in
         ''|*[!0-9]*) echo "ERR:non-numero «$1» is not a snapshot number" >&2; exit 2 ;;
     esac
@@ -58,18 +58,18 @@ numero() {  # accetta solo cifre, e rifiuta lo snapshot 0 (e' il sistema vivo)
         echo "ERR:zero snapshot 0 is the running system, not a real snapshot" >&2
         exit 2
     fi
-    # ⚠️ Con un bersaglio, /.snapshots e' quella della LIVE e non esiste: il
-    # controllo di esistenza lo fa skillfish-rollback, che il disco giusto ce
-    # l'ha montato. Qui resta il controllo che sia un numero, che vale sempre.
+    # ⚠️ With a target, /.snapshots is the LIVE session's and does not exist:
+    # the existence check is done by skillfish-rollback, which has the right
+    # disk mounted. Here we only check it is a number, which always applies.
     if [ -z "$DISCO" ]; then
         [ -d "/.snapshots/$1/snapshot" ] || { echo "ERR:inesistente snapshot $1 does not exist" >&2; exit 2; }
     fi
 }
 
-# Il menu di avvio non si aggiorna da solo: grub-btrfsd dovrebbe farlo e non lo
-# fa (misurato, vedi skillfish-snapshot-menu). Se non lo chiamiamo qui, uno
-# snapshot appena creato NON compare fra le voci di ripristino - cioe' manca
-# proprio quando serve, se il sistema non parte piu'.
+# The boot menu does not update itself: grub-btrfsd should do it and does not
+# (measured, see skillfish-snapshot-menu). If we do not call it here, a snapshot
+# just created does NOT show among the restore entries - so it is missing
+# exactly when needed, if the system no longer boots.
 aggiorna_menu() {
     [ -x /usr/local/bin/skillfish-snapshot-menu ] || return 0
     /usr/local/bin/skillfish-snapshot-menu 2>&1 | sed 's/^/   /'
@@ -78,20 +78,20 @@ aggiorna_menu() {
 case "$AZIONE" in
   crea)
     DESC="${2:-}"
-    # Una descrizione vuota non e' un errore: si mette qualcosa di sensato.
+    # An empty description is not an error: put something sensible.
     [ -n "$DESC" ] || DESC="manual snapshot"
-    # A capo e caratteri di controllo via: finiscono dentro info.xml, che e'
-    # XML, e una riga sola tiene l'elenco leggibile.
+    # Strip newlines and control characters: they end up inside info.xml, which
+    # is XML, and a single line keeps the list readable.
     DESC=$(printf '%s' "$DESC" | tr -d '\000-\037' | cut -c1-120)
-    # ⚠️ Niente algoritmo di pulizia (-c number): con NUMBER_LIMIT=3 uno
-    # snapshot fatto a mano verrebbe buttato via dopo tre aggiornamenti di
-    # sistema. Chi lo crea prima di fare una prova se lo aspetta li' finche'
-    # non lo cancella lui.
+    # ⚠️ No cleanup algorithm (-c number): with NUMBER_LIMIT=3 a snapshot
+    # made by hand would be thrown away after three system updates. Whoever
+    # creates one before trying something expects it to stay until they delete
+    # it themselves.
     snapper -c "$CONF" create -t single -d "$DESC" || exit 1
-    # ⚠️ Colonna 3 = number. L'intestazione del csv e'
+    # ⚠️ Column 3 = number. The csv header is
     #   config,subvolume,number,default,active,type,...
-    # quindi la colonna 1 e' il nome della configurazione: con -f1 questo
-    # rispondeva «OK creato root».
+    # so column 1 is the name of the configuration: with -f1 this answered
+    # «OK creato root».
     N=$(snapper -c "$CONF" --machine-readable csv list 2>/dev/null | tail -1 | cut -d, -f3)
     echo "OK creato ${N:-?}"
     aggiorna_menu
@@ -99,8 +99,8 @@ case "$AZIONE" in
 
   cancella)
     numero "${2:-}"
-    # Il sistema in funzione potrebbe ESSERE partito da questo snapshot: in quel
-    # caso cancellarlo significa segare il ramo su cui si sta seduti.
+    # The running system might HAVE booted from this snapshot: in that case
+    # deleting it means sawing off the branch we are sitting on.
     RADICE=$(findmnt -no SOURCE / 2>/dev/null)
     case "$RADICE" in
         *"/.snapshots/$2/snapshot"*)
@@ -113,19 +113,19 @@ case "$AZIONE" in
     ;;
 
   cancella-molti)
-    # La pulizia: piu' snapshot in un colpo solo. Non e' un ciclo di «cancella»
-    # fatto da fuori per due motivi concreti:
-    #   - una sola autorizzazione invece di una per snapshot;
-    #   - il menu di avvio si rifa' UNA volta alla fine. Rifarlo a ogni
-    #     cancellazione costa una decina di secondi per volta: su otto snapshot
-    #     sarebbero un minuto e mezzo di finestra bloccata.
+    # The cleanup: several snapshots in one go. It is not a loop of «cancella»
+    # run from outside, for two concrete reasons:
+    #   - a single authorization instead of one per snapshot;
+    #   - the boot menu is rebuilt ONCE at the end. Rebuilding it at every
+    #     deletion costs about ten seconds each time: with eight snapshots that
+    #     would be a minute and a half of frozen window.
     LISTA="${2:-}"
     [ -n "$LISTA" ] || { echo "ERR:vuoto nothing was given to delete" >&2; exit 2; }
     RADICE=$(findmnt -no SOURCE / 2>/dev/null)
 
-    # ⚠️ Prima si controllano TUTTI, poi si cancella. Al contrario, un numero
-    # sbagliato in fondo all'elenco lascerebbe il lavoro fatto a meta', senza
-    # modo di sapere da fuori dove si e' fermato.
+    # ⚠️ Check ALL of them first, then delete. The other way round, a wrong
+    # number at the end of the list would leave the job half done, with no way
+    # to tell from outside where it stopped.
     OLD_IFS="$IFS"; IFS=','; set -- $LISTA; IFS="$OLD_IFS"
     for n in "$@"; do
         numero "$n"
@@ -150,15 +150,14 @@ case "$AZIONE" in
     ;;
 
   manutenzione)
-    # Programma un lavoro di manutenzione. Il lavoro vero lo fa
-    # skillfish-btrfs-manutenzione; qui si passa solo da questa porta perche'
-    # e' quella che polkit conosce gia': aggiungere un programma privilegiato
-    # in piu' vorrebbe dire una terza autorizzazione da spiegare all'utente.
+    # Schedules a maintenance job. The real work is done by
+    # skillfish-btrfs-manutenzione; it goes through this door only because
+    # polkit already knows it: one more privileged program would mean a third
+    # authorization to explain to the user.
     #
-    # ⚠️ Gli argomenti si controllano QUI e anche di la'. Non e' ridondanza
-    # inutile: questo e' il punto in cui arriva roba da un processo non
-    # privilegiato, e chi sta dall'altra parte potrebbe un giorno essere
-    # chiamato in un altro modo.
+    # ⚠️ The arguments are checked HERE and also over there. It is not useless
+    # redundancy: this is where stuff from an unprivileged process comes in, and
+    # the other side might one day be called some other way.
     LAVORO="${2:-}"; PERIODO="${3:-}"; ORA="${4:-}"
     case "$LAVORO" in
         verifica|spazio|trim|deframmenta) ;;
@@ -179,8 +178,8 @@ case "$AZIONE" in
 
   ripristina)
     numero "${2:-}"
-    # --si perche' qui la conferma l'ha gia' data la finestra, con scritto per
-    # esteso che cosa succede. Chiederla due volte non aggiunge sicurezza.
+    # --si because the window has already asked for confirmation, spelling out
+    # what happens. Asking twice adds no safety.
     /usr/local/bin/skillfish-rollback ${DISCO:+--disco "$DISCO"} "$2" --si || exit 1
     echo "OK ripristinato $2"
     ;;

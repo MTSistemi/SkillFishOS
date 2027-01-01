@@ -45,12 +45,12 @@ class GraficoUnita(QWidget):
     def __init__(self, titolo, unita, serie, y_min=None, y_max=None, parent=None,
                  minimo=0.0):
         super().__init__(parent)
-        # ⚠️ `minimo` E' LA CAMPATA PIU' PICCOLA CHE L'ASSE PUO' MOSTRARE, ed e'
-        # quello che impedisce a una macchina ferma di sembrare agitata. Senza un
-        # pavimento sotto la campata, meno una cosa si muove piu' sembra
-        # drammatica: due gradi di oscillazione su un asse alto due gradi
-        # riempiono il riquadro come una montagna russa. y_min/y_max fissano i
-        # bordi quando si sanno; questo serve dove non si sanno.
+        # ⚠️ `minimo` IS THE SMALLEST SPAN THE AXIS CAN SHOW, and it is what keeps
+        # an idle machine from looking agitated. Without a floor under the span,
+        # the less something moves the more dramatic it looks: two degrees of
+        # swing on an axis two degrees tall fill the box like a roller coaster.
+        # y_min/y_max fix the edges when they are known; this is for when they
+        # are not.
         self.minimo = float(minimo or 0.0)
         self.titolo, self.unita = titolo, unita
         self.serie = [(k, e, QColor(c)) for k, e, c in serie]
@@ -138,8 +138,8 @@ class GraficoUnita(QWidget):
         if alto - basso < 1e-9:
             alto = basso + (abs(basso) * 0.1 or 1.0)
         if self.minimo > 0 and (alto - basso) < self.minimo:
-            # si allarga attorno alla meta' di quello che i dati fanno, cosi' la
-            # linea resta dov'e' invece di saltare quando l'asse si allarga
+            # widen around the middle of what the data does, so the line stays
+            # where it is instead of jumping when the axis widens
             centro = (alto + basso) / 2.0
             basso, alto = centro - self.minimo / 2.0, centro + self.minimo / 2.0
             if self.y_min is not None and basso < float(self.y_min):
@@ -189,25 +189,25 @@ class GraficoUnita(QWidget):
         a = self._area()
         ottone, scuro, griglia = QColor(stile.OTTONE), QColor(stile.TESTO_3), QColor(stile.GRIGLIA)
         dec = DECIMALI.get(self.unita, 1)
-        # ⚠️ LA SCALA SI CALCOLA PRIMA DELL'INTESTAZIONE, non dopo: le barrette
-        # sotto i valori della legenda dicono dove sta quel numero su QUESTO
-        # asse, quindi l'asse deve gia' esistere quando si disegnano.
+        # ⚠️ THE SCALE IS COMPUTED BEFORE THE HEADER, not after: the little bars
+        # under the legend values show where that number sits on THIS axis, so
+        # the axis must already exist when they are drawn.
         basso, alto = self._scala()
         campo_scala = (alto - basso) or 1.0
 
         # header: title in spaced small caps, then the legend with the values
         #
-        # Le lettere distanziate fanno leggere la riga come un divisorio invece
-        # che come qualcosa da leggere: nomina il riquadro e si toglie di mezzo.
-        # E' lo stesso trattamento delle schede, e sette riquadri sulla stessa
-        # pagina devono avere intestazioni che sembrino la stessa cosa.
+        # Spaced letters make the line read as a divider rather than as something
+        # to read: it names the box and gets out of the way. Same treatment as
+        # the cards, and seven boxes on the same page must have headers that
+        # look like the same thing.
         p.setPen(QPen(ottone, 1))
         f_capo = QFont(self.font().family(), 9, QFont.Weight.Bold)
         f_capo.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 2.0)
         p.setFont(f_capo)
-        # ⚠️ Il separatore solo se c'e' qualcosa da separare: la scheda della
-        # memoria costruisce il suo grafico senza titolo, e con il punto messo
-        # sempre l'intestazione diventava «· °C».
+        # ⚠️ The separator only if there is something to separate: the memory card
+        # builds its chart without a title, and with the dot always added the
+        # header became «· °C».
         capo = ("%s · %s" % (self.titolo, self.unita) if self.titolo
                 else self.unita).upper()
         p.drawText(10, 19, capo)
@@ -224,11 +224,11 @@ class GraficoUnita(QWidget):
             p.drawEllipse(QPointF(x + 5, 13), 3.5, 3.5)
             p.setPen(QPen(col, 1))
             p.drawText(x + 12, 17, testo)
-            # Una barretta sotto il numero, riempita fin dove quel numero sta
-            # sull'asse di questo grafico. Il numero dice quanto e', la barretta
-            # dice quanto manca, e sette grafici si leggono senza leggere
-            # quattordici numeri. La scala e' quella che si ha gia' sotto gli
-            # occhi, quindi barretta e linea non possono contraddirsi.
+            # A little bar under the number, filled up to where that number sits
+            # on this chart's axis. The number says how much, the bar says how
+            # much is left, and seven charts can be read without reading
+            # fourteen numbers. The scale is the one already in front of you, so
+            # bar and line cannot contradict each other.
             if v is not None and self.visibile[k]:
                 frazione = max(0.0, min(1.0, (v - basso) / campo_scala))
                 bx, by, bw, bh = x + 12, 22, larg - 16, 3

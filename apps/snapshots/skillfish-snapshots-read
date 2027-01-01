@@ -1,44 +1,44 @@
 #!/bin/bash
-# skillfish-snapshots-read — legge l'elenco degli snapshot e lo stampa in una
-# forma che l'applicazione sa leggere. NON modifica niente.
+# skillfish-snapshots-read — reads the list of snapshots and prints it in a form
+# the application can read. It changes NOTHING.
 #
-# PERCHE' E' UN PROGRAMMA A PARTE
-# /.snapshots e' drwxr-x--- root:root: un utente normale non riesce nemmeno a
-# elencarla, e `snapper list` gli risponde "No permissions". Quindi anche solo
-# per MOSTRARE la finestra serve passare da pkexec.
+# WHY IT IS A SEPARATE PROGRAM
+# /.snapshots is drwxr-x--- root:root: a normal user cannot even list it, and
+# `snapper list` answers "No permissions". So just to SHOW the window we have to
+# go through pkexec.
 #
-# Se l'elenco e la parte che cancella fossero lo stesso programma, pkexec
-# userebbe la stessa autorizzazione per entrambi e ci sarebbero due strade,
-# tutte e due brutte: chiedere la password ogni volta che si apre la finestra,
-# oppure non chiederla mai, nemmeno per cancellare uno snapshot.
+# If the listing and the part that deletes were the same program, pkexec would
+# use the same authorization for both and there would be two ways, both ugly:
+# ask for the password every time the window opens, or never ask for it, not
+# even to delete a snapshot.
 #
-# Separandoli, l'autorizzazione la si puo' dare per programma:
-#   questo (sola lettura)  -> senza password
-#   skillfish-snapshots-helper (modifica) -> con password
+# Keeping them apart, authorization can be granted per program:
+#   this one (read only)                    -> no password
+#   skillfish-snapshots-helper (changes)    -> with password
 #
-# ⚠️ Per questo qui non si accetta NESSUN argomento: quello che gira senza
-# password non deve avere niente su cui si possa influire da fuori.
+# ⚠️ That is why NO argument is accepted here: what runs without a password
+# must have nothing that can be influenced from outside.
 set -u
 
 CARTELLA=/.snapshots
 
-# Nessun argomento: vedi sopra. Se ne arriva uno, e' un errore di chi chiama.
+# No arguments: see above. If one arrives, it is the caller's mistake.
 [ "$#" -eq 0 ] || { echo "ERR:argomenti this program takes no arguments" >&2; exit 2; }
 
-# --- spazio libero ----------------------------------------------------------
-# Serve a rispondere alla domanda che uno si fa davvero ("quanto mi resta?"),
-# ed e' la sola misura sensata: le quote btrfs sono spente, quindi lo spazio
-# occupato dal singolo snapshot non e' un dato che si possa avere in fretta.
-# Con le quote accese `btrfs qgroup show` costa un'attesa lunga a ogni apertura.
+# --- free space -------------------------------------------------------------
+# It answers the question one really asks ("how much is left?"), and it is the
+# only sensible measure: btrfs quotas are off, so the space used by a single
+# snapshot is not something we can get quickly. With quotas on,
+# `btrfs qgroup show` costs a long wait at every opening.
 if command -v findmnt >/dev/null 2>&1; then
     read -r LIB TOT < <(df -B1 --output=avail,size / 2>/dev/null | tail -1)
     printf 'SPAZIO\t%s\t%s\n' "${LIB:-0}" "${TOT:-0}"
 fi
 
-# --- il sistema di prima, messo da parte da un ripristino -------------------
-# skillfish-rollback non cancella il sistema che sostituisce: lo lascia come
-# @rootfs-rotto-<data>. L'applicazione deve poterlo dire, e offrire di tornare
-# indietro: e' la rete di sicurezza di chi ha ripristinato per sbaglio.
+# --- the previous system, set aside by a restore ----------------------------
+# skillfish-rollback does not delete the system it replaces: it leaves it as
+# @rootfs-rotto-<data>. The application must be able to say so, and offer to go
+# back: it is the safety net for whoever restored by mistake.
 CIMA=$(mktemp -d /tmp/skillfish-snapshots.XXXXXX)
 DISPOSITIVO=$(findmnt -no SOURCE / 2>/dev/null | sed 's/\[.*//')
 # Until the reboot the system set aside is still the one that is running: the
@@ -54,27 +54,26 @@ if [ -n "${DISPOSITIVO:-}" ] && mount -o subvolid=5 "$DISPOSITIVO" "$CIMA" 2>/de
 fi
 rmdir "$CIMA" 2>/dev/null
 
-# --- gli snapshot -----------------------------------------------------------
-# ⚠️ Qui prima si usciva con  [ -d "$CARTELLA" ] || exit 0.
-# Nella sessione live /.snapshots non esiste, quindi il programma finiva
-# proprio dove comincia il caso che interessa: cercare i sistemi installati
-# su disco. Ora si salta il ciclo e si prosegue.
+# --- the snapshots ----------------------------------------------------------
+# ⚠️ This used to exit with  [ -d "$CARTELLA" ] || exit 0.
+# In the live session /.snapshots does not exist, so the program ended exactly
+# where the interesting case begins: looking for the systems installed on disk.
+# Now the loop is skipped and it carries on.
 
-campo() {   # campo <file> <nome>: il contenuto di <nome> dentro info.xml
+campo() {   # campo <file> <name>: the content of <name> inside info.xml
     sed -n "s:.*<$2>\(.*\)</$2>.*:\1:p" "$1" 2>/dev/null | head -1
 }
 
-# ordine NUMERICO: col glob semplice l'elenco esce 1, 10, 11, 2, 3...
+# NUMERIC order: with a plain glob the list comes out 1, 10, 11, 2, 3...
 if [ -d "$CARTELLA" ]; then
 for n in $(ls -1 "$CARTELLA" 2>/dev/null | grep -xE '[0-9]+' | sort -n); do
     d="$CARTELLA/$n"
     [ -d "$d/snapshot" ] || continue
     i="$d/info.xml"
     [ -r "$i" ] || continue
-    # ⚠️ La data dentro info.xml e' in UTC, mentre `snapper list` la mostra
-    # nell'ora locale. Qui si passa cosi' com'e' ed e' l'applicazione a
-    # convertirla: se la convertissimo qui, la finestra non avrebbe modo di
-    # sapere se il fuso e' gia' stato applicato.
+    # ⚠️ The date in info.xml is UTC, while `snapper list` shows local time.
+    # It is passed on as is and the application converts it: if we converted it
+    # here, the window could not know whether the time zone was already applied.
     printf 'SNAP\t%s\t%s\t%s\t%s\t%s\n' \
         "$n" \
         "$(campo "$i" date)" \
@@ -84,16 +83,16 @@ for n in $(ls -1 "$CARTELLA" 2>/dev/null | grep -xE '[0-9]+' | sort -n); do
 done
 fi
 
-# --- i sistemi installati, quando si gira dalla chiavetta live ---------------
-# Il ripristino serve soprattutto quando il sistema non parte piu'. In quel caso
-# l'unica strada e' avviare dalla chiavetta, e da li' /.snapshots non esiste:
-# quello che c'e' sopra ha gia' stampato zero snapshot ed e' giusto cosi'.
+# --- the installed systems, when running from the live USB stick -------------
+# Restoring matters most when the system no longer boots. Then the only way is
+# to boot from the stick, and there /.snapshots does not exist: what is above
+# has already printed zero snapshots, which is correct.
 #
-# ⚠️ NIENTE ARGOMENTI, vedi la nota in cima: e' questo programma a cercarsi i
-# dischi, non chi lo chiama a indicarglieli.
+# ⚠️ NO ARGUMENTS, see the note at the top: this program looks for the disks
+# itself, the caller does not point it to them.
 #
-# Si riconosce la live da due segni indipendenti: la radice e' un overlay e
-# esiste /run/live. Basta uno dei due.
+# The live session is recognized by two independent signs: the root is an
+# overlay and /run/live exists. Either one is enough.
 in_live() {
     [ -d /run/live ] && return 0
     [ "$(findmnt -no FSTYPE / 2>/dev/null)" = "overlay" ] && return 0
@@ -105,7 +104,7 @@ if in_live; then
     for dev in $(blkid -t TYPE=btrfs -o device 2>/dev/null | sort); do
         [ "$dev" = "$VIVO" ] && continue
         T=$(mktemp -d /tmp/skillfish-snapshots-live.XXXXXX)
-        # in sola lettura: qui si guarda e basta, non si ripara niente
+        # read only: we just look here, nothing is repaired
         if mount -o ro,subvolid=5 "$dev" "$T" 2>/dev/null; then
             for c in $(ls -1 "$T" 2>/dev/null); do
                 case "$c" in *-rotto-*|*-annullato-*) continue ;; esac
@@ -115,10 +114,10 @@ if in_live; then
                 nome=$(sed -n 's/^PRETTY_NAME="\(.*\)"/\1/p' "$T/$c/etc/os-release" 2>/dev/null | head -1)
                 printf 'BERSAGLIO\t%s\t%s\t%s\t%s\n' \
                        "$dev" "$c" "${quanti:-0}" "${nome:-SkillFishOS}"
-                # Lo spazio del DISCO CHE SI RIPARA, non quello della
-                # chiavetta: mostrare i quattro giga della live mentre si guarda
-                # un disco da mezzo terabyte e' un numero giusto nel posto
-                # sbagliato, e nessuno lo mette in dubbio.
+                # The space of the DISK BEING REPAIRED, not of the USB stick:
+                # showing the live session's four gigabytes while looking at a
+                # half terabyte disk is a right number in the wrong place, and
+                # nobody questions it.
                 read -r bl bt < <(df -B1 --output=avail,size "$T" 2>/dev/null | tail -1)
                 printf 'SPAZIOB\t%s\t%s\t%s\n' "$dev" "${bl:-0}" "${bt:-0}"
                 for n in $(ls -1 "$SNAPDIR" 2>/dev/null | grep -xE '[0-9]+' | sort -n); do
@@ -133,8 +132,8 @@ if in_live; then
                         "$(campo "$i" pre_num)" \
                         "$(campo "$i" description)"
                 done
-                # i sistemi messi da parte da ripristini precedenti, per poter
-                # offrire «torna indietro» anche da qui
+                # the systems set aside by earlier restores, so that «go back»
+                # can be offered from here too
                 for v in "$T/${c}-rotto-"* "$T/${c}-annullato-"*; do
                     [ -d "$v" ] || continue
                     printf 'DAPARTEB\t%s\t%s\n' "$dev" "$(basename "$v")"
@@ -146,13 +145,13 @@ if in_live; then
     done
 fi
 
-# --- la manutenzione programmata ---------------------------------------------
-# Sta qui e non in un programma a parte perche' anche questa e' SOLA LETTURA, e
-# perche' meta' dei dati vuole comunque i privilegi: `btrfs scrub status` legge
-# /var/lib/btrfs, che e' di root, e `btrfs filesystem df` passa da una ioctl
-# privilegiata. Le periodicita' e i timer si leggerebbero anche da utente, ma
-# farne un programma a parte vorrebbe dire una terza autorizzazione polkit per
-# meta' delle informazioni.
+# --- the scheduled maintenance ----------------------------------------------
+# It lives here and not in a separate program because this is READ ONLY too,
+# and because half of the data needs privileges anyway: `btrfs scrub status`
+# reads /var/lib/btrfs, which belongs to root, and `btrfs filesystem df` goes
+# through a privileged ioctl. Periods and timers could be read as a user, but a
+# separate program would mean a third polkit authorization for half of the
+# information.
 [ -x /usr/local/bin/skillfish-btrfs-manutenzione ] \
     && /usr/local/bin/skillfish-btrfs-manutenzione stato 2>/dev/null
 

@@ -1,28 +1,28 @@
 #!/bin/bash
-# Modalita' AI: la scheda smette di fare il desktop e si dedica al modello.
+# AI mode: the board stops being a desktop and dedicates itself to the model.
 #
-#     skillfish-ai-mode on            spegne il desktop e quello che non serve
-#     skillfish-ai-mode on motore    e spegne anche Unsloth Studio, lasciando
-#                                    llama-server da solo sulla 8888
-#     skillfish-ai-mode off      rimette tutto com'era
-#     skillfish-ai-mode stato    dice com'e' adesso, in JSON
+#     skillfish-ai-mode on            turns off the desktop and what is not needed
+#     skillfish-ai-mode on motore    also turns off Unsloth Studio, leaving
+#                                    llama-server alone on 8888
+#     skillfish-ai-mode off      puts everything back as it was
+#     skillfish-ai-mode stato    reports the current state, in JSON
 #
-# PERCHE'
-# Su una BC-250 VRAM e RAM sono lo stesso chip: quello che tiene KDE non ce
-# l'ha il modello. Misurato sulla .32 mentre girava Studio: plasmashell 384 MB,
-# kwin 218, polkit-kde 198, kded6 116, Xorg 116, i portali 154, kdeconnect 81.
-# Circa 1,3 GB, che sono la differenza fra un modello che entra e uno che va in
-# swap sul disco - e in swap un modello non "rallenta", diventa inservibile.
+# WHY
+# On a BC-250 VRAM and RAM are the same chip: what KDE holds, the model does not
+# have. Measured on the .32 while Studio was running: plasmashell 384 MB,
+# kwin 218, polkit-kde 198, kded6 116, Xorg 116, the portals 154, kdeconnect 81.
+# About 1.3 GB, which is the difference between a model that fits and one that
+# swaps to disk - and in swap a model does not "slow down", it becomes unusable.
 #
-# ⚠️ SPEGNERE IL DESKTOP CHIUDE QUELLO CHE E' APERTO, senza salvare niente.
-# Non lo si fa di nascosto: chi lo chiede dal Control Center o dal Remote
-# Manager riceve prima una domanda chiara.
+# ⚠️ TURNING OFF THE DESKTOP CLOSES WHATEVER IS OPEN, without saving anything.
+# It is not done on the sly: whoever asks for it from the Control Center or the
+# Remote Manager first gets a clear question.
 #
-# ⚠️ E SI DEVE POTER TORNARE INDIETRO DA REMOTO.
-# Per questo skillfish-dashboard e ssh NON si toccano mai: se si spegnesse
-# anche la dashboard, chi ha acceso la modalita' da un altro computer
-# resterebbe davanti a uno schermo nero senza modo di rimettere il desktop, e
-# l'unica via sarebbe staccare la corrente.
+# ⚠️ AND IT MUST BE POSSIBLE TO GO BACK REMOTELY.
+# For this reason skillfish-dashboard and ssh are NEVER touched: if the dashboard
+# went down too, whoever turned the mode on from another computer would be left
+# facing a black screen with no way to restore the desktop, and the only way out
+# would be to pull the plug.
 set -u
 
 SEGNA=/var/lib/skillfish/ai-mode
@@ -71,9 +71,9 @@ scarta_segno_vecchio() {
     fi
 }
 
-# I servizi che si possono spegnere: roba da scrivania, inutile mentre la
-# scheda fa solo il modello. ⚠️ Non c'e' NIENTE che serva per rientrare:
-# niente ssh, niente dashboard, niente rete.
+# The services that can be stopped: desktop stuff, useless while the board only
+# runs the model. ⚠️ There is NOTHING needed to get back in:
+# no ssh, no dashboard, no network.
 SPEGNIBILI="bluetooth.service cups.service cups-browsed.service avahi-daemon.service
             ModemManager.service packagekit.service upower.service colord.service
             skillfish-conky.service switcheroo-control.service
@@ -85,24 +85,24 @@ SPEGNIBILI="bluetooth.service cups.service cups-browsed.service avahi-daemon.ser
 # refresh something only the desktop shows, and two of them start again services
 # that were just stopped. The security updates (apt-daily*) are left alone.
 
-# ⚠️ COSA NON SI TOCCA, E PERCHE'.
-# ssh e skillfish-dashboard: sono le due strade per tornare indietro.
-# skillfish-fand e skillfish-thermal-guard: senza, la scheda cuoce.
-# skillfish-vf-governor e skillfish-vf-watchdog: tengono in piedi la GPU.
-# skillfish-gpu-util e skillfish-gpu-freq: sono i numeri del cluster.
-# NetworkManager, wpa_supplicant, zerotier-one: e' la rete, cioe' la via di
-#   ritorno per chi arriva da fuori casa.
-# rpcbind e rpc-statd: se ci sono dischi NFS montati, fermarli li pianta.
-# smartmontools: guarda il disco, e costa due megabyte.
-# systemd-journald: la sua memoria e' quasi tutta file mappati, riprendibili
-#   dal kernel quando servono. Fermarlo non regalerebbe niente e ci lascerebbe
-#   senza registro proprio mentre gira il carico piu' pesante.
+# ⚠️ WHAT IS NOT TOUCHED, AND WHY.
+# ssh and skillfish-dashboard: the two ways back.
+# skillfish-fand and skillfish-thermal-guard: without them the board cooks.
+# skillfish-vf-governor and skillfish-vf-watchdog: they keep the GPU standing.
+# skillfish-gpu-util and skillfish-gpu-freq: they are the cluster's numbers.
+# NetworkManager, wpa_supplicant, zerotier-one: the network, that is the way back
+#   for whoever comes from outside the house.
+# rpcbind and rpc-statd: with NFS disks mounted, stopping them hangs them.
+# smartmontools: watches the disk, and costs two megabytes.
+# systemd-journald: its memory is almost all mapped files, which the kernel can
+#   reclaim when needed. Stopping it would give nothing and would leave us with no
+#   log right while the heaviest load is running.
 
-# Il livello scelto: `studio` (Studio resta acceso), `motore` (solo
-# llama-server, con la sua pagina web), `motore-api` (solo l'API).
-# ⚠️ Lo tiene skillfish-llama in /etc/skillfish/ai-mode.json, non questo script:
-# lo devono leggere anche il Control Center e il Remote Manager, e due posti in
-# cui scrivere la stessa cosa diventano due posti che si contraddicono.
+# The chosen level: `studio` (Studio stays on), `motore` (only llama-server, with
+# its web page), `motore-api` (only the API).
+# ⚠️ It is kept by skillfish-llama in /etc/skillfish/ai-mode.json, not by this script:
+# the Control Center and the Remote Manager must read it too, and two places to write
+# the same thing become two places that contradict each other.
 livello_scelto() {
     local l=""
     [ -x /usr/local/bin/skillfish-llama ] &&
@@ -116,9 +116,9 @@ stato_json() {
     segno_vivo && attiva=true
     local dm
     dm=$(systemctl is-active display-manager.service 2>/dev/null)
-    # La memoria: quella che conta e' "disponibile", non "libera". Linux usa la
-    # RAM avanzata per la cache e la restituisce quando serve: guardare "free"
-    # farebbe sembrare pieno un sistema che pieno non e'.
+    # Memory: what counts is "available", not "free". Linux uses the spare RAM for
+    # cache and gives it back when needed: looking at "free" would make a system
+    # look full when it is not.
     local disp tot
     disp=$(awk '/^MemAvailable:/ {printf "%d", $2 / 1024}' /proc/meminfo)
     tot=$(awk '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo)
@@ -184,9 +184,9 @@ on)
     scarta_segno_vecchio
     if [ -f "$SEGNA" ]; then stato_json; exit 0; fi
 
-    # `skillfish-ai-mode on motore` cambia anche la scelta salvata: chi lo
-    # lancia a mano da ssh non deve prima andare a configurare da un'altra
-    # parte. Senza argomento vale quello che e' scritto.
+    # `skillfish-ai-mode on motore` also changes the saved choice: whoever runs it
+    # by hand over ssh does not have to configure it somewhere else first. Without
+    # an argument, what is written there applies.
     if [ -n "${2:-}" ] && [ -x /usr/local/bin/skillfish-llama ]; then
         /usr/local/bin/skillfish-llama imposta "livello=$2" >/dev/null || {
             echo "unknown level: $2" >&2; exit 2; }
@@ -198,24 +198,23 @@ on)
         /usr/local/bin/skillfish-llama controlla || exit 1
     fi
 
-    # ⚠️ DA QUI IN POI QUESTO PROCESSO PUO' MORIRE.
-    # Fermare il display manager chiude la sessione grafica, e logind termina
-    # ogni processo che le appartiene. Se siamo arrivati dal Control Center
-    # (finestra → pkexec → helper → questo script) apparteniamo tutti a quella
-    # sessione: lo script veniva ucciso a meta', con il segno gia' scritto e i
-    # servizi fermati a meta'. Da ssh non succedeva, ed e' per questo che il
-    # guasto si vedeva solo premendo il pulsante.
-    # L'unita' transitoria non e' figlia della sessione e sopravvive.
+    # ⚠️ FROM HERE ON THIS PROCESS CAN DIE.
+    # Stopping the display manager closes the graphical session, and logind ends
+    # every process that belongs to it. If we came from the Control Center
+    # (window → pkexec → helper → this script) we all belong to that session: the
+    # script was killed halfway, with the mark already written and the services
+    # half stopped. Over ssh it did not happen, which is why the fault only showed
+    # when pressing the button.
+    # The transient unit is not a child of the session and survives.
     if [ -z "${SKF_AI_STACCATO:-}" ] && [ -d /run/systemd/system ]; then
-        # ⚠️ Se non si riesce a staccarsi NON si fallisce: si prosegue qui.
-        # Lo stacco e' una precauzione, e una precauzione che rompe il caso
-        # normale e' peggio del problema che evita.
+        # ⚠️ If it cannot detach we do NOT fail: we carry on here. Detaching is a
+        # precaution, and a precaution that breaks the normal case is worse than
+        # the problem it avoids.
         if systemd-run --quiet --collect --unit=skillfish-ai-mode-on \
                 --setenv=SKF_AI_STACCATO=1 \
                 /usr/local/bin/skillfish-ai-mode on; then
-            # Si aspetta il segno, cosi' chi ha chiamato riceve uno stato vero
-            # e non un "attiva: false" scritto un istante prima che diventi
-            # vera.
+            # Wait for the mark, so the caller gets a real state and not an
+            # "attiva: false" written an instant before it becomes true.
             for _ in 1 2 3 4 5 6 7 8 9 10; do
                 segno_vivo && break
                 sleep 1
@@ -232,8 +231,8 @@ on)
     boot_attuale > "$SEGNA_BOOT"
     : > "$SEGNA"
 
-    # Si segna cosa era acceso PRIMA, altrimenti "off" non sa cosa riaccendere
-    # e si finirebbe col riaccendere anche quello che l'utente teneva spento.
+    # Record what was on BEFORE, otherwise "off" does not know what to turn back on
+    # and would also turn on what the user kept off.
     for s in $SPEGNIBILI; do
         if [ "$(systemctl is-active "$s" 2>/dev/null)" = active ]; then
             echo "$s" >> "$SEGNA"
@@ -241,28 +240,28 @@ on)
         fi
     done
 
-    # Il desktop per ultimo: da qui in poi lo schermo e' nero e si torna solo
-    # da ssh o dal Remote Manager.
+    # The desktop last: from here on the screen is black and the only way back is
+    # over ssh or from the Remote Manager.
     if desktop_da_fermare; then
         echo "display-manager.service" >> "$SEGNA"
         chiudi_sessioni_grafiche
         systemctl stop display-manager.service 2>/dev/null
     fi
 
-    # ⚠️ IL PEZZO GROSSO. Studio da fermo tiene 458 MB dei 567 di tutto il
-    # sistema (misurato sulla .32 il 13/09/2026), e mentre il modello gira non
-    # fa altro che passare le richieste a llama-server, che lancia lui su una
-    # porta a caso. Nei livelli `motore` si toglie l'intermediario: stessa
-    # porta 8888, stessa chiave, stessa API, 458 MB in piu' al modello.
+    # ⚠️ THE BIG ONE. Idle, Studio holds 458 MB of the 567 of the whole system
+    # (measured on the .32 on 13/09/2026), and while the model runs all it does is
+    # pass requests on to llama-server, which it launches itself on a random port.
+    # In the `motore` levels the middleman is removed: same port 8888, same key,
+    # same API, 458 MB more for the model.
     if [ "$LIVELLO" != studio ] && [ -x /usr/local/bin/skillfish-llama ]; then
         if [ "$(systemctl is-active skillfish-unsloth.service 2>/dev/null)" = active ]; then
-            # nel segno, cosi' tornando al desktop Studio riparte da solo
+            # in the mark, so Studio restarts by itself when going back to the desktop
             echo "skillfish-unsloth.service" >> "$SEGNA"
             systemctl stop skillfish-unsloth.service 2>/dev/null
         fi
-        # Si aspetta che la porta si liberi: llama-server sulla 8888 con Studio
-        # ancora aggrappato non parte, e il messaggio parla di "address already
-        # in use" senza dire di chi.
+        # Wait for the port to be freed: llama-server on 8888 with Studio still
+        # holding it does not start, and the message says "address already
+        # in use" without saying by whom.
         for _ in 1 2 3 4 5 6 7 8 9 10; do
             ss -lnt 2>/dev/null | grep -q ":8888 " || break
             sleep 1
@@ -282,18 +281,18 @@ on)
         fi
     fi
 
-    # E adesso lo schermo dice cosa sta succedendo. Prima restava nero: chi
-    # passava davanti alla scheda leggeva "si e' piantata", senza un indirizzo
-    # per raggiungerla ne' un modo per tornare indietro.
-    # ⚠️ Dopo il display manager, non prima: sddm tiene la sua tty e la
-    # console nuova non si vedrebbe.
+    # And now the screen says what is happening. Before, it stayed black: whoever
+    # walked past the board read it as "it has crashed", with no address to reach
+    # it and no way to go back.
+    # ⚠️ After the display manager, not before: sddm holds its tty and the new
+    # console would not be visible.
     systemctl start skillfish-ai-console.service 2>/dev/null
-    # Lo schermo puo' essere rimasto su un'altra tty: ce lo si porta sopra.
+    # The screen may still be on another tty: bring it to the front.
     chvt 1 2>/dev/null || true
 
-    # Le cache: non e' memoria "liberata" (Linux la restituirebbe da solo), ma
-    # fa si' che il modello trovi pagine contigue subito invece di aspettare
-    # che il kernel gliele recuperi durante il primo caricamento.
+    # The caches: this is not memory "freed" (Linux would give it back by itself),
+    # but it lets the model find contiguous pages right away instead of waiting
+    # for the kernel to reclaim them during the first load.
     if [ "$LIVELLO" = studio ]; then
         sync
         echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
@@ -310,17 +309,17 @@ off)
     scarta_segno_vecchio
     if [ ! -f "$SEGNA" ]; then stato_json; exit 0; fi
 
-    # ⚠️ La console per prima: tiene la tty1, e sddm che parte trovandola
-    # occupata si arrende in silenzio.
+    # ⚠️ The console first: it holds tty1, and sddm starting and finding it busy
+    # gives up silently.
     systemctl stop skillfish-ai-console.service 2>/dev/null
     # nvtop had only a part of the screen: whoever has tty1 next gets all of it.
     printf '\ec' > /dev/tty1 2>/dev/null
 
-    # E il motore nudo prima di Studio, o si litigano la porta 8888.
+    # And the bare engine before Studio, or they fight over port 8888.
     systemctl stop skillfish-llama.service 2>/dev/null
 
-    # Si riaccende SOLO quello che era acceso prima, e il desktop per primo
-    # cosi' chi guarda lo schermo vede subito che si sta tornando indietro.
+    # ONLY what was on before is started again, the desktop first, so whoever is
+    # looking at the screen sees at once that we are going back.
     # --no-block when a boot unit runs us as its ExecStop: these services and that
     # unit are ordered with each other, so their start waits until the unit has
     # stopped, and waiting for them here would be waiting for ourselves.

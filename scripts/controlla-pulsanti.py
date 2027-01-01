@@ -1,33 +1,33 @@
 # -*- coding: utf-8 -*-
-u"""I pulsanti di download offrono la stessa release che la pagina annuncia?
+u"""Do the download buttons offer the same release the page announces?
 
-PERCHE' ESISTE. Il 15/09/2026 Mattia: «sul sito i link di download puntano
-ancora alla 26.06.4 e abbiamo rilasciato la 26.06.5». Aveva ragione, ed erano
-tre giorni che era cosi'.
+WHY IT EXISTS. On 15/09/2026 Mattia: «sul sito i link di download puntano ancora
+alla 26.06.4 e abbiamo rilasciato la 26.06.5». He was right, and it had been so
+for three days.
 
-Il giro di aggiornamento aveva spostato tutto quello che si LEGGE: i testi nelle
-nove lingue, le tre URL in i18n.ts, la dimensione, le nove installazione.md, i
-torrent, i magnet, la voce di news. Non aveva spostato quello che si CLICCA.
-Ogni pulsante passa da /go.php?f=..., e li' dentro c'erano ancora gli indirizzi
-della release precedente.
+The update round had moved everything that is READ: the texts in the nine
+languages, the three URLs in i18n.ts, the size, the nine installazione.md, the
+torrents, the magnets, the news item. It had not moved what is CLICKED. Every
+button goes through /go.php?f=..., and in there the addresses of the previous
+release were still in place.
 
-⚠️ Il punto da ricordare: cercare il numero di versione nei sorgenti risponde
-alla domanda «lo diciamo?», non alla domanda «lo consegniamo?». Sono due
-domande diverse e quel giorno avevano due risposte diverse.
+⚠️ The point to remember: searching the sources for the version number answers
+«do we say it?», not «do we deliver it?». They are two different questions and
+that day they had two different answers.
 
-COSA CONTROLLA. Solo coerenza interna, senza rete, cosi' gira in un secondo su
-ogni pull request:
-  1. go.php offre la stessa versione che i18n.ts annuncia;
-  2. dentro go.php non ci sono due versioni diverse mescolate;
-  3. i .torrent che go.php offre esistono davvero in public/torrent;
-  4. in .htaccess il collegamento breve SENZA numero (che vuol dire «quella di
-     adesso») porta alla versione corrente.
+WHAT IT CHECKS. Only internal consistency, no network, so it runs in one second
+on every pull request:
+  1. go.php offers the same version i18n.ts announces;
+  2. go.php does not mix two different versions;
+  3. the .torrent files go.php offers really exist in public/torrent;
+  4. in .htaccess the short link WITHOUT a number (meaning «the current one»)
+     leads to the current version.
 
-⚠️ NON controlla i collegamenti brevi che SCRIVONO un numero di versione:
-quelli devono continuare a consegnare la versione che nominano, anche vecchia.
-Sostituirla di nascosto sarebbe peggio di un link datato.
+⚠️ It does NOT check short links that SPELL a version number: those must keep
+delivering the version they name, even an old one. Swapping it on the quiet
+would be worse than a dated link.
 
-Uso:
+Usage:
     python3 scripts/controlla-pulsanti.py
 """
 from __future__ import unicode_literals, print_function
@@ -62,7 +62,7 @@ def controlla():
         return ["Non trovo website/src/i18n.ts o website/public/go.php: "
                 "controllo saltato, non fallito."]
 
-    # --- 1. la versione annunciata e quella consegnata ----------------------
+    # --- 1. the version announced and the one delivered --------------------
     annunciate = VERSIONE.findall(i18n)
     if not annunciate:
         return ["i18n.ts non nomina nessuna release su SourceForge: "
@@ -81,7 +81,7 @@ def controlla():
                     "annuncia una release e ne consegna un'altra."
                     % (", ".join(sorted(consegnate)), annunciata))
 
-    # --- 2. dentro go.php una versione sola --------------------------------
+    # --- 2. a single version inside go.php ---------------------------------
     nei_nomi = set(re.findall(r"SkillFishOS-(\d+\.\d+\.\d+)-Aetherium", go))
     nelle_note = set(re.findall(r"RELEASE-NOTES-(\d+\.\d+\.\d+)\.md", go))
     mescolate = (nei_nomi | nelle_note) - {annunciata}
@@ -89,20 +89,20 @@ def controlla():
         guai.append("**go.php** contiene ancora nomi di file della %s mentre "
                     "annuncia la %s." % (", ".join(sorted(mescolate)), annunciata))
 
-    # --- 3. i torrent che offriamo devono esistere -------------------------
-    # ⚠️ Il 15/09/2026 i .torrent della 26.06.5 stavano sul server ma NON nel
-    # repository: chi avesse ripubblicato da un clone pulito avrebbe messo
-    # online due link a file inesistenti, e il sito non se ne sarebbe accorto.
+    # --- 3. the torrents we offer must exist -------------------------------
+    # ⚠️ On 15/09/2026 the 26.06.5 .torrent files were on the server but NOT in
+    # the repository: whoever republished from a clean clone would have put
+    # online two links to missing files, and the site would not have noticed.
     for nome in re.findall(r"/torrent/([A-Za-z0-9._-]+\.torrent)", go):
         if not os.path.isfile(os.path.join(SITO, "public", "torrent", nome)):
             guai.append("**go.php** offre `%s`, che non esiste in "
                         "website/public/torrent." % nome)
 
-    # --- 4. il collegamento breve senza numero -----------------------------
+    # --- 4. the short link without a number --------------------------------
     if htaccess:
         for riga in htaccess.split("\n"):
             if "dl/SkillFishOS-26" in riga and "RewriteRule" in riga:
-                # il collegamento SENZA numero di versione: ^dl/SkillFishOS-26\.06-Aetherium
+                # the link WITHOUT a version number: ^dl/SkillFishOS-26\.06-Aetherium
                 sinistra = riga.split()[1] if len(riga.split()) > 1 else ""
                 if re.search(r"SkillFishOS-26\\\.06-Aetherium", sinistra):
                     dove = VERSIONE.search(riga)

@@ -63,17 +63,17 @@
 <script>
   const $ = s => document.querySelector(s);
 
-  // La rete: si legge com'e' adesso, e la casella la cambia.
-  // ⚠️ L'indirizzo lo dice il demone, non si indovina dal browser: chi guarda
-  // la pagina puo' arrivarci da un nome, da ZeroTier o da un inoltro di porta,
-  // e quello che serve incollare in un editor e' l'indirizzo della SCHEDA.
+  // The network: read as it is now, and the checkbox changes it.
+  // ⚠️ The daemon states the address, it is not guessed from the browser: whoever
+  // views the page may get there by a name, ZeroTier or a port forward, and what
+  // you need to paste into an editor is the address of the BOARD.
   async function reteLeggi() {
     try {
       const r = await (await fetch("/api/ai/conf", { credentials: "same-origin" })).json();
       $("#lan").checked = !!r.lan;
       $("#indirizzo").textContent = r.indirizzo || ("http://127.0.0.1:" + (r.porta || 8888));
       $("#avviso").hidden = !r.lan;
-    } catch (e) { /* il motore puo' essere spento: non e' un errore da urlare */ }
+    } catch (e) { /* the engine may be off: nothing to shout about */ }
   }
   $("#lan").addEventListener("change", async () => {
     const acceso = $("#lan").checked;
@@ -87,10 +87,10 @@
     } finally { $("#lan").disabled = false; reteLeggi(); }
   });
 
-  // La modalita' AI: il desktop si spegne e la memoria va al modello.
-  // ⚠️ Da qui si fa soprattutto il RITORNO: con il desktop spento il Control
-  // Center sulla scheda non esiste piu', e questa pagina e' l'unica strada che
-  // non passa da ssh.
+  // AI mode: the desktop shuts down and the memory goes to the model.
+  // ⚠️ From here it is mostly the WAY BACK: with the desktop off the Control
+  // Center on the board no longer exists, and this page is the only way that
+  // does not go through ssh.
   let modoAttivo = false;
   function modoMostra(r) {
     modoAttivo = !!r.attiva;
@@ -101,7 +101,7 @@
   }
   async function modoLeggi() {
     try { modoMostra(await (await fetch("/api/ai/mode", { credentials: "same-origin" })).json()); }
-    catch (e) { /* il modulo AI puo' essere spento */ }
+    catch (e) { /* the AI module may be off */ }
   }
   $("#modo").addEventListener("click", async () => {
     if (!modoAttivo && !confirm(sfT("a_mode_ask"))) return;
@@ -117,10 +117,10 @@
     } finally { $("#modo").disabled = false; }
   });
 
-  // Il cluster: le stesse cose del Control Center, ma da qui si vedono anche
-  // quando il desktop della scheda e' spento.
-  // ⚠️ Una riga per scheda, con i suoi numeri: il totale dice se il modello ci
-  // sta, i singoli dicono QUALE scheda e' al limite. Servono tutti e due.
+  // The cluster: the same things as the Control Center, but from here they are
+  // visible even when the board's desktop is off.
+  // ⚠️ One row per board, with its numbers: the total says whether the model
+  // fits, the single ones say WHICH board is at the limit. Both are needed.
   function clusterMostra(d) {
     const box = $("#cluster");
     const nodi = d.schede || [];
@@ -128,8 +128,8 @@
     box.hidden = false;
     const gb = b => (b || 0) / 1073741824;
     const libera = gb(d.memoria_totale) - gb(d.memoria_usata);
-    // ⚠️ Numeri fermi: si dice, e non si colora di verde qualcosa che non
-    // sappiamo se e' ancora vero.
+    // ⚠️ Stale numbers: say so, and do not colour green something we do not know
+    // is still true.
     const fermo = !!d.fermo;
     box.classList.toggle("cl_fermo", fermo);
     $("#cl_tot").innerHTML = libera.toFixed(1) + " GB <span>" +
@@ -145,8 +145,8 @@
       const tot = gb(n.vram_totale) + gb(n.gtt_totale);
       const uso = gb(n.vram_usata) + gb(n.gtt_usata);
       const q = tot ? Math.min(100, uso / tot * 100) : 0;
-      // Il carico a -1 vuol dire "non si sa": su gfx1013 l'SMU non lo riporta
-      // e scrivere 0% sarebbe una bugia.
+      // Load at -1 means "unknown": on gfx1013 the SMU does not report it and
+      // writing 0% would be a lie.
       const car = (n.carico >= 0) ? n.carico + "%" : "?";
       return '<div class="n">' +
         '<span class="pallino" style="background:' + (n.nodo ? "var(--good)" : "var(--dim)") + '"></span>' +
@@ -160,7 +160,7 @@
   }
   async function clusterLeggi() {
     try { clusterMostra(await (await fetch("/api/cluster", { credentials: "same-origin" })).json()); }
-    catch (e) { /* il modulo AI puo' essere spento */ }
+    catch (e) { /* the AI module may be off */ }
   }
   clusterLeggi();
   setInterval(clusterLeggi, 6000);

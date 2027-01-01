@@ -48,7 +48,7 @@ def cambia(rel, vecchio, nuovo, etichetta):
     CAMBI.append((os.path.join(R, rel), vecchio, nuovo, etichetta))
 
 
-# ------------------------------------------------- i riferimenti che restano
+# ------------------------------------------------- the references that stay
 cambia(".github/workflows/ci.yml",
        "          for f in apps/tuner/skillfish-tuner apps/tuner/skillfish-tuner-helper \\\n",
        "          for f in apps/tuner/skillfish-tuner-helper \\\n",
@@ -122,7 +122,7 @@ NUOVO_HUB = '''                                % ("%s: %s" % (tipo.__name__, val
 for rel in ("apps/hub/skillfish-hub", "system/usr/local/bin/skillfish-hub"):
     cambia(rel, VECCHIO_HUB, NUOVO_HUB, "hub: si dice perche' si ingoia (%s)" % rel.split("/")[0])
 
-# ------------------------------------------------------------------- applica
+# ------------------------------------------------------------------- apply
 testi = {}
 for percorso, _, _, _ in CAMBI:
     testi.setdefault(percorso, io.open(percorso, encoding="utf-8").read())

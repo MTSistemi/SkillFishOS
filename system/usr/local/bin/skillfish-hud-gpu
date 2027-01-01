@@ -1,20 +1,19 @@
 #!/bin/sh
-# Una riga sola con i valori GPU VERI di questa scheda, per MangoHud.
+# A single line with the REAL GPU values of this board, for MangoHud.
 #
-# ⚠️ PERCHE' NON SI USA IL BLOCCO GPU DI MANGOHUD. Su gfx1013 la sua percentuale
-# di carico e' 655%: l'SMU non espone la metrica di attivita' e riporta 0xFFFF
-# nella tabella gpu_metrics, che diviso 100 fa 655,35. E in MangoHud il carico
-# non si puo' togliere da solo: spegnere gpu_stats spegne anche temperatura,
-# clock e potenza, che invece sono valori veri. Quindi si spegne il gruppo e si
-# rimette tutto da qui.
+# ⚠️ WHY MANGOHUD'S GPU BLOCK IS NOT USED. On gfx1013 its load percentage is 655%:
+# the SMU does not expose the activity metric and reports 0xFFFF in the gpu_metrics
+# table, which divided by 100 gives 655.35. And in MangoHud the load cannot be
+# removed on its own: turning off gpu_stats also turns off temperature, clock and
+# power, which are real values. So the group is turned off and everything is put
+# back from here.
 #
-# ⚠️ UN SOLO PROCESSO. MangoHud esegue questo comando circa una volta al secondo:
-# quattro `exec` separati vorrebbero dire quattro processi al secondo sopra al
-# gioco. Qui si legge tutto in un colpo.
+# ⚠️ ONE SINGLE PROCESS. MangoHud runs this command about once a second: four
+# separate `exec` would mean four processes a second on top of the game. Here
+# everything is read in one go.
 #
-# Il carico arriva da skillfish-gpu-util.service, che campiona i contatori GRBM
-# con radeontop: e' la stessa fonte dell'HUD del desktop, quindi i due numeri
-# coincidono.
+# The load comes from skillfish-gpu-util.service, which samples the GRBM counters
+# with radeontop: the same source as the desktop HUD, so the two numbers agree.
 D=/sys/class/drm/card0/device
 u=$(cat /run/skillfish-gpu-util 2>/dev/null || echo '-')
 t=$(cat "$D"/hwmon/hwmon*/temp1_input 2>/dev/null | head -1)

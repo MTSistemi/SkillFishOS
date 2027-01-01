@@ -14,8 +14,8 @@ USER_NAME="${SKILLFISH_USER:-skillfish}"
 DEB_URL="https://launcher.mojang.com/download/Minecraft.deb"
 
 echo ">>> [1/4] Java (runtime di riserva; il launcher porta comunque la sua JRE)"
-# Minecraft 1.20.5+ vuole Java 21. Il launcher scarica la JRE giusta da solo,
-# ma un JRE di sistema serve per mod-launcher (Prism/Fabric) e non guasta.
+# Minecraft 1.20.5+ wants Java 21. The launcher downloads the right JRE itself,
+# but a system JRE is needed for mod loaders (Prism/Fabric) and does no harm.
 JRE=""
 for cand in openjdk-21-jre openjdk-22-jre openjdk-23-jre default-jre; do
   if apt-cache show "$cand" >/dev/null 2>&1; then JRE="$cand"; break; fi
@@ -37,10 +37,10 @@ else
 fi
 echo "    dimensione: $(du -h "$ORIG" | cut -f1)"
 
-# Il .deb Mojang (2.1.x) dichiara dipendenze con NOMI LEGACY che su Debian sid
-# non esistono più: `libgdk-pixbuf2.0-0` (ora `libgdk-pixbuf-2.0-0`) e
-# `default-jre`. Le librerie/JRE reali ci sono — è solo il control a essere
-# vecchio — quindi ripacchettizziamo rimappando i nomi ai pacchetti correnti.
+# The Mojang .deb (2.1.x) declares dependencies with LEGACY NAMES that no longer
+# exist on Debian sid: `libgdk-pixbuf2.0-0` (now `libgdk-pixbuf-2.0-0`) and
+# `default-jre`. The actual libraries/JRE are there - only the control file is
+# old - so we repackage it, mapping the names to the current packages.
 echo "    correggo le dipendenze legacy per Debian sid"
 WRK="$(mktemp -d)"; dpkg-deb -R "$ORIG" "$WRK"
 sed -i -E \

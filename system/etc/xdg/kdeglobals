@@ -1,6 +1,6 @@
-# Il valore di partenza per TUTTI gli utenti, anche quelli che esistono gia':
-# /etc/skel vale solo per chi viene creato dopo. Senza questa riga Plasma non
-# sa quale sia il nostro look-and-feel e, alla prima pagina delle impostazioni
-# che si apre, propone Breeze come predefinito.
+# The starting value for ALL users, including those that already exist: /etc/skel only
+# applies to users created afterwards. Without this line Plasma does not know which
+# look-and-feel is ours and, at the first settings page opened, offers Breeze as
+# the default.
 [KDE]
 LookAndFeelPackage=org.skillfish.steampunk

@@ -1,39 +1,39 @@
 #!/bin/bash
-# Applica i rimedi noti ai flatpak che su questo hardware non partono.
+# Applies the known workarounds to the flatpaks that do not start on this hardware.
 #
 # ProtonUp-Qt (net.davidotek.pupgui2)
 # -----------------------------------
-# Sulla BC-250 non si apriva: la finestra non compariva e il processo moriva
-# subito. Non era Python - il flatpak si porta il suo, la 3.12 - ed era
-# un'abort VOLUTA da Qt, non un segfault:
+# It did not open on the BC-250: the window never appeared and the process died at
+# once. It was not Python - the flatpak ships its own, 3.12 - and it was a
+# DELIBERATE abort by Qt, not a segfault:
 #
 #   qt.glx: qglx_findConfig: Failed to finding matching FBConfig for
 #           QSurfaceFormat(... swapBehavior QSurfaceFormat::SingleBuffer ...)
 #   Could not initialize GLX
 #
-# Qt chiede a GLX una configurazione a BUFFER SINGOLO; il driver della scheda
-# non ne espone nessuna, la ricerca fallisce e Qt chiama qFatal. Il processo
-# esce con 134 (128+6, SIGABRT) e KDE apre il rapporto sui processi terminati.
+# Qt asks GLX for a SINGLE BUFFER configuration; the board's driver exposes none,
+# the search fails and Qt calls qFatal. The process exits with 134
+# (128+6, SIGABRT) and KDE opens the crash report.
 #
-# ⚠️ SI VEDE SOLO LANCIANDOLO DAL MENU. Da terminale parte, perche' il tema di
-# piattaforma KDE non viene caricato; dal menu QT_QPA_PLATFORMTHEME=kde c'e', il
-# tema costruisce una superficie e finisce nel percorso GLX che aborta. Cercarlo
-# da terminale porta a credere che funzioni.
+# ⚠️ IT ONLY SHOWS WHEN LAUNCHED FROM THE MENU. From a terminal it starts, because
+# the KDE platform theme is not loaded; from the menu QT_QPA_PLATFORMTHEME=kde is
+# set, the theme builds a surface and ends up on the GLX path that aborts. Looking
+# for it from a terminal makes you believe it works.
 #
-# xcb_egl NON basta (provato): il tema passa comunque da GLX. Serve spegnere del
-# tutto l'integrazione GL. Per un'applicazione a widget come questa non si perde
-# niente: non disegna in OpenGL.
+# xcb_egl is NOT enough (tried): the theme still goes through GLX. GL integration
+# has to be turned off altogether. For a widget application like this nothing is
+# lost: it does not draw in OpenGL.
 #
-# Si usa `flatpak override`, che AGGIUNGE la voce senza toccare il resto della
-# configurazione dell'utente (cartelle condivise, permessi): scrivere il file a
-# mano cancellerebbe le sue impostazioni.
+# We use `flatpak override`, which ADDS the entry without touching the rest of the
+# user's configuration (shared folders, permissions): writing the file by hand would
+# wipe their settings.
 set -u
 export LC_ALL=C
 
 command -v flatpak >/dev/null 2>&1 || exit 0
 
-rimedio() {  # rimedio <app-id> <VARIABILE=valore> <perche'>
-    flatpak info "$1" >/dev/null 2>&1 || return 0     # non installata: niente da fare
+rimedio() {  # rimedio <app-id> <VARIABLE=value> <why>
+    flatpak info "$1" >/dev/null 2>&1 || return 0     # not installed: nothing to do
     if flatpak override --system --show "$1" 2>/dev/null | grep -q "${2%%=*}="; then
         return 0                                       # c'e' gia'
     fi

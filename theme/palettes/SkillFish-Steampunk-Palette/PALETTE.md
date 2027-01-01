@@ -1,20 +1,20 @@
-# SkillFish Steampunk — palette unificata
+# SkillFish Steampunk - one palette
 
-Colori di riferimento da riusare in GTK, Kvantum, barra, terminale, ecc.
+Reference colours to reuse in GTK, Kvantum, panel, terminal and so on.
 
-## Ottone
+## Brass
 - `#f6e2ac`  brass_light
 - `#c2954f`  brass
 - `#a87d3e`  brass_mid
 - `#8a6230`  brass_dark
 - `#5c3f1e`  brass_deep
 
-## Rame
+## Copper
 - `#e7a36c`  copper_light
 - `#b06a39`  copper
 - `#6e3a1a`  copper_dark
 
-## Sfondi / scuri
+## Backgrounds and darks
 - `#100b07`  ink
 - `#160f08`  bg0
 - `#1d130a`  bg1
@@ -22,7 +22,7 @@ Colori di riferimento da riusare in GTK, Kvantum, barra, terminale, ecc.
 - `#3a2e20`  bg3
 - `#241608`  outline
 
-## Accenti
+## Accents
 - `#ffb15a`  glow
 - `#e07a26`  ember
 - `#4a8a7a`  patina
@@ -30,7 +30,7 @@ Colori di riferimento da riusare in GTK, Kvantum, barra, terminale, ecc.
 - `#b5482e`  rust
 - `#4a6a7a`  steel
 
-## Testo
+## Text
 - `#ece0c8`  text
 - `#b9a274`  text_dim
 - `#f6e2ac`  rim

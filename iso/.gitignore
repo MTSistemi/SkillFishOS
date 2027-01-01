@@ -1,9 +1,9 @@
-# Artefatti prodotti da live-build durante la costruzione: non sono sorgenti.
+# Artifacts produced by live-build during the build: they are not sources.
 #
-# Erano finiti nel repository per sbaglio, e non erano pochi: chroot.files da
-# solo faceva 225.390 righe, cioe' l'elenco di ogni file dentro il chroot di una
-# build di maggio. Roba che invecchia il giorno dopo, che nessuno rilegge mai e
-# che sporca ogni ricerca nel codice.
+# They had ended up in the repository by mistake, and they were not few:
+# chroot.files alone was 225,390 lines, the list of every file in the chroot of
+# a May build. Stuff that is stale the next day, that nobody ever reads and that
+# pollutes every code search.
 chroot.files
 chroot.packages.install
 chroot.packages.live

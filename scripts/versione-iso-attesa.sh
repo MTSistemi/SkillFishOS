@@ -1,18 +1,18 @@
 #!/bin/bash
 # Which number the next image must carry.
 #
-#     versione-iso-attesa.sh          stampa il numero atteso, es. 26.06.5
-#     versione-iso-attesa.sh --ultima stampa l'ultima pubblicata, es. 26.06.4
+#     versione-iso-attesa.sh          prints the expected number, e.g. 26.06.5
+#     versione-iso-attesa.sh --ultima prints the last published one, e.g. 26.06.4
 #
-# ⚠️ LA FONTE E' SOURCEFORGE, NON IL DISCO. Il numero di una ISO e' +1
-# sull'ultima PUBBLICATA, non sull'ultima costruita: sul disco di sviluppo
-# restano immagini di prova con numeri alti, e scegliere il primo nome libero
-# fa saltare una versione a chi scarica e lascia noi con due immagini diverse
-# che si chiamano uguale.
+# ⚠️ THE SOURCE IS SOURCEFORGE, NOT THE DISK. The number of an ISO is +1 on the
+# last PUBLISHED one, not on the last one built: test images with high numbers
+# remain on the development disk, and picking the first free name makes
+# downloaders skip a version and leaves us with two different images of the
+# same name.
 #
-# Il commento in iso/build.sh diceva gia' questa regola e non e' bastato: nel
-# settembre 2026 sono uscite due immagini 26.06.6 mentre su SourceForge c'era
-# la 26.06.4. Per questo adesso e' un controllo e non una frase.
+# The comment in iso/build.sh already stated this rule and it was not enough: in
+# September 2026 two 26.06.6 images came out while SourceForge had 26.06.4.
+# That is why it is now a check and not a sentence.
 set -u
 
 RSS="${SKILLFISH_SF_RSS:-https://sourceforge.net/projects/skillfishos/rss?path=/}"
@@ -35,8 +35,8 @@ if [ "${1:-}" = "--ultima" ]; then
     exit 0
 fi
 
-# +1 sull'ultima cifra. Il resto del numero non si tocca: 26.06 e' il nome del
-# rilascio, non una data da aggiornare.
+# +1 on the last digit. The rest of the number is left alone: 26.06 is the name
+# of the release, not a date to update.
 TESTA="${U%.*}"
 CODA="${U##*.}"
 printf '%s.%s\n' "$TESTA" "$((CODA + 1))"
