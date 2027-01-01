@@ -791,7 +791,10 @@ def test_the_key_is_not_removed_while_secure_boot_needs_it(monkeypatch, capsys, 
 
 def test_the_map_of_the_compute_units_is_read_back_as_it_was_saved(box):
     box.fake("id", "echo 0")
-    s = box.script(BIN / "skillfish-cu", **{"/etc/skillfish/cu-boot.conf": box.tmp / "cu-boot.conf"})
+    box.fake("umr")
+    s = box.script(BIN / "skillfish-cu", **{
+        "UMR=/usr/local/bin/umr": "UMR=%s" % (box.bin / "umr"),
+        "/etc/skillfish/cu-boot.conf": box.tmp / "cu-boot.conf"})
     assert json.loads(box.run("bash", s, "boot-get").stdout) == {"keep": False, "rows": []}
     saved = box.run("bash", s, "boot-save", 31, 31, 7, 15)
     assert saved.returncode == 0, saved.stderr
