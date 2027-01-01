@@ -41,6 +41,6 @@ jobs:
             apt-utils dpkg-dev gnupg file librsvg2-bin imagemagick >/dev/null
       - uses: actions/checkout@v7
       - name: Build the packages
-        run: bash scripts/build-debs-ci.sh "0.0~ci${{ github.run_number }}" > build.log 2>&1 || { tail -40 build.log; exit 1; }
+        run: bash scripts/build-debs-ci.sh "99.0~ci${{ github.run_number }}" > build.log 2>&1 || { tail -40 build.log; exit 1; }
       - name: Do they fit
         run: bash scripts/check-debian.sh /tmp/sfx-debs/out
