@@ -37,10 +37,11 @@ chip, and so does the sensor ioctl behind it (AMDGPU_INFO_SENSOR_GPU_LOAD,
 glmark2 against radeontop's 76%, and at 48% under a bursty OpenCL job -- so it
 does see compute, contrary to what we assumed when this was written.
 
-The fence counters are kept as a backstop but have yet to earn their place: on
-this chip rusticl submits through the graphics ring at roughly the rate an idle
-KDE desktop does, so they cannot tell a compute job from a screensaver. They
-are thresholded far above idle for that reason.
+The fence counters count only when that register cannot be read. They say how
+often work is handed over, not how much of it there is: a video in a browser
+submits 259 times a second and keeps the chip 1% busy, and while the larger of
+the two signals won, that video held the clock at 2100 MHz and 84 W instead of
+29 W (measured on 01/01/2027).
 
 We sample GRBM_STATUS at 100 Hz ourselves rather than reading radeontop's
 once-a-second output: a one-second-old number makes "instant" climb a second
@@ -1321,11 +1322,14 @@ class Governor:
 
         (None, None) means nobody can tell. That is not an idle GPU: giro() keeps
         the clock where it is.
+
+        The fence rate never overrules the register: see THE LOAD SIGNAL above.
         """
         veloce = self.grbm.quota(self.c["finestra_veloce"])
         lento = self.grbm.quota(self.c["finestra_lenta"])
-        if veloce is None or lento is None:
-            veloce = lento = self.grafica.quota()
+        if veloce is not None and lento is not None:
+            return veloce, lento
+        veloce = lento = self.grafica.quota()
         if veloce is None:
             if self.grbm.mai_vivo and self.grafica.assente:
                 # No load signal on this machine at all, and none to wait for.
