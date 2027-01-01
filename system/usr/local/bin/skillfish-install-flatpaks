@@ -123,26 +123,40 @@ wait_for_network() { # wait_for_network <current index>
 # ⚠️ The percentage is NOT read from the flatpak output: it is written with
 # terminal carriage returns and changes from one version to another. Instead we
 # look at how much the ostree repository has grown compared with the size of
-# what has to be downloaded, a number flatpak itself tells us.
+# what has to arrive, a number flatpak itself tells us.
 kb_repo() { du -sk "$REPO" 2>/dev/null | cut -f1; }
 
-peso_atteso() { # peso_atteso <id> -> KB, 0 if unknown
-    local r
-    r=$(flatpak remote-info --system --cached flathub "$1" 2>/dev/null \
-        || flatpak remote-info --system flathub "$1" 2>/dev/null)
-    printf '%s' "$r" | awk '
-        /Download:/ {
-            v = $2 + 0
-            u = $3
-            if (u ~ /^G/) v *= 1024 * 1024
-            else if (u ~ /^M/) v *= 1024
-            else if (u ~ /^k/ || u ~ /^K/) v *= 1
-            else v /= 1024
+remoto() { # what Flathub says of a package: always in English, whatever the language here
+    LC_ALL=C.UTF-8 flatpak remote-info --system flathub "$1" 2>/dev/null     # --cached leaves the sizes out
+}
+
+peso() { # output of remote-info -> KB on the disk, 0 if unknown
+    # "Installed Size: 621.9 MB", and the space before MB is not a plain one; older
+    # versions say "Installed:". Not the download: the files in the repository are
+    # the ones already unpacked. LC_ALL=C: in UTF-8 sed does not see those two bytes.
+    LC_ALL=C sed 's/\xc2\xa0/ /g' | awk '
+        /^ *Installed( Size)?:/ {
+            sub(/^[^:]*: */, "")
+            v = $1 + 0
+            if ($2 ~ /^G/) v *= 1000 * 1000
+            else if ($2 ~ /^M/) v *= 1000
+            else if ($2 !~ /^[kK]/) v /= 1000
             printf "%d", v
-            trovato = 1
+            found = 1
             exit
         }
-        END { if (!trovato) printf "0" }'
+        END { if (!found) printf "0" }'
+}
+
+peso_atteso() { # peso_atteso <id> -> KB, its runtime included when it has to come too
+    local r kb rt more=0
+    r=$(remoto "$1")
+    kb=$(printf '%s\n' "$r" | peso)
+    rt=$(printf '%s\n' "$r" | sed -n 's/^ *Runtime: *//p' | head -1)
+    if [ "$kb" -gt 0 ] && [ -n "$rt" ] && ! flatpak info --system "$rt" >/dev/null 2>&1; then
+        more=$(remoto "$rt" | peso)
+    fi
+    echo $((kb + more))
 }
 
 # The window is told, or it would wait for ever in front of an empty page.
