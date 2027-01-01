@@ -1441,7 +1441,6 @@
  "scheduler": "schedulatore",
  "scx_bpfland only while a game runs (GameMode raises it): +1.5-2% in Cyberpunk. Ejected twice by the kernel, it stops until you reset.": "scx_bpfland solo mentre gira un gioco (lo alza GameMode): +1,5-2% in Cyberpunk. Espulso due volte dal kernel, si ferma finché non azzeri.",
  "scx_bpfland, the CachyOS scheduler, loaded ONLY while a game runs: GameMode raises it at launch and drops it at exit. Measured: +1.5-2% in Cyberpunk and steadier frames. If the kernel ejects it twice (lavd's disease on this board) the service refuses to start until you reset the counter.": "scx_bpfland, lo schedulatore di CachyOS, caricato SOLO mentre gira un gioco: lo alza GameMode all'avvio e lo toglie alla chiusura. Misurato: +1,5-2% in Cyberpunk e fotogrammi più regolari. Se il kernel lo espelle due volte (la malattia di lavd su questa scheda) il servizio si rifiuta di partire finché non azzeri il contatore.",
- "search Hugging Face: qwen, llama, gemma, coder...": "cerca su Hugging Face: qwen, llama, gemma, coder...",
  "searching...": "cerco...",
  "seconds": "secondi",
  "service on": "servizio acceso",
