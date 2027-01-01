@@ -1,0 +1,139 @@
+# -*- coding: utf-8 -*-
+"""skillfish-report: what it says, and above all what it must never say."""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+
+import pytest
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT = os.path.join(REPO, "system", "usr", "local", "bin", "skillfish-report")
+NAMES = [("bc250-salotto", "host"), ("giovanna", "user"), ("Rossi", "user")]
+
+
+@pytest.fixture
+def rep():
+    loader = importlib.machinery.SourceFileLoader("sf_report", SCRIPT)
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader("sf_report", loader))
+    loader.exec_module(m)
+    return m
+
+
+@pytest.mark.parametrize("line, clean", [
+    ("wlan0: authenticated with 3c:a6:2f:01:9e:b4 (local=a8:a1:59:b2:8b:e8)", "wlan0: authenticated with <mac> (local=<mac>)"),
+    ("root=UUID=8dba7950-6468-4004-8e98-06002d961c7e ro", "root=UUID=<uuid> ro"),
+    ("nfs: server 192.168.1.20 not responding", "nfs: server <ip> not responding"),
+    ("from 2a02:26f7:c9c4:4000::1a and fe80::1", "from <ip> and <ip>"),
+    ("from 2a02:26f7:c9c4:4000:12:34:56:78 now", "from <ip> now"),
+    ("FAT-fs (sda1): /media/giovanna/Foto di Rossi", "FAT-fs (sda1): /media/<user>/Foto di <user>"),
+    ("bc250-salotto.local is the name", "<host>.local is the name"),
+    ("usb 1-2: SerialNumber: 0123456789ABCDEF", "usb 1-2: SerialNumber: <serial>"),
+    ("usb 1-2: Product: Giovanna's iPhone", "usb 1-2: Product: <name>"),
+    ("input: Pad of Giovanna as /devices/virtual/misc/uhid/0005", "input: <name> as /devices/virtual/misc/uhid/0005"),
+    ("BTRFS: device label FotoCasa devid 1", "BTRFS: device label <label> devid 1"),
+    ("mail giovanna.rossi@example.com", "mail <mail>"),
+    ('connect to SSID "Casa Rossi" failed', "connect to SSID <network> failed"),
+    # what looks like personal data and is not: the report needs it
+    ("amdgpu 0000:01:00.0: amdgpu: ring gfx_0.0.0 timeout", None),
+    ("[12:34:56] nvme nvme0: I/O 12 QID 3 timeout at 0x1f:0x2e", None),
+    ("listening on 127.0.0.1 and 0.0.0.0", None),
+    ("kernel 7.4.1-skillfishos, curve 350:700 600:700", None),
+])
+def test_personal_data_goes_and_the_rest_stays(rep, line, clean):
+    assert rep.without_private(line, NAMES) == (line if clean is None else clean)
+
+
+def test_a_version_is_not_an_address(rep):
+    assert rep.without_private("steam 1.0.0.87", [], versions=True) == "steam 1.0.0.87"
+
+
+def test_the_names_are_the_ones_of_this_machine(rep, monkeypatch):
+    class P:
+        def __init__(self, name, uid, gecos):
+            self.pw_name, self.pw_uid, self.pw_gecos = name, uid, gecos
+    monkeypatch.setattr(rep.pwd, "getpwall", lambda: [P("root", 0, "root"), P("anna", 1000, "Anna Maria Bianchi,,,"),
+                                                      P("skillfish", 1001, "SkillFish"), P("nobody", 65534, "nobody")])
+    monkeypatch.setattr(rep.os, "uname", lambda: type("U", (), {"nodename": "casa-anna.lan", "release": "7.4.1"}))
+    names = rep.private_names()
+    assert {n for n, _w in names} == {"casa-anna", "anna", "Anna", "Maria", "Bianchi"}
+    assert rep.without_private("casa-anna anna mariachi steam", names) == "<host> <user> mariachi steam"
+
+
+def test_the_same_message_is_one_line(rep):
+    lines = ["ring gfx timeout, signaled seq=%d" % n for n in range(30)] + ["other"] * 1 + ["[\\_PR.C00A]", "[\\_PR.C00F]"]
+    assert rep.grouped(lines) == ["  30x ring gfx timeout, signaled seq=0", "      other", "   2x [\\_PR.C00A]"]
+    assert len(rep.grouped(["line " + "x" * n for n in range(1, 60)], 40)) == 41
+
+
+def fake(rep, monkeypatch, tmp_path, **said):
+    """A machine where the commands answer what is written here, and nothing else."""
+    def run(*argv, **_k):
+        line = " ".join(argv)
+        for key, text in said.items():
+            if line.startswith(key.replace("_", " ")):
+                return text
+        return ""
+    monkeypatch.setattr(rep, "run", run)
+    for name in ("FREEZE_LOG", "FREEZE_FLAG", "PSTORE", "GOVERNOR"):
+        monkeypatch.setattr(rep, name, str(tmp_path / name))
+    monkeypatch.setattr(rep, "private_names", lambda: NAMES)
+    monkeypatch.setattr(rep, "sensors", lambda: "")
+    monkeypatch.setattr(rep.os, "uname", lambda: type("U", (), {"nodename": "bc250-salotto", "release": "7.4.0-skillfishos"}))
+
+
+def dpkg(*packages):
+    return "\n".join("installed %s 1-1" % p for p in packages)
+
+
+def test_what_stands_out_comes_first(rep, monkeypatch, tmp_path):
+    fake(rep, monkeypatch, tmp_path, **{
+        "dpkg-query": dpkg("skillfish-base", "linux-image-7.4.0-skillfishos", "linux-image-7.4.10-skillfishos",
+                           "linux-image-7.4.9-skillfishos"),
+        "systemctl --failed": "skillfish-fand.service loaded failed failed Fan",
+        "df": "Mounted on Type Size Used Avail Use%\n/ btrfs 100G 99G 1G 99%\n/boot/efi vfat 300M 9M 290M 4%",
+        "apt-mark showhold": "linux-image-7.4.0-skillfishos\nsteam-installer",
+        "systemctl is-enabled skillfish-vf-governor": "disabled",
+    })
+    monkeypatch.setattr(rep, "is_bc250", lambda: True)
+    (tmp_path / "FREEZE_FLAG").write_text("1\n")
+    (tmp_path / "GOVERNOR").write_text(json.dumps({"curva": [[350, 700], [2100, 1050]], "freq_max": 2100}))
+    text = rep.report()
+    top = text.split("### System")[0]
+    for said in ("7.4.10-skillfishos, and 7.4.0-skillfishos is running", "went down by itself", "skillfish-fand.service",
+                 "/ is full at 99%", "kept back from updates: steam-installer.", "governor is off"):
+        assert said in top, said
+    assert "350:700 2100:1050" in text and "freq_max=2100" in text
+
+
+def test_a_healthy_machine_and_a_poor_one(rep, monkeypatch, tmp_path):
+    fake(rep, monkeypatch, tmp_path, **{"dpkg-query": dpkg("linux-image-7.4.0-skillfishos", "linux-image-7.3.8-skillfishos")})
+    monkeypatch.setattr(rep, "is_bc250", lambda: False)
+    text = rep.report()
+    assert "Nothing out of place was found." in text and "### Settings of the board" not in text
+    assert text.count("~~~") % 2 == 0
+
+
+def test_the_fences_are_closed_even_when_it_is_cut(rep, monkeypatch, tmp_path):
+    fake(rep, monkeypatch, tmp_path, **{"lspci": "x", "journalctl": "\n".join("%s ~~~ bad" % ("w" * n) for n in range(1, 900))})
+    monkeypatch.setattr(rep, "LONGEST", 3000)
+    text = rep.report()
+    assert len(text) < 3200 and "(cut here" in text
+    assert len(re.findall(r"(?m)^~~~", text)) % 2 == 0
+
+
+def test_the_known_noise_is_left_out(rep, monkeypatch):
+    noise = ["virt/tdx: TDX not supported by the host platform", "ACPI Error: AE_NOT_FOUND, During name lookup",
+             "nct6687: loading out-of-tree module taints kernel."]
+    monkeypatch.setattr(rep, "run", lambda *a, **k: "\n".join(noise))
+    assert rep.kernel_says(0) == ["nothing but the usual ones"]
+    monkeypatch.setattr(rep, "run", lambda *a, **k: "\n".join(noise + ["amdgpu: ring gfx_0.0.0 timeout"]))
+    assert rep.kernel_says(0) == ["      amdgpu: ring gfx_0.0.0 timeout"]
+
+
+def test_the_crashed_programs_come_without_their_path(rep, monkeypatch):
+    monkeypatch.setattr(rep, "run", lambda *a, **k: (
+        "08e9e52bef Fri 2027-01-01 14:39:26 CET 1353 1001 1001 SIGABRT present /home/giovanna/game.x86_64 227.4K\n"
+        "Fri 2027-01-02 18:18:36 CET   77976 1001 1001 SIGSEGV none     /usr/bin/plasmashell -"))
+    assert rep.crashed_programs() == "      2027-01-02 SIGSEGV plasmashell\n      2027-01-01 SIGABRT game.x86_64"

@@ -21,6 +21,7 @@ from ..common import (CMD_TEMA, CU_STATO, FREEZE_FLAG, FREEZE_LOG, GOV_CONF, IMP
                       leggi_json, leggi_testo, scrivi_json, sh,
                       temi_installati, ventola_viva, versione_pacchetto)
 from ..helper import in_sfondo
+from ..report import ReportWindow
 from ..window import PaginaBase
 from ..style import Anello, Numerone, Scheda, Stato, griglia_schede, intestazione
 
@@ -140,6 +141,7 @@ class Pagina(PaginaBase):
                               (L("Terminale", "Terminal"), lambda: self._lancia("konsole"), False))
         self.c_azioni.bottoni((L("Riavvia", "Reboot"), lambda: self._spegni("riavvia"), False),
                               (L("Spegni", "Shut down"), lambda: self._spegni("spegni"), False))
+        self.c_azioni.bottoni((L("Segnala un problema", "Report a problem"), self._report, False))
         self._scelta_tema()
         v.addWidget(griglia_schede(self.c_sys, self.c_boot, self.c_azioni, colonne=3))
         v.addStretch(1)
@@ -369,6 +371,9 @@ class Pagina(PaginaBase):
             subprocess.Popen([cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception:
             self.toast(L("%s non è installato", "%s is not installed") % cmd)
+
+    def _report(self):
+        ReportWindow(self.demone, self).show()
 
     def _spegni(self, cosa):
         titolo = L("Riavviare?", "Reboot?") if cosa == "riavvia" else L("Spegnere?", "Shut down?")

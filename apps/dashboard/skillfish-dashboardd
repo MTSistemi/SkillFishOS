@@ -2480,6 +2480,12 @@ def hub_source_toggle(name, enable):
 
 
 def read_log(which, n=200):
+    if which == "report":       # the text for a bug report, without personal data
+        try:
+            return subprocess.run(["/usr/local/bin/skillfish-report"], capture_output=True, text=True,
+                                  timeout=90).stdout.splitlines()
+        except (OSError, subprocess.SubprocessError) as e:
+            return [str(e)]
     n = max(1, min(2000, int(n)))
     if which == "freeze":
         try:

@@ -1381,6 +1381,52 @@ def test_the_charts_of_the_regulators_are_there_only_with_their_readings(window,
     assert common["regulators"]() == {}
 
 
+def test_the_problem_report_is_shown_before_anything_is_done_with_it(window, monkeypatch, tmp_path):
+    from PyQt6.QtWidgets import QApplication, QFileDialog
+    w = window("stato")
+    report = sys.modules["sfcc.report"]
+    answers = {"ok": True, "text": "## SkillFishOS report\n\n### System"}
+
+    class Helper:
+        def cmd(self, **kw):
+            assert kw == {"cmd": "report"}
+            return dict(answers)
+
+    def opened():
+        d = report.ReportWindow(Helper(), w)
+        assert not d.b_copy.isEnabled()
+        end = time.time() + 10
+        while time.time() < end and "…" in d.text.toPlainText():
+            QApplication.processEvents()
+            time.sleep(0.01)
+        return d
+    d = opened()
+    d.b_copy.click()
+    assert QApplication.clipboard().text() == answers["text"] and d.said.text()
+    out = tmp_path / "r.md"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(out), ""))
+    d.b_save.click()
+    assert out.read_text(encoding="utf-8") == answers["text"]
+    d.close()
+
+    # no password: what this user can read is better than nothing
+    answers.clear()
+    answers.update(ok=False, annullato=True, err="no")
+    script = tmp_path / "skillfish-report"
+    script.write_text("#!/bin/sh\necho 'seen by the user'\n")
+    script.chmod(0o755)
+    monkeypatch.setattr(report, "COMMAND", str(script))
+    d = opened()
+    assert d.text.toPlainText() == "seen by the user\n" and d.b_copy.isEnabled()
+    d.close()
+    # a helper that failed says why, and there is nothing to copy
+    answers.clear()
+    answers.update(ok=False, err="broken")
+    d = opened()
+    assert d.text.toPlainText() == "broken" and not d.b_copy.isEnabled()
+    d.close()
+
+
 def test_a_sensor_that_appears_keeps_the_ticks_not_saved(window):
     p = window("ventola").pagine["ventola"]
     p.conf = {"sorgente": ["cpu"]}
