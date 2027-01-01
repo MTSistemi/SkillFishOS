@@ -109,7 +109,7 @@ sys.path.insert(0, "/usr/share/skillfish")
 try:
     import hwmon
 except ImportError:
-    sys.stderr.write("manca /usr/share/skillfish/hwmon.py\n")
+    sys.stderr.write("fand: /usr/share/skillfish/hwmon.py is missing\n")
     raise SystemExit(1)
 
 CONF = "/etc/skillfish/ventola.json"
@@ -640,13 +640,18 @@ class Demone(object):
         # i canali che hanno letto qualcosa di diverso da zero almeno
         # una volta da quando la macchina e' accesa (vedi pubblica)
         self.mai_vivi = set()
+        self.proposed = False       # the temperatures in use are ours, nobody chose them
         # la storia per il grafico: chiave -> [[secondo, valore], ...]
         self.storia = {}
 
     # -- i sensori ---------------------------------------------------------
     def _canali(self):
         veri, scartati, fermi, pwm = hwmon.scopri(durata=0.0, campioni=1)
-        return {c.chiave: c for c in veri + fermi}, {p.chiave: p for p in pwm}
+        # a source that refuses to be read stays in the list: temperatura() has to see
+        # the card behind it to know that it is asleep, and not a sensor that is gone
+        mine = self.conf.get("sorgente") or []
+        refusing = [c for c in scartati if not c.campioni and c.chiave in mine]
+        return {c.chiave: c for c in veri + fermi + refusing}, {p.chiave: p for p in pwm}
 
     def temperatura(self, canali):
         u"""La piu' alta fra le sorgenti scelte.
@@ -798,6 +803,7 @@ class Demone(object):
         if m != self.conf_mtime:
             self.conf_mtime = m
             self.conf = carica_conf()
+            self.proposed = False
             self.giochi.conf = self.conf
             self.ultimo_duty = None
             # la sorgente o l'uscita possono essere cambiate
@@ -806,6 +812,17 @@ class Demone(object):
                 self.uscita = None
 
     def giro(self, canali, pwm):
+        # The corrected output stays until the settings are read again: a fan that
+        # stops turning must not send us back to the wrong one.
+        self.conf["pwm"] = hwmon.right_output(self.conf["pwm"], canali.values(), (pwm or {}).values(), self.mai_vivi)
+        if self.uscita is not None and self.uscita.chiave != self.conf["pwm"]:
+            self.uscita.rilascia()
+            self.uscita = None
+        if (self.proposed or not self.conf["sorgente"]) and not self.conf.get("attivo"):
+            # Nothing chosen yet: these are only shown, and proposed by the windows.
+            # Every time, because the graphics driver may arrive after the first round.
+            self.proposed = True
+            self.conf["sorgente"] = hwmon.suggested(canali.values(), (pwm or {}).values())[1]
         adesso = time.monotonic()
         t = self.temperatura(canali)
         w = self.watt(canali)
@@ -839,10 +856,10 @@ class Demone(object):
             self.uscita = None
             self.ultimo_duty = None
 
-        self.pubblica(canali, t, w, duty, prelancio)
+        self.pubblica(canali, t, w, duty, prelancio, pwm)
         return t, duty
 
-    def pubblica(self, canali, t, w, duty, prelancio):
+    def pubblica(self, canali, t, w, duty, prelancio, pwm=None):
         u"""Lo stato per la finestra, che gira da utente e non puo' leggere tutto.
 
         ⚠️ NON SI PUBBLICA CIO' CHE NON E' MAI STATO VIVO. Sulla BC-250 il chip
@@ -887,6 +904,13 @@ class Demone(object):
             if v is not None:
                 self._segna(k, adesso, v)
 
+        output = self.conf["pwm"] or hwmon.suggested(canali.values(), (pwm or {}).values())[0]
+        in_control = bool(self.uscita and self.uscita.preso)
+        if not in_control and output in (pwm or {}):
+            # The board drives the fan: its own value, not the one of a curve that is off.
+            now_at = pwm[output].valore
+            duty = 100.0 * now_at / 255 if now_at is not None else duty
+
         # le due grandezze che non sono sensori ma si guardano come tali
         if duty is not None:
             self._segna("__ventola__", adesso, round(duty, 1))
@@ -895,8 +919,11 @@ class Demone(object):
 
         _scrivi_json(STATO, {
             "aggiornato": adesso,
+            # in use, or what the windows propose when nothing was chosen yet
+            "pwm": output,
+            "sorgente": self.conf["sorgente"],
             "attivo": bool(self.conf.get("attivo")),
-            "in_controllo": bool(self.uscita and self.uscita.preso),
+            "in_controllo": in_control,
             # ⚠️ Vero quando il registro PWM non accetta cio' che ci scriviamo:
             # su quelle macchine la ventola la governa il firmware e la curva
             # non tocca niente. Misurato sul Fujitsu PRIMERGY: scritto 255,

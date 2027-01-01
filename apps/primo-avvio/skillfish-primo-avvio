@@ -27,8 +27,10 @@ import io
 import os
 import subprocess
 import sys
+import threading
+import traceback
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QEventLoop, Qt, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QHBoxLayout,
                              QLabel, QMessageBox, QProgressBar, QPushButton,
@@ -149,6 +151,7 @@ class VoceApp(QFrame):
         g.setSpacing(2)
         self.casella = QCheckBox(app.get("nome", self.id))
         self.casella.setChecked(bool(app.get("scelto")))
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
         g.addWidget(self.casella)
         d = L(app.get("desc_it", ""), app.get("desc_en", ""))
         if d:
@@ -157,6 +160,11 @@ class VoceApp(QFrame):
             e.setWordWrap(True)
             e.setContentsMargins(25, 0, 0, 0)
             g.addWidget(e)
+
+    def mouseReleaseEvent(self, event):
+        # the whole card is the switch, not only its small box
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.casella.toggle()
 
     def scelta(self):
         return self.id if self.casella.isChecked() else None
@@ -470,6 +478,28 @@ class PaginaAvanzamento(QWidget):
                 "resumes by itself on the next boot, without starting over."))
 
 
+def run_aside(command):
+    """Runs a command that asks for the password, while the window goes on drawing
+    itself. No time limit: this is the first window of a new system, and whoever is
+    looking for the password must not find an error in place of the question."""
+    answer = []
+
+    def job():
+        try:
+            answer.append(subprocess.run(command, capture_output=True, text=True))
+        except OSError as error:
+            answer.append(error)
+
+    thread = threading.Thread(target=job, daemon=True)
+    loop, tick = QEventLoop(), QTimer()
+    tick.timeout.connect(lambda: None if thread.is_alive() else loop.quit())
+    thread.start()
+    tick.start(50)
+    loop.exec()
+    tick.stop()
+    return answer[0] if answer else None        # the window was closed meanwhile
+
+
 # ------------------------------------------------------------- la finestra --
 class Finestra(QWidget):
     def __init__(self):
@@ -503,19 +533,17 @@ class Finestra(QWidget):
             if r != QMessageBox.StandardButton.Yes:
                 return
 
-        self.scelta.installa.setEnabled(False)
-        try:
-            e = subprocess.run(["pkexec", HELPER, "installa"] + scelte,
-                               capture_output=True, text=True, timeout=120)
-        except (OSError, subprocess.TimeoutExpired) as errore:
-            self.scelta.installa.setEnabled(True)
-            QMessageBox.warning(self, L("Non ci riesco", "Cannot do that"),
-                                str(errore))
+        self.scelta.setEnabled(False)
+        e = run_aside(["pkexec", HELPER, "installa"] + scelte)
+        self.scelta.setEnabled(True)
+        if e is None:
+            return
+        if isinstance(e, OSError):
+            QMessageBox.warning(self, L("Non ci riesco", "Cannot do that"), str(e))
             return
         if e.returncode != 0:
             # ⚠️ 126 e' pkexec che dice "l'utente ha annullato": non e' un
             # guasto e non va raccontato come tale.
-            self.scelta.installa.setEnabled(True)
             if e.returncode != 126:
                 QMessageBox.warning(
                     self, L("Non ci riesco", "Cannot do that"),
@@ -569,6 +597,11 @@ def main():
 
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFishOS First Boot")
+    try:
+        from last_resort import install
+        install("SkillFishOS First Boot")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = traceback.print_exception
     if qt_palette:
         app.setPalette(qt_palette())
     if os.path.exists(ICONA):

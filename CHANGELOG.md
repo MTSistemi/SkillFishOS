@@ -10,25 +10,54 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - **AI mode**: how much text the model keeps in mind, a faster mode for editing code, and, if asked, what the engine has already read kept on the SSD across restarts.
 - **GE-Proton 11-20**: *Fix Direct3D 12* makes a corrected copy of this release too.
 - The colours of every window, of the Remote Manager pages and of the Hub follow the theme of the desktop.
+- Remote Manager: the ZeroTier card installs ZeroTier, which Debian does not have.
 - The Hub shows what else a removal takes along, and the reviews of Flatpak applications.
 - The first-start window and the Status page say that the GPU governor is off on a new BC-250, and open the Tuner.
 
 ### Changed
 - The memory of the conversation of AI models is kept at 8 bits: half the space, and long texts read up to 3.5 times faster.
 - The fan speeds up when a load starts and slows down gradually; a load that wobbles no longer moves it.
-- Command line tools and notices follow the language of the system, and speak English where they used to speak Italian only.
+- The corrected GE-Proton copies are at the top of the Proton list.
+- The Hub in the browser lists our service packages by name, each with its icon, and no longer shows an entry called *conky*.
+- On a phone, the buttons at the top of the Remote Manager fit the screen.
+- AI page: without the engine, *Install* is the button in evidence and the ones that need it are off.
+- In the Hub and in the Control Center, names are no longer boxed or cut, and dates are written the short way.
+- The Remote Manager window switches the Games, Profiles and Snapshots pages too.
+- Command line tools and notices follow the language of the system, and speak English where there is no translation. All nine languages are there, `skillfish-rollback` included.
 
 ### Fixed
 - The core unlock that runs before GRUB can no longer restart a board for ever: after two tries it steps aside and the board starts with 6 cores. Boards whose missing cores may really be broken are left alone.
+- A video in the browser, or any steady movement on the desktop, held the GPU of the BC-250 at 2100 MHz: 84 W instead of 34. Games and AI models run as fast as before.
 - ROCm no longer takes the BC-250 down (kernel patch 0325, with 7.4.1).
+- `sudo skillfish-rollback`, `skillfish-cu` and the other commands of the guides answered *command not found* since Debian shortened the path of `sudo`.
+- Remote Manager: AI-Ops answers in the language of the page, not always in Italian, and so does the note of the heat rule.
+- **Fan control on a new BC-250** drove an output with nothing attached, so the curve had no effect. The output is now the one of the fan that turns, also for who has the wrong one saved, and processor and GPU are the temperatures to start from.
+- *Test PWM* watches the fan of the output being tested, not the first one that turns.
+- A ZeroTier source that is switched off no longer counts as one: the button adds the working one.
+- German, French and Brazilian Portuguese speak to the reader in one way only, in the applications, in the Remote Manager and on the website.- Profiles set the fan without opening its page first.
+- ISO: the installer asks once more before it starts writing on the disk.
+- In AI mode the button that brings the desktop back is always in the Remote Manager, even with the AI card off.
+- Remote Manager: the *Turbo* and *Crazy* presets named a GPU clock, 2200 MHz, over the 2100 they set; two addresses of the API that no page used, and that moved the GPU to 2200 MHz, are gone.
+- Remote Manager: the fan page says when its service is off, instead of *The change was refused*.
+- With the fan control off, the daemon says what the board does with the fan, not a curve that is not in charge, and the fan page starts on *Balanced*.
+- The Remote Manager window names the account that really exists, not always *skillfish*, and installing Unsloth from the browser works for that account too.
+- *System information* speaks all nine languages.
+- `skillfish-rollback --list` shows the hour of the clock, as the windows do, and not UTC.
+- The list of the emulators describes them in the language of the window, and the name of the ceiling in the Tuner chart is never cut.
 - A fan sensor that stops answering means full speed, and the fan is taken back after a sleep.
 - An update no longer turns Unsloth back on, nor replaces settings changed by hand.
 - Adding a repository or a key never replaces one that is already there.
 - A graphics card asleep or a disk taken out no longer keeps the fan at full speed.
+- Remote Manager: the heat rule no longer says that the *Stock* preset was applied when it was refused, as on a computer that is not a BC-250.
+- `skillfish-memcfg restore` asks the firmware to use the settings it writes back, as `set` does.
 - The programs chosen at the first start wait for the network, and try again when a download drops.
+- The first-start window stays alive while the password is asked, without a time limit, and a click anywhere on an application ticks it.
 - The Console starts at the resolution chosen in the Control Center from the login screen too.
 - The CPU tests bring sysbench along: without it every setting was called unstable.
 - A GPU calibration cut short never leaves the voltage it was trying behind.
+- An unexpected error no longer closes the window it happens in: every application says what went wrong and stays open.
+- In AI mode, with no desktop running, a program that crashes no longer leaves the system marked as degraded.
+- Monitor: the lines of a chart keep their names when the window is narrow. The Status page no longer shows the processor as if it were the graphics driver.
 - Without OpenCL the GPU calibration says so, instead of reporting a hung GPU and raising the voltage to the limit. The program that checks the GPU speaks English.
 - **Remote Manager, security**: the description of a program in the web Hub cannot run code in the page; only the pages of the panel give it orders; the password of the remote desktop is no longer on a command line; a program that takes the place of Unsloth Studio is not sent its key; a guest login does not clear the count of failed attempts; changing the panel from its window asks for the password.
 - Remote Manager: a GPU curve on trial ends by itself when the page is closed, and stopping the service puts the values being tried back.

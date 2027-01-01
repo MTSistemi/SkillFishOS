@@ -208,15 +208,22 @@ class Pagina(PaginaBase):
         self.e_boot.setStyleSheet("")
         self.e_boot.style().polish(self.e_boot)
 
+    @staticmethod
+    def _driver_grafico(testo):
+        """The driver of the first real card in `vulkaninfo --summary`. When there
+        is only llvmpipe the processor is drawing, and that is what to say."""
+        schede = [dict(re.findall(r"(\w+)\s*=\s*(.*\S)", s)) for s in re.split(r"(?m)^GPU\d+:", testo)[1:]]
+        vere = [s for s in schede if s.get("driverName") != "llvmpipe"]
+        if schede and not vere:
+            return L("nessuno: disegna il processore", "none: the processor draws")
+        info = vere[0].get("driverInfo", "") if vere else ""
+        return (L("nostra", "ours") + " (%s)" % info) if "git-" in info else info
+
     def _leggi_mesa(self):
         out = {"sistema": "?", "giochi": "?"}
         try:
-            r = subprocess.run("timeout 10 vulkaninfo --summary 2>/dev/null | grep -m1 driverInfo",
-                               shell=True, capture_output=True, text=True, timeout=15)
-            m = re.search(r"driverInfo\s*=\s*(.+)", r.stdout)
-            if m:
-                info = m.group(1).strip()
-                out["sistema"] = (L("nostra", "ours") + " (%s)" % info) if "git-" in info else info
+            r = subprocess.run(["timeout", "10", "vulkaninfo", "--summary"], capture_output=True, text=True, timeout=15)
+            out["sistema"] = self._driver_grafico(r.stdout) or "?"
         except (OSError, subprocess.SubprocessError):
             # vulkaninfo missing or timed out: leave the "?" placeholder set above
             out["sistema"] = "?"

@@ -123,6 +123,19 @@ def pulisci(d):
     return pulito
 
 
+def complete(d):
+    """The output and the temperatures, for who turns the control on without
+    having chosen them: a new system has neither."""
+    if not isinstance(d, dict) or not d.get("attivo"):
+        return d
+    sys.path.insert(0, "/usr/share/skillfish")
+    import hwmon
+    canali, uscite = hwmon.elenca()
+    output, sources = hwmon.suggested(canali, uscite)
+    chosen = d.get("pwm") if isinstance(d.get("pwm"), str) else ""
+    return dict(d, pwm=hwmon.right_output(chosen, canali, uscite) or output, sorgente=d.get("sorgente") or sources)
+
+
 def scrivi_json(percorso, dati):
     cartella = os.path.dirname(percorso)
     if not os.path.isdir(cartella):
@@ -242,7 +255,7 @@ def main():
             d = json.loads(sys.stdin.read())
         except ValueError:
             errore("Invalid request.")
-        c = pulisci(d)
+        c = pulisci(complete(d))
         scrivi_json(CONF, c)
         # Il demone si accorge da solo del file cambiato (guarda la data), ma se
         # e' spento va acceso: chi salva una curva si aspetta che valga.

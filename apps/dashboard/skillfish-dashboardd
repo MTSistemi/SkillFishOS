@@ -75,7 +75,7 @@ MODULE_META = {
     "gamestream": {"icon": "🎮", "name": "Game streaming",  "name_en": "Game streaming"},
     "aiops":      {"icon": "🩺", "name": "AI-Ops",          "name_en": "AI-Ops"},
     "rules":      {"icon": "⚙️", "name": "Regole auto",     "name_en": "Auto rules"},
-    "wol":        {"icon": "🔋", "name": "Power schedule",  "name_en": "Power schedule"},
+    "wol":        {"icon": "🔋", "name": "Accensione a orario", "name_en": "Power schedule"},
     "zerotier":   {"icon": "🌐", "name": "ZeroTier",        "name_en": "ZeroTier"},
 }
 
@@ -2003,12 +2003,8 @@ def cc_profilo_applica(chiave):
                                         "temp": int(p.get("temp", temp))}], timeout=90)))
     curva = CC_PRESET_VENTOLA.get(p.get("ventola")) or p.get("curva")
     if curva:
-        c = ventola_conf() or {}
-        if c.get("pwm") and c.get("sorgente"):
-            c.update(curva=curva, preset=p["ventola"], attivo=True)
-            done.append(("Fan", ventola_scrivi(c)))
-        else:
-            done.append(("Fan", {"ok": False, "error": "Set it up once from its own page first."}))
+        # on a new system the helper fills in the output and the temperatures
+        done.append(("Fan", ventola_scrivi(dict(ventola_conf() or {}, curva=curva, preset=p["ventola"], attivo=True))))
     if "scx" in p:
         r = tuner_cmd([{"cmd": "scx-set", "on": bool(p["scx"])}], timeout=60)
         if p["scx"]:
@@ -3354,7 +3350,7 @@ def power_schedule(action, minutes):
 # ---------------- auto rules + screen snapshot ----------------
 import urllib.request
 RULES_DEFAULT = {"enabled": True, "temp_limit": 92, "samples": 6}
-_RULES = {"hot": 0, "last_action": "", "armed": True}
+_RULES = {"hot": 0, "last_action": "", "refused": None, "armed": True}
 # Degrees the board has to come down below temp_limit before the rule may act
 # again. See rules_loop.
 RULES_REARM_DEG = 5
@@ -3378,7 +3374,7 @@ def save_conf():
         write_atomic(CONF + ".bak", testo, 0o644)
         return True
     except OSError as e:
-        sys.stderr.write("dashboard: configurazione non salvata in %s (%s)\n"
+        sys.stderr.write("dashboard: settings not saved in %s (%s)\n"
                          % (CONF, e))
         return False
 
@@ -3434,7 +3430,7 @@ def reti_ammesse():
         try:
             reti.append(ipaddress.ip_network(v, strict=False))
         except ValueError:
-            sys.stderr.write("rete non valida, la salto: %s\n" % v)
+            sys.stderr.write("dashboard: not a network, skipped: %s\n" % v)
     _RETI["quando"], _RETI["liste"] = ora, reti
     return reti
 
@@ -3480,7 +3476,7 @@ def salva_chiave_unsloth(valore):
             f.write(valore.strip() + "\n")
         return True
     except OSError as e:
-        sys.stderr.write("non salvo la chiave: %s\n" % e)
+        sys.stderr.write("dashboard: the Unsloth key was not saved: %s\n" % e)
         return False
 
 
@@ -3498,7 +3494,7 @@ def migra_chiave():
     vecchia = (CONFIG.pop("unsloth_api_key", "") or "").strip()
     if vecchia:
         salva_chiave_unsloth(vecchia)
-        sys.stderr.write("chiave Unsloth spostata in %s\n" % UNSLOTH_KEY_F)
+        sys.stderr.write("dashboard: Unsloth key moved to %s\n" % UNSLOTH_KEY_F)
     save_conf()
 
 
@@ -3557,10 +3553,12 @@ def rules_loop():
                 if t >= c["temp_limit"]:
                     _RULES["hot"] += 1
                     if _RULES["hot"] >= c["samples"] and _RULES["armed"]:
-                        apply_preset("Stock", gpu=not vf_governor_attivo())
+                        got = apply_preset("Stock", gpu=not vf_governor_attivo())
+                        # a computer that is not a BC-250 has nothing to apply: say so
+                        _RULES["refused"] = None if got.get("ok") else got
                         _RULES["hot"] = 0
                         _RULES["armed"] = False
-                        _RULES["last_action"] = "%s — %d°C ≥ %d°C → preset Stock applicato" % (
+                        _RULES["last_action"] = "%s — %d°C ≥ %d°C" % (
                             time.strftime("%H:%M:%S"), round(t), c["temp_limit"])
                 else:
                     _RULES["hot"] = 0
@@ -3572,11 +3570,13 @@ def rules_loop():
 
 
 # ---------------- AI-Ops (local LLM log diagnosis) ----------------
-def aiops_diagnose(question):
-    # Prima interrogava Ollama sulla 11434 senza autenticazione. Unsloth espone
-    # la stessa forma di API sulla 8888 ma vuole una chiave, quindi passiamo da
-    # ai_chat(), che la chiave la gestisce gia' e sa dire all'utente dove
-    # incollarla se manca.
+_LANGUAGES = {"it": "Italian", "de": "German", "es": "Spanish", "fr": "French", "pl": "Polish",
+              "pt": "Portuguese", "ru": "Russian", "uk": "Ukrainian"}
+
+
+def aiops_diagnose(question, lang="en"):
+    # ai_chat() looks after the key of the engine, and tells the user where to
+    # paste it when it is missing.
     if not _studio_up():
         return {"ok": False, "error": "The AI engine is off: turn it on from the On-device AI card."}
     jrn = subprocess.run(["journalctl", "-p", "warning", "-n", "60", "--no-pager", "-o", "short"],
@@ -3585,15 +3585,15 @@ def aiops_diagnose(question):
         with open("/var/log/skillfish-freeze.log") as f:
             frz = f.read()[-1500:]
     except Exception:
-        frz = "(nessun freeze registrato)"
+        frz = "(no freeze recorded)"
     v = read_all()
-    tele = "GPU %s°C / CPU %s°C, GPU %s MHz, %s W, ventola %s RPM" % (
+    tele = "GPU %s°C / CPU %s°C, GPU %s MHz, %s W, fan %s RPM" % (
         v.get("gpu_temp"), v.get("cpu_temp"), v.get("gpu_freq"), v.get("gpu_power"), v.get("fan"))
-    q = question or "Analizza i log e lo stato: ci sono problemi? Causa probabile e come risolvere?"
-    prompt = ("Sei l'assistente di sistema di SkillFishOS su una scheda AMD BC-250. "
-              "Rispondi in italiano, conciso e pratico.\n\n=== Telemetria ===\n%s\n\n"
-              "=== Log freeze ===\n%s\n\n=== journalctl (warning+) ===\n%s\n\n=== Domanda ===\n%s\n" %
-              (tele, frz, jrn[-3000:], q))
+    q = question or "Look at the logs and at the state: is anything wrong? Likely cause, and how to fix it?"
+    prompt = ("You are the system assistant of SkillFishOS on an AMD BC-250 board. "
+              "Answer in %s, short and practical.\n\n=== Telemetry ===\n%s\n\n"
+              "=== Freeze log ===\n%s\n\n=== journalctl (warning+) ===\n%s\n\n=== Question ===\n%s\n" %
+              (_LANGUAGES.get(lang, "English"), tele, frz, jrn[-3000:], q))
     r = ai_chat("", [{"role": "user", "content": prompt}])
     if not r.get("ok"):
         return r
@@ -3602,6 +3602,48 @@ def aiops_diagnose(question):
 
 # ---------------- ZeroTier (remote access from anywhere) ----------------
 _ZT_CMDS = {"info", "listnetworks", "join", "leave"}
+# Debian does not carry it: it comes from its makers' archive, checked against
+# the key we ship. They have no "sid", and the package for trixie is the same.
+ZT_KEY = "/usr/share/skillfish/zerotier.asc"
+ZT_KEYRING = "/etc/apt/keyrings/zerotier.asc"       # ours could be removed, and apt would stop there
+ZT_SOURCE = "/etc/apt/sources.list.d/zerotier.sources"
+ZT_REPO = """Types: deb
+URIs: https://download.zerotier.com/debian/trixie
+Suites: trixie
+Components: main
+Include: zerotier-one
+Signed-By: %s
+"""
+
+
+def zt_known(folder="/etc/apt"):
+    """True when an archive of theirs is already among the sources apt reads: not in a
+    copy with another ending, nor in one that was switched off."""
+    for path in [folder + "/sources.list"] + glob.glob(folder + "/sources.list.d/*.list") + \
+            glob.glob(folder + "/sources.list.d/*.sources"):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                lines = [ln for ln in f if not ln.lstrip().startswith("#")]
+        except OSError:
+            continue            # a folder, or a file gone meanwhile
+        for block in re.split(r"\n[ \t]*\n", "".join(lines)):
+            if re.search(r"https?://download\.zerotier\.com(/|\s|$)", block) and not re.search(r"(?im)^enabled:\s*(no|false|0)\b", block):
+                return True
+    return False
+
+
+def zt_install():
+    if job_state("hub", 0)["running"]:
+        return {"ok": False, "error": "Another operation is already running."}
+    try:
+        if not zt_known():
+            with open(ZT_KEY, encoding="utf-8") as f:
+                write_atomic(ZT_KEYRING, f.read(), 0o644)
+            write_atomic(ZT_SOURCE, ZT_REPO % ZT_KEYRING, 0o644)
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    return job_start("hub", "ZeroTier", [_APT + ["update"], _APT_Y + ["install", "zerotier-one"],
+                                         ["systemctl", "enable", "--now", "zerotier-one.service"]])
 
 
 def _zt(args):
@@ -3619,6 +3661,11 @@ def _zt(args):
 
 
 def zt_status():
+    if not shutil.which("zerotier-cli"):
+        j = job_state("hub", 1)
+        ours = j["title"] == "ZeroTier"
+        return {"ok": True, "installed": False, "installing": ours and j["running"], "address": "", "online": False,
+                "networks": [], "error": j["log"] if ours and j["done"] and j["rc"] else ""}
     info = _zt(["info"])
     parts = info.split()
     address = parts[2] if len(parts) > 2 else ""
@@ -3629,7 +3676,7 @@ def zt_status():
         if len(p) >= 8 and p[1] == "listnetworks" and p[2] != "<nwid>":
             ip = p[8] if len(p) > 8 else "-"
             nets.append({"nwid": p[2], "name": p[3], "status": p[5], "ip": ip})
-    return {"ok": True, "address": address, "online": "ONLINE" in info, "networks": nets}
+    return {"ok": True, "installed": True, "address": address, "online": "ONLINE" in info, "networks": nets}
 
 
 def zt_join(nwid):
@@ -3953,7 +4000,7 @@ class Handler(BaseHTTPRequestHandler):
         # solo vorrebbe dire lasciare una porta aperta senza accorgersene.
         chi = self.client_address[0] if self.client_address else ""
         if not puo_entrare(chi):
-            sys.stderr.write("rifiutato: %s non è in nessuna rete ammessa\n" % chi)
+            sys.stderr.write("dashboard: refused, %s is in no allowed network\n" % chi)
             try:
                 self.rfile.readline(65537)
                 # ⚠️ Niente send_response() qui: si appoggia a requestline,
@@ -4283,6 +4330,7 @@ class Handler(BaseHTTPRequestHandler):
             s = ventola_stato()
             return self._json(200, {
                 "ok": bool(s),
+                "error": "" if s else "The fan service is off: without it there are no sensors to read.",
                 "demone": ventola_demone(),
                 "stato": s,
                 "conf": ventola_conf(),
@@ -4306,7 +4354,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return self._json(200, cluster_stato())
         if path == "/api/ai/mode":
-            if not self._guard("ai"):
+            # Always, even with the AI card off: the button that brings the desktop back needs it.
+            if not self._guard(None):
                 return
             return self._json(200, ai_mode("stato"))
         if path == "/api/ai/conf":
@@ -4334,7 +4383,14 @@ class Handler(BaseHTTPRequestHandler):
             if not self._guard("rules"):
                 return
             c = rules_cfg()
-            c["last_action"] = _RULES["last_action"]
+            if _RULES["last_action"]:
+                lang, no = self._lang(), _RULES["refused"]
+                words = i18n_voci(lang)
+                if no:
+                    done = "Stock: %s — %s" % (words.get("not applied", "not applied"), _error_of(localized(no, lang)) or "?")
+                else:
+                    done = words.get("Preset «%s» applied", "Preset «%s» applied") % "Stock"
+                c["last_action"] = "%s → %s" % (_RULES["last_action"], done)
             return self._json(200, c)
         if path == "/api/zerotier":
             if not self._guard("zerotier"):
@@ -4515,14 +4571,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, tuner_cmd([{"cmd": cmd, "mhz": int(data.get("mhz", 3700)),
                                                "scale": int(data.get("scale", 0)),
                                                "temp": int(data.get("temp", 85))}]))
-        if path == "/api/tuner/gpu":
-            if not self._guard("tuner"):
-                return None
-            return self._json(200, tuner_cmd([{"cmd": "apply-gpu",
-                                               "minmhz": int(data.get("minmhz", 350)),
-                                               "minmv": int(data.get("minmv", 700)),
-                                               "maxmhz": int(data.get("maxmhz", 2200)),
-                                               "maxmv": int(data.get("maxmv", 1000))}]))
         if path == "/api/tuner/cu":
             if not self._guard("tuner"):
                 return None
@@ -4558,14 +4606,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, tuner_cmd([{"cmd": "test-cpu", "mhz": int(data.get("mhz", 3700)),
                                                "scale": int(data.get("scale", 0)),
                                                "temp": int(data.get("temp", 85))}], timeout=150))
-        if path == "/api/tuner/test-gpu":
-            if not self._guard("tuner"):
-                return None
-            return self._json(200, tuner_cmd([{"cmd": "test-gpu",
-                                               "minmhz": int(data.get("minmhz", 350)),
-                                               "minmv": int(data.get("minmv", 700)),
-                                               "maxmhz": int(data.get("maxmhz", 2200)),
-                                               "maxmv": int(data.get("maxmv", 1000))}], timeout=150))
         if path == "/api/tuner/suggest-uv":
             if not self._guard("tuner"):
                 return None
@@ -4691,11 +4731,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/aiops/diagnose":
             if not self._guard("aiops"):
                 return None
-            return self._json(200, aiops_diagnose(data.get("question")))
+            return self._json(200, aiops_diagnose(data.get("question"), self._lang()))
         if path == "/api/zerotier/join":
             if not self._guard("zerotier"):
                 return None
             return self._json(200, zt_join(data.get("nwid")))
+        if path == "/api/zerotier/install":
+            if not self._guard("zerotier"):
+                return None
+            return self._json(200, zt_install())
         if path == "/api/zerotier/leave":
             if not self._guard("zerotier"):
                 return None
@@ -4740,12 +4784,12 @@ class Handler(BaseHTTPRequestHandler):
                                               data.get("contesto"), data.get("code"),
                                               data.get("remember")))
         if path == "/api/ai/mode":
-            if not self._guard("ai"):
+            # ⚠️ This is the way back to the desktop. With AI mode on the Control
+            # Center is gone, and this is the only road that is not ssh. The AI
+            # card is off on a new system: it stops who turns the mode on, never
+            # who turns it off.
+            if not self._guard("ai" if data.get("azione") == "on" else None):
                 return None
-            # ⚠️ E' QUI CHE SI TORNA AL DESKTOP. Con la modalita' accesa il
-            # Control Center non esiste piu': questa e' l'unica strada che non
-            # passa da ssh, e il demone della dashboard non si ferma mai
-            # proprio per questo.
             return self._json(200, ai_mode(data.get("azione", "stato")))
         if path == "/api/ai/conf":
             if not self._guard("ai"):
@@ -4891,12 +4935,12 @@ def ensure_cert():
     try:
         os.chmod(KEY_F, 0o600)
     except OSError as e:
-        sys.stderr.write("dashboard: non riesco a proteggere %s (%s)\n" % (KEY_F, e))
+        sys.stderr.write("dashboard: %s cannot be protected (%s)\n" % (KEY_F, e))
     try:
         modo = os.stat(KEY_F).st_mode & 0o077
         if modo:
-            sys.stderr.write("dashboard: ATTENZIONE, la chiave privata %s è "
-                             "leggibile da altri utenti (permessi %o)\n"
+            sys.stderr.write("dashboard: WARNING, the private key %s can be "
+                             "read by other users (mode %o)\n"
                              % (KEY_F, os.stat(KEY_F).st_mode & 0o777))
     except OSError:
         pass
@@ -4907,7 +4951,7 @@ def main():
     ensure_cert()
     migra_chiave()
     bind = CONFIG.get("bind", "0.0.0.0"); port = int(CONFIG.get("port", 8443))
-    sys.stderr.write("reti ammesse: %s\n" % ", ".join(str(r) for r in reti_ammesse()))
+    sys.stderr.write("dashboard: allowed networks: %s\n" % ", ".join(str(r) for r in reti_ammesse()))
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2  # refuse legacy SSL/TLS
     ctx.load_cert_chain(CERT_F, KEY_F)

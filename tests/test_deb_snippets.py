@@ -165,6 +165,29 @@ def test_the_recipe_no_longer_enables_at_every_update():
                     "systemctl enable ssh.service >/dev/null 2>&1 || true"]
 
 
+@pytest.mark.parametrize("old,active,state,saved", [
+    ("26.12.7", True, "disabled", True),         # only our unit started it: the reboot locks out
+    ("26.12.8~dev5", True, "disabled", True),
+    ("26.12.7", False, "disabled", False),       # off, and wanted off
+    ("26.12.7", True, "enabled", False),
+    ("26.12.8", True, "disabled", False),        # from here on "disable" holds
+    ("", True, "disabled", False),               # a first installation is not an update
+])
+def test_ssh_that_answers_now_answers_after_the_reboot_too(tmp_path, old, active, state, saved):
+    recipe = (ROOT / "scripts/build-debs-ci.sh").read_text(encoding="utf-8")
+    end = recipe.index("systemctl enable ssh.service")
+    start = recipe.rindex('  if [ -n "${2:-}" ]', 0, end)
+    block = recipe[start:recipe.index("\n  fi\n", end) + 6]
+    fake = tmp_path / "systemctl"
+    fake.write_text('#!/bin/sh\necho "$*" >> "%s/log"\ncase "$1" in\n is-active) exit %d ;;\n'
+                    ' is-enabled) echo %s ;;\nesac\n' % (tmp_path, 0 if active else 3, state))
+    fake.chmod(0o755)
+    env = dict(os.environ, PATH="%s:%s" % (tmp_path, os.environ["PATH"]))
+    subprocess.run(["sh", "-ec", block, "postinst", "configure", old], env=env, check=True)
+    log = tmp_path / "log"
+    assert ("enable ssh.service" in (log.read_text().splitlines() if log.exists() else [])) == saved
+
+
 # ------------------------------------------------------------------------- Mesa --
 @pytest.fixture()
 def mesa(monkeypatch, tmp_path):
@@ -337,3 +360,17 @@ def test_the_wrapper_carries_the_sums_of_the_kernels(tmp_path):
         for p in ("image", "headers"):
             assert hashlib.sha256((p + v).encode()).hexdigest() in post
     assert subprocess.run(["sh", "-n", str(out / "DEBIAN/postinst")]).returncode == 0
+
+
+def test_every_command_we_tell_people_to_run_with_sudo_is_where_sudo_looks():
+    """Debian's sudo does not search /usr/local/bin: `sudo skillfish-x` needs the link."""
+    build = (ROOT / "scripts/build-debs-ci.sh").read_text(encoding="utf-8")
+    linked = {c for line in re.findall(r"^typed \$P (.+)$", build, re.M) for c in line.split()}
+    told = set()
+    for folder in ("website/src/content", "system", "apps", "docs"):
+        for f in (ROOT / folder).rglob("*"):
+            if f.suffix in (".png", ".webp", ".jpg", ".svg", ".gz", ".pyc") or not f.is_file():
+                continue
+            told |= set(re.findall(r"sudo (skillfish-[a-z-]+[a-z])", f.read_text(encoding="utf-8", errors="ignore")))
+    assert "skillfish-rollback" in linked
+    assert told <= linked, "without a link in /usr/bin: %s" % sorted(told - linked)

@@ -601,7 +601,7 @@ class Pagina(PaginaBase):
         self.repo = QComboBox()
         self.repo.setEditable(True)
         self.repo.addItems(SUGGERITI)
-        self.repo.lineEdit().setPlaceholderText("utente/Modello-GGUF")
+        self.repo.lineEdit().setPlaceholderText(L("utente/Modello-GGUF", "user/Model-GGUF"))
         r.addWidget(self.repo, 2)
         b = QPushButton(L("Cerca", "Look up"))
         b.clicked.connect(self._cerca_varianti)
@@ -802,6 +802,13 @@ class Pagina(PaginaBase):
         self.autostart.setEnabled(inst)
         self.autostart.blockSignals(False)
         self.b_aggiorna.setText(L("Aggiorna", "Update") if inst else L("Installa", "Install"))
+        self.b_apri.setEnabled(on)
+        self.b_reset.setVisible(inst)
+        # without the engine the button to press is Install
+        if self.b_aggiorna.objectName() != ("" if inst else "primario"):
+            self.b_aggiorna.setObjectName("" if inst else "primario")
+            self.b_aggiorna.style().unpolish(self.b_aggiorna)
+            self.b_aggiorna.style().polish(self.b_aggiorna)
         if not inst:
             self.b_stato.setText(L("non installato", "not installed"))
             self.b_stato.tono("quieto")
@@ -850,7 +857,8 @@ class Pagina(PaginaBase):
 
     def _leggi_studio(self):
         k = self.chiave
-        out = {"agg": studio("/api/studio/update-status", key=k, t=6) if k else None,
+        out = {"chiave": k,
+               "agg": studio("/api/studio/update-status", key=k, t=6) if k else None,
                "backend": studio("/api/llama/backend", key=k, t=6) if k else None,
                "v1": studio("/v1/models", key=k, t=6) if k else None,
                "cache": studio("/api/hub/cached-gguf", key=k, t=8) if k else None}
@@ -860,6 +868,10 @@ class Pagina(PaginaBase):
         return out
 
     def _studio_letto(self, r):
+        # The four reads take up to 26 seconds: a key set or removed meanwhile makes this
+        # answer an old one. A late 401 about the old key used to wipe the new one.
+        if r.get("chiave", self.chiave) != self.chiave:
+            return
         agg = r.get("agg") or {}
         if agg.get("current_version"):
             v = agg["current_version"]

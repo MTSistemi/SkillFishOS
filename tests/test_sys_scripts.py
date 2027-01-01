@@ -233,7 +233,10 @@ def test_a_damaged_copy_of_the_memory_settings_is_not_written(cmos, monkeypatch,
     assert not cmos.written
     monkeypatch.setattr(cmos, "e_bc250", lambda: True)
     cmos.mem[base + cmos.OFF_UMA] ^= 4
-    assert cmos.cmd_restore(args) == 0 and bytes(cmos.mem) == good
+    # all of the file, with the request in the place of what the firmware had answered
+    assert cmos.cmd_restore(args) == 0
+    assert bytes(cmos.mem) == good[:base] + b"APCB" + good[base + 4:]
+    assert cmos.leggi_config(cmos.Cmos())[0]["checksum_ok"]
     # the checksum closes the job: until then the firmware must refuse the block
     assert cmos.written[-2:] == [cmos.AREA[0] + base + cmos.OFF_CHECKSUM + i for i in (0, 1)]
     assert os.listdir(cmos.BACKUP)
@@ -413,6 +416,7 @@ def test_a_held_kernel_is_purged_not_deleted_by_hand(box, status):
 
 # --------------------------------------------------- the /games subvolume --
 def games(box, mount_ok=True, fstab="UUID=x / btrfs defaults 0 0\n"):
+    box.fake("find")                                  # not the /games of this machine
     etc = box.tmp / "fstab"
     etc.write_text(fstab)
     box.fake("findmnt", 'case "$*" in *SOURCE*) echo "/dev/sda2[/@]";; *FSTYPE*) echo btrfs;; '

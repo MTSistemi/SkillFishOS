@@ -77,7 +77,7 @@ Nein: KI und anspruchsvolle Spiele teilen sich GPU und Speicher. Schalte die KI 
 Über den **SkillFishOS Hub**, mit **Alles aktualisieren**, oder mit `sudo apt update && sudo apt full-upgrade`. Vor und nach jeder Aktualisierung wird von selbst ein Schnappschuss angelegt. Siehe [Aktualisierungen](/de/docs/aggiornamenti).
 
 **Eine Aktualisierung hat etwas kaputt gemacht — was nun?**
-Öffne Control Center → **Schnappschüsse**, wähle den von vor der Aktualisierung, drücke **Hierhin zurückkehren** und starte neu. Ist der Schreibtisch weg: `sudo skillfish-rollback --list`, dann `sudo skillfish-rollback <number>`. Siehe [Speicher und Schnappschüsse](/de/docs/storage-snapshot).
+Öffne Control Center → **Schnappschüsse**, wähle den von vor der Aktualisierung, drücke **Hierhin zurückkehren** und starte neu. Ist der Schreibtisch weg: `sudo /usr/local/bin/skillfish-rollback --list`, dann `sudo /usr/local/bin/skillfish-rollback <number>`. Siehe [Speicher und Schnappschüsse](/de/docs/storage-snapshot).
 
 **Aktualisiert Debian den Kernel?**
 Nein: der Kernel von SkillFishOS ist **festgehalten** (`apt-mark hold`) und wird nur aus unserer geprüften Paketquelle aktualisiert. Siehe [Kernel](/de/docs/kernel).

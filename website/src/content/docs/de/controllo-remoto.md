@@ -24,7 +24,7 @@ Das Paket enthält den Dienst, die eigene Anwendung **Remote Manager** (um die O
 
 - **Hauptschalter** — startet den Dienst (dauerhaft, über systemd).
 - **Kästchen der Bausteine** — wähle, was sichtbar sein soll (Telemetrie, Tuner, Hub, KVM, Terminal, KI …).
-- Zeigt **Adresse, QR-Code und Zugangsdaten** zum Verbinden.
+- Zeigt die **Adressen**, die du auf deinen anderen Geräten öffnest; du meldest dich mit Benutzer und Passwort der Platine an.
 
 Oder aus einem Terminal: `sudo systemctl enable --now skillfish-dashboard`.
 
@@ -38,7 +38,7 @@ Melde dich mit **deinem Systembenutzer und -passwort** an (denselben wie bei der
 
 ## Die Bausteine
 
-Die Oberfläche setzt sich aus den Bausteinen zusammen, die du eingeschaltet hast. Diejenigen, die mehr von der Maschine nach außen öffnen, sind anfangs aus: **Arbeitsfläche (KVM)**, **Terminal**, **KI auf dem Gerät**, **AI-Ops**, **automatische Regeln** und **Wake-on-LAN**. Du schaltest sie in der Anwendung Remote Manager ein.
+Die Oberfläche setzt sich aus den eingeschalteten Bausteinen zusammen. Einige sind anfangs aus: **HUD**, **Protokolle**, **Spiele-Streaming**, **AI-Ops** und **Zeitplan fürs Einschalten**. **Arbeitsfläche (KVM)** und **Terminal** sind anfangs an: Wer das Passwort der Platine kennt, kann sie benutzen, also schalte sie aus, wenn du sie nicht brauchst. Du änderst das in der Anwendung Remote Manager.
 
 - **Telemetrie** — Kurven in Echtzeit für Temperaturen, Takte, Watt und Auslastung von CPU und GPU, mit Werten an der senkrechten Achse und einem Balkenfeld für den **Takt je Kern und Thread** (alle 16 Threads, abgeschaltete deutlich gekennzeichnet).
 - **Systemzustand** — Rechnername, IP, Kernel, Laufzeit, Arbeitsspeicher, Platte, aktive CU, erkannte Aussetzer.

@@ -5,7 +5,7 @@
 #   set <module> <0|1>           -> toggle a module in the config + restart if active (root)
 #   port <n>                     -> set the listen port + restart if active (root)
 # Reads are unprivileged; writes are meant to be run via pkexec.
-import sys, json, os, subprocess
+import sys, json, os, pwd, subprocess
 
 CONF = "/etc/skillfish/dashboard.json"
 SVC = "skillfish-dashboard.service"
@@ -21,17 +21,33 @@ def load():
 
 def save(c):
     os.makedirs("/etc/skillfish", exist_ok=True)
-    with open(CONF, "w") as f:
+    # ⚠️ EVERYBODY HAS TO BE ABLE TO READ IT. The window of the user reads here which
+    # modules are on: when the file was 0600 root its load() fell back on the defaults
+    # and every box was drawn empty, as if they could not be ticked. The secret, the
+    # Unsloth key, is in a file of its own at 0600.
+    # A new file in the place of the old one: never half of it after a power cut, and
+    # with the ordinary permissions whatever the old one had.
+    os.umask(0o022)
+    new = "%s.%d" % (CONF, os.getpid())
+    with open(new, "w") as f:
         json.dump(c, f, indent=2)
-    # ⚠️ LEGGIBILE A TUTTI, E DEVE ESSERLO. L'applicazione dell'utente legge di
-    # qui quali moduli sono accesi. Quando il file era 0600 root non ci
-    # riusciva, il suo load() ripiegava sui valori predefiniti e disegnava
-    # TUTTE le caselle vuote: da fuori sembravano selettori che non si possono
-    # spuntare. Il segreto (la chiave Unsloth) sta in un file suo a 0600.
-    try:
-        os.chmod(CONF, 0o644)
-    except OSError:
-        pass
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(new, CONF)
+
+
+def login_name(c):
+    """The account to log in with. The configuration we ship says "skillfish", and on
+    most machines the account has another name: then it is who is asking."""
+    named = str(c.get("user") or "")
+    caller = os.environ.get("PKEXEC_UID", "")
+    for find in (lambda: pwd.getpwnam(named),
+                 lambda: pwd.getpwuid(int(caller) if caller.isdigit() else os.getuid())):
+        try:
+            return find().pw_name
+        except KeyError:
+            continue
+    return named or "skillfish"
 
 
 def sysctl(*args):
@@ -53,7 +69,7 @@ def main():
         ip = subprocess.run(["hostname", "-I"], capture_output=True, text=True).stdout.split()
         host = subprocess.run(["hostname"], capture_output=True, text=True).stdout.strip()
         print(json.dumps({"active": sysctl("is-active", SVC), "enabled": sysctl("is-enabled", SVC),
-                          "port": c.get("port", 8443), "user": c.get("user", "skillfish"),
+                          "port": c.get("port", 8443), "user": login_name(c),
                           "host": host, "ip": ip[0] if ip else "", "modules": c.get("modules", {})}))
     elif cmd == "enable":
         subprocess.run(["systemctl", "enable", "--now", SVC]); print("ok")

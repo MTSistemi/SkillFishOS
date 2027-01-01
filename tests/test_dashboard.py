@@ -292,6 +292,28 @@ def test_the_language_comes_from_the_page(server, dash, monkeypatch):
     assert said(Cookie=cookie, **{"Accept-Language": "it-IT,en"}) == "Preset sconosciuto."
 
 
+@pytest.mark.parametrize("lang, preset, speaks", [
+    ("it", "Preset «Stock» applicato", "Italian"), ("de", "Vorgabe «Stock» angewendet", "German"),
+    ("en", "Preset «Stock» applied", "English"), ("ja", "Preset «Stock» applied", "English")])
+def test_the_heat_rule_and_the_diagnosis_speak_the_language_of_the_page(server, dash, monkeypatch, lang, preset, speaks):
+    monkeypatch.setitem(dash.CONFIG, "modules", {"rules": True, "aiops": True})
+    monkeypatch.setitem(dash._RULES, "last_action", "12:00:00 — 91°C ≥ 90°C")
+    monkeypatch.setattr(dash, "_studio_up", lambda: True)
+    monkeypatch.setattr(dash, "read_all", dict)
+    asked = []
+    monkeypatch.setattr(dash, "ai_chat", lambda model, messages: asked.append(messages) or {"ok": True, "message": "ok"})
+    monkeypatch.setattr(dash, "I18N_DIR", str(ROOT / "system/usr/share/skillfish/i18n"))
+    cookie = "sfdash=%s; sflang=%s" % (dash.make_token(ME), lang)
+    code, body, _ = ask(server, "GET", "/api/rules", Cookie=cookie)
+    assert code == 200 and json.loads(body)["last_action"] == "12:00:00 — 91°C ≥ 90°C → " + preset
+    # not a BC-250, or a helper that says no: the page does not claim it was applied
+    monkeypatch.setitem(dash._RULES, "refused", dash._all_done([("CPU", {"ok": False, "error": "no smu"})]))
+    said = json.loads(ask(server, "GET", "/api/rules", Cookie=cookie)[1])["last_action"]
+    assert preset not in said and "Stock" in said and said.endswith("CPU: no smu")
+    code, body, _ = ask(server, "POST", "/api/aiops/diagnose", b"{}", Cookie=cookie)
+    assert code == 200 and "Answer in %s," % speaks in asked[0][0]["content"]
+
+
 def test_logging_out_closes_the_session(server, dash):
     cookie = "sfdash=" + dash.make_token(ME)
     assert ask(server, "GET", "/api/me", Cookie=cookie)[0] == 200
@@ -312,6 +334,27 @@ def test_the_heat_rule_reads_the_chips_itself(dash, tmp_path):
         (d / "temp1_input").write_text(value)
     assert dash.hottest(str(tmp_path)) == 72.0
     assert dash.hottest(str(tmp_path / "none")) == 0
+
+
+def test_the_heat_rule_remembers_a_refusal(dash, monkeypatch):
+    class Enough(Exception):
+        pass
+
+    def one_round(s):
+        raise Enough
+    monkeypatch.setitem(dash.CONFIG, "modules", {"rules": True})
+    monkeypatch.setattr(dash, "_RULES", {"hot": 5, "last_action": "", "refused": None, "armed": True})
+    monkeypatch.setattr(dash, "rules_cfg", lambda: {"enabled": True, "temp_limit": 90, "samples": 1})
+    monkeypatch.setattr(dash, "hottest", lambda: 95.0)
+    monkeypatch.setattr(dash, "vf_governor_attivo", lambda: False)
+    monkeypatch.setattr(dash.time, "sleep", one_round)
+    for answer in ({"ok": False, "error": "no smu"}, {"ok": True}):
+        monkeypatch.setattr(dash, "apply_preset", lambda name, gpu: answer)
+        dash._RULES.update(armed=True, hot=5)
+        with pytest.raises(Enough):
+            dash.rules_loop()
+        assert dash._RULES["last_action"] and not dash._RULES["armed"]
+        assert dash._RULES["refused"] == (None if answer["ok"] else answer)
 
 
 def test_the_pages_say_why_something_was_refused():
@@ -529,3 +572,87 @@ def test_the_descriptions_of_the_programs_lose_everything_but_text():
     assert "setAttribute" not in page.split("function sanitize", 1)[1].split("async function", 1)[0]
     card = (WEB / "app.js").read_text(encoding="utf-8")
     assert "esc(ver)" in card and "esc(s.backend" in card
+
+
+def test_the_way_back_from_ai_mode_works_with_the_ai_card_off(server, dash, monkeypatch):
+    asked = []
+    monkeypatch.setattr(dash, "ai_mode", lambda action: asked.append(action) or {"ok": True})
+    cookie = "sfdash=" + dash.make_token(ME)
+    assert ask(server, "GET", "/api/ai/mode", Cookie=cookie)[0] == 200
+    assert ask(server, "POST", "/api/ai/mode", '{"azione": "off"}', Cookie=cookie)[0] == 200
+    assert ask(server, "POST", "/api/ai/mode", '{"azione": "on"}', Cookie=cookie)[0] == 403
+    assert asked == ["stato", "off"]
+    assert ask(server, "POST", "/api/ai/mode", '{"azione": "off"}')[0] == 401
+
+
+def test_a_profile_sets_the_fan_on_a_new_system_too(dash, monkeypatch):
+    sent = []
+    monkeypatch.setattr(dash, "e_bc250", lambda: False)
+    monkeypatch.setattr(dash, "ventola_conf", lambda: {})
+    monkeypatch.setattr(dash, "ventola_scrivi", lambda c: sent.append(c) or {"ok": True})
+    monkeypatch.setattr(dash, "tuner_cmd", lambda *a, **k: {"ok": True})
+    monkeypatch.setattr(dash, "cc_profili", lambda: {"profili": {"quiet": {"ventola": "mine", "curva": [[40, 30], [80, 100]]}}})
+    assert dash.cc_profilo_applica("quiet")["ok"]
+    assert sent[0]["attivo"] and len(sent[0]["curva"]) > 1
+
+
+def test_zerotier_is_installed_from_its_own_archive_with_the_key_we_ship(dash, monkeypatch, tmp_path):
+    started = []
+    monkeypatch.setattr(dash, "job_state", lambda name, lines=0: {"running": False, "title": "", "done": True, "rc": None, "log": ""})
+    monkeypatch.setattr(dash, "job_start", lambda name, title, cmds: started.append((name, title, cmds)) or {"ok": True})
+    monkeypatch.setattr(dash, "ZT_KEY", str(ROOT / "system/usr/share/skillfish/zerotier.asc"))
+    monkeypatch.setattr(dash, "ZT_KEYRING", str(tmp_path / "keyrings/zerotier.asc"))
+    monkeypatch.setattr(dash, "ZT_SOURCE", str(tmp_path / "zerotier.sources"))
+    monkeypatch.setattr(dash, "zt_known", lambda: False)
+    assert dash.zt_install()["ok"]
+    source = (tmp_path / "zerotier.sources").read_text()
+    assert "https://download.zerotier.com/debian/trixie" in source and "Signed-By: " + dash.ZT_KEYRING in source
+    assert "BEGIN PGP PUBLIC KEY BLOCK" in (tmp_path / "keyrings/zerotier.asc").read_text()
+    assert started[0][:2] == ("hub", "ZeroTier") and started[0][2][1][-1] == "zerotier-one"
+
+
+def test_an_archive_of_zerotier_already_there_is_left_alone(dash, tmp_path):
+    (tmp_path / "sources.list.d").mkdir()
+    old = tmp_path / "sources.list.d/zerotier.list"
+    old.write_text("# deb https://download.zerotier.com/debian/bookworm bookworm main\n")
+    assert not dash.zt_known(str(tmp_path))
+    old.write_text("deb [signed-by=/x.gpg] https://download.zerotier.com/debian/bookworm bookworm main\n")
+    assert dash.zt_known(str(tmp_path))
+
+
+def test_an_archive_of_zerotier_that_apt_does_not_read_does_not_count(dash, tmp_path):
+    """The button would have said "installing" and failed for ever."""
+    (tmp_path / "sources.list.d").mkdir()
+    line = "deb https://download.zerotier.com/debian/bookworm bookworm main\n"
+    (tmp_path / "sources.list.d/zerotier.list.save").write_text(line)
+    assert not dash.zt_known(str(tmp_path))
+    ours = tmp_path / "sources.list.d/zerotier.sources"
+    ours.write_text(dash.ZT_REPO % "/k.asc" + "Enabled: no\n")
+    assert not dash.zt_known(str(tmp_path))
+    ours.write_text(dash.ZT_REPO % "/k.asc" + "Enabled: yes\n\nTypes: deb\nURIs: https://example.org/x\nEnabled: no\n")
+    assert dash.zt_known(str(tmp_path))
+
+
+def test_without_zerotier_the_card_says_so_and_why_the_installation_failed(dash, monkeypatch):
+    monkeypatch.setattr(dash.shutil, "which", lambda name: None)
+    job = {"running": True, "title": "ZeroTier", "done": False, "rc": None, "log": ""}
+    monkeypatch.setattr(dash, "job_state", lambda name, lines=0: job)
+    assert dash.zt_status()["installed"] is False and dash.zt_status()["installing"]
+    job.update(running=False, done=True, rc=100, log="E: no network")
+    assert dash.zt_status()["error"] == "E: no network"
+
+
+def test_the_fan_page_says_that_the_service_is_off(server, dash, monkeypatch):
+    monkeypatch.setitem(dash.CONFIG, "modules", {"ventola": True})
+    monkeypatch.setattr(dash, "ventola_stato", lambda: {})
+    monkeypatch.setattr(dash, "ventola_demone", lambda: False)
+    answer = json.loads(ask(server, "GET", "/api/ventola", Cookie="sfdash=" + dash.make_token(ME) + "; sflang=en")[1])
+    assert answer["ok"] is False and "service is off" in answer["error"]
+
+
+def test_no_preset_and_no_default_goes_over_the_limit_of_the_gpu(dash):
+    presets = json.loads((ROOT / "system/usr/share/skillfish/tuner-presets.json").read_text(encoding="utf-8"))["presets"]
+    assert max(p["gpu"]["max_mhz"] for p in presets) <= 2100
+    # an empty request to these moved the GPU to 2200 MHz, and no page of ours used them
+    source = (ROOT / "apps/dashboard/skillfish-dashboardd").read_text(encoding="utf-8")
+    assert '"/api/tuner/gpu"' not in source and '"/api/tuner/test-gpu"' not in source

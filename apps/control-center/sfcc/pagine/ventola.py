@@ -6,6 +6,7 @@ publishes what it reads in /run/skillfish/ventola.json; this page draws that
 and writes the curve through the helper. The split is deliberate: cooling
 must not depend on a window being open.
 """
+import hwmon
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFrame,
                              QHBoxLayout, QInputDialog, QLabel, QMessageBox, QPushButton,
@@ -58,6 +59,11 @@ def nominale(etichetta):
     if any(d in e for d in DINAMICHE):
         return "dinamica"
     return RAIL_FISSE.get(e)
+
+
+def preset_of(conf):
+    """The name of the curve on the page: with none saved yet it is the balanced one."""
+    return conf.get("preset") if conf.get("curva") else "equilibrato"
 
 
 class Prova(QThread):
@@ -163,7 +169,7 @@ class Pagina(PaginaBase):
             self.gruppo.addButton(r)
             pr.addWidget(r)
             pr.addWidget(Aiuto(aiuto_preset(k), nome_preset(k)))
-            if self.conf.get("preset") == k:
+            if preset_of(self.conf) == k:
                 r.setChecked(True)
         self.gruppo.buttonClicked.connect(self._prova_preset)
         pr.addStretch(1)
@@ -228,7 +234,7 @@ class Pagina(PaginaBase):
         self.curva.imposta(c.get("curva") or PRESET["equilibrato"])
         self.gruppo.setExclusive(False)
         for b in self.gruppo.buttons():
-            b.setChecked(b.chiave == c.get("preset"))
+            b.setChecked(b.chiave == preset_of(c))
         self.gruppo.setExclusive(True)
         self.interruttore.setChecked(bool(c.get("attivo")))
         self.minimo.setValue(int(c.get("minimo", 30)))
@@ -239,7 +245,7 @@ class Pagina(PaginaBase):
         self.guadagno.setValue(float(p.get("guadagno", 2.5)))
         self.finestra_s.setValue(int(p.get("finestra", 6)))
         self.preraffredda.setValue(int(p.get("preraffredda", 55)))
-        scelte = set(c.get("sorgente") or [])
+        scelte = set(self._sources())
         for k, casella in self.caselle_sorgente.items():
             casella.setChecked(k in scelte)
         self.et_salva.setText("")
@@ -315,7 +321,7 @@ class Pagina(PaginaBase):
             "A heavy game heats up twenty seconds after launch: the fan starts before."), L("Giochi", "Games")))
         h.addStretch(1)
         v.addLayout(h)
-        self.et_gioco = QLabel("")
+        self.et_gioco = QLabel(L("Nessuno riconosciuto finora", "None recognised so far"))
         self.et_gioco.setObjectName("quieto")
         v.addWidget(self.et_gioco)
         v.addStretch(1)
@@ -382,15 +388,15 @@ class Pagina(PaginaBase):
 
     def _prova_uscita(self):
         sensori = (self.stato or {}).get("sensori") or []
-        ventole = [x for x in sensori if x.get("type") == "fan" and x.get("value")]
-        pwm = self.conf.get("pwm") or self._scegli_pwm()
-        if not ventole or not pwm:
+        pwm = self._pwm()
+        fan = hwmon.fan_of(pwm, [x["key"] for x in sensori if x.get("type") == "fan" and x.get("value")])
+        if not fan:
             QMessageBox.information(self, L("Non si può provare", "Cannot test"), L(
                 "Serve un'uscita PWM e una ventola che dia i giri.", "This needs a PWM output and a fan that reports its speed."))
             return
         self.bottone_prova.setEnabled(False)
         self.et_prova.setText(L("Prova in corso, una trentina di secondi.", "Testing, about thirty seconds."))
-        self._filo = Prova(self.demone, pwm, ventole[0]["key"], self)
+        self._filo = Prova(self.demone, pwm, fan, self)
         self._filo.finita.connect(self._prova_finita)
         self._filo.start()
 
@@ -513,7 +519,7 @@ class Pagina(PaginaBase):
                         if w:
                             w.deleteLater()
             self.caselle_sorgente = {}
-            scelte = set(self.conf.get("sorgente") or [])
+            scelte = set(self._sources())
             for x in temp:
                 c = QCheckBox(x["label"])
                 c.setChecked(x["key"] in scelte)
@@ -592,27 +598,17 @@ class Pagina(PaginaBase):
         p.mostra()
 
     # ---- save -------------------------------------------------------------------
-    def _scegli_pwm(self):
-        sensori = (self.stato or {}).get("sensori") or []
-        ventole = [x for x in sensori if x.get("type") == "fan" and x.get("value")]
-        chip = ventole[0]["key"].split(":")[0] if ventole else ""
-        try:
-            import hwmon
-            _, pwm = hwmon.elenca()
-        except Exception:
-            return ""
-        candidate = [p for p in pwm if p.modo is not None and p.modo >= 0]
-        if chip:
-            stesso = [p for p in candidate if p.chiave.split(":")[0] == chip]
-            candidate = stesso or candidate
-        for p in candidate:
-            if p.modo == 1:
-                return p.chiave
-        return candidate[0].chiave if candidate else ""
+    def _pwm(self):
+        """The output in use, or the one the service proposes: it knows which fan turns."""
+        return (self.stato or {}).get("pwm") or self.conf.get("pwm") or ""
+
+    def _sources(self):
+        """The temperatures chosen; on a new system the processor and the GPU."""
+        return list(self.conf.get("sorgente") or (self.stato or {}).get("sorgente") or [])
 
     def salva(self):
-        sorgenti = [k for k, c in self.caselle_sorgente.items() if c.isChecked()] or list(self.conf.get("sorgente") or [])
-        pwm = self.conf.get("pwm") or self._scegli_pwm()
+        sorgenti = [k for k, c in self.caselle_sorgente.items() if c.isChecked()] or self._sources()
+        pwm = self._pwm()
         if self.interruttore.isChecked() and not sorgenti:
             QMessageBox.warning(self, L("Manca la sorgente", "No source chosen"),
                                 L("Scegli almeno una temperatura (pannello Sorgente).", "Pick at least one temperature (Source panel)."))

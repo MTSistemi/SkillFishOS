@@ -453,7 +453,7 @@ def main():
     fai = {"on": acceso_a_mano, "off": spento_a_mano, "stato": stato, "avvio": avvio,
            "json": lambda: (print(json.dumps(dati())), 0)[1]}.get(azione)
     if not fai:
-        sys.exit("uso: skillfish-mesa {on|off|stato|avvio|json}")
+        sys.exit("usage: skillfish-mesa {on|off|stato|avvio|json}")
     sys.exit(fai())
 
 

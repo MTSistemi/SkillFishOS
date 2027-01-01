@@ -1323,9 +1323,11 @@ def unsloth_password_reset(scelta=""):
         if chiave:
             unsloth_key_set(chiave)
         _log("unsloth: password di Studio ruotata (casuale)")
+        # The raw output holds the password too: it goes along only when the
+        # password could not be read from it, and the window has to show it.
         return {"ok": True, "password": nuova, "scelta": False,
                 "chiave": chiave, "chiave_rifatta": bool(chiave),
-                "uscita": testo.strip()[-400:]}
+                "uscita": "" if nuova else testo.strip()[-400:]}
 
     # ⚠️ Il secondo passo: da quella casuale a quella che l'utente ha scelto.
     # `reset-password` non prende argomenti (verificato col suo --help), quindi
@@ -1344,7 +1346,7 @@ def unsloth_password_reset(scelta=""):
         chiave, _ = _studio_nuova_chiave(nuova)
         if chiave:
             unsloth_key_set(chiave)
-        _log("unsloth: password ruotata, ma il cambio a quella scelta non è riuscito")
+        _log("unsloth: new password set, but not the chosen one")
         it, en, valori = err
         return {**_no(it, en, *valori, campo="errore"), "ok": True, "password": nuova, "scelta": False,
                 "chiave": chiave}
@@ -1409,6 +1411,15 @@ def _studio_nuova_chiave(password):
         return "", str(e)
 
 
+def _without_secrets(text, *secrets):
+    """An error of Studio can repeat the request, passwords included."""
+    for s in secrets:
+        for form in (s, json.dumps(s)[1:-1], json.dumps(s, ensure_ascii=False)[1:-1]):
+            if form:
+                text = text.replace(form, "***")
+    return text
+
+
 def _studio_cambia_password(vecchia, nuova):
     """Da quella casuale a quella scelta, passando dall'API di Studio.
 
@@ -1456,7 +1467,7 @@ def _studio_cambia_password(vecchia, nuova):
     except urllib.error.HTTPError as e:
         corpo = ""
         try:
-            corpo = e.read().decode("utf-8", "replace")[:200]
+            corpo = _without_secrets(e.read().decode("utf-8", "replace"), nuova, vecchia)[:200]
         except Exception:
             # il corpo della risposta e' un di piu': se non si legge resta il
             # codice HTTP, che e' gia' la meta' del messaggio d'errore.
@@ -1892,12 +1903,18 @@ def main():
         except Exception as e:
             rep = {"ok": False, "err": str(e)}
         try:
-            sys.stdout.write(json.dumps(rep) + NL)
-            sys.stdout.flush()
+            reply(rep)
         except OSError:
             # nobody is reading any more: the window is gone
             break
     rimetti_prove()
+
+
+def reply(rep):
+    """One answer to the window. This is its private pipe, not a log: the new
+    password of Studio goes through here because the window has to show it."""
+    sys.stdout.write(json.dumps(rep) + NL)
+    sys.stdout.flush()
 
 
 if __name__ == "__main__":

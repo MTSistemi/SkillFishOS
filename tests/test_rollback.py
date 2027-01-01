@@ -166,3 +166,17 @@ def test_a_kernel_the_restored_system_asked_for_too_still_comes(disk, tmp_path, 
     r = run(TOOL, "4", "--yes")
     assert r.returncode == 0, r.stderr
     assert (cache / "pending").exists() is waits
+
+
+def test_the_hour_is_the_one_of_the_clock_on_the_wall(disk):
+    # snapper writes UTC: the list and the question show the time zone of that system
+    one = disk / "@" / ".snapshots" / "7"
+    (one / "snapshot").mkdir(parents=True)
+    info = one / "info.xml"
+    info.write_text("<snapshot>\n<type>pre</type>\n<date>2026-07-01 22:30:00</date>\n</snapshot>\n")
+    (disk / "@" / "etc").mkdir()
+    (disk / "@" / "etc" / "localtime").symlink_to("/usr/share/zoneinfo/Europe/Rome")
+    assert "2026-07-02 00:30:00" in run(TOOL, "--list").stdout
+    # a date nobody can read is shown as it is
+    info.write_text("<date>yesterday, more or less</date>\n")
+    assert "yesterday, more or less" in run(TOOL, "--list").stdout

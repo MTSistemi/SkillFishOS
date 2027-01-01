@@ -77,7 +77,7 @@ No: la IA y los juegos pesados comparten GPU y memoria. Apaga la IA antes de jug
 Desde el **SkillFishOS Hub**, con **Actualizar todo**, o con `sudo apt update && sudo apt full-upgrade`. Se toma una instantánea automáticamente antes y después de cada actualización. Ver [Actualizaciones](/es/docs/aggiornamenti).
 
 **Una actualización ha roto algo, ¿y ahora?**
-Abre Control Center → **Instantáneas**, elige la de antes de la actualización, pulsa **Volver a esta** y reinicia. Si el escritorio ha desaparecido: `sudo skillfish-rollback --list` y luego `sudo skillfish-rollback <número>`. Ver [Almacenamiento e instantáneas](/es/docs/storage-snapshot).
+Abre Control Center → **Instantáneas**, elige la de antes de la actualización, pulsa **Volver a esta** y reinicia. Si el escritorio ha desaparecido: `sudo /usr/local/bin/skillfish-rollback --list` y luego `sudo /usr/local/bin/skillfish-rollback <número>`. Ver [Almacenamiento e instantáneas](/es/docs/storage-snapshot).
 
 **¿Debian actualiza el núcleo?**
 No: el núcleo de SkillFishOS está **retenido** (`apt-mark hold`) y solo se actualiza desde nuestro repositorio probado. Ver [Núcleo](/es/docs/kernel).

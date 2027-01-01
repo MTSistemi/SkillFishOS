@@ -41,10 +41,11 @@ else
 fi
 
 echo ">>> [3/5] compilazione (Vulkan) — può richiedere alcuni minuti"
-cmake -S "$PREFIX/src" -B "$PREFIX/build" -DSD_VULKAN=ON -DCMAKE_BUILD_TYPE=Release
+cmake -S "$PREFIX/src" -B "$PREFIX/build" -DSD_VULKAN=ON -DSD_OPENSSL=OFF -DCMAKE_BUILD_TYPE=Release
 cmake --build "$PREFIX/build" --config Release -j "$JOBS"
-BIN="$(find "$PREFIX/build" -maxdepth 3 -name sd -type f -perm -u+x | head -1)"
-[ -n "$BIN" ] || { echo "FATAL: binario 'sd' non trovato dopo la build" >&2; exit 1; }
+# upstream renamed sd to sd-cli
+BIN="$(find "$PREFIX/build" -maxdepth 3 \( -name sd-cli -o -name sd \) -type f -perm -u+x | head -1)"
+[ -n "$BIN" ] || { echo "FATAL: binario 'sd-cli' non trovato dopo la build" >&2; exit 1; }
 install -m0755 "$BIN" /usr/local/bin/skillfish-sd-bin
 
 echo ">>> [4/5] modello"

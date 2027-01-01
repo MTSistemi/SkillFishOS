@@ -229,6 +229,20 @@ def test_a_fan_test_that_did_not_run_says_nothing_about_the_fan(window):
     assert "firmware" in p.et_prova.text()
 
 
+def test_on_a_new_system_the_fan_page_names_the_curve_it_shows(window, monkeypatch, tmp_path):
+    ventola = module("ventola")
+    monkeypatch.setattr(ventola, "VENTOLA_CONF", str(tmp_path / "not-there.json"))
+    monkeypatch.setattr(ventola, "ventola_viva", lambda: {"pwm": "chip.0:pwm2", "sorgente": ["cpu.0:temp1"], "sensori": []})
+    w = window("ventola")
+    p = w.pagine["ventola"]
+    p.aggiorna()
+    assert p._preset_scelto() == "equilibrato"
+    p.interruttore.setChecked(True)
+    p.salva()
+    sent = [a for a in w.demone.asked if a["cmd"] == "ventola"][-1]["dati"]
+    assert sent["pwm"] == "chip.0:pwm2" and sent["sorgente"] == ["cpu.0:temp1"] and sent["attivo"]
+
+
 def test_the_fan_page_follows_the_file_too(window, monkeypatch, tmp_path):
     ventola = module("ventola")
     conf = tmp_path / "ventola.json"
@@ -651,6 +665,13 @@ def test_a_snapshot_is_made_off_the_gui_thread(window, monkeypatch):
     assert threads and threading.main_thread() not in threads
 
 
+def test_the_dates_of_the_schedule_are_in_the_language_of_the_window():
+    short = module("snapshots").data_corta
+    said = short("Sun 2027-01-03 03:01:39 CET")
+    assert "Sun" not in said and "CET" not in said and "27" in said
+    assert short("n/a") == "n/a" and short("") == ""
+
+
 def test_the_running_system_cannot_be_discarded(window, monkeypatch):
     snapshots = module("snapshots")
     aside = snapshots.DaParte(["@-rotto-20261229-200000"])
@@ -938,3 +959,52 @@ def test_the_console_size_is_kept_and_a_missing_steam_is_said(window, monkeypatc
     page.steam = True
     page._avvia()
     assert started
+
+
+def test_a_late_no_about_the_old_key_does_not_wipe_the_new_one(window, monkeypatch):
+    ai = module("ai")
+    written = []
+    monkeypatch.setattr(ai, "salva_chiave", written.append)
+    page = window("ai").pagine["ai"]
+    page.chiave = "sk-new"
+    page._studio_letto({"chiave": "sk-old", "v1": {"_errore": 401}})
+    assert page.chiave == "sk-new" and written == []
+    page._studio_letto({"chiave": "sk-new", "v1": {"_errore": 401}})
+    assert page.chiave == "" and written == [""]
+
+
+def test_a_name_repeated_in_the_legend_is_said_once():
+    from sfcc.grafico_unita import GraficoUnita
+    from PyQt6.QtGui import QFontMetrics
+    names = ["CPU avg", "CPU min", "CPU max", "GPU", "GPU ceiling"]
+    g = GraficoUnita("Clocks", "MHz", [("k%d" % i, n, "#ffffff") for i, n in enumerate(names)])
+    metrics = QFontMetrics(g.font())
+    full = sum(metrics.horizontalAdvance("%s —" % n) + 22 for n in names) - 6
+    said = [e[3].rpartition(" ")[0] for e in g._voci(metrics, full - 1, 0)]
+    assert said == ["CPU avg", "min", "max", "GPU", "ceiling"]
+    # shorter still: every line keeps a name, as long as three letters fit
+    room = sum(metrics.horizontalAdvance("WWW… —") + 22 for _ in names)
+    assert all(e[3].rpartition(" ")[0] for e in g._voci(metrics, room, 0))
+
+
+def test_the_processor_is_not_reported_as_a_graphics_driver():
+    stato = module("stato")
+    soft = "Devices:\n========\nGPU0:\n\tdriverName = llvmpipe\n\tdriverInfo = Mesa 26.3.2-2 (LLVM 22.1.8)\n"
+    radv = "GPU%d:\n\tdriverName = radv\n\tdriverInfo = Mesa 26.3.3 (git-fdf425f624)\n"
+    said = stato.Pagina._driver_grafico
+    assert "Mesa" not in said(soft) and said(soft)
+    assert "26.3.3" in said(soft + radv % 1) and "26.3.3" in said(radv % 0 + soft.replace("GPU0", "GPU1"))
+    assert said("") == ""
+
+
+def test_without_the_ai_engine_the_button_to_press_is_install(window, monkeypatch):
+    page = window("ai").pagine["ai"]
+    ai = module("ai")
+    monkeypatch.setattr(ai, "sh", lambda cmd, *a, **k: (3, "inactive\ndisabled\n", ""))
+    for there, name in ((False, "primario"), (True, "")):
+        monkeypatch.setattr(ai, "UNSLOTH_BIN", sys.executable if there else "/nonexistent")
+        monkeypatch.setattr(ai, "BIN_UTENTE", sys.executable)
+        page.aggiorna()
+        assert page.b_aggiorna.objectName() == name
+        assert not page.b_apri.isEnabled()
+        assert page.b_reset.isHidden() is not there

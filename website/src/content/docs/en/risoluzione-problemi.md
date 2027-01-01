@@ -56,12 +56,12 @@ If freezes recur, **lower the curve's ceiling** (e.g. from Performance to Balanc
 Every package operation takes a snapshot before and after. The snapshots in the **GRUB → "SkillFishOS snapshots"** menu start **read-only**: good for looking around and copying files out, not for carrying on. To really go back, from a terminal or a text console (Ctrl+Alt+F3):
 
 ```
-sudo skillfish-rollback --list
-sudo skillfish-rollback <number>
+sudo /usr/local/bin/skillfish-rollback --list
+sudo /usr/local/bin/skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` is the "pre" snapshot from right before the bad update; `sudo skillfish-rollback --undo` undoes the rollback. Your home folder is not touched. With the desktop still working, Control Center → **Snapshots** → **Go back to this one** does the same. See [Storage and snapshots](/en/docs/storage-snapshot).
+`<number>` is the "pre" snapshot from right before the bad update; `sudo /usr/local/bin/skillfish-rollback --undo` undoes the rollback. Your home folder is not touched. With the desktop still working, Control Center → **Snapshots** → **Go back to this one** does the same. See [Storage and snapshots](/en/docs/storage-snapshot).
 
 If the system does not start at all, use a **live USB stick**: see [Repairing a system that does not start](/en/docs/storage-snapshot).
 

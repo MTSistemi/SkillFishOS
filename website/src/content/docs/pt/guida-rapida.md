@@ -32,7 +32,7 @@ Detalhes e solução de problemas → [Jogos](/pt/docs/gaming) e [Solução de p
 
 ## 4. Adicione seus jogos
 
-- **Steam** e **Epic / GOG** (pelo [Heroic](/pt/docs/gaming)) estão entre os programas da janela do primeiro arranque. Entre na sua conta e instale seus jogos: os títulos de Windows rodam pelo **Proton**.
+- **Steam** e **Epic / GOG** (pelo [Heroic](/pt/docs/gaming)) estão entre os programas da janela da primeira inicialização. Entre na sua conta e instale seus jogos: os títulos de Windows rodam pelo **Proton**.
 - **Emulação** → abra o Control Center → **Emuladores**, inicie o **EmuDeck**, escolha os emuladores e jogue pela interface **ES-DE**. As ROMs, as BIOS e as chaves são você quem coloca (veja a nota legal em [Jogos](/pt/docs/gaming)).
 
 ## 5. Ligue o governador da GPU

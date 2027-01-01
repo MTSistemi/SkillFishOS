@@ -112,6 +112,18 @@ shot() { # shot <pkg> <metainfo-path>: install metainfo + its referenced screens
   done
 }
 
+# Commands a person types after sudo. Since 1.9.17p2-8 Debian's sudo no longer looks
+# in /usr/local/bin, so `sudo skillfish-rollback` answered "command not found".
+# A link in /usr/bin gives the name back without touching the policy of sudo.
+typed() { # typed <pkg> <command>...
+  local p="$1" c; shift
+  mkdir -p "$OUT/$p/usr/bin"
+  for c in "$@"; do
+    [ -x "$OUT/$p/usr/local/bin/$c" ] || { echo "typed: $c is not in $p" >&2; exit 1; }
+    ln -sf "../local/bin/$c" "$OUT/$p/usr/bin/$c"
+  done
+}
+
 P=skillfish-tuner
 # ⚠️ ISSUE #98: `systemctl enable` GOES OUTSIDE `if [ -d /run/systemd/system ]`.
 # Inside the ISO chroot that directory does not exist, so every enable written
@@ -129,6 +141,7 @@ put $P 0755 system/usr/local/bin/skillfish-cu     usr/local/bin/skillfish-cu
 # strumento di terzi in /opt che non e' ridistribuibile e che su una macchina
 # installata da apt non esisteva: la voce della VRAM era li' e non funzionava.
 put $P 0755 system/usr/local/bin/skillfish-memcfg usr/local/bin/skillfish-memcfg
+typed $P skillfish-cu skillfish-memcfg
 # I sensori della scheda madre. Sta nel pacchetto del HUD per lo stesso
 # motivo degli helper qui sotto: e' cio' che rende visibili le ventole su un
 # PC qualunque, dove i chip Super-I/O sono su bus ISA e nessun driver si
@@ -362,7 +375,7 @@ put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-fan.svg usr/s
 # senza il quale il demone esce al primo giro. Meglio che lo sappia apt.
 # ⚠️ La scheda AppStream: senza, nell'Hub questa applicazione mostra solo la
 # riga del control, nessuno screenshot e nessuna novita'.
-ctrl $P "python3, python3-pyqt6, skillfish-base, polkitd | policykit-1, skillfish-control-center" "SkillFishOS Fan Control - fan curve with anticipation" \
+ctrl $P "python3, python3-pyqt6, skillfish-base (>= $VER), polkitd | policykit-1, skillfish-control-center" "SkillFishOS Fan Control - fan curve with anticipation" \
   "The fan curve, applied every second by a controller that runs with or without
 the window. It watches how fast the temperature climbs, and the watts on the
 BC-250, to start early. The emergency threshold cannot be switched off."
@@ -467,6 +480,7 @@ next. Choose the next boot, remove the ones you no longer want."
 P=skillfish-ai-panel
 put $P 0755 apps/control-center/lanciatori/skillfish-ai-panel usr/local/bin/skillfish-ai-panel
 put $P 0755 apps/ai-panel/skillfish-gtt      usr/local/bin/skillfish-gtt
+typed $P skillfish-gtt
 # the setup wizard shells out to this to install the Unsloth engine
 put $P 0755 scripts/install-unsloth.sh       usr/local/share/skillfish/install-unsloth.sh
 # ⚠️ Il lanciatore del motore AI e la sua unit NON erano in nessun pacchetto:
@@ -827,6 +841,8 @@ put $P 0644 system/usr/share/skillfish/aiuto.py                      usr/share/s
 # The colours of every window, read from the desktop theme in use, and the
 # small pictures (tick, arrows) the style sheets draw with.
 put $P 0644 system/usr/share/skillfish/palette.py                    usr/share/skillfish/palette.py
+# What every window does with an error nobody caught: it says so and stays open.
+put $P 0644 system/usr/share/skillfish/last_resort.py                usr/share/skillfish/last_resort.py
 # Whose Unsloth Studio is it: asked by the service, the engine and both panels.
 put $P 0644 system/usr/share/skillfish/studio_user.py                usr/share/skillfish/studio_user.py
 for _u in system/usr/share/skillfish/ui/*.svg; do
@@ -855,6 +871,8 @@ put $P 0644 secureboot/SkillFishOS-SB.cer                        usr/share/skill
 put $P 0644 system/etc/systemd/system/skillfish-sshd-keygen.service etc/systemd/system/skillfish-sshd-keygen.service
 put $P 0644 system/etc/ssh/sshd_config.d/10-skillfish.conf        etc/ssh/sshd_config.d/10-skillfish.conf
 put $P 0644 system/etc/systemd/coredump.conf.d/10-skillfish.conf  etc/systemd/coredump.conf.d/10-skillfish.conf
+# A crash with no desktop to show it must not mark the system as degraded.
+put $P 0644 system/usr/lib/systemd/system/drkonqi-coredump-processor@.service.d/10-skillfish-no-desktop.conf usr/lib/systemd/system/drkonqi-coredump-processor@.service.d/10-skillfish-no-desktop.conf
 put $P 0644 system/etc/systemd/system/skillfish-core-unlock.service   etc/systemd/system/skillfish-core-unlock.service
 put $P 0755 system/usr/local/bin/skillfish-gpu-freq-sampler           usr/local/bin/skillfish-gpu-freq-sampler
 put $P 0644 system/etc/systemd/system/skillfish-gpu-freq.service      etc/systemd/system/skillfish-gpu-freq.service
@@ -901,6 +919,7 @@ put $P 0644 system/usr/share/skillfish/coreunlock/LICENSE             usr/share/
 put $P 0644 system/usr/share/skillfish/coreunlock/main.c              usr/share/skillfish/coreunlock/main.c
 put $P 0644 system/usr/share/skillfish/coreunlock/Makefile            usr/share/skillfish/coreunlock/Makefile
 put $P 0755 system/usr/local/bin/skillfish-coreunlock-efi             usr/local/bin/skillfish-coreunlock-efi
+typed $P skillfish-coreunlock-efi skillfish-secureboot skillfish-rollback skillfish-repair-desktop skillfish-ai-mode skillfish-llama
 # La versione del SISTEMA (26.06.x), che non e' quella dei pacchetti (26.09.x).
 # Sta in iso/VERSIONE, cioe' nello stesso posto da cui la prende la ISO: un
 # numero solo, un posto solo. Cosi' chi aggiorna i pacchetti vede salire anche
@@ -1476,6 +1495,9 @@ P=skillfish-dashboard
 put $P 0755 apps/dashboard/skillfish-dashboardd      usr/local/bin/skillfish-dashboardd
 put $P 0755 apps/dashboard/skillfish-remote-manager  usr/local/bin/skillfish-remote-manager
 put $P 0755 apps/dashboard/skillfish-remote-ctl      usr/local/bin/skillfish-remote-ctl
+# the public key of ZeroTier's archive, for who installs it from the panel
+put $P 0644 system/usr/share/skillfish/zerotier.asc  usr/share/skillfish/zerotier.asc
+typed $P skillfish-remote-ctl
 put $P 0755 system/usr/local/bin/skillfish-dashboard-stop usr/local/bin/skillfish-dashboard-stop
 put $P 0755 apps/dashboard/skillfish-hub-catalog     usr/local/bin/skillfish-hub-catalog
 put $P 0644 apps/dashboard/web/index.html  usr/share/skillfish/dashboard/index.html
@@ -2238,6 +2260,7 @@ check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/i18n.py '__ma
 check skillfish-base_${VER}_all.deb          ./usr/local/lib/skillfish/lang.sh 'SF_LANG'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/aiuto.py 'class Aiuto'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/palette.py 'def restyle'
+check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/last_resort.py 'def install'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/ui/check-dark.svg '<svg'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/hwmon.py 'def scopri'
 # La ventola. Il demone deve contenere i suoi freni: l'emergenza che non
@@ -2291,6 +2314,7 @@ check skillfish-base_${VER}_all.deb          ./usr/local/bin/skillfish-is-bc250 
 check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-sshd-keygen.service ssh-keygen
 check skillfish-base_${VER}_all.deb          ./etc/ssh/sshd_config.d/10-skillfish.conf PasswordAuthentication
 check skillfish-base_${VER}_all.deb          ./etc/systemd/coredump.conf.d/10-skillfish.conf ExternalSizeMax
+check skillfish-base_${VER}_all.deb          ./usr/lib/systemd/system/drkonqi-coredump-processor@.service.d/10-skillfish-no-desktop.conf ConditionPathExistsGlob
 # I tre guasti trovati installando la 26.06.4 in macchina virtuale.
 # 1. Il servizio degli snapshot deve decidere guardando il filesystem: se torna a
 #    fidarsi del solo marcatore, la ISO se lo porta dietro dalla macchina di

@@ -11,6 +11,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PyQt6")
+from PyQt6.QtCore import QEvent                                 # noqa: E402
 from PyQt6.QtWidgets import QApplication                        # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -26,7 +27,11 @@ def hud(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "PREF", str(tmp_path / "hud.json"))
     monkeypatch.setattr(m, "AUTO", str(tmp_path / "autostart.desktop"))
     monkeypatch.setattr(m.hud_dati, "dati", lambda: {"thread": 8, "cpu_mhz_g": "3.5"})
-    return m
+    yield m
+    for w in APP.topLevelWidgets():          # or its timer goes on during the tests of others
+        w.close()
+        w.deleteLater()
+    APP.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 @pytest.mark.parametrize("text", ["", "[1]", "{broken", '{"larghezza": "wide", "font": null, "voci": "cpu"}'])

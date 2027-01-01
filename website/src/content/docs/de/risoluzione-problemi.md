@@ -56,12 +56,12 @@ Häufen sich die Aussetzer, senk im Tuner **den Deckel der Kurve** (etwa von Per
 Jede Paketoperation legt vorher und nachher einen Schnappschuss an. Die Schnappschüsse im Menü **GRUB → „SkillFishOS snapshots“** starten **schreibgeschützt**: gut zum Nachsehen und Herauskopieren von Dateien, nicht zum Weiterarbeiten. Um wirklich zurückzugehen, in einem Terminal oder einer Textkonsole (Strg+Alt+F3):
 
 ```
-sudo skillfish-rollback --list
-sudo skillfish-rollback <number>
+sudo /usr/local/bin/skillfish-rollback --list
+sudo /usr/local/bin/skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` ist der „pre“-Schnappschuss direkt vor der fehlerhaften Aktualisierung; `sudo skillfish-rollback --undo` macht die Rückkehr rückgängig. Der persönliche Ordner bleibt unberührt. Läuft der Schreibtisch noch, erledigt Control Center → **Schnappschüsse** → **Hierhin zurückkehren** dasselbe. Siehe [Speicher und Schnappschüsse](/de/docs/storage-snapshot).
+`<number>` ist der „pre“-Schnappschuss direkt vor der fehlerhaften Aktualisierung; `sudo /usr/local/bin/skillfish-rollback --undo` macht die Rückkehr rückgängig. Der persönliche Ordner bleibt unberührt. Läuft der Schreibtisch noch, erledigt Control Center → **Schnappschüsse** → **Hierhin zurückkehren** dasselbe. Siehe [Speicher und Schnappschüsse](/de/docs/storage-snapshot).
 
 Startet das System gar nicht, nimm einen **Live-USB-Stick**: siehe [Ein System reparieren, das nicht startet](/de/docs/storage-snapshot).
 

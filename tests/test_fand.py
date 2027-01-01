@@ -31,13 +31,12 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 DAEMON = ROOT / "apps" / "fan" / "skillfish-fand"
 SHARED = ROOT / "system" / "usr" / "share" / "skillfish"
 
-# The daemon does sys.path.insert(0, "/usr/share/skillfish") and imports hwmon
-# from there. On a CI runner that directory does not exist -- and it should not
-# have to: a test that only passes on a machine with the package installed is
-# testing the machine, not the code. sys.path.insert only prepends, so adding
-# the repo copy here lets the import fall through to it.
-if str(SHARED) not in sys.path:
-    sys.path.append(str(SHARED))
+# The daemon and its helper import hwmon from /usr/share/skillfish. Loaded here
+# first, it is the copy of the repository: with the packages installed the tests
+# would otherwise check the code of the machine, and on a CI runner find none.
+sys.path.insert(0, str(SHARED))
+sys.modules.pop("hwmon", None)
+import hwmon  # noqa: E402
 
 
 @pytest.fixture()
@@ -503,6 +502,37 @@ def test_a_card_asleep_and_a_disk_taken_out_do_not_raise_the_fan(fand, monkeypat
     assert d.temperatura(seen) is None
 
 
+def test_a_card_asleep_stays_known_when_the_sensors_are_listed_again(fand, monkeypatch, tmp_path):
+    # the whole way, from the files of the kernel: the list is made again every ten
+    # seconds, and a card that refuses to be read must not drop out of it
+    now = [100.0]
+    monkeypatch.setattr(fand.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(fand.hwmon, "BASE", str(tmp_path))
+    for n, chip, value in ((0, "k10temp", "50000"), (1, "amdgpu", "60000")):
+        d = tmp_path / ("hwmon%d" % n)
+        (d / "device" / "power").mkdir(parents=True)
+        (d / "name").write_text(chip)
+        (d / "temp1_input").write_text(value)
+        (d / "device" / "power" / "runtime_status").write_text("active")
+    d = fand.Demone()
+    canali, _ = d._canali()
+    d.conf["sorgente"] = sorted(canali)
+    assert len(canali) == 2 and d.temperatura(canali) == 60.0
+    card = tmp_path / "hwmon1"
+    (card / "temp1_input").write_text("")            # as a read that fails: no number
+    (card / "device" / "power" / "runtime_status").write_text("suspended")
+    for _ in range(3):
+        now[0] += 10
+        assert d.temperatura(d._canali()[0]) == 50.0
+    assert d.silent == []
+    # awake and still without an answer: that one is a fault
+    (card / "device" / "power" / "runtime_status").write_text("active")
+    for _ in range(3):
+        now[0] += 10
+        t = d.temperatura(d._canali()[0])
+    assert t is None
+
+
 def test_a_sensor_lost_before_a_restart_is_still_lost_after(fand, monkeypatch):
     now = [100.0]
     monkeypatch.setattr(fand.time, "monotonic", lambda: now[0])
@@ -591,3 +621,63 @@ def test_a_short_session_does_not_make_a_game_light(fand, monkeypatch):
     assert g.appresi["Big"]["picco_watt"] == 80.0
     session(600, 20.0)
     assert g.peso("Big") is False
+
+
+# ---- the output of older releases, and what the windows propose ----
+
+class Channel(Sensor):
+    modo, valore = 2, 127
+
+    def __init__(self, chip, key, kind, index, value):
+        Sensor.__init__(self, value)
+        self.chip, self.chiave_chip, self.tipo, self.indice = chip, key, kind, index
+        self.chiave = "%s:%s%d" % (key, kind, index)
+
+
+def test_the_daemon_moves_from_pwm6_to_the_fan_that_turns_and_stays_there(fand, monkeypatch):
+    import json
+    monkeypatch.setattr(hwmon, "is_bc250", lambda: True)
+    key = "nct6687.2592"
+    fans = [Channel("nct6686", key, "fan", i, 1300 if i == 2 else 0) for i in (2, 6)]
+    canali = {c.chiave: c for c in fans + [Channel("k10temp", "k10temp.0", "temp", 1, 45.0)]}
+    pwm = {p.chiave: p for p in (Channel("nct6686", key, "pwm", i, 0) for i in (2, 6))}
+    d = demone(fand, attivo=False, pwm=key + ":pwm6", sorgente=[])
+    d.giro(canali, pwm)
+    state = json.loads(pathlib.Path(fand.STATO).read_text())
+    assert state["pwm"] == key + ":pwm2" and state["sorgente"] == ["k10temp.0:temp1"]
+    # the board drives the fan: its value and the temperature, not "no temperature, 100 %"
+    assert state["temperatura"] == 45.0 and state["duty"] == 49.8 and not state["in_controllo"]
+    fans[0].v = 0                          # it stops: not a reason to go back
+    d.giro(canali, pwm)
+    assert d.conf["pwm"] == key + ":pwm2"
+    # the graphics driver arrives later: it is proposed too
+    canali["amdgpu.0:temp1"] = Channel("amdgpu", "amdgpu.0", "temp", 1, 50.0)
+    d.giro(canali, pwm)
+    assert d.conf["sorgente"] == ["k10temp.0:temp1", "amdgpu.0:temp1"]
+
+
+def test_a_fan_that_stops_for_a_moment_keeps_its_output(fand, monkeypatch):
+    monkeypatch.setattr(hwmon, "is_bc250", lambda: True)
+    key = "nct6687.2592"
+    fans = [Channel("nct6686", key, "fan", i, 1300) for i in (2, 6)]
+    canali = {c.chiave: c for c in fans + [Channel("k10temp", "k10temp.0", "temp", 1, 45.0)]}
+    pwm = {p.chiave: p for p in (Channel("nct6686", key, "pwm", i, 0) for i in (2, 6))}
+    d = demone(fand, attivo=False, pwm=key + ":pwm6", sorgente=[])
+    d.giro(canali, pwm)
+    fans[1].v = 0
+    d.giro(canali, pwm)
+    assert d.conf["pwm"] == key + ":pwm6"
+
+
+def test_the_helper_fills_in_what_a_new_system_has_not_chosen(monkeypatch):
+    loader = importlib.machinery.SourceFileLoader("skillfish_fan_helper", str(DAEMON.with_name("skillfish-fan-helper")))
+    helper = importlib.util.module_from_spec(importlib.util.spec_from_loader("skillfish_fan_helper", loader))
+    loader.exec_module(helper)
+    monkeypatch.setattr(hwmon, "elenca", lambda: ([], []))
+    monkeypatch.setattr(hwmon, "suggested", lambda c, p: ("chip.0:pwm2", ["cpu.0:temp1"]))
+    curve = [[40, 30], [80, 100]]
+    done = helper.pulisci(helper.complete({"attivo": True, "curva": curve}))
+    assert done["pwm"] == "chip.0:pwm2" and done["sorgente"] == ["cpu.0:temp1"]
+    kept = helper.complete({"attivo": True, "curva": curve, "pwm": "chip.0:pwm4", "sorgente": ["x.0:temp3"]})
+    assert kept["pwm"] == "chip.0:pwm4" and kept["sorgente"] == ["x.0:temp3"]
+    assert "pwm" not in helper.complete({"attivo": False, "curva": curve})      # off: nothing to choose

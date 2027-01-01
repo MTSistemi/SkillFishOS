@@ -56,12 +56,12 @@ Si les blocages reviennent, **baissez le plafond de la courbe** (par exemple de 
 Chaque opération sur les paquets prend un instantané avant et après. Ceux du menu **GRUB → « SkillFishOS snapshots »** démarrent **en lecture seule** : utiles pour regarder et récupérer des fichiers, pas pour continuer à travailler. Pour revenir vraiment en arrière, depuis un terminal ou une console texte (Ctrl+Alt+F3) :
 
 ```
-sudo skillfish-rollback --list
-sudo skillfish-rollback <number>
+sudo /usr/local/bin/skillfish-rollback --list
+sudo /usr/local/bin/skillfish-rollback <number>
 sudo reboot
 ```
 
-`<number>` est l'instantané « pre » pris juste avant la mauvaise mise à jour ; `sudo skillfish-rollback --undo` annule le retour. Le dossier personnel n'est pas touché. Si le bureau fonctionne encore, Control Center → **Instantanés** → **Revenir à celui-ci** fait la même chose. Voir [Stockage et instantanés](/fr/docs/storage-snapshot).
+`<number>` est l'instantané « pre » pris juste avant la mauvaise mise à jour ; `sudo /usr/local/bin/skillfish-rollback --undo` annule le retour. Le dossier personnel n'est pas touché. Si le bureau fonctionne encore, Control Center → **Instantanés** → **Revenir à celui-ci** fait la même chose. Voir [Stockage et instantanés](/fr/docs/storage-snapshot).
 
 Si le système ne démarre plus du tout, utilisez une **clé USB live** : voir [Réparer un système qui ne démarre pas](/fr/docs/storage-snapshot).
 

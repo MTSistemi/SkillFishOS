@@ -488,7 +488,7 @@ $("#ov").onclick=e=>{ if(e.target.id==="ov") chiudi(); };
 
 $("#bsorg").onclick=()=>{
   const t=(S.stato&&S.stato.sensori||[]).filter(x=>x.type==="temp");
-  const sel=new Set(CONF.sorgente||[]);
+  const st=S.stato||{}, sel=new Set((CONF.sorgente||[]).length?CONF.sorgente:st.sorgente);  // a new system: what the service proposes
   apri(sfT("v_source")||"Sorgente",
     '<p style="color:var(--muted);font-size:.85rem;margin-bottom:8px">'+
     (sfT("v_source_h")||"La curva si legge su una temperatura sola. Sceglendone piu' d'una, comanda la piu' alta.")+'</p>'+
@@ -516,10 +516,14 @@ $("#bsic").onclick=()=>{
     '</span></div>');
 };
 async function provaPwm(){
-  const f=(S.stato&&S.stato.sensori||[]).find(x=>x.type==="fan"&&x.value);
-  if(!f||!CONF.pwm){ toast(sfT("v_pwm_cant")||"serve un'uscita PWM e una ventola che dia i giri"); return; }
+  const pwm=(S.stato||{}).pwm||CONF.pwm||"";
+  // The fan of that output, or one of the same chip: one of another chip would not
+  // move, and the test would blame the output.
+  const mine=(S.stato&&S.stato.sensori||[]).filter(x=>x.type==="fan"&&x.value&&x.key.startsWith(pwm.replace(/[^:]*$/,"")));
+  const f=mine.find(x=>x.key===pwm.replace(":pwm",":fan"))||mine[0];
+  if(!f||!pwm){ toast(sfT("v_pwm_cant")||"serve un'uscita PWM e una ventola che dia i giri"); return; }
   $("#pwmres").textContent=sfT("v_pwm_run")||"prova in corso, una trentina di secondi…";
-  const r=await api("/api/ventola/prova",{pwm:CONF.pwm,fan:f.key});
+  const r=await api("/api/ventola/prova",{pwm,fan:f.key});
   const ok=r.ok&&r.esito&&r.esito.risponde;
   $("#pwmres").style.color=ok?"var(--good)":"var(--warn)";
   $("#pwmres").textContent=ok?(sfT("v_pwm_ok")||"la ventola risponde ai comandi")
@@ -531,7 +535,7 @@ function rifaiPreset(){
   const box=$("#preset"); box.innerHTML="";
   for(const k of ["silenzioso","equilibrato","prestazioni","massimo"]){
     const l=document.createElement("label");
-    l.innerHTML='<input type="radio" name="pset" value="'+k+'"'+(CONF.preset===k?" checked":"")+'/> '+
+    l.innerHTML='<input type="radio" name="pset" value="'+k+'"'+((CONF.curva?CONF.preset:"equilibrato")===k?" checked":"")+'/> '+
                 (sfT("v_p_"+k)||k);
     l.querySelector("input").onchange=()=>{
       // ⚠️ La curva si ridisegna SUBITO: il nome da solo non dice quanto sale la

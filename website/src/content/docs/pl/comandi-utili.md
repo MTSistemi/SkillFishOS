@@ -102,18 +102,18 @@ sudo snapper create -d "przed X"     # migawka ręczna
 sudo btrfs subvolume list /          # podwoluminy (@, @home, @log, @cache, @games)
 
 # naprawdę wróć do migawki (obowiązuje od następnego uruchomienia)
-sudo skillfish-rollback --list       # które migawki są dostępne
-sudo skillfish-rollback 12           # ustaw migawkę 12 jako działający system
-sudo skillfish-rollback --undo       # zmiana zdania: przywróć poprzedni
-sudo skillfish-rollback --clean      # usuń systemy odłożone przez wcześniejsze cofnięcia
+sudo /usr/local/bin/skillfish-rollback --list       # które migawki są dostępne
+sudo /usr/local/bin/skillfish-rollback 12           # ustaw migawkę 12 jako działający system
+sudo /usr/local/bin/skillfish-rollback --undo       # zmiana zdania: przywróć poprzedni
+sudo /usr/local/bin/skillfish-rollback --clean      # usuń systemy odłożone przez wcześniejsze cofnięcia
 
 # z menu GRUB → „SkillFishOS snapshots” dostajesz tę samą migawkę
 # TYLKO DO ODCZYTU: dobre, żeby się rozejrzeć i uratować pliki, a potem użyć polecenia wyżej
 
 # system nie startuje: z pendrive'a w trybie live
-sudo skillfish-rollback --disks                    # zainstalowane systemy, które znajdzie
-sudo skillfish-rollback --disk /dev/sdX2 --list    # ich migawki
-sudo skillfish-rollback --disk /dev/sdX2 12        # przywraca migawkę 12
+sudo /usr/local/bin/skillfish-rollback --disks                    # zainstalowane systemy, które znajdzie
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 --list    # ich migawki
+sudo /usr/local/bin/skillfish-rollback --disk /dev/sdX2 12        # przywraca migawkę 12
 ```
 
 ## Aktualizacje i repozytorium

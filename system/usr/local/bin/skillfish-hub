@@ -3,7 +3,7 @@
 # Categories (incl. Flatpak & Snap), search, app pages with remote screenshots,
 # ODRS ratings & reviews, rich metadata, sort/filter, full system updates,
 # repository/source management and per-backend on/off switches. PyQt6, brass.
-import sys, os, re, json, time, subprocess, threading, html, hashlib, urllib.request, urllib.parse, urllib.error
+import sys, os, re, json, time, subprocess, threading, html, hashlib, urllib.request, urllib.parse, urllib.error, traceback
 
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize, QTimer, QRect, QPoint, QRectF
@@ -520,6 +520,9 @@ QProgressBar::chunk{background:#d8a849;border-radius:5px;}
 QMessageBox QPushButton,QDialogButtonBox QPushButton{background:rgba(216,168,73,0.18);color:#f1e3c6;
     border-radius:9px;padding:7px 16px;min-width:64px;}
 QStatusBar{background:#0f0c07;color:#b9a07a;}
+QCheckBox{spacing:8px;background:transparent;}
+QCheckBox::indicator{width:16px;height:16px;border:1px solid #7a6034;border-radius:5px;background:#100c06;}
+QCheckBox::indicator:checked{background:#d8a849;border-color:#d8a849;image:url(/usr/share/skillfish/ui/check-dark.svg);}
 """
 
 STILE_TENDINA = """
@@ -529,10 +532,8 @@ QComboBox:hover{border-color:rgba(216,168,73,0.60);background:#1d1608;}
 QComboBox:focus{border-color:#d8a849;}
 QComboBox:on{border-color:#d8a849;background:#1d1608;}
 QComboBox::drop-down{border:none;width:26px;subcontrol-origin:padding;subcontrol-position:center right;}
-QComboBox::down-arrow{image:none;width:0;height:0;margin-right:10px;
-                      border-left:5px solid transparent;border-right:5px solid transparent;
-                      border-top:6px solid rgba(216,168,73,0.85);}
-QComboBox::down-arrow:on{border-top:none;border-bottom:6px solid #d8a849;}
+QComboBox::down-arrow{image:url(/usr/share/skillfish/ui/arrow-down.svg);width:12px;height:12px;margin-right:8px;}
+QComboBox::down-arrow:on{image:url(/usr/share/skillfish/ui/arrow-up.svg);}
 QComboBox QAbstractItemView{background:#1c150c;color:#f1e3c6;
                             border:1px solid rgba(216,168,73,0.45);border-radius:9px;
                             padding:5px;outline:none;
@@ -558,7 +559,7 @@ def vesti_tendina(c):
         # Non e' fatale: la tendina funziona lo stesso, solo con le voci meno
         # rifinite. Ma se succede vogliamo saperlo, perche' vuol dire che lo
         # stile non si applica e sembrera' che il foglio di stile sia rotto.
-        print("hub: delegato della tendina non applicato (%s)" % e, file=sys.stderr)
+        print("hub: the drop-down list keeps its plain look (%s)" % e, file=sys.stderr)
     v = c.view()
     if v is not None:
         v.setSpacing(1)
@@ -2616,7 +2617,7 @@ class Hub(QMainWindow):
             q = QLabel(t); q.setTextFormat(Qt.TextFormat.PlainText); return q
         hl = QLabel(L("Recensioni", "Reviews")); hl.setStyleSheet("color:#e8c878;font-weight:700;margin-top:8px;"); self._rev_box.addWidget(hl)
         for rv in reviews[:8]:
-            fr = QFrame(); fr.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border-radius:8px;}")
+            fr = QFrame(); fr.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border-radius:8px;}QLabel{background:transparent;border:none;}")
             fv = QVBoxLayout(fr); fv.setContentsMargins(10, 7, 10, 7); fv.setSpacing(2)
             stars = int(round((rv.get("rating", 0) or 0) / 20.0))
             hdr = testo(("★" * stars + "☆" * (5 - stars)) + "   " + (rv.get("summary") or ""))
@@ -2729,7 +2730,7 @@ class Hub(QMainWindow):
             allb.setStyleSheet("QPushButton{background:#9ccf6a;color:#10240a;border-radius:10px;padding:8px 20px;font-weight:800;}"); top.addWidget(allb)
         hw = QWidget(); hw.setLayout(top); self.p_lay.addWidget(hw)
         for backend, name, oldv, newv, _id in pacchetti:
-            row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}")
+            row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}QLabel{background:transparent;border:none;}")
             nm = QLabel(name); nm.setStyleSheet("color:#f1e3c6;font-weight:600;"); rl.addWidget(nm); rl.addWidget(badge(SRC_LABEL.get(backend, backend))); rl.addStretch(1)
             if newv: rl.addWidget(QLabel("→ %s" % newv))
             self.p_lay.addWidget(row)
@@ -2753,7 +2754,7 @@ class Hub(QMainWindow):
             self.p_lay.addWidget(av)
             for _b, name, oldv, newv, ident in firmware:
                 row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8)
-                row.setStyleSheet("QFrame{background:rgba(216,168,73,0.06);border:1px solid rgba(216,168,73,0.28);border-radius:10px;}")
+                row.setStyleSheet("QFrame{background:rgba(216,168,73,0.06);border:1px solid rgba(216,168,73,0.28);border-radius:10px;}QLabel{background:transparent;border:none;}")
                 nm = QLabel(name); nm.setStyleSheet("color:#f1e3c6;font-weight:600;"); rl.addWidget(nm)
                 if oldv: rl.addWidget(QLabel("%s → %s" % (oldv, newv or "?")))
                 rl.addStretch(1)
@@ -2889,7 +2890,7 @@ class Hub(QMainWindow):
         # backend switches
         bl = QLabel(L("Backend", "Backends")); bl.setStyleSheet("color:#e8c878;font-size:16px;font-weight:700;"); self.p_lay.addWidget(bl)
         for b, label, present in [("flatpak", "Flatpak", have("flatpak")), ("snap", "Snap", have("snap"))]:
-            row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}")
+            row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}QLabel{background:transparent;border:none;}")
             nl = QLabel(label); nl.setStyleSheet("color:#f1e3c6;font-weight:700;"); rl.addWidget(nl)
             if not present:
                 st = QLabel(L("(non installato)", "(not installed)")); st.setStyleSheet("color:#b9a07a;font-size:12px;"); rl.addWidget(st)
@@ -2903,7 +2904,7 @@ class Hub(QMainWindow):
         addb.setStyleSheet("QPushButton{background:rgba(216,168,73,0.18);color:#f1e3c6;border-radius:9px;padding:6px 14px;}"); h.addWidget(addb)
         hw = QWidget(); hw.setLayout(h); self.p_lay.addWidget(hw)
         for name, info, enabled, path in self._list_apt_repos():
-            row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}")
+            row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}QLabel{background:transparent;border:none;}")
             cb = QCheckBox(); cb.setChecked(enabled)
             if path:
                 # A one-line source: shown so the user sees it, but repo-enable
@@ -2922,7 +2923,7 @@ class Hub(QMainWindow):
         if have("flatpak"):
             fl = QLabel(L("Remote Flatpak", "Flatpak remotes")); fl.setStyleSheet("color:#e8c878;font-size:16px;font-weight:700;margin-top:8px;"); self.p_lay.addWidget(fl)
             for name, urlr in self._list_flatpak_remotes():
-                row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}")
+                row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}QLabel{background:transparent;border:none;}")
                 col = QVBoxLayout(); col.setSpacing(0); nl = QLabel(name); nl.setStyleSheet("color:#f1e3c6;font-weight:700;")
                 ul = QLabel(urlr); ul.setStyleSheet("color:#b9a07a;font-size:12px;"); col.addWidget(nl); col.addWidget(ul); rl.addLayout(col, 1); self.p_lay.addWidget(row)
         self.p_lay.addStretch(1); self.stack.setCurrentWidget(self.p_scroll)
@@ -3061,43 +3062,6 @@ class Hub(QMainWindow):
         self._ew.start()
 
 
-def _non_morire(tipo, valore, traccia):
-    u"""Un errore imprevisto si vede, non ammazza il programma.
-
-    ⚠️ PyQt6 chiama qFatal() quando una eccezione Python esce da uno slot, e
-    qFatal abortisce: e' il motivo per cui la issue #73 arrivava come core dump
-    da 9,8 MB invece che come messaggio. Con questo gancio la traccia va
-    comunque su stderr - quindi nel journal resta quello che restava prima - e
-    chi sta davanti allo schermo legge una frase invece di veder sparire la
-    finestra.
-    """
-    import traceback
-    # La traccia va SEMPRE nel log: e' da li' che questa segnalazione e'
-    # arrivata, dal journal di chi l'ha vista.
-    traceback.print_exception(tipo, valore, traccia)
-    if issubclass(tipo, (KeyboardInterrupt, SystemExit)):
-        return
-    # ⚠️ UNA finestra sola. Se l'errore nasce in qualcosa che si ripete (un
-    # ridisegno, un timer, un segnale che riparte) le modali si impilano e
-    # l'utente preme OK venti volte per riprendere in mano il programma: il
-    # crash sarebbe stato piu' gentile. Dalla seconda in poi resta il log.
-    if getattr(_non_morire, "_gia_detto", False):
-        return
-    _non_morire._gia_detto = True
-    try:
-        if QApplication.instance():
-            QMessageBox.warning(None, "SkillFishOS Hub",
-                                L("Qualcosa è andato storto:\n\n%s\n\nLa finestra resta aperta.",
-                                  "Something went wrong:\n\n%s\n\nThe window stays open.")
-                                % ("%s: %s" % (tipo.__name__, valore)))
-    except Exception:
-        # The dialog itself failed. This is the excepthook, the last place an
-        # error can be reported from, so there is nowhere left to report to and
-        # raising here would swap one lost error for another. The window stays
-        # open, which was the whole point of catching it.
-        pass
-
-
 def _new_theme(app, window, colours):
     """The desktop took another theme: the open window follows it. Every sheet
     is written again from its brass original, so nothing on the page is lost."""
@@ -3115,8 +3079,13 @@ def _new_theme(app, window, colours):
 
 
 def main():
-    sys.excepthook = _non_morire
-    app = QApplication(sys.argv); app.setApplicationName("SkillFishOS Hub"); app.setDesktopFileName("os.skillfish.hub"); app.setWindowIcon(QIcon(ICON_APP))
+    app = QApplication(sys.argv)
+    try:
+        from last_resort import install
+        install("SkillFishOS Hub")
+    except Exception:                       # an older skillfish-base: no message, but it stays open
+        sys.excepthook = traceback.print_exception
+    app.setApplicationName("SkillFishOS Hub"); app.setDesktopFileName("os.skillfish.hub"); app.setWindowIcon(QIcon(ICON_APP))
     # Kvantum draws a frame around bare QLabels; keep our text boxes flat.
     if qt_palette:
         app.setPalette(qt_palette())
