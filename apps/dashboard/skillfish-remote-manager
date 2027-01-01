@@ -160,7 +160,7 @@ QCheckBox{padding:5px}
 QCheckBox::indicator{width:16px;height:16px;border:1px solid #7a6034;border-radius:5px;background:#100c06}
 QCheckBox::indicator:checked{background:#d8a849;border-color:#d8a849;image:url(/usr/share/skillfish/ui/check-dark.svg)}
 QScrollBar:vertical{background:transparent;width:10px;margin:0}
-QScrollBar::handle:vertical{background:#5a4526;border-radius:5px;min-height:30px}
+QScrollBar::handle:vertical{background:#7a6034;border-radius:5px;min-height:30px}
 QScrollBar::add-line,QScrollBar::sub-line{height:0}
 QLabel#url{color:#e8c878;font-family:'DejaVu Sans Mono';font-weight:700}
 """
