@@ -874,3 +874,15 @@ def test_stop_reaches_the_engine(server, dash, engine):
     answer.close()
     conn.close()
     assert engine.gone.wait(20) and engine.sent < 20000
+
+
+def test_the_web_hub_answers_in_the_order_of_the_window(dash, monkeypatch):
+    def app(name, votes=0, cats=("Game",), ours=False, **more):
+        return dict({"key": "apt:" + name, "backend": "apt", "pkgid": name.lower(), "name": name, "summary": "",
+                     "rating_n": votes, "cats": list(cats), "ours": ours}, **more)
+    apps = [app("A launcher", summary="starts steam too"), app("Steam tools", 3), app("Steam", 900),
+            app("SkillFishOS base", cats=(), ours=True), app("SkillFishOS Hub", ours=True)]
+    monkeypatch.setattr(dash, "HUBCAT", dict(dash.HUBCAT, apps=apps, ready=True))
+    monkeypatch.setattr(dash.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(OSError()))
+    assert [a["name"] for a in dash.hub_search("steam")["results"]] == ["Steam", "Steam tools", "A launcher"]
+    assert [a["name"] for a in dash.hub_catalog({"ours": "1"})["apps"]] == ["SkillFishOS Hub", "SkillFishOS base"]

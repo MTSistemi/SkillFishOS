@@ -398,3 +398,26 @@ def test_every_package_of_ours_has_a_name_and_a_card(hub):
         assert name, "%s does not say which package it belongs to" % f.name
         described.add(name.group(1))
     assert not packages - described - set(hub.PARTS)
+
+
+def test_a_search_keeps_its_order_until_another_is_chosen(hub, monkeypatch):
+    def app(name, rating=0.0, votes=0, installed=False):
+        a = hub.App("apt", name.lower(), name.lower(), name, installed=installed)
+        a.rating, a.rating_n = rating, votes
+        return a
+    class Window:
+        cfg = {"sort": "name"}
+        _hist = [("home",), ("search", [], "")]
+        backend_on = staticmethod(lambda b: True)
+        _refresh_current = staticmethod(lambda: None)
+        _searching, _sorting, _sort_by, _visible = (
+            hub.Hub._searching, hub.Hub._sorting, hub.Hub._sort_by, hub.Hub._visible)
+    saved = []
+    monkeypatch.setattr(hub, "save_cfg", lambda c: saved.append(dict(c)))
+    w, apps = Window(), [app("Steam", 4.0, 900), app("Aaa", 5.0, 1, True), app("Game")]
+    assert [a.name for a in w._visible(apps)] == ["Steam", "Aaa", "Game"]
+    w._sort_by("name")
+    assert [a.name for a in w._visible(apps)] == ["Aaa", "Game", "Steam"] and not saved   # only for this search
+    w._hist = [("installed",)]
+    w._sort_by("rating")
+    assert [a.name for a in w._visible(apps)] == ["Steam", "Aaa", "Game"] and saved[-1]["sort"] == "rating"
