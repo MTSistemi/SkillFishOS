@@ -296,6 +296,34 @@ def test_the_gpu_is_found_whatever_its_number(box, number):
     assert "47 C  1500 MHz  30 W  64 MiB" in box.run("sh", game).stdout
 
 
+REGULATORS = {"name": "bc250_vrm", "in0_input": 12130, "in1_input": 1042, "in2_input": 981, "curr1_input": 12300,
+              "curr2_input": 90000, "temp1_input": 44000, "temp2_input": 51000}
+
+
+def chips(top, *described):
+    for n, files in enumerate(described):
+        (top / ("hwmon%d" % n)).mkdir(parents=True)
+        for name, text in files.items():
+            (top / ("hwmon%d" % n) / name).write_text("%s\n" % text)
+    return top
+
+
+def test_the_voltage_regulators_are_read_where_they_are(box):
+    top = drm(box.tmp, 0)
+    near = {"name": "nct6686", "temp3_input": 48000, "fan2_input": 1300}
+
+    def everything(hwmon):
+        hud = box.script(BIN / "skillfish-hud-val", **{"/sys/class/drm": top, "/sys/class/hwmon": hwmon})
+        lines = box.run("bash", hud, "all").stdout.split("\n")
+        said = dict(line.split(" ", 1) for line in lines if " " in line)
+        assert said["vrm_temp"] == box.run("bash", hud, "vrm_temp").stdout.strip()
+        return [said[k] for k in ("vrm_temp", "vin", "cpu_a", "gpu_a", "cpu_mv")]
+    assert everything(chips(box.tmp / "new", near, REGULATORS)) == ["51", "12.13", "12.3", "90.0", "1042"]
+    # an older kernel: the sensor the board has near them, and nothing made up
+    assert everything(chips(box.tmp / "old", near)) == ["48", "", "", "", ""]
+    assert everything(chips(box.tmp / "pc", {"name": "coretemp", "temp1_input": 50000})) == [""] * 5
+
+
 def test_the_cluster_reads_the_gpu_whatever_its_number(box):
     top = drm(box.tmp, 1)
     m = module(box.script(BIN / "skillfish-cluster", **{"/sys/class/drm": top}), "sf_cluster_card")

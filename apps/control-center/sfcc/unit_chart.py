@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import QSizePolicy, QWidget
 from . import style
 from .common import L
 
-DECIMALI = {"°C": 1, "%": 0, "rpm": 0, "W": 1, "V": 3, "MHz": 0, "mV": 0, "MB": 0}
+DECIMALI = {"°C": 1, "%": 0, "rpm": 0, "W": 1, "A": 1, "V": 2, "MHz": 0, "mV": 0, "MB": 0}
 
 
 def _passo_bello(campo, tacche=5):
@@ -44,7 +44,7 @@ class GraficoUnita(QWidget):
     FINESTRA = 300
 
     def __init__(self, titolo, unita, serie, y_min=None, y_max=None, parent=None,
-                 minimo=0.0):
+                 minimo=0.0, rare=()):
         super().__init__(parent)
         # ⚠️ `minimo` IS THE SMALLEST SPAN THE AXIS CAN SHOW, and it is what keeps
         # an idle machine from looking agitated. Without a floor under the span,
@@ -54,6 +54,7 @@ class GraficoUnita(QWidget):
         # are not.
         self.minimo = float(minimo or 0.0)
         self.titolo, self.unita = titolo, unita
+        self.rare = set(rare)        # in the legend only once they have a reading
         self.serie = [(k, e, QColor(c)) for k, e, c in serie]
         self.punti = dict((k, []) for k, _e, _c in self.serie)
         self.visibile = dict((k, True) for k, _e, _c in self.serie)
@@ -175,6 +176,8 @@ class GraficoUnita(QWidget):
         """
         voci = []
         for k, e, c in self.serie:
+            if k in self.rare and not self.punti[k]:
+                continue
             v = self.valore_a(k, self.cursore_t) if self.cursore_t is not None else self.ultimo(k)
             voci.append([k, c, v, e, "—" if v is None else ("%." + str(dec) + "f") % v])
 

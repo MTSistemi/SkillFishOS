@@ -1348,6 +1348,39 @@ def test_the_power_of_the_chip_is_not_called_gpu(monkeypatch, apu, sampler, expe
     assert (v.get("apu_w"), v.get("gpu_w")) == expected
 
 
+def test_the_charts_of_the_regulators_are_there_only_with_their_readings(window, monkeypatch, tmp_path):
+    monitor, common = module("monitor"), module("monitor").hwmon_valore.__globals__
+    monkeypatch.setattr(monitor.Campionatore, "start", lambda self: None)
+    p = window("monitor").pagine["monitor"]
+    rare = [p.grafici["amp"], p.grafici["vin"]]
+    sample = dict.fromkeys(monitor.REC_KEYS, None)
+    sample.update(_t=1000.0, _threads=[], gpu_mv=900, vrm_temp=48.0)
+    p._campione(dict(sample))
+    assert [g.isHidden() for g in rare] == [True, True] and not p.grafici["fan"].isHidden()
+    volts = p.grafici["volt"]
+
+    def legend():
+        return [k for k, _c, _v, _t in volts._voci(volts.fontMetrics(), 900, 0)]
+    assert legend() == ["gpu_mv", "soc_mv"]
+
+    chip = {"in0_input": 12130, "in1_input": 1042, "curr1_input": 12300, "curr2_input": 0, "temp1_input": 44000,
+            "temp2_input": 51000}
+    monkeypatch.setitem(common, "hwmon_valore", lambda name, what: chip.get(what) if name == "bc250_vrm" else None)
+    read = common["regulators"]()
+    assert read == {"vin": 12.13, "cpu_mv": 1042, "vrm_temp": 51.0, "cpu_a": 12.3, "gpu_a": 0.0}
+    p._campione(dict(sample, _t=1001.0, **read))
+    assert [g.isHidden() for g in rare] == [False, False] and legend() == ["gpu_mv", "soc_mv", "cpu_mv"]
+    at = [p.g.getItemPosition(p.g.indexOf(w)) for w in p.in_page + [p.barre]]
+    assert len({(r, c) for r, c, _h, _w in at}) == len(at) and at[-1][0] > at[-2][0]
+
+    # a recording made elsewhere has no such columns, and its charts go away
+    (tmp_path / "old.sfmon").write_text("t_sec,gpu_mv\n0,900\n1,905\n")
+    p._carica(str(tmp_path / "old.sfmon"))
+    assert [g.isHidden() for g in rare] == [True, True]
+    monkeypatch.setitem(common, "hwmon_valore", lambda name, what: None)
+    assert common["regulators"]() == {}
+
+
 def test_a_sensor_that_appears_keeps_the_ticks_not_saved(window):
     p = window("ventola").pagine["ventola"]
     p.conf = {"sorgente": ["cpu"]}
