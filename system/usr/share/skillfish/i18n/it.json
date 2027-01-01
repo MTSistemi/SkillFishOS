@@ -1442,6 +1442,7 @@
  "the password just generated was not accepted": "la password appena generata non è stata accettata",
  "the power limits have to rise: ok < max, and max no higher than %d W": "i limiti di potenza devono crescere: ok < max, e max non oltre %d W",
  "the reading is started when needed": "la lettura si accende quando serve",
+ "the saved map makes no sense: all of them on.": "la mappa salvata non si legge: accese tutte.",
  "the temperature limits have to rise: ok < max < breaking": "le soglie di temperatura devono crescere: ok < max < rottura",
  "the two passwords do not match": "le due password non coincidono",
  "the umr register database is missing: reinstall skillfish-tuner": "manca il database dei registri di umr: reinstalla skillfish-tuner",

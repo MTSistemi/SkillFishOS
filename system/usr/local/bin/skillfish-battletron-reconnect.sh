@@ -19,7 +19,7 @@ if [ -z "$MAC" ]; then
     exit 0
 fi
 
-have_input() {  # joystick "Pro Controller" funzionante presente?
+have_input() {  # is there a "Pro Controller" joystick that works?
   awk 'BEGIN{RS="";IGNORECASE=1} /Name=.*Pro Controller/ && /Handlers=.*js/ {f=1} END{exit !f}' /proc/bus/input/devices
 }
 is_connected() {
@@ -28,14 +28,14 @@ is_connected() {
 
 while true; do
   if have_input; then
-    sleep 6; continue                              # gia' funziona: controllo blando
+    sleep 6; continue                              # it works already: look again now and then
   fi
   # ONE connection attempt, and WAIT for the result (bluetoothctl connect blocks)
   timeout 20 bluetoothctl connect "$MAC" >/dev/null 2>&1
   # let hid_nintendo finish the handshake (slow clone)
   for _ in 1 2 3 4 5 6; do have_input && break; sleep 2; done   # up to ~12s
   if have_input; then
-    continue                                       # riuscito
+    continue                                       # done
   fi
   # connected but init failed -> clean up for the next round
   if is_connected; then

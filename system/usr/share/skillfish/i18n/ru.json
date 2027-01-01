@@ -1720,6 +1720,7 @@
  "the password just generated was not accepted": "только что созданный пароль не принят",
  "the power limits have to rise: ok < max, and max no higher than %d W": "пределы мощности должны возрастать: ok < max, и max не выше %d Вт",
  "the reading is started when needed": "чтение включается, когда нужно",
+ "the saved map makes no sense: all of them on.": "сохранённая карта не читается: включены все.",
  "the system half needs root: only the launchers are done": "системной половине нужен root: сделаны только программы запуска",
  "the system is not on a subvolume: nothing that can be restored": "система не на подтоме: восстанавливать нечего",
  "the system is not on btrfs: there is nothing to restore here. From the live USB stick use --disks": "система не на btrfs: здесь нечего восстанавливать. С live-флешки используйте --disks",

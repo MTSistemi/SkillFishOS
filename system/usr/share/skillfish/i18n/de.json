@@ -1720,6 +1720,7 @@
  "the password just generated was not accepted": "das eben erzeugte Passwort wurde nicht angenommen",
  "the power limits have to rise: ok < max, and max no higher than %d W": "die Leistungsgrenzen müssen ansteigen: ok < max, und max höchstens %d W",
  "the reading is started when needed": "die Messung wird bei Bedarf gestartet",
+ "the saved map makes no sense: all of them on.": "die gespeicherte Zuordnung ist nicht lesbar: alle eingeschaltet.",
  "the system half needs root: only the launchers are done": "die Systemhälfte braucht root-Rechte: nur die Starter werden umgestellt",
  "the system is not on a subvolume: nothing that can be restored": "das System liegt nicht auf einem Subvolume: nichts, was sich wiederherstellen lässt",
  "the system is not on btrfs: there is nothing to restore here. From the live USB stick use --disks": "das System liegt nicht auf btrfs: hier gibt es nichts wiederherzustellen. Vom Live-USB-Stick aus --disks verwenden",

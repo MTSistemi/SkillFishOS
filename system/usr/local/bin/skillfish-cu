@@ -163,7 +163,13 @@ cmd_boot(){ # what the unit runs
   # file must not leave the board with fewer CU than its owner expects.
   local rows; rows=$(righe_salvate)
   if [ -n "$rows" ] && [ "$(echo $rows | wc -w)" = 4 ]; then
-    apply_rows $rows && riporta
+    apply_rows $rows
+    case $? in
+      0) riporta; return ;;
+      2) echo "skillfish-cu: $(L "la mappa salvata non si legge: accese tutte." "the saved map makes no sense: all of them on.")" >&2 ;;
+      *) return 1 ;;      # umr did not write: a pair left off on purpose stays off
+    esac
+    apply_uniform $FULL && riporta 40
   else
     apply_uniform $FULL
     riporta 40

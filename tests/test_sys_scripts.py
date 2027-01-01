@@ -958,3 +958,42 @@ def test_the_desktop_repair_takes_from_testing_only_on_sid(box, suite, asks_test
     assert ("Debian testing" in r.stdout) is asks_testing
     assert len([c for c in box.called("apt-get") if "update" in c]) == (3 if asks_testing else 1)
     assert not temporary.exists()
+
+
+@pytest.mark.parametrize("rows, works, code, written", [
+    ("31 31 31 99", True, 0, {"0x1f"}),                     # edited by hand, badly: all of them on
+    ("31 31 7 15", True, 0, {"0x1f", "0x7", "0xf"}),
+    ("31 31 7 15", False, 1, set()),                        # umr refuses: nothing else is tried
+])
+def test_a_saved_map_that_makes_no_sense_does_not_leave_cus_off(box, rows, works, code, written):
+    box.fake("id", "echo 0")
+    log = box.tmp / "written"
+    box.fake("umr", 'case "$3" in -w) %s; echo "$5" >> %s;; *) echo 0x0000001f;; esac' % (
+        ":" if works else "exit 1", log))
+    (box.tmp / "cu-boot.conf").write_text("rows=%s\n" % rows)
+    s = box.script(BIN / "skillfish-cu", **{
+        "UMR=/usr/local/bin/umr": "UMR=%s" % (box.bin / "umr"), "RUN=/run/skillfish": "RUN=%s" % (box.tmp / "run"),
+        "/etc/skillfish/cu-boot.conf": box.tmp / "cu-boot.conf"})
+    r = box.run("bash", s, "boot")
+    assert r.returncode == code, r.stderr
+    got = set(log.read_text().split()) - {"0x0"} if log.exists() else set()
+    assert got == written
+    assert ("all of them on" in r.stderr) is rows.endswith("99")
+
+
+@pytest.mark.parametrize("ours, ceiling", [(True, "1900"), (False, "2000")])
+def test_the_freeze_log_says_the_ceiling_that_was_in_use(box, ours, ceiling):
+    box.fake("systemctl", "exit %d" % (0 if ours else 1))
+    box.fake("skillfish-is-bc250", "exit 0")
+    (box.tmp / "stock.toml").write_text(CURVE % 1000)
+    (box.tmp / "ours.json").write_text('{\n "curva": [[350, 700], [2100, 1050]],\n "freq_max": 1900,\n "freq_min": 350\n}\n')
+    (box.tmp / "state").mkdir()
+    (box.tmp / "state/detector-armed").write_text("")
+    s = box.script(BIN / "skillfish-freeze-check.sh", **{
+        "STATO=/var/lib/skillfish": "STATO=%s" % (box.tmp / "state"),
+        "/var/log/skillfish-freeze.log": box.tmp / "freeze.log", "/run/skillfish-freeze-detected": box.tmp / "flag",
+        "/usr/local/bin/skillfish-is-bc250": box.bin / "skillfish-is-bc250",
+        "/etc/cyan-skillfish-governor/config.toml": box.tmp / "stock.toml",
+        "/etc/skillfish-vf-governor.json": box.tmp / "ours.json"})
+    assert box.run("bash", s, "boot").returncode == 0
+    assert "gpu_max=%sMHz" % ceiling in (box.tmp / "freeze.log").read_text()

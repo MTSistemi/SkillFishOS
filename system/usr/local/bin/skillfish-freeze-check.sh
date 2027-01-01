@@ -61,6 +61,12 @@ registra() {
         # [[safe-points]] header and grepped any number out of it, which only
         # works as long as frequency stays the first key of the block.
         gpu=$(mhz /etc/cyan-skillfish-governor/config.toml | sort -n | tail -1)
+        # with our own governor the ceiling is in its file, and the one above is
+        # what the stock governor would use
+        if systemctl is-enabled -q skillfish-vf-governor.service 2>/dev/null; then
+            gpu=$(sed -n 's/.*"freq_max"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' \
+                  /etc/skillfish-vf-governor.json 2>/dev/null | head -1)
+        fi
         dettagli=" cpu=${cpu:-?}MHz gpu_max=${gpu:-?}MHz"
     else
         profilo=generic

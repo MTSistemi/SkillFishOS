@@ -1720,6 +1720,7 @@
  "the password just generated was not accepted": "a senha recém-gerada não foi aceita",
  "the power limits have to rise: ok < max, and max no higher than %d W": "os limites de potência precisam crescer: ok < max, e max no máximo %d W",
  "the reading is started when needed": "a leitura liga quando é preciso",
+ "the saved map makes no sense: all of them on.": "o mapa salvo não pode ser lido: todas ligadas.",
  "the system half needs root: only the launchers are done": "a metade do sistema precisa de root: só os lançadores são feitos",
  "the system is not on a subvolume: nothing that can be restored": "o sistema não está em um subvolume: nada que possa ser restaurado",
  "the system is not on btrfs: there is nothing to restore here. From the live USB stick use --disks": "o sistema não está em btrfs: aqui não há nada para restaurar. Pelo pendrive live, use --disks",
