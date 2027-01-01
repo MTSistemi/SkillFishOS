@@ -26,6 +26,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Command line tools and notices follow the language of the system, and speak English where there is no translation. All nine languages are there, `skillfish-rollback` included.
 
 ### Fixed
+- FSR 4 could flicker and stay coarse until the next restart, as seen on a BC-250 of the community: its compute shaders got wrong wave numbers (Mesa patch by erewego).
 - A video in the browser, or any steady movement on the desktop, held the GPU of the BC-250 at 2100 MHz: 84 W instead of 34. Games and AI models run as fast as before.
 - ROCm no longer takes the BC-250 down (kernel patch 0325, with 7.4.1).
 - `sudo skillfish-rollback`, `skillfish-cu` and the other commands of the guides answered *command not found* since Debian shortened the path of `sudo`.
@@ -33,7 +34,8 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - **Fan control on a new BC-250** drove an output with nothing attached, so the curve had no effect. The output is now the one of the fan that turns, also for who has the wrong one saved, and processor and GPU are the temperatures to start from.
 - *Test PWM* watches the fan of the output being tested, not the first one that turns.
 - A ZeroTier source that is switched off no longer counts as one: the button adds the working one.
-- German, French and Brazilian Portuguese speak to the reader in one way only, in the applications, in the Remote Manager and on the website.- Profiles set the fan without opening its page first.
+- German, French and Brazilian Portuguese speak to the reader in one way only, in the applications, in the Remote Manager and on the website.
+- Profiles set the fan without opening its page first.
 - ISO: the installer asks once more before it starts writing on the disk.
 - In AI mode the button that brings the desktop back is always in the Remote Manager, even with the AI card off.
 - Remote Manager: the *Turbo* and *Crazy* presets named a GPU clock, 2200 MHz, over the 2100 they set; two addresses of the API that no page used, and that moved the GPU to 2200 MHz, are gone.
