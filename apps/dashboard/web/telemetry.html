@@ -149,6 +149,7 @@
   const INGLESE = {
     t_temp: "Temperature", t_load: "Load", t_freq: "Frequency",
     t_pow: "Power", t_volt: "Voltage", t_fan: "Fan",
+    t_amp: "Current draw", t_vin: "12 V input",
     t_percore: "Per core/thread frequency", m_telem: "Telemetry",
     c_off: "off", c_avg: "avg", c_online: "online",
     mem_tit: "GDDR6 memory", mem_go: "Read the memory", mem_stop: "Stop reading",
@@ -161,34 +162,14 @@
     const en = INGLESE[k] || rip || k;
     return VOCI[en] || en;
   };
-
-  const box = $("#grafici"), grafici = [];
-  function costruisci() {
-    box.innerHTML = "";
-    grafici.length = 0;
-    TELEM.forEach(spec => {
-      const el = document.createElement("div");
-      el.className = "chart";
-      const etichette = spec.s.map(s =>
-        `<span ${SF.ink(s.c)}>${s.l} <b data-k="${s.k}">–</b></span>`).join(" ");
-      el.innerHTML = `<div class="lab"><span>${T(spec.t)} (${spec.u})</span>` +
-                     `<span>${etichette}</span></div><canvas></canvas>`;
-      box.appendChild(el);
-      grafici.push({ spec, m: new Mini($("canvas", el), spec.s), el });
-    });
-  }
+  window.T = T;         // telem.js writes with it: without, the cores have no min, avg and max
 
   function collega() {
+    const charts = telemCharts($("#grafici"));
+    window.addEventListener("resize", charts.draw);
     telemStream(v => {
       try { renderCores($("#cores"), v.cpu_threads); } catch (e) {}
-      grafici.forEach(g => {
-        g.m.push(g.spec.s.map(s => v[s.k]));
-        g.spec.s.forEach(s => {
-          const b = g.el.querySelector(`[data-k="${s.k}"]`);
-          if (b && v[s.k] != null) b.textContent = Math.abs(v[s.k]) >= 10
-            ? Math.round(v[s.k]) : v[s.k].toFixed(2);
-        });
-      });
+      charts(v);
     }, on => {
       $("#live").classList.toggle("off", !on);
       $("#live").textContent = on ? T("live", "live") : T("x_off", "stopped");
@@ -202,7 +183,6 @@
       document.title = "SkillFishOS " + T("m_telem", "Telemetry");
       $("#tit").textContent = T("m_telem", "Telemetry");
       $("#lab-core").textContent = T("t_percore", "Per-core frequency") + " (MHz)";
-      costruisci();
       collega();
       $("#mem-tit").textContent = T("mem_tit", "GDDR6 memory") + " (°C)";
       memCostruisci();
@@ -516,7 +496,6 @@
   fetch("/api/status").then(r => r.json())
     .then(s => { $("#host").textContent = (s && s.host) || ""; })
     .catch(() => {});
-  window.addEventListener("resize", () => grafici.forEach(g => g.m.draw()));
 })();
 </script>
 </body></html>

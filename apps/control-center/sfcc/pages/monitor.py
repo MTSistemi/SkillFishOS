@@ -27,7 +27,7 @@ from PyQt6.QtWidgets import (QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxL
                              QWidget)
 
 from .. import style
-from ..common import L, battito, giri_ventola, gradi_cpu, hwmon_valore, ventola_viva
+from ..common import L, battito, giri_ventola, gradi_cpu, hwmon_valore, regulators, ventola_viva
 from ..helper import in_sfondo
 from ..window import PaginaBase
 from ..unit_chart import GraficoUnita
@@ -64,13 +64,22 @@ GRAFICI = [
         ("apu_w", "APU", style.OTTONE), ("cpu_w", "CPU", style.PALETTE["lime"]),
         ("gpu_w", "GPU", style.COL_VOLT)], 0, None, 0),
     ("volt", ("Tensioni", "Voltages"), "mV", [
-        ("gpu_mv", "GPU", style.COL_VOLT), ("soc_mv", "SoC", style.PALETTE["copper"])], None, None, 300.0),
+        ("gpu_mv", "GPU", style.COL_VOLT), ("soc_mv", "SoC", style.PALETTE["copper"]),
+        ("cpu_mv", "CPU", style.PALETTE["lime"])], None, None, 300.0),
     ("fan", ("Ventola", "Fan"), "rpm", [("fan", ("Giri", "Speed"), style.COL_RPM)], 0, None, 0),
+    ("amp", ("Corrente assorbita", "Current draw"), "A", [
+        ("cpu_a", "CPU", style.PALETTE["lime"]), ("gpu_a", "GPU", style.COL_VOLT)], 0, None, 0),
+    # what the power supply really delivers: it is the first number to look at when
+    # a board switches itself off under load
+    ("vin", ("Ingresso 12 V", "12 V input"), "V", [("vin", "12 V", style.OTTONE)], None, None, 1.0),
     ("mem", ("Memoria", "Memory"), "MB", [
         ("ram_used", "RAM", style.PALETTE["yellow"]), ("vram_used", "VRAM", style.OTTONE),
         ("gtt_used", "GTT", style.PALETTE["copper"])], 0, None, 0),
 ]
 REC_KEYS = [k for _g, _t, _u, serie, _lo, _hi, _m in GRAFICI for k, _e, _c in serie]
+# The voltage regulators can be read on the BC-250 from kernel 7.4.1 on: elsewhere
+# these lines and charts are not shown, unless a recording that is opened has them.
+RARE = ("cpu_mv", "cpu_a", "gpu_a", "vin")
 # ⚠️ Old recordings called the package draw "gpu_w". From now on that name
 # means the GPU only, so an earlier recording reopened here would show 30 W on
 # the GPU line. There is no way to guess which of the two an old file is, and
@@ -237,6 +246,7 @@ def leggi_tutto(apu=False):
     v.update(potenze())
     v["gpu_mv"] = hwmon_valore("amdgpu", "in0_input")
     v["soc_mv"] = hwmon_valore("amdgpu", "in1_input")
+    v.update(regulators())
     # the one real fan: the first that turns
     v["fan"] = None
     for n in range(1, 9):
@@ -1150,7 +1160,7 @@ class Pagina(PaginaBase):
         self.g.setSpacing(8)
         for chiave, titolo, unita, serie, lo, hi, minimo in GRAFICI:
             ser = [(k, (L(*e) if isinstance(e, tuple) else e), c) for k, e, c in serie]
-            gr = GraficoUnita(L(*titolo), unita, ser, lo, hi, minimo=minimo)
+            gr = GraficoUnita(L(*titolo), unita, ser, lo, hi, gabbia, minimo=minimo, rare=RARE)
             gr.cursore_mosso.connect(self._cursore)
             self.grafici[chiave] = gr
         if gddr6_disponibile():
@@ -1161,16 +1171,21 @@ class Pagina(PaginaBase):
             self._giro_mem.timeout.connect(self.scheda_mem.aggiorna)
         self.barre = BarreCore()
         self.colonne = 0
+        self.in_page = []
         self._disponi(2)
         scorri.setWidget(gabbia)
         v.addWidget(scorri, 1)
 
     def _disponi(self, n):
         """The charts in n columns (two when wide, one when narrow)."""
-        if n == self.colonne:
+        grafici = [gr for gr in self.grafici.values()
+                   if gr.ha_dati() or not all(k in RARE for k, _e, _c in gr.serie)]
+        if (n, grafici) == (self.colonne, self.in_page):
             return
-        grafici = [self.grafici[k] for k, *_r in GRAFICI]
-        for w in grafici + [self.barre] + ([self.scheda_mem] if self.scheda_mem else []):
+        self.in_page = grafici
+        for gr in self.grafici.values():
+            gr.setVisible(gr in grafici)
+        for w in list(self.grafici.values()) + [self.barre] + ([self.scheda_mem] if self.scheda_mem else []):
             self.g.removeWidget(w)
         for c in range(2):
             self.g.setColumnStretch(c, 0)
@@ -1235,6 +1250,7 @@ class Pagina(PaginaBase):
         if self._vista is None:
             for gr in self.grafici.values():
                 gr.campiona(t, vals)
+            self._disponi(self.colonne)
             self.barre.push(vals.get("_threads"))
         if self._rec:
             wtr, _fh, rows, t0 = self._rec
@@ -1395,6 +1411,7 @@ class Pagina(PaginaBase):
         self._vista_path = path
         for gr in self.grafici.values():
             gr.carica(righe)
+        self._disponi(self.colonne)
         self.scrub.blockSignals(True)
         self.scrub.setRange(0, len(righe) - 1)
         self.scrub.setValue(len(righe) - 1)

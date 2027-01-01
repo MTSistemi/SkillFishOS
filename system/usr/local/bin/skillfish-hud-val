@@ -22,6 +22,10 @@ hw(){ for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = "$
 # carries the fan tacho, so pick by the node we actually need, not by first match.
 hw_with(){ for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = "$1" ] && [ -e "$h/$2" ] && { echo "$h"; return; }; done; }
 
+# The voltage regulators of the BC-250, from kernel 7.4.1 on. The chip is looked for
+# once: "all" asks for five of its numbers.
+vrm(){ [ -n "${VRM+x}" ] || VRM=$(hw bc250_vrm); [ -n "$VRM" ] && cat "$VRM/$1" 2>/dev/null; }
+
 # --- the three power figures, read from whoever publishes them ---------------
 # ⚠️ THIS FILE NO LONGER READS gpu_metrics, AND MUST NOT GO BACK TO IT. Every read
 # of that file is a message to the SMU. On 20/09/2026 this function read it three
@@ -162,7 +166,17 @@ get(){
     gpu_mv) v=$(cat "$GHW/in0_input" 2>/dev/null)
             [ -z "$v" ] && v=$(primo "$(drm_any in0_input)")
             [ -n "$v" ] && echo "$v" ;;
-    cpu_mv) cat "$GHW/in1_input" 2>/dev/null ;;   # vddnb = APU SoC/uncore (CPU-side) rail; nct6686 Vcore reads 0 on the BC-250
+    # The regulator measures the processor itself. Without it there is vddnb, the
+    # SoC/uncore rail of the APU: the Vcore of the nct6686 reads 0 on the BC-250.
+    cpu_mv) v=$(vrm in1_input)
+            [ -n "$v" ] && echo "$v" || cat "$GHW/in1_input" 2>/dev/null ;;
+    # The hottest of the two regulators, or the sensor the board has near them.
+    vrm_temp) v=$( { vrm temp1_input; vrm temp2_input; } | sort -n | tail -1)
+              [ -z "$v" ] && v=$(cat "$(hw_with nct6686 temp3_input)/temp3_input" 2>/dev/null)
+              [ -n "$v" ] && echo "$v" | awk '$1>0{printf "%.0f",$1/1000}' ;;
+    vin) vrm in0_input | awk '{printf "%.2f",$1/1000}' ;;
+    cpu_a) vrm curr1_input | awk '{printf "%.1f",$1/1000}' ;;
+    gpu_a) vrm curr2_input | awk '{printf "%.1f",$1/1000}' ;;
     vram) v=$(cat "$GPU/mem_info_vram_used" 2>/dev/null)
           [ -z "$v" ] && v=$(primo "$(drm_any mem_info_vram_used)")
           [ -n "$v" ] && echo "$v" | awk '{printf "%.0f",$1/1048576}' ;;
@@ -208,7 +222,8 @@ get(){
 }
 
 if [ "$1" = "all" ]; then
-  for k in cpu_temp gpu_temp cpu_mhz gpu_freq gpu_mv cpu_mv gpu_power cpu_power apu_power fan fan_all fan_gpu vram vram_tot vram_mhz ram_mhz gpu_util cu kernel; do
+  VRM=$(hw bc250_vrm)
+  for k in cpu_temp gpu_temp vrm_temp cpu_mhz gpu_freq gpu_mv cpu_mv vin cpu_a gpu_a gpu_power cpu_power apu_power fan fan_all fan_gpu vram vram_tot vram_mhz ram_mhz gpu_util cu kernel; do
     printf '%s %s\n' "$k" "$(get "$k")"
   done
   exit 0

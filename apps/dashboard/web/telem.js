@@ -35,7 +35,9 @@ function niceScale(lo, hi, ticks) {
 }
 
 class Mini {
-  constructor(canvas, series) { this.c = canvas; this.series = series; this.data = series.map(() => []); this.max = 90;
+  // span: the least the y axis covers
+  constructor(canvas, series, span) { this.c = canvas; this.span = span || 0;
+    this.series = series; this.data = series.map(() => []); this.max = 90;
     // Per-series switches, for a chart whose legend lives outside it in clickable
     // tiles (the GDDR6 card). A hidden series leaves the y axis too, so isolating
     // one line actually zooms it instead of keeping the others' scale. Same
@@ -47,7 +49,9 @@ class Mini {
     if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
     const x = cv.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
     let all = []; this.data.forEach((d, i) => { if (this.visibili[i] !== false) all = all.concat(d); }); if (!all.length) return;
-    const sc = niceScale(Math.min(...all), Math.max(...all), 4);   // padding included
+    let least = Math.min(...all), most = Math.max(...all);
+    if (most - least < this.span) { const mid = (least + most) / 2; least = mid - this.span / 2; most = mid + this.span / 2; }
+    const sc = niceScale(least, most, 4);   // padding included
     let lo = sc.lo, hi = sc.hi;
     // plot area: a left gutter carries the y-axis values, otherwise the scale is unreadable
     const gx = 40, gw = Math.max(4, w - gx - 3), gy = 7, gh = Math.max(4, h - 14), span = hi - lo;
@@ -129,7 +133,8 @@ function telemStream(data, up) {
 }
 
 const TELEM = [
-  { t: "t_temp", u: "°C", s: [{ k: "cpu_temp", l: "CPU", c: "#e8c878" }, { k: "gpu_temp", l: "GPU", c: "#e07b39" }] },
+  { t: "t_temp", u: "°C", s: [{ k: "cpu_temp", l: "CPU", c: "#e8c878" }, { k: "gpu_temp", l: "GPU", c: "#e07b39" },
+                             { k: "vrm_temp", l: "VRM", c: "#e88fb0", rare: true }] },
   { t: "t_load", u: "%", s: [{ k: "cpu_load", l: "CPU", c: "#5fd24f" }, { k: "gpu_util", l: "GPU", c: "#49b6e0" }] },
   { t: "t_freq", u: "MHz", s: [{ k: "cpu_mhz", l: "CPU", c: "#9bd24f" }, { k: "gpu_freq", l: "GPU", c: "#49b6e0" }] },
   { t: "t_pow", u: "W", s: [{ k: "apu_power", l: "APU", c: "#d8a849" },
@@ -137,4 +142,43 @@ const TELEM = [
                             { k: "gpu_power", l: "GPU", c: "#49b6e0" }] },
   { t: "t_volt", u: "mV", s: [{ k: "gpu_mv", l: "GPU", c: "#c98be0" }, { k: "cpu_mv", l: "CPU", c: "#e8a878" }] },
   { t: "t_fan", u: "RPM", s: [{ k: "fan", l: "FAN", c: "#d8a849" }] },
+  // the voltage regulators of the BC-250, from kernel 7.4.1 on
+  { t: "t_amp", u: "A", s: [{ k: "cpu_a", l: "CPU", c: "#9bd24f", rare: true }, { k: "gpu_a", l: "GPU", c: "#49b6e0", rare: true }] },
+  { t: "t_vin", u: "V", span: 1, s: [{ k: "vin", l: "12 V", c: "#d8a849", rare: true }] },
 ];
+
+function telemText(unit, v) {
+  return unit === "V" ? v.toFixed(2) : Math.abs(v) >= 10 ? Math.round(v) : v.toFixed(2);
+}
+
+// The charts of both pages, drawn inside `box`. Returns what to call with each
+// sample; its draw() is for when the page changes size. A `rare` reading is one that not every machine has: its line, and its
+// chart when it has nothing else, appear with the first value.
+function telemCharts(box) {
+  const charts = TELEM.map(spec => {
+    const el = document.createElement("div"); el.className = "chart";
+    const labels = spec.s.map(s =>
+      `<span ${SF.ink(s.c)} data-s="${s.k}">${s.l} <b class="val" data-k="${s.k}">–</b></span>`).join(" ");
+    el.innerHTML = `<div class="lab"><span>${T(spec.t)} (${spec.u})</span><span>${labels}</span></div><canvas></canvas>`;
+    box.appendChild(el);
+    const m = new Mini($("canvas", el), spec.s, spec.span);
+    // no line before the first value: it would say zero, and nobody measured zero
+    m.visibili.fill(false);
+    spec.s.filter(s => s.rare).forEach(s => { $(`[data-s="${s.k}"]`, el).style.display = "none"; });
+    if (spec.s.every(s => s.rare)) el.style.display = "none";
+    return { spec, m, el };
+  });
+  const push = v => charts.forEach(({ spec, m, el }) => {
+    spec.s.forEach((s, i) => {
+      if (v[s.k] == null) return;
+      if (!m.visibili[i]) {
+        m.visibili[i] = true; m.data[i] = m.data[i].map(() => v[s.k]);
+        el.style.display = $(`[data-s="${s.k}"]`, el).style.display = "";
+      }
+      $(`[data-k="${s.k}"]`, el).textContent = telemText(spec.u, v[s.k]);
+    });
+    m.push(spec.s.map(s => v[s.k]));
+  });
+  push.draw = () => charts.forEach(c => c.m.draw());
+  return push;
+}

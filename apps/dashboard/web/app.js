@@ -233,6 +233,8 @@ const STR = {
   t_freq: { it: "Frequenza", en: "Frequency", pl: "Częstotliwość", uk: "Частота", ru: "Частота", es: "Frecuencia", pt: "Frequência", de: "Takt", fr: "Fréquence" }, t_pow: { it: "Potenza", en: "Power", pl: "Moc", uk: "Потужність",
                                                                                              ru: "Мощность", es: "Potencia", pt: "Potência", de: "Leistungsaufnahme",
                                                                                                                                                             fr: "Puissance" },
+  t_amp: { it: "Corrente", en: "Current draw", pl: "Pobór prądu", uk: "Струм", ru: "Ток", es: "Corriente", pt: "Corrente", de: "Strom", fr: "Courant" },
+  t_vin: { it: "Ingresso 12 V", en: "12 V input", pl: "Wejście 12 V", uk: "Вхід 12 В", ru: "Вход 12 В", es: "Entrada de 12 V", pt: "Entrada de 12 V", de: "12-V-Eingang", fr: "Entrée 12 V" },
   t_volt: { it: "Voltaggio", en: "Voltage", pl: "Napięcie", uk: "Напруга", ru: "Напряжение", es: "Voltaje", pt: "Tensão", de: "Spannung", fr: "Tension" }, t_fan: { it: "Ventola", en: "Fan", pl: "Wentylator", uk: "Вентилятор",
                                                                                       ru: "Вентилятор", es: "Ventilador", pt: "Ventoinha", de: "Lüfter",
                                                                                                                                                      fr: "Ventilateur" }, live: { it: "live", en: "live", pl: "na żywo", uk: "наживо",
@@ -581,19 +583,13 @@ const RENDER = {
       + '</h3><div class="charts"></div>' +
       '<div class="cores"><div class="lab"><span>' + T("t_percore") + ' (MHz)</span><span class="cstat"></span></div>' +
       '<div class="cwrap"><div class="cax"><i></i><div class="cat"></div><i></i></div><div class="cgrid"></div><div class="cbars"></div></div></div>';
-    const box = $(".charts", card); const charts = [];
-    TELEM.forEach(spec => {
-      const el = document.createElement("div"); el.className = "chart";
-      const labs = spec.s.map(s => `<span ${SF.ink(s.c)}>${s.l} <b class="val" data-k="${s.k}">–</b></span>`).join(" ");
-      el.innerHTML = `<div class="lab"><span>${T(spec.t)} (${spec.u})</span><span>${labs}</span></div><canvas></canvas>`;
-      box.appendChild(el); charts.push({ spec, m: new Mini($("canvas", el), spec.s), el });
-    });
+    const charts = telemCharts($(".charts", card));
     const bfull = $("#tfull", card);
     if (bfull) bfull.onclick = () => openFrame("SkillFishOS " + T("m_telem"), "/static/telemetry.html");
     const cores = $(".cores", card);
     card._es = telemStream(v => {
       try { renderCores(cores, v.cpu_threads); } catch (e) {}
-      charts.forEach(c => { c.m.push(c.spec.s.map(s => v[s.k])); c.spec.s.forEach(s => { const b = c.el.querySelector(`[data-k="${s.k}"]`); if (b && v[s.k] != null) b.textContent = Math.abs(v[s.k]) >= 10 ? Math.round(v[s.k]) : v[s.k].toFixed(2); }); });
+      charts(v);
     }, on => {
       const p = $("#tlive", card);
       p.classList.toggle("off", !on);

@@ -190,6 +190,25 @@ def hwmon_valore(nome_chip, voce):
     return None
 
 
+def regulators():
+    """What the voltage regulators of the BC-250 measure, {} where they cannot be
+    read: the module comes with kernel 7.4.1. Degrees of the hottest one, volts that
+    come in from the power supply, millivolts and amperes of the processor and
+    amperes of the GPU."""
+    chip = "bc250_vrm"
+    vin = hwmon_valore(chip, "in0_input")
+    if vin is None:
+        return {}
+    r = {"vin": vin / 1000.0, "cpu_mv": hwmon_valore(chip, "in1_input")}
+    hot = [t for t in (hwmon_valore(chip, "temp1_input"), hwmon_valore(chip, "temp2_input")) if t]
+    if hot:
+        r["vrm_temp"] = max(hot) / 1000.0
+    for key, n in (("cpu_a", 1), ("gpu_a", 2)):
+        a = hwmon_valore(chip, "curr%d_input" % n)
+        r[key] = None if a is None else a / 1000.0
+    return r
+
+
 def gradi_cpu():
     """The CPU temperature in thousandths of a degree, or None: k10temp on an
     AMD, coretemp on an Intel (its first reading is the whole package)."""
