@@ -31,7 +31,7 @@ QTimer.singleShot(400, lambda: (print("STILL HERE", flush=True), app.exit(0)))
 
 
 def run(body, lang="C"):
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", LC_ALL=lang)
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", LC_ALL=lang, LANG=lang, LANGUAGE="")
     return subprocess.run([sys.executable, "-c", START + textwrap.dedent(body) + "\nsys.exit(app.exec())"],
                           capture_output=True, text=True, env=env, timeout=60)
 

@@ -1411,6 +1411,18 @@ def test_the_problem_report_is_shown_before_anything_is_done_with_it(window, mon
     assert out.read_text(encoding="utf-8") == answers["text"]
     d.close()
 
+    # closed while it is still collecting: the rest of the program goes on
+    gate = threading.Event()
+    slow = type("Slow", (), {"cmd": lambda self, **kw: gate.wait(10) and dict(answers)})()
+    d = report.ReportWindow(slow, w)
+    d.show()
+    d.close()
+    for _ in range(20):
+        QApplication.processEvents()
+        QApplication.sendPostedEvents(None, 52)     # DeferredDelete
+    gate.set()
+    spin(lambda: not cc_helper.lavori_in_corso())
+
     # no password: what this user can read is better than nothing
     answers.clear()
     answers.update(ok=False, annullato=True, err="no")

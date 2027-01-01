@@ -144,25 +144,27 @@ def findings():
 
 
 def disks():
+    mounts = [line.split() for line in read("/proc/mounts").splitlines()]
+    mounts = [(m[1].replace("\\040", " "), m[3].split(",")) for m in mounts if len(m) > 3]
+    # a disc, or a program in one file (AppImage): always full, and nobody writes there
+    closed = {where for where, how in mounts if "ro" in how}
     out, seen = [], set()
     for line in run("df", "--output=source,pcent,target", "-x", "tmpfs", "-x", "devtmpfs", "-x", "efivarfs", "-x",
                     "overlay", "-x", "squashfs", "-x", "iso9660").splitlines()[1:]:
         source, used, target = (line.split(None, 2) + ["", "", ""])[:3]
         # the subvolumes of a btrfs disk are the same disk
-        if source in seen or not used.rstrip("%").isdigit():
+        if source in seen or not used.rstrip("%").isdigit() or target.strip() in closed:
             continue
         seen.add(source)
         if int(used.rstrip("%")) >= FULL:
             out.append(finding("full", "Il disco %s è pieno al %s: giochi e aggiornamenti possono fallire.",
                                "The disk %s is full at %s: games and updates may fail.", target.strip(), used,
                                page="snapshots" if target == "/" else ""))
-    for line in read("/proc/mounts").splitlines():
-        part = line.split()
-        if part[1:2] == ["/"] and "ro" in part[3].split(","):
-            out.append(finding("read-only", "Il disco di sistema è in sola lettura: il file system ha trovato un errore. "
-                               "Salva altrove quello che conta prima di riavviare.",
-                               "The system disk is read-only: the file system found an error. Save what matters "
-                               "somewhere else before restarting."))
+    if "/" in closed:
+        out.append(finding("read-only", "Il disco di sistema è in sola lettura: il file system ha trovato un errore. "
+                           "Salva altrove quello che conta prima di riavviare.",
+                           "The system disk is read-only: the file system found an error. Save what matters "
+                           "somewhere else before restarting."))
     return out
 
 

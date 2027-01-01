@@ -4,7 +4,7 @@
 # itself from the modules enabled in /etc/skillfish/dashboard.json. Runs as a
 # systemd service (root) so it can authenticate via PAM and drive system actions.
 # LAN-only by design; never expose to the internet without a real reverse proxy.
-import glob, os, shutil, signal, sys, json, ssl, hmac, hashlib, base64, time, subprocess, threading, urllib.parse, re, socket, select, ipaddress
+import glob, os, shutil, signal, stat, sys, json, ssl, hmac, hashlib, base64, time, subprocess, threading, urllib.parse, re, socket, select, ipaddress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CONF = "/etc/skillfish/dashboard.json"
@@ -2189,17 +2189,27 @@ def hub_installed():
     return {"ok": True, "installed": res, "count": len(res)}
 
 
+HOMES = "/home"
+
+
 def flatpak_users():
     """Who has Flatpaks of their own: [(name, home)].
 
     ⚠️ There are two installations, and root sees only the one of the system. The
     emulators we install are in the other, in the home of the user: they never showed
-    up here, neither among the installed nor among the updates."""
+    up here, neither among the installed nor among the updates.
+
+    The account is the one the home belongs to, which only root can change. Inside it
+    the user can put a link to anything, a folder of root too: looked at from there,
+    flatpak would run as root on what that user prepared."""
     import pwd
     out = []
-    for d in sorted(glob.glob("/home/*/.local/share/flatpak/app")):
+    for d in sorted(glob.glob(HOMES + "/*/.local/share/flatpak/app")):
+        home = d[:-len("/.local/share/flatpak/app")]
         try:
-            out.append((pwd.getpwuid(os.stat(d).st_uid).pw_name, d[:-len("/.local/share/flatpak/app")]))
+            st = os.lstat(home)
+            if stat.S_ISDIR(st.st_mode) and st.st_uid >= 1000:
+                out.append((pwd.getpwuid(st.st_uid).pw_name, home))
         except (OSError, KeyError):
             # the folder went away meanwhile, or its owner is not an account any more
             continue

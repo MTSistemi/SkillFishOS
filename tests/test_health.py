@@ -84,7 +84,10 @@ def test_an_older_kernel_picked_on_purpose_is_left_alone(machine, monkeypatch, d
 
 def test_a_full_disk_is_named_once(machine):
     machine.said["df"] = ("Filesystem Use% Mounted on\n/dev/nvme0n1p2 97% /\n/dev/nvme0n1p2 97% /home\n"
-                          "/dev/sda1 95% /games/My games\n/dev/sdb1 - /mnt/odd\n/dev/sdc1 94% /mnt/c")
+                          "/dev/sda1 95% /games/My games\n/dev/sdb1 - /mnt/odd\n/dev/sdc1 94% /mnt/c\n"
+                          "Azahar.AppImage 100% /tmp/.mount_AzaharX\n/dev/sr0 100% /run/media/me/A disc")
+    machine.files["/proc/mounts"] += ("\nAzahar.AppImage /tmp/.mount_AzaharX fuse.Azahar.AppImage ro,nosuid 0 0\n"
+                                      "/dev/sr0 /run/media/me/A\\040disc udf ro,nosuid 0 0")
     assert [f["values"] for f in machine.findings()] == [["/", "97%"], ["/games/My games", "95%"]]
 
 

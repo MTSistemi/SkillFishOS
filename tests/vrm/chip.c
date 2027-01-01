@@ -117,14 +117,23 @@ int main(void)
 	mem[0x62] = 7; jiffies += HZ; IS(get(hwmon_in, hwmon_in_input, 0), 12130);	/* the settings were lost in a sleep */
 	IS(order_other, 0);
 
-	iout[0] = 3000; jiffies += HZ; IS(get(hwmon_curr, hwmon_curr_input, 0), -EIO);	/* 300 A is not a reading */
-	IS(vpage, 0);
-	iout[0] = 10; IS(get(hwmon_curr, hwmon_curr_input, 0), 1000);
+	iout[0] = 3000; jiffies += HZ; IS(get(hwmon_curr, hwmon_curr_input, 0), -ENODATA);	/* 300 A is not a reading */
+	IS(get(hwmon_power, hwmon_power_input, 0), -ENODATA); IS(get(hwmon_curr, hwmon_curr_input, 1), 90000);	/* the others are */
+	IS(get(hwmon_in, hwmon_in_input, 0), 12130); IS(vpage, 0);
+	iout[0] = 10; jiffies += HZ; IS(get(hwmon_curr, hwmon_curr_input, 0), 1000);
+
+	foreign_busy = 220; jiffies += HZ;						/* the firmware keeps the master for a while */
+	for (int i = 0; i < 9; i++) IS(get(hwmon_temp, hwmon_temp_input, 0), -EBUSY);	/* nine sensors, one failure */
+	foreign_busy = 0; jiffies += HZ; IS(get(hwmon_temp, hwmon_temp_input, 0), 44000);
 
 	hangs_after = transfers; dead = 1; jiffies += HZ;				/* the chip stops answering */
-	for (int i = 0; i < 9; i++) IS(get(hwmon_temp, hwmon_temp_input, 0) < 0, 1);
-	n = transfers; get(hwmon_temp, hwmon_temp_input, 0); IS(transfers, n); IS(strstr(said, "stopped answering") != NULL, 1);
-	IS(get(hwmon_temp, hwmon_temp_max, 0), 115000);
+	for (int i = 0; i < 9; i++) { IS(get(hwmon_temp, hwmon_temp_input, 0) < 0, 1); jiffies += HZ; }
+	IS(strstr(said, "stopped answering") != NULL, 1); IS(get(hwmon_temp, hwmon_temp_max, 0), 115000);
+	/* it comes back: seen within the minute, and only one question per minute until then */
+	hangs_after = -1; dead = 0; busy_left = 0; mem[0x60] = 0; n = transfers;
+	get(hwmon_temp, hwmon_temp_input, 0); IS(transfers, n);
+	jiffies += 60 * HZ; IS(get(hwmon_temp, hwmon_temp_input, 0), 44000); IS(strstr(said, "answers again") != NULL, 1);
+	jiffies += HZ; n = transfers; get(hwmon_temp, hwmon_temp_input, 0); IS(transfers > n, 1);
 
 	fresh(); made_up_init(); IS(probed, 0); IS(mem[0x62], 3); made_up_exit(); IS(mem[0x61], 9); IS(mem[0x62], 1); drv = NULL;	/* as the firmware left it */
 	fresh(); board = 0; IS(made_up_init(), -ENODEV);

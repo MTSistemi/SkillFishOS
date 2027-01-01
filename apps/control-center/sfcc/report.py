@@ -66,7 +66,9 @@ class ReportWindow(QDialog):
         r.addWidget(close)
         v.addLayout(r)
         self.ready(None)
-        in_sfondo(lambda: collect(helper), self.ready, self)
+        # no parent: a window closed while it collects would take the running thread along,
+        # and with it the whole program
+        in_sfondo(lambda: collect(helper), self.ready)
 
     def ready(self, r):
         for b in (self.b_copy, self.b_save):
