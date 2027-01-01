@@ -42,14 +42,16 @@ rmdir "$tmp"
 echo "deb-src http://deb.debian.org/debian sid main" > "$TREE/etc/apt/sources.list.d/sid-src.list"
 inside bash -ec '
     apt-get -qq update
-    apt-get -y -qq --no-install-recommends install dpkg-dev devscripts >/dev/null
+    apt-get -y -qq --no-install-recommends install dpkg-dev >/dev/null
     cd /var/tmp/ttyd
     apt-get -qq --download-only source ttyd
     dpkg-source -x ttyd_*.dsc src >/dev/null; cd src
     apt-get -y -qq --no-install-recommends build-dep ./ >/dev/null
     # lower than any later version of Debian, so that one wins
-    DEBFULLNAME=SkillFishOS DEBEMAIL=info@skillfishos.com dch --bpo --distribution trixie-backports "Rebuild for SkillFishOS on Debian 13."
-    sed -i "1s/~bpo13+1/~skf13+1/" debian/changelog
+    v=$(dpkg-parsechangelog -S Version)~skf13+1
+    { printf "ttyd (%s) trixie; urgency=medium\n\n  * Rebuild for SkillFishOS on Debian 13.\n\n -- SkillFishOS <info@skillfishos.com>  %s\n\n" "$v" "$(date -R)"
+      cat debian/changelog; } > ../changelog.new
+    mv ../changelog.new debian/changelog
     dpkg-buildpackage -b -uc -us -j"$(nproc)" >../build.log 2>&1 || { tail -30 ../build.log; exit 1; }'
 mv "$TREE"/var/tmp/ttyd/ttyd_*.deb "$OUT"/
 ls -l "$OUT"
