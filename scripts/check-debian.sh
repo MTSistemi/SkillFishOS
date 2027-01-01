@@ -23,23 +23,42 @@ install -D -m 0644 "$ROOT/repo-server/keyring/skillfishos-archive-keyring.asc" /
 sed 's#^Signed-By:.*#Signed-By: /usr/share/keyrings/skillfishos-archive-keyring.asc#' \
   "$ROOT/system/etc/apt/sources.list.d/skillfishos.sources" > /etc/apt/sources.list.d/skillfishos.sources
 [ -d /etc/apt/mirrors ] || cp -r "$ROOT/system/etc/apt/mirrors" /etc/apt/mirrors
+. /etc/os-release
+# gamescope is only in the backports, and in contrib
+echo "deb http://deb.debian.org/debian $VERSION_CODENAME-backports main contrib" > /etc/apt/sources.list.d/backports.list
 dpkg --add-architecture i386
 apt-get -qq update || exit 2
 
-. /etc/os-release; echo "== $PRETTY_NAME"
+echo "== $PRETTY_NAME"
 bad=0
-for deb in "$work"/*.deb; do
-  p=$(dpkg-deb -f "$deb" Package)
+fit() {
+  p=$1
   why=$(printf '%s\n' "$KNOWN" | sed -n "s/^$p=//p")
   if out=$(apt-get -s install --no-install-recommends "$p" 2>&1); then
-    if [ -n "$why" ]; then echo "KNOWN no more   $p installs: take it off the list"; bad=1
-    else echo "installs        $p ($(grep -c '^Inst' <<<"$out") packages)"; fi
+    [ -z "$why" ] || { echo "KNOWN no more   $p installs: take it off the list"; return 1; }
+    echo "installs        $p ($(grep -c '^Inst' <<<"$out") packages)"
   elif [ -n "$why" ]; then echo "known           $p: $why"
-  else echo "DOES NOT FIT    $p"; grep -E "Depends:|Conflicts:|Breaks:|Unable|but it" <<<"$out" | sed 's/^/                  /'; bad=1; fi
-done
+  else echo "DOES NOT FIT    $p"; grep -E "Depends:|Conflicts:|Breaks:|Unable|but it" <<<"$out" | sed 's/^/                  /'; return 1; fi
+}
+export -f fit; export KNOWN
+# the ones built here, then those built by hand that live in our archive
+BY_HAND="skillfish-mesa-gfx1013 skillfish-vf-governor skillfish-vaapi-encoder skillfish-vkpeak"
+{ for deb in "$work"/*.deb; do dpkg-deb -f "$deb" Package; done; printf '%s\n' $BY_HAND skillfishos-kernel
+} | xargs -P 4 -I{} bash -c 'fit "$1"' _ {} || bad=1
+
+echo "== what we ship already compiled, against the libraries of this Debian"
+mkdir "$work/hand" && chmod 777 "$work/hand" && (cd "$work/hand" && apt-get -qq download $BY_HAND) || bad=1
+for deb in "$work"/*.deb "$work"/hand/*.deb; do dpkg-deb -x "$deb" "$work/tree"; done
+n=0
+while IFS= read -r -d '' f; do
+  head -c 4 "$f" | grep -qa "^.ELF" || continue
+  n=$((n + 1))
+  new=$(ldd "$f" 2>&1 | grep -oE "version .[A-Z]+_[0-9.]+' not found" | sort -u | tr '\n' ' ')
+  [ -z "$new" ] || { echo "TOO NEW         ${f#"$work/tree"}: $new"; bad=1; }
+done < <(find "$work/tree" -type f -size +3k ! -name '*.png' ! -name '*.svg' ! -name '*.json' -print0)
+echo "$n programs and libraries looked at"
 
 echo "== the Control Center, from its package"
-for p in skillfish-control-center skillfish-base; do dpkg-deb -x "$work/${p}"_*.deb "$work/tree"; done
 mkdir -p /usr/share/skillfish && cp -a "$work/tree/usr/share/skillfish/." /usr/share/skillfish/
 cat > "$work/sections.py" <<'P'
 import os
