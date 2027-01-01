@@ -1,0 +1,28 @@
+From: Mattia Tadini <info@mtsistemi.it>
+Subject: [PATCH] drm/amdgpu: create psp_spirom_dump only where the ROM can be dumped
+
+The debugfs file is created on every GPU with a PSP, but only psp_v13_0 has the
+dump_spirom hook. On the others every read ends in -EINVAL, which looks like a
+fault of the board (SkillFishOS issue #159, on a BC-250 with psp_v11_0_8).
+
+Create the file only when the hook is there.
+
+Signed-off-by: Mattia Tadini <info@mtsistemi.it>
+---
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_psp.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_psp.c
+index 0ce1ff2b7..d5b9aa49c 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_psp.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_psp.c
+@@ -5503,6 +5503,12 @@ void amdgpu_psp_debugfs_init(struct amdgpu_device *adev)
+ #if defined(CONFIG_DEBUG_FS)
+ 	struct drm_minor *minor = adev_to_drm(adev)->primary;
+ 
++	/* Only psp_v13_0 can dump the ROM. Elsewhere every read of the file ends
++	 * in -EINVAL, which looks like a fault of the board.
++	 */
++	if (!adev->psp.funcs || !adev->psp.funcs->dump_spirom)
++		return;
++
+ 	debugfs_create_file_size("psp_spirom_dump", 0444, minor->debugfs_root,
+ 				 adev, &psp_dump_spirom_debugfs_ops, AMD_VBIOS_FILE_MAX_SIZE_B * 2);
+ #endif

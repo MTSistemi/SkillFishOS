@@ -1,0 +1,146 @@
+From: ssanchez-mad <ssanchez-mad@users.noreply.github.com>
+Subject: [PATCH] drm/amdgpu: BC-250: keep the VRAM carve-out free for scanout
+
+The display block of the BC-250 has no GPUVM: a framebuffer on the screen has to
+be one contiguous piece of the carve-out (UMA_SIZE). With a small one, the usual
+"512 MB dynamic" setup, a game fills it within seconds, the next pin fails with
+-ENOMEM and Gamescope aborts on the flip.
+
+Behind amdgpu.bc250_dynamic_uma (0 = off, the default; 1 = on):
+
+- with a carve-out of 1 GiB or less, what programs ask in VRAM and does not have
+  to be contiguous goes to GTT. It is the same GDDR6;
+- a framebuffer that was pinned in VRAM stays there;
+- 128 MiB of the carve-out are kept back from what is neither of the kernel nor
+  contiguous, whatever its size.
+
+MastaG/linux-cachyos-bc250 0044, based on alexcid123/bc250-512mb-dynamic-vram-patch.
+Its author measured Hogwarts Legacy with 512 MiB: never above 180 MiB of VRAM in
+use, no failed pin; without the patch the same start aborts after 20-30 seconds.
+Ported here: only the place of the declarations differs, because the CH7218
+options of that tree are not in ours.
+---
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu.h b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+index 9f8b15f57..6e9c13a21 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+@@ -259,6 +259,7 @@ extern int amdgpu_num_kcq;
+ #define AMDGPU_UMSCHFW_LOG_SIZE (32 * 1024)
+ extern int amdgpu_vcnfw_log;
+ extern int amdgpu_sg_display;
++extern int amdgpu_bc250_dynamic_uma;
+ extern int amdgpu_umsch_mm;
+ extern int amdgpu_seamless;
+ extern int amdgpu_umsch_mm_fwlog;
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+index 5bd34ee27..39b373908 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+@@ -242,6 +242,7 @@ int amdgpu_use_xgmi_p2p = 1;
+ int amdgpu_vcnfw_log;
+ int amdgpu_sg_display = -1; /* auto */
+ int amdgpu_user_partt_mode = AMDGPU_AUTO_COMPUTE_PARTITION_MODE;
++int amdgpu_bc250_dynamic_uma;
+ int amdgpu_umsch_mm;
+ int amdgpu_seamless = -1; /* auto */
+ uint amdgpu_debug_mask;
+@@ -1096,6 +1097,23 @@ module_param_named(seamless, amdgpu_seamless, int, 0444);
+ MODULE_PARM_DESC(debug_mask, "debug options for amdgpu, disabled by default");
+ module_param_named_unsafe(debug_mask, amdgpu_debug_mask, uint, 0444);
+ 
++/**
++ * DOC: bc250_dynamic_uma (int)
++ * BC-250: keep the VRAM carve-out free for scanout. DCN 2.0.1 has no display
++ * GPUVM, so every framebuffer that goes to the screen is pinned as one
++ * contiguous block inside the carve-out (UMA_SIZE). With a small carve-out,
++ * the common "512 MB dynamic" setup, a game fills and fragments it, the pin
++ * in amdgpu_dm_plane_helper_prepare_fb() fails with -ENOMEM and Gamescope
++ * aborts on the failed flip. With this set, userspace allocations that do not
++ * have to be contiguous go to GTT while the carve-out is 1 GiB or smaller
++ * (same GDDR6 either way), scanout buffers stay in VRAM once they were pinned
++ * there, and 128 MiB of the carve-out is kept back from non-contiguous
++ * allocations on any split.
++ * (0 = disabled (default), 1 = enabled)
++ */
++MODULE_PARM_DESC(bc250_dynamic_uma, "BC-250: keep the VRAM carve-out free for scanout (0 = disabled (default), 1 = enabled)");
++module_param_named(bc250_dynamic_uma, amdgpu_bc250_dynamic_uma, int, 0444);
++
+ /**
+  * DOC: agp (int)
+  * Enable the AGP aperture.  This provides an aperture in the GPU's internal
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c
+index 9f4ffd94c..abf75b8a6 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c
+@@ -526,6 +526,22 @@ int amdgpu_gem_create_ioctl(struct drm_device *dev, void *data,
+ 	}
+ 
+ 	initial_domain = (u32)(0xffffffff & args->in.domains);
++
++	/*
++	 * BC-250: scanout buffers must be pinned contiguously inside the VRAM
++	 * carve-out (no display GPUVM on DCN 2.0.1). VRAM and GTT are the same
++	 * GDDR6 on this board, so while the carve-out is small, send whatever
++	 * does not have to be contiguous to GTT instead of letting it fill and
++	 * fragment the only memory the display can scan out from.
++	 */
++	if (amdgpu_bc250_dynamic_uma &&
++	    adev->asic_type == CHIP_CYAN_SKILLFISH &&
++	    adev->gmc.real_vram_size <= (1ULL << 30) &&
++	    (initial_domain & AMDGPU_GEM_DOMAIN_VRAM) &&
++	    !(flags & AMDGPU_GEM_CREATE_VRAM_CONTIGUOUS)) {
++		initial_domain &= ~AMDGPU_GEM_DOMAIN_VRAM;
++		initial_domain |= AMDGPU_GEM_DOMAIN_GTT;
++	}
+ retry:
+ 	r = amdgpu_gem_object_create(adev, size, args->in.alignment,
+ 				     initial_domain,
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vram_mgr.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vram_mgr.c
+index 249f07f30..5cfcf31c4 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vram_mgr.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vram_mgr.c
+@@ -468,6 +468,19 @@ static int amdgpu_vram_mgr_new(struct ttm_resource_manager *man,
+ 	if (tbo->type != ttm_bo_type_kernel)
+ 		max_bytes -= AMDGPU_VM_RESERVED_VRAM;
+ 
++	/*
++	 * BC-250: keep 128 MiB of the carve-out back from allocations that are
++	 * neither kernel-owned nor contiguous, so they cannot starve the
++	 * contiguous pin of a scanout framebuffer, whatever the UMA split is.
++	 */
++	if (amdgpu_bc250_dynamic_uma &&
++	    adev->asic_type == CHIP_CYAN_SKILLFISH &&
++	    tbo->type != ttm_bo_type_kernel &&
++	    !(place->flags & TTM_PL_FLAG_CONTIGUOUS) &&
++	    !(bo->flags & AMDGPU_GEM_CREATE_VRAM_CONTIGUOUS) &&
++	    max_bytes > (256ULL << 20))
++		max_bytes -= (128ULL << 20);
++
+ 	if (bo->flags & AMDGPU_GEM_CREATE_VRAM_CONTIGUOUS) {
+ 		pages_per_block = ~0ul;
+ 	} else {
+diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c
+index 91398230d..c14f384de 100644
+--- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c
++++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c
+@@ -1258,6 +1258,20 @@ STATIC_IFN_KUNIT int amdgpu_dm_plane_helper_prepare_fb(struct drm_plane *plane,
+ 		goto error_unlock;
+ 	}
+ 
++	/*
++	 * BC-250: a framebuffer that was created in GTT (see
++	 * amdgpu_gem_create_ioctl) has just been moved into VRAM by the pin.
++	 * Make VRAM its home, or the next command submission that uses it
++	 * moves it back to GTT and the next flip has to move it here again.
++	 */
++	if (amdgpu_bc250_dynamic_uma &&
++	    adev->asic_type == CHIP_CYAN_SKILLFISH &&
++	    !drm_gem_is_imported(obj) &&
++	    rbo->tbo.resource->mem_type == TTM_PL_VRAM) {
++		rbo->preferred_domains = AMDGPU_GEM_DOMAIN_VRAM;
++		rbo->allowed_domains |= AMDGPU_GEM_DOMAIN_VRAM;
++	}
++
+ 	r = amdgpu_ttm_alloc_gart(&rbo->tbo);
+ 	if (unlikely(r != 0)) {
+ 		DRM_ERROR("%p bind failed: %pe\n", rbo, ERR_PTR(r));
