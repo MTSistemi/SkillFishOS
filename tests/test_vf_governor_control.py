@@ -434,6 +434,26 @@ def test_thermal_control_does_not_depend_on_the_wall_clock(rig):
     assert r.g.tetto < 2100
 
 
+def test_a_video_does_not_hold_the_clock_up(rig, monkeypatch):
+    # 01/01/2027: a video in the browser hands over 259 small jobs a second and keeps
+    # the chip 1% busy. Counted as load, they held 2100 MHz and 84 W all along.
+    r = rig()
+    monkeypatch.setattr(r.gov, "fence_fatte", lambda: int(r.clock.monotonic() * 259))
+    r.ticks(100, load=1)
+    assert r.g.fence_ritmo > 200 and r.g.applicata == 350
+    r.ticks(3, load=100)                  # and a real load still gets everything
+    assert r.g.applicata == 2100
+
+
+def test_without_the_register_the_jobs_handed_over_still_count(rig, monkeypatch):
+    r = rig()
+    monkeypatch.setattr(r.gov, "fence_fatte", lambda: int(r.clock.monotonic() * 2000))
+    r.g.grafica.quota = lambda: 5.0
+    r.chip.load = None
+    r.ticks(100)
+    assert r.g.applicata == 2100
+
+
 def test_unknown_load_holds_the_clock(rig):
     r = rig()
     r.ticks(3, load=100)
