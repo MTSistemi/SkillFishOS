@@ -19,10 +19,24 @@ for d in /sys/class/drm/card[0-9]/device; do [ -e "$d/mem_info_vram_total" ] && 
 u=$(cat /run/skillfish-gpu-util 2>/dev/null || echo '-')
 t=$(cat "$D"/hwmon/hwmon*/temp1_input 2>/dev/null | head -1)
 [ -n "$t" ] && t=$((t / 1000)) || t='-'
-f=$(awk '/\*/{sub(/Mhz/,"",$2); print $2; exit}' "$D"/pp_dpm_sclk 2>/dev/null)
-[ -z "$f" ] && f='-'
-w=$(cat "$D"/hwmon/hwmon*/power1_average 2>/dev/null | head -1)
-[ -n "$w" ] && w=$((w / 1000000)) || w='-'
+# Clock and watts come from the sampler, that reads them every two seconds anyway. On
+# the BC-250 each of these files is a question to the SMU, which does not want many, and
+# here they would be asked every second in the middle of a game. The files of the driver
+# are for when the sampler is not running (its numbers are older than ten seconds).
+P=/run/skillfish-potenze
+f='' w=''
+if [ $(($(date +%s) - $(stat -c %Y "$P" 2>/dev/null || echo 0))) -le 10 ]; then
+    read -r f < /run/skillfish-gpu-freq
+    read -r w _ < "$P"
+    w=${w%%.*}
+    [ "$w" = "-" ] && w=''
+fi 2>/dev/null
+[ -n "$f" ] || f=$(awk '/\*/{sub(/Mhz/,"",$2); print $2; exit}' "$D"/pp_dpm_sclk 2>/dev/null)
+[ -n "$f" ] || f='-'
+if [ -z "$w" ]; then
+    w=$(cat "$D"/hwmon/hwmon*/power1_average 2>/dev/null | head -1)
+    [ -n "$w" ] && w=$((w / 1000000)) || w='-'
+fi
 v=$(cat "$D"/mem_info_vram_used 2>/dev/null)
 [ -n "$v" ] && v=$((v / 1048576)) || v='-'
 printf '%s%%  %s C  %s MHz  %s W  %s MiB' "$u" "$t" "$f" "$w" "$v"

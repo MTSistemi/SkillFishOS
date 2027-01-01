@@ -31,6 +31,7 @@ SCRIPTS = [
     "system/usr/local/bin/skillfish-cu",
     "system/usr/local/bin/skillfish-freeze-notify.sh",
     "system/usr/local/bin/skillfish-hud-bt",
+    "system/usr/local/bin/skillfish-hud-val",
     "system/usr/local/bin/skillfish-info",
     "system/usr/local/bin/skillfish-iso-mount",
     "system/usr/local/bin/skillfish-rollback",

@@ -49,6 +49,8 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The GPU clock of NVIDIA cards with the nouveau driver was never read.
 - Kernel section: with a plain and an *-x64* kernel of the same version, both could be marked as the default, and removing one could reset the choice of the other. Versions are sorted by number, and a default kept by GRUB itself is recognised.
 - Status page: the scheduler of our kernel is shown as BORE, not EEVDF.
+- Desktop panel: its words are in the language of the user. They were always English, because the panel is started with a neutral locale for the dates.
+- The line shown in games takes clock and watts from the sampler, instead of asking the SMU for them every second.
 - `skillfish-theme` and the Bluetooth part of the desktop panel speak all nine languages, not only Italian and English.
 - GPU calibration: interrupted halfway, it puts the earlier curve back at once.
 - System restore: closing the terminal at the wrong moment can no longer leave the disk without a system.
