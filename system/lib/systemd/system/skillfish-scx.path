@@ -1,5 +1,5 @@
 [Unit]
-Description=SkillFishOS - aspetta che parta un gioco (bandierina di GameMode)
+Description=SkillFishOS - wait for a game to start (GameMode flag)
 ConditionPathExists=/sys/kernel/sched_ext
 
 [Install]

@@ -1,5 +1,5 @@
 [Unit]
-Description=SkillFishOS - installa le applicazioni Flatpak al primo avvio
+Description=SkillFishOS - install the Flatpak applications at the first start
 After=network-online.target flatpak-system-helper.service
 Wants=network-online.target
 ConditionPathExists=!/var/lib/skillfish/.flatpaks-installed

@@ -1,0 +1,46 @@
+# SkillFishOS moves from Debian sid to Debian 13 in January 2027. These two jobs
+# say, at every change, whether our code and our packages already work there.
+name: Debian 13
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/**', 'system/**', 'packages/**', 'tests/**', 'scripts/**', '.github/workflows/debian-13.yml']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: The Python, the Qt and the tools of Debian 13
+        run: |
+          apt-get -qq update
+          apt-get -qq install -y --no-install-recommends git ca-certificates python3-pytest python3-pyqt6 python3-apt \
+            qt6-image-formats-plugins curl jq procps kmod util-linux dpkg-dev reprepro gnupg nodejs ncurses-bin \
+            systemd openssl cpio file tmux >/dev/null
+      - uses: actions/checkout@v7
+      - name: Tests, as an ordinary user
+        run: |
+          useradd -m tester && chown -R tester: .
+          runuser -u tester -- env QT_QPA_PLATFORM=offscreen LANG=C.UTF-8 python3 -m pytest -q -p no:cacheprovider tests/
+
+  packages:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Tools
+        run: |
+          apt-get -qq update
+          apt-get -qq install -y --no-install-recommends git ca-certificates python3 python3-pyqt6 qt6-image-formats-plugins \
+            apt-utils dpkg-dev gnupg file librsvg2-bin imagemagick >/dev/null
+      - uses: actions/checkout@v7
+      - name: Build the packages
+        run: bash scripts/build-debs-ci.sh "0.0~ci${{ github.run_number }}" > build.log 2>&1 || { tail -40 build.log; exit 1; }
+      - name: Do they fit
+        run: bash scripts/check-debian.sh /tmp/sfx-debs/out

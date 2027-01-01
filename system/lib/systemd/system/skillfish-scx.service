@@ -1,5 +1,5 @@
 [Unit]
-Description=SkillFishOS - scheduler sched_ext per i giochi (scx_bpfland)
+Description=SkillFishOS - sched_ext scheduler for games (scx_bpfland)
 Documentation=man:scx_bpfland(8)
 ConditionPathExists=/sys/kernel/sched_ext
 

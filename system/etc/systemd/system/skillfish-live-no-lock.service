@@ -4,7 +4,7 @@
 # It must run BEFORE SDDM, because Plasma reads kscreenlockerrc when the session
 # starts: writing it later would have no effect until a reboot, which nobody
 # does in a live.
-Description=SkillFishOS - niente blocco schermo nella sessione live
+Description=SkillFishOS - no screen lock in the live session
 Documentation=man:kscreenlocker(1)
 # ⚠️ This condition is what keeps the fix OUT of the installed system:
 # /run/live/medium is created by live-boot and does not exist on a disk.

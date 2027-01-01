@@ -1,5 +1,5 @@
 [Unit]
-Description=SkillFishOS - telemetria del cluster AI
+Description=SkillFishOS - telemetry of the AI cluster
 # ⚠️ This is not the cluster: only the thing watching it. The user starts the
 # RPC node when needed, this service just writes in /run how it is set up.
 After=network-online.target

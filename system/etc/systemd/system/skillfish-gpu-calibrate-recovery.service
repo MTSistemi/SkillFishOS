@@ -10,7 +10,7 @@
 #
 # ⚠️ It must run before the governor, otherwise the governor reads the bad curve
 # and applies it for as long as it takes us to correct it.
-Description=SkillFishOS - rimette la curva GPU se una taratura e' rimasta a meta'
+Description=SkillFishOS - put the GPU curve back after an unfinished calibration
 DefaultDependencies=no
 After=local-fs.target
 Before=cyan-skillfish-governor.service
