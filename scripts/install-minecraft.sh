@@ -10,7 +10,7 @@
 # Run as root ON THE BOX:  sudo bash install-minecraft.sh
 # Optional: MINECRAFT_DEB=/path/to/Minecraft.deb to install a local file.
 set -euo pipefail
-USER_NAME="${SKILLFISH_USER:-skillfish}"
+USER_NAME="${SKILLFISH_USER:-${SUDO_USER:-skillfish}}"
 DEB_URL="https://launcher.mojang.com/download/Minecraft.deb"
 
 echo ">>> [1/4] Java (backup runtime; the launcher brings its own JRE anyway)"

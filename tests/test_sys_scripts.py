@@ -1045,3 +1045,43 @@ def test_the_panel_speaks_the_language_of_the_user(box, env, words):
            for k in ("lbl_use", "lbl_disk")}
     assert say == {"it": {"lbl_use": "uso\n", "lbl_disk": "DISCO\n"}, "de": {"lbl_use": "Last\n", "lbl_disk": "DISK\n"},
                    "fr": {"lbl_use": "util.\n", "lbl_disk": "DISQUE\n"}}[words[:2]]
+
+
+# ------------------------------------------------------- the mods of Minecraft --
+def test_the_minecraft_mods_take_the_place_of_those_of_before(box):
+    home = box.tmp / "home"
+    mods = home / ".minecraft/mods"
+    mods.mkdir(parents=True)
+    (mods / "my-own.jar").write_text("mine")
+    box.fake("id", "echo 0")
+    box.fake("getent", "echo 'gamer:x:1000:1000::%s:/bin/bash'" % home)
+    box.fake("runuser", 'shift 3; exec "$@"')                    # -u name --
+    box.fake("java")
+    box.fake("curl", r"""
+out=; for a in "$@"; do [ "$last" = -o ] && out=$a; last=$a; done
+case "$last" in
+  *versions/installer) echo '[{"url": "https://fabric/i.jar", "stable": true}]' ;;
+  *versions/loader)    echo '[{"version": "0.19", "stable": true}]' ;;
+  *project/sodium/*)   echo "[{\"version_type\": \"alpha\", \"files\": [{\"filename\": \"sodium-$BUILD.jar\", \"url\": \"https://m/s-$BUILD\"}]}]" ;;
+  *project/lithium/*)  echo '[{"version_type": "release", "files": [{"filename": "../../evil.jar", "url": "https://m/e"}]}]' ;;
+  *project/*)          echo '[]' ;;
+  *s-3)                echo half > "$out"; exit 22 ;;
+  *)                   echo "$last" > "$out" ;;
+esac""")
+    script = ROOT / "scripts/install-minecraft-mods.sh"
+    there = lambda: sorted(p.name for p in mods.iterdir())
+
+    def install(build):
+        r = box.run("env", "BUILD=%s" % build, "SUDO_USER=gamer", "bash", script, "26.2")
+        assert r.returncode == 0, r.stderr
+        return r.stdout
+
+    assert "unexpected file name" in install(1)
+    assert there() == [".skillfish-mods", "my-own.jar", "sodium-1.jar"]
+    install(2)                                                   # a newer one: the old one goes, mine stays
+    assert there() == [".skillfish-mods", "my-own.jar", "sodium-2.jar"]
+    assert "download failed" in install(3)                       # cut short: the one of before stays
+    assert there() == [".skillfish-mods", "my-own.jar", "sodium-2.jar"]
+    jar = box.called("java")[0].split()[2]
+    assert not pathlib.Path(jar).parent.exists(), "the temporary folder is removed"
+    assert all("runuser -u gamer" in c for c in box.called("runuser"))
