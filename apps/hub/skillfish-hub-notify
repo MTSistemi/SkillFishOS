@@ -80,24 +80,24 @@ def scrivi(percorso, dati):
         pass   # not being able to remember the notice is no reason not to give it
 
 
-def apri_hub():
-    u"""Opens the Hub outside this service, on the updates it has announced.
+def open_apart(program, *arguments):
+    u"""Starts a window outside this service.
 
     ⚠️ We are a oneshot unit: when we end, systemd closes everything left in our
     cgroup, and the Hub we had just started went with it. It gets its own unit.
     """
-    hub = "/usr/local/bin/skillfish-hub"
+    command = ["/usr/local/bin/" + program] + list(arguments)
     try:
         if subprocess.call(["systemd-run", "--user", "--collect", "--quiet",
-                            "--slice=app.slice", "--setenv=SFX_HUB_VIEW=updates", hub]) == 0:
+                            "--slice=app.slice", "--setenv=SFX_HUB_VIEW=updates"] + command) == 0:
             return
     except OSError:
         pass   # no systemd-run: started as a child, better than nothing
-    subprocess.Popen([hub], env=dict(os.environ, SFX_HUB_VIEW="updates"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.Popen(command, env=dict(os.environ, SFX_HUB_VIEW="updates"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def avvisa(titolo, corpo):
-    u"""Send the notification, with a button to open the Hub if libnotify can.
+def avvisa(titolo, corpo, apri=None, command=("skillfish-hub",)):
+    u"""Send the notification, with a button that opens the Hub, or `command`.
 
     ⚠️ With `-A` notify-send KEEPS WAITING until the user answers or the
     notification expires: without a timeout this service would stay hung. If the
@@ -106,7 +106,7 @@ def avvisa(titolo, corpo):
     """
     base = ["notify-send", "-a", "SkillFishOS Hub", "-i", "skillfish-hub",
             "-u", "normal", "-t", "20000"]
-    apri = L("Apri l'Hub", "Open the Hub")
+    apri = apri or L("Apri l'Hub", "Open the Hub")
     try:
         p = subprocess.Popen(base + ["-A", "apri=%s" % apri, titolo, corpo],
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -117,7 +117,7 @@ def avvisa(titolo, corpo):
             return
         if p.returncode == 0:
             if (fuori or b"").decode("utf-8", "replace").strip() == "apri":
-                apri_hub()
+                open_apart(*command)
             return
     except (OSError, ValueError):
         pass          # an old notify-send without buttons: the plain notice below
@@ -127,7 +127,26 @@ def avvisa(titolo, corpo):
         pass   # no notify-send: nothing else to do, and it is not a fault
 
 
+def new_release():
+    u"""The release that apt cannot bring (next_release.py): said once, and again after a week."""
+    try:
+        import next_release
+        release = next_release.offered()
+    except Exception as e:                       # the count of the updates goes out all the same
+        print("next release: %s" % e, file=sys.stderr)
+        return
+    seen_file = os.path.join(CACHE, "release.json")
+    seen = leggi(seen_file)
+    if not release or (seen.get("version") == release["version"] and time.time() - float(seen.get("quando", 0)) < RICORDA):
+        return
+    scrivi(seen_file, {"version": release["version"], "quando": time.time()})
+    avvisa(L("SkillFishOS {} è pronta", "SkillFishOS {} is ready").format(release["version"]),
+           L("Si mette al posto di questa tenendo file, giochi e programmi.", "It takes the place of this one and keeps files, games and programs."),
+           L("Guarda", "See it"), ("skillfish-install", "--next"))
+
+
 def main():
+    new_release()
     conto = leggi(CONTEGGIO)
     if not conto:
         return 0

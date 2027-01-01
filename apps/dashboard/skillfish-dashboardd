@@ -560,6 +560,15 @@ def psp_sicurezza():
     return None
 
 
+def next_version():
+    """The release that apt cannot bring, when there is one: see next_release.py."""
+    try:
+        import next_release
+        return (next_release.offered() or {}).get("version", "")
+    except Exception:                    # an older skillfish-base has no such module
+        return ""
+
+
 _HEALTH = {"when": None, "found": []}
 
 
@@ -623,6 +632,7 @@ def sysinfo():
         info["freezes"] = 0
         info["freeze_last"] = ""
     info["health"] = out_of_place()
+    info["next"] = next_version()
     return info
 
 

@@ -900,6 +900,9 @@ put $P 0644 system/usr/share/skillfish/hwmon.py                      usr/share/s
 # What is out of place on the machine: one list for the Status page, the web panel
 # and skillfish-report.
 put $P 0644 system/usr/share/skillfish/health.py                     usr/share/skillfish/health.py
+# the release to move to, when it stands on another Debian
+put $P 0644 system/usr/share/skillfish/next_release.py               usr/share/skillfish/next_release.py
+put $P 0644 system/usr/share/skillfish/next-release.json             usr/share/skillfish/next-release.json
 # Which Proton the launchers use: the Control Center and the Remote Manager.
 put $P 0644 system/usr/share/skillfish/steamconf.py                  usr/share/skillfish/steamconf.py
 # The answer of the AI engine while it is being written: the same two.
@@ -1648,7 +1651,7 @@ put $P 0644 system/usr/share/skillfish/primo-avvio-catalogo.json usr/share/skill
 put $P 0644 apps/first-boot/os.skillfish.primo-avvio.policy usr/share/polkit-1/actions/os.skillfish.primo-avvio.policy
 put $P 0644 system/etc/systemd/system/skillfish-firstboot-flatpaks.service etc/systemd/system/skillfish-firstboot-flatpaks.service
 put $P 0644 system/etc/skel/.config/autostart/skillfish-primo-avvio.desktop etc/skel/.config/autostart/skillfish-primo-avvio.desktop
-ctrl $P "flatpak, polkitd | policykit-1, python3-pyqt6, skillfish-base (>= $VER)" \
+ctrl $P "flatpak, curl, polkitd | policykit-1, python3-pyqt6, skillfish-base (>= $VER)" \
   "SkillFishOS first boot - choose what to install" \
   "Asks which applications to install on a freshly installed system, then shows
 them being downloaded with a bar each. Nothing is preinstalled and nothing is
@@ -2233,6 +2236,8 @@ check skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-rollback 'sottovol
 check skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-repair-desktop 'zz-skillfish-repair-testing'
 check skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-report 'def without_private'
 check skillfish-base_${VER}_all.deb ./usr/share/skillfish/health.py 'def findings'
+check skillfish-base_${VER}_all.deb ./usr/share/skillfish/next_release.py 'def offered'
+check skillfish-base_${VER}_all.deb ./usr/share/skillfish/next-release.json '"debian"'
 # The leftovers of the 26.06 ISOs found by the SYSFORM review (27/10/2026):
 # empty apt indices, Debian's conky launcher in the menu, no Recommends.
 check skillfish-base_${VER}_all.deb ./etc/systemd/system/skillfish-apt-lists.service 'ConditionPathExistsGlob=!/var/lib/apt/lists/\*_Packages'

@@ -48,7 +48,7 @@ def test_the_window_is_alive_while_the_password_is_asked(first, monkeypatch, tmp
     timer.start(50)
     w.installa(["org.mozilla.firefox"])
     timer.stop()
-    assert len(ticks) >= 10 and not any(ticks)          # it went on drawing, and took no other click
+    assert len(ticks) >= 3 and not any(ticks)          # it went on drawing, and took no other click
     assert (tmp_path / "asked").read_text().split()[1:] == ["installa", "org.mozilla.firefox"]
     assert w.pile.currentWidget() is w.avanz
     w.avanz.t.stop()

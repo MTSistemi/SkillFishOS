@@ -155,3 +155,85 @@ def test_polkit_tells_looking_from_working():
 def test_the_icon_reaches_the_installer_even_if_the_window_fails():
     hook = (ROOT / "iso/config/hooks/normal/0130-calamares-install.hook.chroot").read_text(encoding="utf-8")
     assert 'Exec=sh -c "skillfish-install || pkexec calamares"' in hook
+
+
+CONTENT = b"an ISO image" * 1000
+
+
+@pytest.fixture
+def getting(make, monkeypatch, tmp_path):
+    """getting(curl body) -> the window on a release to download; curl is a script, "$out" its file and "$url" the address."""
+    import hashlib
+    folder = tmp_path / "Downloads"
+    release = {"version": "27.01", "debian": "13", "name": "SkillFishOS-27.01-bc250.iso", "urls": ["https://one/a", "https://two/a"],
+               "sha256": hashlib.sha256(CONTENT).hexdigest(), "size": len(CONTENT)}
+
+    def build(body, room=0, offered=True):
+        w = make(False, {"--systems": (0, json.dumps([OURS])), "--check": (0, json.dumps(WHAT))})
+        names = w.offer.__func__.__globals__
+        monkeypatch.setattr(names["next_release"], "offered", lambda: dict(release) if offered else None)
+        monkeypatch.setattr(names["next_release"], "ROOM", room)
+        monkeypatch.setattr(names["QStandardPaths"], "writableLocation", lambda _where: str(folder))
+        (tmp_path / "content").write_bytes(CONTENT)
+        bin_ = tmp_path / "bin"
+        bin_.mkdir(exist_ok=True)
+        (bin_ / "curl").write_text('#!/bin/sh\nfor url; do :; done\nwhile [ $# -gt 1 ]; do [ "$1" = -o ] && out=$2; shift; done\n'
+                                   'echo "$url" >> %s/urls\nall=%s/content\n%s\n' % (tmp_path, tmp_path, body))
+        (bin_ / "curl").chmod(0o755)
+        monkeypatch.setenv("PATH", f"{bin_}{os.pathsep}{os.environ['PATH']}")
+        w.iso_file, w.urls = folder / release["name"], tmp_path / "urls"
+        w.show()
+        w.offer()
+        return w
+    return build
+
+
+def test_the_next_release_is_downloaded_checked_and_looked_at(getting):
+    w = getting('cat "$all" > "$out"')
+    assert "27.01 is ready" in words(w) and "Debian 13" in words(w)
+    press(w, "Download and go on")
+    until(lambda: w.asked.exists() and "--systems" in w.asked.read_text())
+    assert w.iso_file.read_bytes() == CONTENT and not os.path.exists(f"{w.iso_file}.part")
+    assert w.source == str(w.iso_file)
+
+
+def test_a_download_stopped_half_way_goes_on_from_the_next_mirror(getting):
+    w = getting('case "$url" in *one*) head -c 5000 "$all" > "$out"; exit 18;; esac\ntail -c +5001 "$all" >> "$out"')
+    press(w, "Download and go on")
+    until(w.iso_file.exists)
+    assert w.iso_file.read_bytes() == CONTENT and w.urls.read_text().split() == ["https://one/a", "https://two/a"]
+
+
+def test_without_a_network_it_says_so_and_keeps_what_it_has(getting):
+    w = getting('[ -e "$out" ] || head -c 5000 "$all" > "$out"; exit 7')
+    press(w, "Download and go on")
+    until(lambda: "The download stopped" in words(w))
+    assert "Code: 7" in words(w) and os.path.getsize(f"{w.iso_file}.part") == 5000
+    press(w, "Try again")
+    until(lambda: w.urls.read_text().count("https") == 4)
+
+
+def test_a_damaged_file_is_never_used(getting):
+    w = getting('tr a b < "$all" > "$out"')
+    press(w, "Download and go on")
+    until(lambda: "damaged" in words(w))
+    assert not w.iso_file.exists() and not os.path.exists(f"{w.iso_file}.part") and not w.asked.exists()
+
+
+def test_without_room_the_download_does_not_start(getting):
+    w = getting("exit 9", room=10 ** 18)
+    press(w, "Download and go on")
+    assert "Not enough space" in words(w) and not w.urls.exists()
+
+
+def test_with_nothing_to_download_it_points_to_the_hub(getting):
+    w = getting("exit 9", offered=False)
+    assert "no new release" in words(w) and "the Hub" in words(w)
+
+
+def test_closing_stops_the_download(getting, tmp_path):
+    w = getting('echo $$ > %s/pid\nexec sleep 60' % "$(dirname \"$all\")")
+    press(w, "Download and go on")
+    until(lambda: (tmp_path / "pid").exists() and (tmp_path / "pid").read_text().strip())
+    w.close()
+    assert w.getting is None and not os.path.exists("/proc/" + (tmp_path / "pid").read_text().strip())

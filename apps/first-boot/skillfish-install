@@ -9,14 +9,17 @@ how far it is and says how it ended.
 On an installed system the same window takes a SkillFishOS ISO file:
 
     skillfish-install ~/Downloads/SkillFishOS.iso
+
+and with --next it downloads the one that next-release.json names, checks it and goes on.
 """
 import json
 import os
 import re
+import shutil
 import sys
 import traceback
 
-from PyQt6.QtCore import QProcess, Qt
+from PyQt6.QtCore import QProcess, QStandardPaths, Qt, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                              QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
@@ -34,6 +37,11 @@ except ImportError:                      # half way through an update: the brass
          "text3": "#8a7a5e", "accent": "#d8a849", "accent_hi": "#e8c878", "on_accent": "#1a130a", "inset": "#120e0a",
          "good": "#8fbf6a", "bad": "#d85a5a", "button": "#2a2119", "button_hi": "#352a1f"}
     qt_palette = None
+
+try:
+    import next_release
+except ImportError:
+    next_release = None
 
 MOVE = "/usr/local/bin/skillfish-move"
 ICON = "/usr/share/icons/hicolor/256x256/apps/skillfishos.png"
@@ -94,6 +102,7 @@ class Window(QWidget):
         self.on_show = on_show
         self.source, self.start_installer = source, start_installer or self.installer
         self.system, self.busy, self.output = None, False, ""
+        self.getting, self.release = None, None
         self.setWindowTitle("SkillFishOS")
         self.setWindowIcon(QIcon.fromTheme("skillfish-installer", QIcon(ICON)))
         self.resize(860, 700)
@@ -196,6 +205,114 @@ class Window(QWidget):
     @staticmethod
     def command(arguments):
         return ("pkexec", [MOVE, *arguments]) if os.geteuid() else (MOVE, arguments)
+
+    # ----------------------------------------------------------------------- download --
+    def offer(self):
+        """The release of next-release.json: what it is, and the button that gets it."""
+        r = self.release = next_release.offered() if next_release else None
+        later = button(L("Chiudi", "Close"), self.close)
+        if not r:
+            self.say(L("Non c'è nessuna versione nuova da scaricare", "There is no new release to download"))
+            self.page(label(L("Gli aggiornamenti normali arrivano dall'Hub.", "The usual updates come from the Hub."), "weak"), low=(None, later))
+            return
+        folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation) or os.path.expanduser("~")
+        os.makedirs(folder, exist_ok=True)
+        self.iso = os.path.join(folder, r["name"])
+        have = max(os.path.getsize(p) if os.path.exists(p) else 0 for p in (self.iso, self.iso + ".part"))
+        room, free = r["size"] - have + next_release.ROOM, shutil.disk_usage(folder).free
+        self.say(L("SkillFishOS {} è pronta", "SkillFishOS {} is ready").format(r["version"]),
+                 L("Poggia su Debian {}: per questo non arriva con i soliti aggiornamenti.", "It stands on Debian {}: that is why it does not come with the usual updates.").format(r["debian"]))
+        cards = [self.card(L("Che cosa succede", "What happens"),
+                           L("1. Si scaricano {:.1f} GB in {}, e si controlla che siano arrivati interi.\n2. Ti faccio vedere che cosa viene con te: utenti, file, giochi, programmi e impostazioni.\n3. Il sistema nuovo prende il posto di questo, che resta nel menu d'avvio finché vuoi.",
+                             "1. {:.1f} GB are downloaded to {}, and checked.\n2. You see what comes with you: users, files, games, programs and settings.\n3. The new system takes the place of this one, which stays in the boot menu as long as you like.")
+                           .format(r["size"] / 1e9, folder))]
+        go = button(L("Scarica e continua", "Download and go on"), self.download, main=True)
+        if free < room:
+            cards.append(self.card(L("Manca spazio", "Not enough space"),
+                                   L("Servono {:.0f} GB liberi, ce ne sono {:.0f}.", "{:.0f} GB free are needed, there are {:.0f}.").format(room / 1e9, free / 1e9)))
+            go.setEnabled(False)
+        self.page(*cards, low=(later, None, go))
+
+    def download(self, mirror=0):
+        r, part = self.release, self.iso + ".part"
+        self.say(L("Scarico SkillFishOS {}", "Downloading SkillFishOS {}").format(r["version"]),
+                 L("Puoi continuare a usare il computer. Se chiudi, la prossima volta riprende da qui.", "You can go on using the computer. If you close, next time it goes on from here."))
+        self.bar, self.doing = QProgressBar(), label("", "weak")
+        self.page(self.bar, self.doing, low=(None, button(L("Chiudi", "Close"), self.close)))
+        if os.path.exists(self.iso):
+            self.verify(self.iso)
+            return
+
+        def size():
+            return os.path.getsize(part) if os.path.exists(part) else 0
+
+        def look():
+            got = size()
+            self.bar.setValue(min(100, got * 100 // r["size"]))
+            self.doing.setText(L("{:.1f} GB di {:.1f}", "{:.1f} GB of {:.1f}").format(got / 1e9, r["size"] / 1e9))
+
+        def end(code, _status=None):
+            clock.stop()
+            look()
+            if code == 33:                               # this server cannot go on from half way
+                os.unlink(part)
+            if size() >= r["size"]:
+                self.verify(part)
+            elif mirror + 1 < len(r["urls"]):
+                self.download(mirror + 1)
+            else:
+                self.trouble(L("Il download si è interrotto", "The download stopped"),
+                             L("Controlla la rete e riprova: riprende da dove è arrivato.", "Check the network and try again: it goes on from where it is."), code)
+        clock = QTimer(self)
+        clock.timeout.connect(look)
+        clock.start(500)
+        look()
+        if size() >= r["size"]:
+            end(0)
+            return
+        self.run_tool("curl", ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--retry", "5", "--connect-timeout", "20",
+                               "--max-filesize", str(r["size"]), "-C", "-", "-o", part, r["urls"][mirror]], end)
+
+    def verify(self, path):
+        self.doing.setText(L("Controllo che il file sia arrivato intero…", "Checking that the file is complete…"))
+        self.bar.setRange(0, 0)
+
+        def end(code, output):
+            if code == 0 and output.split()[:1] == [self.release["sha256"]]:
+                if path != self.iso:
+                    os.replace(path, self.iso)
+                self.source = self.iso
+                self.say(L("Cerco i sistemi installati…", "Looking for installed systems…"))
+                self.look()
+                return
+            if code == 0:
+                os.unlink(path)
+            self.trouble(L("Il file scaricato è rovinato", "The downloaded file is damaged"),
+                         L("L'ho cancellato: riprova.", "It was deleted: try again."), code)
+        self.run_tool("sha256sum", [path], end)
+
+    def run_tool(self, program, arguments, done):
+        process = self.getting = QProcess(self)
+
+        def end(code, status):
+            output = bytes(process.readAllStandardOutput()).decode("utf-8", "replace")
+            process.deleteLater()
+            if self.getting is process:                  # not when the window was closed meanwhile
+                self.getting = None
+                done(code if status == QProcess.ExitStatus.NormalExit else 1, output)
+        process.finished.connect(end)
+
+        def no_start(e):
+            if e == QProcess.ProcessError.FailedToStart:
+                self.getting = None
+                done(127, "")
+        process.errorOccurred.connect(no_start)
+        process.start(program, arguments)
+
+    def trouble(self, title, text, code):
+        self.say(title, text)
+        self.page(*([label(L("Codice: {}", "Code: {}").format(code), "weak")] if code else []),
+                  low=(button(L("Chiudi", "Close"), self.close), None, button(L("Riprova", "Try again"), self.download, main=True)))
 
     # ------------------------------------------------------------------------- choose --
     def look(self):
@@ -333,11 +450,14 @@ class Window(QWidget):
             return
         self.say(L("Fatto", "Done"), L("Riavvia per entrare nel sistema nuovo.", "Restart to enter the new system."))
         missing = re.search(L("Non ci sono nel sistema nuovo: {}", "Not there in the new system: {}").replace("{}", "(.*)"), output)
+        again = re.search(L("Compilati sul sistema di prima e da compilare di nuovo: {}", "Compiled on the earlier system, to be compiled again: {}").replace("{}", "(.*)"), output)
         cards = [self.card(L("Il sistema di prima", "The earlier system"),
                            L("È nel menu d'avvio. Se il nuovo ti va bene, libera lo spazio con «sudo skillfish-move --clean»; per tornare indietro, «sudo skillfish-move --undo».",
                              "It is in the boot menu. If you are happy with the new one, free its space with «sudo skillfish-move --clean»; to go back, «sudo skillfish-move --undo»."))]
         if missing:
             cards.append(self.card(L("Programmi che nel sistema nuovo non ci sono", "Programs that are not in the new system"), missing.group(1)))
+        if again:
+            cards.append(self.card(L("Programmi da compilare di nuovo", "Programs to compile again"), again.group(1)))
         self.page(*cards, low=(button(L("Più tardi", "Later"), self.close), None, button(L("Riavvia", "Restart"), self.restart, main=True)))
 
     @staticmethod
@@ -358,6 +478,10 @@ class Window(QWidget):
             QMessageBox.information(self, "SkillFishOS", L("L'aggiornamento è in corso: aspetta che finisca.", "The update is going on: wait until it is done."))
             event.ignore()
         else:
+            process, self.getting = self.getting, None
+            if process:
+                process.kill()
+                process.waitForFinished(3000)
             event.accept()
 
 
@@ -379,6 +503,11 @@ def main():
         app.setPalette(qt_palette())
     app.setStyleSheet(QSS)
     source = sys.argv[1] if len(sys.argv) > 1 else "live"
+    if source == "--next":
+        window = Window(on_show=stay)
+        window.show()
+        window.offer()
+        return app.exec()
     if source == "live" and not LIVE:
         source = QFileDialog.getOpenFileName(None, L("Scegli la ISO di SkillFishOS", "Choose the SkillFishOS ISO"), os.path.expanduser("~"), "ISO (*.iso)")[0]
         if not source:

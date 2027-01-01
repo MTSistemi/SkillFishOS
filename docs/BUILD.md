@@ -79,6 +79,15 @@ This produces a hybrid ISO with the KDE Plasma steampunk desktop, the gamescope 
 
 > The ISO build hook fetches the tkg kernel from a GitHub Release — make sure it points at the SkillFishOS kernel release.
 
+### Telling who already has SkillFishOS
+
+Updates from apt do not lead to an image built on another Debian. Once both images are on the servers, fill [`next-release.json`](../system/usr/share/skillfish/next-release.json) and publish `skillfish-base`: the Status page, the Hub notice and the Remote Manager then offer the move to every system that is not on that Debian yet, and `skillfish-install --next` does it.
+
+- `version`, `debian`: the release and the number of the Debian it stands on (`13`).
+- for `bc250` and `x64`: `urls`, the same file on one or more servers, `https` only and tried in order; `sha256`, 64 lowercase digits; `size` in bytes (`stat -c %s`).
+
+An empty `version`, or an edition with something missing, offers nothing. The checksum is what protects the download: take it from the file that was built, not from the one on the server.
+
 ---
 
 ## Notes

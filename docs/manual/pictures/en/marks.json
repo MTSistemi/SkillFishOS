@@ -452,6 +452,27 @@
    700
   ]
  },
+ "install-download": {
+  "marks": {},
+  "size": [
+   860,
+   700
+  ]
+ },
+ "install-next": {
+  "marks": {
+   "Download and go on": [
+    647,
+    638,
+    185,
+    40
+   ]
+  },
+  "size": [
+   860,
+   700
+  ]
+ },
  "install-ready": {
   "marks": {
    "Update now": [
@@ -670,6 +691,20 @@
     59,
     163,
     38
+   ]
+  },
+  "size": [
+   1280,
+   860
+  ]
+ },
+ "status-next": {
+  "marks": {
+   "Move to the new release": [
+    223,
+    166,
+    1008,
+    34
    ]
   },
   "size": [

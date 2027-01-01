@@ -616,7 +616,9 @@ const RENDER = {
         let n = 0;
         return '<div class="stub warn">⚠ ' + esc(sfC(f.en).replace(/%s/g, () => f.values[n++])) + '</div>';
       }).join("");
-      $("#srows", card).innerHTML = wrong + row(T("s_host"), s.host) + reti +
+      // a release on another Debian: the move has a window of its own, on the board
+      const news = s.next ? '<div class="stub">⬆ ' + esc(sfC("SkillFishOS %s is ready: open the Control Center on the board, page Status.").replace("%s", () => s.next)) + '</div>' : "";
+      $("#srows", card).innerHTML = news + wrong + row(T("s_host"), s.host) + reti +
         (s.gateway ? row("↗ gateway", s.gateway) : "") +
         row(T("s_kernel"), s.kernel) +
         row(T("s_up"), s.uptime) + row(T("s_cu"), s.cu) + row(T("s_ram"), s.ram_used_mb ? `${s.ram_used_mb} / ${s.ram_total_mb} MB` : "") +

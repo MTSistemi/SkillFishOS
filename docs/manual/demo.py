@@ -12,6 +12,8 @@ import time
 
 GB = 1 << 30
 MODELS = {"Qwen3.6-14B-Instruct-Q4_K_M": 8.9, "gemma-4-12b-it-Q5_K_M": 8.4, "Qwen3-1.7B-Q8_0": 1.8}
+RELEASE = {"version": "27.01.1", "debian": "13", "name": "SkillFishOS-27.01.1-bc250.iso", "size": 7_640_000_000,
+           "sha256": "0" * 64, "urls": ["https://example.org/SkillFishOS-27.01.1-bc250.iso"]}
 
 
 FOLDERS = []
