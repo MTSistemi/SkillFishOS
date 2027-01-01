@@ -1038,3 +1038,18 @@ def test_a_section_opens_by_its_english_name_and_by_the_old_one(monkeypatch, arg
 def test_every_section_has_its_module():
     for s in cc_window.SEZIONI:
         assert hasattr(module(s[4]), "Pagina"), s[0]
+
+
+def test_the_pad_is_for_the_window_in_front(window, monkeypatch):
+    w = window()
+    first = w.attuale
+    monkeypatch.setattr(QApplication, "activeWindow", staticmethod(lambda: None))
+    w._dal_pad("sezione-succ")
+    assert w.attuale == first, "a game is in front"
+    monkeypatch.setattr(QApplication, "activeWindow", staticmethod(lambda: w))
+    monkeypatch.setattr(QApplication, "activeModalWidget", staticmethod(lambda: w))
+    w._dal_pad("sezione-succ")
+    assert w.attuale == first, "a question is waiting"
+    monkeypatch.setattr(QApplication, "activeModalWidget", staticmethod(lambda: None))
+    w._dal_pad("sezione-succ")
+    assert w.attuale != first

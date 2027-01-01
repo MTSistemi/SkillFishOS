@@ -245,6 +245,12 @@ class Finestra(QMainWindow):
                        % self.pad.nome, 6)
 
     def _dal_pad(self, nome):
+        # The pad is for whatever is in front. With a game on top of this window,
+        # LB and RB kept changing section here.
+        if QApplication.activeWindow() is None:
+            return
+        if QApplication.activeModalWidget() is not None and nome in ("sezione-prec", "sezione-succ", "stato"):
+            return                      # a question is waiting for its answer
         chiavi = [k for k, _i, _e, _c, _m in SEZIONI]
         if nome in ("sezione-prec", "sezione-succ"):
             i = chiavi.index(self.attuale) if self.attuale in chiavi else 0
