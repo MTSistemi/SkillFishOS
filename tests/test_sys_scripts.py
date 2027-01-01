@@ -787,3 +787,36 @@ def test_the_key_is_not_removed_while_secure_boot_needs_it(monkeypatch, capsys, 
     if asked:
         said = capsys.readouterr().out
         assert "Delete MOK" in said and "Enroll MOK" not in said
+
+
+def test_the_map_of_the_compute_units_is_read_back_as_it_was_saved(box):
+    box.fake("id", "echo 0")
+    box.fake("umr")
+    s = box.script(BIN / "skillfish-cu", **{
+        "UMR=/usr/local/bin/umr": "UMR=%s" % (box.bin / "umr"),
+        "/etc/skillfish/cu-boot.conf": box.tmp / "cu-boot.conf"})
+    assert json.loads(box.run("bash", s, "boot-get").stdout) == {"keep": False, "rows": []}
+    saved = box.run("bash", s, "boot-save", 31, 31, 7, 15)
+    assert saved.returncode == 0, saved.stderr
+    assert json.loads(box.run("bash", s, "boot-get").stdout) == {"keep": True, "rows": [31, 31, 7, 15]}
+
+
+@pytest.mark.parametrize("suite, asks_testing", [("trixie", False), ("sid", True), ("unstable", True)])
+def test_the_desktop_repair_takes_from_testing_only_on_sid(box, suite, asks_testing):
+    (box.tmp / "history.log").write_text(
+        "Start-Date: 2026-09-21  10:00:00\nCommandline: packagekit role='update-packages'\n"
+        "Remove: plasma-workspace:amd64 (4:6.5.4-1), dolphin:amd64 (4:25.12)\nEnd-Date: 2026-09-21\n")
+    box.fake("id", "echo 0")
+    box.fake("dpkg-query")                                   # nothing of it is installed
+    box.fake("apt-cache", '[ "$1" = policy ] && echo "        500 http://deb.debian.org/debian %s/main amd64 Packages"'
+             "; exit 0" % suite)
+    box.fake("apt-get", "case \"$*\" in *' install '*) echo 'The following packages have unmet dependencies:'; exit 100;; esac")
+    temporary = box.tmp / "testing.sources"
+    s = box.script(BIN / "skillfish-repair-desktop", **{
+        "/var/log/apt/": "%s/" % box.tmp, "/etc/apt/sources.list.d/zz-skillfish-repair-testing.sources": temporary,
+        "/etc/apt/preferences.d/zz-skillfish-repair-testing.pref": box.tmp / "testing.pref"})
+    r = box.run("bash", s, "--dry-run")
+    assert r.returncode == 1 and "Nothing has been changed" in r.stderr
+    assert ("Debian testing" in r.stdout) is asks_testing
+    assert len([c for c in box.called("apt-get") if "update" in c]) == (3 if asks_testing else 1)
+    assert not temporary.exists()

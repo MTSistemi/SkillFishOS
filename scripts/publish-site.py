@@ -70,7 +70,7 @@ def assicura(d):
         try:
             s.mkdir(d)
         except IOError:
-            pass
+            pass      # made meanwhile, or refused: the upload says so
     fatte.add(d)
 
 
@@ -90,7 +90,7 @@ for p in sorted(DIST.rglob("*")):
             saltati += 1
             continue
     except IOError:
-        pass
+        pass          # not there yet: it is uploaded below
     assicura(posixpath.dirname(remoto))
     s.put(str(p), remoto)
     caricati += 1

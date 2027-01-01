@@ -1,5 +1,5 @@
 [Unit]
-Description=SkillFishOS - sblocca i 2 core disattivati della BC-250 (8c/16t)
+Description=SkillFishOS - unlock the two disabled CPU cores of the BC-250 (8c/16t)
 Documentation=https://github.com/rw-r-r-0644/bc250-core-unlock
 DefaultDependencies=no
 After=sysinit.target

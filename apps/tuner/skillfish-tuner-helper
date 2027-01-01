@@ -209,7 +209,7 @@ def _log(msg):
         syslog.syslog(msg)
         syslog.closelog()
     except Exception:
-        pass
+        pass          # without the journal the command still does its work
 
 
 def _chi_mi_ha_chiamato():

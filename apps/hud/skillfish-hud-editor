@@ -432,7 +432,7 @@ def hud_accendi(acceso):
         try:
             os.makedirs(cartella)
         except OSError:
-            pass
+            pass          # the copy below fails too, and says why
     # ⚠️ If the file is missing it is copied again from /etc/skel instead of being
     # written here: that file holds a lesson (the absolute path without quotes,
     # because KDE turns the autostart into a systemd service and along the way

@@ -45,7 +45,7 @@ def leggi_locale():
                 if riga and not riga.startswith("#"):
                     fuori.append(riga.rstrip("/"))
     except (IOError, OSError):
-        pass
+        pass          # no list yet: it starts from an empty one
     return fuori
 
 

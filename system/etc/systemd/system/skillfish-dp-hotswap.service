@@ -1,5 +1,5 @@
 [Unit]
-Description=SkillFishOS - hot-swap monitor DP (BC-250 HPD fix, EDID-watch silenzioso)
+Description=SkillFishOS - notice a DisplayPort monitor plugged in later (BC-250)
 After=systemd-udev-settle.service
 Before=display-manager.service
 

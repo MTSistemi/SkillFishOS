@@ -44,7 +44,7 @@ try:
                          "(the restart would kill the installation)\n")
         sys.exit(0)
 except OSError:
-    pass
+    pass          # no /proc/cmdline: not a live session
 
 # 2. Only if the user asked for it. A cold start clears the mask, so the machine
 #    reboots once at EVERY start from off: a price that is worth paying, but it

@@ -1,5 +1,5 @@
 [Unit]
-Description=SkillFishOS: aggiorna l'elenco dei mirror apt
+Description=SkillFishOS: refresh the list of apt mirrors
 Documentation=https://skillfishos.com
 # Without a network there is nobody to ask.
 After=network-online.target

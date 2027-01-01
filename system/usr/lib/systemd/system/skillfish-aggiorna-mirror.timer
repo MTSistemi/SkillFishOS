@@ -1,5 +1,5 @@
 [Unit]
-Description=SkillFishOS: controlla ogni settimana se ci sono mirror nuovi
+Description=SkillFishOS: look for new apt mirrors every week
 
 [Timer]
 OnCalendar=weekly

@@ -151,8 +151,8 @@ cmd_boot_get(){
 
 cmd_boot_save(){ # m00 m01 m10 m11
   mkdir -p "$(dirname "$BOOTCONF")" 2>/dev/null
-  printf '# scritto da skillfish-cu: la mappatura da rimettere all%s avvio\nrows=%d %d %d %d\n' \
-    "'" $(( $1 & 0x1f )) $(( $2 & 0x1f )) $(( $3 & 0x1f )) $(( $4 & 0x1f )) > "$BOOTCONF"
+  printf '# written by skillfish-cu: the map to put back at every start\nrows=%d %d %d %d\n' \
+    $(( $1 & 0x1f )) $(( $2 & 0x1f )) $(( $3 & 0x1f )) $(( $4 & 0x1f )) > "$BOOTCONF"
   chmod 644 "$BOOTCONF" 2>/dev/null
   echo "$(L "tenuta per il prossimo avvio" "kept for the next start"): $1 $2 $3 $4"
 }

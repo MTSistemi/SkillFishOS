@@ -17,7 +17,7 @@
 # that hook.
 #
 # Negated ConditionPathExists: if the key is already there, the unit is skipped.
-Description=SkillFishOS - genera le chiavi host SSH al primo avvio
+Description=SkillFishOS - make the SSH host keys at the first start
 Documentation=man:ssh-keygen(1)
 ConditionPathExists=!/etc/ssh/ssh_host_ed25519_key
 Before=ssh.service ssh.socket sshd.service
