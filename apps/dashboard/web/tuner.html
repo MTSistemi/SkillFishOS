@@ -94,9 +94,9 @@
         <input type="number" id="tetto" min="350" max="2300" step="1"><span class="val">MHz</span></div>
       <div class="brow" style="margin-top:0">
         <!-- the preset names stay English in every language -->
-        <button class="btn sec mini" data-tetto="1850">Cautious 1850</button>
-        <button class="btn sec mini" data-tetto="2000">Balanced 2000</button>
-        <button class="btn sec mini" id="misurato">Performance 2100</button></div>
+        <button class="btn sec mini" data-tetto="1850" data-i18n-c="Cautious 1850">Cautious 1850</button>
+        <button class="btn sec mini" data-tetto="2000" data-i18n-c="Balanced 2000">Balanced 2000</button>
+        <button class="btn sec mini" id="misurato" data-i18n-c="Performance 2100">Performance 2100</button></div>
       <div class="stub" id="gpunota"></div>
       <div class="brow"><button class="btn sec" id="gpuannulla" data-i18n-c="Discard">Discard</button>
         <button class="btn" id="gpuapply" data-i18n="apply">Apply</button></div>
@@ -258,7 +258,7 @@ function disegnaVF(){
     if(i===trascina||i===PUNTI.length-1||i===ksel){ x.fillStyle=SF.c("#c9b184"); x.fillText((i===trascina||i===ksel)?(m+" MHz  "+v+" mV"):String(v),q[0]+7,q[1]-6); } });
   const b=GOV&&GOV.battito; if(b&&b.mhz){ const q=pxVF(a,b.mhz,Math.max(Y0,Math.min(Y1,(GOV.mv||0)))); x.fillStyle=SF.c("#7fd4ff"); x.beginPath(); x.arc(q[0],q[1],4.5,0,7); x.fill(); }
 }
-function vicinoVF(mx,my){ const c=$("#vf"), a=areaVF(c); for(let i=0;i<PUNTI.length;i++){ const q=pxVF(a,PUNTI[i][0],PUNTI[i][1]); if((q[0]-mx)**2+(q[1]-my)**2<=144) return i; } return -1; }
+function vicinoVF(mx,my,finger){ const c=$("#vf"), a=areaVF(c); for(let i=0;i<PUNTI.length;i++){ const q=pxVF(a,PUNTI[i][0],PUNTI[i][1]); if((q[0]-mx)**2+(q[1]-my)**2<=(finger?26:12)**2) return i; } return -1; }
 function clampaVF(m,v){ return [Math.max(350,Math.min(2300,Math.round(m/5)*5)), Math.max(MV_MIN,Math.min(MV_MAX,Math.round(v/5)*5))]; }
 // the knots as numbers: every value typed by hand
 function tabellaVF(){ const tb=$("#ktab"); tb.innerHTML="";
@@ -275,15 +275,23 @@ function sistemaVF(){ PUNTI.sort((p,q)=>p[0]-q[0]); for(let i=1;i<PUNTI.length;i
 $("#kadd").onclick=()=>{ if(!PUNTI.length){ PUNTI.push([1000,800]); } else { const i=(ksel>=0&&ksel<PUNTI.length-1)?ksel:PUNTI.length-1;
   const n=(i<PUNTI.length-1)?[Math.round((PUNTI[i][0]+PUNTI[i+1][0])/2),Math.round((PUNTI[i][1]+PUNTI[i+1][1])/2)]:[Math.min(2300,PUNTI[i][0]+50),PUNTI[i][1]]; PUNTI.push(n); } sistemaVF(); };
 $("#kdel").onclick=()=>{ if(ksel>=0&&ksel<PUNTI.length&&PUNTI.length>2){ PUNTI.splice(ksel,1); ksel=-1; sistemaVF(); } };
-$("#vf").addEventListener("mousedown",e=>{ const r=e.target.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top; const i=vicinoVF(mx,my);
-  if(e.button===2){ if(i>=0&&PUNTI.length>2){ PUNTI.splice(i,1); ksel=-1; sistemaVF(); } return; } trascina=i; if(i>=0){ ksel=i; tabellaVF(); } });
-$("#vf").addEventListener("contextmenu",e=>e.preventDefault());
+// Pointer events: the mouse and the finger, as in the page of the fan.
+let spostato=false;
+$("#vf").addEventListener("pointerdown",e=>{ spostato=false; if(e.button!==0) return; const r=e.target.getBoundingClientRect();
+  trascina=vicinoVF(e.clientX-r.left,e.clientY-r.top,e.pointerType==="touch"); if(trascina>=0){ ksel=trascina; tabellaVF(); disegnaVF(); } });
+// the right button, or a finger held on the knot: it goes away
+$("#vf").addEventListener("contextmenu",e=>{ e.preventDefault(); if(spostato) return; const r=e.target.getBoundingClientRect();
+  const i=vicinoVF(e.clientX-r.left,e.clientY-r.top,e.pointerType==="touch"); trascina=-1; if(i>=0&&PUNTI.length>2){ PUNTI.splice(i,1); ksel=-1; sistemaVF(); } });
 $("#vf").addEventListener("dblclick",e=>{ const r=e.target.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top; if(vicinoVF(mx,my)>=0) return;
   const a=areaVF($("#vf")); PUNTI.push(clampaVF(...valVF(a,mx,my))); sistemaVF(); });
-window.addEventListener("mousemove",e=>{ if(trascina<0) return; const c=$("#vf"), r=c.getBoundingClientRect(), a=areaVF(c); let [m,v]=valVF(a,e.clientX-r.left,e.clientY-r.top);
+window.addEventListener("pointermove",e=>{ if(trascina<0) return; const c=$("#vf"), r=c.getBoundingClientRect(), a=areaVF(c); let [m,v]=valVF(a,e.clientX-r.left,e.clientY-r.top);
   if(trascina>0) m=Math.max(m,PUNTI[trascina-1][0]+5); if(trascina<PUNTI.length-1) m=Math.min(m,PUNTI[trascina+1][0]-5);
-  PUNTI[trascina]=clampaVF(m,v); disegnaVF(); });
-window.addEventListener("mouseup",()=>{ if(trascina>=0){ trascina=-1; sistemaVF(); } });
+  const p=clampaVF(m,v), was=PUNTI[trascina];
+  // a finger that only touches the knot is not moving it, nor is a click that chooses it
+  if(!spostato&&e.pointerType==="touch"&&Math.abs(p[0]-was[0])<40&&Math.abs(p[1]-was[1])<10) return;
+  if(p[0]===was[0]&&p[1]===was[1]) return;
+  spostato=true; PUNTI[trascina]=p; disegnaVF(); });
+for(const end of ["pointerup","pointercancel"]) window.addEventListener(end,()=>{ if(trascina>=0){ trascina=-1; if(spostato) sistemaVF(); else disegnaVF(); } });
 $("#tetto").onchange=()=>{ TETTO=+$("#tetto").value||TETTO; if(PUNTI.length) TETTO=Math.max(PUNTI[0][0],Math.min(PUNTI[PUNTI.length-1][0],TETTO)); $("#tetto").value=TETTO; toccata=true; $("#gpunota").textContent=C("changed, not applied"); disegnaVF(); };
 document.querySelectorAll("[data-tetto]").forEach(b=> b.onclick=()=>{ $("#tetto").value=+b.dataset.tetto; $("#tetto").onchange(); });
 $("#misurato").onclick=async()=>{ const r=await api("/api/tuner/gov"); const p=(r.predefinita||{}).curva; if(p){ PUNTI=p.map(q=>[q[0],q[1]]); TETTO=2100; sistemaVF(); } };

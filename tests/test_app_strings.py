@@ -92,3 +92,21 @@ def test_the_emulators_are_described_in_the_language(lang):
 def test_the_dictionaries_have_the_same_entries():
     keys = {lang: set(table(lang)) for lang in LANGUAGES}
     assert {lang: sorted(keys["de"] ^ k) for lang, k in keys.items() if k != keys["de"]} == {}
+
+
+def test_the_web_pages_have_their_italian():
+    """In the windows the Italian is in the code; a page has it from the dictionary, and
+    the whole panel page was half in English."""
+    italian, known = table("it"), table("de")
+    missing = set()
+    for page in sorted((ROOT / "apps/dashboard/web").glob("*.html")):
+        text = page.read_text(encoding="utf-8")
+        words = set(re.findall(r'data-i18n-c="([^"]*)"', text))
+        for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"', text):
+            try:
+                s = json.loads('"%s"' % m.group(1).replace("\\'", "'"))
+            except ValueError:
+                continue
+            words |= {s, re.sub(r"^\w+:(?=[A-Z])", "", s)}
+        missing |= {(page.name, s) for s in words if s in known and s not in italian}
+    assert missing == set()

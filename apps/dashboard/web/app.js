@@ -649,7 +649,7 @@ const RENDER = {
     card.innerHTML = "<h3>🎚️ " + sfC("Profiles") + '</h3><div id="pk">…</div>';
     let d = {};
     try { d = await (await api("/api/profili")).json(); } catch (e) {}
-    const btns = Object.entries(d.profili || {}).map(([k, p]) => `<button class="dbtn" data-prof="${esc(k)}" ${d.attivo === k ? 'style="border-color:var(--gold)"' : ""}>${esc((it ? p.nome_it : p.nome_en) || p.nome || k)}</button>`).join("");
+    const btns = Object.entries(d.profili || {}).map(([k, p]) => `<button class="dbtn" data-prof="${esc(k)}" ${d.attivo === k ? 'style="border-color:var(--gold)"' : ""}>${esc((it ? p.nome_it : sfC(p.nome_en || "")) || p.nome || k)}</button>`).join("");
     $("#pk", card).innerHTML = '<div class="brow">' + btns + '</div>' +
       '<div class="brow" style="margin-top:8px"><button class="dbtn" id="openprofili">' + T("x_open") + "</button></div>";
     card.querySelectorAll("[data-prof]").forEach(b => b.onclick = async () => { await action("/api/profili", { chiave: b.dataset.prof }, sfC("Profile «%s» applied").replace("%s", b.textContent)); RENDER.profili(card).then(() => addCardTools(card, "profili")); });
@@ -1023,6 +1023,9 @@ function addCardTools(card, id) {
   t.querySelector('[data-a="x"]').onclick = e => { e.stopPropagation(); captureOrder(); _toggleArr(layout.hidden, id, true); buildDashboard(); };
 }
 function setupDrag(grid) {
+  // once: the grid stays the same when the cards are made again
+  if (grid._drag) return;
+  grid._drag = true;
   let drag = null;
   grid.addEventListener("dragstart", e => { const c = e.target.closest(".mod"); if (!c) return; drag = c; c.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
   grid.addEventListener("dragend", () => { if (drag) { drag.classList.remove("dragging"); drag = null; } });

@@ -56,6 +56,11 @@
   .voce.manca{color:var(--dim)}
   .voce .perche{font-size:.72rem;color:var(--dim);margin-left:auto}
   .voce.drag{opacity:.4}
+  .voce .su{margin-left:auto;display:flex;gap:4px}
+  .voce .perche+.su{margin-left:0}
+  .voce .su button{min-width:30px;min-height:28px;border:1px solid var(--line);border-radius:7px;
+        background:transparent;color:var(--gold-lt);cursor:pointer}
+  .voce .su button:disabled{opacity:.25;cursor:default}
   .anteprima{flex:1;display:flex;align-items:center;justify-content:center;background:var(--fondo);
              border-radius:10px;overflow:hidden}
   /* the mock box: same proportions as the real HUD, not the same pixels */
@@ -66,6 +71,11 @@
   #hud .barre{color:var(--gold);letter-spacing:2px}
   footer{border-top:1px solid var(--line);padding:9px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   label{font-size:.82rem;color:var(--muted)}
+  /* a phone: one box under the other, and the page scrolls */
+  @media(max-width:700px){body{height:auto;min-height:100vh;overflow:auto} main{flex-direction:column;flex:none}
+    main .box{width:auto!important} #voci{overflow:visible} .anteprima{padding:16px 6px}}
+  /* a field never goes to the next line without its name */
+  .co{display:inline-flex;align-items:center;gap:8px}
   .aiuto{width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:transparent;
          color:var(--gold-lt);font-size:.7rem;cursor:pointer;line-height:1}
   dialog{background:var(--panel);color:var(--cream);border:1px solid var(--line);border-radius:12px;
@@ -103,10 +113,10 @@
   <span id="t_asp" style="color:var(--gold-lt);font-weight:700;font-size:.85rem">Look</span>
   <button class="aiuto" id="a_asp">?</button>
   <select id="posizione"></select>
-  <label id="l_larg">Width</label><input type="number" id="larghezza" min="140" max="640" step="10" style="width:80px">
-  <label id="l_opac">Transparency</label><input type="number" id="opacita" min="0" max="255" step="5" style="width:70px">
-  <label id="l_font">Font</label><input type="number" id="font" min="6" max="18" style="width:60px">
-  <label id="l_int">Refresh</label><input type="number" id="intervallo" min="1" max="30" style="width:60px">
+  <span class="co"><label id="l_larg" for="larghezza">Width</label><input type="number" id="larghezza" min="140" max="640" step="10" style="width:80px"></span>
+  <span class="co"><label id="l_opac" for="opacita">Transparency</label><input type="number" id="opacita" min="0" max="255" step="5" style="width:70px"></span>
+  <span class="co"><label id="l_font" for="font">Font</label><input type="number" id="font" min="6" max="18" style="width:60px"></span>
+  <span class="co"><label id="l_int" for="intervallo">Refresh</label><input type="number" id="intervallo" min="1" max="30" style="width:60px"></span>
   <span class="sp"></span>
   <button class="btn sec" id="predef">Default</button>
   <button class="btn" id="applica">Apply</button>
@@ -162,7 +172,7 @@ function aiuto(chiave) {
 
 function disegnaVoci() {
   const cont = $("#voci"); cont.innerHTML = "";
-  ordine.forEach((k) => {
+  ordine.forEach((k, i) => {
     const ok = S.disponibili ? S.disponibili[k] !== false : true;
     const d = document.createElement("div");
     d.className = "voce" + (ok ? "" : " manca");
@@ -170,7 +180,17 @@ function disegnaVoci() {
     d.innerHTML = '<input type="checkbox"' + (scelte.has(k) ? " checked" : "") + '>' +
       "<span>" + sfC(NOMI[k] || k) + "</span>" +
       (ok ? "" : '<span class="perche">' +
-        sfC("this machine does not provide this reading") + "</span>");
+        sfC("this machine does not provide this reading") + "</span>") +
+      // with a finger, or with the keyboard, an entry cannot be dragged everywhere
+      '<span class="su"><button data-di="-1" title="' + sfC("Move up") + '"' + (i ? "" : " disabled") + '>▲</button>' +
+      '<button data-di="1" title="' + sfC("Move down") + '"' + (i < ordine.length - 1 ? "" : " disabled") + '>▼</button></span>';
+    d.querySelectorAll(".su button").forEach((b) => { b.onclick = () => {
+      const di = +b.dataset.di;
+      ordine.splice(i, 1); ordine.splice(i + di, 0, k);
+      disegnaVoci(); anteprima();
+      const same = $("#voci").children[i + di].querySelector('[data-di="' + di + '"]');
+      if (!same.disabled) same.focus();
+    }; });
     d.querySelector("input").onchange = (e) => {
       if (e.target.checked) scelte.add(k); else scelte.delete(k);
       anteprima();
