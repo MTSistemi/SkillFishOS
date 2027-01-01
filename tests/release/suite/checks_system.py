@@ -5,6 +5,7 @@ import json
 import os
 import pwd
 import re
+import shutil
 import tempfile
 import time
 import wave
@@ -425,7 +426,7 @@ def t_dolby_delay(ctx):
             w.setparams((2, 2, 48000, 0, "NONE", ""))
             w.writeframes(bytes(4 * 48000))
         f.flush()
-        os.chmod(f.name, 0o644)
+        shutil.chown(f.name, user)
         before = _dolby_delay(0.4)
         for _ in range(9):
             rc, _, err = sh(as_user + "timeout 0.8 pw-play --latency=8192 " + f.name, 15)

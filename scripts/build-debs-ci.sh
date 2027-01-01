@@ -622,6 +622,21 @@ output in the system settings, it applies to every program. Work of MastaG
 (bc250-dual-audio), packaged by SkillFishOS. Log out and in once after
 installing."
 echo "interest-noawait /usr/share/wireplumber/scripts/monitors/alsa.lua" > "$OUT/$P/DEBIAN/triggers"
+# Up to 26.12.7 the WirePlumber file was in /etc, and the update takes it away: one
+# changed by hand is put aside, next to where it was.
+cat > "$OUT/$P/DEBIAN/preinst" <<'DOLBY'
+#!/bin/sh
+set -e
+f=etc/wireplumber/wireplumber.conf.d/50-bc250-audio.conf
+if [ "$1" = upgrade ] && [ -f "/$f" ]; then
+    old=$(sed -n "s|^\([0-9a-f]\{32\}\)  $f\$|\1|p" /var/lib/dpkg/info/skillfish-audio-dolby.md5sums 2>/dev/null || true)
+    if [ -n "$old" ] && [ "$(md5sum < "/$f" | cut -c1-32)" != "$old" ]; then
+        cp -a "/$f" "/$f.dpkg-old"
+        echo "skillfish-audio-dolby: /$f was changed here: your copy is in /$f.dpkg-old"
+    fi
+fi
+exit 0
+DOLBY
 cat > "$OUT/$P/DEBIAN/postinst" <<'DOLBY'
 #!/bin/sh
 set -e
@@ -634,7 +649,7 @@ set -e
 [ "$1" != remove ] || /usr/lib/skillfish/skillfish-dolby-select --remove
 exit 0
 DOLBY
-chmod 0755 "$OUT/$P/DEBIAN/postinst" "$OUT/$P/DEBIAN/prerm"
+chmod 0755 "$OUT/$P/DEBIAN/preinst" "$OUT/$P/DEBIAN/postinst" "$OUT/$P/DEBIAN/prerm"
 
 P=skillfish-scx
 put $P 0755 vendor/scx/scx_bpfland                        usr/lib/skillfish-scx/scx_bpfland
@@ -704,10 +719,10 @@ put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-base.svg usr/
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-base.png usr/share/icons/hicolor/48x48/apps/skillfish-base.png
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-base.png usr/share/icons/hicolor/128x128/apps/skillfish-base.png
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-base.png usr/share/icons/hicolor/256x256/apps/skillfish-base.png
-# Our scripts that were only inside the image and not in a package: a fix to one
-# of these could not reach those who had already installed.
 # Debian 13: what comes from the backports
 put $P 0644 system/etc/apt/preferences.d/skillfishos-backports.pref etc/apt/preferences.d/skillfishos-backports.pref
+# Our scripts that were only inside the image and not in a package: a fix to one
+# of these could not reach those who had already installed.
 put $P 0755 system/usr/local/bin/skillfish-dp-hotswap.sh    usr/local/bin/skillfish-dp-hotswap.sh
 # ⚠️ The script shipped without its unit, so no installed system ever ran it:
 # with the TV off at boot the screen was never detected and stayed without
