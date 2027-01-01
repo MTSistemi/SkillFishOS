@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!--
+  skillfish-move for the window skillfish-install. Two actions for one program, told apart
+  by its first argument: with "- -look" (one word) it only reads, and the password given
+  once is good for the next question too; replacing the system asks for it every time.
+  In a live session neither asks: see skillfish-live-polkit.
+-->
+<policyconfig>
+  <vendor>SkillFishOS</vendor>
+
+  <action id="os.skillfish.move.look">
+    <description>Look for installed systems</description>
+    <description xml:lang="it">Cercare i sistemi installati</description>
+    <description xml:lang="fr">Rechercher les systèmes installés</description>
+    <description xml:lang="es">Buscar los sistemas instalados</description>
+    <description xml:lang="pt">Procurar os sistemas instalados</description>
+    <description xml:lang="de">Nach installierten Systemen suchen</description>
+    <description xml:lang="pl">Wyszukanie zainstalowanych systemów</description>
+    <description xml:lang="ru">Поиск установленных систем</description>
+    <description xml:lang="uk">Пошук встановлених систем</description>
+    <message>Authentication is required to look for installed systems</message>
+    <message xml:lang="it">È richiesta l'autenticazione per cercare i sistemi installati</message>
+    <message xml:lang="fr">Une authentification est requise pour rechercher les systèmes installés</message>
+    <message xml:lang="es">Se requiere autenticación para buscar los sistemas instalados</message>
+    <message xml:lang="pt">É necessária autenticação para procurar os sistemas instalados</message>
+    <message xml:lang="de">Zum Suchen installierter Systeme ist eine Authentifizierung erforderlich</message>
+    <message xml:lang="pl">Do wyszukania zainstalowanych systemów wymagane jest uwierzytelnienie</message>
+    <message xml:lang="ru">Для поиска установленных систем требуется аутентификация</message>
+    <message xml:lang="uk">Для пошуку встановлених систем потрібна автентифікація</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/skillfish-move</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--look</annotate>
+  </action>
+
+  <action id="os.skillfish.move.work">
+    <description>Put a new SkillFishOS in place of this one</description>
+    <description xml:lang="it">Mettere una nuova SkillFishOS al posto di questa</description>
+    <description xml:lang="fr">Mettre un nouveau SkillFishOS à la place de celui-ci</description>
+    <description xml:lang="es">Poner un nuevo SkillFishOS en lugar de este</description>
+    <description xml:lang="pt">Colocar um novo SkillFishOS no lugar deste</description>
+    <description xml:lang="de">Ein neues SkillFishOS an die Stelle des jetzigen setzen</description>
+    <description xml:lang="pl">Zastąpienie tego systemu nowym SkillFishOS</description>
+    <description xml:lang="ru">Заменить эту систему новой SkillFishOS</description>
+    <description xml:lang="uk">Замінити цю систему новою SkillFishOS</description>
+    <message>Authentication is required to put a new SkillFishOS in place of this one</message>
+    <message xml:lang="it">È richiesta l'autenticazione per mettere una nuova SkillFishOS al posto di questa</message>
+    <message xml:lang="fr">Une authentification est requise pour mettre un nouveau SkillFishOS à la place de celui-ci</message>
+    <message xml:lang="es">Se requiere autenticación para poner un nuevo SkillFishOS en lugar de este</message>
+    <message xml:lang="pt">É necessária autenticação para colocar um novo SkillFishOS no lugar deste</message>
+    <message xml:lang="de">Zum Ersetzen dieses Systems durch ein neues SkillFishOS ist eine Authentifizierung erforderlich</message>
+    <message xml:lang="pl">Do zastąpienia tego systemu nowym SkillFishOS wymagane jest uwierzytelnienie</message>
+    <message xml:lang="ru">Для замены этой системы новой SkillFishOS требуется аутентификация</message>
+    <message xml:lang="uk">Для заміни цієї системи новою SkillFishOS потрібна автентифікація</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/skillfish-move</annotate>
+  </action>
+</policyconfig>

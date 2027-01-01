@@ -7,6 +7,7 @@ All notable changes to SkillFishOS. Dates are ISO-8601.
 Waiting for Mesa 26.3.4 and kernel 7.4.1.
 
 ### Added
+- **Update from the USB stick, keeping everything**: where there is a SkillFishOS already, the installer first offers to put the new one in its place with users, files, games, programs and settings. The earlier system stays in the boot menu. This is the way from Debian sid to Debian 13. The same works from an ISO file on an installed system, and with `skillfish-move` in a terminal, where the new system can also be tried first.
 - **AI mode**: how much text the model keeps in mind, a faster mode for editing code, and, if asked, what the engine has already read kept on the SSD across restarts.
 - **GE-Proton 11-20**: *Fix Direct3D 12* makes a corrected copy of this release too.
 - **Guide**: the user manual and the technical manual, with a picture for every step, in the Control Center and in the Remote Manager, in Italian and in English.

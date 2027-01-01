@@ -1,0 +1,394 @@
+#!/usr/bin/python3
+"""What the "Install SkillFishOS" icon of the USB stick opens.
+
+On a computer without a SkillFishOS it starts the installer, and nobody sees this window.
+Where there is one it asks first: put the new system in its place and keep everything, or
+start from scratch. The work is done by skillfish-move, as root; this only asks, shows
+how far it is and says how it ended.
+
+On an installed system the same window takes a SkillFishOS ISO file:
+
+    skillfish-install ~/Downloads/SkillFishOS.iso
+"""
+import json
+import os
+import re
+import sys
+import traceback
+
+from PyQt6.QtCore import QProcess, Qt
+from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+                             QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
+
+sys.path.insert(0, "/usr/share/skillfish")
+try:
+    from i18n import L
+except ImportError:
+    def L(it, en):
+        return en
+try:
+    from palette import PALETTE as P, qt_palette
+except ImportError:                      # half way through an update: the brass we always had
+    P = {"bg": "#15110d", "card": "#1f1913", "card_hi": "#261f18", "border": "#33291f", "text": "#ece0c8", "text2": "#b9a27a",
+         "text3": "#8a7a5e", "accent": "#d8a849", "accent_hi": "#e8c878", "on_accent": "#1a130a", "inset": "#120e0a",
+         "good": "#8fbf6a", "bad": "#d85a5a", "button": "#2a2119", "button_hi": "#352a1f"}
+    qt_palette = None
+
+MOVE = "/usr/local/bin/skillfish-move"
+ICON = "/usr/share/icons/hicolor/256x256/apps/skillfishos.png"
+LIVE = os.path.isdir("/run/live/medium")
+QSS = """
+QWidget {{ background: {bg}; color: {text}; font-size: 14px; }}
+QLabel {{ background: transparent; }}
+QLabel#title {{ font-size: 23px; font-weight: bold; color: {accent_hi}; }}
+QLabel#sub, QLabel#weak {{ color: {text2}; }}
+QLabel#name {{ font-size: 17px; font-weight: bold; }}
+QFrame#card {{ background: {card}; border: 1px solid {border}; border-radius: 10px; }}
+QPushButton {{ background: {button}; border: 1px solid {border}; border-radius: 7px; padding: 9px 20px; }}
+QPushButton:hover {{ background: {button_hi}; }}
+QPushButton:disabled {{ color: {text3}; }}
+QPushButton#main {{ background: {accent}; color: {on_accent}; border: 1px solid {accent}; font-weight: bold; }}
+QPushButton#main:hover {{ background: {accent_hi}; }}
+QLineEdit, QPlainTextEdit {{ background: {inset}; border: 1px solid {border}; border-radius: 6px; padding: 7px; }}
+QProgressBar {{ background: {inset}; border: 1px solid {border}; border-radius: 6px; height: 18px; text-align: center; }}
+QProgressBar::chunk {{ background: {accent}; border-radius: 5px; }}
+QScrollArea {{ border: none; }}
+QScrollBar:vertical {{ background: transparent; width: 9px; margin: 0; }}
+QScrollBar::handle:vertical {{ background: {border}; border-radius: 4px; min-height: 30px; }}
+QScrollBar::handle:vertical:hover {{ background: {text3}; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+""".format(**P)
+STEP = re.compile(r"^\[ *(\d+)%\] (.*)$")
+
+
+def label(text, name="", wrap=True):
+    w = QLabel(text)
+    w.setObjectName(name)
+    w.setWordWrap(wrap)
+    w.setTextFormat(Qt.TextFormat.PlainText)
+    return w
+
+
+def button(text, call, main=False):
+    b = QPushButton(text)
+    if main:
+        b.setObjectName("main")
+    b.clicked.connect(lambda _checked=False: call())
+    return b
+
+
+def network():
+    """Is there a way out? Without it the added programs come later."""
+    try:
+        with open("/proc/net/route", encoding="ascii") as f:
+            return any(line.split()[1] == "00000000" for line in f.readlines()[1:])
+    except (OSError, IndexError):
+        return False
+
+
+class Window(QWidget):
+    def __init__(self, source="live", start_installer=None, on_show=lambda: None):
+        super().__init__()
+        self.on_show = on_show
+        self.source, self.start_installer = source, start_installer or self.installer
+        self.system, self.busy, self.output = None, False, ""
+        self.setWindowTitle("SkillFishOS")
+        self.setWindowIcon(QIcon.fromTheme("skillfish-installer", QIcon(ICON)))
+        self.resize(860, 700)
+        box = QVBoxLayout(self)
+        box.setContentsMargins(28, 24, 28, 22)
+        box.setSpacing(16)
+        head = QHBoxLayout()
+        head.setSpacing(18)
+        if os.path.exists(ICON):
+            picture = QLabel()
+            picture.setPixmap(QPixmap(ICON).scaled(76, 76, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            head.addWidget(picture, 0, Qt.AlignmentFlag.AlignTop)
+        words = QVBoxLayout()
+        self.title, self.sub = label("", "title"), label("", "sub")
+        words.addWidget(self.title)
+        words.addWidget(self.sub)
+        head.addLayout(words, 1)
+        box.addLayout(head)
+        self.pages = QStackedWidget()
+        box.addWidget(self.pages, 1)
+        self.say(L("Cerco i sistemi installati…", "Looking for installed systems…"))
+
+    # ------------------------------------------------------------------ small things --
+    def say(self, title, sub=""):
+        self.title.setText(title)
+        self.sub.setText(sub)
+        self.sub.setVisible(bool(sub))
+
+    def page(self, *things, low=()):
+        """A new page in place of the one shown; `low` are the buttons at the bottom."""
+        inside = QWidget()
+        box = QVBoxLayout(inside)
+        box.setContentsMargins(0, 0, 6, 0)
+        box.setSpacing(12)
+        for thing in things:
+            box.addLayout(thing) if isinstance(thing, (QHBoxLayout, QVBoxLayout)) else box.addWidget(thing)
+        if not any(isinstance(t, QPlainTextEdit) for t in things):
+            box.addStretch(1)
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setWidget(inside)
+        whole = QWidget()
+        outer = QVBoxLayout(whole)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(area, 1)
+        if low:
+            line = QHBoxLayout()
+            for b in low:
+                line.addStretch(1) if b is None else line.addWidget(b)
+            outer.addLayout(line)
+        old = self.pages.currentWidget()
+        self.pages.addWidget(whole)
+        self.pages.setCurrentWidget(whole)
+        if old:
+            self.pages.removeWidget(old)
+            old.deleteLater()
+
+    @staticmethod
+    def card(name, text, *buttons):
+        frame = QFrame()
+        frame.setObjectName("card")
+        box = QVBoxLayout(frame)
+        box.setContentsMargins(20, 16, 20, 16)
+        box.setSpacing(8)
+        box.addWidget(label(name, "name"))
+        box.addWidget(label(text, "weak"))
+        for b in buttons:
+            if isinstance(b, QHBoxLayout):
+                box.addLayout(b)
+            else:
+                box.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft if isinstance(b, QPushButton) else Qt.AlignmentFlag(0))
+        return frame
+
+    def ask(self, arguments, done, text=None, line=None):
+        """skillfish-move as root, without stopping the window: done(code, output)."""
+        process = QProcess(self)
+        process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.output = ""
+
+        def read():
+            more = bytes(process.readAllStandardOutput()).decode("utf-8", "replace")
+            self.output += more
+            if line:
+                for row in more.splitlines():
+                    line(row)
+
+        def end(code, status):
+            read()
+            process.deleteLater()
+            done(code if status == QProcess.ExitStatus.NormalExit else 1, self.output)
+        process.readyReadStandardOutput.connect(read)
+        process.finished.connect(end)
+        process.errorOccurred.connect(lambda e: done(127, process.errorString()) if e == QProcess.ProcessError.FailedToStart else None)
+        program, given = self.command(arguments)
+        process.start(program, given)
+        if text is not None:
+            process.write(text.encode() + b"\n")
+            process.closeWriteChannel()
+
+    @staticmethod
+    def command(arguments):
+        return ("pkexec", [MOVE, *arguments]) if os.geteuid() else (MOVE, arguments)
+
+    # ------------------------------------------------------------------------- choose --
+    def look(self):
+        self.ask(["--look", "--systems", "--json"], self.found)
+
+    def found(self, code, output):
+        try:
+            systems = json.loads(output[output.index("["):]) if code == 0 else []
+        except ValueError:
+            systems = []
+        if not systems and LIVE:
+            self.start_installer()
+            return
+        self.show()
+        cards = []
+        for s in systems:
+            cards.append(self.closed(s) if s.get("locked") else self.keep(s))
+        if LIVE:
+            cards.append(self.card(
+                L("Installa da zero", "Install from scratch"),
+                L("Apre l'installatore: scegli il disco e il sistema nuovo prende il posto di quello che c'è sopra. Programmi, giochi e file di quel disco si perdono.",
+                  "Opens the installer: you choose the disk and the new system takes the place of what is on it. Programs, games and files of that disk are lost."),
+                button(L("Apri l'installatore", "Open the installer"), self.start_installer)))
+        elif not systems:
+            cards.append(label(output.strip() or L("Non trovo una SkillFishOS su questo computer.", "No SkillFishOS found on this computer.")))
+        self.say(L("Che cosa vuoi fare?", "What do you want to do?"),
+                 L("Su questo computer c'è già una SkillFishOS.", "There is a SkillFishOS on this computer already.") if any("name" in s for s in systems) else "")
+        self.page(*cards, low=(None, button(L("Chiudi", "Close"), self.close)))
+
+    def keep(self, s):
+        users = ", ".join(s["users"]) or "-"
+        return self.card(
+            L("Aggiorna «{}» e tieni tutto", "Update «{}» and keep everything").format(s["name"]),
+            L("Debian {}, su {}. Utenti: {}.\nRestano utenti e password, file, giochi, programmi e impostazioni. Il sistema di adesso non si cancella: resta nel menu d'avvio finché vuoi.",
+              "Debian {}, on {}. Users: {}.\nUsers and passwords, files, games, programs and settings stay. The present system is not deleted: it stays in the boot menu as long as you like.")
+            .format(s["debian"], s["device"], users),
+            button(L("Aggiorna tenendo tutto", "Update and keep everything"), lambda: self.review(s), main=True))
+
+    def closed(self, s):
+        field = QLineEdit()
+        field.setEchoMode(QLineEdit.EchoMode.Password)
+        field.setPlaceholderText(L("La passphrase del disco", "The passphrase of the disk"))
+        said = label("", "weak")
+        said.hide()
+
+        def done(code, output):
+            if code:
+                field.setEnabled(True)
+                go.setEnabled(True)
+                said.setText(L("Non si è aperto: controlla la passphrase e la tastiera.", "It did not open: check the passphrase and the keyboard."))
+            else:
+                self.look()
+
+        def open_():
+            if field.text():
+                field.setEnabled(False)
+                go.setEnabled(False)
+                said.show()
+                said.setText(L("Apro il disco…", "Opening the disk…"))
+                self.ask(["--look", "--unlock", s["device"]], done, text=field.text())
+        go = button(L("Apri", "Open"), open_)
+        field.returnPressed.connect(open_)
+        row = QHBoxLayout()
+        row.addWidget(field, 1)
+        row.addWidget(go)
+        return self.card(L("Un disco cifrato: {}", "An encrypted disk: {}").format(s["device"]),
+                         L("Se sopra c'è la tua SkillFishOS, aprilo per aggiornarla tenendo tutto.", "If your SkillFishOS is on it, open it to update and keep everything."),
+                         row, said)
+
+    # ------------------------------------------------------------------------- review --
+    def review(self, s):
+        self.system = s
+        self.say(L("Guardo che cosa c'è da portare…", "Looking at what there is to take along…"))
+        self.page()
+        self.ask(["--look", "--check", "--json", "--disk", s["device"]], self.reviewed)
+
+    def reviewed(self, code, output):
+        try:
+            what = json.loads(output[output.index("{"):]) if code == 0 else None
+        except ValueError:
+            what = None
+        back = button(L("Indietro", "Back"), self.look)
+        if what is None:
+            self.say(L("Questo sistema non si può aggiornare così", "This system cannot be updated this way"))
+            self.page(label(output.replace("skillfish-move: ", "").strip()), low=(back, None))
+            return
+        self.say(L("Pronto ad aggiornare", "Ready to update"),
+                 L("Ci vogliono da dieci minuti a mezz'ora. Finché non è finito, il sistema di adesso non cambia: se va via la corrente si riparte da quello.",
+                   "It takes from ten minutes to half an hour. Until it is done the present system does not change: if the power goes away the computer starts from that."))
+        cards = [self.card(L("Viene con te", "Comes with you"), "\n".join([
+            L("Utenti: {}", "Users: {}").format(", ".join(what["users"]) or "-"),
+            L("File personali, giochi e salvataggi: tutti, al loro posto", "Personal files, games and saves: all of them, where they are"),
+            L("Flatpak, reti Wi-Fi, Bluetooth, stampanti e impostazioni", "Flatpaks, Wi-Fi networks, Bluetooth, printers and settings"),
+            L("Programmi aggiunti da rimettere: {}", "Added programs to install again: {}").format(len(what["packages"]))]))]
+        if not network():
+            cards.append(self.card(L("Non vedo la rete", "No network here"),
+                                   L("I programmi aggiunti si scaricano di nuovo. Collegati adesso, oppure falli rimettere dopo con «skillfish-move --packages».",
+                                     "The added programs are downloaded again. Connect now, or have them put back later with «skillfish-move --packages».")))
+        if what["left"]:
+            cards.append(self.card(L("Cambiati a mano, da rivedere", "Changed by hand, to look at"),
+                                   L("Il sistema nuovo ha i suoi. I tuoi restano in /var/lib/skillfish/move/etc:", "The new system has its own. Yours stay in /var/lib/skillfish/move/etc:")
+                                   + "\n" + "\n".join(what["left"][:12]) + ("\n…" if len(what["left"]) > 12 else "")))
+        self.page(*cards, low=(back, None, button(L("Aggiorna adesso", "Update now"), self.go, main=True)))
+
+    # --------------------------------------------------------------------------- work --
+    def go(self):
+        self.busy = True
+        self.say(L("Aggiorno SkillFishOS", "Updating SkillFishOS"),
+                 L("Non spegnere il computer. Se succede lo stesso, si riparte dal sistema di prima.", "Do not switch the computer off. If it happens anyway, it starts from the earlier system."))
+        self.bar = QProgressBar()
+        self.doing = label("…", "weak")
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.page(self.bar, self.doing, self.log)
+        self.ask(["--from", self.source, "--disk", self.system["device"], "--yes"], self.finished, line=self.line)
+
+    def line(self, row):
+        m = STEP.match(row)
+        if m:
+            self.bar.setValue(int(m.group(1)))
+            self.doing.setText(m.group(2) if int(m.group(1)) < 100 else "")
+        self.log.appendPlainText(row)
+
+    def finished(self, code, output):
+        self.busy = False
+        if code:
+            lines = [x for x in output.strip().splitlines() if x]
+            at = next((n for n, x in enumerate(lines) if x.startswith("skillfish-move: ")), max(len(lines) - 6, 0))
+            text = "\n".join(lines[at:]).replace("skillfish-move: ", "", 1)
+            self.say(L("Non è riuscito", "It did not work"),
+                     L("Il sistema di prima è com'era: puoi riavviare e usarlo.", "The earlier system is as it was: you can restart and use it."))
+            report = QPlainTextEdit(text)
+            report.setReadOnly(True)
+            self.page(report, low=(button(L("Indietro", "Back"), self.look), None, button(L("Chiudi", "Close"), self.close)))
+            return
+        self.say(L("Fatto", "Done"), L("Riavvia per entrare nel sistema nuovo.", "Restart to enter the new system."))
+        missing = re.search(L("Non ci sono nel sistema nuovo: {}", "Not there in the new system: {}").replace("{}", "(.*)"), output)
+        cards = [self.card(L("Il sistema di prima", "The earlier system"),
+                           L("È nel menu d'avvio. Se il nuovo ti va bene, libera lo spazio con «sudo skillfish-move --clean»; per tornare indietro, «sudo skillfish-move --undo».",
+                             "It is in the boot menu. If you are happy with the new one, free its space with «sudo skillfish-move --clean»; to go back, «sudo skillfish-move --undo»."))]
+        if missing:
+            cards.append(self.card(L("Programmi che nel sistema nuovo non ci sono", "Programs that are not in the new system"), missing.group(1)))
+        self.page(*cards, low=(button(L("Più tardi", "Later"), self.close), None, button(L("Riavvia", "Restart"), self.restart, main=True)))
+
+    @staticmethod
+    def restart():
+        QProcess.startDetached("systemctl", ["reboot"])
+
+    def installer(self):
+        QProcess.startDetached("pkexec", ["calamares"])
+        self.close()
+        QApplication.quit()
+
+    def showEvent(self, event):
+        self.on_show()
+        super().showEvent(event)
+
+    def closeEvent(self, event):
+        if self.busy:
+            QMessageBox.information(self, "SkillFishOS", L("L'aggiornamento è in corso: aspetta che finisca.", "The update is going on: wait until it is done."))
+            event.ignore()
+        else:
+            event.accept()
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName("SkillFishOS")
+    app.setDesktopFileName("calamares")
+
+    def stay():
+        # with the window on the screen an error is said, and the window stays. Before, it
+        # ends the program, and the icon of the USB stick opens the installer instead.
+        try:
+            from last_resort import install
+            install("SkillFishOS")
+        except Exception:                # an older skillfish-base: no message, but it stays open
+            sys.excepthook = traceback.print_exception
+    app.setStyle("Fusion")
+    if qt_palette:
+        app.setPalette(qt_palette())
+    app.setStyleSheet(QSS)
+    source = sys.argv[1] if len(sys.argv) > 1 else "live"
+    if source == "live" and not LIVE:
+        source = QFileDialog.getOpenFileName(None, L("Scegli la ISO di SkillFishOS", "Choose the SkillFishOS ISO"), os.path.expanduser("~"), "ISO (*.iso)")[0]
+        if not source:
+            return 0
+    window = Window(os.path.abspath(source) if source != "live" else source, on_show=stay)
+    if not LIVE:
+        window.show()
+    window.look()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

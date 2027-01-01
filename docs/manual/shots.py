@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The pictures of the manuals: our own windows, photographed while they run.
 
-    shots.py PROGRAM LANG OUTDIR [NAME...]      cc, monitor, first, hud, hub or remote; it or en
+    shots.py PROGRAM LANG OUTDIR [NAME...]      cc, monitor, first, install, hud, hub or remote; it or en
 
 It runs on a BC-250 with SkillFishOS, as an ordinary user, and needs no screen:
 Qt draws off screen. The programs are the ones of this source tree, the readings
@@ -53,6 +53,8 @@ from PyQt6.QtCore import QPoint                                                 
 from PyQt6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QLabel,  # noqa: E402
                              QLineEdit, QTabBar, QWidget)
 
+for module in ("i18n", "palette"):      # the ones of this tree, before a program puts the installed ones in front
+    importlib.import_module(module)
 app = QApplication(["manual"])
 
 
@@ -348,6 +350,34 @@ def first_start():
     photo("first-start-progress", f)
 
 
+def install():
+    """The window of the stick, on a computer that has a SkillFishOS. Nothing is asked to
+    the disks: the answers are the ones skillfish-move gives for such a computer."""
+    m = load("apps/first-boot/skillfish-install")
+    if getattr(m, "qt_palette", None):
+        app.setPalette(m.qt_palette())
+    app.setStyleSheet(m.QSS)
+    m.LIVE, m.network = True, lambda: True
+    people = ["mario", "giulia"] if lang == "it" else ["alex", "emma"]
+    s = {"device": "/dev/nvme0n1p2", "subvolume": "@", "name": "SkillFishOS 26.12.7 (Aetherium)", "debian": "sid", "users": people}
+    f = m.Window("live", start_installer=lambda: None)
+    f.ask = lambda *a, **k: None
+    f.found(0, json.dumps([s]))
+    spin(0.5)
+    photo("install-choose", f)
+    f.system = s
+    f.reviewed(0, json.dumps({"users": people, "packages": ["p"] * 6, "left": [], "etc": []}))
+    photo("install-ready", f)
+    f.go()
+    for n, it, en in ((2, "guardo che cosa c'è da portare", "looking at what there is to take along"),
+                      (5, "copio il sistema nuovo", "copying the new system"),
+                      (40, "porto utenti, impostazioni, programmi e giochi", "taking users, settings, programs and games along")):
+        f.line("[%3d%%] %s" % (n, it if lang == "it" else en))
+    photo("install-working", f)
+    f.finished(0, "")
+    photo("install-done", f)
+
+
 def hud():
     m = load("apps/hud/skillfish-hud-editor")
     if getattr(m, "qt_palette", None):
@@ -412,7 +442,7 @@ def hub():
     photo("hub-sources", f)
 
 
-{"cc": control_center, "monitor": control_center, "first": first_start, "hud": hud, "remote": remote, "hub": hub}[program]()
+{"cc": control_center, "monitor": control_center, "first": first_start, "install": install, "hud": hud, "remote": remote, "hub": hub}[program]()
 with open(os.path.join(out, "marks-%s.json" % program), "w", encoding="utf-8") as f:
     json.dump(marks, f, ensure_ascii=False, indent=1, sort_keys=True)
 demo.clean()

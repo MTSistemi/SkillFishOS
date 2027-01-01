@@ -858,6 +858,9 @@ put $P 0755 system/usr/local/bin/skillfish-crypto-fix usr/local/bin/skillfish-cr
 # GRUB reads every keyboard as an American one: a second key for the encrypted disk.
 put $P 0755 system/usr/local/bin/skillfish-grub-passphrase usr/local/bin/skillfish-grub-passphrase
 typed $P skillfish-grub-passphrase
+# a new system under the same users, files, games and programs
+put $P 0755 system/usr/local/bin/skillfish-move usr/local/bin/skillfish-move
+typed $P skillfish-move
 # The CPU governor chosen in the Tuner (issue #95): the tool, the boot service
 # that puts it back, and the udev rule that puts it back on a CPU that comes
 # online again (cores and SMT switched from the Tuner start on the default).
@@ -1035,7 +1038,7 @@ echo "    os-release stamped: $MEDIA"
 # and the like) start in CD-ROM installer mode, and only usb-modeswitch with its
 # data package flips them to the real device. docs/OPTIMIZATIONS.md promised it,
 # but nothing installed it (issue #136).
-ctrl $P "systemd, libnotify-bin, python3, cpio, locales, mokutil, systemd-zram-generator, systemd-timesyncd | time-daemon, sshpass, openssh-client, skillfish-boot, skillfish-desktop-guard, fastfetch, alsa-ucm-conf, alsa-topology-conf, sane-airscan, skanlite, print-manager, usb-modeswitch, usb-modeswitch-data" "SkillFishOS base - hardware watchdog + freeze detector + 8-core unlock" \
+ctrl $P "systemd, libnotify-bin, python3, btrfs-progs, cpio, locales, mokutil, systemd-zram-generator, systemd-timesyncd | time-daemon, sshpass, openssh-client, skillfish-boot, skillfish-desktop-guard, fastfetch, alsa-ucm-conf, alsa-topology-conf, sane-airscan, skanlite, print-manager, usb-modeswitch, usb-modeswitch-data" "SkillFishOS base - hardware watchdog + freeze detector + 8-core unlock" \
   "The watchdog that reboots the board if it stops answering, the freeze detector,
 the 8-core unlock, the shared translation dictionary and the sensor tables the
 applications read. It is also the one place that asks the SMU how much power the
@@ -1631,6 +1634,10 @@ P=skillfish-primo-avvio
 # never be the one that decides whether the system finishes preparing itself.
 put $P 0755 apps/first-boot/skillfish-primo-avvio usr/local/bin/skillfish-primo-avvio
 put $P 0755 system/usr/local/bin/skillfish-primo-avvio-helper usr/local/bin/skillfish-primo-avvio-helper
+# the window before the installer: keep what is on the computer, or start from scratch
+put $P 0755 apps/first-boot/skillfish-install usr/local/bin/skillfish-install
+put $P 0644 apps/first-boot/os.skillfish.move.policy usr/share/polkit-1/actions/os.skillfish.move.policy
+put $P 0644 system/usr/share/applications/skillfish-install.desktop usr/share/applications/skillfish-install.desktop
 put $P 0755 system/usr/local/bin/skillfish-install-flatpaks usr/local/bin/skillfish-install-flatpaks
 put $P 0755 system/usr/local/bin/skillfish-giochi-cartella usr/local/bin/skillfish-giochi-cartella
 # ⚠️ The list is in a file, not in the code: changing what we offer must not mean

@@ -65,6 +65,7 @@ EXECUTABLES = {
     "/usr/local/bin/skillfish-llama": ("manual", "starts the AI engine with a model; covered by the AI release notes check"),
     "/usr/local/bin/skillfish-report": ("run", "skillfish-report", {"out": r"### Worth a look[\s\S]*### System[\s\S]*### Packages"}),
     "/usr/local/bin/skillfish-repair-desktop": ("run", "skillfish-repair-desktop --dry-run", {"rc": [0, 1], "out": r"Nothing to (do|repair)|Plan"}),
+    "/usr/local/bin/skillfish-move": ("run", "skillfish-move --check", {"out": r"Debian"}),
     "/usr/local/bin/skillfish-rollback": ("run", "skillfish-rollback --elenco", {"out": r"\d"}),
     "/usr/local/bin/skillfish-secureboot": ("manual", "enrols keys in the firmware"),
     "/usr/local/bin/skillfish-snapshot-menu": ("manual", "rebuilds the GRUB snapshot menu; runs after every apt transaction"),
@@ -136,6 +137,7 @@ EXECUTABLES = {
     # --- skillfish-primo-avvio ------------------------------------------------
     "/usr/local/bin/skillfish-giochi-cartella": ("manual", "first boot: creates the games folder"),
     "/usr/local/bin/skillfish-install-flatpaks": ("manual", "first boot: downloads the chosen software"),
+    "/usr/local/bin/skillfish-install": ("manual", "the window of the USB stick before the installer"),
     "/usr/local/bin/skillfish-primo-avvio": ("gui", "skillfish-primo-avvio"),
     "/usr/local/bin/skillfish-primo-avvio-helper": ("manual", "first boot installer helper"),
     # --- skillfish-scx --------------------------------------------------------

@@ -626,6 +626,115 @@
          }
         }
        ]
+      },
+      {
+       "id": "keep",
+       "title": {
+        "it": "Aggiornare dalla chiavetta tenendo tutto",
+        "en": "Updating from the stick and keeping everything"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Se sulla scheda c'è già una SkillFishOS, la chiavetta può metterci quella nuova senza cancellare niente: restano utenti, password, file, giochi, programmi e impostazioni. È anche il modo per passare dalle versioni vecchie, basate su Debian sid, a quelle basate su Debian stabile.",
+          "en": "If the board has a SkillFishOS already, the stick can put the new one there without deleting anything: users, passwords, files, games, programs and settings stay. It is also the way from the older versions, built on Debian sid, to the ones built on Debian stable."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Prepara la chiavetta e accendi la scheda da lì, come per un'installazione (vedi **Preparare la chiavetta** e **Accendere la scheda dalla chiavetta**).",
+            "en": "Prepare the stick and start the board from it, as for an installation (see **Preparing the stick** and **Starting the board from the stick**)."
+           },
+           "then": {
+            "it": "Compare il desktop di prova.",
+            "en": "The trial desktop appears."
+           }
+          },
+          {
+           "do": {
+            "it": "Collegati a Internet: i programmi che avevi aggiunto si scaricano di nuovo (vedi **Collegarsi a Internet**).",
+            "en": "Connect to the Internet: the programs you had added are downloaded again (see **Connecting to the Internet**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Sul desktop fai doppio clic su **Install SkillFishOS**.",
+            "en": "On the desktop double-click **Install SkillFishOS**."
+           },
+           "then": {
+            "it": "Si apre una finestra con il nome del sistema che c'è già. Se si apre subito l'installatore, sulla scheda non è stato trovato niente da tenere: chiudilo e non andare avanti.",
+            "en": "A window opens with the name of the system that is there already. If the installer opens straight away, nothing to keep was found on the board: close it and do not go on."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Aggiorna tenendo tutto**.",
+            "en": "Press **Update and keep everything**."
+           },
+           "shot": "install-choose",
+           "mark": {
+            "it": "Aggiorna tenendo tutto",
+            "en": "Update and keep everything"
+           },
+           "then": {
+            "it": "Se il disco è cifrato, prima scrivi la passphrase nella casella e premi **Apri**.",
+            "en": "If the disk is encrypted, first type the passphrase in the box and press **Open**."
+           }
+          },
+          {
+           "do": {
+            "it": "Leggi che cosa viene con te e premi **Aggiorna adesso**.",
+            "en": "Read what comes with you and press **Update now**."
+           },
+           "shot": "install-ready",
+           "mark": {
+            "it": "Aggiorna adesso",
+            "en": "Update now"
+           }
+          },
+          {
+           "do": {
+            "it": "Aspetta. Ci vogliono da dieci minuti a mezz'ora: non spegnere la scheda.",
+            "en": "Wait. It takes from ten minutes to half an hour: do not turn the board off."
+           },
+           "shot": "install-working",
+           "then": {
+            "it": "Se va via la corrente, la scheda riparte dal sistema di prima, com'era: si ricomincia da capo.",
+            "en": "If the power goes away the board starts from the earlier system, as it was: begin again."
+           }
+          },
+          {
+           "do": {
+            "it": "Quando leggi **Fatto**, premi **Riavvia** e togli la chiavetta appena lo schermo diventa nero.",
+            "en": "When you read **Done**, press **Restart** and take the stick out as soon as the screen goes black."
+           },
+           "shot": "install-done",
+           "mark": {
+            "it": "Riavvia",
+            "en": "Restart"
+           },
+           "then": {
+            "it": "La scheda parte col sistema nuovo. Entri con il tuo utente e la password di sempre.",
+            "en": "The board starts with the new system. You sign in with your user and your usual password."
+           }
+          }
+         ]
+        },
+        {
+         "note": {
+          "it": "Il sistema di prima resta sul disco e nel menu d'avvio. Se qualcosa non ti torna, accendi la scheda, scegli la riga col suo nome e sei di nuovo lì. Quando sei sicuro del nuovo, apri **Konsole** e scrivi `sudo skillfish-move --clean` per liberare lo spazio.",
+          "en": "The earlier system stays on the disk and in the boot menu. If something is not right, turn the board on, choose the line with its name and you are back there. When you are sure of the new one, open **Konsole** and type `sudo skillfish-move --clean` to free the space."
+         }
+        },
+        {
+         "warn": {
+          "it": "Servono almeno 10 GB liberi. E anche se non si cancella niente, una copia dei file a cui tieni su un altro disco è sempre una buona idea.",
+          "en": "At least 10 GB must be free. And even though nothing is deleted, a copy of the files you care about on another disk is always a good idea."
+         }
+        }
+       ]
       }
      ]
     },
@@ -3955,6 +4064,110 @@
        ]
       },
       {
+       "id": "move",
+       "title": {
+        "it": "Passare a un sistema nuovo tenendo i dati",
+        "en": "Moving to a new system and keeping the data"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "APT non sa tornare a versioni precedenti, quindi da Debian sid a Debian 13 non si passa con `full-upgrade`. Lo fa `skillfish-move`: posa il sistema nuovo intero in un sottovolume suo, ci porta quello che è dell'utente e scambia i due nomi. La finestra della chiavetta (`skillfish-install`) usa questo comando; su un sistema installato accetta un file ISO.",
+          "en": "APT cannot go back to earlier versions, so `full-upgrade` does not lead from Debian sid to Debian 13. `skillfish-move` does: it lays the new system down whole on a subvolume of its own, takes along what belongs to the user and swaps the two names. The window of the stick (`skillfish-install`) uses this command; on an installed system it takes an ISO file."
+         }
+        },
+        {
+         "code": "sudo skillfish-move --check                    # what would go along; changes nothing\nsudo skillfish-move --from SkillFishOS.iso --try  # ready beside the present one, in the boot menu\nsudo skillfish-move --keep                     # the system on trial takes its place\nsudo skillfish-move --undo                     # the earlier one comes back\nsudo skillfish-move --clean                    # delete what was set aside\nsudo skillfish-move --packages                 # added programs, if there was no network"
+        },
+        {
+         "table": [
+          [
+           {
+            "it": "Che cosa",
+            "en": "What"
+           },
+           {
+            "it": "Come",
+            "en": "How"
+           }
+          ],
+          [
+           {
+            "it": "`/home`, `/games`, `/var/log`",
+            "en": "`/home`, `/games`, `/var/log`"
+           },
+           {
+            "it": "Sottovolumi loro: non si toccano",
+            "en": "Subvolumes of their own: not touched"
+           }
+          ],
+          [
+           {
+            "it": "Utenti, gruppi, password",
+            "en": "Users, groups, passwords"
+           },
+           {
+            "it": "Uniti a quelli nuovi; valgono i numeri vecchi",
+            "en": "Joined with the new ones; the old numbers win"
+           }
+          ],
+          [
+           {
+            "it": "`/etc`",
+            "en": "`/etc`"
+           },
+           {
+            "it": "I file scritti o cambiati a mano nelle cartelle dove è normale farlo; il resto si copia in `/var/lib/skillfish/move/etc`",
+            "en": "The files written or changed by hand in the folders where that is normal; the rest is copied to `/var/lib/skillfish/move/etc`"
+           }
+          ],
+          [
+           {
+            "it": "Flatpak, `/opt`, `/srv`, `/root`, `/usr/local`",
+            "en": "Flatpak, `/opt`, `/srv`, `/root`, `/usr/local`"
+           },
+           {
+            "it": "Portati interi",
+            "en": "Taken whole"
+           }
+          ],
+          [
+           {
+            "it": "Pacchetti aggiunti e archivi di terzi",
+            "en": "Added packages and third-party archives"
+           },
+           {
+            "it": "Reinstallati dalla versione nuova; quelli che non esistono sono elencati alla fine",
+            "en": "Installed again from the new release; the ones that do not exist are listed at the end"
+           }
+          ],
+          [
+           {
+            "it": "Servizi",
+            "en": "Services"
+           },
+           {
+            "it": "Accesi e spenti com'erano",
+            "en": "On and off as they were"
+           }
+          ]
+         ]
+        },
+        {
+         "p": {
+          "it": "Il rapporto è in `/var/lib/skillfish/move/report.json`. Il sistema di prima diventa `@-before-DATA` e resta nel menu di GRUB; finché i nomi non sono scambiati, un errore o una mancanza di corrente lasciano tutto com'era.",
+          "en": "The report is in `/var/lib/skillfish/move/report.json`. The earlier system becomes `@-before-DATE` and stays in the GRUB menu; until the names are swapped, an error or a power cut leaves everything as it was."
+         }
+        },
+        {
+         "note": {
+          "it": "Servono btrfs con la radice in un sottovolume, l'avvio UEFI e `/boot` dentro la radice: è lo schema del nostro installatore. I dischi LUKS si aprono dalla finestra o con `--unlock`.",
+          "en": "It needs btrfs with the root on a subvolume, UEFI start-up and `/boot` inside the root: the layout our installer makes. LUKS disks are opened from the window or with `--unlock`."
+         }
+        }
+       ]
+      },
+      {
        "id": "sb",
        "title": {
         "it": "Secure Boot",
@@ -4581,6 +4794,16 @@
            {
             "it": "Snapshot e ripristino",
             "en": "Snapshots and rollback"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-move --check | --from ISO [--try] | --keep | --undo | --clean",
+            "en": "skillfish-move --check | --from ISO [--try] | --keep | --undo | --clean"
+           },
+           {
+            "it": "Sistema nuovo al posto di questo, tenendo i dati",
+            "en": "New system in place of this one, keeping the data"
            }
           ],
           [

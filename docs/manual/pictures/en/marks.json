@@ -424,6 +424,55 @@
    560
   ]
  },
+ "install-choose": {
+  "marks": {
+   "Update and keep everything": [
+    49,
+    233,
+    241,
+    40
+   ]
+  },
+  "size": [
+   860,
+   700
+  ]
+ },
+ "install-done": {
+  "marks": {
+   "Restart": [
+    738,
+    638,
+    94,
+    40
+   ]
+  },
+  "size": [
+   860,
+   700
+  ]
+ },
+ "install-ready": {
+  "marks": {
+   "Update now": [
+    705,
+    638,
+    127,
+    40
+   ]
+  },
+  "size": [
+   860,
+   700
+  ]
+ },
+ "install-working": {
+  "marks": {},
+  "size": [
+   860,
+   700
+  ]
+ },
  "iso": {
   "marks": {
    "ISO": [
