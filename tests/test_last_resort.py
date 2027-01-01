@@ -95,7 +95,7 @@ def test_every_window_has_it(window):
 
 
 def test_the_windows_are_all_found():
-    assert len(WINDOWS) == 9
+    assert len(WINDOWS) == 10
 
 
 def test_on_an_older_base_the_window_stays_open_too():

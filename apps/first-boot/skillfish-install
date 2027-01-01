@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sys
+import traceback
 
 from PyQt6.QtCore import QProcess, Qt
 from PyQt6.QtGui import QIcon, QPixmap
@@ -88,8 +89,9 @@ def network():
 
 
 class Window(QWidget):
-    def __init__(self, source="live", start_installer=None):
+    def __init__(self, source="live", start_installer=None, on_show=lambda: None):
         super().__init__()
+        self.on_show = on_show
         self.source, self.start_installer = source, start_installer or self.installer
         self.system, self.busy, self.output = None, False, ""
         self.setWindowTitle("SkillFishOS")
@@ -347,6 +349,10 @@ class Window(QWidget):
         self.close()
         QApplication.quit()
 
+    def showEvent(self, event):
+        self.on_show()
+        super().showEvent(event)
+
     def closeEvent(self, event):
         if self.busy:
             QMessageBox.information(self, "SkillFishOS", L("L'aggiornamento è in corso: aspetta che finisca.", "The update is going on: wait until it is done."))
@@ -359,6 +365,15 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFishOS")
     app.setDesktopFileName("calamares")
+
+    def stay():
+        # with the window on the screen an error is said, and the window stays. Before, it
+        # ends the program, and the icon of the USB stick opens the installer instead.
+        try:
+            from last_resort import install
+            install("SkillFishOS")
+        except Exception:                # an older skillfish-base: no message, but it stays open
+            sys.excepthook = traceback.print_exception
     app.setStyle("Fusion")
     if qt_palette:
         app.setPalette(qt_palette())
@@ -368,7 +383,7 @@ def main():
         source = QFileDialog.getOpenFileName(None, L("Scegli la ISO di SkillFishOS", "Choose the SkillFishOS ISO"), os.path.expanduser("~"), "ISO (*.iso)")[0]
         if not source:
             return 0
-    window = Window(os.path.abspath(source) if source != "live" else source)
+    window = Window(os.path.abspath(source) if source != "live" else source, on_show=stay)
     if not LIVE:
         window.show()
     window.look()
