@@ -61,6 +61,12 @@ def private_names():
 PRIVATE = (
     (r"\b[0-9a-fA-F]{2}(?:[:-][0-9a-fA-F]{2}){5}\b", "<mac>"),
     (r"\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\b", "<uuid>"),
+    # the network cards on USB are called after their address, a small disk after eight digits
+    (r"\b(enx|wlx)[0-9a-f]{12}\b", r"\1<mac>"),
+    (r"(\bUUID=)[0-9A-F]{4}-[0-9A-F]{4}\b", r"\1<uuid>"),
+    (r"(?i)\b(eui|nguid|uuid|wwn|naa)([.-])(?:0x)?[0-9a-f]{16,32}\b", r"\1\2<serial>"),
+    # the number of this installation: it is in the path of the journal
+    (r"\b[0-9a-f]{32}\b", "<id>"),
     (r"[\w.+-]+@[\w-]+\.[\w.-]*\w", "<mail>"),
     # with "::" or with six groups and more: the address of a PCI device has three
     (r"(?<![\w:])(?:[0-9a-fA-F]{1,4}:){1,7}:(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?(?![\w:])", "<ip>"),
