@@ -1,6 +1,7 @@
 """The first window of a new system: what to install."""
 import importlib.machinery
 import importlib.util
+import json
 import os
 import pathlib
 import sys
@@ -79,3 +80,22 @@ def test_a_click_anywhere_on_the_card_ticks_it(first):
     QTest.mouseClick(card.casella, Qt.MouseButton.LeftButton, pos=QPoint(8, card.casella.height() // 2))
     assert card.casella.isChecked() is before           # the box itself counts once, not twice
     w.deleteLater()
+
+
+def state(first, boot, phase="incompleto"):
+    pathlib.Path(first.STATO).write_text(json.dumps({"fase": phase, "avvio": boot, "corrente": 2, "app": [
+        {"nome": "Steam", "stato": "fatta", "perc": 100}, {"nome": "Firefox", "stato": "errore", "perc": 0}]}))
+
+
+def test_the_end_of_the_last_start_is_not_the_end_of_this_one(first):
+    page = first.PaginaAvanzamento(lambda: None)
+    state(first, "another-boot")
+    page.parti()
+    assert page.t.isActive()                            # it goes on looking
+    assert page.righe["Firefox"].stato.text() == "waiting" and page.righe["Steam"].stato.text() == "done"
+    assert "next boot" in page.nota.text() and "did not download" not in page.nota.text()
+    state(first, first.this_boot())
+    page.leggi()
+    assert not page.t.isActive() and "did not download" in page.nota.text()
+    assert "failed" in page.righe["Firefox"].stato.text()
+    page.deleteLater()

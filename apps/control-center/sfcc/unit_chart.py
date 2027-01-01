@@ -7,10 +7,11 @@ The first Monitor mapped every unit onto one 0-100 chart: readable as a
 picture, useless as a number. Mattia's verdict: "on the axes there are only
 percentages and seconds". Hence this.
 """
+import bisect
 import math
 
-from PyQt6.QtCore import QPointF, QRect, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen
+from PyQt6.QtCore import QLineF, QPointF, QRect, QRectF, Qt, pyqtSignal
+from PyQt6.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import QSizePolicy, QWidget
 
 from . import style
@@ -60,6 +61,12 @@ class GraficoUnita(QWidget):
         self.finestra = self.FINESTRA
         self.cursore_t = None
         self._legenda = {}
+        # ⚠️ The axis and the lines are worked out once for what is loaded, not at
+        # every paint. The cursor repaints seven charts at each move of the mouse,
+        # and with an evening of recording that was five seconds a move.
+        self._giro = 0               # moves whenever the data or the visible lines do
+        self._scala_di = None        # (giro, low, high)
+        self._tracce = (None, {})    # (what they were drawn for, {key: segments})
         self.setMinimumHeight(190)
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -74,6 +81,7 @@ class GraficoUnita(QWidget):
             pts = self.punti[k]
             while pts and pts[0][0] < limite:
                 pts.pop(0)
+        self._giro += 1
         self.update()
 
     def carica(self, righe):
@@ -87,12 +95,14 @@ class GraficoUnita(QWidget):
                     self.punti[k].append((t, float(v)))
         tempi = [t for t, _d in righe]
         self.finestra = max(10.0, float(tempi[-1] - tempi[0])) if tempi else self.FINESTRA
+        self._giro += 1
         self.update()
 
     def azzera(self):
         for k in self.punti:
             self.punti[k] = []
         self.finestra = self.FINESTRA
+        self._giro += 1
         self.update()
 
     def imposta_cursore(self, t):
@@ -117,13 +127,19 @@ class GraficoUnita(QWidget):
         pts = self.punti.get(k) or []
         if not pts or quando < pts[0][0] - 2 or quando > pts[-1][0] + 2:
             return None
-        return min(pts, key=lambda p: abs(p[0] - quando))[1]
+        i = bisect.bisect_left(pts, quando, key=lambda p: p[0])
+        return min(pts[max(0, i - 1):i + 1], key=lambda p: abs(p[0] - quando))[1]
 
     # ---- geometry --------------------------------------------------------------
     def _area(self):
         return QRect(58, 30, max(1, self.width() - 68), max(1, self.height() - 52))
 
     def _scala(self):
+        if self._scala_di is None or self._scala_di[0] != self._giro:
+            self._scala_di = (self._giro,) + self._calcola_scala()
+        return self._scala_di[1:]
+
+    def _calcola_scala(self):
         valori = []
         for k, _e, _c in self.serie:
             if self.visibile[k]:
@@ -180,6 +196,41 @@ class GraficoUnita(QWidget):
             nome = lunga[3].rstrip("….")
             lunga[3] = nome[:-1].rstrip() + "…" if len(nome) > 3 else ""
         return [(k, c, v, ("%s %s" % (n, s)).strip()) for k, c, v, n, s in voci]
+
+    def _linee(self, a, inizio, basso, campo):
+        """{key: segments} of the visible series, kept until something changes.
+
+        More points than the chart has pixels are not drawn one by one: of each
+        column the lowest and the highest stay, in the order they came, so that a
+        peak of one second is still there in an evening of recording.
+
+        ⚠️ Segments and not one QPainterPath: the outline of a path that goes up and
+        down at every pixel took 0.2 s to fill, for each line of each chart.
+        """
+        per = (self._giro, a.width(), a.height(), inizio, self.finestra)
+        if self._tracce[0] == per:
+            return self._tracce[1]
+        fuori = {}
+        for k, _e, _c in self.serie:
+            if not self.visibile[k]:
+                continue
+            pts = self.punti[k]
+            pts = pts[bisect.bisect_left(pts, inizio, key=lambda p: p[0]):]
+            if len(pts) > 4 * a.width():
+                larga = self.finestra / float(a.width())
+                colonne = {}
+                for p in pts:
+                    c = colonne.setdefault(int((p[0] - inizio) / larga), [p, p])
+                    if p[1] < c[0][1]:
+                        c[0] = p
+                    if p[1] > c[1][1]:
+                        c[1] = p
+                pts = [p for c in colonne.values() for p in sorted({c[0], c[1]})]
+            punti = [QPointF(a.left() + (t - inizio) / float(self.finestra) * a.width(),
+                             a.bottom() - (v - basso) / campo * a.height()) for t, v in pts]
+            fuori[k] = [QLineF(p, q) for p, q in zip(punti, punti[1:])]
+        self._tracce = (per, fuori)
+        return fuori
 
     # ---- painting --------------------------------------------------------------
     def paintEvent(self, ev):
@@ -276,24 +327,13 @@ class GraficoUnita(QWidget):
             p.drawText(a.left() + 10, a.center().y(), L("ancora nessuna lettura", "no readings yet"))
             return
         # the lines
+        linee = self._linee(a, inizio, basso, campo)
+        p.setBrush(Qt.BrushStyle.NoBrush)
         for k, _e, c in self.serie:
-            if not self.visibile[k]:
-                continue
-            cam = QPainterPath()
-            primo = True
-            for t, v in self.punti[k]:
-                if t < inizio:
-                    continue
-                xv = a.left() + (t - inizio) / float(self.finestra) * a.width()
-                yv = a.bottom() - (v - basso) / campo * a.height()
-                if primo:
-                    cam.moveTo(xv, yv)
-                    primo = False
-                else:
-                    cam.lineTo(xv, yv)
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(c, 1.6))
-            p.drawPath(cam)
+            if linee.get(k):
+                # round ends, or the corners between two segments would be open
+                p.setPen(QPen(c, 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                p.drawLines(linee[k])
         # the shared cursor
         if self.cursore_t is not None and inizio <= self.cursore_t <= fine + 1:
             xv = a.left() + (self.cursore_t - inizio) / float(self.finestra) * a.width()
@@ -327,5 +367,6 @@ class GraficoUnita(QWidget):
         for k, r in self._legenda.items():
             if r.contains(ev.position().toPoint()):
                 self.visibile[k] = not self.visibile[k]
+                self._giro += 1
                 self.update()
                 return

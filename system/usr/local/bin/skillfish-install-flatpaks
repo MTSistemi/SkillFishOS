@@ -82,10 +82,14 @@ declare -A ERRORI=()
 #
 # ⚠️ It is written to the side and then moved: the window rereads it every second
 # and without this it would get a half-written JSON.
+#
+# "avvio" is the start of the machine this belongs to: after a reboot the window
+# would otherwise take the end of the last attempt for the end of this one.
+AVVIO=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
 scrivi_stato() { # scrivi_stato <indice-corrente> <percentuale> <fase>
     local corrente="$1" perc="$2" fase="$3" i st p
     {
-        printf '{\n  "fase": "%s",\n  "corrente": %d,\n  "app": [\n' "$fase" "$corrente"
+        printf '{\n  "fase": "%s",\n  "avvio": "%s",\n  "corrente": %d,\n  "app": [\n' "$fase" "$AVVIO" "$corrente"
         for i in "${!IDS[@]}"; do
             if [ -n "${ERRORI[$i]:-}" ]; then st="errore"; p=0
             elif [ "$i" -lt "$corrente" ]; then st="fatta"; p=100

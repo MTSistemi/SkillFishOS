@@ -454,6 +454,7 @@ class Inserto(QWidget):
     MONOTONA = True             # y may not go down as x goes up
     X_FISSA = False             # points may only move vertically
     PUNTI_MAX = 0               # how many fit, 0 = as many as wanted
+    DISTANZA = 0.5              # two points never closer than this along x
     cambiata = pyqtSignal()
     piena = pyqtSignal()        # one more was asked, and there is no room
 
@@ -602,7 +603,8 @@ class Inserto(QWidget):
             return
         i = self._vicino(ev.position())
         if ev.button() == Qt.MouseButton.RightButton:
-            if i >= 0 and len(self.punti) > 2 and not self.X_FISSA:
+            # not with a point in the other button's hand: it may be this one
+            if self._trascinato < 0 and i >= 0 and len(self.punti) > 2 and not self.X_FISSA:
                 del self.punti[i]
                 self._fatto()
             return
@@ -617,6 +619,8 @@ class Inserto(QWidget):
             return
         x, y = self._val(ev.position())
         x, y = self._clampa(x, y)
+        if any(abs(x - q[0]) < self.DISTANZA for q in self.punti):
+            return              # right above or below one that is there already
         self.punti.append([x, y])
         self._fatto()
 
@@ -643,13 +647,16 @@ class Inserto(QWidget):
             return
         x, y = self._val(ev.position())
         i = self._trascinato
+        if i >= len(self.punti):
+            self._trascinato = -1       # another curve was loaded meanwhile
+            return
         if self.X_FISSA:
             x = self.punti[i][0]
         else:
             if i > 0:
-                x = max(x, self.punti[i - 1][0] + 0.5)
+                x = max(x, self.punti[i - 1][0] + self.DISTANZA)
             if i < len(self.punti) - 1:
-                x = min(x, self.punti[i + 1][0] - 0.5)
+                x = min(x, self.punti[i + 1][0] - self.DISTANZA)
         x, y = self._clampa(x, y)
         self.punti[i] = [x, y]
         self.update()
@@ -715,6 +722,7 @@ class CurvaVF(Inserto):
     Y_FMT = "%d"
     MV_MIN, MV_MAX = 700, 1075
     MHZ_MIN, MHZ_MAX = 350, 2300
+    DISTANZA = 5                # the grid they snap to: any closer and two share a clock
 
     def __init__(self, parent=None, autonomo=False):
         super().__init__(parent, autonomo=autonomo)

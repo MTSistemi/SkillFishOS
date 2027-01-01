@@ -110,6 +110,7 @@
  "API key": "Ключ API",
  "APT repositories": "Репозитории APT",
  "APT sources": "Источники APT",
+ "APU watts": "Ватты APU",
  "About to take the system back to snapshot %s": "Система сейчас вернётся к снимку %s",
  "Above it the thermal guard slows by 100 MHz at a time, then raises again.": "Выше этого тепловая защита снижает по 100 МГц за раз, затем снова поднимает.",
  "Above this temperature the thermal guard slows the CPU by 100 MHz at a time, and raises it again when it cools.": "Выше этой температуры тепловая защита снижает частоту CPU по 100 МГц и поднимает обратно, когда он остывает.",

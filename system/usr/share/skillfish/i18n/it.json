@@ -88,6 +88,7 @@
  "API key": "Chiave API",
  "APT repositories": "Repository APT",
  "APT sources": "Sorgenti APT",
+ "APU watts": "Watt dell'APU",
  "Above it the thermal guard slows by 100 MHz at a time, then raises again.": "Sopra, la guardia termica rallenta di 100 MHz alla volta e poi rialza.",
  "Above this temperature the thermal guard slows the CPU by 100 MHz at a time, and raises it again when it cools.": "Sopra questa temperatura la guardia termica rallenta la CPU di 100 MHz alla volta, e la rialza quando si raffredda.",
  "Above, the ceiling drops 200 MHz in one go.": "Sopra, il tetto crolla di 200 MHz in un colpo.",
