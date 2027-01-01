@@ -258,7 +258,7 @@ sh -n "$OUT/DEBIAN/postrm" || { echo "ERROR: the postrm is not valid sh" >&2; ex
 # version is left alone. See kernel-build/nvidia-dkms.
 NV="$(cd "$(dirname "${BASH_SOURCE[0]}")/../nvidia-dkms" && pwd)"
 install -Dm755 "$NV/nvidia-dkms-fix" "$OUT/usr/lib/skillfishos-kernel/nvidia-dkms-fix"
-install -Dm644 "$NV/nvidia-550-linux-7.4.patch" "$OUT/usr/lib/skillfishos-kernel/nvidia-550-linux-7.4.patch"
+for F in "$NV"/nvidia-550-*.patch; do install -Dm644 "$F" "$OUT/usr/lib/skillfishos-kernel/${F##*/}"; done
 : > "$OUT/DEBIAN/conffiles"
 for M in nvidia-current nvidia-current-open; do
   install -Dm644 "$NV/dkms-nvidia-current.conf" "$OUT/etc/dkms/$M-550.163.01.conf"

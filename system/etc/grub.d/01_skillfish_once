@@ -1,0 +1,29 @@
+#!/bin/sh
+# "Start this kernel once", noted on the EFI partition.
+#
+# GRUB tears the note off as it reads it, so that a kernel that hangs is not tried
+# again at the next start. With the note in /boot/grub it cannot on btrfs before GRUB
+# 2.14 (Debian 13 has 2.12), nor on an encrypted disk, and "once" became every time.
+# It can on the EFI partition, which is FAT. The note is written by
+# skillfish-kernel-helper once. If it cannot be torn off, it is not followed.
+set -e
+[ -d /sys/firmware/efi ] || [ -n "$SKF_ESP_UUID" ] || exit 0
+uuid=${SKF_ESP_UUID:-$(findmnt -nro UUID /boot/efi 2>/dev/null || true)}
+[ -n "$uuid" ] || exit 0
+cat <<EOF
+search --no-floppy --fs-uuid --set=skf_esp $uuid
+if [ -n "\${skf_esp}" -a -s "(\${skf_esp})/skillfish-once.env" ]; then
+  load_env --file "(\${skf_esp})/skillfish-once.env" skf_once
+  if [ -n "\${skf_once}" ]; then
+    set skf_want="\${skf_once}"
+    set skf_once=
+    save_env --file "(\${skf_esp})/skillfish-once.env" skf_once
+    set skf_once=unread
+    load_env --file "(\${skf_esp})/skillfish-once.env" skf_once
+    if [ -z "\${skf_once}" ]; then
+      set default="\${skf_want}"
+      set boot_once=true
+    fi
+  fi
+fi
+EOF
