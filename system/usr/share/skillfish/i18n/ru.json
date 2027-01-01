@@ -294,6 +294,7 @@
  "Cluster": "Кластер",
  "Collecting the data…": "Сбор данных…",
  "Comes with you": "Остаётся с вами",
+ "Compiled on the earlier system, to be compiled again: {}": "Скомпилировано в прежней системе, нужно собрать заново: {}",
  "Components": "Компоненты",
  "Compute Units (CU)": "Вычислительные блоки (CU)",
  "Compute Units (CU) — live": "Вычислительные блоки (CU) — в реальном времени",

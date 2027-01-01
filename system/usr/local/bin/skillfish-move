@@ -93,7 +93,8 @@ ROOT_OF_ALL = {"bin", "boot", "dev", "etc", "home", "lib", "lib32", "lib64", "li
                "opt", "proc", "root", "run", "sbin", "srv", "sys", "tmp", "usr", "var", ".snapshots", ASIDE,
                "initrd.img", "initrd.img.old", "vmlinuz", "vmlinuz.old", "snap"}
 # packages that are not asked for again: each release has its own
-NOT_PACKAGES = re.compile(r"linux-(image|headers|kbuild)-|skillfish|calamares|live-|grub-|shim-|penguins-eggs|gcc-\d|"
+# (of ours, the one that is an extra: every other comes with the new system)
+NOT_PACKAGES = re.compile(r"linux-(image|headers|kbuild)-|skillfish(?!-audio-dolby$)|calamares|live-|grub-|shim-|penguins-eggs|gcc-\d|"
                           r"task-|lib(?!reoffice)")
 # what puts the desktop right for a home that goes to an older Plasma and back. The earlier
 # system needs it too, and one from before 26.12.8 does not have it.
@@ -888,6 +889,28 @@ def check_target(top, root_name):
     return root, mounts
 
 
+def too_new(root):
+    """Programs compiled on the earlier system that do not start here: they ask for a C
+    library newer than the one of this release. Folders of /opt, files of /usr/local."""
+    version = re.match(r"\d+\.(\d+)", Packages(root).installed.get("libc6", {}).get("Version", ""))
+    if not version:
+        return []
+    found = set()
+    for top, parts in (("opt", 2), ("usr/local", 4)):
+        for folder, _dirs, names in os.walk(f"{root}/{top}"):
+            for name in names:
+                path = os.path.join(folder, name)
+                place = "/" + "/".join(os.path.relpath(path, root).split("/")[:parts])
+                if place in found or os.path.islink(path):
+                    continue
+                with contextlib.suppress(OSError), open(path, "rb") as f:
+                    if f.read(4) == b"\x7fELF" and os.path.getsize(path) < 1 << 28:
+                        asked = [int(n) for n in re.findall(rb"GLIBC_2\.(\d+)\0", f.read())]
+                        if max(asked, default=0) > int(version[1]):
+                            found.add(place)
+    return sorted(found)
+
+
 def lend(new, old):
     """The earlier system gets the DESKTOP files of the new one, where it has none."""
     for name in DESKTOP:
@@ -987,7 +1010,8 @@ def prepare(top, device, root_name, source, packages_too=True):
                 chroot("btrfs", "subvolume", "create", "/.snapshots", check=False)
                 chroot("chmod", "750", "/.snapshots", check=False)
         report = {**what, "to": release(new).get("PRETTY_NAME", "?"), "to_debian": debian(new), "added": added,
-                  "missing": missing, "on": on, "off": off, "borrowed_kernel": borrowed, "root": root_name, "names": names,
+                  "missing": missing, "too_new": too_new(new), "on": on, "off": off, "borrowed_kernel": borrowed,
+                  "root": root_name, "names": names,
                   "when": datetime.datetime.now().isoformat(timespec="seconds")}
         write(f"{state}/report.json", json.dumps(report, indent=1, ensure_ascii=False) + "\n", 0o600)
         write(f"{new}/var/lib/skillfish/clean-shutdown", datetime.datetime.now().isoformat() + "\n")
@@ -1189,6 +1213,9 @@ def main(args):
             if report["missing"]:
                 say(L("Da rimettere con «skillfish-move --packages»: {}", "To put back with «skillfish-move --packages»: {}") if o.no_packages
                     else L("Non ci sono nel sistema nuovo: {}", "Not there in the new system: {}"), " ".join(report["missing"]))
+            if report["too_new"]:
+                say(L("Compilati sul sistema di prima e da compilare di nuovo: {}", "Compiled on the earlier system, to be compiled again: {}"),
+                    " ".join(report["too_new"]))
             if o.trial:
                 trial_in_menu(f"{top}/{name}", name + TRIAL)
                 say(L("Pronto in {}: il sistema di adesso non è cambiato. «skillfish-move --keep» gli dà il suo posto.",

@@ -294,6 +294,7 @@
  "Cluster": "Cluster",
  "Collecting the data…": "Daten werden gesammelt…",
  "Comes with you": "Das kommt mit",
+ "Compiled on the earlier system, to be compiled again: {}": "Auf dem früheren System kompiliert, muss neu kompiliert werden: {}",
  "Components": "Bestandteile",
  "Compute Units (CU)": "Recheneinheiten (CU)",
  "Compute Units (CU) — live": "Recheneinheiten (CU) — im Betrieb",

@@ -4127,8 +4127,18 @@
             "en": "Flatpak, `/opt`, `/srv`, `/root`, `/usr/local`"
            },
            {
-            "it": "Portati interi",
-            "en": "Taken whole"
+            "it": "Portati interi. Quello che è stato compilato a mano su sid può volere una libreria C più nuova: i nomi sono elencati alla fine, e va compilato di nuovo",
+            "en": "Taken whole. What was compiled by hand on sid may want a newer C library: the names are listed at the end, and it has to be compiled again"
+           }
+          ],
+          [
+           {
+            "it": "Scrivania di Plasma",
+            "en": "Plasma desktop"
+           },
+           {
+            "it": "Al primo accesso `skillfish-plasma-settings` converte le impostazioni scritte da un Plasma più nuovo; quelle di prima restano da parte e tornano se torni al sistema di prima entro 30 giorni",
+            "en": "At the first login `skillfish-plasma-settings` converts the settings written by a newer Plasma; the ones of before are set aside and come back if you go back to the earlier system within 30 days"
            }
           ],
           [

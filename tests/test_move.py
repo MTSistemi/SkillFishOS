@@ -314,3 +314,18 @@ def test_the_earlier_system_learns_to_take_the_desktop_back(tool, tmp_path):
     tool.lend(str(new), str(old))
     assert (old / tool.DESKTOP[0]).read_text() == "its own"
     assert (old / tool.DESKTOP[1]).read_text() == "new"
+
+
+def test_our_extra_package_follows(tool):
+    assert not tool.NOT_PACKAGES.match("skillfish-audio-dolby")
+    assert tool.NOT_PACKAGES.match("skillfish-hub") and tool.NOT_PACKAGES.match("skillfishos-kernel")
+
+
+def test_programs_built_for_a_newer_system_are_named(tool, tmp_path):
+    put(tmp_path, {"var/lib/dpkg/status": "Package: libc6\nStatus: install ok installed\nVersion: 2.41-12+deb13u1\n"})
+    for name, wants in (("opt/llama/build/bin/server", 43), ("opt/fine/tool", 41), ("usr/local/bin/mine", 42)):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"\x7fELF....\0GLIBC_2.2.5\0GLIBC_2.%d\0" % wants)
+    (tmp_path / "opt/notes.txt").write_text("GLIBC_2.99\0")
+    assert tool.too_new(str(tmp_path)) == ["/opt/llama", "/usr/local/bin/mine"]
