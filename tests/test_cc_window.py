@@ -544,8 +544,13 @@ def test_the_default_proton_is_not_removed(window, monkeypatch, tmp_path):
     g.lista.setCurrentRow(0)
     g._rimuovi()
     assert "Steam" in said[-1] and (steam / "GE-Proton11-6").is_dir()
-    g.r_default = ("", "")
+    monkeypatch.setattr(games, "steam_default", lambda: "")
+    monkeypatch.setattr(games, "giochi_con", lambda who, folder, name: 2 if who == "Steam" else 1)
+    asked = []
+    yes = games.QMessageBox.StandardButton.Yes
+    monkeypatch.setattr(games.QMessageBox, "question", lambda *a: asked.append(a[2]) or yes)
     g._rimuovi()
+    assert "3" in asked[0].split("\n\n")[1]
     assert not (steam / "GE-Proton11-6").exists() and not (heroic / "GE-Proton11-6").exists()
 
 

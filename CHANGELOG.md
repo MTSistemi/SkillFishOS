@@ -49,6 +49,9 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The GPU clock of NVIDIA cards with the nouveau driver was never read.
 - Kernel section: with a plain and an *-x64* kernel of the same version, both could be marked as the default, and removing one could reset the choice of the other. Versions are sorted by number, and a default kept by GRUB itself is recognised.
 - Status page: the scheduler of our kernel is shown as BORE, not EEVDF.
+- Remote Manager: the default Proton chosen with Steam open was lost when Steam closed: the check for an open Steam always answered no. Heroic must be closed too, from both panels.
+- Proton: with more than four or five games set to a version of their own, choosing the default added a second one to the Steam settings instead of replacing it.
+- Removing a Proton version says how many games are set to it. Its download no longer goes through `/tmp`, which on Debian 13 is memory.
 - Starting the HUD when it was already on drew a second panel over the first.
 - Turning AI mode on with Heroic open left the system marked *degraded* five minutes later.
 - `sudo skillfish-rollback`, `skillfish-cu` and the other commands of the guides answered *command not found* since Debian shortened the path of `sudo`.

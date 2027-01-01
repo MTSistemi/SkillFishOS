@@ -891,6 +891,8 @@ done
 # Recognition of real sensors, shared like the two above: fan control uses it and
 # they are the same channels that HUD and Monitor read.
 put $P 0644 system/usr/share/skillfish/hwmon.py                      usr/share/skillfish/hwmon.py
+# Which Proton the launchers use: the Control Center and the Remote Manager.
+put $P 0644 system/usr/share/skillfish/steamconf.py                  usr/share/skillfish/steamconf.py
 for _l in system/usr/share/skillfish/i18n/*.json; do
   put $P 0644 "$_l" "usr/share/skillfish/i18n/$(basename "$_l")"
 done
@@ -2300,6 +2302,7 @@ check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/palette.py 'd
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/last_resort.py 'def install'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/ui/check-dark.svg '<svg'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/hwmon.py 'def scopri'
+check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/steamconf.py 'def with_default'
 # The fan. The daemon must contain its brakes: the emergency that does not go
 # through the curve, and the restore called by ExecStopPost. These are the two
 # lines that make the difference between a fan and a cooked board.
