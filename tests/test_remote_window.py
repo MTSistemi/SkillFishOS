@@ -11,6 +11,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PyQt6")
+from PyQt6.QtGui import QImageReader                            # noqa: E402
 from PyQt6.QtWidgets import QApplication                        # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -95,7 +96,8 @@ def test_the_modules_wear_the_drawings_of_the_web_pages(window, monkeypatch):
     w = window.Manager()
     for mid, _icon, name, _ready in window.MODULES:
         assert w.checks[mid].text() == name.replace("&", "&&")
-        assert not w.checks[mid].icon().isNull()
+        if b"svg" in QImageReader.supportedImageFormats():     # a part of Qt that Plasma brings along
+            assert not w.checks[mid].icon().isNull()
     w.deleteLater()
 
 
