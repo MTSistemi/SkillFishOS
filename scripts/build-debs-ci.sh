@@ -622,22 +622,19 @@ output in the system settings, it applies to every program. Work of MastaG
 (bc250-dual-audio), packaged by SkillFishOS. Log out and in once after
 installing."
 echo "interest-noawait /usr/share/wireplumber/scripts/monitors/alsa.lua" > "$OUT/$P/DEBIAN/triggers"
-# Up to 26.12.7 the two configuration files were in /etc, where nothing could
-# switch them off. One changed by hand is kept there as .dpkg-bak.
-cat > "$OUT/$P/DEBIAN/preinst" <<'DOLBY'
+cat > "$OUT/$P/DEBIAN/postinst" <<'DOLBY'
 #!/bin/sh
 set -e
-for f in /etc/wireplumber/wireplumber.conf.d/50-bc250-audio.conf /etc/pipewire/pipewire.conf.d/60-bc250-ac3-output.conf; do
-    dpkg-maintscript-helper rm_conffile "$f" 26.12.8~ skillfish-audio-dolby -- "$@"
-done
-#CHOOSE#
+case "$1" in configure|triggered) /usr/lib/skillfish/skillfish-dolby-select ;; esac
 exit 0
 DOLBY
-for s in postinst postrm prerm; do cp "$OUT/$P/DEBIAN/preinst" "$OUT/$P/DEBIAN/$s"; done
-sed -i 's|^#CHOOSE#$|case "$1" in configure\|triggered) /usr/lib/skillfish/skillfish-dolby-select ;; esac|' "$OUT/$P/DEBIAN/postinst"
-sed -i 's|^#CHOOSE#$|[ "$1" != remove ] \|\| /usr/lib/skillfish/skillfish-dolby-select --remove|' "$OUT/$P/DEBIAN/prerm"
-sed -i '/^#CHOOSE#$/d' "$OUT/$P/DEBIAN/preinst" "$OUT/$P/DEBIAN/postrm"
-chmod 0755 "$OUT/$P/DEBIAN/"{preinst,postinst,postrm,prerm}
+cat > "$OUT/$P/DEBIAN/prerm" <<'DOLBY'
+#!/bin/sh
+set -e
+[ "$1" != remove ] || /usr/lib/skillfish/skillfish-dolby-select --remove
+exit 0
+DOLBY
+chmod 0755 "$OUT/$P/DEBIAN/postinst" "$OUT/$P/DEBIAN/prerm"
 
 P=skillfish-scx
 put $P 0755 vendor/scx/scx_bpfland                        usr/lib/skillfish-scx/scx_bpfland
