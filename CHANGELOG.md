@@ -9,6 +9,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 ### Added
 - **AI mode**: how much text the model keeps in mind, a faster mode for editing code, and, if asked, what the engine has already read kept on the SSD across restarts.
 - **GE-Proton 11-20**: *Fix Direct3D 12* makes a corrected copy of this release too.
+- **Guide**: the user manual and the technical manual, with a picture for every step, in the Control Center and in the Remote Manager, in Italian and in English.
 - The colours of every window, of the Remote Manager pages and of the Hub follow the theme of the desktop.
 - Remote Manager: the ZeroTier card installs ZeroTier, which Debian does not have.
 - The Hub shows what else a removal takes along, and the reviews of Flatpak applications.

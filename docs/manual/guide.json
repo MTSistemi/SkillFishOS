@@ -1,0 +1,5545 @@
+{
+ "version": "26.12.8",
+ "manuals": {
+  "user": {
+   "title": {
+    "it": "Manuale utente",
+    "en": "User manual"
+   },
+   "subtitle": {
+    "it": "Un clic alla volta, dall'installazione al primo gioco",
+    "en": "One click at a time, from the installation to the first game"
+   },
+   "chapters": [
+    {
+     "id": "before",
+     "title": {
+      "it": "Prima di cominciare",
+      "en": "Before you start"
+     },
+     "intro": {
+      "it": "SkillFishOS trasforma una scheda AMD BC-250 in un PC da gioco. Questo manuale ti accompagna un clic alla volta: non serve sapere niente di Linux e non serve scrivere comandi.",
+      "en": "SkillFishOS turns an AMD BC-250 board into a gaming PC. This manual walks you through it one click at a time: you do not need to know Linux and you do not need to type commands."
+     },
+     "sections": [
+      {
+       "id": "read",
+       "title": {
+        "it": "Come si legge questo manuale",
+        "en": "How to read this manual"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Ogni operazione è un elenco di passi numerati. Fai un passo alla volta, nell'ordine. Accanto al passo c'è la fotografia del programma, con un riquadro arancione attorno al punto da premere.",
+          "en": "Every operation is a list of numbered steps. Do one step at a time, in order. Next to a step there is a picture of the program, with an orange frame around the place to press."
+         }
+        },
+        {
+         "p": {
+          "it": "La riga che comincia con una freccia dice che cosa succede dopo. Se da te succede altro, fermati e guarda il capitolo **Se qualcosa va storto**.",
+          "en": "The line that starts with an arrow says what happens next. If something else happens, stop and look at the chapter **If something goes wrong**."
+         }
+        },
+        {
+         "note": {
+          "it": "Le fotografie sono state fatte su una scheda vera. I numeri che vedi tu (temperature, versioni, date) saranno diversi: è normale.",
+          "en": "The pictures were taken on a real board. The numbers you see (temperatures, versions, dates) will be different: that is normal."
+         }
+        },
+        {
+         "p": {
+          "it": "Questo manuale è anche dentro il sistema: nel Control Center premi **Guida**, in fondo alla colonna di sinistra. In **Cerca nella guida** scrivi una parola, per esempio «ventola», e restano solo i paragrafi che ne parlano.",
+          "en": "This manual is also inside the system: in the Control Center press **Guide**, at the bottom of the column on the left. In **Search the guide** type a word, for example “fan”, and only the sections about it stay."
+         }
+        },
+        {
+         "shot": "guide",
+         "caption": {
+          "it": "Il manuale nel Control Center.",
+          "en": "The manual in the Control Center."
+         }
+        }
+       ]
+      },
+      {
+       "id": "words",
+       "title": {
+        "it": "Le parole che incontrerai",
+        "en": "The words you will meet"
+       },
+       "blocks": [
+        {
+         "table": [
+          [
+           {
+            "it": "Parola",
+            "en": "Word"
+           },
+           {
+            "it": "Che cosa vuol dire",
+            "en": "What it means"
+           }
+          ],
+          [
+           {
+            "it": "BC-250",
+            "en": "BC-250"
+           },
+           {
+            "it": "La scheda: contiene processore, grafica e memoria.",
+            "en": "The board: it holds the processor, the graphics and the memory."
+           }
+          ],
+          [
+           {
+            "it": "CPU",
+            "en": "CPU"
+           },
+           {
+            "it": "Il processore: fa i calcoli generali.",
+            "en": "The processor: it does the general work."
+           }
+          ],
+          [
+           {
+            "it": "GPU",
+            "en": "GPU"
+           },
+           {
+            "it": "La parte che disegna le immagini. Nei giochi conta soprattutto lei.",
+            "en": "The part that draws the pictures. In games it matters most."
+           }
+          ],
+          [
+           {
+            "it": "MHz",
+            "en": "MHz"
+           },
+           {
+            "it": "La velocità della CPU o della GPU. Più alto è più veloce, ma scalda di più.",
+            "en": "The speed of the CPU or of the GPU. Higher is faster, and hotter."
+           }
+          ],
+          [
+           {
+            "it": "Governor",
+            "en": "Governor"
+           },
+           {
+            "it": "Il programma che decide da solo la velocità della GPU, momento per momento, e la abbassa se la scheda scalda.",
+            "en": "The program that sets the speed of the GPU by itself, moment by moment, and lowers it when the board gets hot."
+           }
+          ],
+          [
+           {
+            "it": "Kernel",
+            "en": "Kernel"
+           },
+           {
+            "it": "Il cuore del sistema. Si aggiorna da solo insieme al resto.",
+            "en": "The heart of the system. It is updated with everything else."
+           }
+          ],
+          [
+           {
+            "it": "Snapshot",
+            "en": "Snapshot"
+           },
+           {
+            "it": "Una fotografia del sistema. Se un aggiornamento va male, si torna alla fotografia di prima.",
+            "en": "A photograph of the system. If an update goes wrong, you go back to the earlier photograph."
+           }
+          ],
+          [
+           {
+            "it": "Proton",
+            "en": "Proton"
+           },
+           {
+            "it": "Il programma che fa girare i giochi per Windows.",
+            "en": "The program that runs Windows games."
+           }
+          ],
+          [
+           {
+            "it": "Hub",
+            "en": "Hub"
+           },
+           {
+            "it": "Il nostro negozio dei programmi: installa, aggiorna, toglie.",
+            "en": "Our application store: it installs, updates and removes."
+           }
+          ],
+          [
+           {
+            "it": "Tensione",
+            "en": "Voltage"
+           },
+           {
+            "it": "La spinta elettrica data al processore o alla GPU. Troppo poca li blocca, troppa li scalda.",
+            "en": "The electric push given to the processor or to the GPU. Too little freezes them, too much heats them."
+           }
+          ],
+          [
+           {
+            "it": "VRAM",
+            "en": "VRAM"
+           },
+           {
+            "it": "La parte di memoria riservata alla grafica.",
+            "en": "The part of the memory kept for graphics."
+           }
+          ],
+          [
+           {
+            "it": "PWM",
+            "en": "PWM"
+           },
+           {
+            "it": "Il segnale con cui la scheda dice alla ventola quanto girare.",
+            "en": "The signal the board uses to tell the fan how fast to spin."
+           }
+          ],
+          [
+           {
+            "it": "Firmware, BIOS",
+            "en": "Firmware, BIOS"
+           },
+           {
+            "it": "Il piccolo programma dentro la scheda, che parte prima di tutto il resto.",
+            "en": "The small program inside the board, which starts before everything else."
+           }
+          ],
+          [
+           {
+            "it": "ISO",
+            "en": "ISO"
+           },
+           {
+            "it": "Il file che contiene tutto il sistema, da copiare sulla chiavetta.",
+            "en": "The file that holds the whole system, to copy to the USB stick."
+           }
+          ],
+          [
+           {
+            "it": "Adattatore passivo",
+            "en": "Passive adapter"
+           },
+           {
+            "it": "Un adattatore senza elettronica dentro, che cambia solo la forma della presa. Uno attivo converte il segnale, e può dare problemi.",
+            "en": "An adapter with no electronics inside, which only changes the shape of the plug. An active one converts the signal, and can give trouble."
+           }
+          ],
+          [
+           {
+            "it": "APT, Flatpak",
+            "en": "APT, Flatpak"
+           },
+           {
+            "it": "Le due strade da cui arrivano i programmi. APT è quella del sistema; Flatpak porta programmi separati dal resto, di solito più nuovi.",
+            "en": "The two roads programs come by. APT is the one of the system; Flatpak brings programs kept apart from the rest, usually newer."
+           }
+          ],
+          [
+           {
+            "it": "DLSS, FSR, XeSS",
+            "en": "DLSS, FSR, XeSS"
+           },
+           {
+            "it": "Tre modi con cui un gioco disegna in piccolo e poi ingrandisce l'immagine, per andare più veloce. Si scelgono nelle opzioni grafiche del gioco.",
+            "en": "Three ways a game draws small and then enlarges the picture, to run faster. You choose them in the graphics options of the game."
+           }
+          ],
+          [
+           {
+            "it": "Frame generation",
+            "en": "Frame generation"
+           },
+           {
+            "it": "Immagini in più, calcolate in mezzo a quelle che il gioco disegna.",
+            "en": "Extra pictures, worked out in between the ones the game draws."
+           }
+          ],
+          [
+           {
+            "it": "Emulatore",
+            "en": "Emulator"
+           },
+           {
+            "it": "Un programma che fa finta di essere una vecchia console.",
+            "en": "A program that pretends to be an old console."
+           }
+          ],
+          [
+           {
+            "it": "ROM",
+            "en": "ROM"
+           },
+           {
+            "it": "La copia su file di un gioco per console.",
+            "en": "The copy of a console game, as a file."
+           }
+          ],
+          [
+           {
+            "it": "EmuDeck",
+            "en": "EmuDeck"
+           },
+           {
+            "it": "Un programma che installa e regola molti emulatori in una volta.",
+            "en": "A program that installs and sets up many emulators at once."
+           }
+          ],
+          [
+           {
+            "it": "KVM",
+            "en": "KVM"
+           },
+           {
+            "it": "Vedere lo schermo della scheda e usarne mouse e tastiera da un altro computer.",
+            "en": "Seeing the screen of the board, and using its mouse and keyboard, from another computer."
+           }
+          ],
+          [
+           {
+            "it": "Terminale",
+            "en": "Terminal"
+           },
+           {
+            "it": "La finestra in cui si scrivono i comandi. In questo manuale non serve quasi mai.",
+            "en": "The window where commands are typed. In this manual you almost never need it."
+           }
+          ],
+          [
+           {
+            "it": "Certificato",
+            "en": "Certificate"
+           },
+           {
+            "it": "Il documento con cui un sito dice chi è. Quello della scheda se lo fa da sola, e per questo il browser avvisa.",
+            "en": "The paper a site uses to say who it is. The board makes its own, and that is why the browser warns you."
+           }
+          ],
+          [
+           {
+            "it": "Porte del router",
+            "en": "Ports of the router"
+           },
+           {
+            "it": "Passaggi da Internet verso casa tua. Tienile chiuse.",
+            "en": "Passages from the Internet into your home. Keep them closed."
+           }
+          ],
+          [
+           {
+            "it": "Modello",
+            "en": "Model"
+           },
+           {
+            "it": "Il file con dentro l'intelligenza artificiale che risponde. I nomi finiscono spesso in GGUF.",
+            "en": "The file that holds the artificial intelligence that answers. The names often end in GGUF."
+           }
+          ],
+          [
+           {
+            "it": "Chiave API",
+            "en": "API key"
+           },
+           {
+            "it": "Una password lunga che i programmi usano per parlare con l'AI.",
+            "en": "A long password programs use to talk to the AI."
+           }
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "id": "rules",
+       "title": {
+        "it": "Tre regole che evitano quasi tutti i guai",
+        "en": "Three rules that avoid almost every problem"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "**1. Non attivare la sospensione.** La BC-250 non si risveglia: resta nera finché non stacchi la corrente. SkillFishOS la tiene spenta apposta, lasciala così. Se non usi la scheda, spegnila.",
+          "en": "**1. Do not turn suspend on.** The BC-250 does not wake up: it stays black until you pull the power. SkillFishOS keeps it off on purpose, leave it so. If you are not using the board, shut it down."
+         }
+        },
+        {
+         "p": {
+          "it": "**2. Usa un cavo DisplayPort, oppure un adattatore passivo.** Gli adattatori attivi verso HDMI tolgono l'audio e a volte lasciano lo schermo nero.",
+          "en": "**2. Use a DisplayPort cable, or a passive adapter.** Active adapters to HDMI take the sound away and sometimes leave the screen black."
+         }
+        },
+        {
+         "p": {
+          "it": "**3. Aggiorna sempre dallo SkillFishOS Hub.** Prima di aggiornare il sistema ne fa una fotografia, e rifiuta un aggiornamento che toglierebbe il desktop.",
+          "en": "**3. Always update from the SkillFishOS Hub.** Before updating the system it takes a photograph of it, and it refuses an update that would remove the desktop."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "install",
+     "title": {
+      "it": "Installare SkillFishOS",
+      "en": "Installing SkillFishOS"
+     },
+     "intro": {
+      "it": "Si prepara una chiavetta USB su un altro computer, si accende la scheda con la chiavetta inserita, e un programma guidato copia il sistema sul disco. Ci vuole circa mezz'ora.",
+      "en": "You prepare a USB stick on another computer, start the board with the stick in, and a guided program copies the system to the disk. It takes about half an hour."
+     },
+     "sections": [
+      {
+       "id": "need",
+       "title": {
+        "it": "Che cosa ti serve",
+        "en": "What you need"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "• la scheda BC-250 con il suo dissipatore, una ventola che ci soffia sopra e il suo alimentatore;",
+          "en": "• the BC-250 board with its cooler, a fan blowing on it and its power supply;"
+         }
+        },
+        {
+         "p": {
+          "it": "• un disco SSD (NVMe) montato sulla scheda. **Tutto quello che c'è sopra verrà cancellato;**",
+          "en": "• an SSD (NVMe) fitted on the board. **Everything on it will be erased;**"
+         }
+        },
+        {
+         "p": {
+          "it": "• una chiavetta USB da almeno 8 GB. **Anche questa verrà cancellata;**",
+          "en": "• a USB stick of at least 8 GB. **This will be erased too;**"
+         }
+        },
+        {
+         "p": {
+          "it": "• un monitor con ingresso DisplayPort, una tastiera e un mouse;",
+          "en": "• a monitor with a DisplayPort input, a keyboard and a mouse;"
+         }
+        },
+        {
+         "p": {
+          "it": "• un altro computer collegato a Internet, per preparare la chiavetta.",
+          "en": "• another computer connected to the Internet, to prepare the stick."
+         }
+        }
+       ]
+      },
+      {
+       "id": "usb",
+       "title": {
+        "it": "Preparare la chiavetta",
+        "en": "Preparing the stick"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Sull'altro computer apri il sito **skillfishos.com** e premi **Download**.",
+            "en": "On the other computer open the site **skillfishos.com** and press **Download**."
+           }
+          },
+          {
+           "do": {
+            "it": "Scarica il file della ISO. È grande qualche gigabyte: aspetta che finisca.",
+            "en": "Download the ISO file. It is a few gigabytes: wait for it to finish."
+           },
+           "then": {
+            "it": "Nella cartella dei download trovi un file che finisce in `.iso`.",
+            "en": "In your downloads folder there is a file ending in `.iso`."
+           }
+          },
+          {
+           "do": {
+            "it": "Vai sul sito **etcher.balena.io**, scarica **balenaEtcher** e aprilo.",
+            "en": "Go to the site **etcher.balena.io**, download **balenaEtcher** and open it."
+           }
+          },
+          {
+           "do": {
+            "it": "Inserisci la chiavetta USB nel computer.",
+            "en": "Put the USB stick in the computer."
+           }
+          },
+          {
+           "do": {
+            "it": "In balenaEtcher premi **Flash from file** e scegli il file `.iso`.",
+            "en": "In balenaEtcher press **Flash from file** and choose the `.iso` file."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Select target** e scegli la chiavetta. Guarda bene il nome e la grandezza: quello che scegli viene cancellato.",
+            "en": "Press **Select target** and choose the stick. Look carefully at its name and size: whatever you choose is erased."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Flash!** e aspetta.",
+            "en": "Press **Flash!** and wait."
+           },
+           "then": {
+            "it": "Quando appare **Flash Complete!** la chiavetta è pronta. Toglila. Se Windows propone di formattarla, rispondi di no.",
+            "en": "When **Flash Complete!** appears the stick is ready. Take it out. If Windows offers to format it, say no."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "boot",
+       "title": {
+        "it": "Accendere la scheda dalla chiavetta",
+        "en": "Starting the board from the stick"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "A scheda spenta inserisci la chiavetta e collega monitor, tastiera e mouse.",
+            "en": "With the board off, put the stick in and connect the monitor, the keyboard and the mouse."
+           }
+          },
+          {
+           "do": {
+            "it": "Accendi la scheda e premi più volte il tasto **Canc** finché appare la schermata del firmware. Se non succede niente, riprova con **F2** o con il tasto che appare per un attimo sullo schermo.",
+            "en": "Turn the board on and press **Del** several times until the firmware screen appears. If nothing happens, try again with **F2** or with the key that shows on the screen for a moment."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella parte dell'avvio (**Boot**) scegli la chiavetta USB con le frecce e premi **Invio**.",
+            "en": "In the **Boot** part choose the USB stick with the arrow keys and press **Enter**."
+           },
+           "then": {
+            "it": "Dopo un minuto circa appare il desktop di SkillFishOS. È in inglese: la lingua si sceglie fra poco.",
+            "en": "After about a minute the SkillFishOS desktop appears. It is in English: you choose the language in a moment."
+           }
+          }
+         ]
+        },
+        {
+         "note": {
+          "it": "Se il desktop non appare, riprova con un'altra porta USB e controlla che il monitor sia collegato con un cavo DisplayPort.",
+          "en": "If the desktop does not appear, try another USB port and check that the monitor is connected with a DisplayPort cable."
+         }
+        }
+       ]
+      },
+      {
+       "id": "calamares",
+       "title": {
+        "it": "Installare sul disco",
+        "en": "Installing on the disk"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Sul desktop fai doppio clic su **Install SkillFishOS**.",
+            "en": "On the desktop double-click **Install SkillFishOS**."
+           },
+           "then": {
+            "it": "Si apre il programma di installazione.",
+            "en": "The installer opens."
+           }
+          },
+          {
+           "do": {
+            "it": "Scegli la lingua dall'elenco e premi **Avanti**.",
+            "en": "Choose the language from the list and press **Next**."
+           },
+           "then": {
+            "it": "Da qui in poi il programma parla la tua lingua.",
+            "en": "From here on the program speaks your language."
+           }
+          },
+          {
+           "do": {
+            "it": "Controlla la città (serve per l'ora) e premi **Avanti**.",
+            "en": "Check the city (it sets the time) and press **Next**."
+           }
+          },
+          {
+           "do": {
+            "it": "Scegli la tastiera. Prova a scrivere qualche lettera accentata nella casella in basso, poi premi **Avanti**.",
+            "en": "Choose the keyboard. Try typing a few symbols in the box at the bottom, then press **Next**."
+           }
+          },
+          {
+           "do": {
+            "it": "Scegli **Cancella disco** e, se ce n'è più di uno, il disco giusto in alto. Premi **Avanti**.",
+            "en": "Choose **Erase disk** and, if there is more than one, the right disk at the top. Press **Next**."
+           }
+          },
+          {
+           "do": {
+            "it": "Scrivi il tuo nome e una password, due volte. Più sotto scrivi due volte anche la **password di amministratore**. **Segnatele tutte e due:** la prima serve per entrare e per ogni modifica al sistema, la seconda solo per le riparazioni. Premi **Avanti**.",
+            "en": "Type your name and a password, twice. Further down type the **administrator password** twice too. **Write both down:** the first is for signing in and for every change to the system, the second only for repairs. Press **Next**."
+           }
+          },
+          {
+           "do": {
+            "it": "Leggi il riepilogo: è l'ultimo momento per tornare indietro. Se il disco è quello giusto premi **Installa**. Se chiede conferma, conferma.",
+            "en": "Read the summary: it is the last chance to go back. If the disk is the right one press **Install**. If it asks to confirm, confirm."
+           },
+           "then": {
+            "it": "Il disco viene cancellato subito. Una barra avanza per una decina di minuti: non spegnere la scheda.",
+            "en": "The disk is erased straight away. A bar moves for about ten minutes: do not turn the board off."
+           }
+          },
+          {
+           "do": {
+            "it": "Alla fine lascia la spunta a **Riavvia ora** e premi **Fatto**. Quando lo schermo diventa nero, togli la chiavetta.",
+            "en": "At the end leave **Restart now** ticked and press **Done**. When the screen goes black, take the stick out."
+           },
+           "then": {
+            "it": "La scheda riparte dal disco e chiede la password che hai scelto.",
+            "en": "The board starts from the disk and asks for the password you chose."
+           }
+          }
+         ]
+        },
+        {
+         "warn": {
+          "it": "**Cancella disco** elimina per sempre tutto quello che c'è sul disco scelto. Se sopra hai file che ti servono, copiali prima da un'altra parte.",
+          "en": "**Erase disk** removes everything on the chosen disk for good. If there are files you need on it, copy them somewhere else first."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "first",
+     "title": {
+      "it": "Il primo avvio",
+      "en": "The first start"
+     },
+     "intro": {
+      "it": "La prima volta il sistema ti chiede quali programmi vuoi. Poi restano due cose da fare: accendere il governor della GPU e collegare un controller.",
+      "en": "The first time, the system asks which programs you want. Then two things are left: turning the GPU governor on and connecting a controller."
+     },
+     "sections": [
+      {
+       "id": "desktop",
+       "title": {
+        "it": "Che cosa c'è sullo schermo",
+        "en": "What is on the screen"
+       },
+       "blocks": [
+        {
+         "shot": "desktop",
+         "caption": {
+          "it": "Il desktop: in basso la barra, in alto a destra il pannello con i dati della scheda.",
+          "en": "The desktop: the bar at the bottom, the panel with the readings of the board at the top right."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Il **menu** è il pesce in basso a sinistra: da qui si apre tutto.",
+            "en": "The **menu** is the fish at the bottom left: everything opens from here."
+           },
+           "shot": "desktop",
+           "mark": "@menu"
+          },
+          {
+           "do": {
+            "it": "La borsa è lo **SkillFishOS Hub**, il negozio dei programmi.",
+            "en": "The bag is the **SkillFishOS Hub**, the application store."
+           },
+           "shot": "desktop",
+           "mark": "@hub"
+          },
+          {
+           "do": {
+            "it": "In basso a destra ci sono le icone di **rete**, audio e Bluetooth.",
+            "en": "At the bottom right there are the icons for the **network**, sound and Bluetooth."
+           },
+           "shot": "desktop",
+           "mark": "@tray"
+          },
+          {
+           "do": {
+            "it": "Il pannello in alto a destra (si chiama **HUD**) mostra velocità, temperature e ventola in tempo reale.",
+            "en": "The panel at the top right (it is called **HUD**) shows speeds, temperatures and the fan live."
+           },
+           "shot": "desktop",
+           "mark": "@hud"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "network",
+       "title": {
+        "it": "Collegarsi a Internet",
+        "en": "Connecting to the Internet"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Con il cavo di rete non c'è niente da fare. Con il Wi-Fi:",
+          "en": "With a network cable there is nothing to do. With Wi-Fi:"
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Premi l'icona della **rete** in basso a destra.",
+            "en": "Press the **network** icon at the bottom right."
+           },
+           "shot": "desktop",
+           "mark": "@tray",
+           "then": {
+            "it": "Si apre l'elenco delle reti.",
+            "en": "The list of networks opens."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi il nome della tua rete e poi **Connetti**.",
+            "en": "Press the name of your network, then **Connect**."
+           }
+          },
+          {
+           "do": {
+            "it": "Scrivi la password del Wi-Fi e premi **Invio**.",
+            "en": "Type the Wi-Fi password and press **Enter**."
+           },
+           "then": {
+            "it": "Sotto al nome della rete appare **Connesso**.",
+            "en": "**Connected** appears under the name of the network."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "programs",
+       "title": {
+        "it": "Scegliere i programmi",
+        "en": "Choosing the programs"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "La finestra **Cosa vuoi installare?** si apre da sola.",
+          "en": "The window **What would you like installed?** opens by itself."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "I programmi già spuntati vanno bene per quasi tutti: **Steam**, **Heroic** (per i giochi Epic e GOG), **ProtonUp-Qt** (le versioni di Proton), **Firefox** e **OnlyOffice** (documenti). Premi una casella per aggiungere o togliere.",
+            "en": "The programs already ticked suit almost everybody: **Steam**, **Heroic** (for Epic and GOG games), **ProtonUp-Qt** (the versions of Proton), **Firefox** and **OnlyOffice** (documents). Press a box to add or remove."
+           },
+           "shot": "first-start",
+           "mark": "Steam"
+          },
+          {
+           "do": {
+            "it": "Premi **Installa**.",
+            "en": "Press **Install**."
+           },
+           "shot": "first-start",
+           "mark": {
+            "it": "Installa",
+            "en": "Install"
+           },
+           "then": {
+            "it": "Se il sistema chiede la password, scrivila e premi **OK**. Una barra per ogni programma dice a che punto è. Intanto puoi usare il computer.",
+            "en": "If the system asks for the password, type it and press **OK**. A bar for each program shows how far it is. You can use the computer meanwhile."
+           }
+          },
+          {
+           "do": {
+            "it": "Quando ha finito, premi **Vai al Tuner** e continua con il prossimo paragrafo.",
+            "en": "When it is done, press **Open the Tuner** and go on with the next section."
+           },
+           "shot": "first-start-progress",
+           "mark": {
+            "it": "Vai al Tuner",
+            "en": "Open the Tuner"
+           }
+          }
+         ]
+        },
+        {
+         "note": {
+          "it": "Se la rete manca, scegli lo stesso: i programmi si scaricano da soli appena c'è. Se spegni a metà, riprende al prossimo avvio.",
+          "en": "If the network is missing, choose anyway: the programs download by themselves as soon as it is there. If you turn off half way, it goes on at the next start."
+         }
+        }
+       ]
+      },
+      {
+       "id": "governor",
+       "title": {
+        "it": "Far andare la GPU alla velocità giusta",
+        "en": "Running the GPU at the right speed"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Appena installato, la GPU va piano: va bene su qualunque scheda, ma nei giochi si sente. Accendi il **Governor** una volta sola, poi ci pensa lui.",
+          "en": "Right after the installation the GPU runs slowly: that is safe on any board, but you notice it in games. Turn the **Governor** on once, then it takes care of itself."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Tuner**.",
+            "en": "In the column on the left press **Tuner**."
+           },
+           "shot": "tuner",
+           "mark": {
+            "it": "Tuner",
+            "en": "Tuner"
+           }
+          },
+          {
+           "do": {
+            "it": "In alto a destra metti la spunta a **Governor**.",
+            "en": "At the top right tick **Governor**."
+           },
+           "shot": "tuner",
+           "mark": "Governor",
+           "then": {
+            "it": "Il sistema chiede la tua password. Scrivila e premi **OK**: accanto appare la scritta verde **governor attivo**.",
+            "en": "The system asks for your password. Type it and press **OK**: the green label **governor running** appears next to it."
+           }
+          },
+          {
+           "do": {
+            "it": "Se il tuo dissipatore è quello di serie, scegli **Cautious 1850**: quasi gli stessi fotogrammi, dieci gradi in meno.",
+            "en": "If your cooler is the one that came with the board, choose **Cautious 1850**: almost the same frames, ten degrees less."
+           },
+           "shot": "tuner",
+           "mark": "Cautious 1850"
+          },
+          {
+           "do": {
+            "it": "Premi **Applica**.",
+            "en": "Press **Apply**."
+           },
+           "shot": "tuner",
+           "mark": {
+            "it": "Applica",
+            "en": "Apply"
+           },
+           "then": {
+            "it": "Si apre una finestra con un conto alla rovescia di 25 secondi: il sistema sta provando.",
+            "en": "A window opens with a countdown of 25 seconds: the system is trying it."
+           }
+          },
+          {
+           "do": {
+            "it": "Se lo schermo è a posto, premi **Tieni** prima che il conto arrivi a zero.",
+            "en": "If the screen looks right, press **Keep** before the countdown reaches zero."
+           },
+           "shot": "tuner-trial",
+           "mark": {
+            "it": "Tieni",
+            "en": "Keep"
+           },
+           "then": {
+            "it": "La scelta è salvata, anche per i prossimi avvii. Se non premi niente torna tutto come prima.",
+            "en": "The choice is saved, for the next starts too. If you press nothing, everything goes back as it was."
+           }
+          }
+         ]
+        },
+        {
+         "warn": {
+          "it": "Se la scheda si blocca durante la prova, aspetta due o tre minuti: di solito riparte da sola, con le impostazioni di prima. Se non riparte, stacca e riattacca la corrente.",
+          "en": "If the board freezes during the trial, wait two or three minutes: it usually restarts by itself, with the earlier settings. If it does not, unplug the power and plug it back."
+         }
+        }
+       ]
+      },
+      {
+       "id": "pad",
+       "title": {
+        "it": "Collegare un controller",
+        "en": "Connecting a controller"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "**Con il cavo USB:** collegalo e basta. Il cavo deve essere un cavo dati, non di sola ricarica.",
+          "en": "**With a USB cable:** plug it in, that is all. It must be a data cable, not a charge-only one."
+         }
+        },
+        {
+         "p": {
+          "it": "**DualShock 4 senza cavo:**",
+          "en": "**DualShock 4 without a cable:**"
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Tieni premuti insieme i tasti **Share** e **PS** finché la luce lampeggia veloce.",
+            "en": "Hold the **Share** and **PS** buttons together until the light blinks fast."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi l'icona **Bluetooth** in basso a destra.",
+            "en": "Press the **Bluetooth** icon at the bottom right."
+           },
+           "shot": "desktop",
+           "mark": "@tray"
+          },
+          {
+           "do": {
+            "it": "Premi **Aggiungi dispositivo**, scegli **Wireless Controller** e premi **Avanti**.",
+            "en": "Press **Add device**, choose **Wireless Controller** and press **Next**."
+           },
+           "then": {
+            "it": "La luce smette di lampeggiare: è collegato. Le prossime volte basta premere **PS**.",
+            "en": "The light stops blinking: it is connected. From now on just press **PS**."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "off",
+       "title": {
+        "it": "Spegnere",
+        "en": "Turning off"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Premi il pesce in basso a sinistra.",
+            "en": "Press the fish at the bottom left."
+           },
+           "shot": "desktop",
+           "mark": "@menu"
+          },
+          {
+           "do": {
+            "it": "In basso nel menu premi **Spegni** e conferma.",
+            "en": "At the bottom of the menu press **Shut Down** and confirm."
+           },
+           "shot": "desktop-menu",
+           "mark": "@off",
+           "then": {
+            "it": "Lo schermo diventa nero e la scheda si spegne.",
+            "en": "The screen goes black and the board turns off."
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "cc",
+     "title": {
+      "it": "Il Control Center",
+      "en": "The Control Center"
+     },
+     "intro": {
+      "it": "È la finestra da cui si comanda la scheda: velocità, ventola, giochi, fotografie del sistema, intelligenza artificiale. A sinistra ci sono le sezioni, a destra quella aperta.",
+      "en": "It is the window the board is driven from: speeds, fan, games, photographs of the system, artificial intelligence. The sections are on the left, the open one on the right."
+     },
+     "sections": [
+      {
+       "id": "cc-open",
+       "title": {
+        "it": "Aprire il Control Center",
+        "en": "Opening the Control Center"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Premi il pesce in basso a sinistra.",
+            "en": "Press the fish at the bottom left."
+           },
+           "shot": "desktop",
+           "mark": "@menu",
+           "then": {
+            "it": "Si apre il menu.",
+            "en": "The menu opens."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **SkillFishOS**.",
+            "en": "Press **SkillFishOS**."
+           },
+           "shot": "desktop-menu",
+           "mark": "@ours",
+           "then": {
+            "it": "A destra appaiono i nostri programmi.",
+            "en": "Our programs appear on the right."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **SkillFishOS Control Center**.",
+            "en": "Press **SkillFishOS Control Center**."
+           },
+           "then": {
+            "it": "Si apre la finestra, sulla sezione **Stato**.",
+            "en": "The window opens, on the **Status** section."
+           }
+          }
+         ]
+        },
+        {
+         "note": {
+          "it": "Vicino a quasi ogni voce c'è un **?**: premilo e una riga spiega a che cosa serve. La prima volta che cambi qualcosa la finestra chiede la tua password; poi non la chiede più finché non la chiudi.",
+          "en": "Next to almost every item there is a **?**: press it and a line says what it is for. The first time you change something the window asks for your password; then it does not ask again until you close it."
+         }
+        }
+       ]
+      },
+      {
+       "id": "cc-status",
+       "title": {
+        "it": "Vedere come sta la scheda",
+        "en": "Seeing how the board is doing"
+       },
+       "blocks": [
+        {
+         "shot": "status",
+         "caption": {
+          "it": "La sezione Stato: qui si guarda soltanto.",
+          "en": "The Status section: here you only look."
+         }
+        },
+        {
+         "p": {
+          "it": "Quattro riquadri dicono velocità e temperatura della GPU e della CPU, quante unità di calcolo sono accese e quanto gira la ventola. In **Ultimo avvio** la scritta verde vuol dire che la volta scorsa la scheda si è spenta come si deve.",
+          "en": "Four boxes give speed and temperature of the GPU and of the CPU, how many compute units are on and how fast the fan turns. In **Last boot** the green text means that last time the board was turned off properly."
+         }
+        },
+        {
+         "p": {
+          "it": "**Temperature normali:** da ferma fra 40 e 60 °C, nei giochi fra 70 e 85 °C. Sopra gli 88 °C il governor rallenta da solo.",
+          "en": "**Normal temperatures:** idle between 40 and 60 °C, in games between 70 and 85 °C. Above 88 °C the governor slows down by itself."
+         }
+        }
+       ]
+      },
+      {
+       "id": "cc-theme",
+       "title": {
+        "it": "Cambiare i colori del desktop",
+        "en": "Changing the colours of the desktop"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Stato**.",
+            "en": "In the column on the left press **Status**."
+           },
+           "shot": "status",
+           "mark": {
+            "it": "Stato",
+            "en": "Status"
+           }
+          },
+          {
+           "do": {
+            "it": "In **Azioni**, accanto a **Tema**, premi **Abyss** (scuro e semplice) oppure **Steampunk** (ottone).",
+            "en": "In **Actions**, next to **Theme**, press **Abyss** (dark and plain) or **Steampunk** (brass)."
+           },
+           "shot": "status",
+           "mark": "Abyss",
+           "then": {
+            "it": "Il desktop cambia colore e questa finestra si riapre. I programmi già aperti cambiano quando li riapri.",
+            "en": "The desktop changes colour and this window opens again. Programs already open change when you open them again."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "cc-tuner",
+       "title": {
+        "it": "Regolare la GPU",
+        "en": "Tuning the GPU"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Per accendere il governor e scegliere una velocità già pronta vedi **Far andare la GPU alla velocità giusta**. I tre livelli:",
+          "en": "To turn the governor on and choose a ready-made speed see **Running the GPU at the right speed**. The three levels:"
+         }
+        },
+        {
+         "table": [
+          [
+           {
+            "it": "Livello",
+            "en": "Level"
+           },
+           {
+            "it": "Per chi",
+            "en": "Who it is for"
+           }
+          ],
+          [
+           {
+            "it": "Cautious 1850",
+            "en": "Cautious 1850"
+           },
+           {
+            "it": "Dissipatore di serie, o se vuoi silenzio.",
+            "en": "The cooler that came with the board, or if you want silence."
+           }
+          ],
+          [
+           {
+            "it": "Balanced 2000",
+            "en": "Balanced 2000"
+           },
+           {
+            "it": "Un buon dissipatore con una ventola da 120 mm.",
+            "en": "A good cooler with a 120 mm fan."
+           }
+          ],
+          [
+           {
+            "it": "Performance 2100",
+            "en": "Performance 2100"
+           },
+           {
+            "it": "Raffreddamento abbondante. È il livello di partenza del governor.",
+            "en": "Plenty of cooling. It is the level the governor starts from."
+           }
+          ]
+         ]
+        },
+        {
+         "warn": {
+          "it": "La riga del grafico dice quanta tensione dare a ogni velocità. Se non sai che cosa stai facendo non spostare i punti: con troppo poca tensione la scheda si blocca. Se li hai spostati per sbaglio, premi **Annulla**.",
+          "en": "The line of the chart says how much voltage each speed gets. If you do not know what you are doing do not move the points: with too little voltage the board freezes. If you moved them by mistake, press **Discard**."
+         }
+        }
+       ]
+      },
+      {
+       "id": "cc-cores",
+       "title": {
+        "it": "Accendere gli otto core della CPU",
+        "en": "Turning the eight CPU cores on"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "La BC-250 nasce con due core spenti. Accenderli rende più veloci i programmi e alcuni giochi.",
+          "en": "The BC-250 comes with two cores off. Turning them on makes programs and some games faster."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Tuner**.",
+            "en": "In the column on the left press **Tuner**."
+           },
+           "shot": "tuner",
+           "mark": {
+            "it": "Tuner",
+            "en": "Tuner"
+           }
+          },
+          {
+           "do": {
+            "it": "In basso premi **Core**.",
+            "en": "At the bottom press **Cores**."
+           },
+           "shot": "tuner",
+           "mark": {
+            "it": "Core",
+            "en": "Cores"
+           },
+           "then": {
+            "it": "Si apre un riquadro piccolo. Se il sistema chiede la password, scrivila e premi **OK**.",
+            "en": "A small box opens. If the system asks for the password, type it and press **OK**."
+           }
+          },
+          {
+           "do": {
+            "it": "Metti la spunta a **Sblocca gli 8 core**.",
+            "en": "Tick **Unlock the 8 cores**."
+           },
+           "shot": "tuner-core",
+           "mark": {
+            "it": "Sblocca gli 8 core",
+            "en": "Unlock the 8 cores"
+           }
+          },
+          {
+           "do": {
+            "it": "Riavvia la scheda dal menu.",
+            "en": "Restart the board from the menu."
+           },
+           "then": {
+            "it": "In **Stato** la CPU mostra **16 attivi**. Da adesso, quando accendi la scheda da spenta, si riavvia da sola una volta prima del desktop: è normale.",
+            "en": "In **Status** the CPU shows **16 online**. From now on, when you turn the board on from off, it restarts by itself once before the desktop: that is normal."
+           }
+          }
+         ]
+        },
+        {
+         "note": {
+          "it": "Se dopo lo sblocco la scheda diventa instabile, togli la spunta e riavvia: quei due core sulla tua scheda sono difettosi.",
+          "en": "If the board becomes unstable after this, remove the tick and restart: on your board those two cores are faulty."
+         }
+        }
+       ]
+      },
+      {
+       "id": "cc-vram",
+       "title": {
+        "it": "Se in un gioco le immagini sono sfocate",
+        "en": "If the pictures in a game are blurry"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Alcuni giochi vedono poca memoria grafica e scelgono immagini di bassa qualità. Si risolve riservandone di più.",
+          "en": "Some games see little graphics memory and choose low quality pictures. Reserving more of it solves that."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Tuner**.",
+            "en": "In the column on the left press **Tuner**."
+           },
+           "shot": "tuner",
+           "mark": {
+            "it": "Tuner",
+            "en": "Tuner"
+           }
+          },
+          {
+           "do": {
+            "it": "In basso premi **VRAM**.",
+            "en": "At the bottom press **VRAM**."
+           },
+           "shot": "tuner",
+           "mark": "VRAM",
+           "then": {
+            "it": "Se il sistema chiede la password, scrivila e premi **OK**.",
+            "en": "If the system asks for the password, type it and press **OK**."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **4 GB**.",
+            "en": "Press **4 GB**."
+           },
+           "shot": "tuner-vram",
+           "mark": "4 GB"
+          },
+          {
+           "do": {
+            "it": "Premi **Imposta (riavvio)** e conferma.",
+            "en": "Press **Set (reboot)** and confirm."
+           },
+           "shot": "tuner-vram",
+           "mark": {
+            "it": "Imposta (riavvio)",
+            "en": "Set (reboot)"
+           },
+           "then": {
+            "it": "Vale dopo il riavvio. Se il gioco è ancora sfocato prova **6 GB**. Per tornare indietro scegli **512 MB**.",
+            "en": "It counts after a restart. If the game is still blurry try **6 GB**. To go back choose **512 MB**."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "cc-fan",
+       "title": {
+        "it": "Regolare la ventola",
+        "en": "Setting the fan"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Di serie la ventola la comanda la scheda. Se la fai comandare a noi, parte prima che la temperatura salga e puoi scegliere fra silenzio e fresco.",
+          "en": "Out of the box the board drives the fan. If you let us drive it, it starts before the temperature rises and you can choose between quiet and cool."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Ventola**.",
+            "en": "In the column on the left press **Fan**."
+           },
+           "shot": "fan",
+           "mark": {
+            "it": "Ventola",
+            "en": "Fan"
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Sicurezza** e poi **Test PWM**.",
+            "en": "Press **Safety**, then **PWM test**."
+           },
+           "shot": "fan",
+           "mark": {
+            "it": "Sicurezza",
+            "en": "Safety"
+           },
+           "then": {
+            "it": "La ventola accelera e rallenta per mezzo minuto. Alla fine deve apparire **Provata: la ventola risponde**. Se dice che NON risponde, fermati qui: la tua ventola è collegata in un modo che non si può comandare.",
+            "en": "The fan speeds up and slows down for half a minute. At the end it must say **Tested: the fan responds**. If it says it does NOT respond, stop here: your fan is connected in a way that cannot be driven."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Chiudi**, poi scegli una curva: **Equilibrata** va bene per quasi tutti.",
+            "en": "Press **Close**, then choose a curve: **Balanced** suits almost everybody."
+           },
+           "shot": "fan",
+           "mark": {
+            "it": "Equilibrata",
+            "en": "Balanced"
+           }
+          },
+          {
+           "do": {
+            "it": "Metti la spunta a **Controllo**.",
+            "en": "Tick **Control**."
+           },
+           "shot": "fan",
+           "mark": {
+            "it": "Controllo",
+            "en": "Control"
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Applica**.",
+            "en": "Press **Apply**."
+           },
+           "shot": "fan",
+           "mark": {
+            "it": "Applica",
+            "en": "Apply"
+           },
+           "then": {
+            "it": "Da adesso la ventola segue la curva, anche ai prossimi avvii.",
+            "en": "From now on the fan follows the curve, at the next starts too."
+           }
+          }
+         ]
+        },
+        {
+         "table": [
+          [
+           {
+            "it": "Curva",
+            "en": "Curve"
+           },
+           {
+            "it": "Com'è",
+            "en": "What it is like"
+           }
+          ],
+          [
+           {
+            "it": "Silenziosa",
+            "en": "Silent"
+           },
+           {
+            "it": "Si sente pochissimo; la scheda lavora più calda.",
+            "en": "You barely hear it; the board runs hotter."
+           }
+          ],
+          [
+           {
+            "it": "Equilibrata",
+            "en": "Balanced"
+           },
+           {
+            "it": "Quella che consigliamo.",
+            "en": "The one we suggest."
+           }
+          ],
+          [
+           {
+            "it": "Prestazioni",
+            "en": "Performance"
+           },
+           {
+            "it": "Fresca, ma si sente.",
+            "en": "Cool, but you hear it."
+           }
+          ],
+          [
+           {
+            "it": "Massima",
+            "en": "Full"
+           },
+           {
+            "it": "Sempre al massimo. Solo per una prova.",
+            "en": "Always at full speed. For a test only."
+           }
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "id": "cc-monitor",
+       "title": {
+        "it": "Guardare e registrare i grafici",
+        "en": "Watching and recording the charts"
+       },
+       "blocks": [
+        {
+         "shot": "monitor",
+         "caption": {
+          "it": "La sezione Monitor: un grafico per temperatura, velocità, carico, potenza, ventola e memoria.",
+          "en": "The Monitor section: a chart each for temperature, speed, load, power, fan and memory."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Monitor**.",
+            "en": "In the column on the left press **Monitor**."
+           },
+           "shot": "monitor",
+           "mark": {
+            "it": "Monitor",
+            "en": "Monitor"
+           }
+          },
+          {
+           "do": {
+            "it": "Per registrare quello che succede durante un gioco premi **REC**.",
+            "en": "To record what happens during a game press **REC**."
+           },
+           "shot": "monitor",
+           "mark": "● REC",
+           "then": {
+            "it": "Il pulsante diventa rosso. Vai a giocare: la registrazione continua.",
+            "en": "The button turns red. Go and play: the recording goes on."
+           }
+          },
+          {
+           "do": {
+            "it": "Alla fine premi di nuovo lo stesso pulsante. Appare un riepilogo: leggilo e premi **OK**. Poi premi **CSV** per salvare un file da aprire con un foglio di calcolo.",
+            "en": "At the end press the same button again. A summary appears: read it and press **OK**. Then press **CSV** to save a file you can open with a spreadsheet."
+           },
+           "shot": "monitor",
+           "mark": "CSV"
+          }
+         ]
+        },
+        {
+         "p": {
+          "it": "Premi il nome di una riga sotto a un grafico per nasconderla o rimetterla. **Leggi la memoria** mostra la temperatura di ognuno degli otto chip di memoria: accendila quando serve e poi spegnila.",
+          "en": "Press the name of a line under a chart to hide it or bring it back. **Read the memory** shows the temperature of each of the eight memory chips: turn it on when you need it, then off."
+         }
+        },
+        {
+         "shot": "monitor-memory",
+         "caption": {
+          "it": "La temperatura degli otto chip di memoria, vista dal retro della scheda.",
+          "en": "The temperature of the eight memory chips, seen from the back of the board."
+         }
+        }
+       ]
+      },
+      {
+       "id": "cc-profiles",
+       "title": {
+        "it": "Cambiare tutto con un clic: i profili",
+        "en": "Changing everything with one click: profiles"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Un profilo regola insieme GPU, CPU e ventola. Comodo per avere, per esempio, un'impostazione silenziosa e una da gioco.",
+          "en": "A profile sets the GPU, the CPU and the fan together. Handy to have, for example, a quiet setting and a gaming one."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Profili**.",
+            "en": "In the column on the left press **Profiles**."
+           },
+           "shot": "profiles",
+           "mark": {
+            "it": "Profili",
+            "en": "Profiles"
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Applica** nel profilo che vuoi.",
+            "en": "Press **Apply** in the profile you want."
+           },
+           "shot": "profiles",
+           "mark": {
+            "it": "Applica",
+            "en": "Apply"
+           },
+           "then": {
+            "it": "Se il sistema chiede la password, scrivila e premi **OK**.",
+            "en": "If the system asks for the password, type it and press **OK**."
+           }
+          },
+          {
+           "do": {
+            "it": "Per crearne uno tuo, regola prima tutto come ti piace, poi torna qui e premi **Salva lo stato attuale come profilo**.",
+            "en": "To make one of your own, first set everything the way you like, then come back here and press **Save the current state as a profile**."
+           },
+           "shot": "profiles",
+           "mark": {
+            "it": "Salva lo stato attuale come profilo",
+            "en": "Save the current state as a profile"
+           },
+           "then": {
+            "it": "Scrivi un nome e premi **OK**: il profilo appare fra gli altri.",
+            "en": "Type a name and press **OK**: the profile appears with the others."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "cc-hud",
+       "title": {
+        "it": "Scegliere che cosa mostra il pannello in alto a destra",
+        "en": "Choosing what the panel at the top right shows"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Nella sezione **Stato** del Control Center premi **HUD**.",
+            "en": "In the **Status** section of the Control Center press **HUD**."
+           },
+           "shot": "status",
+           "mark": "HUD"
+          },
+          {
+           "do": {
+            "it": "Metti o togli la spunta alle voci. Trascinale per cambiare l'ordine: a destra vedi come verrà.",
+            "en": "Tick or untick the items. Drag them to change the order: on the right you see how it will look."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Applica**.",
+            "en": "Press **Apply**."
+           },
+           "shot": "hud",
+           "mark": {
+            "it": "Applica",
+            "en": "Apply"
+           },
+           "then": {
+            "it": "Il pannello sul desktop si aggiorna.",
+            "en": "The panel on the desktop is updated."
+           }
+          }
+         ]
+        },
+        {
+         "p": {
+          "it": "Per nasconderlo togli la spunta a **Mostra il HUD** e premi **Applica**. Per tornare com'era all'inizio premi **Predefinito**.",
+          "en": "To hide it untick **Show the HUD** and press **Apply**. To go back to how it was at the start press **Default**."
+         }
+        }
+       ]
+      },
+      {
+       "id": "cc-iso",
+       "title": {
+        "it": "Aprire un file ISO",
+        "en": "Opening an ISO file"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **ISO**.",
+            "en": "In the column on the left press **ISO**."
+           },
+           "shot": "iso",
+           "mark": {
+            "it": "ISO",
+            "en": "ISO"
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Monta un'immagine…** e scegli il file.",
+            "en": "Press **Mount an image…** and choose the file."
+           },
+           "shot": "iso",
+           "mark": {
+            "it": "Monta un'immagine…",
+            "en": "Mount an image…"
+           },
+           "then": {
+            "it": "Il contenuto appare come un disco. **Apri** lo mostra, **Smonta** lo chiude.",
+            "en": "The content appears as a disk. **Open** shows it, **Unmount** closes it."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "cc-kernel",
+       "title": {
+        "it": "Tornare al kernel di prima",
+        "en": "Going back to the earlier kernel"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Serve solo se dopo un aggiornamento qualcosa non va e chi ti aiuta ti chiede di provare il kernel precedente.",
+          "en": "You need this only if something is wrong after an update and whoever is helping you asks you to try the earlier kernel."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Kernel**.",
+            "en": "In the column on the left press **Kernel**."
+           },
+           "shot": "kernel",
+           "mark": {
+            "it": "Kernel",
+            "en": "Kernel"
+           }
+          },
+          {
+           "do": {
+            "it": "Nell'elenco premi il cerchietto del kernel più vecchio: è quello senza la scritta **● in esecuzione**.",
+            "en": "In the list press the circle of the older kernel: the one without **● running**."
+           }
+          },
+          {
+           "do": {
+            "it": "Sotto l'elenco premi **Una volta**.",
+            "en": "Under the list press **Once**."
+           },
+           "then": {
+            "it": "La scheda chiede se riavviare. Parte con quel kernel una volta sola: al riavvio dopo torna quello di sempre.",
+            "en": "The board asks whether to restart. It starts with that kernel once only: at the following restart the usual one is back."
+           },
+           "shot": "kernel",
+           "mark": {
+            "it": "Una volta",
+            "en": "Once"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "hub",
+     "title": {
+      "it": "I programmi: lo SkillFishOS Hub",
+      "en": "Programs: the SkillFishOS Hub"
+     },
+     "intro": {
+      "it": "Da qui si installano, si aggiornano e si tolgono i programmi. Non serve cercare niente in giro per Internet.",
+      "en": "Programs are installed, updated and removed from here. There is no need to look for anything around the Internet."
+     },
+     "sections": [
+      {
+       "id": "hub-install",
+       "title": {
+        "it": "Installare un programma",
+        "en": "Installing a program"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Premi la borsa nella barra in basso.",
+            "en": "Press the bag in the bar at the bottom."
+           },
+           "shot": "desktop",
+           "mark": "@hub",
+           "then": {
+            "it": "Si apre l'Hub. La prima volta ci mette qualche secondo.",
+            "en": "The Hub opens. The first time it takes a few seconds."
+           }
+          },
+          {
+           "do": {
+            "it": "Scrivi il nome del programma in **Cerca…** e premi **Invio**. Qui cerchiamo il gioco SuperTuxKart.",
+            "en": "Type the name of the program in **Search…** and press **Enter**. Here we look for the game SuperTuxKart."
+           },
+           "shot": "hub",
+           "mark": {
+            "it": "Cerca…",
+            "en": "Search…"
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Installa** accanto al programma.",
+            "en": "Press **Install** next to the program."
+           },
+           "shot": "hub-search",
+           "mark": {
+            "it": "Installa",
+            "en": "Install"
+           },
+           "then": {
+            "it": "Se il sistema chiede la password, scrivila e premi **OK**. Una finestra mostra che cosa sta facendo: quando ha finito premi **Chiudi**. Il programma è nel menu.",
+            "en": "If the system asks for the password, type it and press **OK**. A window shows what it is doing: when it is done press **Close**. The program is in the menu."
+           }
+          }
+         ]
+        },
+        {
+         "note": {
+          "it": "Se lo stesso programma appare due volte, una con la scritta **APT** e una con **Flatpak**, vanno bene tutte e due. Per i giochi e i programmi più recenti scegli **Flatpak**.",
+          "en": "If the same program appears twice, once marked **APT** and once **Flatpak**, both are fine. For games and for the newest programs choose **Flatpak**."
+         }
+        },
+        {
+         "p": {
+          "it": "Premendo sul programma, invece che sul pulsante, si apre la sua pagina con descrizione, fotografie e recensioni.",
+          "en": "Pressing the program, instead of the button, opens its page with description, pictures and reviews."
+         }
+        },
+        {
+         "shot": "hub-app",
+         "caption": {
+          "it": "La pagina di un programma.",
+          "en": "The page of a program."
+         }
+        }
+       ]
+      },
+      {
+       "id": "hub-update",
+       "title": {
+        "it": "Aggiornare tutto",
+        "en": "Updating everything"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Fallo una volta alla settimana. Prima di toccare il sistema ne viene fatta da sola una fotografia: se qualcosa va storto si torna indietro. I programmi Flatpak non fanno parte del sistema, e nella fotografia non ci sono.",
+          "en": "Do it once a week. Before the system is touched a photograph of it is taken by itself: if something goes wrong you go back. Flatpak programs are not part of the system, and are not in the photograph."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri l'Hub e premi **Aggiornamenti** a sinistra. Il numero dice quanti sono.",
+            "en": "Open the Hub and press **Updates** on the left. The number says how many there are."
+           },
+           "shot": "hub",
+           "mark": {
+            "it": "⟳ Aggiornamenti (7)",
+            "en": "⟳ Updates (7)"
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Aggiorna tutto**.",
+            "en": "Press **Update all**."
+           },
+           "shot": "hub-updates",
+           "mark": {
+            "it": "Aggiorna tutto",
+            "en": "Update all"
+           },
+           "then": {
+            "it": "Se il sistema chiede la password, scrivila e premi **OK**. Può durare da un minuto a mezz'ora. Se chiudi la finestra l'aggiornamento va avanti lo stesso.",
+            "en": "If the system asks for the password, type it and press **OK**. It can take from a minute to half an hour. If you close the window the update goes on anyway."
+           }
+          },
+          {
+           "do": {
+            "it": "Quando ha finito, riavvia la scheda dal menu.",
+            "en": "When it is done, restart the board from the menu."
+           }
+          }
+         ]
+        },
+        {
+         "warn": {
+          "it": "Non staccare la corrente durante un aggiornamento.",
+          "en": "Do not pull the power during an update."
+         }
+        }
+       ]
+      },
+      {
+       "id": "hub-remove",
+       "title": {
+        "it": "Togliere un programma",
+        "en": "Removing a program"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri l'Hub e premi **Installati** a sinistra.",
+            "en": "Open the Hub and press **Installed** on the left."
+           },
+           "shot": "hub",
+           "mark": {
+            "it": "✓ Installati",
+            "en": "✓ Installed"
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Rimuovi** accanto al programma.",
+            "en": "Press **Remove** next to the program."
+           },
+           "shot": "hub-installed",
+           "mark": {
+            "it": "Rimuovi",
+            "en": "Remove"
+           },
+           "then": {
+            "it": "Una finestra dice che cosa se ne va insieme. Leggila: se nell'elenco c'è qualcosa che usi, annulla. Se ne vanno anche le impostazioni di sistema del programma, non i tuoi file.",
+            "en": "A window says what goes away with it. Read it: if there is something you use in the list, cancel. The system settings of the program go too, your own files do not."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "hub-sources",
+       "title": {
+        "it": "Aggiungere un negozio in più",
+        "en": "Adding another source"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Quasi nessuno ne ha bisogno. In **Sorgenti** si vede da dove arrivano i programmi e si può aggiungere un altro archivio. Fallo solo se sai di chi è: quello che arriva da lì ha gli stessi poteri di tutto il resto.",
+          "en": "Almost nobody needs this. **Sources** shows where the programs come from and lets you add another archive. Do it only if you know whose it is: what comes from there has the same powers as everything else."
+         }
+        },
+        {
+         "shot": "hub-sources",
+         "caption": {
+          "it": "Le sorgenti dei programmi.",
+          "en": "The sources of the programs."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "games",
+     "title": {
+      "it": "Giocare",
+      "en": "Playing"
+     },
+     "intro": {
+      "it": "Steam per i giochi di Steam, Heroic per quelli di Epic e GOG, gli emulatori per le vecchie console. I giochi per Windows funzionano quasi tutti senza fare niente.",
+      "en": "Steam for Steam games, Heroic for Epic and GOG ones, emulators for the old consoles. Almost every Windows game works without doing anything."
+     },
+     "sections": [
+      {
+       "id": "steam",
+       "title": {
+        "it": "Il primo gioco con Steam",
+        "en": "The first game with Steam"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il menu, premi **Giochi** e poi **Steam**.",
+            "en": "Open the menu, press **Games**, then **Steam**."
+           },
+           "then": {
+            "it": "La prima volta Steam scarica i suoi aggiornamenti: aspetta qualche minuto.",
+            "en": "The first time Steam downloads its updates: wait a few minutes."
+           }
+          },
+          {
+           "do": {
+            "it": "Entra con il tuo utente e la tua password di Steam.",
+            "en": "Sign in with your Steam user and password."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Libreria**, scegli un gioco e premi **Installa**.",
+            "en": "Press **Library**, choose a game and press **Install**."
+           }
+          },
+          {
+           "do": {
+            "it": "Quando è pronto premi **Gioca**.",
+            "en": "When it is ready press **Play**."
+           },
+           "then": {
+            "it": "La prima partenza di un gioco è lenta: sta preparando le immagini. Le successive sono veloci.",
+            "en": "The first start of a game is slow: it is preparing the graphics. The next ones are quick."
+           }
+          }
+         ]
+        },
+        {
+         "note": {
+          "it": "I giochi in rete con un anti-cheat (per esempio Fortnite, Valorant, Call of Duty) non funzionano su nessun Linux. Prima di comprare un gioco guarda che cosa dice **protondb.com**.",
+          "en": "Online games with some anti-cheats (for example Fortnite, Valorant, Call of Duty) do not work on any Linux. Before buying a game look at what **protondb.com** says."
+         }
+        }
+       ]
+      },
+      {
+       "id": "heroic",
+       "title": {
+        "it": "Giochi di Epic e GOG con Heroic",
+        "en": "Epic and GOG games with Heroic"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il menu, premi **Giochi** e poi **Heroic Games Launcher**.",
+            "en": "Open the menu, press **Games**, then **Heroic Games Launcher**."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Log in**, scegli **Epic Games** o **GOG** ed entra con il tuo utente.",
+            "en": "Press **Log in**, choose **Epic Games** or **GOG** and sign in with your account."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella libreria premi un gioco, poi **Installa**. Quando ha finito premi **Gioca**.",
+            "en": "In the library press a game, then **Install**. When it is done press **Play**."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "proton",
+       "title": {
+        "it": "Se un gioco per Windows non parte o si vede male",
+        "en": "If a Windows game does not start or looks wrong"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Proton è il programma che fa girare i giochi per Windows, e ne esistono molte versioni. Con quella di serie va quasi tutto; se un gioco non va, prova l'ultima **GE-Proton**.",
+          "en": "Proton is the program that runs Windows games, and there are many versions. Almost everything works with the default one; if a game does not, try the latest **GE-Proton**."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Giochi**.",
+            "en": "In the column on the left press **Games**."
+           },
+           "shot": "games",
+           "mark": {
+            "it": "Giochi",
+            "en": "Games"
+           }
+          },
+          {
+           "do": {
+            "it": "Nell'elenco **Proton** premi la riga con il numero più alto fra quelle che non finiscono con **-SkillFish**: è la versione più nuova.",
+            "en": "In the **Proton** list press the line with the highest number among those that do not end in **-SkillFish**: it is the newest version."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Installa** e aspetta: scarica circa 500 MB.",
+            "en": "Press **Install** and wait: it downloads about 500 MB."
+           },
+           "shot": "games",
+           "mark": {
+            "it": "Installa",
+            "en": "Install"
+           }
+          },
+          {
+           "do": {
+            "it": "Se accanto alla versione c'è scritto che **Direct3D 12 può dare disturbi**, premi **Correggi Direct3D 12**.",
+            "en": "If the line says that **Direct3D 12 may glitch**, press **Fix Direct3D 12**."
+           },
+           "shot": "games",
+           "mark": {
+            "it": "Correggi Direct3D 12",
+            "en": "Fix Direct3D 12"
+           },
+           "then": {
+            "it": "Nasce una copia corretta, con lo stesso nome e **-SkillFish** in fondo. Usa quella.",
+            "en": "A corrected copy appears, with the same name and **-SkillFish** at the end. Use that one."
+           }
+          },
+          {
+           "do": {
+            "it": "Chiudi Steam dal suo menu: **Steam**, poi **Esci**. Scegli la versione nell'elenco e premi **Predefinita in Steam**.",
+            "en": "Close Steam from its menu: **Steam**, then **Exit**. Choose the version in the list and press **Default in Steam**."
+           },
+           "shot": "games",
+           "mark": {
+            "it": "Predefinita in Steam",
+            "en": "Default in Steam"
+           },
+           "then": {
+            "it": "Da adesso i giochi usano questa. Per Heroic premi **Predefinita in Heroic**.",
+            "en": "From now on games use this one. For Heroic press **Default in Heroic**."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "freefg",
+       "title": {
+        "it": "Rendere un gioco più fluido (FreeFG)",
+        "en": "Making a game smoother (FreeFG)"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "FreeFG aggiunge immagini in mezzo a quelle che il gioco disegna. Il gioco si vede più fluido, ma non risponde più in fretta ai comandi. Usalo quando va già a 40 fotogrammi al secondo o di più.",
+          "en": "FreeFG adds pictures in between the ones the game draws. The game looks smoother, but does not answer the controls any faster. Use it when the game already runs at 40 frames a second or more."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Giochi**.",
+            "en": "In the column on the left press **Games**."
+           },
+           "shot": "games",
+           "mark": {
+            "it": "Giochi",
+            "en": "Games"
+           }
+          },
+          {
+           "do": {
+            "it": "Chiudi Heroic, e chiudi Steam dal suo menu: **Steam**, poi **Esci**. Chiudere la finestra non basta: resta acceso.",
+            "en": "Close Heroic, and close Steam from its menu: **Steam**, then **Exit**. Closing the window is not enough: it stays on."
+           }
+          },
+          {
+           "do": {
+            "it": "In **Frame generation** premi **Scarica FreeFG** (solo la prima volta).",
+            "en": "In **Frame generation** press **Download FreeFG** (the first time only)."
+           },
+           "shot": "games",
+           "mark": {
+            "it": "Scarica FreeFG",
+            "en": "Download FreeFG"
+           },
+           "then": {
+            "it": "Sotto appare l'elenco dei tuoi giochi. Quelli grigi non sono adatti.",
+            "en": "The list of your games appears below. The grey ones are not suitable."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi il gioco nell'elenco e poi **Installa nel gioco**.",
+            "en": "Press the game in the list, then **Install in the game**."
+           },
+           "shot": "games",
+           "mark": {
+            "it": "Installa nel gioco",
+            "en": "Install in the game"
+           }
+          },
+          {
+           "do": {
+            "it": "Apri il gioco. Nelle sue opzioni grafiche scegli **DLSS** (se non c'è, **FSR** o **XeSS**) e lascia **spenta** la **Frame generation** del gioco: la fa già FreeFG.",
+            "en": "Open the game. In its graphics options choose **DLSS** (if it is not there, **FSR** or **XeSS**) and leave the game's own **Frame generation** **off**: FreeFG already does it."
+           },
+           "then": {
+            "it": "Se il gioco dà problemi, torna qui e premi **Togli dal gioco**: torna com'era.",
+            "en": "If the game gives trouble, come back here and press **Remove from the game**: it is as it was."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "console",
+       "title": {
+        "it": "Usare la scheda come una console",
+        "en": "Using the board as a console"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Steam a tutto schermo, da usare solo con il controller, dal divano.",
+          "en": "Steam full screen, used with the controller only, from the sofa."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Console**.",
+            "en": "In the column on the left press **Console**."
+           },
+           "shot": "console",
+           "mark": {
+            "it": "Console",
+            "en": "Console"
+           }
+          },
+          {
+           "do": {
+            "it": "Scegli la risoluzione del tuo televisore.",
+            "en": "Choose the resolution of your TV."
+           },
+           "shot": "console",
+           "mark": "1920×1080"
+          },
+          {
+           "do": {
+            "it": "Premi **Avvia la console**.",
+            "en": "Press **Start the console**."
+           },
+           "shot": "console",
+           "mark": {
+            "it": "Avvia la console",
+            "en": "Start the console"
+           },
+           "then": {
+            "it": "Lo schermo passa a Steam. Per uscire: menu di Steam, **Alimentazione**, **Esci da Steam**. Il desktop è ancora lì.",
+            "en": "The screen switches to Steam. To leave: Steam menu, **Power**, **Exit Steam**. The desktop is still there."
+           }
+          }
+         ]
+        },
+        {
+         "p": {
+          "it": "Per partire sempre così, nella schermata dove scrivi la password scegli in basso la sessione **SkillFishOS Console**.",
+          "en": "To always start like this, on the screen where you type the password choose the session **SkillFishOS Console** at the bottom."
+         }
+        }
+       ]
+      },
+      {
+       "id": "emulators",
+       "title": {
+        "it": "I giochi delle vecchie console",
+        "en": "The games of the old consoles"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Emulatori**.",
+            "en": "In the column on the left press **Emulators**."
+           },
+           "shot": "emulators",
+           "mark": {
+            "it": "Emulatori",
+            "en": "Emulators"
+           }
+          },
+          {
+           "do": {
+            "it": "Per fare tutto in una volta premi **Installa / Avvia**: si apre EmuDeck. Segui le sue domande lasciando le scelte consigliate.",
+            "en": "To do it all at once press **Install / Start**: EmuDeck opens. Follow its questions and keep the suggested choices."
+           },
+           "shot": "emulators",
+           "mark": {
+            "it": "Installa / Avvia",
+            "en": "Install / Start"
+           }
+          },
+          {
+           "do": {
+            "it": "Se te ne serve uno solo, togli la spunta agli altri (i consigliati ce l'hanno già), lasciala a quello che vuoi e premi **Installa i selezionati**.",
+            "en": "If you need just one, untick the others (the suggested ones are already ticked), leave the one you want and press **Install the selected**."
+           },
+           "shot": "emulators",
+           "mark": {
+            "it": "Installa i selezionati",
+            "en": "Install the selected"
+           }
+          },
+          {
+           "do": {
+            "it": "Con EmuDeck, copia i tuoi giochi nella cartella **Emulation/roms**, dentro quella della loro console. Con un emulatore da solo, aprilo dal menu e indicagli la cartella dove li tieni.",
+            "en": "With EmuDeck, copy your games to the **Emulation/roms** folder, inside the one of their console. With a single emulator, open it from the menu and show it the folder where you keep them."
+           },
+           "then": {
+            "it": "Con EmuDeck li trovi nel menu, aprendo **ES-DE**.",
+            "en": "With EmuDeck you find them by opening **ES-DE** from the menu."
+           }
+          }
+         ]
+        },
+        {
+         "note": {
+          "it": "SkillFishOS non contiene giochi, ROM, BIOS o chiavi. Usa solo copie dei giochi che possiedi.",
+          "en": "SkillFishOS contains no games, ROMs, BIOS files or keys. Use only copies of games you own."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "snapshots",
+     "title": {
+      "it": "Tornare indietro: gli snapshot",
+      "en": "Going back: snapshots"
+     },
+     "intro": {
+      "it": "Uno snapshot è una fotografia del sistema. Se qualcosa si rompe, si torna alla fotografia di prima. I tuoi file personali (documenti, immagini, salvataggi) non vengono mai toccati.",
+      "en": "A snapshot is a photograph of the system. If something breaks, you go back to the earlier photograph. Your own files (documents, pictures, saved games) are never touched."
+     },
+     "sections": [
+      {
+       "id": "snap-auto",
+       "title": {
+        "it": "Le fotografie si fanno da sole",
+        "en": "The photographs take themselves"
+       },
+       "blocks": [
+        {
+         "shot": "snapshots",
+         "caption": {
+          "it": "L'elenco delle fotografie: quando sono state fatte e perché.",
+          "en": "The list of photographs: when they were taken and why."
+         }
+        },
+        {
+         "p": {
+          "it": "Il sistema ne fa una prima e una dopo ogni installazione o aggiornamento dei suoi programmi, e cancella da solo le più vecchie. Per i programmi Flatpak non ne fa: non toccano il sistema. Quella con scritto **appena installato il sistema** resta per sempre.",
+          "en": "The system takes one before and one after every installation or update of its own programs, and deletes the oldest by itself. It takes none for Flatpak programs: they do not touch the system. The one that says **right after installing the system** stays for ever."
+         }
+        }
+       ]
+      },
+      {
+       "id": "snap-new",
+       "title": {
+        "it": "Fare una fotografia prima di una prova",
+        "en": "Taking a photograph before trying something"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Snapshot**.",
+            "en": "In the column on the left press **Snapshots**."
+           },
+           "shot": "snapshots",
+           "mark": {
+            "it": "Snapshot",
+            "en": "Snapshots"
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Fai uno snapshot adesso**.",
+            "en": "Press **Take a snapshot now**."
+           },
+           "shot": "snapshots",
+           "mark": {
+            "it": "Fai uno snapshot adesso",
+            "en": "Take a snapshot now"
+           }
+          },
+          {
+           "do": {
+            "it": "Scrivi a che cosa ti serve, per esempio «prima di provare un mod», e premi **OK**.",
+            "en": "Write what it is for, for example “before trying a mod”, and press **OK**."
+           },
+           "then": {
+            "it": "Appare in cima all'elenco. Le fotografie fatte da te non si cancellano da sole.",
+            "en": "It appears at the top of the list. The photographs you take are not deleted by themselves."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "snap-back",
+       "title": {
+        "it": "Tornare a com'era prima",
+        "en": "Going back to how it was"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **Snapshot**.",
+            "en": "In the column on the left press **Snapshots**."
+           },
+           "shot": "snapshots",
+           "mark": {
+            "it": "Snapshot",
+            "en": "Snapshots"
+           }
+          },
+          {
+           "do": {
+            "it": "Premi il cerchietto della fotografia fatta **prima** del guaio. Quasi sempre è quella con scritto **prima di installare o aggiornare programmi**.",
+            "en": "Press the circle of the photograph taken **before** the trouble. It is almost always the one that says **before installing or updating software**."
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Torna a questo**, leggi e conferma.",
+            "en": "Press **Go back to this one**, read and confirm."
+           },
+           "shot": "snapshots",
+           "mark": {
+            "it": "Torna a questo",
+            "en": "Go back to this one"
+           }
+          },
+          {
+           "do": {
+            "it": "Quando chiede se riavviare, rispondi di sì.",
+            "en": "When it asks whether to restart, say yes."
+           },
+           "then": {
+            "it": "La scheda riparte con il sistema di quel giorno. I tuoi file sono quelli di adesso.",
+            "en": "The board starts with the system of that day. Your files are the ones of today."
+           }
+          }
+         ]
+        },
+        {
+         "note": {
+          "it": "Hai cambiato idea? Il sistema di prima è stato messo da parte: torna in questa pagina e premi il pulsante che appare in alto per rimetterlo.",
+          "en": "Changed your mind? The earlier system was set aside: come back to this page and press the button that appears at the top to bring it back."
+         }
+        }
+       ]
+      },
+      {
+       "id": "snap-live",
+       "title": {
+        "it": "Se la scheda non arriva più al desktop",
+        "en": "If the board no longer reaches the desktop"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Serve la chiavetta con cui hai installato il sistema.",
+          "en": "You need the stick you installed the system with."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Accendi la scheda dalla chiavetta (vedi **Accendere la scheda dalla chiavetta**).",
+            "en": "Start the board from the stick (see **Starting the board from the stick**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Quando appare il desktop, apri il Control Center e premi **Snapshots**.",
+            "en": "When the desktop appears, open the Control Center and press **Snapshots**."
+           }
+          },
+          {
+           "do": {
+            "it": "Accanto a **System to repair** scegli il disco della scheda.",
+            "en": "Next to **System to repair** choose the disk of the board."
+           },
+           "then": {
+            "it": "Appaiono le fotografie del sistema installato.",
+            "en": "The photographs of the installed system appear."
+           }
+          },
+          {
+           "do": {
+            "it": "Scegli quella di prima del guaio e premi **Go back to this one**.",
+            "en": "Choose the one from before the trouble and press **Go back to this one**."
+           }
+          },
+          {
+           "do": {
+            "it": "Spegni, togli la chiavetta e riaccendi.",
+            "en": "Shut down, take the stick out and turn on again."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "snap-clean",
+       "title": {
+        "it": "Fare spazio e tenere il disco in ordine",
+        "en": "Making room and keeping the disk tidy"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Per buttare le fotografie vecchie premi **Fai pulizia**: prima di cancellare ti mostra l'elenco. Leggilo: cancella **anche quelle fatte da te**, e non si torna indietro. Restano le tre più nuove, quella del sistema appena installato e quella in uso. La scheda **Manutenzione** controlla e pulisce il disco da sola: le impostazioni di serie vanno bene.",
+          "en": "To throw old photographs away press **Clean up**: it shows you the list before deleting. Read it: it deletes **the ones you took too**, and there is no way back. The three newest, the one of the system just installed and the one in use stay. The **Maintenance** tab checks and tidies the disk by itself: the settings it comes with are fine."
+         }
+        },
+        {
+         "shot": "maintenance",
+         "caption": {
+          "it": "La manutenzione automatica del disco.",
+          "en": "The automatic care of the disk."
+         }
+        },
+        {
+         "warn": {
+          "it": "Uno snapshot non è una copia di sicurezza: sta sullo stesso disco. Se il disco si rompe si perde tutto. I file importanti copiali anche su un altro disco o su una chiavetta.",
+          "en": "A snapshot is not a backup: it lives on the same disk. If the disk breaks everything is lost. Copy important files to another disk or to a USB stick too."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "remote",
+     "title": {
+      "it": "Comandare la scheda dal telefono o da un altro PC",
+      "en": "Driving the board from a phone or another PC"
+     },
+     "intro": {
+      "it": "Il Remote Manager è una pagina web: la apri dal telefono, dal tablet o da un altro computer di casa e vedi le temperature, regoli la scheda, installi programmi, la spegni.",
+      "en": "The Remote Manager is a web page: you open it from your phone, your tablet or another computer at home and see the temperatures, tune the board, install programs, turn it off."
+     },
+     "sections": [
+      {
+       "id": "rm-on",
+       "title": {
+        "it": "Accenderlo",
+        "en": "Turning it on"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "È spento finché non lo accendi tu.",
+          "en": "It is off until you turn it on."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Nella sezione **Stato** del Control Center premi **Remote Manager**.",
+            "en": "In the **Status** section of the Control Center press **Remote Manager**."
+           },
+           "shot": "status",
+           "mark": "Remote Manager"
+          },
+          {
+           "do": {
+            "it": "Premi **Attiva** e scrivi la password.",
+            "en": "Press **Turn on** and type the password."
+           },
+           "shot": "remote-off",
+           "mark": {
+            "it": "Attiva",
+            "en": "Turn on"
+           },
+           "then": {
+            "it": "La scritta diventa **Attiva** e il pulsante **Disattiva**. Si accende anche ai prossimi avvii.",
+            "en": "The text becomes **On** and the button **Turn off**. It starts at the next starts too."
+           }
+          },
+          {
+           "do": {
+            "it": "Segnati l'indirizzo scritto sotto **Accesso**, quello con i numeri.",
+            "en": "Write down the address under **Access**, the one with the numbers."
+           }
+          }
+         ]
+        },
+        {
+         "note": {
+          "it": "**Desktop (KVM)** e **Terminale** sono spenti. In questa finestra puoi mettere la spunta se ti servono: da quel momento chi conosce la password della scheda vede il desktop e può scrivere comandi.",
+          "en": "**Desktop (KVM)** and **Terminal** are off. Tick them in this window if you need them: from then on whoever knows the password of the board sees the desktop and can type commands."
+         }
+        }
+       ]
+      },
+      {
+       "id": "rm-in",
+       "title": {
+        "it": "Entrare dal telefono",
+        "en": "Signing in from the phone"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Collega il telefono al Wi-Fi di casa, la stessa rete della scheda.",
+            "en": "Connect the phone to your home Wi-Fi, the same network as the board."
+           }
+          },
+          {
+           "do": {
+            "it": "Apri il browser e scrivi l'indirizzo, tutto, compreso `https://`.",
+            "en": "Open the browser and type the address, all of it, including `https://`."
+           },
+           "then": {
+            "it": "Il browser avvisa che la connessione non è privata. È normale: il certificato lo ha fatto la tua scheda. Premi **Avanzate** e poi **Procedi**.",
+            "en": "The browser warns that the connection is not private. That is normal: the certificate was made by your board. Press **Advanced**, then **Proceed**."
+           }
+          },
+          {
+           "do": {
+            "it": "Scrivi lo stesso utente e la stessa password con cui entri nella scheda.",
+            "en": "Type the same user and password you use on the board."
+           },
+           "shot": "web-login",
+           "mark": "css=#u"
+          },
+          {
+           "do": {
+            "it": "Premi **Entra**.",
+            "en": "Press **Sign in**."
+           },
+           "shot": "web-login",
+           "mark": "css=#lbtn",
+           "then": {
+            "it": "Appaiono i riquadri con i grafici e i comandi.",
+            "en": "The boxes with charts and controls appear."
+           }
+          }
+         ]
+        },
+        {
+         "shot": "web-phone",
+         "caption": {
+          "it": "Il Remote Manager su un telefono.",
+          "en": "The Remote Manager on a phone."
+         }
+        }
+       ]
+      },
+      {
+       "id": "rm-use",
+       "title": {
+        "it": "Che cosa ci trovi",
+        "en": "What you find there"
+       },
+       "blocks": [
+        {
+         "shot": "web-home",
+         "caption": {
+          "it": "La pagina principale: ogni riquadro è un modulo.",
+          "en": "The main page: each box is a module."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Il pulsante con la freccia rotonda **riavvia** la scheda.",
+            "en": "The button with the round arrow **restarts** the board."
+           },
+           "shot": "web-home",
+           "mark": "css=#reboot-top"
+          },
+          {
+           "do": {
+            "it": "Quello accanto la **spegne**. Per riaccenderla devi essere lì.",
+            "en": "The one next to it **turns it off**. To turn it on again you must be there."
+           },
+           "shot": "web-home",
+           "mark": "css=#off-top"
+          },
+          {
+           "do": {
+            "it": "Il libro apre questo manuale.",
+            "en": "The book opens this manual."
+           },
+           "shot": "web-home",
+           "mark": "css=#guide-btn"
+          },
+          {
+           "do": {
+            "it": "L'ingranaggio sceglie quali riquadri mostrare.",
+            "en": "The gear chooses which boxes to show."
+           },
+           "shot": "web-home",
+           "mark": "css=#settings-btn"
+          },
+          {
+           "do": {
+            "it": "**Esci** chiude la sessione: fallo sempre, se il computer non è tuo.",
+            "en": "**Log out** closes the session: always do it, if the computer is not yours."
+           },
+           "shot": "web-home",
+           "mark": "css=#logout"
+          }
+         ]
+        },
+        {
+         "p": {
+          "it": "I riquadri **Controlli**, **Ventola**, **Giochi**, **Profili** e **Snapshot** fanno le stesse cose delle sezioni del Control Center. **App e pacchetti** è l'Hub.",
+          "en": "The boxes **Controls**, **Fan**, **Games**, **Profiles** and **Snapshots** do the same things as the sections of the Control Center. **Apps & packages** is the Hub."
+         }
+        },
+        {
+         "shot": "web-hub",
+         "caption": {
+          "it": "L'Hub nel browser.",
+          "en": "The Hub in the browser."
+         }
+        }
+       ]
+      },
+      {
+       "id": "rm-away",
+       "title": {
+        "it": "Usarlo da fuori casa",
+        "en": "Using it away from home"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Non aprire porte sul router: usa **ZeroTier**, una rete privata gratuita fra i tuoi dispositivi.",
+          "en": "Do not open ports on the router: use **ZeroTier**, a free private network between your devices."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Dal computer apri **my.zerotier.com**, crea un utente e una rete. Copia il codice di 16 caratteri della rete.",
+            "en": "From your computer open **my.zerotier.com**, create an account and a network. Copy the 16-character code of the network."
+           }
+          },
+          {
+           "do": {
+            "it": "Nel Remote Manager cerca il riquadro **ZeroTier** e premi **Installa**.",
+            "en": "In the Remote Manager find the **ZeroTier** box and press **Install**."
+           },
+           "then": {
+            "it": "Ci mette un minuto. Se al suo posto c'è **Entra**, è già installato.",
+            "en": "It takes a minute. If there is **Join** in its place, it is already installed."
+           },
+           "shot": "web-zerotier",
+           "mark": {
+            "it": "Installa",
+            "en": "Install"
+           }
+          },
+          {
+           "do": {
+            "it": "Nello stesso riquadro scrivi il codice e premi **Entra**.",
+            "en": "In the same box type the code and press **Join**."
+           },
+           "shot": "web-home",
+           "mark": "ZeroTier"
+          },
+          {
+           "do": {
+            "it": "Su my.zerotier.com metti la spunta alla scheda che è apparsa.",
+            "en": "On my.zerotier.com tick the board that appeared."
+           }
+          },
+          {
+           "do": {
+            "it": "Installa ZeroTier sul telefono ed entra nella stessa rete.",
+            "en": "Install ZeroTier on the phone and join the same network."
+           },
+           "then": {
+            "it": "Da fuori casa apri `https://` seguito dall'indirizzo ZeroTier della scheda e da `:8443`.",
+            "en": "Away from home open `https://` followed by the ZeroTier address of the board and by `:8443`."
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "ai",
+     "title": {
+      "it": "L'intelligenza artificiale sulla tua scheda",
+      "en": "Artificial intelligence on your board"
+     },
+     "intro": {
+      "it": "Un assistente con cui chattare che gira tutto sulla scheda: niente abbonamenti, niente Internet, e quello che scrivi non esce da casa tua.",
+      "en": "An assistant to chat with that runs entirely on the board: no subscription, no Internet, and what you write does not leave your home."
+     },
+     "sections": [
+      {
+       "id": "ai-in",
+       "title": {
+        "it": "Installarla",
+        "en": "Installing it"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **AI**.",
+            "en": "In the column on the left press **AI**."
+           },
+           "shot": "ai-install",
+           "mark": {
+            "it": "AI",
+            "en": "AI"
+           }
+          },
+          {
+           "do": {
+            "it": "In **Motore** premi **Installa**.",
+            "en": "In **Engine** press **Install**."
+           },
+           "shot": "ai-install",
+           "mark": {
+            "it": "Installa",
+            "en": "Install"
+           },
+           "then": {
+            "it": "Se il sistema chiede la password, scrivila e premi **OK**. Scarica qualche gigabyte: può volerci mezz'ora.",
+            "en": "If the system asks for the password, type it and press **OK**. It downloads a few gigabytes: it can take half an hour."
+           }
+          },
+          {
+           "do": {
+            "it": "Quando ha finito, controlla che **Acceso** abbia la spunta. Se non ce l'ha, mettila.",
+            "en": "When it is done, check that **On** is ticked. If it is not, tick it."
+           },
+           "shot": "ai-first",
+           "mark": {
+            "it": "Acceso",
+            "en": "On"
+           }
+          },
+          {
+           "do": {
+            "it": "In **Accesso** scegli una password di almeno 8 caratteri e scrivila due volte.",
+            "en": "In **Access** choose a password of at least 8 characters and type it twice."
+           },
+           "shot": "ai-first",
+           "mark": {
+            "it": "nuova password",
+            "en": "new password"
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Imposta e crea la chiave**.",
+            "en": "Press **Set and create the key**."
+           },
+           "shot": "ai-first",
+           "mark": {
+            "it": "Imposta e crea la chiave",
+            "en": "Set and create the key"
+           },
+           "then": {
+            "it": "Accanto a **Chiave API** appare **impostata**.",
+            "en": "Next to **API key** it says **set**."
+           }
+          }
+         ]
+        },
+        {
+         "warn": {
+          "it": "Fallo entro un'ora dall'installazione: se la password non viene scelta, il motore si spegne da solo per sicurezza.",
+          "en": "Do it within an hour of the installation: if no password is chosen, the engine turns itself off for safety."
+         }
+        }
+       ]
+      },
+      {
+       "id": "ai-model",
+       "title": {
+        "it": "Scaricare un modello e chattare",
+        "en": "Downloading a model and chatting"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Il modello è il «cervello». Più è grande, più sa, e più è lento. Per cominciare va bene uno piccolo.",
+          "en": "The model is the “brain”. The bigger it is, the more it knows, and the slower it is. A small one is fine to begin."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "In **Modelli** lascia il nome già scritto e premi **Cerca**.",
+            "en": "In **Models** leave the name that is already there and press **Look up**."
+           },
+           "shot": "ai",
+           "mark": {
+            "it": "Cerca",
+            "en": "Look up"
+           },
+           "then": {
+            "it": "Sotto appare l'elenco delle varianti con la grandezza.",
+            "en": "The list of variants with their size appears below."
+           }
+          },
+          {
+           "do": {
+            "it": "Scegli una variante e premi **Scarica**.",
+            "en": "Choose a variant and press **Download**."
+           },
+           "shot": "ai",
+           "mark": {
+            "it": "Scarica",
+            "en": "Download"
+           },
+           "then": {
+            "it": "Quando ha finito il modello appare nella tabella.",
+            "en": "When it is done the model appears in the table."
+           }
+          },
+          {
+           "do": {
+            "it": "In **Chat** scrivi una domanda.",
+            "en": "In **Chat** type a question."
+           },
+           "shot": "ai",
+           "mark": {
+            "it": "Scrivi e premi Invio",
+            "en": "Type and press Enter"
+           }
+          },
+          {
+           "do": {
+            "it": "Premi **Invia**.",
+            "en": "Press **Send**."
+           },
+           "shot": "ai",
+           "mark": {
+            "it": "Invia",
+            "en": "Send"
+           },
+           "then": {
+            "it": "La prima risposta è lenta perché il modello si sta caricando. Le altre sono veloci.",
+            "en": "The first answer is slow because the model is loading. The others are quick."
+           }
+          },
+          {
+           "do": {
+            "it": "Per la chat completa, con i file, premi **Apri Studio**.",
+            "en": "For the full chat, with files, press **Open Studio**."
+           },
+           "shot": "ai",
+           "mark": {
+            "it": "Apri Studio",
+            "en": "Open Studio"
+           }
+          }
+         ]
+        },
+        {
+         "note": {
+          "it": "Resta sotto gli 11 GB: un modello più grande non ci sta e rallenta tutto.",
+          "en": "Stay below 11 GB: a bigger model does not fit and slows everything down."
+         }
+        }
+       ]
+      },
+      {
+       "id": "ai-off",
+       "title": {
+        "it": "Prima di giocare, spegnila",
+        "en": "Turn it off before playing"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**).",
+            "en": "Open the Control Center (see **Opening the Control Center**)."
+           }
+          },
+          {
+           "do": {
+            "it": "Nella colonna di sinistra premi **AI**.",
+            "en": "In the column on the left press **AI**."
+           },
+           "shot": "ai",
+           "mark": {
+            "it": "AI",
+            "en": "AI"
+           }
+          },
+          {
+           "do": {
+            "it": "Togli la spunta ad **Acceso**.",
+            "en": "Untick **On**."
+           },
+           "shot": "ai",
+           "mark": {
+            "it": "Acceso",
+            "en": "On"
+           },
+           "then": {
+            "it": "La memoria torna libera per i giochi. Se vuoi che non parta con la scheda, togli la spunta anche ad **All'avvio**.",
+            "en": "The memory is free again for games. If you do not want it to start with the board, untick **At boot** too."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "ai-mode",
+       "title": {
+        "it": "Dare tutta la scheda al modello",
+        "en": "Giving the whole board to the model"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "**Spegni il desktop per l'AI** chiude il desktop per lasciare più memoria al modello. Lo schermo mostra il nome del modello e la velocità. Si usa da un altro computer.",
+          "en": "**Shut the desktop down for AI** closes the desktop to leave more memory to the model. The screen shows the name of the model and its speed. You use it from another computer."
+         }
+        },
+        {
+         "warn": {
+          "it": "**Prima salva il tuo lavoro:** i programmi aperti si chiudono senza chiedere. Poi accendi il **Remote Manager** e prova a entrarci da un altro dispositivo: è da lì che riaccendi il desktop, con il pulsante a forma di schermo in alto. Usa il cavo di rete: il Wi-Fi può spegnersi insieme al desktop.",
+          "en": "**Save your work first:** the open programs close without asking. Then turn the **Remote Manager** on and try signing in from another device: that is where you turn the desktop back on, with the screen-shaped button at the top. Use a network cable: Wi-Fi can go down with the desktop."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "trouble",
+     "title": {
+      "it": "Se qualcosa va storto",
+      "en": "If something goes wrong"
+     },
+     "intro": {
+      "it": "Cerca nella prima colonna quello che ti succede e fai quello che c'è scritto accanto, dall'alto in basso.",
+      "en": "Look for what is happening to you in the first column and do what is written next to it, from top to bottom."
+     },
+     "sections": [
+      {
+       "id": "tr-table",
+       "title": {
+        "it": "I problemi più comuni",
+        "en": "The most common problems"
+       },
+       "blocks": [
+        {
+         "table": [
+          [
+           {
+            "it": "Che cosa succede",
+            "en": "What happens"
+           },
+           {
+            "it": "Che cosa fare",
+            "en": "What to do"
+           }
+          ],
+          [
+           {
+            "it": "Lo schermo è nero, ma la scheda è accesa.",
+            "en": "The screen is black, but the board is on."
+           },
+           {
+            "it": "Aspetta un minuto. Spegni e riaccendi il monitor. Controlla che il cavo sia DisplayPort o l'adattatore passivo. Se avevi lasciato la scheda ferma e avevi attivato la sospensione, stacca e riattacca la corrente.",
+            "en": "Wait a minute. Turn the monitor off and on. Check that the cable is DisplayPort or the adapter passive. If you left the board idle and had turned suspend on, unplug the power and plug it back."
+           }
+          ],
+          [
+           {
+            "it": "La scheda si è bloccata: il mouse non si muove.",
+            "en": "The board froze: the mouse does not move."
+           },
+           {
+            "it": "Aspetta tre minuti: di solito riparte da sola. Altrimenti stacca la corrente per dieci secondi. Se succede ancora, nel **Tuner** scegli **Cautious 1850**. Se continua, sospetta l'alimentatore.",
+            "en": "Wait three minutes: it usually restarts by itself. Otherwise pull the power for ten seconds. If it happens again, choose **Cautious 1850** in the **Tuner**. If it goes on, suspect the power supply."
+           }
+          ],
+          [
+           {
+            "it": "Non si sente niente.",
+            "en": "There is no sound."
+           },
+           {
+            "it": "Premi l'icona dell'altoparlante in basso a destra e scegli l'uscita giusta. Con un adattatore attivo verso HDMI l'audio non passa: usane uno passivo, le cuffie Bluetooth o una scheda audio USB.",
+            "en": "Press the speaker icon at the bottom right and choose the right output. Sound does not go through an active adapter to HDMI: use a passive one, Bluetooth headphones or a USB sound card."
+           }
+          ],
+          [
+           {
+            "it": "I giochi vanno a scatti.",
+            "en": "Games stutter."
+           },
+           {
+            "it": "Controlla in **Stato** che ci sia scritto **governor attivo**. Se manca, vedi **Far andare la GPU alla velocità giusta**. Spegni l'AI. Abbassa la risoluzione del gioco a 1080p.",
+            "en": "Check in **Status** that it says **governor running**. If it does not, see **Running the GPU at the right speed**. Turn the AI off. Lower the resolution of the game to 1080p."
+           }
+          ],
+          [
+           {
+            "it": "Un gioco non parte.",
+            "en": "A game does not start."
+           },
+           {
+            "it": "Provalo una seconda volta. Poi vedi **Se un gioco per Windows non parte o si vede male**.",
+            "en": "Try it a second time. Then see **If a Windows game does not start or looks wrong**."
+           }
+          ],
+          [
+           {
+            "it": "Il controller non risponde.",
+            "en": "The controller does not answer."
+           },
+           {
+            "it": "Prova con un altro cavo USB. Senza cavo, rifai il collegamento con **Share** e **PS**.",
+            "en": "Try another USB cable. Without a cable, connect it again with **Share** and **PS**."
+           }
+          ],
+          [
+           {
+            "it": "Qualcosa non va più dopo un aggiornamento.",
+            "en": "Something stopped working after an update."
+           },
+           {
+            "it": "Vedi **Tornare a com'era prima**.",
+            "en": "See **Going back to how it was**."
+           }
+          ],
+          [
+           {
+            "it": "La scheda non arriva al desktop.",
+            "en": "The board does not reach the desktop."
+           },
+           {
+            "it": "Vedi **Se la scheda non arriva più al desktop**.",
+            "en": "See **If the board no longer reaches the desktop**."
+           }
+          ],
+          [
+           {
+            "it": "Ho dimenticato la password.",
+            "en": "I forgot the password."
+           },
+           {
+            "it": "Non si può leggere, ma se ne sceglie una nuova dalla chiavetta senza perdere i file: la procedura è nel **Manuale tecnico**, capitolo **Emergenze**.",
+            "en": "It cannot be read, but a new one can be set from the stick without losing your files: the procedure is in the **Technical manual**, chapter **Emergencies**."
+           }
+          ],
+          [
+           {
+            "it": "Il disco è pieno.",
+            "en": "The disk is full."
+           },
+           {
+            "it": "Control Center, **Snapshot**, **Fai pulizia**: leggi l'elenco prima di confermare, cancella anche le fotografie fatte da te. Poi togli i giochi che non usi.",
+            "en": "Control Center, **Snapshots**, **Clean up**: read the list before confirming, it deletes the photographs you took too. Then remove the games you do not play."
+           }
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "id": "tr-help",
+       "title": {
+        "it": "Chiedere aiuto",
+        "en": "Asking for help"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Scrivi che cosa stavi facendo, che cosa è successo e che cosa c'è scritto sullo schermo: una fotografia va benissimo. Aggiungi la versione, che trovi in **Stato**, riquadro **Sistema**.",
+          "en": "Write what you were doing, what happened and what is on the screen: a photograph is perfect. Add the version, which you find in **Status**, box **System**."
+         }
+        },
+        {
+         "p": {
+          "it": "• Segnalazioni: **github.com/MTSistemi/SkillFishOS/issues** (in inglese, se puoi)",
+          "en": "• Reports: **github.com/MTSistemi/SkillFishOS/issues** (in English, if you can)"
+         }
+        },
+        {
+         "p": {
+          "it": "• Documentazione completa: **skillfishos.com/docs**",
+          "en": "• Full documentation: **skillfishos.com/docs**"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "admin": {
+   "title": {
+    "it": "Manuale tecnico",
+    "en": "Technical manual"
+   },
+   "subtitle": {
+    "it": "Architettura, configurazione, sicurezza, emergenze, API",
+    "en": "Architecture, configuration, security, emergencies, API"
+   },
+   "chapters": [
+    {
+     "id": "arch",
+     "title": {
+      "it": "Architettura",
+      "en": "Architecture"
+     },
+     "intro": {
+      "it": "SkillFishOS è Debian sid con KDE Plasma 6 e un archivio APT nostro. Quello che è specifico della BC-250 sta in pacchetti `skillfish-*`, che su un altro PC si installano e restano fermi.",
+      "en": "SkillFishOS is Debian sid with KDE Plasma 6 and an APT archive of ours. What is specific to the BC-250 is in `skillfish-*` packages, which on another PC install and stay idle."
+     },
+     "sections": [
+      {
+       "id": "layers",
+       "title": {
+        "it": "Gli strati",
+        "en": "The layers"
+       },
+       "blocks": [
+        {
+         "table": [
+          [
+           {
+            "it": "Strato",
+            "en": "Layer"
+           },
+           {
+            "it": "Componenti",
+            "en": "Components"
+           }
+          ],
+          [
+           {
+            "it": "Kernel",
+            "en": "Kernel"
+           },
+           {
+            "it": "linux-tkg con le nostre patch: `-skillfishos` (znver2, BC-250) e `-skillfishos-x64` (PC generici). Immagini firmate per Secure Boot.",
+            "en": "linux-tkg with our patches: `-skillfishos` (znver2, BC-250) and `-skillfishos-x64` (generic PCs). Images signed for Secure Boot."
+           }
+          ],
+          [
+           {
+            "it": "Grafica",
+            "en": "Graphics"
+           },
+           {
+            "it": "Mesa nostra in `/opt/skillfish-gfx1013`, attiva per tutta la macchina con `skillfish-mesa.service`. Il 32 bit resta a Debian.",
+            "en": "Our Mesa in `/opt/skillfish-gfx1013`, active for the whole machine through `skillfish-mesa.service`. 32-bit stays with Debian."
+           }
+          ],
+          [
+           {
+            "it": "Governo dell'hardware",
+            "en": "Hardware control"
+           },
+           {
+            "it": "Governor V/F della GPU, clock della CPU via SMU, unità di calcolo, ventola, guardia termica.",
+            "en": "GPU V/F governor, CPU clock through the SMU, compute units, fan, thermal guard."
+           }
+          ],
+          [
+           {
+            "it": "Resistenza ai blocchi",
+            "en": "Hang recovery"
+           },
+           {
+            "it": "Watchdog SP5100, battito del disco, riavvio su panic, rilevatore di spegnimenti anomali.",
+            "en": "SP5100 watchdog, storage heartbeat, reboot on panic, detector of unclean shutdowns."
+           }
+          ],
+          [
+           {
+            "it": "Interfacce",
+            "en": "Interfaces"
+           },
+           {
+            "it": "Control Center, Hub, HUD e finestra del primo avvio (PyQt6); Remote Manager (HTTPS, Python).",
+            "en": "Control Center, Hub, HUD and first-start window (PyQt6); Remote Manager (HTTPS, Python)."
+           }
+          ],
+          [
+           {
+            "it": "Dati",
+            "en": "Data"
+           },
+           {
+            "it": "Btrfs a sottovolumi, snapper, grub-btrfs.",
+            "en": "Btrfs subvolumes, snapper, grub-btrfs."
+           }
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "id": "privileges",
+       "title": {
+        "it": "Chi fa che cosa come root",
+        "en": "Who does what as root"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Le finestre girano come utente normale. Per le operazioni privilegiate avviano con `pkexec` un helper che accetta un elenco chiuso di comandi: l'utente si autentica una volta per finestra. Il primo avvio e i pacchetti locali dell'Hub chiedono ogni volta.",
+          "en": "The windows run as an ordinary user. For privileged operations they start, through `pkexec`, a helper that accepts a closed list of commands: the user authenticates once per window. The first start and local packages in the Hub ask every time."
+         }
+        },
+        {
+         "table": [
+          [
+           {
+            "it": "Helper",
+            "en": "Helper"
+           },
+           {
+            "it": "Chi lo usa",
+            "en": "Used by"
+           },
+           {
+            "it": "Azione polkit",
+            "en": "polkit action"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-cc-helper",
+            "en": "skillfish-cc-helper"
+           },
+           {
+            "it": "Control Center e Remote Manager",
+            "en": "Control Center and Remote Manager"
+           },
+           {
+            "it": "os.skillfish.control-center",
+            "en": "os.skillfish.control-center"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-hub-helper",
+            "en": "skillfish-hub-helper"
+           },
+           {
+            "it": "Hub",
+            "en": "Hub"
+           },
+           {
+            "it": "os.skillfish.hub",
+            "en": "os.skillfish.hub"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-fan-helper",
+            "en": "skillfish-fan-helper"
+           },
+           {
+            "it": "Ventola",
+            "en": "Fan"
+           },
+           {
+            "it": "os.skillfish.fan",
+            "en": "os.skillfish.fan"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-snapshots-helper / -read",
+            "en": "skillfish-snapshots-helper / -read"
+           },
+           {
+            "it": "Snapshot",
+            "en": "Snapshots"
+           },
+           {
+            "it": "os.skillfish.snapshots",
+            "en": "os.skillfish.snapshots"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-gddr6-helper",
+            "en": "skillfish-gddr6-helper"
+           },
+           {
+            "it": "Temperatura della memoria",
+            "en": "Memory temperature"
+           },
+           {
+            "it": "os.skillfish.gddr6",
+            "en": "os.skillfish.gddr6"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-remote-ctl",
+            "en": "skillfish-remote-ctl"
+           },
+           {
+            "it": "Finestra del Remote Manager",
+            "en": "Remote Manager window"
+           },
+           {
+            "it": "os.skillfish.remote-manager",
+            "en": "os.skillfish.remote-manager"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-primo-avvio-helper",
+            "en": "skillfish-primo-avvio-helper"
+           },
+           {
+            "it": "Primo avvio",
+            "en": "First start"
+           },
+           {
+            "it": "os.skillfish.primo-avvio",
+            "en": "os.skillfish.primo-avvio"
+           }
+          ]
+         ]
+        },
+        {
+         "p": {
+          "it": "Il Remote Manager è l'eccezione: `skillfish-dashboardd` gira come root perché deve autenticare con PAM e comandare l'hardware. Per questo accetta solo utenti che possono amministrare la macchina.",
+          "en": "The Remote Manager is the exception: `skillfish-dashboardd` runs as root because it must authenticate through PAM and drive the hardware. That is why it accepts only users who may administer the machine."
+         }
+        }
+       ]
+      },
+      {
+       "id": "packages",
+       "title": {
+        "it": "I pacchetti",
+        "en": "The packages"
+       },
+       "blocks": [
+        {
+         "table": [
+          [
+           {
+            "it": "Pacchetto",
+            "en": "Package"
+           },
+           {
+            "it": "Contenuto",
+            "en": "Content"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-base",
+            "en": "skillfish-base"
+           },
+           {
+            "it": "Watchdog, battito, rilevatore di blocchi, sblocco dei core, HUD, dizionari, moduli comuni.",
+            "en": "Watchdog, heartbeat, hang detector, core unlock, HUD, dictionaries, shared modules."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-control-center",
+            "en": "skillfish-control-center"
+           },
+           {
+            "it": "La finestra unica e il suo helper.",
+            "en": "The single window and its helper."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-vf-governor",
+            "en": "skillfish-vf-governor"
+           },
+           {
+            "it": "Governor tensione/frequenza della GPU e il suo watchdog.",
+            "en": "GPU voltage/frequency governor and its watchdog."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-smu-oc",
+            "en": "skillfish-smu-oc"
+           },
+           {
+            "it": "Clock e undervolt della CPU via SMU.",
+            "en": "CPU clock and undervolt through the SMU."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-fan, skillfish-gddr6",
+            "en": "skillfish-fan, skillfish-gddr6"
+           },
+           {
+            "it": "Demone della ventola; lettura degli otto chip GDDR6.",
+            "en": "Fan daemon; reader of the eight GDDR6 chips."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-mesa-gfx1013",
+            "en": "skillfish-mesa-gfx1013"
+           },
+           {
+            "it": "Il driver grafico.",
+            "en": "The graphics driver."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-vaapi-encoder",
+            "en": "skillfish-vaapi-encoder"
+           },
+           {
+            "it": "Codifica e decodifica video sulla GPU.",
+            "en": "Video encoding and decoding on the GPU."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-scx",
+            "en": "skillfish-scx"
+           },
+           {
+            "it": "Schedulatore scx_bpfland, solo mentre gira un gioco.",
+            "en": "scx_bpfland scheduler, only while a game runs."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-dashboard",
+            "en": "skillfish-dashboard"
+           },
+           {
+            "it": "Remote Manager.",
+            "en": "Remote Manager."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-hub",
+            "en": "skillfish-hub"
+           },
+           {
+            "it": "Negozio dei programmi.",
+            "en": "Application store."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-ai-panel",
+            "en": "skillfish-ai-panel"
+           },
+           {
+            "it": "Motore AI (Unsloth Studio o llama.cpp) e modalità AI.",
+            "en": "AI engine (Unsloth Studio or llama.cpp) and AI mode."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-snapshots",
+            "en": "skillfish-snapshots"
+           },
+           {
+            "it": "Snapshot, ripristino, manutenzione btrfs.",
+            "en": "Snapshots, rollback, btrfs maintenance."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-boot, skillfish-theme",
+            "en": "skillfish-boot, skillfish-theme"
+           },
+           {
+            "it": "GRUB, Plymouth e riga di comando; temi Steampunk e Abyss.",
+            "en": "GRUB, Plymouth and command line; Steampunk and Abyss themes."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-desktop-guard",
+            "en": "skillfish-desktop-guard"
+           },
+           {
+            "it": "Rifiuta un aggiornamento che toglierebbe Plasma.",
+            "en": "Refuses an update that would remove Plasma."
+           }
+          ],
+          [
+           {
+            "it": "skillfishos-kernel",
+            "en": "skillfishos-kernel"
+           },
+           {
+            "it": "Scarica, verifica e installa il kernel del momento.",
+            "en": "Downloads, verifies and installs the current kernel."
+           }
+          ],
+          [
+           {
+            "it": "skillfishos-archive-keyring",
+            "en": "skillfishos-archive-keyring"
+           },
+           {
+            "it": "Chiave dell'archivio, sorgente APT ed elenco dei mirror.",
+            "en": "Archive key, APT source and mirror list."
+           }
+          ]
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "inst",
+     "title": {
+      "it": "Installazione e aggiornamento",
+      "en": "Installation and updates"
+     },
+     "intro": {
+      "it": "La procedura passo passo è nel manuale utente. Qui ci sono schema del disco, installazione su una Debian esistente e ordine degli aggiornamenti.",
+      "en": "The step by step procedure is in the user manual. Here you find the disk layout, the installation on an existing Debian and how updates work."
+     },
+     "sections": [
+      {
+       "id": "disk",
+       "title": {
+        "it": "Schema del disco",
+        "en": "Disk layout"
+       },
+       "blocks": [
+        {
+         "table": [
+          [
+           {
+            "it": "Sottovolume",
+            "en": "Subvolume"
+           },
+           {
+            "it": "Punto di mount",
+            "en": "Mount point"
+           },
+           {
+            "it": "Negli snapshot",
+            "en": "In snapshots"
+           }
+          ],
+          [
+           {
+            "it": "@",
+            "en": "@"
+           },
+           {
+            "it": "/",
+            "en": "/"
+           },
+           {
+            "it": "sì",
+            "en": "yes"
+           }
+          ],
+          [
+           {
+            "it": "@home",
+            "en": "@home"
+           },
+           {
+            "it": "/home",
+            "en": "/home"
+           },
+           {
+            "it": "no",
+            "en": "no"
+           }
+          ],
+          [
+           {
+            "it": "@cache",
+            "en": "@cache"
+           },
+           {
+            "it": "/var/cache",
+            "en": "/var/cache"
+           },
+           {
+            "it": "no",
+            "en": "no"
+           }
+          ],
+          [
+           {
+            "it": "@log",
+            "en": "@log"
+           },
+           {
+            "it": "/var/log",
+            "en": "/var/log"
+           },
+           {
+            "it": "no",
+            "en": "no"
+           }
+          ],
+          [
+           {
+            "it": "@games",
+            "en": "@games"
+           },
+           {
+            "it": "/games",
+            "en": "/games"
+           },
+           {
+            "it": "no",
+            "en": "no"
+           }
+          ],
+          [
+           {
+            "it": "@swap",
+            "en": "@swap"
+           },
+           {
+            "it": "file di swap",
+            "en": "swap file"
+           },
+           {
+            "it": "no",
+            "en": "no"
+           }
+          ]
+         ]
+        },
+        {
+         "p": {
+          "it": "La prima partizione è la EFI (FAT32). Con la cifratura, LUKS sta sotto a Btrfs.",
+          "en": "The first partition is the EFI one (FAT32). With encryption, LUKS sits under Btrfs."
+         }
+        }
+       ]
+      },
+      {
+       "id": "repo",
+       "title": {
+        "it": "L'archivio APT",
+        "en": "The APT archive"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Suite `aetherium`, componente `main`, firmato. L'elenco dei mirror è in `/etc/apt/mirrors/skillfishos.list`, viaggia firmato e si aggiorna ogni settimana con `skillfish-aggiorna-mirror.timer`: le modifiche a mano vengono riscritte.",
+          "en": "Suite `aetherium`, component `main`, signed. The mirror list is in `/etc/apt/mirrors/skillfishos.list`, is distributed signed and is refreshed weekly by `skillfish-aggiorna-mirror.timer`: manual changes are overwritten."
+         }
+        },
+        {
+         "p": {
+          "it": "Per aggiungerlo a una Debian sid esistente:",
+          "en": "To add it to an existing Debian sid:"
+         }
+        },
+        {
+         "code": "sudo curl -fsSL https://mtsistemi.github.io/SkillFishOS/skillfishos-archive-keyring.gpg \\\n  -o /usr/share/keyrings/skillfishos-archive-keyring.gpg\necho \"deb [signed-by=/usr/share/keyrings/skillfishos-archive-keyring.gpg] \\\nhttps://mtsistemi.github.io/SkillFishOS aetherium main\" \\\n  | sudo tee /etc/apt/sources.list.d/skillfishos.list\nsudo apt update && sudo apt install skillfishos-kernel skillfish-control-center"
+        }
+       ]
+      },
+      {
+       "id": "upd",
+       "title": {
+        "it": "Aggiornare",
+        "en": "Updating"
+       },
+       "blocks": [
+        {
+         "code": "sudo apt update && sudo apt full-upgrade\nsudo reboot            # when the kernel or Mesa changed"
+        },
+        {
+         "p": {
+          "it": "Un hook di APT crea uno snapshot prima e uno dopo e rigenera il menu di GRUB. Il kernel è in `hold`: cambia solo quando si aggiorna il pacchetto `skillfishos-kernel`.",
+          "en": "An APT hook takes a snapshot before and one after, and regenerates the GRUB menu. The kernel is on `hold`: it changes only when the `skillfishos-kernel` package is updated."
+         }
+        },
+        {
+         "note": {
+          "it": "`plasma-discover` è bloccato con il pinning (`/etc/apt/preferences.d/skillfish-no-discover.pref`): proponeva aggiornamenti che toglievano il desktop.",
+          "en": "`plasma-discover` is blocked by pinning (`/etc/apt/preferences.d/skillfish-no-discover.pref`): it used to offer updates that removed the desktop."
+         }
+        }
+       ]
+      },
+      {
+       "id": "sb",
+       "title": {
+        "it": "Secure Boot",
+        "en": "Secure Boot"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Le immagini del kernel sono firmate con la chiave di SkillFishOS. Se accendi Secure Boot, registra prima il certificato con `skillfish-secureboot` e conferma nella schermata blu di MokManager al riavvio.",
+          "en": "The kernel images are signed with the SkillFishOS key. If you turn Secure Boot on, first enrol the certificate with `skillfish-secureboot` and confirm on the blue MokManager screen at the next start."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "conf",
+     "title": {
+      "it": "Configurazione",
+      "en": "Configuration"
+     },
+     "intro": {
+      "it": "Ogni impostazione delle finestre finisce in un file di testo. Modificarli a mano funziona: dopo, riavvia il servizio indicato.",
+      "en": "Every setting of the windows ends up in a text file. Editing them by hand works: afterwards restart the service shown."
+     },
+     "sections": [
+      {
+       "id": "files",
+       "title": {
+        "it": "I file",
+        "en": "The files"
+       },
+       "blocks": [
+        {
+         "table": [
+          [
+           {
+            "it": "File",
+            "en": "File"
+           },
+           {
+            "it": "Che cosa contiene",
+            "en": "What it holds"
+           },
+           {
+            "it": "Servizio",
+            "en": "Service"
+           }
+          ],
+          [
+           {
+            "it": "/etc/skillfish-vf-governor.json",
+            "en": "/etc/skillfish-vf-governor.json"
+           },
+           {
+            "it": "Curva della GPU, tetto, soglie",
+            "en": "GPU curve, ceiling, thresholds"
+           },
+           {
+            "it": "skillfish-vf-governor",
+            "en": "skillfish-vf-governor"
+           }
+          ],
+          [
+           {
+            "it": "/etc/bc250-smu-oc.conf",
+            "en": "/etc/bc250-smu-oc.conf"
+           },
+           {
+            "it": "Clock, undervolt e limite termico della CPU",
+            "en": "CPU clock, undervolt and thermal limit"
+           },
+           {
+            "it": "bc250-smu-oc",
+            "en": "bc250-smu-oc"
+           }
+          ],
+          [
+           {
+            "it": "/etc/skillfish/ventola.json",
+            "en": "/etc/skillfish/ventola.json"
+           },
+           {
+            "it": "Curva della ventola, sorgenti, anticipo, emergenza",
+            "en": "Fan curve, sources, lead, emergency"
+           },
+           {
+            "it": "skillfish-fand",
+            "en": "skillfish-fand"
+           }
+          ],
+          [
+           {
+            "it": "/etc/skillfish/thermal-guard.conf",
+            "en": "/etc/skillfish/thermal-guard.conf"
+           },
+           {
+            "it": "Temperatura oltre cui la CPU rallenta",
+            "en": "Temperature above which the CPU slows down"
+           },
+           {
+            "it": "skillfish-thermal-guard",
+            "en": "skillfish-thermal-guard"
+           }
+          ],
+          [
+           {
+            "it": "/etc/skillfish/cu-profiles.json",
+            "en": "/etc/skillfish/cu-profiles.json"
+           },
+           {
+            "it": "Mappatura delle unità di calcolo",
+            "en": "Compute unit mapping"
+           },
+           {
+            "it": "skillfish-cu",
+            "en": "skillfish-cu"
+           }
+          ],
+          [
+           {
+            "it": "/etc/skillfish/dashboard.json",
+            "en": "/etc/skillfish/dashboard.json"
+           },
+           {
+            "it": "Porta, moduli, reti ammesse del Remote Manager",
+            "en": "Port, modules, allowed networks of the Remote Manager"
+           },
+           {
+            "it": "skillfish-dashboard",
+            "en": "skillfish-dashboard"
+           }
+          ],
+          [
+           {
+            "it": "/etc/skillfish/ai-mode.json",
+            "en": "/etc/skillfish/ai-mode.json"
+           },
+           {
+            "it": "Livello, modello, contesto della modalità AI",
+            "en": "Level, model, context of AI mode"
+           },
+           {
+            "it": "skillfish-llama",
+            "en": "skillfish-llama"
+           }
+          ],
+          [
+           {
+            "it": "/etc/default/skillfish-unsloth",
+            "en": "/etc/default/skillfish-unsloth"
+           },
+           {
+            "it": "Indirizzo e chat in parallelo di Studio",
+            "en": "Address and parallel chats of Studio"
+           },
+           {
+            "it": "skillfish-unsloth",
+            "en": "skillfish-unsloth"
+           }
+          ],
+          [
+           {
+            "it": "/etc/default/grub.d/80-skillfish-boot.cfg",
+            "en": "/etc/default/grub.d/80-skillfish-boot.cfg"
+           },
+           {
+            "it": "Riga di comando del kernel",
+            "en": "Kernel command line"
+           },
+           {
+            "it": "`update-grub` e riavvio",
+            "en": "`update-grub` and restart"
+           }
+          ],
+          [
+           {
+            "it": "/etc/snapper/configs/root",
+            "en": "/etc/snapper/configs/root"
+           },
+           {
+            "it": "Quanti snapshot tenere",
+            "en": "How many snapshots to keep"
+           },
+           {
+            "it": "nessuno",
+            "en": "none"
+           }
+          ],
+          [
+           {
+            "it": "~/.config/conky/skillfish.conf",
+            "en": "~/.config/conky/skillfish.conf"
+           },
+           {
+            "it": "Il pannello HUD (generato)",
+            "en": "The HUD panel (generated)"
+           },
+           {
+            "it": "dalla finestra HUD",
+            "en": "from the HUD window"
+           }
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "id": "gov",
+       "title": {
+        "it": "Il governor della GPU",
+        "en": "The GPU governor"
+       },
+       "blocks": [
+        {
+         "code": "{\n \"curva\": [[350, 700], [1100, 700], [1600, 825], [1850, 925], [2100, 1050]],\n \"freq_min\": 350, \"freq_max\": 2100,\n \"gradi_ok\": 82, \"gradi_max\": 88, \"gradi_rottura\": 93,\n \"watt_ok\": 150, \"watt_max\": 180,\n \"margine_salita\": 10, \"droop_attivo\": false\n}"
+        },
+        {
+         "p": {
+          "it": "(curva abbreviata: quella spedita ha quindici punti)",
+          "en": "(shortened curve: the one we ship has fifteen points)"
+         }
+        },
+        {
+         "table": [
+          [
+           {
+            "it": "Chiave",
+            "en": "Key"
+           },
+           {
+            "it": "Significato",
+            "en": "Meaning"
+           }
+          ],
+          [
+           {
+            "it": "curva",
+            "en": "curva"
+           },
+           {
+            "it": "Coppie MHz/mV, in ordine crescente.",
+            "en": "MHz/mV pairs, in increasing order."
+           }
+          ],
+          [
+           {
+            "it": "freq_min, freq_max",
+            "en": "freq_min, freq_max"
+           },
+           {
+            "it": "Pavimento e tetto della frequenza.",
+            "en": "Floor and ceiling of the clock."
+           }
+          ],
+          [
+           {
+            "it": "gradi_ok, gradi_max, gradi_rottura",
+            "en": "gradi_ok, gradi_max, gradi_rottura"
+           },
+           {
+            "it": "Sotto la prima il tetto risale; sopra la seconda scende di 50 MHz; sopra la terza crolla di 200 MHz.",
+            "en": "Below the first the ceiling climbs back; above the second it drops by 50 MHz; above the third by 200 MHz."
+           }
+          ],
+          [
+           {
+            "it": "watt_ok, watt_max",
+            "en": "watt_ok, watt_max"
+           },
+           {
+            "it": "Lo stesso, sulla potenza dell'APU.",
+            "en": "The same, on the power of the APU."
+           }
+          ],
+          [
+           {
+            "it": "margine_salita",
+            "en": "margine_salita"
+           },
+           {
+            "it": "Millivolt in più solo mentre si sale.",
+            "en": "Extra millivolts while climbing only."
+           }
+          ]
+         ]
+        },
+        {
+         "warn": {
+          "it": "Il limite è 1075 mV: con 1110 mV a 2100 MHz le nostre schede si bloccano al secondo salto di frequenza, e il governor non va oltre. Il Control Center prova ogni curva per 25 secondi tenendo su disco quella di prima; modificando il file a mano questa rete non c'è.",
+          "en": "The limit is 1075 mV: with 1110 mV at 2100 MHz our boards hang at the second frequency jump, and the governor does not go beyond it. The Control Center tries every curve for 25 seconds with the earlier one still on disk; editing the file by hand you do not have that net."
+         }
+        }
+       ]
+      },
+      {
+       "id": "cmdline",
+       "title": {
+        "it": "La riga di comando del kernel",
+        "en": "The kernel command line"
+       },
+       "blocks": [
+        {
+         "table": [
+          [
+           {
+            "it": "Parametro",
+            "en": "Parameter"
+           },
+           {
+            "it": "Perché",
+            "en": "Why"
+           }
+          ],
+          [
+           {
+            "it": "mitigations=off",
+            "en": "mitigations=off"
+           },
+           {
+            "it": "Prestazioni. Su una macchina che esegue codice di terzi non fidato metti `mitigations=auto` in `GRUB_CMDLINE_LINUX_DEFAULT` di `/etc/default/grub`, poi `sudo update-grub` e riavvia. Toglierlo e basta non serve: `/etc/default/grub.d/80-skillfish-boot.cfg` lo rimette.",
+            "en": "Performance. On a machine that runs untrusted third-party code put `mitigations=auto` in `GRUB_CMDLINE_LINUX_DEFAULT` of `/etc/default/grub`, then `sudo update-grub` and restart. Just removing it does nothing: `/etc/default/grub.d/80-skillfish-boot.cfg` adds it back."
+           }
+          ],
+          [
+           {
+            "it": "split_lock_detect=off",
+            "en": "split_lock_detect=off"
+           },
+           {
+            "it": "Alcuni giochi verrebbero rallentati di proposito dal kernel.",
+            "en": "Some games would be slowed down on purpose by the kernel."
+           }
+          ],
+          [
+           {
+            "it": "tsc=directsync",
+            "en": "tsc=directsync"
+           },
+           {
+            "it": "Senza, l'orologio della BC-250 salta.",
+            "en": "Without it the clock of the BC-250 jumps."
+           }
+          ],
+          [
+           {
+            "it": "ttm.pages_limit, ttm.page_pool_size",
+            "en": "ttm.pages_limit, ttm.page_pool_size"
+           },
+           {
+            "it": "Memoria di sistema usabile dalla GPU, in pagine da 4 KiB (3538944 = 13,5 GiB).",
+            "en": "System memory the GPU may use, in 4 KiB pages (3538944 = 13.5 GiB)."
+           }
+          ]
+         ]
+        },
+        {
+         "warn": {
+          "it": "Non attivare l'IOMMU e non riattivare la sospensione: su questa scheda sono difettosi in hardware.",
+          "en": "Do not turn the IOMMU on and do not re-enable suspend: on this board they are broken in hardware."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "svc",
+     "title": {
+      "it": "Servizi",
+      "en": "Services"
+     },
+     "intro": {
+      "it": "I servizi che fanno la differenza fra una BC-250 e un PC qualunque. Su un'altra macchina si fermano da soli per `ConditionPathExists` o perché l'hardware manca.",
+      "en": "The services that make the difference between a BC-250 and any PC. On another machine they stop by themselves because of `ConditionPathExists` or because the hardware is missing."
+     },
+     "sections": [
+      {
+       "id": "svc-list",
+       "title": {
+        "it": "Elenco",
+        "en": "List"
+       },
+       "blocks": [
+        {
+         "table": [
+          [
+           {
+            "it": "Unità",
+            "en": "Unit"
+           },
+           {
+            "it": "Compito",
+            "en": "Job"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-vf-governor",
+            "en": "skillfish-vf-governor"
+           },
+           {
+            "it": "Frequenza e tensione della GPU. Spento su un'installazione nuova.",
+            "en": "GPU clock and voltage. Off on a new installation."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-vf-watchdog",
+            "en": "skillfish-vf-watchdog"
+           },
+           {
+            "it": "Rimette la GPU al sicuro se il governor si ferma.",
+            "en": "Puts the GPU back to safety if the governor stops."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-cu",
+            "en": "skillfish-cu"
+           },
+           {
+            "it": "Accende le 40 unità di calcolo all'avvio.",
+            "en": "Turns the 40 compute units on at boot."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-core-unlock",
+            "en": "skillfish-core-unlock"
+           },
+           {
+            "it": "Sblocca i due core della CPU, se scelto.",
+            "en": "Unlocks the two CPU cores, if chosen."
+           }
+          ],
+          [
+           {
+            "it": "bc250-smu-oc",
+            "en": "bc250-smu-oc"
+           },
+           {
+            "it": "Applica clock e undervolt salvati della CPU.",
+            "en": "Applies the saved CPU clock and undervolt."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-thermal-guard",
+            "en": "skillfish-thermal-guard"
+           },
+           {
+            "it": "Rallenta la CPU di 100 MHz alla volta sopra il limite. Lavora solo se il limite è impostato.",
+            "en": "Slows the CPU by 100 MHz at a time above the limit. It works only when a limit is set."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-fand",
+            "en": "skillfish-fand"
+           },
+           {
+            "it": "Curva della ventola, emergenza, sensori.",
+            "en": "Fan curve, emergency, sensors."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-dp-hotswap",
+            "en": "skillfish-dp-hotswap"
+           },
+           {
+            "it": "Riaccende l'uscita DisplayPort quando il monitor torna.",
+            "en": "Brings the DisplayPort output back when the monitor returns."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-heartbeat",
+            "en": "skillfish-heartbeat"
+           },
+           {
+            "it": "Riavvia se il disco non risponde per circa tre minuti.",
+            "en": "Reboots if the disk does not answer for about three minutes."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-panic",
+            "en": "skillfish-panic"
+           },
+           {
+            "it": "Riavvia dopo un panic, un oops o un blocco della CPU.",
+            "en": "Reboots after a panic, an oops or a CPU lockup."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-freeze-check",
+            "en": "skillfish-freeze-check"
+           },
+           {
+            "it": "Registra gli spegnimenti anomali in `/var/log/skillfish-freeze.log`.",
+            "en": "Records unclean shutdowns in `/var/log/skillfish-freeze.log`."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-no-sleep",
+            "en": "skillfish-no-sleep"
+           },
+           {
+            "it": "Tiene spenta la sospensione.",
+            "en": "Keeps suspend off."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-mesa",
+            "en": "skillfish-mesa"
+           },
+           {
+            "it": "Mette la nostra Mesa come driver di sistema.",
+            "en": "Makes our Mesa the system driver."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-scx.path",
+            "en": "skillfish-scx.path"
+           },
+           {
+            "it": "Carica scx_bpfland quando GameMode segnala un gioco. Spento finché non scegli lo schedulatore per i giochi.",
+            "en": "Loads scx_bpfland when GameMode reports a game. Off until you choose the game scheduler."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-dashboard",
+            "en": "skillfish-dashboard"
+           },
+           {
+            "it": "Remote Manager. Spento finché non lo attivi.",
+            "en": "Remote Manager. Off until you enable it."
+           }
+          ],
+          [
+           {
+            "it": "skillfish-unsloth, skillfish-llama",
+            "en": "skillfish-unsloth, skillfish-llama"
+           },
+           {
+            "it": "Motori AI. Senza un motore installato escono subito.",
+            "en": "AI engines. Without an engine installed they exit at once."
+           }
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "id": "svc-check",
+       "title": {
+        "it": "Controllo rapido",
+        "en": "Quick check"
+       },
+       "blocks": [
+        {
+         "code": "systemctl --failed\nsystemctl status skillfish-vf-governor skillfish-fand\njournalctl -b -p err\ncat /run/skillfish/cu_active        # 40/40\ncat /var/log/skillfish-freeze.log"
+        }
+       ]
+      },
+      {
+       "id": "svc-cli",
+       "title": {
+        "it": "I comandi",
+        "en": "The commands"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "I messaggi seguono la lingua del sistema.",
+          "en": "The messages follow the language of the system."
+         }
+        },
+        {
+         "table": [
+          [
+           {
+            "it": "Comando",
+            "en": "Command"
+           },
+           {
+            "it": "Uso",
+            "en": "Use"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-cu get | max | stock | set 0x1f",
+            "en": "skillfish-cu get | max | stock | set 0x1f"
+           },
+           {
+            "it": "Unità di calcolo, a caldo",
+            "en": "Compute units, live"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-memcfg get | set MB | status",
+            "en": "skillfish-memcfg get | set MB | status"
+           },
+           {
+            "it": "Memoria riservata alla GPU, dal prossimo avvio",
+            "en": "Memory reserved for the GPU, from the next start"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-rollback --list | N | --undo | --clean",
+            "en": "skillfish-rollback --list | N | --undo | --clean"
+           },
+           {
+            "it": "Snapshot e ripristino",
+            "en": "Snapshots and rollback"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-coreunlock-efi status | install | try | remove",
+            "en": "skillfish-coreunlock-efi status | install | try | remove"
+           },
+           {
+            "it": "Sblocco dei core prima di GRUB",
+            "en": "Core unlock before GRUB"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-ai-mode on [studio|motore|motore-api] | off | stato",
+            "en": "skillfish-ai-mode on [studio|motore|motore-api] | off | stato"
+           },
+           {
+            "it": "Modalità AI senza desktop",
+            "en": "AI mode without a desktop"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-theme steampunk | abyss",
+            "en": "skillfish-theme steampunk | abyss"
+           },
+           {
+            "it": "Tema del desktop",
+            "en": "Desktop theme"
+           }
+          ],
+          [
+           {
+            "it": "skillfish-remote-ctl status | enable | disable | set MODULE 0|1",
+            "en": "skillfish-remote-ctl status | enable | disable | set MODULE 0|1"
+           },
+           {
+            "it": "Remote Manager da terminale",
+            "en": "Remote Manager from a terminal"
+           }
+          ]
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "sec",
+     "title": {
+      "it": "Sicurezza",
+      "en": "Security"
+     },
+     "intro": {
+      "it": "SkillFishOS è pensato per una macchina di casa. Queste sono le scelte fatte e quello che conviene cambiare se la esponi di più.",
+      "en": "SkillFishOS is meant for a machine at home. These are the choices we made and what to change if you expose it more."
+     },
+     "sections": [
+      {
+       "id": "ports",
+       "title": {
+        "it": "Porte in ascolto",
+        "en": "Listening ports"
+       },
+       "blocks": [
+        {
+         "table": [
+          [
+           {
+            "it": "Porta",
+            "en": "Port"
+           },
+           {
+            "it": "Servizio",
+            "en": "Service"
+           },
+           {
+            "it": "Di serie",
+            "en": "By default"
+           }
+          ],
+          [
+           {
+            "it": "8443/tcp",
+            "en": "8443/tcp"
+           },
+           {
+            "it": "Remote Manager (HTTPS)",
+            "en": "Remote Manager (HTTPS)"
+           },
+           {
+            "it": "spento",
+            "en": "off"
+           }
+          ],
+          [
+           {
+            "it": "8888/tcp",
+            "en": "8888/tcp"
+           },
+           {
+            "it": "Motore AI, solo 127.0.0.1 finché non lo apri alla rete",
+            "en": "AI engine, 127.0.0.1 only until you open it to the network"
+           },
+           {
+            "it": "spento",
+            "en": "off"
+           }
+          ],
+          [
+           {
+            "it": "22/tcp",
+            "en": "22/tcp"
+           },
+           {
+            "it": "SSH, con password; chiavi host generate al primo avvio",
+            "en": "SSH, with a password; host keys generated at the first start"
+           },
+           {
+            "it": "acceso",
+            "en": "on"
+           }
+          ],
+          [
+           {
+            "it": "9993/udp",
+            "en": "9993/udp"
+           },
+           {
+            "it": "ZeroTier, se installato",
+            "en": "ZeroTier, if installed"
+           },
+           {
+            "it": "spento",
+            "en": "off"
+           }
+          ],
+          [
+           {
+            "it": "47984-48010",
+            "en": "47984-48010"
+           },
+           {
+            "it": "Sunshine, se lo installi e lo accendi",
+            "en": "Sunshine, if you install it and turn it on"
+           },
+           {
+            "it": "spento",
+            "en": "off"
+           }
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "id": "rm-sec",
+       "title": {
+        "it": "Remote Manager",
+        "en": "Remote Manager"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "• TLS 1.2 o superiore con certificato autofirmato, in `/etc/skillfish/dashboard-cert.pem`: sostituiscilo con uno tuo e riavvia il servizio per togliere l'avviso del browser.",
+          "en": "• TLS 1.2 or later with a self-signed certificate, in `/etc/skillfish/dashboard-cert.pem`: replace it with your own and restart the service to get rid of the browser warning."
+         }
+        },
+        {
+         "p": {
+          "it": "• Autenticazione PAM; entra solo chi può usare sudo. Otto tentativi ogni cinque minuti per indirizzo.",
+          "en": "• PAM authentication; only users who may use sudo get in. Eight attempts every five minutes per address."
+         }
+        },
+        {
+         "p": {
+          "it": "• Sessione firmata di 8 ore in un cookie `HttpOnly; Secure; SameSite=Strict`; **Esci** la revoca sul server.",
+          "en": "• Signed 8-hour session in an `HttpOnly; Secure; SameSite=Strict` cookie; **Log out** revokes it on the server."
+         }
+        },
+        {
+         "p": {
+          "it": "• Risponde solo alle reti a cui la scheda è collegata. Per una rete instradata (VPN, altra VLAN) aggiungila a `reti_extra`:",
+          "en": "• It answers only to networks the board is attached to. For a routed network (VPN, another VLAN) add it to `reti_extra`:"
+         }
+        },
+        {
+         "code": "\"reti_auto\": true, \"reti_extra\": [\"10.8.0.0/24\"]"
+        },
+        {
+         "p": {
+          "it": "• Ogni modulo spento risponde 403 anche alle API. **Desktop (KVM)** e **Terminale** danno il controllo completo: sono spenti di serie, accendili solo se servono.",
+          "en": "• A module that is off answers 403 on the API too. **Desktop (KVM)** and **Terminal** give full control: they come switched off, turn them on only if you need them."
+         }
+        }
+       ]
+      },
+      {
+       "id": "hard",
+       "title": {
+        "it": "Se la macchina è esposta",
+        "en": "If the machine is exposed"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "• Metti `mitigations=auto` (vedi **La riga di comando del kernel**).",
+          "en": "• Set `mitigations=auto` (see **The kernel command line**)."
+         }
+        },
+        {
+         "p": {
+          "it": "• Se non usi SSH spegnilo: `sudo systemctl disable --now ssh`. Se lo usi, solo con chiave: `PasswordAuthentication no` in `/etc/ssh/sshd_config.d/`.",
+          "en": "• If you do not use SSH turn it off: `sudo systemctl disable --now ssh`. If you do, with keys only: `PasswordAuthentication no` in `/etc/ssh/sshd_config.d/`."
+         }
+        },
+        {
+         "p": {
+          "it": "• Non pubblicare la 8443 su Internet: usa ZeroTier o una VPN.",
+          "en": "• Do not publish 8443 on the Internet: use ZeroTier or a VPN."
+         }
+        },
+        {
+         "p": {
+          "it": "• I nodi del cluster AI (protocollo RPC di llama.cpp) non hanno password: solo su una rete fidata.",
+          "en": "• The nodes of the AI cluster (llama.cpp RPC protocol) have no password: on a trusted network only."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "backup",
+     "title": {
+      "it": "Backup e ripristino",
+      "en": "Backup and restore"
+     },
+     "intro": {
+      "it": "Gli snapshot proteggono dagli errori, non dai guasti del disco. Servono tutte e due le cose.",
+      "en": "Snapshots protect from mistakes, not from disk failures. You need both."
+     },
+     "sections": [
+      {
+       "id": "bk-snap",
+       "title": {
+        "it": "Snapshot",
+        "en": "Snapshots"
+       },
+       "blocks": [
+        {
+         "code": "sudo snapper list\nsudo snapper create -d \"before the change\"\nsudo /usr/local/bin/skillfish-rollback --list\nsudo /usr/local/bin/skillfish-rollback 12      # from the next start\nsudo /usr/local/bin/skillfish-rollback --undo  # changed my mind\nsudo /usr/local/bin/skillfish-rollback --clean # frees the systems set aside"
+        },
+        {
+         "p": {
+          "it": "`skillfish-rollback` sposta `@` in `@-rotto-<data>` e crea un nuovo `@` scrivibile dallo snapshot. Non usare `snapper rollback`: cambia il sottovolume predefinito, ma GRUB fissa `subvol=@`. Gli snapshot nel menu di GRUB partono in sola lettura e servono per guardare o recuperare file.",
+          "en": "`skillfish-rollback` moves `@` to `@-rotto-<date>` and creates a new writable `@` from the snapshot. Do not use `snapper rollback`: it changes the default subvolume, but GRUB pins `subvol=@`. The snapshots in the GRUB menu start read-only and are for looking around or rescuing files."
+         }
+        }
+       ]
+      },
+      {
+       "id": "bk-data",
+       "title": {
+        "it": "Copia su un altro disco",
+        "en": "Copying to another disk"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Che cosa salvare: `/home`, `/etc` e, se non vuoi riscaricarli, `/games`. Con un disco Btrfs esterno montato in `/mnt/backup`:",
+          "en": "What to save: `/home`, `/etc` and, if you do not want to download them again, `/games`. With an external Btrfs disk mounted on `/mnt/backup`:"
+         }
+        },
+        {
+         "code": "S=/home/.backup-$(date +%F)\nsudo btrfs subvolume snapshot -r /home \"$S\"\nsudo btrfs send \"$S\" | sudo btrfs receive /mnt/backup\nsudo btrfs subvolume delete \"$S\"\nsudo tar czf /mnt/backup/etc-$(date +%F).tar.gz /etc"
+        },
+        {
+         "p": {
+          "it": "Su un disco con un altro filesystem o su un NAS usa `rsync -aAXH`.",
+          "en": "On a disk with another filesystem or on a NAS use `rsync -aAXH`."
+         }
+        }
+       ]
+      },
+      {
+       "id": "bk-full",
+       "title": {
+        "it": "Ripartire da zero",
+        "en": "Starting from scratch"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Installa SkillFishOS dalla chiavetta, creando un utente con lo stesso nome.",
+            "en": "Install SkillFishOS from the stick, creating a user with the same name."
+           }
+          },
+          {
+           "do": {
+            "it": "Aggiorna con `sudo apt update && sudo apt full-upgrade` e riavvia.",
+            "en": "Update with `sudo apt update && sudo apt full-upgrade` and restart."
+           }
+          },
+          {
+           "do": {
+            "it": "Rimetti `/home` dal backup, con `rsync -aAXH`.",
+            "en": "Put `/home` back from the backup, with `rsync -aAXH`."
+           }
+          },
+          {
+           "do": {
+            "it": "Rimetti da `/etc` solo i file di **Configurazione**, uno per uno: non tutto `/etc`, che contiene gli UUID del disco vecchio.",
+            "en": "From `/etc` put back only the files of **Configuration**, one by one: not the whole of `/etc`, which holds the UUIDs of the old disk."
+           }
+          },
+          {
+           "do": {
+            "it": "Riavvia e controlla con `systemctl --failed`.",
+            "en": "Restart and check with `systemctl --failed`."
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "emerg",
+     "title": {
+      "it": "Emergenze",
+      "en": "Emergencies"
+     },
+     "intro": {
+      "it": "Che cosa fare quando la finestra non basta. Una console di testo si apre con **Ctrl+Alt+F3**.",
+      "en": "What to do when the window is not enough. **Ctrl+Alt+F3** opens a text console."
+     },
+     "sections": [
+      {
+       "id": "em-hang",
+       "title": {
+        "it": "La scheda si blocca",
+        "en": "The board hangs"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Aspetta tre minuti: la riavvia il watchdog (2 minuti) o il battito (3 minuti).",
+            "en": "Wait three minutes: the watchdog (2 minutes) or the heartbeat (3 minutes) restarts it."
+           }
+          },
+          {
+           "do": {
+            "it": "Se non riparte, stacca la corrente per dieci secondi.",
+            "en": "If it does not come back, pull the power for ten seconds."
+           }
+          },
+          {
+           "do": {
+            "it": "Leggi il motivo:",
+            "en": "Read the reason:"
+           }
+          }
+         ]
+        },
+        {
+         "code": "tail /var/log/skillfish-freeze.log\njournalctl -b -1 -p warning --no-pager | tail -50"
+        },
+        {
+         "p": {
+          "it": "Per togliere ogni overclock dal prossimo avvio:",
+          "en": "To take every overclock off from the next start:"
+         }
+        },
+        {
+         "code": "sudo systemctl disable --now skillfish-vf-governor bc250-smu-oc\nsudo reboot"
+        },
+        {
+         "p": {
+          "it": "Se si blocca anche così, il problema è fuori dal software: alimentatore, temperatura della memoria, scheda.",
+          "en": "If it still hangs, the problem is outside the software: power supply, memory temperature, board."
+         }
+        }
+       ]
+      },
+      {
+       "id": "em-boot",
+       "title": {
+        "it": "Il sistema non parte",
+        "en": "The system does not start"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Nel menu di GRUB scegli **Opzioni avanzate per SkillFishOS GNU/Linux** e il kernel precedente.",
+            "en": "In the GRUB menu choose **Advanced options for SkillFishOS GNU/Linux** and the earlier kernel."
+           }
+          },
+          {
+           "do": {
+            "it": "Se non basta, scegli **SkillFishOS snapshots** e uno snapshot recente: parte in sola lettura. Da lì `sudo /usr/local/bin/skillfish-rollback N` e riavvia.",
+            "en": "If that is not enough, choose **SkillFishOS snapshots** and a recent snapshot: it starts read-only. From there `sudo /usr/local/bin/skillfish-rollback N` and restart."
+           }
+          },
+          {
+           "do": {
+            "it": "Se non parte neanche quello, avvia dalla chiavetta live e ripara il disco:",
+            "en": "If that does not start either, boot the live stick and repair the disk:"
+           }
+          }
+         ]
+        },
+        {
+         "code": "sudo /usr/local/bin/skillfish-rollback --disks\nsudo /usr/local/bin/skillfish-rollback --disk /dev/nvme0n1p2 --list\nsudo /usr/local/bin/skillfish-rollback --disk /dev/nvme0n1p2 12"
+        },
+        {
+         "p": {
+          "it": "Se il disco è cifrato, prima aprilo con `sudo cryptsetup open /dev/nvme0n1p2 disk` e nei comandi scrivi `/dev/mapper/disk` al posto di `/dev/nvme0n1p2`.",
+          "en": "If the disk is encrypted, first open it with `sudo cryptsetup open /dev/nvme0n1p2 disk` and in the commands write `/dev/mapper/disk` instead of `/dev/nvme0n1p2`."
+         }
+        }
+       ]
+      },
+      {
+       "id": "em-desk",
+       "title": {
+        "it": "Il desktop è sparito dopo un aggiornamento",
+        "en": "The desktop is gone after an update"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "La via pulita è lo snapshot di prima. Senza snapshot:",
+          "en": "The clean way is the earlier snapshot. Without one:"
+         }
+        },
+        {
+         "code": "curl -fsSLo repair.sh https://skillfishos.com/repair.sh\nless repair.sh        # read it before running it\nsudo bash repair.sh"
+        }
+       ]
+      },
+      {
+       "id": "em-ai",
+       "title": {
+        "it": "Lo schermo mostra solo la modalità AI",
+        "en": "The screen shows AI mode only"
+       },
+       "blocks": [
+        {
+         "code": "sudo skillfish-ai-mode off     # from SSH or from a text console"
+        },
+        {
+         "p": {
+          "it": "Dal Remote Manager lo fa il pulsante a forma di schermo in alto, anche con il modulo AI spento. Se la scheda è in Wi-Fi e non risponde, usa il cavo: una rete salvata per il solo utente cade insieme al desktop.",
+          "en": "From the Remote Manager the screen-shaped button at the top does it, even with the AI module off. If the board is on Wi-Fi and does not answer, use the cable: a network saved for one user only goes down with the desktop."
+         }
+        }
+       ]
+      },
+      {
+       "id": "em-pw",
+       "title": {
+        "it": "Password dimenticata",
+        "en": "Forgotten password"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Dalla chiavetta live, con il disco in `/dev/nvme0n1p2`:",
+          "en": "From the live stick, with the disk on `/dev/nvme0n1p2`:"
+         }
+        },
+        {
+         "code": "sudo mount -o subvol=@ /dev/nvme0n1p2 /mnt\nsudo passwd -R /mnt USERNAME\nsudo umount /mnt"
+        },
+        {
+         "p": {
+          "it": "Se il disco è cifrato, prima aprilo con `sudo cryptsetup open /dev/nvme0n1p2 disk` e nei comandi scrivi `/dev/mapper/disk` al posto di `/dev/nvme0n1p2`.",
+          "en": "If the disk is encrypted, first open it with `sudo cryptsetup open /dev/nvme0n1p2 disk` and in the commands write `/dev/mapper/disk` instead of `/dev/nvme0n1p2`."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "api",
+     "title": {
+      "it": "API",
+      "en": "API"
+     },
+     "intro": {
+      "it": "Tutto quello che fa il Remote Manager passa da un'API HTTP con risposte JSON. Si può usare da script e da sistemi di monitoraggio.",
+      "en": "Everything the Remote Manager does goes through an HTTP API with JSON answers. You can use it from scripts and monitoring systems."
+     },
+     "sections": [
+      {
+       "id": "api-login",
+       "title": {
+        "it": "Entrare",
+        "en": "Signing in"
+       },
+       "blocks": [
+        {
+         "code": "curl -sk -c jar -H 'Content-Type: application/json' \\\n  -d '{\"user\":\"mario\",\"pass\":\"...\"}' https://192.168.1.50:8443/api/login\ncurl -sk -b jar https://192.168.1.50:8443/api/telemetry"
+        },
+        {
+         "p": {
+          "it": "La sessione dura 8 ore. Una richiesta POST con un `Origin` o un `Sec-Fetch-Site` diverso da quello del pannello viene rifiutata: da `curl` non mandarli. Il corpo può arrivare a 4 MiB.",
+          "en": "The session lasts 8 hours. A POST request with an `Origin` or a `Sec-Fetch-Site` other than the panel's is refused: do not send them from `curl`. The body can be up to 4 MiB."
+         }
+        },
+        {
+         "table": [
+          [
+           {
+            "it": "Codice",
+            "en": "Code"
+           },
+           {
+            "it": "Significato",
+            "en": "Meaning"
+           }
+          ],
+          [
+           {
+            "it": "200",
+            "en": "200"
+           },
+           {
+            "it": "Risposta. Controlla anche `ok`: false con `error` vuol dire che il comando non è riuscito.",
+            "en": "Answer. Check `ok` too: false with `error` means the command failed."
+           }
+          ],
+          [
+           {
+            "it": "401",
+            "en": "401"
+           },
+           {
+            "it": "Sessione assente o scaduta.",
+            "en": "No session, or expired."
+           }
+          ],
+          [
+           {
+            "it": "403",
+            "en": "403"
+           },
+           {
+            "it": "Modulo spento, rete non ammessa, utente senza sudo o richiesta da un'altra pagina.",
+            "en": "Module off, network not allowed, user without sudo or request from another page."
+           }
+          ],
+          [
+           {
+            "it": "429",
+            "en": "429"
+           },
+           {
+            "it": "Troppi tentativi di accesso.",
+            "en": "Too many sign-in attempts."
+           }
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "id": "api-get",
+       "title": {
+        "it": "Lettura (GET)",
+        "en": "Reading (GET)"
+       },
+       "blocks": [
+        {
+         "table": [
+          [
+           {
+            "it": "Indirizzo",
+            "en": "Path"
+           },
+           {
+            "it": "Modulo",
+            "en": "Module"
+           },
+           {
+            "it": "Risposta",
+            "en": "Answer"
+           }
+          ],
+          [
+           {
+            "it": "/api/me, /api/modules",
+            "en": "/api/me, /api/modules"
+           },
+           {
+            "it": "-",
+            "en": "-"
+           },
+           {
+            "it": "Utente, moduli accesi",
+            "en": "User, modules that are on"
+           }
+          ],
+          [
+           {
+            "it": "/api/status",
+            "en": "/api/status"
+           },
+           {
+            "it": "status",
+            "en": "status"
+           },
+           {
+            "it": "Nome, rete, kernel, memoria, disco, unità di calcolo",
+            "en": "Name, network, kernel, memory, disk, compute units"
+           }
+          ],
+          [
+           {
+            "it": "/api/telemetry",
+            "en": "/api/telemetry"
+           },
+           {
+            "it": "telemetry",
+            "en": "telemetry"
+           },
+           {
+            "it": "Temperature, frequenze, watt, tensioni, carico, ventola",
+            "en": "Temperatures, clocks, watts, voltages, load, fan"
+           }
+          ],
+          [
+           {
+            "it": "/api/tuner, /api/tuner/gov, /api/tuner/cpu-cores",
+            "en": "/api/tuner, /api/tuner/gov, /api/tuner/cpu-cores"
+           },
+           {
+            "it": "tuner",
+            "en": "tuner"
+           },
+           {
+            "it": "Stato della regolazione",
+            "en": "State of the tuning"
+           }
+          ],
+          [
+           {
+            "it": "/api/ventola",
+            "en": "/api/ventola"
+           },
+           {
+            "it": "ventola",
+            "en": "ventola"
+           },
+           {
+            "it": "Curva e sensori",
+            "en": "Curve and sensors"
+           }
+          ],
+          [
+           {
+            "it": "/api/giochi, /api/profili",
+            "en": "/api/giochi, /api/profili"
+           },
+           {
+            "it": "giochi, profili",
+            "en": "giochi, profili"
+           },
+           {
+            "it": "Mesa, Proton, FreeFG, profili",
+            "en": "Mesa, Proton, FreeFG, profiles"
+           }
+          ],
+          [
+           {
+            "it": "/api/snapshots",
+            "en": "/api/snapshots"
+           },
+           {
+            "it": "snapshots",
+            "en": "snapshots"
+           },
+           {
+            "it": "Elenco degli snapshot",
+            "en": "List of snapshots"
+           }
+          ],
+          [
+           {
+            "it": "/api/hub/catalog, /installed, /updates, /search",
+            "en": "/api/hub/catalog, /installed, /updates, /search"
+           },
+           {
+            "it": "hub",
+            "en": "hub"
+           },
+           {
+            "it": "Programmi",
+            "en": "Programs"
+           }
+          ],
+          [
+           {
+            "it": "/api/ai, /api/ai/mode, /api/cluster",
+            "en": "/api/ai, /api/ai/mode, /api/cluster"
+           },
+           {
+            "it": "ai",
+            "en": "ai"
+           },
+           {
+            "it": "Motore, modalità AI, cluster",
+            "en": "Engine, AI mode, cluster"
+           }
+          ],
+          [
+           {
+            "it": "/api/logs",
+            "en": "/api/logs"
+           },
+           {
+            "it": "logs",
+            "en": "logs"
+           },
+           {
+            "it": "Registro di sistema",
+            "en": "System journal"
+           }
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "id": "api-post",
+       "title": {
+        "it": "Comandi (POST)",
+        "en": "Commands (POST)"
+       },
+       "blocks": [
+        {
+         "table": [
+          [
+           {
+            "it": "Indirizzo",
+            "en": "Path"
+           },
+           {
+            "it": "Corpo",
+            "en": "Body"
+           }
+          ],
+          [
+           {
+            "it": "/api/power",
+            "en": "/api/power"
+           },
+           {
+            "it": "{\"action\": \"reboot\" | \"poweroff\"}",
+            "en": "{\"action\": \"reboot\" | \"poweroff\"}"
+           }
+          ],
+          [
+           {
+            "it": "/api/tuner/preset",
+            "en": "/api/tuner/preset"
+           },
+           {
+            "it": "{\"name\": \"...\"}",
+            "en": "{\"name\": \"...\"}"
+           }
+          ],
+          [
+           {
+            "it": "/api/tuner/cpu",
+            "en": "/api/tuner/cpu"
+           },
+           {
+            "it": "{\"mhz\": 3600, \"scale\": -10, \"temp\": 90, \"persist\": false}",
+            "en": "{\"mhz\": 3600, \"scale\": -10, \"temp\": 90, \"persist\": false}"
+           }
+          ],
+          [
+           {
+            "it": "/api/tuner/cu",
+            "en": "/api/tuner/cu"
+           },
+           {
+            "it": "{\"rows\": [31, 31, 31, 31]}",
+            "en": "{\"rows\": [31, 31, 31, 31]}"
+           }
+          ],
+          [
+           {
+            "it": "/api/ventola/conf",
+            "en": "/api/ventola/conf"
+           },
+           {
+            "it": "{\"attivo\": true, \"minimo\": 25}",
+            "en": "{\"attivo\": true, \"minimo\": 25}"
+           }
+          ],
+          [
+           {
+            "it": "/api/profili",
+            "en": "/api/profili"
+           },
+           {
+            "it": "{\"chiave\": \"...\"}",
+            "en": "{\"chiave\": \"...\"}"
+           }
+          ],
+          [
+           {
+            "it": "/api/snapshots",
+            "en": "/api/snapshots"
+           },
+           {
+            "it": "{\"azione\": \"crea\", \"nota\": \"...\"}",
+            "en": "{\"azione\": \"crea\", \"nota\": \"...\"}"
+           }
+          ],
+          [
+           {
+            "it": "/api/hub/op",
+            "en": "/api/hub/op"
+           },
+           {
+            "it": "{\"op\": \"install\", \"backend\": \"flatpak\", \"pkg\": \"...\"}",
+            "en": "{\"op\": \"install\", \"backend\": \"flatpak\", \"pkg\": \"...\"}"
+           }
+          ],
+          [
+           {
+            "it": "/api/ai/start, /api/ai/stop",
+            "en": "/api/ai/start, /api/ai/stop"
+           },
+           {
+            "it": "{}",
+            "en": "{}"
+           }
+          ],
+          [
+           {
+            "it": "/api/ai/mode",
+            "en": "/api/ai/mode"
+           },
+           {
+            "it": "{\"azione\": \"on\" | \"off\" | \"stato\"}",
+            "en": "{\"azione\": \"on\" | \"off\" | \"stato\"}"
+           }
+          ],
+          [
+           {
+            "it": "/api/config",
+            "en": "/api/config"
+           },
+           {
+            "it": "{\"module\": \"terminal\", \"on\": false}",
+            "en": "{\"module\": \"terminal\", \"on\": false}"
+           }
+          ],
+          [
+           {
+            "it": "/api/rules",
+            "en": "/api/rules"
+           },
+           {
+            "it": "{\"enabled\": true, \"temp_limit\": 92}",
+            "en": "{\"enabled\": true, \"temp_limit\": 92}"
+           }
+          ]
+         ]
+        },
+        {
+         "warn": {
+          "it": "Questi indirizzi servono alla nostra pagina e possono cambiare da una versione all'altra. Uno script va ricontrollato dopo un aggiornamento.",
+          "en": "These paths serve our own page and can change between versions. Check a script again after an update."
+         }
+        }
+       ]
+      },
+      {
+       "id": "api-ai",
+       "title": {
+        "it": "Il motore AI",
+        "en": "The AI engine"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Studio e il motore senza desktop rispondono sulla 8888 con la stessa API compatibile OpenAI. La chiave si crea dal Control Center.",
+          "en": "Studio and the engine without a desktop answer on 8888 with the same OpenAI-compatible API. The key is created from the Control Center."
+         }
+        },
+        {
+         "code": "curl http://127.0.0.1:8888/v1/chat/completions \\\n  -H \"Authorization: Bearer $KEY\" -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"Qwen3-1.7B-Q8_0\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]}'"
+        }
+       ]
+      },
+      {
+       "id": "api-helper",
+       "title": {
+        "it": "Il protocollo dell'helper",
+        "en": "The helper protocol"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "`skillfish-cc-helper` parla JSON, una riga per comando su stdin e una per risposta su stdout. All'avvio saluta con `ready`.",
+          "en": "`skillfish-cc-helper` speaks JSON, one line per command on stdin and one per answer on stdout. At the start it greets with `ready`."
+         }
+        },
+        {
+         "code": "$ sudo /usr/local/bin/skillfish-cc-helper\n{\"ok\": true, \"ready\": true}\n{\"cmd\": \"gov-get\"}\n{\"ok\": true, \"conf\": {...}}\n{\"cmd\": \"quit\"}"
+        },
+        {
+         "table": [
+          [
+           {
+            "it": "Comando",
+            "en": "Command"
+           },
+           {
+            "it": "Effetto",
+            "en": "Effect"
+           }
+          ],
+          [
+           {
+            "it": "get, gov-get, cu-get, cpu-cores, cpu-limits",
+            "en": "get, gov-get, cu-get, cpu-cores, cpu-limits"
+           },
+           {
+            "it": "Letture",
+            "en": "Readings"
+           }
+          ],
+          [
+           {
+            "it": "gov-prova, gov-conferma, gov-annulla",
+            "en": "gov-prova, gov-conferma, gov-annulla"
+           },
+           {
+            "it": "Prova una curva senza scriverla, poi la salva o la butta",
+            "en": "Tries a curve without writing it, then saves it or discards it"
+           }
+          ],
+          [
+           {
+            "it": "gov-attiva {on}",
+            "en": "gov-attiva {on}"
+           },
+           {
+            "it": "Accende o spegne il governor, anche all'avvio",
+            "en": "Turns the governor on or off, at boot too"
+           }
+          ],
+          [
+           "cpu-volatile {mhz, scale, temp}",
+           {
+            "it": "CPU adesso, senza scrivere niente",
+            "en": "CPU now, nothing is written"
+           }
+          ],
+          [
+           "apply-cpu, persist-cpu {mhz, scale, temp}",
+           {
+            "it": "CPU adesso, e salvata in `/etc/bc250-smu-oc.conf`: `bc250-smu-oc` la applica all'avvio, se è abilitato. `persist-cpu` lo abilita",
+            "en": "CPU now, and saved in `/etc/bc250-smu-oc.conf`: `bc250-smu-oc` applies it at boot, if enabled. `persist-cpu` enables it"
+           }
+          ],
+          [
+           {
+            "it": "cu-apply {rows}, cu-keep-boot {on, rows}",
+            "en": "cu-apply {rows}, cu-keep-boot {on, rows}"
+           },
+           {
+            "it": "Unità di calcolo",
+            "en": "Compute units"
+           }
+          ],
+          [
+           {
+            "it": "set-vram {mb}",
+            "en": "set-vram {mb}"
+           },
+           {
+            "it": "Memoria riservata, dal prossimo avvio",
+            "en": "Reserved memory, from the next start"
+           }
+          ]
+         ]
+        },
+        {
+         "p": {
+          "it": "Una prova rimasta aperta quando il canale si chiude viene annullata.",
+          "en": "A trial still open when the pipe closes is cancelled."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "dev",
+     "title": {
+      "it": "Compilare e contribuire",
+      "en": "Building and contributing"
+     },
+     "intro": {
+      "it": "Il codice è su github.com/MTSistemi/SkillFishOS, in inglese. Le stringhe delle finestre stanno nei dizionari in nove lingue.",
+      "en": "The code is on github.com/MTSistemi/SkillFishOS, in English. The strings of the windows are in dictionaries in nine languages."
+     },
+     "sections": [
+      {
+       "id": "dev-build",
+       "title": {
+        "it": "Pacchetti, kernel, manuali",
+        "en": "Packages, kernel, manuals"
+       },
+       "blocks": [
+        {
+         "code": "bash scripts/build-debs-ci.sh 26.12.8                  # packages, into /tmp/sfx-debs/out\nbash kernel-build/scripts/costruisci-kernel.sh 7.4.0    # both kernels\npython3 -m pytest tests/                                # unit tests\npython3 docs/manual/build.py OUT                             # these manuals"
+        },
+        {
+         "p": {
+          "it": "Le istruzioni complete sono in `docs/BUILD.md`.",
+          "en": "The full instructions are in `docs/BUILD.md`."
+         }
+        }
+       ]
+      },
+      {
+       "id": "dev-man",
+       "title": {
+        "it": "Da dove escono questi manuali",
+        "en": "Where these manuals come from"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Il testo, in italiano e in inglese, sta in `docs/manual/guide.json`. Le fotografie si rifanno con `shots.py`, `web_shots.mjs` e `desktop.sh`, che aprono i programmi veri con dati di esempio e cercano i pulsanti nominati nel testo: se un pulsante cambia nome, lo script fallisce e il manuale va corretto. `keep.py` le mette nel repository. Lo stesso file riempie la sezione **Guida** del Control Center e quella del Remote Manager, da `/usr/share/skillfish/guide`.",
+          "en": "The text, in Italian and in English, is in `docs/manual/guide.json`. The pictures are taken again with `shots.py`, `web_shots.mjs` and `desktop.sh`, which open the real programs with example data and look for the buttons named in the text: if a button changes its name, the script fails and the manual must be corrected. `keep.py` puts them in the repository. The same file fills the **Guide** section of the Control Center and the one of the Remote Manager, from `/usr/share/skillfish/guide`."
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<link rel="icon" href="/static/badge.png" type="image/png">
+<title>SkillFishOS Guide</title>
+<link rel="stylesheet" href="/static/theme.css"/>
+<script src="/api/theme.js"></script>
+<script src="/static/theme.js"></script>
+<script src="/static/icons.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-padding-top:14px}
+  body{font:15px/1.55 'Inter',system-ui,sans-serif;background:var(--bg);color:var(--cream);min-height:100vh}
+  .wrap{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1240px;margin:0 auto}
+  nav{position:sticky;top:0;height:100vh;overflow:auto;padding:16px 12px;border-right:1px solid var(--line);background:var(--side)}
+  nav b{color:var(--gold-lt);font-size:1.1rem;display:block;margin:0 6px 12px}
+  .kinds{display:flex;gap:6px;margin-bottom:10px}
+  .kinds button{flex:1;background:var(--btn2);color:var(--muted);border:1px solid var(--line);border-radius:9px;padding:7px 6px;font:600 .8rem inherit;font-family:inherit;cursor:pointer}
+  .kinds button[aria-pressed=true]{color:var(--gold-lt);border-color:var(--gold)}
+  input{width:100%;background:var(--inset);color:var(--cream);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;margin-bottom:10px}
+  nav a{display:block;color:var(--cream);text-decoration:none;padding:6px 8px;border-radius:8px;font-weight:600;font-size:.9rem}
+  nav a.s{font-weight:400;color:var(--muted);padding-left:20px}
+  nav a:hover{background:rgba(var(--gold-rgb),.08)} nav a.now{color:var(--gold-lt);background:rgba(var(--gold-rgb),.14)}
+  main{padding:26px 30px 90px;min-width:0}
+  h1{color:var(--gold-lt);font-size:1.7rem;line-height:1.2;margin-bottom:8px} h2{font-size:1.2rem;margin:34px 0 10px}
+  main a{color:var(--gold-lt)} .intro,.then,figcaption{color:var(--muted)} p{margin-bottom:10px}
+  code{font:.88em ui-monospace,monospace;background:var(--inset);border:1px solid var(--line);border-radius:5px;padding:0 4px;overflow-wrap:anywhere}
+  pre{font:.84rem/1.55 ui-monospace,monospace;background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px;overflow-x:auto}
+  .box{border-left:4px solid var(--info);background:var(--panel);border-radius:0 10px 10px 0;padding:10px 14px;margin-bottom:14px} .box b.t{display:block;color:var(--info)}
+  .box.w{border-color:var(--warn)} .box.w b.t{color:var(--warn)}
+  figure{margin:6px 0 18px;text-align:center} main img{max-width:100%;height:auto} figure img{max-height:640px;width:auto;border:1px solid var(--line);border-radius:10px} figcaption{font-size:.86rem;margin-top:6px}
+  .steps{margin-bottom:16px;border-bottom:1px solid var(--line);list-style:none}
+  .steps li{display:grid;grid-template-columns:34px minmax(0,1fr) 330px;gap:0 14px;border-top:1px solid var(--line);padding:14px 0}
+  .steps li>b{width:28px;height:28px;line-height:28px;border-radius:50%;text-align:center;background:var(--gold);color:var(--on-gold)}
+  .steps li>div:nth-child(2):last-child{grid-column:2/4}
+  .steps svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:8px}
+  .then::before{content:"→ ";color:var(--gold)} .steps p:last-child{margin:0}
+  .tab{overflow-x:auto;margin-bottom:16px} table{width:100%;border-collapse:collapse;font-size:.92rem} th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)} th{background:var(--panel);color:var(--muted)} td:first-child{font-weight:600}
+  .none{color:var(--muted);padding:8px}
+  @media(max-width:820px){
+    .wrap{display:block} nav{position:static;height:auto;max-height:46vh;border:0;border-bottom:1px solid var(--line)} main{padding:18px 16px 70px}
+    .steps li{grid-template-columns:34px minmax(0,1fr)} .steps li>div:nth-child(3){grid-column:2;margin-top:10px;max-width:420px}
+  }
+</style></head>
+<body><div class="wrap">
+<nav><b><span data-i18n-c="Guide">Guide</span></b><div class="kinds" id="kinds"></div><input id="q" type="search" autocomplete="off"><div id="toc"></div></nav>
+<main id="page"></main>
+</div>
+<script src="/static/i18n.js"></script>
+<script>
+// The manuals of guide.json, the file behind the PDFs and the Guide of the Control Center.
+const $ = s => document.querySelector(s), esc = SF.esc;
+const lang = typeof SFLANG !== "undefined" && SFLANG === "it" ? "it" : "en";
+const C = en => typeof sfC === "function" ? sfC(en) : en;
+const t = x => typeof x === "string" ? x : x[lang];
+const CROP = [560, 330];
+let guide, marks, which = "user", chapter = "", links = {};
+
+function rich(text, plain) {
+  text = esc(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+  return text.replace(/\*\*(.+?)\*\*/g, (_, w) => !plain && links[w] ? `<a href="#${links[w]}">${w}</a>` : `<b>${w}</b>`);
+}
+const file = name => `/guide/pictures/${lang}/${encodeURIComponent(name)}.webp`;
+// what is around the control to press, with a frame around it
+function crop(name, mark) {
+  const m = marks[name], at = m && mark && m.marks[mark];
+  if (!at) return whole(name);
+  const [W, H] = m.size, [x, y, w, h] = at;
+  const cw = Math.min(W, Math.max(CROP[0], w + 60)), ch = Math.min(H, Math.max(CROP[1], h + 60));
+  const left = Math.min(Math.max(0, x + w / 2 - cw / 2), W - cw), top = Math.min(Math.max(0, y + h / 2 - ch / 2), H - ch);
+  return `<svg viewBox="${left} ${top} ${cw} ${ch}" role="img" aria-label="${esc(mark.replace(/^(@|css=).*/, ""))}"><image href="${file(name)}" width="${W}" height="${H}"/>` +
+    `<rect x="${x - 5}" y="${y - 5}" width="${w + 10}" height="${h + 10}" rx="8" fill="none" stroke="#f0841c" stroke-width="3"/></svg>`;
+}
+// with its size, or the page moves while the pictures arrive
+function whole(name) {
+  const [w, h] = marks[name] ? marks[name].size : ["", ""];
+  return `<img src="${file(name)}" width="${w}" height="${h}" alt="" loading="lazy">`;
+}
+function block(b) {
+  if (b.p) return `<p>${rich(t(b.p))}</p>`;
+  if (b.code) return `<pre>${esc(b.code)}</pre>`;
+  if (b.note) return `<div class="box"><b class="t">${esc(C("Note"))}</b>${rich(t(b.note))}</div>`;
+  if (b.warn) return `<div class="box w"><b class="t">${esc(C("Warning"))}</b>${rich(t(b.warn))}</div>`;
+  if (b.shot) return `<figure>${whole(b.shot)}<figcaption>${rich(t(b.caption))}</figcaption></figure>`;
+  if (b.table) {
+    const [head, ...rows] = b.table.map(r => r.map(c => rich(t(c))));
+    return `<div class="tab"><table><tr><th>${head.join("</th><th>")}</th></tr>${rows.map(r => `<tr><td>${r.join("</td><td>")}</td></tr>`).join("")}</table></div>`;
+  }
+  return `<ol class="steps">${b.steps.map((s, n) => `<li><b>${n + 1}</b><div><p>${rich(t(s.do))}</p>${s.then ? `<p class="then">${rich(t(s.then))}</p>` : ""}</div>` +
+    (s.shot ? `<div>${crop(s.shot, s.mark && t(s.mark))}</div>` : "") + "</li>").join("")}</ol>`;
+}
+// every word a section says in this language, for the search
+function said(x) {
+  if (typeof x === "string") return x + " ";
+  if (!Array.isArray(x) && "it" in x && "en" in x) return x[lang] + " ";
+  return Object.values(x).map(said).join("");
+}
+function toc() {
+  const asked = $("#q").value.toLowerCase().split(/\s+/).filter(Boolean);
+  let out = "";
+  for (const c of guide.manuals[which].chapters) {
+    const secs = c.sections.filter(s => { const w = said(s).toLowerCase(); return asked.every(a => w.includes(a)); });
+    if (!secs.length) continue;
+    out += `<a href="#${which}/${c.id}">${rich(t(c.title), 1)}</a>`;
+    if (asked.length || c.id === chapter)
+      out += secs.map(s => `<a class="s" href="#${which}/${c.id}/${s.id}">${rich(t(s.title), 1)}</a>`).join("");
+  }
+  $("#toc").innerHTML = out || `<div class="none">${esc(C("No results."))}</div>`;
+  document.querySelectorAll("#toc a").forEach(a => a.classList.toggle("now", a.getAttribute("href") === (location.hash || `#${which}/${chapter}`)));
+}
+function show() {
+  const [w, c, s] = decodeURIComponent(location.hash.slice(1)).split("/");
+  which = Object.keys(guide.manuals).find(k => k === w) || which;
+  const all = guide.manuals[which].chapters, ch = all.find(x => x.id === c) || all[0];
+  links = {};
+  for (const x of all) {
+    links[esc(t(x.title))] = `${which}/${x.id}`;
+    for (const y of x.sections) links[esc(t(y.title))] ||= `${which}/${x.id}/${y.id}`;
+  }
+  const page = which + "/" + ch.id;
+  if ($("#page").dataset.page !== page) {
+    chapter = ch.id;
+    $("#page").dataset.page = page;
+    $("#page").innerHTML = `<h1>${rich(t(ch.title), 1)}</h1><p class="intro">${rich(t(ch.intro))}</p>` +
+      ch.sections.map(x => `<h2 id="s-${x.id}">${rich(t(x.title), 1)}</h2>${x.blocks.map(block).join("")}`).join("");
+  }
+  $("#kinds").innerHTML = Object.entries(guide.manuals).map(([k, m]) => `<button data-k="${k}" aria-pressed="${k === which}">${esc(t(m.title))}</button>`).join("");
+  document.querySelectorAll("#kinds button").forEach(b => b.onclick = () => { $("#q").value = ""; location.hash = b.dataset.k; });
+  toc();
+  const at = s && document.getElementById("s-" + s);
+  if (at) at.scrollIntoView(); else scrollTo(0, 0);
+}
+(async () => {
+  await (typeof sfCarica === "function" ? sfCarica() : null);
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n-c]").forEach(e => { e.textContent = C(e.dataset.i18nC); });
+  $("#q").placeholder = C("Search the guide");
+  [guide, marks] = await Promise.all(["/guide/guide.json", `/guide/pictures/${lang}/marks.json`].map(u => fetch(u).then(r => r.json())));
+  $("#q").oninput = toc;
+  addEventListener("hashchange", show);
+  show();
+})();
+</script>
+</body></html>
