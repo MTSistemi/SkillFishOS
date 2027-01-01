@@ -185,11 +185,13 @@ def test_only_our_own_slot_is_removed(tool, tmp_path):
     disk = FakeDisk(tool, "qè")
     tool.add(disk, "qè", it, us)
     disk.keys[0] = ("a key of the owner", "55")          # same number, another key
-    assert tool.remove(disk, "qè") == 0 and "a key of the owner" in disk.words()
+    code = tool.remove(disk, "qè")
+    assert code == 0 and "a key of the owner" in disk.words()
     del disk.keys[0]
     (tmp_path / "note.json").unlink()
     tool.add(disk, "qè", it, us)
-    assert tool.remove(disk, "qè") == 0 and disk.words() == ["qè"]
+    code = tool.remove(disk, "qè")
+    assert code == 0 and disk.words() == ["qè"]
 
 
 @pytest.fixture
