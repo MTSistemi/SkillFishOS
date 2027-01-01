@@ -7,6 +7,7 @@ import importlib.machinery
 import importlib.util
 import os
 import pathlib
+import subprocess
 
 import pytest
 
@@ -240,3 +241,29 @@ def test_a_system_set_aside_is_not_taken_for_the_one_that_starts(tool, tmp_path,
         monkeypatch.setattr(tool, "running", lambda name=name: ("/dev/x", name))
         assert tool.find_root(str(tmp_path), "/dev/x") == "@"
     assert tool.aside(str(tmp_path), "@") == ["@-before-20270102-010101"]
+
+
+def test_subvolumes_inside_the_system(tool, monkeypatch, tmp_path):
+    """A snapshot has an empty folder for each, which cannot be moved: seen on a BC-250."""
+    held = {"@": ["@/.snapshots", "@/var/lib/docker/btrfs/a"], "@/.snapshots": ["@/.snapshots/1/snapshot"], "@/var/lib/docker/btrfs/a": ["@/var/lib/docker/btrfs/a/in"]}
+    for child in sum(held.values(), []):
+        (tmp_path / child).mkdir(parents=True)
+    for stub in (".snapshots", "var/lib/docker/btrfs/a"):
+        (tmp_path / "@-trial" / stub).mkdir(parents=True)
+    done = []
+
+    def run(*command, **_more):
+        what, rest = command[2], [str(x).replace(f"{tmp_path}/", "") for x in command[3:]]
+        out = "".join(f"ID 300 gen 9 top level 256 path {c}\n" for c in held.get(rest[-1], ())) if what == "list" else ""
+        if what != "list":
+            done.append((what, *rest))
+        return subprocess.CompletedProcess(command, 0, out, "")
+    monkeypatch.setattr(tool, "run", run)
+    tool.snapshot(str(tmp_path), "@", "@-trial")
+    assert done == [("snapshot", "@", "@-trial"), ("snapshot", "@/var/lib/docker/btrfs/a", "@-trial/var/lib/docker/btrfs/a"),
+                    ("snapshot", "@/var/lib/docker/btrfs/a/in", "@-trial/var/lib/docker/btrfs/a/in")]
+    assert not (tmp_path / "@-trial/.snapshots").exists() and not (tmp_path / "@-trial/var/lib/docker/btrfs/a").exists()
+    done.clear()
+    monkeypatch.setattr(tool, "running", lambda: (None, ""))
+    tool.delete_subvolume(f"{tmp_path}/@")
+    assert [d[1] for d in done] == ["@/var/lib/docker/btrfs/a/in", "@/var/lib/docker/btrfs/a", "@/.snapshots/1/snapshot", "@/.snapshots", "@"]

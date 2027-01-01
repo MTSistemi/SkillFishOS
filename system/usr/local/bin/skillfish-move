@@ -591,17 +591,38 @@ def aside(top, root_name, mark=BEFORE):
     return sorted(n for n in os.listdir(top) if n.startswith(root_name + mark) and os.path.isdir(f"{top}/{n}/usr"))
 
 
+def nested(top, name):
+    """The subvolumes inside top/name, as paths from top: each after the one that holds it."""
+    for line in run("btrfs", "subvolume", "list", "-o", f"{top}/{name}", check=False).stdout.splitlines():
+        child = line.split(" path ", 1)[-1]
+        if child.startswith(name + "/") and os.path.isdir(f"{top}/{child}"):
+            yield child
+            yield from nested(top, child)
+
+
+def snapshot(top, name, new):
+    """A copy that can be written to. A snapshot stops at the subvolumes inside: it has an
+    empty folder there that cannot even be moved. The snapshots of the system stay with
+    it, the others (containers, virtual machines) are copied too."""
+    run("btrfs", "subvolume", "snapshot", f"{top}/{name}", f"{top}/{new}")
+    for child in nested(top, name):
+        rel = child[len(name) + 1:]
+        if rel.startswith(".snapshots/"):
+            continue
+        with contextlib.suppress(FileNotFoundError):
+            os.rmdir(f"{top}/{new}/{rel}")
+        if rel != ".snapshots":
+            run("btrfs", "subvolume", "snapshot", f"{top}/{child}", f"{top}/{new}/{rel}")
+
+
 def delete_subvolume(path):
     """With the ones inside it. Never the one that is running."""
     here = running()[1]
     if here and os.path.basename(path) == here:
         raise Stop(L("{} è il sistema che sta girando adesso: prima riavvia", "{} is the system running now: restart first").format(here))
-    top = os.path.dirname(path)
-    inside = run("btrfs", "subvolume", "list", "-o", path, check=False).stdout.splitlines()
-    for line in inside:
-        child = line.split(" path ", 1)[-1]
-        if child.startswith(os.path.basename(path) + "/"):
-            delete_subvolume(f"{top}/{child}") if os.path.isdir(f"{top}/{child}") else None
+    top, name = os.path.split(path)
+    for child in reversed(list(nested(top, name))):
+        run("btrfs", "subvolume", "delete", f"{top}/{child}")
     run("btrfs", "subvolume", "delete", path)
 
 
@@ -771,7 +792,9 @@ def add_packages(chroot, root, wanted):
             grow(names[len(names) // 2:])
     grow([p for p in wanted if p in known])
     if good:
-        r = chroot("apt-get", "-y", "-q", "-o", "Dpkg::Options::=--force-confold", "install", *good, check=False)
+        # nobody lives in there yet: one sync at the end is enough, and it is much faster
+        r = chroot("apt-get", "-y", "-q", "-o", "Dpkg::Options::=--force-confold", "-o", "Dpkg::Options::=--force-unsafe-io",
+                   "install", *good, check=False)
         if r.returncode:
             chroot("dpkg", "--configure", "-a", check=False)
             have = Packages(root).installed
@@ -823,7 +846,7 @@ def prepare(top, device, root_name, source, packages_too=True):
         raise Stop(L("{} non contiene una SkillFishOS", "there is no SkillFishOS in {}").format(source))
     try:
         step(2, L("guardo che cosa c'è da portare", "looking at what there is to take along"))
-        run("btrfs", "subvolume", "snapshot", old, new)
+        snapshot(top, root_name, new_name)
         before = f"{new}/{ASIDE}"
         os.mkdir(before, 0o700)
         for name in os.listdir(new):
