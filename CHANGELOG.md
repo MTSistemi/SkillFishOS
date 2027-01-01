@@ -53,6 +53,8 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Hub on the web: reviews are shown in the language of the page, for Flatpak apps that are not installed too, as in the window.
 - Hub on the web: removing a package says first which others go away with it; the Flatpak apps installed by a user (the emulators, for one) are shown as installed, updated and removed; an app just installed is shown as such at once.
 - Status page: the scheduler of our kernel is shown as BORE, not EEVDF.
+- Kernel 7.4.1: on the BC-250 the voltage regulators can be read (12 V in, volts, amperes
+  and degrees of CPU and GPU), with no wire to solder. To be tried on the board.
 - Hub, in the window and in the browser: a search puts the program you asked for first, then what has those words in its name, then the rest by how many people voted it, instead of everything in alphabetical order. The words can be in any order and the keywords given by the author count. Sorting by rating no longer starts with programs that have a single vote.
 - Hub: the Control Center appears with its name, its description and its pictures, not as "skillfish-control-center"; our other packages have a name and a line in your language too. The first page opens with the programs you can open, and the parts of the system are at the end.
 - Hub: a long summary ends with an ellipsis, whole in the tooltip, instead of being cut in the middle of a letter; the menu on the left is as wide as the language needs.

@@ -1,0 +1,5 @@
+# SkillFishOS: the voltage regulators of the BC-250 (patch 0329).
+#
+# A module that loads by itself on that board only. Without this line the new
+# option of the patch has no answer, and the build stops to ask for one.
+CONFIG_SENSORS_BC250_VRM=m
