@@ -1,0 +1,139 @@
+Subject: [PATCH] drm/amd/pm: BC-250, read the 8-core metrics of the newer patched SMU
+
+The current MeiMeiDXEv3 BIOS keeps the stock six-wide SMU metrics tables with
+all eight cores on. It stores 0x67 in Current.Spare and puts cores 6/7 in the
+last 12 bytes of the transfer. We chose the hybrid layout from the core count
+alone, so the clock, power and temperature of the single cores were read from
+the wrong places. The totals, the GPU temperature and the voltages sit at the
+same offsets in both layouts and were right.
+
+Look for the magic value in every transfer. Older builds of that firmware
+never fill the Average table, so Current stands in for it, and they overwrite
+the power of cores 6/7, which is then reported as not available. Boards
+without the magic value are read exactly as before.
+
+After MastaG's patch 0051 (linux-cachyos-bc250), rewritten for our 0125.
+---
+diff --git a/drivers/gpu/drm/amd/pm/swsmu/smu11/cyan_skillfish_ppt.c b/drivers/gpu/drm/amd/pm/swsmu/smu11/cyan_skillfish_ppt.c
+index 8d674e822..ffe441549 100644
+--- a/drivers/gpu/drm/amd/pm/swsmu/smu11/cyan_skillfish_ppt.c
++++ b/drivers/gpu/drm/amd/pm/swsmu/smu11/cyan_skillfish_ppt.c
+@@ -242,6 +242,46 @@ module_param(cs_eight_core_map, bool, 0644);
+ MODULE_PARM_DESC(cs_eight_core_map,
+ 		 "Force 8-core hybrid SMU layout (auto-detected by default; set to 1 to force on)");
+ 
++/*
++ * Newer patched SMU firmware (MeiMeiDXEv3 BIOS) keeps the stock six-wide
++ * tables with all eight cores on: it stores a magic value in Current.Spare and
++ * puts cores 6/7 in the last 12 bytes of the transfer, which the driver does
++ * not use. The core count cannot tell it from the hybrid layout, so the magic
++ * value is looked for in every transfer. Layout found by MastaG
++ * (linux-cachyos-bc250, patch 0051).
++ */
++#define CS_METRICS_TAIL_MAGIC	0x67
++
++struct cyan_skillfish_metrics_tail {
++	uint16_t CoreFrequency[2];
++	uint16_t CorePower[2];
++	uint16_t CoreTemperature[2];
++};
++
++static_assert(offsetof(SmuMetricsTable_t, Spare) == 0x72);
++static_assert(offsetof(SmuMetrics_t, SampleStartTime) +
++	      sizeof(struct cyan_skillfish_metrics_tail) == sizeof(SmuMetrics_t));
++
++static bool cyan_skillfish_metrics_has_tail(const SmuMetrics_t *metrics)
++{
++	return metrics->Current.Spare == CS_METRICS_TAIL_MAGIC;
++}
++
++/*
++ * That firmware clears the Average table after every transfer, and its older
++ * builds never fill it: use Current until there is a sample. The SOC clock is
++ * never 0 in a valid table. Other firmware always gets Average.
++ */
++static const SmuMetricsTable_t *
++cyan_skillfish_metrics_average(const SmuMetrics_t *metrics)
++{
++	if (cyan_skillfish_metrics_has_tail(metrics) &&
++	    !metrics->Average.SocclkFrequency)
++		return &metrics->Current;
++
++	return &metrics->Average;
++}
++
+ static const struct smu_feature_bits cyan_skillfish_dpm_features = {
+ 	.bits = {
+ 		SMU_FEATURE_BIT_INIT(FEATURE_FCLK_DPM_BIT),
+@@ -466,7 +506,7 @@ cyan_skillfish_get_smu_metrics_data(struct smu_context *smu,
+ 		*value = metrics->Current.CurrentSocketPower;
+ 		break;
+ 	case METRICS_AVERAGE_SOCKETPOWER:
+-		*value = metrics->Average.CurrentSocketPower;
++		*value = cyan_skillfish_metrics_average(metrics)->CurrentSocketPower;
+ 		break;
+ 	case METRICS_TEMPERATURE_EDGE:
+ 		*value = metrics->Current.GfxTemperature / 100 *
+@@ -724,6 +764,7 @@ static ssize_t cyan_skillfish_get_gpu_metrics(struct smu_context *smu,
+ 	struct gpu_metrics_v2_2 *gpu_metrics =
+ 		(struct gpu_metrics_v2_2 *)smu_driver_table_ptr(
+ 			smu, SMU_DRIVER_TABLE_GPU_METRICS);
++	const SmuMetricsTable_t *avg;
+ 	SmuMetrics_t metrics;
+ 	uint32_t gfxclk;
+ 	uint32_t gfx_activity;
+@@ -733,6 +774,8 @@ static ssize_t cyan_skillfish_get_gpu_metrics(struct smu_context *smu,
+ 	if (ret)
+ 		return ret;
+ 
++	avg = cyan_skillfish_metrics_average(&metrics);
++
+ 	/* Gfxclk has no slot in the 8-core hybrid Current table (offset 0x44 is
+ 	 * C0Residency[6]); query it from the SMU, falling back to the table. */
+ 	gfxclk = metrics.Current.GfxclkFrequency;
+@@ -757,12 +800,12 @@ static ssize_t cyan_skillfish_get_gpu_metrics(struct smu_context *smu,
+ 	gpu_metrics->average_soc_power = metrics.Current.Power[0];
+ 	gpu_metrics->average_gfx_power = metrics.Current.Power[1];
+ 
+-	gpu_metrics->average_gfxclk_frequency = metrics.Average.GfxclkFrequency;
+-	gpu_metrics->average_socclk_frequency = metrics.Average.SocclkFrequency;
+-	gpu_metrics->average_uclk_frequency = metrics.Average.MemclkFrequency;
+-	gpu_metrics->average_fclk_frequency = metrics.Average.MemclkFrequency;
+-	gpu_metrics->average_vclk_frequency = metrics.Average.VclkFrequency;
+-	gpu_metrics->average_dclk_frequency = metrics.Average.DclkFrequency;
++	gpu_metrics->average_gfxclk_frequency = avg->GfxclkFrequency;
++	gpu_metrics->average_socclk_frequency = avg->SocclkFrequency;
++	gpu_metrics->average_uclk_frequency = avg->MemclkFrequency;
++	gpu_metrics->average_fclk_frequency = avg->MemclkFrequency;
++	gpu_metrics->average_vclk_frequency = avg->VclkFrequency;
++	gpu_metrics->average_dclk_frequency = avg->DclkFrequency;
+ 
+ 	gpu_metrics->current_gfxclk = gfxclk;
+ 	gpu_metrics->current_socclk = metrics.Current.SocclkFrequency;
+@@ -771,7 +814,25 @@ static ssize_t cyan_skillfish_get_gpu_metrics(struct smu_context *smu,
+ 	gpu_metrics->current_vclk = metrics.Current.VclkFrequency;
+ 	gpu_metrics->current_dclk = metrics.Current.DclkFrequency;
+ 
+-	if (cs_eight_core_map || cyan_skillfish_core_count() >= 8) {
++	if (cyan_skillfish_metrics_has_tail(&metrics)) {
++		const struct cyan_skillfish_metrics_tail *tail =
++			(const void *)&metrics.SampleStartTime;
++		int ncores = clamp_t(int, cyan_skillfish_core_count(), 6, 8);
++
++		for (i = 0; i < 6; i++) {
++			gpu_metrics->temperature_core[i] = metrics.Current.CoreTemperature[i];
++			gpu_metrics->average_core_power[i] = avg->CorePower[i];
++			gpu_metrics->current_coreclk[i] = metrics.Current.CoreFrequency[i];
++		}
++		for (i = 6; i < ncores; i++) {
++			gpu_metrics->temperature_core[i] = tail->CoreTemperature[i - 6];
++			gpu_metrics->current_coreclk[i] = tail->CoreFrequency[i - 6];
++			/* SampleStopTime overwrites this power in older builds;
++			 * the ones that do not set Average.Spare to 1. */
++			if (metrics.Average.Spare == 1)
++				gpu_metrics->average_core_power[i] = tail->CorePower[i - 6];
++		}
++	} else if (cs_eight_core_map || cyan_skillfish_core_count() >= 8) {
+ 		/* Interpret the Current table as the 8-core hybrid layout. The
+ 		 * Average table stays six-wide, so per-core power is sourced from
+ 		 * Current (instantaneous, not averaged). Cores with no firmware
