@@ -66,6 +66,12 @@ fi
 [ -f "$CONF" ] || CONF=/etc/skel/.config/conky/skillfish.conf
 [ -f "$CONF" ] || exit 0          # not even the generator managed it: exit
 
+# One panel only. Started twice (from the menu with the panel already up, or by the
+# web page while the login one is waiting) it drew two, one over the other. The last
+# one wins: it has read the newest settings. Only OUR conky goes, the one with this
+# very command line: the user may run another with a configuration of their own.
+pkill -u "$(id -u)" -xf "conky -p 8 -c $CONF" 2>/dev/null || true
+
 # -p 8: wait for the desktop to be ready before drawing.
 # LANG=C.UTF-8: the HUD dates stay uniform in all languages.
 # exec: the PID stays this one, so systemd keeps watching conky instead of seeing

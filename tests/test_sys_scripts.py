@@ -764,6 +764,20 @@ def test_a_hud_configuration_cut_short_does_not_take_the_place_of_the_good_one(b
     assert [p.name for p in box.tmp.glob("skillfish.conf*")] == ["skillfish.conf"], "nothing left behind"
 
 
+def test_a_second_start_of_the_hud_takes_the_place_of_the_first(box):
+    conf = box.tmp / ".config/conky/skillfish.conf"
+    conf.parent.mkdir(parents=True)
+    conf.write_text("-- a configuration\n")
+    box.fake("conky")
+    box.fake("pkill", "exit 1")                                 # nothing was running: not an error
+    r = box.run("env", "HOME=%s" % box.tmp, "sh",
+                box.script(BIN / "skillfish-hud", **{"/usr/local/bin/skillfish-hud-config": box.tmp / "none"}))
+    assert r.returncode == 0, r.stderr
+    killed, started = box.calls.read_text().splitlines()
+    line = "conky -p 8 -c %s" % conf
+    assert killed == "pkill -u %d -xf %s" % (os.getuid(), line) and started == line
+
+
 # --------------------------------------------------------------- Secure Boot --
 @pytest.mark.parametrize("state, enrolled, code, asked", [
     ("SecureBoot enabled", True, 1, False),
