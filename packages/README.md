@@ -63,3 +63,14 @@ about 12 per cent in Cyberpunk with FSR 4 running — but the repository it come
 from (`dmorazasanchez/bc250-fsr4`) carries no licence at all, so we have no
 permission to redistribute the patch or anything built from it. The compute-queue
 fix, which we do ship, is MIT and credited in the package copyright.
+
+## `debian-13`
+
+`extra.sh` makes the packages of Debian that SkillFishOS needs and Debian 13 does not
+have, for our own archive: `libdrm` as it is in sid, `ttyd` and `calamares` rebuilt from
+the source of Debian. Their numbers are lower than those of sid, so nothing changes on a
+machine that runs it.
+
+```
+sudo packages/debian-13/extra.sh <output folder> [libdrm] [ttyd] [calamares]
+```

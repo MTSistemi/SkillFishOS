@@ -69,7 +69,7 @@ ISO_FINALE="SkillFishOS-${VERSIONE}-Aetherium-${NOME_EDIZIONE}-amd64.iso"
 
 echo "=== SkillFish OS Build ==="
 echo "Edition: $EDIZIONE | Kernel: linux-tkg $DESCR"
-echo "Distribution: Debian sid | Desktop: KDE Plasma 6"
+echo "Distribution: Debian 13 | Desktop: KDE Plasma 6"
 echo ""
 
 # The BC-250 hardware list goes only into the board's edition: our Mesa is the
@@ -128,7 +128,7 @@ INDICE="$ARCHIVIO/dists/aetherium/main/binary-amd64/Packages"
 echo ">>> checking the archive ..."
 PKGS=$(curl -fsS --max-time 30 "$INDICE" 2>/dev/null) || {
     echo "The archive does not answer: $INDICE" >&2
-    echo "Without it you get a Debian sid with KDE, not SkillFishOS." >&2
+    echo "Without it you get a Debian with KDE, not SkillFishOS." >&2
     exit 3
 }
 field() {   # field <package> <field>: what the index of our archive says
@@ -149,6 +149,13 @@ for ATTESO in $(cat config/package-lists/*.list.chroot | grep '^skillfish'); do
         echo "GitHub Pages is still publishing: wait a couple of minutes." >&2
         exit 3
     fi
+done
+# Debian 13 lacks these, or has them too old: packages/debian-13/extra.sh makes them for
+# our archive. Without libdrm our Mesa finds no graphics card, and our settings of the
+# installer are for the Calamares of that build.
+for ATTESO in ttyd libdrm2 calamares; do
+    [ -n "$(field "$ATTESO" Version)" ] || {
+        echo "$ATTESO is not in our archive: see packages/debian-13/extra.sh" >&2; exit 3; }
 done
 echo "    archive is fine"
 
@@ -171,6 +178,10 @@ if [ "$DENTRO_BASE" != "$VERSIONE" ]; then
     exit 3
 fi
 echo "    version inside the image: $VERSIONE"
+
+# The priorities of the backports must be there while the packages are installed, and
+# skillfish-base brings them only at the end: live-build reads the same file.
+cp ../system/etc/apt/preferences.d/skillfishos-backports.pref config/archives/skillfishos-backports.pref.chroot
 
 echo ">>> Running auto/config ..."
 bash auto/config

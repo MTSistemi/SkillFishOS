@@ -1,0 +1,32 @@
+Subject: [PATCH] kbuild: let external modules be built with an older compiler
+
+Kconfig asks the compiler of the kernel for its options once, and the answers
+are written in the headers package. Our kernels are built with GCC 16; on
+Debian 13, which has GCC 14, every DKMS module stopped at
+
+  gcc: error: unrecognized command-line option '-fzero-init-padding-bits=all'
+  gcc: error: unrecognized command-line option '-fdiagnostics-show-context=2'
+
+For an external module ask the compiler at hand, as for the other options of
+this file. The kernel itself is built as before.
+---
+--- a/Makefile
++++ b/Makefile
+@@ -1030,7 +1030,7 @@
+ endif
+ 
+ # Explicitly clear padding bits during variable initialization
+-KBUILD_CFLAGS += $(CONFIG_CC_OPT_ZERO_INIT_PADDING_BITS)
++KBUILD_CFLAGS += $(if $(KBUILD_EXTMOD),$(call cc-option,$(CONFIG_CC_OPT_ZERO_INIT_PADDING_BITS)),$(CONFIG_CC_OPT_ZERO_INIT_PADDING_BITS))
+ 
+ # While VLAs have been removed, GCC produces unreachable stack probes
+ # for the randomize_kstack_offset feature. Disable it for all compilers.
+@@ -1039,7 +1039,7 @@
+ KBUILD_CFLAGS	+= $(call cc-option, -fno-stack-clash-protection)
+ 
+ # Get details on warnings generated due to GCC value tracking.
+-KBUILD_CFLAGS	+= $(CONFIG_CC_OPT_DIAGNOSTICS_SHOW_CONTEXT)
++KBUILD_CFLAGS	+= $(if $(KBUILD_EXTMOD),$(call cc-option,$(CONFIG_CC_OPT_DIAGNOSTICS_SHOW_CONTEXT)),$(CONFIG_CC_OPT_DIAGNOSTICS_SHOW_CONTEXT))
+ 
+ # Show inlining notes for __attribute__((warning/error)) call chains.
+ # GCC supports this unconditionally while Clang 23+ provides a flag.

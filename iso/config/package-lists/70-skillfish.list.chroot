@@ -1,5 +1,5 @@
 # SkillFishOS - the packages that make this image the product and not just a
-# Debian sid with KDE on top.
+# Debian with KDE on top.
 #
 # Where the list comes from: the manually installed packages on the development
 # BC-250 (192.168.5.40), the machine we clone to make the release, crossed with

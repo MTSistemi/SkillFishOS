@@ -14,6 +14,7 @@ iso/config/binary
 iso/config/chroot
 iso/config/common
 iso/config/source
+iso/config/archives/skillfishos-backports.pref.chroot
 iso/SkillFishOS-amd64.*
 
 # Kernel build scratch

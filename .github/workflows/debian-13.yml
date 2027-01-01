@@ -5,7 +5,7 @@ name: Debian 13
 on:
   push:
     branches: [main]
-    paths: ['apps/**', 'system/**', 'packages/**', 'tests/**', 'scripts/**', '.github/workflows/debian-13.yml']
+    paths: ['apps/**', 'system/**', 'packages/**', 'tests/**', 'scripts/**', 'iso/**', '.github/workflows/debian-13.yml']
   pull_request:
     branches: [main]
   workflow_dispatch:
