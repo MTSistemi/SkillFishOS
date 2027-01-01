@@ -1653,6 +1653,8 @@ P=skillfish-boot
 # signature and having to sign it with our MOK.
 putdir $P theme/grub/skillfish boot/grub/themes/skillfish
 put $P 0644 system/etc/default/grub.d/80-skillfish-boot.cfg etc/default/grub.d/80-skillfish-boot.cfg
+# the kernel to start once, noted where GRUB can tear the note off
+put $P 0755 system/etc/grub.d/01_skillfish_once etc/grub.d/01_skillfish_once
 put $P 0755 system/usr/local/bin/skillfish-sessione-x11 usr/local/bin/skillfish-sessione-x11
 # ⚠️ Cleaning up the command line. The fragment above ADDS the board parameters
 # only on a BC-250, which is right, but does not remove those that the published

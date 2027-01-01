@@ -6,7 +6,7 @@
 #   uninstall <kver>   COMPLETELY remove a kernel (purge image+headers+modules)
 set -euo pipefail
 ACTION="${1:-}"; KV="${2:-}"
-GCFG=/boot/grub/grub.cfg
+GCFG=${SKF_GRUB_CFG:-/boot/grub/grub.cfg}
 G=/etc/default/grub
 case "$KV" in (''|*/*) echo "bad kernel version"; exit 2;; esac
 
@@ -20,6 +20,18 @@ grub_target() {  # echo the "SUBID>ENTID" (or ENTID) for a kernel version, or fa
   if [ -n "$sub" ]; then echo "${sub}>${ent}"; else echo "$ent"; fi
 }
 regen_grub() { if command -v update-grub >/dev/null 2>&1; then update-grub; else grub-mkconfig -o "$GCFG"; fi; }
+
+# The note for "once" goes on the EFI partition, where GRUB can tear it off whatever the
+# disk is (see /etc/grub.d/01_skillfish_once). In /boot/grub it cannot on btrfs before
+# GRUB 2.14, nor on an encrypted disk: a kernel that hangs would be tried every time.
+ESP=${SKF_ESP:-/boot/efi}
+note_on_esp() {
+  grep -q "skf_once" "$GCFG" 2>/dev/null || return 1
+  [ -n "${SKF_ESP:-}" ] || [ "$(findmnt -nro FSTYPE "$ESP" 2>/dev/null)" = vfat ] || return 1
+  local note="$ESP/skillfish-once.env"
+  { [ -s "$note" ] || grub-editenv "$note" create; } &&
+    grub-editenv "$note" set "skf_once=$1" && sync -f "$note"
+}
 
 case "$ACTION" in
   default)
@@ -38,7 +50,7 @@ case "$ACTION" in
   once)
     [ -e "/boot/vmlinuz-${KV}" ] || { echo "no such kernel: ${KV}"; exit 2; }
     TARGET=$(grub_target "$KV") || { echo "no GRUB entry for ${KV}"; exit 3; }
-    grub-reboot "${TARGET}"
+    note_on_esp "${TARGET}" || grub-reboot "${TARGET}"
     echo "OK boot-once=${KV}"
     ;;
 

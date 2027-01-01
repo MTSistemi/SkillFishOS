@@ -31,6 +31,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The Dolby package works with several versions of WirePlumber, the one of Debian 13 included, and no longer holds back its updates. Its two files moved out of `/etc`.
 
 ### Fixed
+- *Boot once* in the Kernel section: on btrfs with an older GRUB, and on an encrypted disk, a kernel that hung was started again at every power on. Now it is tried once.
 - The core unlock that runs before GRUB can no longer restart a board for ever: after two tries it steps aside and the board starts with 6 cores. Boards whose missing cores may really be broken are left alone.
 - Sunshine: its settings page, opened from another computer, refused to save with *CSRF Protection Error*. The addresses of the machine are now trusted; other sites stay blocked.
 - FSR 4 could flicker and stay coarse until the next restart, as seen on a BC-250 of the community: its compute shaders got wrong wave numbers (Mesa patch by erewego).
@@ -38,6 +39,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - A video in the browser, or any steady movement on the desktop, held the GPU of the BC-250 at 2100 MHz: 84 W instead of 34. Games and AI models run as fast as before.
 - ROCm no longer takes the BC-250 down (kernel patch 0325, with 7.4.1).
 - Kernel modules built on the machine (DKMS: the fan, NVIDIA) work with the compiler of Debian 13 too, older than the one of our kernel (with 7.4.1).
+- NVIDIA 550: the driver of Debian 13 builds on our kernel too, and so do the open modules (built, not tried on a card).
 - Starting the HUD when it was already on drew a second panel over the first.
 - Turning AI mode on with Heroic open left the system marked *degraded* five minutes later.
 - `sudo skillfish-rollback`, `skillfish-cu` and the other commands of the guides answered *command not found* since Debian shortened the path of `sudo`.

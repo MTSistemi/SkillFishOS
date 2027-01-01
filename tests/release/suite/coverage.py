@@ -28,6 +28,8 @@ EXECUTABLES = {
     "/usr/lib/skillfishos-kernel/nvidia-dkms-fix": ("run", "/usr/lib/skillfishos-kernel/nvidia-dkms-fix 7.3.8-skillfishos",
         {"out": r"does not need it"}),
     # --- skillfish-base -------------------------------------------------------
+    # a piece of the boot menu: with an EFI partition it prints what reads the note of "once"
+    "/etc/grub.d/01_skillfish_once": ("run", "/etc/grub.d/01_skillfish_once", {}),
     "/etc/kernel/postinst.d/00-skillfish-nct6687": ("manual", "kernel postinst hook: runs when a kernel is installed; covered by the kernel release check"),
     # upstream's overclock search stresses every core for minutes: only --help,
     # which still imports the whole bc250_smu module (the package is complete)

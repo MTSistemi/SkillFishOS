@@ -4,10 +4,16 @@
 # DKMS runs it as PRE_BUILD, inside its own copy of the sources
 # (/var/lib/dkms/<module>/<version>/build). See /etc/dkms/nvidia-current-*.conf.
 #
+# Two steps: the sources of Debian 13 are brought to those of sid (the open module
+# has a patch of its own, tried first: the other one fits there too, but is not
+# enough), then those of sid to Linux 7.4, with one more piece for the open module.
+#
 # It never fails the build by itself: when it has nothing to do, or the patch
 # does not fit, it says so in the DKMS log and leaves the sources alone.
-P=${NVIDIA_FIX_PATCH:-/usr/lib/skillfishos-kernel/nvidia-550-linux-7.4.patch}
+D=${NVIDIA_FIX_DIR:-/usr/lib/skillfishos-kernel}
 say() { echo "skillfishos nvidia fix: $*"; }
+fits() { patch -p1 --dry-run --fuzz=0 -s < "$D/$1" >/dev/null 2>&1; }
+apply() { patch -p1 --fuzz=0 -s < "$D/$1"; }
 
 [ -n "${1:-}" ] || { say "no kernel version given, nothing done"; exit 0; }
 if dpkg --compare-versions "${1%%-*}" lt 7.4; then
@@ -17,8 +23,12 @@ fi
 if grep -q atomic_create_state nvidia-drm/nvidia-drm-crtc.c; then
     say "this driver already supports $1"; exit 0
 fi
-if ! patch -p1 --dry-run --fuzz=0 -s < "$P" >/dev/null 2>&1; then
+for p in nvidia-550-debian-13-open.patch nvidia-550-debian-13.patch; do
+    if fits "$p"; then apply "$p" && say "sources of Debian 13 brought to those of sid"; break; fi
+done
+if ! fits nvidia-550-linux-7.4.patch; then
     say "the patch does not fit this driver version, sources left as they are"; exit 0
 fi
-patch -p1 --fuzz=0 -s < "$P" && say "patched for $1"
+apply nvidia-550-linux-7.4.patch && say "patched for $1"
+if fits nvidia-550-linux-7.4-open.patch; then apply nvidia-550-linux-7.4-open.patch && say "open modules patched too"; fi
 exit 0

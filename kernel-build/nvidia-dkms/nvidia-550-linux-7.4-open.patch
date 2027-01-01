@@ -1,0 +1,20 @@
+NVIDIA 550.163.01, open modules only: build nvidia-uvm on Linux 7.4.
+
+7.4 dropped VM_SPECIAL and renamed is_vm_hugetlb_page() to vma_is_hugetlb(). The
+closed modules do not have this code. By SkillFishOS; built, not tried on a card.
+---
+--- a/nvidia-uvm/uvm_hmm.c
++++ b/nvidia-uvm/uvm_hmm.c
+@@ -3766,6 +3766,12 @@
+     return NV_OK;
+ }
+ 
++// Linux 7.4 dropped both names
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0)
++#define VM_SPECIAL (VM_IO | VM_DONTEXPAND | VM_PFNMAP | VM_MIXEDMAP)
++#define is_vm_hugetlb_page(vma) vma_is_hugetlb(vma)
++#endif
++
+ // TODO: Bug 3660968: Remove this hack as soon as HMM migration is implemented
+ // for VMAs other than anonymous private memory.
+ bool uvm_hmm_must_use_sysmem(uvm_va_block_t *va_block,
