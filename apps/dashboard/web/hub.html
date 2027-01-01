@@ -26,7 +26,7 @@
   .ni .c{margin-left:auto;color:var(--muted);font-size:.76rem}
   .slabel{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;margin:8px 10px 4px}
   .main{flex:1;overflow:auto;padding:16px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px}
   .card{display:flex;gap:12px;background:linear-gradient(160deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;transition:.12s}
   .card:hover{border-color:var(--gold);transform:translateY(-1px)}
   .card .ic{width:48px;height:48px;border-radius:10px;background:var(--inset);display:grid;place-items:center;font-size:1.5rem;flex-shrink:0;overflow:hidden}
@@ -76,7 +76,8 @@
   pre#joblog{background:var(--inset);border:1px solid var(--line);border-radius:8px;padding:8px;font-family:monospace;font-size:.72rem;color:var(--muted);max-height:150px;overflow:auto;white-space:pre-wrap;margin:0}
   .spin{display:inline-block;width:13px;height:13px;border:2px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:sp .8s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
-  @media(max-width:680px){.side{width:64px}.ni span.l,.slabel{display:none}.ni .c{display:none}}
+  @media(max-width:680px){.top{flex-wrap:wrap}.top input{order:9;flex:1 1 100%;max-width:none}.main{padding:12px}
+    .hero{flex-wrap:wrap}.feat{padding:10px}.side{width:64px}.ni span.l,.slabel{display:none}.ni .c{display:none}}
 </style></head>
 <body>
 <div class="top"><b>📦 SkillFishOS Hub</b>

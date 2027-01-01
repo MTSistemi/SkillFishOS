@@ -63,6 +63,7 @@
   #curvabar .gr{flex:1;text-align:center;color:var(--dim);letter-spacing:2px}
   #curvabar .cl{cursor:pointer;color:var(--gold-lt)}
   #curva{display:block;width:100%}
+  #curva,#curvabar,#tira{touch-action:none}   /* a finger moves them, and not the page */
   #tira{position:absolute;right:0;bottom:0;width:15px;height:15px;cursor:nwse-resize}
   footer{display:flex;gap:14px;align-items:flex-end;padding:8px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
   .pset{display:flex;flex-direction:column;gap:2px;font-size:.85rem}
@@ -83,6 +84,17 @@
   #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--field);border:1px solid var(--gold);
          color:var(--cream);padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:30}
   #toast.show{opacity:1}
+  /* a phone: one thing under the other, the curve out of the chart and as wide as the page */
+  @media(max-width:700px){
+    body{height:auto;min-height:100vh;overflow:auto}
+    header{flex-wrap:wrap}
+    main{flex-direction:column;flex:none}
+    #tessere{width:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));max-height:210px}
+    #graf{flex:none;height:220px}
+    #curvabox{position:static;width:100%!important;height:260px;margin-top:10px}
+    #curvabar{height:26px;font-size:.8rem;cursor:default} #curvabar .gr,#tira,#chiudicurva{display:none!important}
+    .bx{min-width:0;width:92vw} .row label{min-width:110px} #uno{width:100%}
+  }
 </style></head>
 <body>
 <header>
@@ -165,7 +177,9 @@ function scala(u,v){
               return m<=0?[0,1]:[m*0.9,m*1.1];}
   return [Math.min(...v),Math.max(...v)];
 }
-function fmt(v,u){return v==null?"—":v.toFixed(DEC[u]!==undefined?DEC[u]:1)+" "+u;}
+function fmt(v,u){return v==null?"—":v.toFixed(DEC[u]!==undefined?DEC[u]:1)+" "+unit(u);}
+// the sensors say C, people read °C
+function unit(u){return u==="C"?"°C":u;}
 
 /* ---------------- the tiles: legend and values together --------------- */
 function rifaiTessere(){
@@ -332,7 +346,7 @@ function apriSerie(k){
   }
   // ⚠️ The unit at the bottom left and large: it is what says what all the other
   // numbers in the box are, and small in a corner nobody reads it.
-  x.fillStyle=SF.c("#d8a849"); x.font="bold 15px system-ui"; x.fillText(s.unita,6,h-8);
+  x.fillStyle=SF.c("#d8a849"); x.font="bold 15px system-ui"; x.fillText(unit(s.unita),6,h-8);
   x.strokeStyle=SF.c(s.col); x.lineWidth=2; x.beginPath();
   let primo=true;
   for(const [t,v] of s.p){
@@ -354,7 +368,7 @@ const PRESET={
 let trascina=-1;
 function areaC(c){return {l:34,t:6,r:c.clientWidth-12,b:c.clientHeight-22};}
 function disegnaCurva(){
-  const c=$("#curva"); c.width=c.clientWidth; c.height=$("#curvabox").clientHeight-17;
+  const c=$("#curva"); c.width=c.clientWidth; c.height=$("#curvabox").clientHeight-$("#curvabar").offsetHeight;
   const x=c.getContext("2d"), a=areaC(c);
   a.b=c.height-22;
   x.clearRect(0,0,c.width,c.height);
@@ -389,12 +403,12 @@ function disegnaCurva(){
   const t=S.stato&&S.stato.temperatura, d=S.stato&&S.stato.duty;
   if(t!=null&&d!=null){const q=px(t,d); x.fillStyle=SF.c("#7fd4ff"); x.beginPath(); x.arc(q[0],q[1],4.5,0,7); x.fill();}
 }
-function puntoVicino(mx,my){
+function puntoVicino(mx,my,finger){
   const c=$("#curva"), a=areaC(c); a.b=c.height-22;
   for(let i=0;i<PUNTI.length;i++){
     const qx=a.l+(Math.max(20,Math.min(100,PUNTI[i][0]))-20)/80*(a.r-a.l);
     const qy=a.b-PUNTI[i][1]/100*(a.b-a.t);
-    if((qx-mx)**2+(qy-my)**2<=144) return i;
+    if((qx-mx)**2+(qy-my)**2<=(finger?26:12)**2) return i;
   }
   return -1;
 }
@@ -412,13 +426,23 @@ function sistemaCurva(){
   document.querySelectorAll("#preset input").forEach(r=>r.checked=false);
   disegnaCurva();
 }
-$("#curva").addEventListener("mousedown",e=>{
-  const r=e.target.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
-  const i=puntoVicino(mx,my);
-  if(e.button===2){ if(i>=0&&PUNTI.length>2){PUNTI.splice(i,1); sistemaCurva();} return; }
-  trascina=i;
+// Pointer events: the mouse, and the finger too. The mouse ones never come while a
+// finger is dragging, and from a phone the curve could not be changed.
+let spostato=false;
+$("#curva").addEventListener("pointerdown",e=>{
+  spostato=false;
+  if(e.button!==0) return;
+  const r=e.target.getBoundingClientRect();
+  trascina=puntoVicino(e.clientX-r.left,e.clientY-r.top,e.pointerType==="touch");
 });
-$("#curva").addEventListener("contextmenu",e=>e.preventDefault());
+// the right button, or a finger held on the point: it goes away
+$("#curva").addEventListener("contextmenu",e=>{
+  e.preventDefault();
+  if(spostato) return;
+  const r=e.target.getBoundingClientRect(), i=puntoVicino(e.clientX-r.left,e.clientY-r.top,e.pointerType==="touch");
+  trascina=-1;
+  if(i>=0&&PUNTI.length>2){ PUNTI.splice(i,1); sistemaCurva(); }
+});
 $("#curva").addEventListener("dblclick",e=>{
   const r=e.target.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
   if(puntoVicino(mx,my)>=0) return;
@@ -426,28 +450,34 @@ $("#curva").addEventListener("dblclick",e=>{
   PUNTI.push(valCurva(mx,my).map((v,i)=>i?Math.round(v):Math.round(v*10)/10));
   sistemaCurva();
 });
-window.addEventListener("mousemove",e=>{
+window.addEventListener("pointermove",e=>{
   if(trascina<0) return;
-  const c=$("#curva"), r=c.getBoundingClientRect();
+  const c=$("#curva"), r=c.getBoundingClientRect(), before=String(PUNTI[trascina]);
   let [t,y]=valCurva(e.clientX-r.left,e.clientY-r.top);
   if(trascina>0) t=Math.max(t,PUNTI[trascina-1][0]+0.5);
   if(trascina<PUNTI.length-1) t=Math.min(t,PUNTI[trascina+1][0]-0.5);
-  PUNTI[trascina]=[Math.round(t*10)/10,Math.round(y)];
+  const p=[Math.round(t*10)/10,Math.round(y)];
+  // a finger that only touches the point is not moving it
+  if(!spostato&&e.pointerType==="touch"&&Math.hypot(p[0]-PUNTI[trascina][0],(p[1]-PUNTI[trascina][1])/2)<2) return;
+  PUNTI[trascina]=p;
+  if(String(p)!==before) spostato=true;
   disegnaCurva();
 });
-window.addEventListener("mouseup",()=>{ if(trascina>=0){trascina=-1; sistemaCurva();} });
+for(const end of ["pointerup","pointercancel"]) window.addEventListener(end,()=>{
+  if(trascina>=0){ trascina=-1; if(spostato) sistemaCurva(); }
+});
 
 /* the bar to move it and the corner to resize it */
 (function(){
   const box=$("#curvabox"); let presa=null, tirata=null;
-  $("#curvabar").addEventListener("mousedown",e=>{
+  $("#curvabar").addEventListener("pointerdown",e=>{
     if(e.target.id==="chiudicurva") return;
     presa={x:e.clientX-box.offsetLeft, y:e.clientY-box.offsetTop};
   });
-  $("#tira").addEventListener("mousedown",e=>{
+  $("#tira").addEventListener("pointerdown",e=>{
     tirata={x:e.clientX,y:e.clientY,w:box.offsetWidth,h:box.offsetHeight}; e.stopPropagation();
   });
-  window.addEventListener("mousemove",e=>{
+  window.addEventListener("pointermove",e=>{
     const par=$("#area");
     if(presa){
       // always inside the edges: a box left outside cannot be grabbed again
@@ -459,7 +489,7 @@ window.addEventListener("mouseup",()=>{ if(trascina>=0){trascina=-1; sistemaCurv
       disegnaCurva();
     }
   });
-  window.addEventListener("mouseup",()=>{presa=null;tirata=null;});
+  for(const end of ["pointerup","pointercancel"]) window.addEventListener(end,()=>{presa=null;tirata=null;});
   $("#chiudicurva").onclick=()=>{
     const c=$("#curva"), t=$("#tira"), aperto=c.style.display!=="none";
     c.style.display=aperto?"none":"block"; t.style.display=aperto?"none":"block";

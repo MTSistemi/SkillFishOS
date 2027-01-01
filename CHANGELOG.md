@@ -48,6 +48,8 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - `skillfish-memcfg set` tries again a memory size that the firmware refused; it used to answer that it was already so.
 - The GPU clock of NVIDIA cards with the nouveau driver was never read.
 - Kernel section: with a plain and an *-x64* kernel of the same version, both could be marked as the default, and removing one could reset the choice of the other. Versions are sorted by number, and a default kept by GRUB itself is recognised.
+- Pages for the phone: the curves of the fan and of the GPU voltage are changed with a finger (hold a point to remove it), and the pages of the fan, of the panel and of the Hub fit a narrow screen.
+- Page of the desktop panel on the web: all in Italian for who uses it in Italian (half was in English), and its entries are moved with two buttons too, since a finger cannot always drag them. Names and descriptions of the profiles are translated.
 - Hub on the web: reviews are shown in the language of the page, for Flatpak apps that are not installed too, as in the window.
 - Hub on the web: removing a package says first which others go away with it; the Flatpak apps installed by a user (the emulators, for one) are shown as installed, updated and removed; an app just installed is shown as such at once.
 - Status page: the scheduler of our kernel is shown as BORE, not EEVDF.

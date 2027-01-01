@@ -41,7 +41,7 @@ async function carica(){
   const r=await api("/api/profili"); if(!r||!r.ok){ toast(r.error); return; }
   const g=$("#grid"); g.innerHTML="";
   for(const [k,p] of Object.entries(r.profili||{})){
-    const nome=(IT?p.nome_it:p.nome_en)||p.nome||k, desc=(IT?p.desc_it:p.desc_en)||p.desc||"";
+    const nome=(IT?p.nome_it:C(p.nome_en||""))||p.nome||k, desc=(IT?p.desc_it:C(p.desc_en||""))||p.desc||"";
     const d=document.createElement("div"); d.className="panel";
     d.innerHTML='<h3>'+esc(nome)+(r.attivo===k?' <span class="badge">'+C("active")+'</span>':'')+'</h3>'+
       (desc?'<div class="stub" style="margin:0 0 6px">'+esc(desc)+'</div>':'')+
