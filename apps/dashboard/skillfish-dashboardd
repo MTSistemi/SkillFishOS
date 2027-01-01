@@ -2112,14 +2112,15 @@ def hub_categories():
 _SNAPS = {}
 
 
-def hub_app(key):
+def hub_app(key, lang="en"):
     a = HUBCAT["by_key"].get(key) or _SNAPS.get(key)
     if not a:
         return {"ok": False, "error": "App not found."}
     a = dict(a)
     a["iloc"] = bool(a.get("icon_local"))
     try:
-        p = subprocess.run([HUB_CATALOG, "reviews", a.get("id", ""), a.get("ver", "")],
+        newest = (a.get("releases") or [[""]])[0][0]
+        p = subprocess.run([HUB_CATALOG, "reviews", a.get("id", ""), a.get("ver") or newest or "", lang],
                            capture_output=True, text=True, timeout=20)
         a["reviews"] = json.loads(p.stdout)
     except Exception:
@@ -4398,7 +4399,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self._guard("hub"):
                 return
             key = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("key", [""])[0]
-            return self._json(200, hub_app(key))
+            return self._json(200, hub_app(key, self._lang()))
         if path == "/api/hub/icon":
             if not self._guard("hub"):
                 return
