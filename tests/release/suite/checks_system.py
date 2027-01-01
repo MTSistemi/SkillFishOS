@@ -3,7 +3,11 @@ AppStream cards and menu entries."""
 import glob
 import json
 import os
+import pwd
 import re
+import tempfile
+import time
+import wave
 
 import coverage
 from common import Skip, check, files_of, our_packages, read_text, sh
@@ -383,6 +387,56 @@ def t_gpu_checker(ctx):
     return "one round of compute, results right"
 
 
+DOLBY_PCM = "/proc/asound/Generic/pcm3p/sub0/status"
+DOLBY_MAX_DELAY = 7000      # frames at 48 kHz, 146 ms
+
+
+def _dolby_delay(seconds):
+    """Highest delay, in frames, of the Dolby output over this time."""
+    top, end = 0, time.monotonic() + seconds
+    while time.monotonic() < end:
+        m = re.search(r"^delay\s*:\s*(\d+)", read_text(DOLBY_PCM), re.M)
+        top = max(top, int(m.group(1)) if m else 0)
+        time.sleep(0.05)
+    return top
+
+
+def t_dolby_delay(ctx):
+    """Up to 26.12.7 every sound that started left some 1500 more frames waiting
+    in the Dolby output: after nine of them the audio came 337 ms late, and never
+    caught up (measured 01/01/2027: 14907-16180 frames, 1088-2514 corrected, 5512
+    at most in a game). Nine short silences play here, so nobody hears them."""
+    if "skillfish-audio-dolby" not in our_packages():
+        raise Skip("skillfish-audio-dolby is not installed here")
+    runs = [d for d in glob.glob("/run/user/[0-9]*/pipewire-0") if not d.startswith("/run/user/0/")]
+    for sock in runs:
+        home = os.path.dirname(sock)
+        user = pwd.getpwuid(os.stat(home).st_uid).pw_name
+        as_user = "runuser -u %s -- env XDG_RUNTIME_DIR=%s " % (user, home)
+        rc, out, _ = sh(as_user + "wpctl inspect @DEFAULT_AUDIO_SINK@", 15)
+        if rc == 0 and 'node.name = "bc250_ac3"' in out:
+            break
+    else:
+        raise Skip("Dolby Digital is not the output in use")
+    if not os.path.exists(DOLBY_PCM) or "RUNNING" not in read_text(DOLBY_PCM):
+        raise Skip("the Dolby output is not open: no screen or receiver with audio")
+    with tempfile.NamedTemporaryFile(suffix=".wav") as f:
+        with wave.open(f, "wb") as w:
+            w.setparams((2, 2, 48000, 0, "NONE", ""))
+            w.writeframes(bytes(4 * 48000))
+        f.flush()
+        os.chmod(f.name, 0o644)
+        before = _dolby_delay(0.4)
+        for _ in range(9):
+            rc, _, err = sh(as_user + "timeout 0.8 pw-play --latency=8192 " + f.name, 15)
+            check(rc in (0, 124), "pw-play exit %d: %s" % (rc, err.strip()[-300:]))
+            time.sleep(0.5)
+    after = _dolby_delay(0.8)
+    check(after <= DOLBY_MAX_DELAY, "the delay grows at every sound: %d frames before, %d (%d ms) after nine"
+          % (before, after, after // 48))
+    return "%d ms before, %d ms after nine sounds" % (before // 48, after // 48)
+
+
 def run(ctx):
     ctx.run("CPUs: all online before the check", t_all_cpus_online, ctx)
     ctx.run("packages: all at the release version", t_versions, ctx)
@@ -400,6 +454,7 @@ def run(ctx):
     ctx.run("amdgpu: GPU recovery not switched off", t_gpu_recovery, ctx)
     ctx.run("V/F governor: floor changes by reload, not restart", t_governor_reload, ctx)
     ctx.run("flatpaks: only one Mesa inside Steam and Heroic", t_flatpak_one_mesa, ctx)
+    ctx.run("Dolby Digital: the delay does not grow", t_dolby_delay, ctx)
     ctx.run("kernel: the package that brings new kernels is installed", t_kernel_package, ctx)
     ctx.run("AppStream cards valid", t_metainfo, ctx)
     ctx.run("menu entries point at real programs", t_desktop_entries, ctx)
