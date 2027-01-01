@@ -1718,6 +1718,7 @@
  "there is no snapshot %s. Try: %s --list": "não existe o snapshot %s. Tente: %s --list",
  "there is no subvolume «%s» on %s": "não existe o subvolume «%s» em %s",
  "there was nothing to delete": "não havia nada para apagar",
+ "this WirePlumber is not one we know yet: the Dolby output stays off until the next update of the package": "ainda não conhecemos este WirePlumber: a saída Dolby fica desligada até à próxima atualização do pacote",
  "this kernel does not let SMT be switched": "este kernel não permite mudar o SMT",
  "this kernel has no sched_ext": "este kernel não tem sched_ext",
  "this machine does not provide this reading": "esta máquina não fornece esta leitura",

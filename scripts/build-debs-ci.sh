@@ -600,28 +600,44 @@ chmod 0755 "$OUT/$P/DEBIAN/postinst"
 P=skillfish-audio-dolby
 # Real-time Dolby Digital 5.1 over HDMI/DisplayPort (MastaG/bc250-dual-audio):
 # a second sink that encodes AC-3 live for receivers that only take Dolby.
-# The ALSA monitor override is rebased on WirePlumber 0.5.21 EXACTLY, hence
-# the pinned dependency: it replaces the stock monitors/alsa.lua, so a WirePlumber
-# that changes that file needs the override rebased first. Moved from 0.5.17 on
-# 2026-10-06, when sid dropped 0.5.17 and the package could no longer be
-# installed anywhere it was not already; from 0.5.18 to 0.5.21 on 2026-12-29 for the
-# same reason. License asked to the author (issue #1,
-# 2026-09-11).
+# The ALSA monitor script replaces the one of WirePlumber, so there is one for each
+# version we know, each made from that very file, and skillfish-dolby-select picks:
+# at the installation, and again when dpkg unpacks a different original (the
+# trigger). A WirePlumber we do not know switches the Dolby output off instead of
+# being held back. Up to 26.12.7 the package asked for one exact version: it could
+# not be installed on Debian 13, and had to be rebuilt at every WirePlumber of sid.
+# License asked to the author (issue #1, 2026-09-11).
 put $P 0644 system/etc/alsa/conf.d/61-bc250-a52.conf                          etc/alsa/conf.d/61-bc250-a52.conf
-put $P 0644 system/etc/pipewire/pipewire.conf.d/60-bc250-ac3-output.conf      etc/pipewire/pipewire.conf.d/60-bc250-ac3-output.conf
-put $P 0644 system/etc/wireplumber/wireplumber.conf.d/50-bc250-audio.conf     etc/wireplumber/wireplumber.conf.d/50-bc250-audio.conf
 put $P 0644 system/usr/local/share/wireplumber/scripts/90-bc250-audio-mode.lua usr/local/share/wireplumber/scripts/90-bc250-audio-mode.lua
-put $P 0644 system/usr/local/share/wireplumber/scripts/monitors/alsa.lua      usr/local/share/wireplumber/scripts/monitors/alsa.lua
+putdir $P   system/usr/share/skillfish-audio-dolby                            usr/share/skillfish-audio-dolby
+put $P 0755 system/usr/lib/skillfish/skillfish-dolby-select                   usr/lib/skillfish/skillfish-dolby-select
 put $P 0644 system/usr/share/doc/skillfish-audio-dolby/README.upstream.md     usr/share/doc/skillfish-audio-dolby/README.upstream.md
 put $P 0644 system/usr/share/doc/skillfish-audio-dolby/UPSTREAM-COMMIT        usr/share/doc/skillfish-audio-dolby/UPSTREAM-COMMIT
 put $P 0644 system/usr/share/doc/skillfish-audio-dolby/CHANGES.SkillFishOS   usr/share/doc/skillfish-audio-dolby/CHANGES.SkillFishOS
-ctrl $P "wireplumber (>= 0.5.21), wireplumber (<< 0.5.22), pipewire-audio, libasound2-plugins" "SkillFishOS Dolby Digital 5.1 - live AC-3 encoding over HDMI/DisplayPort" \
+ctrl $P "wireplumber (>= 0.5.12), pipewire-audio, libasound2-plugins" "SkillFishOS Dolby Digital 5.1 - live AC-3 encoding over HDMI/DisplayPort" \
   "Adds a second audio output, Dolby Digital 5.1 (AC3), that encodes the six
 channels live at 640 kbps for AV receivers, soundbars and TVs that do not take
 multichannel PCM. The normal HDMI/DisplayPort output stays as it is. Pick the
 output in the system settings, it applies to every program. Work of MastaG
 (bc250-dual-audio), packaged by SkillFishOS. Log out and in once after
 installing."
+echo "interest-noawait /usr/share/wireplumber/scripts/monitors/alsa.lua" > "$OUT/$P/DEBIAN/triggers"
+# Up to 26.12.7 the two configuration files were in /etc, where nothing could
+# switch them off. One changed by hand is kept there as .dpkg-bak.
+cat > "$OUT/$P/DEBIAN/preinst" <<'DOLBY'
+#!/bin/sh
+set -e
+for f in /etc/wireplumber/wireplumber.conf.d/50-bc250-audio.conf /etc/pipewire/pipewire.conf.d/60-bc250-ac3-output.conf; do
+    dpkg-maintscript-helper rm_conffile "$f" 26.12.8~ skillfish-audio-dolby -- "$@"
+done
+#CHOOSE#
+exit 0
+DOLBY
+for s in postinst postrm prerm; do cp "$OUT/$P/DEBIAN/preinst" "$OUT/$P/DEBIAN/$s"; done
+sed -i 's|^#CHOOSE#$|case "$1" in configure\|triggered) /usr/lib/skillfish/skillfish-dolby-select ;; esac|' "$OUT/$P/DEBIAN/postinst"
+sed -i 's|^#CHOOSE#$|[ "$1" != remove ] \|\| /usr/lib/skillfish/skillfish-dolby-select --remove|' "$OUT/$P/DEBIAN/prerm"
+sed -i '/^#CHOOSE#$/d' "$OUT/$P/DEBIAN/preinst" "$OUT/$P/DEBIAN/postrm"
+chmod 0755 "$OUT/$P/DEBIAN/"{preinst,postinst,postrm,prerm}
 
 P=skillfish-scx
 put $P 0755 vendor/scx/scx_bpfland                        usr/lib/skillfish-scx/scx_bpfland
@@ -2710,7 +2726,8 @@ check skillfish-hub_${VER}_all.deb ./usr/local/lib/skillfish/hub-comune.sh 'syst
 # itself: two implementations of that would sooner or later disagree about what
 # is installed.
 check skillfish-control-center_${VER}_all.deb ./usr/share/polkit-1/actions/os.skillfish.control-center.policy '<allow_active>auth_admin_keep</allow_active>'
-check skillfish-audio-dolby_${VER}_all.deb ./usr/local/share/wireplumber/scripts/monitors/alsa.lua 'bc250'
+check skillfish-audio-dolby_${VER}_all.deb ./usr/share/skillfish-audio-dolby/alsa-0.5.21.lua 'bc250'
+check skillfish-audio-dolby_${VER}_all.deb ./usr/share/skillfish-audio-dolby/alsa-0.5.12.lua 'bc250'
 notcheck skillfish-control-center_${VER}_all.deb ./usr/share/polkit-1/actions/os.skillfish.control-center.policy '<allow_any>yes</allow_any>'
 check skillfish-control-center_${VER}_all.deb ./usr/local/bin/skillfish-cc-helper 'gov-prova'
 # FreeFG: the pinned release with its hash, and the command the page and the terminal use

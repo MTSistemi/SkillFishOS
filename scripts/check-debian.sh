@@ -12,8 +12,7 @@ set -u
 DEBS=$(realpath "${1:?folder with the .deb files}")
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # package=why it cannot be installed here yet
-KNOWN="${KNOWN-skillfish-audio-dolby=the monitor script is the one of WirePlumber 0.5.21
-skillfish-mesa-gfx1013=the published one is built on sid (glibc 2.43); the next one wants libdrm 2.4.133, which is not in Debian 13}"
+KNOWN="${KNOWN-skillfish-mesa-gfx1013=the published one is built on sid (glibc 2.43); the next one wants libdrm 2.4.133, which is not in Debian 13}"
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 
 work=$(mktemp -d); chmod 755 "$work"
@@ -60,6 +59,14 @@ while IFS= read -r -d '' f; do
   [ -z "$new" ] || { echo "TOO NEW         ${f#"$work/tree"}: $new"; bad=1; }
 done < <(find "$work/tree" -type f -size +3k ! -name '*.png' ! -name '*.svg' ! -name '*.json' -print0)
 echo "$n programs and libraries looked at"
+
+echo "== the Dolby output and the WirePlumber of this Debian"
+(cd "$work/hand" && apt-get -qq download wireplumber && dpkg-deb -x wireplumber_*.deb "$work/wp")
+cp -a "$work/tree/usr/share/skillfish-audio-dolby" "$work/wp/usr/share/"
+if DOLBY_ROOT="$work/wp" sh "$work/tree/usr/lib/skillfish/skillfish-dolby-select"; then
+  DOLBY_ROOT="$work/wp" sh "$work/tree/usr/lib/skillfish/skillfish-dolby-select" --status || {
+    echo "NO SCRIPT        for $(cd "$work/hand" && ls wireplumber_*.deb): see CHANGES.SkillFishOS"; bad=1; }
+else bad=1; fi
 
 echo "== the Control Center, from its package"
 mkdir -p /usr/share/skillfish && cp -a "$work/tree/usr/share/skillfish/." /usr/share/skillfish/

@@ -1,0 +1,66 @@
+#!/bin/sh
+# Chooses the ALSA monitor script of the Dolby output that fits this WirePlumber.
+#
+#     skillfish-dolby-select            choose again and set the links (as root)
+#     skillfish-dolby-select --status   say what is in use, without changing anything
+#     skillfish-dolby-select --remove   take the links away (package removal)
+#
+# Our script replaces WirePlumber's own monitors/alsa.lua, so it has to be made
+# from the very file of the version installed. stock.sha256 says which of ours
+# goes with which original. Before, the package asked apt for one exact version
+# instead, and held WirePlumber back, or went away, at each new one.
+# With a WirePlumber that is not in the list the Dolby output is switched off: the
+# links go, nothing of ours is loaded, and the sound works as Debian ships it.
+# dpkg runs this again when WirePlumber brings a different file (see the trigger).
+set -eu
+L() { printf '%s' "$2"; }
+# shellcheck disable=SC1091
+[ ! -r /usr/local/lib/skillfish/lang.sh ] || . /usr/local/lib/skillfish/lang.sh
+ROOT=${DOLBY_ROOT:-}
+OURS=/usr/share/skillfish-audio-dolby
+STOCK=$ROOT/usr/share/wireplumber/scripts/monitors/alsa.lua
+MONITOR=$ROOT/usr/local/share/wireplumber/scripts/monitors/alsa.lua
+WIREPLUMBER=$ROOT/usr/share/wireplumber/wireplumber.conf.d/50-bc250-audio.conf
+PIPEWIRE=$ROOT/usr/share/pipewire/pipewire.conf.d/60-bc250-ac3-output.conf
+
+fits() {
+    [ -f "$STOCK" ] || return 1
+    sum=$(sha256sum < "$STOCK"); sum=${sum%% *}
+    script=$(sed -n "s/^$sum  //p" "$ROOT$OURS/stock.sha256")
+    [ -n "$script" ] && [ -f "$ROOT$OURS/$script" ]
+}
+link() {
+    mkdir -p "${2%/*}"
+    ln -sfn "$OURS/$1" "$2"
+}
+off() {
+    for l in "$MONITOR" "$WIREPLUMBER" "$PIPEWIRE"; do
+        [ ! -L "$l" ] || rm -f "$l"
+    done
+}
+
+case "${1:-}" in
+--status)
+    if fits && [ "$(readlink "$MONITOR" 2>/dev/null)" = "$OURS/$script" ]; then
+        echo "on $script"
+    else
+        echo off; exit 1
+    fi
+    ;;
+--remove)
+    off
+    ;;
+"")
+    if fits; then
+        link "$script" "$MONITOR"
+        link wireplumber.conf "$WIREPLUMBER"
+        link pipewire.conf "$PIPEWIRE"
+    else
+        off
+        echo "skillfish-audio-dolby: $(L "questo WirePlumber non è ancora tra quelli che conosciamo: l'uscita Dolby resta spenta fino al prossimo aggiornamento del pacchetto" "this WirePlumber is not one we know yet: the Dolby output stays off until the next update of the package")" >&2
+    fi
+    ;;
+*)
+    echo "usage: $0 [--status|--remove]" >&2; exit 2
+    ;;
+esac

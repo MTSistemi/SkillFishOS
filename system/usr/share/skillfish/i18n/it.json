@@ -1444,6 +1444,7 @@
  "the voltage drops as the clock rises (%d MHz)": "la tensione scende salendo di frequenza (%d MHz)",
  "there is no .gguf model on the disk": "sul disco non c'è nessun modello .gguf",
  "there is no AppImage in the releases.": "non riesco a trovare l'AppImage nelle release.",
+ "this WirePlumber is not one we know yet: the Dolby output stays off until the next update of the package": "questo WirePlumber non è ancora tra quelli che conosciamo: l'uscita Dolby resta spenta fino al prossimo aggiornamento del pacchetto",
  "this kernel does not let SMT be switched": "SMT non controllabile su questo kernel",
  "this kernel has no sched_ext": "questo kernel non ha sched_ext",
  "this machine does not provide this reading": "questa macchina non dà questa lettura",
