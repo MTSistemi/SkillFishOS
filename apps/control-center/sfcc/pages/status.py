@@ -32,6 +32,11 @@ except ImportError:
     # it comes with skillfish-base, which may be older than this window
     health = None
 
+try:
+    import next_release
+except ImportError:
+    next_release = None
+
 CHECK_EVERY = 60            # seconds between two looks at what is out of place
 
 
@@ -75,6 +80,17 @@ class Pagina(PaginaBase):
         self.c_health.hide()
         self.in_health = None
         v.addWidget(self.c_health)
+
+        # --- a release that apt cannot bring: another Debian underneath
+        release = next_release.offered() if next_release else None
+        if release:
+            self.c_next = Scheda(L("SkillFishOS {} è pronta", "SkillFishOS {} is ready").format(release["version"]))
+            e = QLabel(L("Poggia su Debian {}, quindi non arriva con i soliti aggiornamenti. Si mette al posto di questa tenendo utenti, file, giochi, programmi e impostazioni, e questa resta nel menu d'avvio finché vuoi.",
+                         "It stands on Debian {}, so it does not come with the usual updates. It takes the place of this one and keeps users, files, games, programs and settings; this one stays in the boot menu as long as you like.").format(release["debian"]))
+            e.setWordWrap(True)
+            self.c_next.aggiungi(e)
+            self.c_next.bottoni((L("Passa alla versione nuova", "Move to the new release"), lambda: self._lancia("skillfish-install", "--next"), True))
+            v.addWidget(self.c_next)
 
         # --- the first thing to do on a new board, until it is done or refused
         self.c_consiglio = Scheda(L("La GPU può andare più veloce", "The GPU can go faster"))
@@ -419,9 +435,9 @@ class Pagina(PaginaBase):
             self._segna_tema()
 
     # ---- actions ---------------------------------------------------------------
-    def _lancia(self, cmd):
+    def _lancia(self, cmd, *arguments):
         try:
-            subprocess.Popen([cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.Popen([cmd, *arguments], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception:
             self.toast(L("%s non è installato", "%s is not installed") % cmd)
 

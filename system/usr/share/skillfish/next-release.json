@@ -1,0 +1,7 @@
+{
+ "about": "A release that cannot arrive through apt: another Debian underneath. Empty version = nothing to offer. Fill it when the ISO is out; it travels in a signed package, so the checksum can be trusted. See docs/BUILD.md.",
+ "version": "",
+ "debian": "13",
+ "bc250": {"urls": [], "sha256": "", "size": 0},
+ "x64": {"urls": [], "sha256": "", "size": 0}
+}

@@ -735,6 +735,78 @@
          }
         }
        ]
+      },
+      {
+       "id": "keep-download",
+       "title": {
+        "it": "Passare alla versione nuova senza chiavetta",
+        "en": "Moving to the new release without a stick"
+       },
+       "blocks": [
+        {
+         "p": {
+          "it": "Quando esce una SkillFishOS costruita su un'altra Debian, i soliti aggiornamenti non bastano per arrivarci. Compare un avviso, e il passaggio si fa da qui: niente chiavetta, e utenti, file, giochi, programmi e impostazioni restano.",
+          "en": "When a SkillFishOS built on another Debian comes out, the usual updates are not enough to get there. A notice appears, and the move is made from here: no stick, and users, files, games, programs and settings stay."
+         }
+        },
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Apri il Control Center (vedi **Aprire il Control Center**): si apre sulla sezione **Stato**. Nel riquadro con il nome della versione nuova premi **Passa alla versione nuova**.",
+            "en": "Open the Control Center (see **Opening the Control Center**): it opens on the **Status** section. In the box with the name of the new release press **Move to the new release**."
+           },
+           "shot": "status-next",
+           "mark": {
+            "it": "Passa alla versione nuova",
+            "en": "Move to the new release"
+           },
+           "then": {
+            "it": "Se il riquadro non c'è, non c'è nessuna versione nuova da scaricare: bastano i soliti aggiornamenti dell'Hub.",
+            "en": "If the box is not there, there is no new release to download: the usual updates of the Hub are enough."
+           }
+          },
+          {
+           "do": {
+            "it": "Leggi quanto c'è da scaricare e premi **Scarica e continua**.",
+            "en": "Read how much there is to download and press **Download and go on**."
+           },
+           "shot": "install-next",
+           "mark": {
+            "it": "Scarica e continua",
+            "en": "Download and go on"
+           },
+           "then": {
+            "it": "Se il pulsante è spento manca spazio: il riquadro sotto dice quanto ne serve. Liberane un po' e riapri la finestra.",
+            "en": "If the button is off there is not enough space: the box below says how much is needed. Free some and open the window again."
+           }
+          },
+          {
+           "do": {
+            "it": "Aspetta che finisca. Intanto puoi usare la scheda.",
+            "en": "Wait until it is done. Meanwhile you can use the board."
+           },
+           "shot": "install-download",
+           "then": {
+            "it": "Se cade la rete o chiudi la finestra non perdi niente: rifai i passi 1 e 2 e riprende da dov'era. Alla fine il file viene controllato da solo; se è arrivato rovinato viene cancellato e basta premere **Riprova**.",
+            "en": "If the network goes down or you close the window nothing is lost: do steps 1 and 2 again and it goes on from where it was. At the end the file is checked by itself; if it arrived damaged it is deleted, and pressing **Try again** is enough."
+           }
+          },
+          {
+           "do": {
+            "it": "Da qui in poi è come con la chiavetta: premi **Aggiorna tenendo tutto**, scrivi la tua password quando te la chiede, e segui **Aggiornare dalla chiavetta tenendo tutto** dal passo 5.",
+            "en": "From here on it is as with the stick: press **Update and keep everything**, type your password when asked, and follow **Updating from the stick and keeping everything** from step 5."
+           }
+          }
+         ]
+        },
+        {
+         "note": {
+          "it": "Il file scaricato resta nella cartella **Scaricati**: quando il sistema nuovo ti va bene puoi cancellarlo.",
+          "en": "The downloaded file stays in the **Downloads** folder: when you are happy with the new system you can delete it."
+         }
+        }
+       ]
       }
      ]
     },

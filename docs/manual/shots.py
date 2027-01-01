@@ -221,6 +221,23 @@ def control_center():
 
     # nor of what is out of place on the machine of the developers
     status.health.findings = lambda: []
+
+    def versions(s):
+        s.r_kernel.setText(KERNEL)
+        s.r_cc.setText(VERSION)
+        s.r_governor.setText("skillfish-vf-governor " + VERSION)
+        s.timer.stop()
+
+    if program == "cc" and (not wanted or "status-next" in wanted):
+        status.next_release.offered = lambda: demo.RELEASE
+        w = cc_window.Finestra("stato")
+        w.resize(1280, 860)
+        w.show()
+        spin(4)
+        versions(w.pagine["stato"])
+        photo("status-next", w)
+        w.close()
+    status.next_release.offered = lambda: None
     w = cc_window.Finestra("stato")
     w.resize(1280, 860)
     w.show()
@@ -247,10 +264,7 @@ def control_center():
 
     go("stato", 4)
     s = page
-    s.r_kernel.setText(KERNEL)
-    s.r_cc.setText(VERSION)
-    s.r_governor.setText("skillfish-vf-governor " + VERSION)
-    s.timer.stop()
+    versions(s)
     photo("status", w)
 
     if not wanted or "report" in wanted:
@@ -376,6 +390,23 @@ def install():
     photo("install-working", f)
     f.finished(0, "")
     photo("install-done", f)
+
+    m.next_release.offered = lambda: demo.RELEASE
+    m.QStandardPaths.writableLocation = lambda _where: "/home/%s/%s" % (people[0], "Scaricati" if lang == "it" else "Downloads")
+    m.os.makedirs = lambda *a, **k: None
+    m.shutil.disk_usage = lambda _folder: type("Disk", (), {"free": 180 * 10 ** 9})
+    f = m.Window(demo.RELEASE["name"])
+    f.show()
+    f.offer()
+    photo("install-next", f)
+    f.run_tool = lambda *a: None
+    f.download()
+    real = os.path.exists, os.path.getsize
+    os.path.exists = lambda p: str(p).endswith(".part") or real[0](p)
+    os.path.getsize = lambda p: 2_310_000_000 if str(p).endswith(".part") else real[1](p)
+    spin(1)
+    photo("install-download", f)
+    os.path.exists, os.path.getsize = real
 
 
 def hud():
