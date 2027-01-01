@@ -32,11 +32,11 @@ Build host: AMD BC-250 (Debian). Tool: https://github.com/Frogging-Family/linux-
 `userpatches/` is not the only set in here, and picking the wrong one gives a
 kernel that boots and is not the one we ship. What each directory is:
 
-- **`userpatches-350/` — the current recipe.** 63 patches; this is what builds
+- **`userpatches-350/` — the current recipe.** 67 patches; this is what builds
   `7.4-skillfishos`. (It built the 7.2 series before; 7.3.4 needed 0207/0208
   rewritten and 0212 added; 7.3.7 needed 0131 rebased and gained 0133; 7.3.8 takes the same series unchanged; 7.4 needed 0113 and 0123 reworked and
   0203 regenerated, dropped 0133 and 0313, which are upstream, and gained 0134;
-  0133-0140 are the Kyty series, added after 7.4.0-1; 0213, 0323 and 0326-0328
+  0133-0140 are the Kyty series, added after 7.4.0-1; 0213, 0323 and 0326-0333
   were added for 7.4.1.) The numbering says where
   each patch comes from:
   - `0100-0126` — Project Ariel (cachenetics): SMU/PMFW message enums, forced
@@ -78,6 +78,14 @@ kernel that boots and is not the one we ship. What each directory is:
     clock, power and temperature of the single cores came from the wrong places.
     Only boards with that BIOS are read differently. Tried on made-up tables: we
     have no board with it.
+  - `0330` — ours: NVMe disks that read a request list 512 bytes at a time. On
+    7.4, behind an IOMMU, they fault (`IO_PAGE_FAULT`), and one report ended with
+    damaged files on btrfs (CachyOS#1263). Mainline lists the drives one by one;
+    we treat them all that way. Drop it when mainline does the same.
+  - `0331-0333` — from the 7.4 fixes of CachyOS, written upstream: a loop that
+    never ended when memory ran out (`list_lru`), the rtw89 send queue that could
+    be freed while in use, old load left behind when a sched_ext scheduler takes
+    over. Drop each one when a 7.4.x release has it: the patch stops applying.
 - **`userpatches/`** — the legacy 16-patch set that built the published 7.2.0
   and 7.2.2 kernels. Kept because it documents what users currently get from
   the APT archive.
@@ -134,7 +142,7 @@ stops itself two seconds after the last read.
 
 ### The x64 twin
 
-The same 63 patches build `-skillfishos-x64` for machines that are not a
+The same 67 patches build `-skillfishos-x64` for machines that are not a
 BC-250: the BC-250 patches are inert elsewhere because they hook that device.
 What changes is `_processor_opt="x86-64"`, the localversion, and
 `config-fragments/skillfish-generic-cpu.myfrag`, which **must** be in place or

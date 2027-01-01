@@ -1,0 +1,46 @@
+From: Mattia Tadini <info@mtsistemi.it>
+Subject: [PATCH] nvme-pci: keep every small PRP list away from the end of its page
+
+Many SSD controllers fetch a PRP list in steps of 512 bytes. nvme-pci hands out
+small lists of 256 bytes, so one that sits in the last 256 bytes of a page makes
+the controller read into the next page. Behind an IOMMU that page is not mapped
+and the command faults:
+
+  nvme 0000:61:00.0: AMD-Vi: Event logged [IO_PAGE_FAULT ...]
+
+On Linux 7.4 this shows up within minutes to hours, on drives of many makes, and
+on one of them btrfs found damaged files. Mainline has a quirk for it,
+NVME_QUIRK_DMAPOOL_ALIGN_512, and adds the drives one by one as somebody reports
+them: a dozen in two weeks, Kingston, ADATA, KIOXIA, WD, Crucial.
+
+Do for every drive what the quirk does for the listed ones. The cost is 256
+bytes per small list, a few KB in all.
+
+Link: https://github.com/CachyOS/linux-cachyos/issues/1263
+Link: https://lore.kernel.org/linux-nvme/20261230033352.10149-1-brianwitte@mailfence.com/
+Signed-off-by: Mattia Tadini <info@mtsistemi.it>
+---
+--- a/drivers/nvme/host/pci.c
++++ b/drivers/nvme/host/pci.c
+@@ -596,7 +596,10 @@ static struct nvme_descriptor_pools *
+ nvme_setup_descriptor_pools(struct nvme_dev *dev, int numa_node)
+ {
+ 	struct nvme_descriptor_pools *pools;
+-	size_t small_align = NVME_SMALL_POOL_SIZE;
++	/* Controllers that read PRP lists 512 bytes at a time are too many to list:
++	 * treat them all like NVME_QUIRK_DMAPOOL_ALIGN_512.
++	 */
++	size_t small_align = 512;
+ 
+ 	if (numa_node == NUMA_NO_NODE)
+ 		numa_node = 0;
+@@ -611,9 +614,6 @@ nvme_setup_descriptor_pools(struct nvme_
+ 	if (!pools->large)
+ 		return ERR_PTR(-ENOMEM);
+ 
+-	if (dev->ctrl.quirks & NVME_QUIRK_DMAPOOL_ALIGN_512)
+-		small_align = 512;
+-
+ 	pools->small = dma_pool_create_node("nvme descriptor small", dev->dev,
+ 			NVME_SMALL_POOL_SIZE, small_align, 0, numa_node);
+ 	if (!pools->small) {
