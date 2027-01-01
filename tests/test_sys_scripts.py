@@ -618,6 +618,22 @@ def first_boot(box, free_mb, network="exit 0"):
     return json.loads((state / "flatpaks-stato.json").read_text())
 
 
+@pytest.mark.parametrize("runtime,kb", [("exit 0", 621900), ("exit 1", 621900 + 1200000)])
+def test_the_bar_knows_how_much_has_to_arrive(box, runtime, kb):
+    # as flatpak 1.18 writes it, with a no-break space before the unit
+    box.fake("flatpak", '''case "$*" in
+"info "*) %s ;;
+*--cached*) echo "Version: 51.1" ;;
+*heroic*) printf ' Download Size: 323.8\\302\\240MB\\nInstalled Size: 621.9\\302\\240MB\\n       Runtime: org.x.Platform/x86_64/26.08\\n' ;;
+*Platform*) printf 'Installed: 1.2\\302\\240GB\\n' ;;
+esac''' % runtime)
+    text = (BIN / "skillfish-install-flatpaks").read_text(encoding="utf-8")
+    s = box.tmp / "size"
+    s.write_text("export LC_ALL=C.UTF-8\n" + text[text.index("remoto() {"):text.index("# The window is told")]
+                 + "peso_atteso com.heroic; echo nothing | peso\n", encoding="utf-8")
+    assert box.run("bash", s).stdout.split() == [str(kb), "0"]
+
+
 def test_no_space_is_said_to_the_window(box):
     d = first_boot(box, 1200)
     assert d["fase"] == "spazio"

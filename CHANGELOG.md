@@ -31,6 +31,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The Dolby package works with several versions of WirePlumber, the one of Debian 13 included, and no longer holds back its updates. Its two files moved out of `/etc`.
 
 ### Fixed
+- First start: the bar of each application shows how much has arrived. It always moved back and forth, because Flatpak had changed the line it was read from.
 - Encrypted installations: with a keyboard that is not American, the first question at power on refused the right passphrase. New installations open with it; on the others run `sudo skillfish-grub-passphrase` once. Characters typed with AltGr, and < and > where they have a key of their own, cannot work there: the installer now says so.
 - *Boot once* in the Kernel section: on btrfs with an older GRUB, and on an encrypted disk, a kernel that hung was started again at every power on. Now it is tried once.
 - The core unlock that runs before GRUB can no longer restart a board for ever: after two tries it steps aside and the board starts with 6 cores. Boards whose missing cores may really be broken are left alone.
