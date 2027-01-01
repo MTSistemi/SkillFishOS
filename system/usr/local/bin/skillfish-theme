@@ -38,33 +38,16 @@ GTK = [("#1a130a", "#191d24"), ("#1b1409", "#181c23"), ("#2a1d0c", "#1f242d"),
        ("#d8a849", "#2fb8a6"), ("#e8c878", "#dce2ea"), ("#f1e3c6", "#e6eaf0"),
        ("216,168,73", "47,184,166")]
 
-TEXT = {
-    "en": {
-        "now": "Theme in use: {}",
-        "other": "a theme that is not ours",
-        "done": "Theme changed to {}. The programs already open take it when they start again.",
-        "missing": "{} is not installed.",
-        "failed": "Plasma did not accept the theme: is this a Plasma session?",
-        "usage": "usage: skillfish-theme [steampunk|abyss]",
-    },
-    "it": {
-        "now": "Tema in uso: {}",
-        "other": "un tema che non è nostro",
-        "done": "Tema cambiato in {}. I programmi già aperti lo prendono quando ripartono.",
-        "missing": "{} non è installato.",
-        "failed": "Plasma non ha accettato il tema: siamo in una sessione di Plasma?",
-        "usage": "uso: skillfish-theme [steampunk|abyss]",
-    },
-}
+sys.path.insert(0, "/usr/share/skillfish")
+try:
+    from i18n import L
+except ImportError:                      # half way through an update: English
+    def L(it, en):
+        return en
 
 
-def text(key, *args):
-    lang = next((os.environ[v] for v in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(v)), "")
-    return TEXT.get(lang[:2], TEXT["en"])[key].format(*args)
-
-
-def say(key, *args, out=sys.stdout):
-    print(text(key, *args), file=out)
+def say(words, *args, out=sys.stdout):
+    print(words.format(*args), file=out)
 
 
 def config():
@@ -191,23 +174,26 @@ def sync():
 def change(theme):
     data = THEMES[theme]
     if not pathlib.Path("/usr/share/plasma/look-and-feel", data["package"]).is_dir():
-        say("missing", data["name"], out=sys.stderr)
+        say(L("{} non è installato.", "{} is not installed."), data["name"], out=sys.stderr)
         return 1
     # the same two keys, written in the home, would beat those of the theme
     for group, key in (("KDE", "widgetStyle"), ("Icons", "Theme")):
         run("kwriteconfig6", "--file", "kdeglobals", "--group", group, "--key", key, "--delete")
     if run("plasma-apply-lookandfeel", "--apply", data["package"]):
-        say("failed", out=sys.stderr)
+        say(L("Plasma non ha accettato il tema: siamo in una sessione di Plasma?",
+              "Plasma did not accept the theme: is this a Plasma session?"), out=sys.stderr)
         return 1
     take_along(theme)
-    say("done", data["name"])
+    say(L("Tema cambiato in {}. I programmi già aperti lo prendono quando ripartono.",
+          "Theme changed to {}. The programs already open take it when they start again."), data["name"])
     return 0
 
 
 def main(args):
     if not args:
         theme = current()
-        say("now", THEMES[theme]["name"] if theme else text("other"))
+        say(L("Tema in uso: {}", "Theme in use: {}"),
+            THEMES[theme]["name"] if theme else L("un tema che non è nostro", "a theme that is not ours"))
         return 0
     if args == ["--sync"]:
         return sync()
@@ -216,7 +202,7 @@ def main(args):
         return 0
     if len(args) == 1 and args[0] in THEMES:
         return change(args[0])
-    say("usage", out=sys.stderr)
+    say(L("uso: skillfish-theme [steampunk|abyss]", "usage: skillfish-theme [steampunk|abyss]"), out=sys.stderr)
     return 2
 
 

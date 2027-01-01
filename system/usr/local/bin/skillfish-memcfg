@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Mattia Tadini e collaboratori SkillFishOS
+# Copyright (C) 2026 Mattia Tadini and the SkillFishOS contributors
 """Reads and changes the BC-250 memory configuration.
 
 WHAT IT IS FOR
