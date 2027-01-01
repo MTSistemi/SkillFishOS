@@ -138,6 +138,10 @@ EXECUTABLES = {
     "/usr/bin/skillfish-gamemode-fine": ("manual", "GameMode end hook; the scx-set test runs it"),
     "/usr/bin/skillfish-gamemode-inizio": ("manual", "GameMode start hook; the scx-set test runs it"),
     "/usr/bin/skillfish-scx": ("run", "skillfish-scx stato", {}),
+    # "off" means there is no script of ours for the WirePlumber of this system: add
+    # one before publishing, see CHANGES.SkillFishOS in the package
+    "/usr/lib/skillfish/skillfish-dolby-select": ("run", "/usr/lib/skillfish/skillfish-dolby-select --status",
+                                                  {"out": r"^on alsa-"}),
     "/usr/lib/skillfish-scx/scx_bpfland": ("manual", "the scheduler itself; loaded by skillfish-scx while a game runs"),
     # --- skillfish-snapshots --------------------------------------------------
     "/usr/local/bin/skillfish-btrfs-manutenzione": ("manual", "btrfs balance and scrub; long"),

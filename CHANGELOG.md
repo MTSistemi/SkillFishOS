@@ -27,6 +27,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - `skillfish-control-center --page fan` opens a section by its English name; `--pagina` still works.
 - The files of the repository have English names. Installed commands, packages and settings keep theirs.
 - Command line tools and notices follow the language of the system, and speak English where there is no translation. All nine languages are there, `skillfish-rollback` included.
+- The Dolby package works with several versions of WirePlumber, the one of Debian 13 included, and no longer holds back its updates. Its two files moved out of `/etc`.
 
 ### Fixed
 - The core unlock that runs before GRUB can no longer restart a board for ever: after two tries it steps aside and the board starts with 6 cores. Boards whose missing cores may really be broken are left alone.

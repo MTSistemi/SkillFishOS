@@ -287,9 +287,13 @@ local function unload_bridge ()
   if encoded_bridge ~= nil then
     log:notice ("unloading " .. tostring (encoded_backend_mode or "encoded") ..
         " bridge")
-    local ok, err = pcall (function () encoded_bridge:unload () end)
-    if not ok then
-      log:warning ("failed to unload encoded bridge: " .. tostring (err))
+    -- WirePlumber 0.5.12 has no unload (): there the module goes as soon as
+    -- nothing refers to it, because WirePlumber collects after every closure.
+    if encoded_bridge.unload ~= nil then
+      local ok, err = pcall (function () encoded_bridge:unload () end)
+      if not ok then
+        log:warning ("failed to unload encoded bridge: " .. tostring (err))
+      end
     end
     encoded_bridge = nil
   end
