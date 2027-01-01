@@ -148,6 +148,13 @@ if [ "$sid_ok" = 1 ]; then
   [ -s "$WORK/removed" ] && echo "Debian has finished rebuilding KDE: everything comes back from the normal sources."
   REQ=$(cat "$WORK/s")
 else
+  # Testing may lend its packages to sid only. On a stable Debian they would be from
+  # another system: there the normal sources have everything, and apt says what is wrong.
+  # (/etc/debian_version is empty on SkillFishOS: what counts is where apt gets Debian.)
+  if ! apt-cache policy base-files | grep -qE " (sid|unstable)/"; then
+    echo; sed -n "/unmet dependencies/,\$p" "$WORK/sim" | head -30
+    die "the normal sources cannot give the desktop back as they are. Nothing has been changed. Please attach this output to https://github.com/MTSistemi/SkillFishOS/issues"
+  fi
   MODE=testing
   # the Qt sid moved to: 6.11 when this was written, whatever is installed now
   QT=$(dpkg-query -W -f='${Version}' libqt6core6t64 2>/dev/null | grep -oE '^[0-9]+\.[0-9]+')
