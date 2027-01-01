@@ -94,7 +94,10 @@ ROOT_OF_ALL = {"bin", "boot", "dev", "etc", "home", "lib", "lib32", "lib64", "li
                "initrd.img", "initrd.img.old", "vmlinuz", "vmlinuz.old", "snap"}
 # packages that are not asked for again: each release has its own
 NOT_PACKAGES = re.compile(r"linux-(image|headers|kbuild)-|skillfish|calamares|live-|grub-|shim-|penguins-eggs|gcc-\d|"
-                          r"firmware-|task-|lib(?!reoffice)")
+                          r"task-|lib(?!reoffice)")
+# what puts the desktop right for a home that goes to an older Plasma and back. The earlier
+# system needs it too, and one from before 26.12.8 does not have it.
+DESKTOP = ("usr/local/bin/skillfish-plasma-settings", "etc/xdg/plasma-workspace/env/skillfish-plasma-settings.sh")
 UNITS = re.compile(r"systemd-|skillfish-live-|getty@|autovt@|dbus-|live-")
 
 
@@ -885,6 +888,14 @@ def check_target(top, root_name):
     return root, mounts
 
 
+def lend(new, old):
+    """The earlier system gets the DESKTOP files of the new one, where it has none."""
+    for name in DESKTOP:
+        if os.path.isfile(f"{new}/{name}") and not os.path.lexists(f"{old}/{name}"):
+            os.makedirs(os.path.dirname(f"{old}/{name}"), exist_ok=True)
+            shutil.copy2(f"{new}/{name}", f"{old}/{name}")
+
+
 def prepare(top, device, root_name, source, packages_too=True):
     """Makes the new system on "<root>-trial". The present one is only read."""
     old, mounts = check_target(top, root_name)
@@ -980,6 +991,7 @@ def prepare(top, device, root_name, source, packages_too=True):
                   "when": datetime.datetime.now().isoformat(timespec="seconds")}
         write(f"{state}/report.json", json.dumps(report, indent=1, ensure_ascii=False) + "\n", 0o600)
         write(f"{new}/var/lib/skillfish/clean-shutdown", datetime.datetime.now().isoformat() + "\n")
+        lend(new, old)
         os.sync()
         return report
     except BaseException:

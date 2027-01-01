@@ -299,3 +299,18 @@ def test_a_program_that_came_from_a_file_is_packed_again(tool, tmp_path, new):
     assert calls[-1][-1] == "/var/cache/skillfish-move/game.deb"
     os.unlink(new / "var/lib/apt/lists/x_Packages")          # no network: nothing is known, and nothing is made up
     assert tool.add_packages(chroot, str(new), ["game"], tool.Packages(str(old))) == ([], ["game"])
+
+
+def test_the_radios_are_not_left_without_firmware(tool):
+    """On a BC-250 the Wi-Fi and the Bluetooth of a USB adapter were gone after the move."""
+    assert not tool.NOT_PACKAGES.match("firmware-realtek")
+    assert tool.NOT_PACKAGES.match("linux-image-amd64")
+
+
+def test_the_earlier_system_learns_to_take_the_desktop_back(tool, tmp_path):
+    new, old = tmp_path / "new", tmp_path / "old"
+    put(new, dict.fromkeys(tool.DESKTOP, "new"))
+    put(old, {tool.DESKTOP[0]: "its own"})
+    tool.lend(str(new), str(old))
+    assert (old / tool.DESKTOP[0]).read_text() == "its own"
+    assert (old / tool.DESKTOP[1]).read_text() == "new"

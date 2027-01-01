@@ -1783,6 +1783,9 @@ putdir $P theme/look-and-feel/org.skillfish.abyss     usr/share/plasma/look-and-
 putdir $P theme/wallpapers-abyss/SkillFishAbyss       usr/share/wallpapers/SkillFishAbyss
 put $P 0644 theme/color-scheme/SkillFishAbyss.colors  usr/share/color-schemes/SkillFishAbyss.colors
 put $P 0644 system/etc/xdg/plasma-workspace/env/skillfish-qt-style.sh etc/xdg/plasma-workspace/env/skillfish-qt-style.sh
+# A home written by the Plasma of sid, on Debian 13: without this the desktop is lost.
+put $P 0755 system/usr/local/bin/skillfish-plasma-settings usr/local/bin/skillfish-plasma-settings
+put $P 0644 system/etc/xdg/plasma-workspace/env/skillfish-plasma-settings.sh etc/xdg/plasma-workspace/env/skillfish-plasma-settings.sh
 # What Plasma does not change with the theme (wallpaper, lock screen, HUD, GTK).
 put $P 0755 system/usr/local/bin/skillfish-theme usr/local/bin/skillfish-theme
 put $P 0644 system/etc/xdg/autostart/skillfish-theme-sync.desktop etc/xdg/autostart/skillfish-theme-sync.desktop
@@ -2615,6 +2618,8 @@ check skillfish-theme_${VER}_all.deb ./usr/share/icons/SkillFishAbyss/index.them
 check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.abyss/contents/defaults ColorScheme=SkillFishAbyss
 check skillfish-theme_${VER}_all.deb ./usr/share/wallpapers/SkillFishAbyss/metadata.json SkillFishAbyss
 check skillfish-theme_${VER}_all.deb ./etc/xdg/plasma-workspace/env/skillfish-qt-style.sh QT_STYLE_OVERRIDE
+check skillfish-theme_${VER}_all.deb ./etc/xdg/plasma-workspace/env/skillfish-plasma-settings.sh skillfish-plasma-settings
+check skillfish-theme_${VER}_all.deb ./usr/local/bin/skillfish-plasma-settings SystrayContainmentId
 check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.steampunk/contents/previews/preview.png PNG
 check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.abyss/contents/previews/preview.png PNG
 check skillfish-theme_${VER}_all.deb ./usr/local/bin/skillfish-theme take_along
