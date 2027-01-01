@@ -35,7 +35,7 @@ command -v flatpak >/dev/null 2>&1 || exit 0
 rimedio() {  # rimedio <app-id> <VARIABLE=value> <why>
     flatpak info "$1" >/dev/null 2>&1 || return 0     # not installed: nothing to do
     if flatpak override --system --show "$1" 2>/dev/null | grep -q "${2%%=*}="; then
-        return 0                                       # c'e' gia'
+        return 0                                       # there already
     fi
     if flatpak override --system --env="$2" "$1" 2>/dev/null; then
         echo "skillfish: $1 -> $2 ($3)"

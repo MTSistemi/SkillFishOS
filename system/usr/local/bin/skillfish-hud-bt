@@ -1,17 +1,17 @@
 #!/bin/bash
-# capture user locale before forcing LANG=C for predictable tool output
-_loc="${LC_ALL:-${LC_MESSAGES:-${LANG:-$LANGUAGE}}}"; case "$_loc" in it*) IT=1;; *) IT=0;; esac
+# the language of the user is read here, before LANG=C makes the tools predictable
+L() { printf '%s' "$2"; }
+[ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh
 export LANG=C
 # With no Bluetooth service running (no adapter in the machine) bluetoothctl waits
 # for it for ever, and conky draws nothing until every command has answered: the
 # whole panel stayed an empty square.
 btctl(){ [ -e /sys/class/bluetooth ] && timeout 2 bluetoothctl "$@" 2>/dev/null </dev/null; }
 norm(){ echo "$1" | tr 'a-f' 'A-F' | tr -d ':_-'; }
-# translate internal category key -> displayed label (IT keys are the internal ones)
+# the label of a category; the names used inside are the Italian ones
 disp(){
-  [ "$IT" = 1 ] && { echo "$1"; return; }
   case "$1" in
-    Tastiera) echo "Keyboard";; Telefono) echo "Phone";; Altro) echo "Other";; *) echo "$1";;
+    Tastiera) L Tastiera Keyboard;; Telefono) L Telefono Phone;; Altro) L Altro Other;; *) printf '%s' "$1";;
   esac
 }
 declare -A BAT
@@ -51,4 +51,5 @@ for c in Gamepad Audio Tastiera Mouse Telefono PC Altro; do
     printf '%s' "${CAT[$c]}"
   fi
 done
-[ "$any" = 0 ] && { [ "$IT" = 1 ] && echo "(nessuno collegato)" || echo "(none connected)"; }
+[ "$any" = 0 ] && echo "$(L "(nessuno collegato)" "(none connected)")"
+exit 0

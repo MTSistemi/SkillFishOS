@@ -43,6 +43,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -156,12 +157,16 @@ def curva(mv_top):
     return fuori
 
 
-def scrivi_curva(punti):
-    scrivi_file(GOV, con_curva(io.open(GOV, encoding="utf-8").read(), punti))
+def riavvia_governor():
     # stop, breathe, restart: the BC-250 SMU hangs on abrupt jumps
     sh("systemctl stop cyan-skillfish-governor")
     time.sleep(2)
     sh("systemctl start cyan-skillfish-governor")
+
+
+def scrivi_curva(punti):
+    scrivi_file(GOV, con_curva(io.open(GOV, encoding="utf-8").read(), punti))
+    riavvia_governor()
     time.sleep(5)
 
 
@@ -261,6 +266,28 @@ def togli_segno():
 
 
 def taratura(rapida=False):
+    u"""The calibration, and the curve of before back if it is interrupted.
+
+    ⚠️ Half an hour is long, and people press Ctrl+C or close the terminal. The value
+    on trial stayed in the configuration, running, until the next start of the board.
+    """
+    def smetti(*_):
+        raise KeyboardInterrupt
+    for s in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(s, smetti)
+    try:
+        return cerca_tensione(rapida)
+    except KeyboardInterrupt:
+        # once is enough: a second one must not stop the way back
+        for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(s, signal.SIG_IGN)
+        if os.path.exists(SEGNAPOSTO):
+            recupero()
+            riavvia_governor()
+        return 130
+
+
+def cerca_tensione(rapida):
     perche = altro_governor() or why_no_check()
     if perche:
         print(perche, file=sys.stderr)
@@ -389,9 +416,7 @@ def ripristina():
         print(msg("non c'e' nessuna curva messa da parte da rimettere", "there is no earlier curve to put back"), file=sys.stderr)
         return 1
     scrivi_file(GOV, io.open(PARTENZA, encoding="utf-8").read())
-    sh("systemctl stop cyan-skillfish-governor")
-    time.sleep(2)
-    sh("systemctl start cyan-skillfish-governor")
+    riavvia_governor()
     togli_segno()
     print(msg("rimessa la curva che c'era prima della taratura", "the curve from before the calibration is back"))
     return 0

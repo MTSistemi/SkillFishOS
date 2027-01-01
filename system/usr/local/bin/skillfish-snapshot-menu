@@ -44,7 +44,7 @@ if [ -r "$CONF_BTRFS" ] && grep -qE '^[[:space:]]*GRUB_BTRFS_DISABLE="?true"?' "
     echo "SkillFishOS: to switch it back on:  skillfish-grub-btrfs riaccendi && update-grub" >&2
     exit 1
 fi
-[ -w "$(dirname "$GRUBCFG")" ] || exit 0     # sola lettura: siamo dentro uno snapshot
+[ -w "$(dirname "$GRUBCFG")" ] || exit 0     # read only: we are inside a snapshot
 
 # fingerprint: the list of existing snapshots. Changes when one is born or dies.
 impronta=$(ls -1 /.snapshots 2>/dev/null | sort | tr '\n' ' ')
@@ -54,8 +54,8 @@ vecchia=$(cat "$MARCA" 2>/dev/null || true)
 mkdir -p "$(dirname "$MARCA")"
 if grub-mkconfig -o "$GRUBCFG" >/dev/null 2>&1; then
     printf '%s' "$impronta" > "$MARCA"
-    n=$(grep -c 'menuentry' /boot/grub/grub-btrfs.cfg 2>/dev/null || echo 0)
-    echo "SkillFishOS: snapshot boot menu updated ($n entries)"
+    n=$(grep -c 'menuentry' /boot/grub/grub-btrfs.cfg 2>/dev/null)
+    echo "SkillFishOS: snapshot boot menu updated (${n:-0} entries)"
 else
     echo "SkillFishOS: could not update the snapshot boot menu" >&2
 fi
