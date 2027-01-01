@@ -181,9 +181,12 @@ class Pad(QObject):
                 except BlockingIOError:
                     continue
                 except OSError:
-                    # unplugged: the others go on
+                    # unplugged: the others go on. Forgotten too, or the same pad back
+                    # under the same name within three seconds would not be looked at
+                    gone = pads.pop(fd).dev
+                    seen.discard(gone.path)
                     try:
-                        pads.pop(fd).dev.close()
+                        gone.close()
                     except OSError:
                         # already gone: nothing left to close
                         pass

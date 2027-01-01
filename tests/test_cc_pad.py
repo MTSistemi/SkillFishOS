@@ -66,6 +66,7 @@ def pads(monkeypatch):
 
     def open_device(path):
         opened.append(path)
+        devices[path].path = path
         return devices[path]
     monkeypatch.setattr(pad.evdev, "list_devices", lambda: list(devices))
     monkeypatch.setattr(pad.evdev, "InputDevice", open_device)
@@ -73,7 +74,7 @@ def pads(monkeypatch):
     def start(**named):
         devices.update(named)
         p = pad.Pad()
-        p.said, p.seen, p.opened = [], [], opened
+        p.said, p.seen, p.opened, p.devices = [], [], opened, devices
         p.tasto.connect(p.said.append)
         p.collegato.connect(p.seen.append)
         made.append(p)
@@ -104,11 +105,13 @@ def test_every_pad_moves_the_window(pads):
     two.send((E.EV_KEY, E.BTN_TR, 1), (E.EV_KEY, E.BTN_TR, 0))
     wait(lambda: p.said == ["ok", "sezione-succ"])
     # one goes, the other still works
+    del p.devices["a"]
     one.unplug()
     wait(lambda: one.closed)
     two.send((E.EV_KEY, E.BTN_EAST, 1), (E.EV_KEY, E.BTN_EAST, 0))
     wait(lambda: p.said[-1] == "indietro")
     assert p.seen == [True, True]
+    del p.devices["b"]
     two.unplug()
     wait(lambda: p.seen == [True, True, False])
 
@@ -140,6 +143,17 @@ def test_the_stick_counts_only_past_the_middle(pads):
     one.send((E.EV_ABS, E.ABS_X, 90), (E.EV_ABS, E.ABS_X, 160), (E.EV_ABS, E.ABS_X, 255), (E.EV_ABS, E.ABS_X, 128))
     wait(lambda: p.said)
     assert p.said == ["destra"]
+
+
+def test_a_pad_back_at_once_under_the_same_name_works(pads):
+    one, again = FakeDev("one"), FakeDev("one")
+    p = pads(a=one)
+    wait(lambda: p.seen == [True])
+    p.devices["a"] = again
+    one.unplug()
+    wait(lambda: p.seen == [True, False, True])
+    again.send((E.EV_KEY, E.BTN_SOUTH, 1), (E.EV_KEY, E.BTN_SOUTH, 0))
+    wait(lambda: p.said == ["ok"])
 
 
 def test_a_device_is_looked_at_once(pads):

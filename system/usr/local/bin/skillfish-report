@@ -78,7 +78,10 @@ PRIVATE = (
     # a pad or a phone carries the name of its owner
     (r"(\binput: ).*( as /devices)", r"\1<name>\2"),
     (r"(\b(?:Product|Manufacturer): ).*", r"\1<name>"),
+    (r"(\bHID v[0-9a-fA-F.]+ [\w ]+ \[).*(\] on )", r"\1<name>\2"),
 )
+# a disk plugged in is mounted under its name. Two blanks end it in a table, a word in a sentence
+MEDIA = r"((?:/run)?/media/[^/\s]+/).+?(?=  |$|/| is | type | \(|: )"
 
 
 def without_private(text, names=None, versions=False):
@@ -87,6 +90,7 @@ def without_private(text, names=None, versions=False):
         if versions and put == "<ip>":
             continue
         text = re.sub(pattern, put, text)
+    text = re.sub(MEDIA, r"\1<label>", text, flags=re.M)
     for name, what in private_names() if names is None else names:
         text = re.sub(r"(?<![\w])%s(?![\w])" % re.escape(name), "<%s>" % what, text, flags=re.I)
     return text
@@ -163,7 +167,7 @@ def disks():
     if not rows:
         return ""
     out = ["Type     Size  Used Avail Use%  Mounted on"]
-    return "\n".join(out + ["%-7s %5s %5s %5s %4s  %s" % (*r, " ".join(where[s])) for s, r in rows.items()])
+    return "\n".join(out + ["%-7s %5s %5s %5s %4s  %s" % (*r, "  ".join(where[s])) for s, r in rows.items()])
 
 
 def graphics():

@@ -54,8 +54,9 @@ ALONE = {"`": "\u0300", "\u00b4": "\u0301", "^": "\u0302", "~": "\u0303", "\u00a
 
 def parse_keymap(text):
     """What ckbcomp prints -> {character or combining mark: (key, level)}, the easiest way
-    to type each."""
-    out = {}
+    to type each. The extra key counts only for what no other key has: "<" is on it even
+    in the American map, and taking it from there hid the comma key with Shift."""
+    out, extra = {}, {}
     for line in text.splitlines():
         m = re.match(r"keycode\s+(\d+)\s*=\s*(.*)", line)
         if not m or int(m.group(1)) > 88:            # the main block: no keypad, no media keys
@@ -67,9 +68,10 @@ def parse_keymap(text):
             u = re.fullmatch(r"\+?U\+([0-9a-fA-F]+)", sym)
             what = chr(int(u.group(1), 16)) if u else DEAD.get(sym)
             level = min(level, ALTGR)
-            if what and (what not in out or level < out[what][1]):
-                out[what] = (key, level)
-    return out
+            into = extra if key == EXTRA else out
+            if what and (what not in into or level < into[what][1]):
+                into[what] = (key, level)
+    return {**extra, **out}
 
 
 def american(keymap):
@@ -81,7 +83,8 @@ def presses(char, keymap):
     """The keys that type this character, or None."""
     if char == " ":
         return [(57, PLAIN)]
-    if char in keymap:
+    # with AltGr GRUB gets nothing: "^" is there in France, and on a dead key too
+    if char in keymap and keymap[char][1] != ALTGR:
         return [keymap[char]]
     mark = ALONE.get(char)
     if mark in keymap:
@@ -89,7 +92,7 @@ def presses(char, keymap):
     parts = unicodedata.normalize("NFD", char)
     if len(parts) == 2 and parts[1] in keymap and parts[0] in keymap:
         return [keymap[parts[1]], keymap[parts[0]]]
-    return None
+    return [keymap[char]] if char in keymap else None
 
 
 def as_grub_reads(text, keymaps, us):
@@ -294,6 +297,12 @@ def add(disk, passphrase, maps, us):
                 "GRUB cannot receive some characters of this passphrase: it ignores the AltGr key and "
                 "the \"< >\" key next to Shift. Choose a passphrase without those characters."),
               file=sys.stderr)
+        if ours(disk) is not None:
+            # not taken away here: with another keyboard setting it may be the one in use
+            print(L("La chiave fatta per la password di prima apre ancora il disco. Per toglierla: "
+                    "sudo skillfish-grub-passphrase --remove",
+                    "The key made for the earlier passphrase still opens the disk. To take it away: "
+                    "sudo skillfish-grub-passphrase --remove"), file=sys.stderr)
         return 3
     old = ours(disk)
     if typed == passphrase:

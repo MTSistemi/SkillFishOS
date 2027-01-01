@@ -30,7 +30,10 @@ def rep(monkeypatch):
     ("nfs: server 192.168.1.20 not responding", "nfs: server <ip> not responding"),
     ("from 2a02:26f7:c9c4:4000::1a and fe80::1", "from <ip> and <ip>"),
     ("from 2a02:26f7:c9c4:4000:12:34:56:78 now", "from <ip> now"),
-    ("FAT-fs (sda1): /media/giovanna/Foto di Rossi", "FAT-fs (sda1): /media/<user>/Foto di <user>"),
+    ("FAT-fs (sda1): /media/giovanna/Foto di Anna", "FAT-fs (sda1): /media/<user>/<label>"),
+    ("The disk /run/media/giovanna/Anna Foto is full at 99%: games", "The disk /run/media/<user>/<label> is full at 99%: games"),
+    ("hid-generic 0005:057E:2009.0003: input,hidraw2: BLUETOOTH HID v80.01 Gamepad [Pad of Anna] on 3c:a6:2f:01:9e:b4",
+     "hid-generic 0005:057E:2009.0003: input,hidraw2: BLUETOOTH HID v80.01 Gamepad [<name>] on <mac>"),
     ("bc250-salotto.local is the name", "<host>.local is the name"),
     ("usb 1-2: SerialNumber: 0123456789ABCDEF", "usb 1-2: SerialNumber: <serial>"),
     ("usb 1-2: Product: Giovanna's iPhone", "usb 1-2: Product: <name>"),
@@ -121,7 +124,10 @@ def test_the_subvolumes_of_a_disk_are_one_line(rep, monkeypatch):
     monkeypatch.setattr(rep, "run", lambda *a, **k: (
         "Filesystem Type Size Used Avail Use% Mounted on\n/dev/nvme0n1p2 btrfs 932G 460G 471G 50% /\n"
         "/dev/nvme0n1p2 btrfs 932G 460G 471G 50% /home\n/dev/sda1 ext4 1T 1G 1T 1% /media/My games"))
-    assert rep.disks().splitlines()[1:] == ["btrfs    932G  460G  471G  50%  / /home", "ext4       1T    1G    1T   1%  /media/My games"]
+    assert rep.disks().splitlines()[1:] == ["btrfs    932G  460G  471G  50%  /  /home", "ext4       1T    1G    1T   1%  /media/My games"]
+    # a label with a blank is told from the next place by the two that part them
+    monkeypatch.setattr(rep, "run", lambda *a, **k: "h\n/dev/sda1 ext4 1T 1G 1T 1% /run/media/me/Anna Foto\n/dev/sda1 ext4 1T 1G 1T 1% /mnt/x")
+    assert rep.without_private(rep.disks(), []).splitlines()[1].endswith("/run/media/me/<label>  /mnt/x")
     monkeypatch.setattr(rep, "run", lambda *a, **k: "")
     assert rep.disks() == ""
 

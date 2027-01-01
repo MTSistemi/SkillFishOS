@@ -5,7 +5,7 @@
 #   build              full app catalogue (apt+flatpak+installed snaps) -> stdout JSON
 #   snap-find <query>  live snap search via snapd -> JSON list of apps
 #   reviews <appid> <ver> [language]   ODRS reviews for one app -> JSON list
-import sys, os, json, glob, subprocess, hashlib, urllib.request, urllib.parse
+import sys, os, json, glob, stat, subprocess, hashlib, urllib.request, urllib.parse
 
 SNAP_SOCK = "/run/snapd.socket"
 ODRS = "https://odrs.gnome.org/1.0/reviews/api"
@@ -43,13 +43,20 @@ def have(x):
     return any(os.access(os.path.join(d, x), os.X_OK) for d in os.environ.get("PATH", "/usr/bin:/bin").split(":"))
 
 
+HOMES = "/home"
+
+
 def flatpak_users():
-    """Who has Flatpaks of their own: [(name, home)]."""
+    """Who has Flatpaks of their own: [(name, home)]. The owner is the one of the home,
+    never of what is inside it: see skillfish-dashboardd."""
     import pwd
     out = []
-    for d in sorted(glob.glob("/home/*/.local/share/flatpak/app")):
+    for d in sorted(glob.glob(HOMES + "/*/.local/share/flatpak/app")):
+        home = d[:-len("/.local/share/flatpak/app")]
         try:
-            out.append((pwd.getpwuid(os.stat(d).st_uid).pw_name, d[:-len("/.local/share/flatpak/app")]))
+            st = os.lstat(home)
+            if stat.S_ISDIR(st.st_mode) and st.st_uid >= 1000:
+                out.append((pwd.getpwuid(st.st_uid).pw_name, home))
         except (OSError, KeyError):
             continue
     return out

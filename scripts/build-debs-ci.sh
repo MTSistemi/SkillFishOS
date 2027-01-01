@@ -316,7 +316,7 @@ put $P 0644 system/etc/systemd/system/skillfish-hub-refresh.timer   etc/systemd/
 put $P 0644 system/usr/lib/systemd/user/skillfish-hub-notify.service usr/lib/systemd/user/skillfish-hub-notify.service
 put $P 0644 system/usr/lib/systemd/user/skillfish-hub-notify.timer   usr/lib/systemd/user/skillfish-hub-notify.timer
 shot $P apps/hub/os.skillfish.hub.metainfo.xml
-ctrl $P "python3, python3-pyqt6, python3-apt, gir1.2-appstream-1.0, appstream, curl, polkitd | policykit-1, fwupd, libnotify-bin, systemd" "SkillFishOS Hub - software centre for APT, Flatpak, Snap and firmware" \
+ctrl $P "python3, python3-pyqt6, python3-apt, skillfish-base (>= $VER), gir1.2-appstream-1.0, appstream, curl, polkitd | policykit-1, fwupd, libnotify-bin, systemd" "SkillFishOS Hub - software centre for APT, Flatpak, Snap and firmware" \
   "One place for apt, Flatpak, Snap and device firmware: search, categories, app
 pages, sources. Updates keep running if the window closes, because the work is
 handed to systemd. Opens .deb and .flatpakref files, and tells you when
@@ -1641,7 +1641,7 @@ put $P 0644 system/usr/share/skillfish/primo-avvio-catalogo.json usr/share/skill
 put $P 0644 apps/first-boot/os.skillfish.primo-avvio.policy usr/share/polkit-1/actions/os.skillfish.primo-avvio.policy
 put $P 0644 system/etc/systemd/system/skillfish-firstboot-flatpaks.service etc/systemd/system/skillfish-firstboot-flatpaks.service
 put $P 0644 system/etc/skel/.config/autostart/skillfish-primo-avvio.desktop etc/skel/.config/autostart/skillfish-primo-avvio.desktop
-ctrl $P "flatpak, polkitd | policykit-1, python3-pyqt6" \
+ctrl $P "flatpak, polkitd | policykit-1, python3-pyqt6, skillfish-base (>= $VER)" \
   "SkillFishOS first boot - choose what to install" \
   "Asks which applications to install on a freshly installed system, then shows
 them being downloaded with a bar each. Nothing is preinstalled and nothing is

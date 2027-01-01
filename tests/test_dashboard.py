@@ -888,6 +888,24 @@ def test_the_web_hub_answers_in_the_order_of_the_window(dash, monkeypatch):
     assert [a["name"] for a in dash.hub_catalog({"ours": "1"})["apps"]] == ["SkillFishOS Hub", "SkillFishOS base"]
 
 
+@pytest.mark.parametrize("program", ["skillfish-dashboardd", "skillfish-hub-catalog"])
+def test_flatpak_never_runs_as_root_on_the_home_of_somebody(program, monkeypatch, tmp_path):
+    source = (ROOT / "apps" / "dashboard" / program).read_text(encoding="utf-8")
+    body = re.search(r'^HOMES = .*?(?=\n\n\ndef (?!flatpak_users))', source, re.S | re.M).group(0)
+    m = {"os": os, "glob": __import__("glob"), "stat": __import__("stat")}
+    exec(body, m)                       # only this function: the catalogue wants AppStream
+    m["HOMES"] = str(tmp_path)
+    (tmp_path / "me/.local/share/flatpak/app").mkdir(parents=True)
+    (tmp_path / "eve/.local/share/flatpak").mkdir(parents=True)
+    (tmp_path / "eve/.local/share/flatpak/app").symlink_to("/usr")      # a folder of root
+    (tmp_path / "me2").symlink_to(tmp_path / "me")
+    me = os.getuid()
+    if me < 1000:
+        assert m["flatpak_users"]() == []
+    else:
+        assert m["flatpak_users"]() == [(ME, str(tmp_path / "eve")), (ME, str(tmp_path / "me"))]
+
+
 def test_what_is_out_of_place_is_asked_once_a_minute(dash, monkeypatch):
     import health
     asked = []

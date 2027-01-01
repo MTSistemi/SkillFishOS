@@ -14,7 +14,7 @@ Signed-off-by: MT Sistemi <info@mtsistemi.it>
 ---
 --- /dev/null
 +++ b/drivers/hwmon/bc250_vrm.c
-@@ -0,0 +1,513 @@
+@@ -0,0 +1,520 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +/*
 + * bc250_vrm - what the voltage regulators of the AMD BC-250 measure
@@ -34,7 +34,8 @@ Signed-off-by: MT Sistemi <info@mtsistemi.it>
 + *    what the next reading is about;
 + *  - all the sensors are read together at most once per second, however many programs
 + *    ask, and the others get the same numbers;
-+ *  - it gives up when the chip stops answering, instead of insisting.
++ *  - when the chip does not answer, whoever asks gets the same error for a second too,
++ *    and after a few of those it is asked once per minute only.
 + *
 + * The embedded controller has two windows of ports. This driver uses the first one,
 + * nct6687 (the fan) the second one, so neither has to wait for the other. The ports
@@ -112,15 +113,19 @@ Signed-off-by: MT Sistemi <info@mtsistemi.it>
 +#define IOUT_MAX		2500	/* 250 A: beyond this it is not a reading */
 +#define IOUT_MIN		(-50)	/* slightly below zero happens when idle */
 +#define RAILS			2	/* PMBus page 0 is the CPU, page 1 the GPU */
-+#define GIVE_UP			5
++#define GIVE_UP			5	/* seconds without an answer */
++#define EVERY			HZ
++#define EVERY_WHEN_DEAD		(60 * HZ)
 +
 +struct vrm {
 +	u16 base;
 +	struct mutex lock;		/* the mailbox and everything below */
 +	u8 cfg1, cfg2;			/* as the firmware left them */
 +	unsigned long read_at;
-+	bool valid;
++	bool asked;			/* read_at means something */
++	int error;			/* of the last time it was asked */
 +	int failures;
++	bool odd[RAILS];		/* a current that cannot be one */
 +	long vin;			/* mV */
 +	long vout[RAILS];		/* mV */
 +	long iout[RAILS];		/* mA */
@@ -237,8 +242,7 @@ Signed-off-by: MT Sistemi <info@mtsistemi.it>
 +		ret = vrm_word(v, PMBUS_READ_TEMP, &temp);
 +	if (ret)
 +		return ret;
-+	if ((s16)iout > IOUT_MAX || (s16)iout < IOUT_MIN)
-+		return -EIO;
++	v->odd[rail] = (s16)iout > IOUT_MAX || (s16)iout < IOUT_MIN;
 +	if (rail == 0)
 +		v->vin = (long)vin * 10;
 +	v->vout[rail] = vout;
@@ -249,12 +253,11 @@ Signed-off-by: MT Sistemi <info@mtsistemi.it>
 +
 +static int vrm_refresh(struct vrm *v)
 +{
++	unsigned long wait = v->failures >= GIVE_UP ? EVERY_WHEN_DEAD : EVERY;
 +	int rail, ret = 0, back;
 +
-+	if (v->failures >= GIVE_UP)
-+		return -EIO;
-+	if (v->valid && time_before(jiffies, v->read_at + HZ))
-+		return 0;
++	if (v->asked && time_before(jiffies, v->read_at + wait))
++		return v->error;
 +
 +	for (rail = 0; rail < RAILS && !ret; rail++)
 +		ret = vrm_read_rail(v, rail);
@@ -263,16 +266,18 @@ Signed-off-by: MT Sistemi <info@mtsistemi.it>
 +	if (!ret)
 +		ret = back;
 +
-+	v->valid = !ret;
-+	if (ret) {
-+		if (++v->failures == GIVE_UP)
-+			pr_warn("the regulator stopped answering (%d), no more readings until the module is loaded again\n",
-+				ret);
-+		return ret;
-+	}
-+	v->failures = 0;
++	v->asked = true;
++	v->error = ret;
 +	v->read_at = jiffies;
-+	return 0;
++	if (!ret) {
++		if (v->failures >= GIVE_UP)
++			pr_info("the regulator answers again\n");
++		v->failures = 0;
++	} else if (v->failures < GIVE_UP && ++v->failures == GIVE_UP) {
++		pr_warn("the regulator stopped answering (%d), it is asked once per minute from now on\n",
++			ret);
++	}
++	return ret;
 +}
 +
 +static int vrm_limits(struct vrm *v)
@@ -325,6 +330,8 @@ Signed-off-by: MT Sistemi <info@mtsistemi.it>
 +
 +	mutex_lock(&v->lock);
 +	ret = vrm_refresh(v);
++	if (!ret && (type == hwmon_curr || type == hwmon_power) && v->odd[channel])
++		ret = -ENODATA;
 +	if (!ret) {
 +		switch (type) {
 +		case hwmon_in:

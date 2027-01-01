@@ -33,6 +33,8 @@ keycode 26 = U+005b U+007b U+005b U+007b
 keycode 30 = +U+0061 +U+0041 +U+0061 +U+0041
 keycode 39 = U+003b U+003a U+003b U+003a
 keycode 44 = +U+007a +U+005a +U+007a +U+005a
+keycode 51 = U+002c U+003c U+002c U+003c
+keycode 52 = U+002e U+003e U+002e U+003e
 keycode 79 = KP_1 U+0031
 keycode 86 = U+003c U+003e U+007c U+00a6
 """
@@ -42,12 +44,16 @@ keycode 18 = +U+0065 +U+0045 U+20ac U+00a2
 keycode 26 = +U+00e8 +U+00e9 U+005b U+007b
 keycode 30 = +U+0061 +U+0041
 keycode 39 = +U+00f2 +U+00e7 U+0040 dead_cedilla
+keycode 51 = U+002c U+003b dead_acute U+00d7
+keycode 52 = U+002e U+003a U+00b7 U+00f7
 keycode 86 = U+003c U+003e U+00ab U+00bb
 """
 FR = """keycode 2 = U+0026 U+0031 U+00b9 U+00a1
 keycode 16 = +U+0061 +U+0041 +U+00e6 +U+00c6
 keycode 18 = +U+0065 +U+0045 U+20ac U+00a2
+keycode 10 = U+00e7 U+0039 U+005e U+00b1
 keycode 26 = dead_circumflex dead_diaeresis
+keycode 51 = U+003b U+002e U+2022 U+00d7
 """
 DE = """keycode 21 = +U+007a +U+005a U+2190 U+00a5
 keycode 44 = +U+0079 +U+0059 U+00bb U+203a
@@ -59,6 +65,9 @@ UA = "keycode 16 = +U+0439 +U+0419 +U+0458 +U+0408\n"
     ([US], "aq1 Z", "aq1 Z"),             # an American keyboard has nothing to change
     ([IT], "qè1", "q[1"),
     ([IT], "éç!", "{:!"),                 # with Shift
+    ([IT], "a;:,.", "a<>,."),             # "<" is on the extra key of the American map too
+    ([US], "a<>", "a<>"),
+    ([FR], ".;^", "<,[ "),                # "^" has a place with AltGr too
     ([DE], "zyZ", "yzY"),
     ([FR], "A1&", "Q!1"),
     ([FR], "êë^", "[e{e[ "),              # dead keys: two presses, and the space bar
@@ -107,6 +116,16 @@ Digests:
   0: pbkdf2
 \tSalt:       99 99
 """
+
+
+def test_an_earlier_key_that_stays_is_told(tool, tmp_path, capsys):
+    tool.NOTE = str(tmp_path / "note.json")
+    us, it = tool.american(tool.parse_keymap(US)), [tool.parse_keymap(IT)]
+    disk = FakeDisk(tool, "qè")
+    assert tool.add(disk, "q@", it, us) == 3 and "--remove" not in capsys.readouterr().err
+    assert tool.add(disk, "qè", it, us) == 0
+    assert tool.add(disk, "q@", it, us) == 3 and "--remove" in capsys.readouterr().err
+    assert disk.words() == ["q[", "qè"]
 
 
 def test_a_slot_is_known_by_its_salt(tool):

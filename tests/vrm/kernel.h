@@ -24,6 +24,7 @@ extern unsigned long jiffies;
 #define time_before(a, b) ((long)((a) - (b)) < 0)
 extern char said[4096];
 #define pr_warn(...) (sprintf(said + strlen(said), __VA_ARGS__))
+#define pr_info pr_warn
 struct mutex { int held; };
 #define mutex_init(m) ((m)->held = 0)
 #define mutex_lock(m) do { if ((m)->held++) { puts("DEADLOCK"); exit(2); } } while (0)
