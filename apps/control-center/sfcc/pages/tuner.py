@@ -330,6 +330,8 @@ class Pagina(PaginaBase):
             if chiave == "tetto" and not self.finestra.bc250:
                 continue
             nome = L(*etichetta) if isinstance(etichetta, tuple) else etichetta
+            if chiave == "gpu_w" and self.finestra.bc250:
+                nome = "APU W"          # the sensor and our limit are about the whole chip
             t1, t2 = Tessera(chiave), Tessera(chiave)
             for t in (t1, t2):
                 t.setCursor(Qt.CursorShape.ArrowCursor)

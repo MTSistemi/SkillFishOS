@@ -202,8 +202,9 @@ def cpu_threads():
     return out
 
 
-def leggi_tutto():
-    """Every reading, straight from the kernel."""
+def leggi_tutto(apu=False):
+    """Every reading, straight from the kernel. `apu`: the power sensor of the GPU
+    is the one of the whole chip, as on the BC-250."""
     v = {}
     t = gradi_cpu()
     v["cpu_temp"] = t / 1000.0 if t else None
@@ -228,10 +229,12 @@ def leggi_tutto():
                 v["gpu_load"] = float(fh.read().strip())
         except Exception:
             v["gpu_load"] = None
-    # The three separate draws win over any fallback: the heartbeat and
-    # power1_average both give the whole package.
+    # On the BC-250 the heartbeat and power1_average both give the whole package:
+    # without the sampler there is no number for the GPU alone, and the line of the
+    # GPU used to draw 30 W at rest. A card of its own has only its own number.
+    if apu:
+        v["apu_w"] = v.pop("gpu_w", None)
     v.update(potenze())
-    v.setdefault("apu_w", v.get("gpu_w"))
     v["gpu_mv"] = hwmon_valore("amdgpu", "in0_input")
     v["soc_mv"] = hwmon_valore("amdgpu", "in1_input")
     # the one real fan: the first that turns
@@ -341,8 +344,9 @@ class BarreCore(QWidget):
 class Campionatore(QThread):
     campione = pyqtSignal(dict)
 
-    def __init__(self):
+    def __init__(self, bc250=False):
         super().__init__()
+        self.bc250 = bc250
         self._intervallo = 1.0
         self._stop = False
         self._prev = None
@@ -355,7 +359,7 @@ class Campionatore(QThread):
 
     def run(self):
         while not self._stop:
-            vals = leggi_tutto()
+            vals = leggi_tutto(self.bc250)
             pct, self._prev = cpu_load_pct(self._prev)
             vals["cpu_load"] = pct
             thr = cpu_threads()
@@ -1203,7 +1207,7 @@ class Pagina(PaginaBase):
         if self._vista is not None:
             return
         if self.campionatore is None:
-            self.campionatore = Campionatore()
+            self.campionatore = Campionatore(self.finestra.bc250)
             self.campionatore.imposta_ms(self.iv.currentData())
             self.campionatore.campione.connect(self._campione)
             self.campionatore.start()

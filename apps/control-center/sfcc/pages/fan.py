@@ -518,11 +518,13 @@ class Pagina(PaginaBase):
                         w = it.layout().takeAt(0).widget()
                         if w:
                             w.deleteLater()
+            # a sensor that comes or goes does not undo the ticks not saved yet
+            erano = {k: c.isChecked() for k, c in self.caselle_sorgente.items()}
             self.caselle_sorgente = {}
             scelte = set(self._sources())
             for x in temp:
                 c = QCheckBox(x["label"])
-                c.setChecked(x["key"] in scelte)
+                c.setChecked(erano.get(x["key"], x["key"] in scelte))
                 self.caselle_sorgente[x["key"]] = c
                 h = QHBoxLayout()
                 h.addWidget(c)

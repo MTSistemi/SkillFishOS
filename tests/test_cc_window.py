@@ -1332,3 +1332,30 @@ def test_two_knots_never_share_a_clock():
     QTest.mouseMove(c, at(1500, 900))
     QTest.mouseRelease(c, Qt.MouseButton.LeftButton, pos=at(1500, 900))
     assert c.punti == [[350, 700], [2100, 1050]]
+
+
+@pytest.mark.parametrize("apu, sampler, expected", [
+    (True, {}, (30.0, None)),                                # the whole chip, never called GPU
+    (True, {"apu_w": 29.1, "gpu_w": 3.6}, (29.1, 3.6)),
+    (False, {}, (None, 30.0)),                               # a card of its own
+])
+def test_the_power_of_the_chip_is_not_called_gpu(monkeypatch, apu, sampler, expected):
+    monitor = module("monitor")
+    monkeypatch.setattr(monitor, "battito", lambda: {"quando": time.time(), "mhz": 350, "tetto": 2100,
+                                                     "gradi": 40, "watt": 30.0, "carico": 0})
+    monkeypatch.setattr(monitor, "potenze", lambda: dict(sampler))
+    v = monitor.leggi_tutto(apu)
+    assert (v.get("apu_w"), v.get("gpu_w")) == expected
+
+
+def test_a_sensor_that_appears_keeps_the_ticks_not_saved(window):
+    p = window("ventola").pagine["ventola"]
+    p.conf = {"sorgente": ["cpu"]}
+
+    def sensor(key):
+        return {"key": key, "label": key, "type": "temp", "value": 40.0}
+    p._riempi_sorgente([sensor("cpu"), sensor("gpu")])
+    p.caselle_sorgente["cpu"].setChecked(False)
+    p.caselle_sorgente["gpu"].setChecked(True)
+    p._riempi_sorgente([sensor("cpu"), sensor("gpu"), sensor("nvme")])
+    assert {k: c.isChecked() for k, c in p.caselle_sorgente.items()} == {"cpu": False, "gpu": True, "nvme": False}

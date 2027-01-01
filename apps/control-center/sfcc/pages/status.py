@@ -78,7 +78,8 @@ class Pagina(PaginaBase):
         self.r_tetto = self._riga_bc250(self.c_gpu, L("Tetto", "Ceiling"))
         self.r_gpu_mv = self.c_gpu.riga(L("Tensione", "Voltage"))
         self.r_gpu_c = self.c_gpu.riga(L("Temperatura", "Temperature"))
-        self.r_gpu_w = self.c_gpu.riga("Watt")
+        # on the BC-250 the sensor reads the whole chip, CPU included
+        self.r_gpu_w = self.c_gpu.riga(L("Watt dell'APU", "APU watts") if self.finestra.bc250 else "Watt")
         self.r_gpu_carico = self.c_gpu.riga(L("Carico", "Load"))
         self.b_gov = Stato("", "quieto")
         if self.finestra.bc250:

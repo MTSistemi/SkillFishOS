@@ -110,6 +110,7 @@
  "API key": "Klucz API",
  "APT repositories": "Repozytoria APT",
  "APT sources": "Źródła APT",
+ "APU watts": "Waty APU",
  "About to take the system back to snapshot %s": "System zaraz wróci do migawki %s",
  "Above it the thermal guard slows by 100 MHz at a time, then raises again.": "Powyżej strażnik termiczny zwalnia po 100 MHz, a potem znów podnosi.",
  "Above this temperature the thermal guard slows the CPU by 100 MHz at a time, and raises it again when it cools.": "Powyżej tej temperatury straż termiczna zwalnia CPU po 100 MHz i podnosi go z powrotem, gdy ostygnie.",
