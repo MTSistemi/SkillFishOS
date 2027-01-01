@@ -1672,7 +1672,7 @@
  "state unknown": "состояние неизвестно",
  "still holds": "ещё содержит",
  "stock": "штатный",
- "stock (EEVDF)": "штатный (EEVDF)",
+ "stock (%s)": "штатный (%s)",
  "stopped": "остановлена",
  "subvolume": "подтом",
  "suitable": "подходит",

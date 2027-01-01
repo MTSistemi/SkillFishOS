@@ -30,6 +30,11 @@ def cpu_media_mhz():
     return (sum(fs) / len(fs), len(fs)) if fs else (None, 0)
 
 
+def scheduler_di_serie():
+    """BORE in our kernel, unless it was turned off; EEVDF in the one of Debian."""
+    return "BORE" if leggi_testo("/proc/sys/kernel/sched_bore").strip() == "1" else "EEVDF"
+
+
 def os_release():
     d = {}
     for riga in leggi_testo("/etc/os-release").splitlines():
@@ -192,7 +197,7 @@ class Pagina(PaginaBase):
         rc, out, _ = sh("systemctl is-enabled skillfish-cu.service 2>/dev/null", 5)
         self.r_cu_boot.setText(L("40 CU (sblocco attivo)", "40 CU (unlock on)") if out == "enabled" else L("come da firmware", "as the firmware leaves them"))
         rc, out, _ = sh("systemctl is-enabled skillfish-scx.path 2>/dev/null", 5)
-        self.r_scx.setText(L("bpfland nei giochi", "bpfland while gaming") if out == "enabled" else L("di serie (EEVDF)", "stock (EEVDF)"))
+        self.r_scx.setText(L("bpfland nei giochi", "bpfland while gaming") if out == "enabled" else L("di serie (%s)", "stock (%s)") % scheduler_di_serie())
         # last boot
         caduto = os.path.exists(FREEZE_FLAG)
         righe = [r for r in leggi_testo(FREEZE_LOG).splitlines() if r.strip()]

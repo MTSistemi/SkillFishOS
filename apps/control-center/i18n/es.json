@@ -394,7 +394,7 @@
  "Steps of 6.25 mV taken off the CPU: less heat, same clock, as far as it holds.": "Escalones de 6,25 mV quitados a la CPU: menos calor, misma frecuencia, hasta donde aguante.",
  "Steps the CPU up, 3600 → 4000 MHz with progressive undervolt, a minute of load per step, and stops at the first that does not hold.\n\nThe last step can hang some boards: the watchdog then reboots and the last good value is back at boot. Proceed?": "Sube la CPU por escalones, 3600 → 4000 MHz con undervolt progresivo, un minuto de carga por escalón, y se para en el primero que no aguanta.\n\nEl último escalón puede colgar algunas placas: el watchdog reinicia y al arrancar vuelve el último valor bueno. ¿Continuar?",
  "stock": "de serie",
- "stock (EEVDF)": "de serie (EEVDF)",
+ "stock (%s)": "de serie (%s)",
  "Stop the nodes": "Apagar los nodos",
  "stopped": "parada",
  "Stopped. Previous values are back.": "Parado. Han vuelto los valores anteriores.",

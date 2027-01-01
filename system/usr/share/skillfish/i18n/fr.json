@@ -1672,7 +1672,7 @@
  "state unknown": "état inconnu",
  "still holds": "contient encore",
  "stock": "d'origine",
- "stock (EEVDF)": "d'origine (EEVDF)",
+ "stock (%s)": "d'origine (%s)",
  "stopped": "arrêtée",
  "subvolume": "sous-volume",
  "suitable": "adapté",

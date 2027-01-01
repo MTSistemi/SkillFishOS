@@ -394,7 +394,7 @@
  "Steps of 6.25 mV taken off the CPU: less heat, same clock, as far as it holds.": "Шаги по 6,25 мВ, снятые с CPU: меньше тепла, та же частота, пока держит.",
  "Steps the CPU up, 3600 → 4000 MHz with progressive undervolt, a minute of load per step, and stops at the first that does not hold.\n\nThe last step can hang some boards: the watchdog then reboots and the last good value is back at boot. Proceed?": "Поднимает CPU ступенями, 3600 → 4000 МГц с растущим undervolt, минута нагрузки на ступень, и останавливается на первой, которая не держится.\n\nПоследняя ступень может повесить некоторые платы: тогда watchdog перезагрузит, и при загрузке вернётся последнее хорошее значение. Продолжить?",
  "stock": "штатный",
- "stock (EEVDF)": "штатный (EEVDF)",
+ "stock (%s)": "штатный (%s)",
  "Stop the nodes": "Остановить узлы",
  "stopped": "остановлена",
  "Stopped. Previous values are back.": "Остановлено. Прежние значения возвращены.",

@@ -1672,7 +1672,7 @@
  "state unknown": "stan nieznany",
  "still holds": "nadal zawiera",
  "stock": "fabryczny",
- "stock (EEVDF)": "fabryczny (EEVDF)",
+ "stock (%s)": "fabryczny (%s)",
  "stopped": "zatrzymana",
  "subvolume": "podwolumin",
  "suitable": "odpowiednia",

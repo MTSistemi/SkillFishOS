@@ -2,6 +2,7 @@
 """Kernel: the ones installed, which is running, which GRUB picks next."""
 import glob
 import os
+import re
 
 from PyQt6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMessageBox, QRadioButton,
                              QVBoxLayout)
@@ -14,9 +15,33 @@ from ..style import Scheda, intestazione
 
 
 def grub_default():
+    """What GRUB_DEFAULT says; with "saved", the entry kept in /boot/grub/grubenv."""
+    voluto = ""
     for line in leggi_testo("/etc/default/grub").splitlines():
         if line.startswith("GRUB_DEFAULT="):
-            return line.split("=", 1)[1].strip().strip('"')
+            voluto = line.split("=", 1)[1].strip().strip("\"'")
+    if voluto == "saved":
+        m = re.search(r"^saved_entry=(.*)", leggi_testo("/boot/grub/grubenv"), re.M)
+        voluto = m.group(1) if m else ""
+    return voluto
+
+
+def ordine(kv):
+    """Sorts versions as numbers: 7.3.11 comes after 7.3.8."""
+    return [(1, int(x)) if x.isdigit() else (0, x) for x in re.findall(r"\d+|\D+", kv)]
+
+
+def predefinito(grub, kernels):
+    """Which of these kernels the boot menu starts, "" when it cannot be said.
+
+    ⚠️ The whole name, by its entry: 7.4.0-skillfishos is also inside the name of
+    7.4.0-skillfishos-x64, and both were shown as the default."""
+    if grub in ("", "0"):
+        # the first entry of the menu is the newest kernel
+        return kernels[0] if kernels else ""
+    for kv in kernels:
+        if "gnulinux-%s-advanced-" % kv in grub or re.search(r"(^|[\s>])%s$" % re.escape(kv), grub):
+            return kv
     return ""
 
 
@@ -54,7 +79,7 @@ def installati():
         kv = os.path.basename(p).replace("vmlinuz-", "")
         if not kv.endswith((".dpkg-tmp", ".old")):
             ks.add(kv)
-    return sorted(ks, reverse=True)
+    return sorted(ks, key=ordine, reverse=True)
 
 
 class Pagina(PaginaBase):
@@ -95,8 +120,8 @@ class Pagina(PaginaBase):
             if it.widget():
                 it.widget().deleteLater()
         self.run = os.uname().release
-        self.default_raw = grub_default()
         self.kernels = installati()
+        self.default = predefinito(grub_default(), self.kernels)
         for kv in self.kernels:
             riga = QFrame()
             riga.setObjectName("riga")
@@ -110,7 +135,7 @@ class Pagina(PaginaBase):
             tag = []
             if kv == self.run:
                 tag.append("● " + L("in esecuzione", "running"))
-            if kv and kv in self.default_raw:
+            if kv == self.default:
                 tag.append("★ " + L("predefinito", "default"))
             nm = QLabel(kv + (("   " + "  ·  ".join(tag)) if tag else ""))
             nm.setStyleSheet("font-weight:700;color:%s;" % (style.VERDE if kv == self.run else style.TESTO))
@@ -182,7 +207,7 @@ class Pagina(PaginaBase):
         if len(self.kernels) <= 1:
             return
         testo = L("Tolgo COMPLETAMENTE il kernel %s (~%.0f MB)?", "COMPLETELY remove kernel %s (~%.0f MB)?") % (kv, dimensione_mb(kv))
-        if kv in self.default_raw:
+        if kv == self.default:
             testo += "\n" + L("È il predefinito: il predefinito tornerà a quello in esecuzione.", "It is the default: the default moves to the running one.")
         if QMessageBox.question(self, "Kernel", testo, QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:

@@ -1053,3 +1053,40 @@ def test_the_pad_is_for_the_window_in_front(window, monkeypatch):
     monkeypatch.setattr(QApplication, "activeModalWidget", staticmethod(lambda: None))
     w._dal_pad("sezione-succ")
     assert w.attuale != first
+
+
+@pytest.mark.parametrize("grub, expected", [
+    ("0", "7.3.11-skillfishos-x64"),
+    ("gnulinux-advanced-aa>gnulinux-7.3.8-skillfishos-advanced-aa", "7.3.8-skillfishos"),
+    ("gnulinux-advanced-aa>gnulinux-7.3.8-skillfishos-x64-advanced-aa", "7.3.8-skillfishos-x64"),
+    ("Advanced options for SkillFishOS>SkillFishOS, with Linux 7.3.8-skillfishos", "7.3.8-skillfishos"),
+    ("gnulinux-advanced-aa>gnulinux-7.1.0-gone-advanced-aa", "")])
+def test_one_kernel_only_is_the_default(monkeypatch, grub, expected):
+    kernel = module("kernel")
+    names = ["7.3.8-skillfishos", "7.3.11-skillfishos-x64", "7.3.8-skillfishos-x64", "7.3.11-skillfishos"]
+    monkeypatch.setattr(kernel.glob, "glob", lambda p: ["/boot/vmlinuz-" + n for n in names])
+    found = kernel.installati()
+    assert found == ["7.3.11-skillfishos-x64", "7.3.11-skillfishos", "7.3.8-skillfishos-x64", "7.3.8-skillfishos"]
+    assert kernel.predefinito(grub, found) == expected
+
+
+def test_the_default_kept_by_grub_is_read(monkeypatch):
+    kernel = module("kernel")
+    files = {"/etc/default/grub": 'GRUB_DEFAULT=saved\n', "/boot/grub/grubenv": "# GRUB\nsaved_entry=a>b\n####"}
+    monkeypatch.setattr(kernel, "leggi_testo", lambda p: files.get(p, ""))
+    assert kernel.grub_default() == "a>b"
+
+
+def test_the_list_of_images_is_not_drawn_again_under_a_click(window, monkeypatch):
+    iso = module("iso")
+    mounted = [("/home/x/a.iso", "/dev/loop0", "/media/a")]
+    monkeypatch.setattr(iso, "montate", lambda: list(mounted))
+    w = window("iso")
+    page = w.pagine["iso"]
+    page.aggiorna()
+    row = page.lista.itemAt(0).widget()
+    page.aggiorna()
+    assert page.lista.itemAt(0).widget() is row
+    mounted.append(("/home/x/b.iso", "/dev/loop1", ""))
+    page.aggiorna()
+    assert page.lista.count() == 2

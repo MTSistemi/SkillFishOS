@@ -1407,7 +1407,7 @@
  "starting the trial…": "metto in prova…",
  "state unknown": "stato sconosciuto",
  "stock": "di serie",
- "stock (EEVDF)": "di serie (EEVDF)",
+ "stock (%s)": "di serie (%s)",
  "stopped": "ferma",
  "suitable": "adatto",
  "suspicious archive: %s": "archivio sospetto: %s",

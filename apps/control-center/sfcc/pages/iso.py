@@ -34,6 +34,7 @@ class Pagina(PaginaBase):
     def __init__(self, finestra):
         super().__init__(finestra)
         self.intervallo_ms = 3000
+        self._disegnate = None
 
     def costruisci(self):
         v = self.corpo_scorrevole()
@@ -50,11 +51,16 @@ class Pagina(PaginaBase):
         v.addStretch(1)
 
     def aggiorna(self):
+        voci = montate()
+        # Only when something changed: drawing the rows again under a click loses the
+        # click, and the focus of whoever is using a controller.
+        if voci == self._disegnate:
+            return
+        self._disegnate = voci
         while self.lista.count():
             it = self.lista.takeAt(0)
             if it.widget():
                 it.widget().deleteLater()
-        voci = montate()
         if not voci:
             e = QLabel(L("Nessuna immagine montata.", "No image mounted."))
             e.setObjectName("quieto")
