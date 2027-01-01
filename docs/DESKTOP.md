@@ -24,19 +24,28 @@ The theme is shipped in this repo under [`theme/`](../theme/) — see [theme/REA
 
 > **Warning:** The icon theme must provide `inode-directory` (not just `folder`) or KDE shows generic folders in the base theme's blue — SkillFishOS copies `folder.svg` → `inode-directory.svg` to fix this.
 
-## The SkillFish Abyss theme
+## The other themes
 
-Since 26.12.7 there is a second theme in the same package: **SkillFish Abyss**, dark, with the light of deep water and simple icons for the system and for our own programs. Every other program keeps its own icon. The brass theme stays the default.
+The same package holds four more themes. They have simple icons for the system and for our own programs; every other program keeps its own icon. The brass theme stays the default.
 
-Choose it in **System Settings → Global Theme**, or from a terminal:
+| Theme | What it looks like | Since |
+| --- | --- | --- |
+| **SkillFish Abyss** | dark, with the light of deep water | 26.12.7 |
+| **SkillFish Coral** | black and coral red | 26.12.8 |
+| **SkillFish Medusa** | dark, indigo and violet | 26.12.8 |
+| **SkillFish Pearl** | light, white and ocean blue | 26.12.8 |
+
+Choose one in the Control Center, **Status**, where each has its picture, in **System Settings → Global Theme**, or from a terminal:
 
 ```
-skillfish-theme abyss        # and back: skillfish-theme steampunk
+skillfish-theme coral        # steampunk, abyss, coral, medusa or pearl
 ```
+
+To draw one more, see `theme/make-theme.py`: it makes the colors, the icons, the Kvantum style and the global theme from a handful of colors and a folder of pictures.
 
 Wallpaper, lock screen, HUD and GTK programs follow. The login screen, GRUB and the boot splash are still brass.
 
-Since 26.12.8 our own programs follow too, and not only between our two themes: the Hub, the Control Center and the Remote Manager take their colours from whatever color scheme the desktop is using, light or dark. If you change it while they are open, the Hub repaints itself and the Control Center offers to open again on the section you were in.
+Since 26.12.8 our own programs follow too, and not only between our own themes: the Hub, the Control Center and the Remote Manager take their colours from whatever color scheme the desktop is using, light or dark. If you change it while they are open, the Hub repaints itself and the Control Center offers to open again on the section you were in.
 
 ## Live system HUD
 

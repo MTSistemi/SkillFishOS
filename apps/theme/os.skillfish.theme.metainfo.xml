@@ -47,6 +47,19 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="26.12.8" date="2026-12-31">
+      <description>
+        <p>Three more themes: Coral, black and coral red, Medusa, dark violet, and Pearl, the first light one. Choose yours in the Control Center, on the Status page, where each theme has its picture.</p>
+        <p xml:lang="it">Altri tre temi: Coral, nero e rosso corallo, Medusa, viola scuro, e Pearl, il primo chiaro. Lo scegli nel Control Center, alla pagina Stato, dove ogni tema ha il suo disegno.</p>
+        <p xml:lang="fr">Trois thèmes de plus : Coral, noir et rouge corail, Medusa, violet foncé, et Pearl, le premier thème clair. Choisissez le vôtre dans le Control Center, page État, où chaque thème a son image.</p>
+        <p xml:lang="es">Tres temas más: Coral, negro y rojo coral, Medusa, violeta oscuro, y Pearl, el primero claro. Elige el tuyo en el Control Center, en la página Estado, donde cada tema tiene su imagen.</p>
+        <p xml:lang="pt">Mais três temas: Coral, preto e vermelho coral, Medusa, violeta escuro, e Pearl, o primeiro claro. Escolha o seu no Control Center, na página Estado, onde cada tema tem a sua imagem.</p>
+        <p xml:lang="de">Drei weitere Designs: Coral, schwarz und korallenrot, Medusa, dunkelviolett, und Pearl, das erste helle. Du wählst es im Control Center auf der Seite Status, wo jedes Design sein Bild hat.</p>
+        <p xml:lang="pl">Trzy kolejne motywy: Coral, czarny i koralowoczerwony, Medusa, ciemnofioletowy, oraz Pearl, pierwszy jasny. Wybierz swój w Control Center, na stronie Stan, gdzie każdy motyw ma swój obrazek.</p>
+        <p xml:lang="ru">Ещё три темы: Coral, чёрная с кораллово-красным, Medusa, тёмно-фиолетовая, и Pearl, первая светлая. Выберите свою в Control Center, на странице «Состояние», где у каждой темы есть картинка.</p>
+        <p xml:lang="uk">Ще три теми: Coral, чорна з коралово-червоним, Medusa, темно-фіолетова, і Pearl, перша світла. Виберіть свою в Control Center, на сторінці «Стан», де кожна тема має свою картинку.</p>
+      </description>
+    </release>
     <release version="26.12.7" date="2026-12-26">
       <description>
         <p>SkillFish Abyss, a second theme to choose from: dark, with the light of deep water and simple icons for the system and for our own programs. The others keep their own icons. Choose it in System Settings, under Global Theme. The brass theme stays, and stays the default.</p>

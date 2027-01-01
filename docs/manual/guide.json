@@ -1281,8 +1281,8 @@
           },
           {
            "do": {
-            "it": "In **Azioni**, accanto a **Tema**, premi **Abyss** (scuro e semplice) oppure **Steampunk** (ottone).",
-            "en": "In **Actions**, next to **Theme**, press **Abyss** (dark and plain) or **Steampunk** (brass)."
+            "it": "In **Azioni**, accanto a **Tema**, premi il disegno del tema che ti piace: **Steampunk** (ottone), **Abyss** (blu scuro), **Coral** (nero e rosso corallo), **Medusa** (viola scuro) o **Pearl** (chiaro).",
+            "en": "In **Actions**, next to **Theme**, press the picture of the theme you like: **Steampunk** (brass), **Abyss** (dark blue), **Coral** (black and coral red), **Medusa** (dark violet) or **Pearl** (light)."
            },
            "shot": "status",
            "mark": "Abyss",
@@ -4910,8 +4910,8 @@
           ],
           [
            {
-            "it": "skillfish-theme steampunk | abyss",
-            "en": "skillfish-theme steampunk | abyss"
+            "it": "skillfish-theme steampunk | abyss | coral | medusa | pearl",
+            "en": "skillfish-theme steampunk | abyss | coral | medusa | pearl"
            },
            {
             "it": "Tema del desktop",
