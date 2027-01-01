@@ -232,13 +232,13 @@ let TETTO = 2100;
 let trascina = -1, ksel = -1;
 let toccata = false;       // changed by hand and not applied: the reading every 4 s leaves it alone
 const X0=300, X1=2300, Y0=650, Y1=1150, MV_MIN=700, MV_MAX=1075;
-function areaVF(c){ return {l:44,t:10,r:c.width-14,b:c.height-24}; }
+function areaVF(c){ return {l:44,t:10,r:c.clientWidth-14,b:c.clientHeight-24}; }
 function pxVF(a,x,y){ return [a.l+(x-X0)/(X1-X0)*(a.r-a.l), a.b-(y-Y0)/(Y1-Y0)*(a.b-a.t)]; }
 function valVF(a,px,py){ return [X0+(px-a.l)/(a.r-a.l)*(X1-X0), Y0+(a.b-py)/(a.b-a.t)*(Y1-Y0)]; }
 function disegnaVF(){
-  const c=$("#vf"); c.width=c.clientWidth; c.height=c.clientHeight;
+  const c=$("#vf"), dpr=window.devicePixelRatio||1, w=c.clientWidth, h=c.clientHeight; c.width=Math.round(w*dpr); c.height=Math.round(h*dpr);
   const x=c.getContext("2d"), a=areaVF(c);
-  x.clearRect(0,0,c.width,c.height); x.font="10px system-ui";
+  x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,w,h); x.font="10px system-ui";
   for(let m=500;m<=2300;m+=250){ const p=pxVF(a,m,Y0)[0]; x.strokeStyle=SF.c("#3a322a"); x.beginPath(); x.moveTo(p,a.t); x.lineTo(p,a.b); x.stroke();
     if(m%500===0){ x.fillStyle=SF.c("#8a6a2a"); x.fillText(m,p-10,a.b+13); } }
   for(let v=700;v<1150;v+=50){ const p=pxVF(a,X0,v)[1]; x.strokeStyle=SF.c((v%100)?"#3a322a":"#4a4036"); x.beginPath(); x.moveTo(a.l,p); x.lineTo(a.r,p); x.stroke();
@@ -247,7 +247,7 @@ function disegnaVF(){
   for(const mv of [MV_MIN,MV_MAX]){ const p=pxVF(a,X0,mv)[1]; x.strokeStyle=SF.c("rgba(216,90,90,.5)"); x.setLineDash([4,4]); x.beginPath(); x.moveTo(a.l,p); x.lineTo(a.r,p); x.stroke(); x.setLineDash([]); }
   const tx=pxVF(a,TETTO,Y0)[0]; x.strokeStyle=SF.c("#d8a849"); x.setLineDash([5,4]); x.lineWidth=1.5; x.beginPath(); x.moveTo(tx,a.t); x.lineTo(tx,a.b); x.stroke(); x.setLineDash([]); x.lineWidth=1;
   x.fillStyle=SF.c("#d8a849"); x.font="bold 10px system-ui"; const ct=C("ceiling %d").replace("%d",TETTO), cw=x.measureText(ct).width;
-  x.fillText(ct, tx+4+cw<=c.width-2 ? tx+4 : tx-4-cw, a.t+10); x.font="10px system-ui";
+  x.fillText(ct, tx+4+cw<=w-2 ? tx+4 : tx-4-cw, a.t+10); x.font="10px system-ui";
   if(!PUNTI.length) return;
   x.beginPath(); x.moveTo(a.l,pxVF(a,PUNTI[0][0],PUNTI[0][1])[1]);
   for(const [m,v] of PUNTI){ const q=pxVF(a,m,v); x.lineTo(q[0],q[1]); }
@@ -306,15 +306,15 @@ async function caricaGov(){
 $("#govcb").onchange=async e=>{ const x=await api("/api/tuner/gov",{azione:"attiva",on:e.target.checked}); if(!x.ok) toast(x.error); setTimeout(caricaGov,1500); };
 // Apply = trial with countdown. The board may hang: the old curve stays on disk.
 let provaTimer=null, provaResto=0;
-async function provaFine(tieni){ clearInterval(provaTimer); provaTimer=null; $("#prova").style.display="none";
+async function provaFine(tieni){ clearInterval(provaTimer); provaTimer=null; $("#prova").style.display="none"; $("#gpuapply").disabled=false;
   const x=await api("/api/tuner/gov",{azione:tieni?"conferma":"annulla"});
   toast(!x.ok?x.error:tieni?C("applied"):C("cancelled: the previous curve is back")); toccata=false; $("#gpunota").textContent=""; setTimeout(caricaGov,2000); }
 $("#provasi").onclick=()=>provaFine(true); $("#provano").onclick=()=>provaFine(false);
 $("#gpuapply").onclick=async()=>{ const conf=Object.assign({},GOV&&GOV.conf||{},{curva:PUNTI.map(q=>[q[0],q[1]]),freq_max:TETTO});
   toast(C("starting the trial…")); const x=await api("/api/tuner/gov",{azione:"prova",conf});
   if(x.ok) toccata=false;
-  if(!x.ok){ toast(x.error); if(x.codice==="prova") await api("/api/tuner/gov",{azione:"annulla"}); return; }
-  provaResto=25; $("#provasec").textContent=provaResto+" s"; $("#prova").style.display="flex";
+  if(!x.ok){ toast(x.error); return; }
+  $("#gpuapply").disabled=true; provaResto=25; $("#provasec").textContent=provaResto+" s"; $("#prova").style.display="flex";
   provaTimer=setInterval(async()=>{ provaResto--; $("#provasec").textContent=Math.max(0,provaResto)+" s";
     try{ const r=await api("/api/tuner/gov"); const b=r.battito; if(b) $("#provavivo").textContent=b.mhz+" MHz · "+b.gradi+" °C · "+b.watt+" W · "+C("load")+" "+b.carico+"%"; }catch(e){}
     if(provaResto<=0) provaFine(false); },1000); };
@@ -330,6 +330,9 @@ function lg(id,msg,clear){ const e=$("#"+id); e.style.display="block"; if(clear)
 let provaCpuTimer=null, provaCpuFine=null, esitiVisti=0;
 function bottoniCpu(inCorso){ ["cpuuv","cpuwiz","cputest","cpuapply","cpupersist"].forEach(i=>$("#"+i).disabled=inCorso); $("#cpustop").disabled=!inCorso; }
 async function avviaProvaCpu(corpo, testo, fine){ const x=await api("/api/tuner/cpu-prova",corpo); if(!x.ok){ toast(x.error); return; }
+  seguiProvaCpu(testo,fine); }
+// also a test already going, for who opens the page again: without this it could not be stopped
+function seguiProvaCpu(testo, fine){ clearInterval(provaCpuTimer);
   bottoniCpu(true); esitiVisti=0; lg("cpulog",testo,true); $("#cpuconto").style.display="block"; provaCpuFine=fine;
   provaCpuTimer=setInterval(async()=>{ const s=await api("/api/tuner/cpu-prova"); if(!s.ok) return;
     $("#cpuconto").textContent=s.attiva?(s.etichetta+"   "+s.resto+" s"):"";
@@ -375,7 +378,10 @@ function fill(){ const s=STATE; const c=s.cpu||{}, cu=s.cu||{}, vr=s.vram||{};
   cuFloor=cu.floor!=null?cu.floor:7; cuMask=Object.assign({"0.0":31,"0.1":31,"1.0":31,"1.1":31},cu.rows||{}); renderCU();
   $("#live").textContent="CU: "+(cu.active!=null?cu.active:"–")+" / "+(cu.max!=null?cu.max:"–");
   $("#vram").value=vr.uma_mb||8192; }
-async function load(){ const r=await api("/api/tuner"); STATE=(r.state&&r.state.data)||{}; limiti(r.limits||{});
+async function load(){ const r=await api("/api/tuner");
+  // without an answer the page would show its own numbers as if they were those of the board
+  if(!r.state||!r.state.data){ toast(r.error||(r.state&&(r.state.error||r.state.err))||C("The panel does not answer: check the network and try again.")); return; }
+  STATE=r.state.data; limiti(r.limits||{});
   const pc=$("#presets"); pc.innerHTML=""; (r.presets||[]).forEach(p=>{ const b=document.createElement("button"); b.className="btn sec"; b.textContent=p.label||p.name; b.title=p.desc||"";
     b.onclick=async()=>{ if(p.cpu>3800&&!confirm(C("This preset raises the CPU a lot and not every board holds it. If the board freezes, switch it off and on again: the saved settings come back. Go ahead?"))) return; $("#presetdesc").textContent=p.desc||""; const x=await api("/api/tuner/preset",{name:p.name}); toast(x.ok?(T("p_presetapp").replace("{x}",p.label||p.name)):x.error); setTimeout(load,600); setTimeout(caricaGov,3000); }; pc.appendChild(b); });
   fill(); }
@@ -385,21 +391,25 @@ $("#cpucoresapply").onclick=async()=>{ const cores=CPU_CORES.map(c=>({core:c.cor
   if(x&&x.ok){ CPU_CORES=x.cores||CPU_CORES; cpuWant={}; CPU_CORES.forEach(c=>cpuWant[c.core]=c.online); renderCPUCores(); toast(T("p_coresapp")+(x.nproc||"?")+" thread"); } else toast(x.error); };
 $("#smtcb").onchange=async()=>{ const on=$("#smtcb").checked; const x=await api("/api/tuner/cpu-cores",{smt:on}); if(x&&x.ok){ await loadCPUCores(); } else { toast(x.error); await loadCPUCores(); }; };
 $("#cuapply").onclick=async()=>{ const rows=CU_ROWS.map(([k])=>cuMask[k]|cuFloor); const x=await api("/api/tuner/cu",{rows}); toast(x.ok?(T("p_cuapp")+(x.active||cuActive())):x.error); setTimeout(load,500); };
-$("#cutest").onclick=async()=>{ if(!confirm(C("Turns on one extra CU pair at a time under vkpeak and watches for GPU errors. About five minutes. Proceed?"))) return; const l=$("#cutestlog"); l.style.display="block"; l.textContent=T("p_cutest"); $("#cutest").disabled=true; const x=await api("/api/tuner/cu-test",{}); $("#cutest").disabled=false; l.textContent=JSON.stringify(x,null,2); };
+$("#cutest").onclick=async()=>{ if(!confirm(C("Turns on one extra CU pair at a time under vkpeak and watches for GPU errors. About five minutes. Proceed?"))) return; const l=$("#cutestlog"); l.style.display="block"; l.textContent=T("p_cutest"); $("#cutest").disabled=true; const x=await api("/api/tuner/cu-test",{}); $("#cutest").disabled=false; l.textContent=x.ok?cuEsito(x):x.error; };
+// the same words as the window
+function cuEsito(x){ const g=(t,v)=>C(t).replace("%s",v==null?"?":v);
+  return [g("40 CU under load: %s GFLOPS",x.full40), g("24 CU: %s GFLOPS",x.baseline), ""].concat((x.results||[]).map(w=>"SE"+w.row[0]+" SH"+w.row[2]+" WGP"+w.wgp+": "+w.verdict+(w.errors?" · "+w.errors+" err":"")),
+    ["", C((x.bad||x.full40_err)?"Problems found: a CU may be bad, keep fewer.":"No defects.")]).join("\n"); }
 document.querySelectorAll("[data-vram]").forEach(b=> b.onclick=()=>{ $("#vram").value=+b.dataset.vram; });
 $("#vramapply").onclick=async()=>{ const mb=Math.max(512,Math.min(12288,+$("#vram").value||8192)); if(!confirm(C("VRAM to %d MB? A reboot is needed.").replace("%d",mb))) return; const x=await api("/api/tuner/vram",{mb}); toast(x.ok?T("p_vramset"):x.error); };
 async function loadProfiles(){ const r=await api("/api/tuner/cu-profiles"); const sel=$("#cuprof"); const cur=sel.value; const names=Object.keys(r.profiles||{}); sel.innerHTML=names.length?names.map(n=>'<option>'+esc(n)+'</option>').join(""):'<option value="">–</option>'; if(cur&&names.includes(cur)) sel.value=cur; }
 $("#cuprofsave").onclick=async()=>{ const n=prompt(T("p_cuprofname")); if(!n)return; const rows=CU_ROWS.map(([k])=>cuMask[k]|cuFloor); const x=await api("/api/tuner/cu-profile",{action:"save",name:n,rows}); if(x.ok){ await loadProfiles(); $("#cuprof").value=n; } else toast(x.error||"?"); };
 $("#cuprofapply").onclick=async()=>{ const n=$("#cuprof").value; if(!n)return; const x=await api("/api/tuner/cu-profile",{action:"apply",name:n}); toast(x.ok?(T("p_profapp")+(x.active||"")+" CU"):x.error); setTimeout(load,500); };
-$("#cuprofdel").onclick=async()=>{ const n=$("#cuprof").value; if(!n||!confirm(T("p_profdelq2").replace("{x}",n)))return; const x=await api("/api/tuner/cu-profile",{action:"delete",name:n}); if(x.ok){ await loadProfiles(); } };
+$("#cuprofdel").onclick=async()=>{ const n=$("#cuprof").value; if(!n||!confirm(T("p_profdelq2").replace("{x}",n)))return; const x=await api("/api/tuner/cu-profile",{action:"delete",name:n}); if(x.ok){ await loadProfiles(); } else toast(x.error||"?"); };
 async function loadCoremap(){ const r=await api("/api/tuner/coremap"); const el=$("#coremap"); if(!r.ok||!r.cpus){ el.innerHTML='<span class="stub">'+T("p_navail")+'</span>'; return; }
   const byCore={}; r.cpus.forEach(c=>{ (byCore[c.core]=byCore[c.core]||[]).push(c); });
   let h='<table style="width:100%;border-collapse:collapse;font-size:.85rem">'; Object.keys(byCore).sort((a,b)=>a-b).forEach(core=>{ const cs=byCore[core]; h+='<tr style="border-top:1px solid rgba(var(--gold-rgb),.1)"><td style="padding:5px 4px">core '+core+'</td><td class="val" style="text-align:left">CPU '+esc(cs.map(c=>c.cpu).join(", "))+'</td><td style="text-align:right;color:var(--gold-lt);font-family:monospace">'+esc(cs.map(c=>c.mhz).filter(Boolean).join("/"))+'</td></tr>'; });
   el.innerHTML=h+'</table>'; }
 $("#openventola").onclick=()=>{ location.href="/static/fan.html"; };
-async function loadSCX(){ const cb=$("#scxcb"); const r=await api("/api/tuner/scx"); if(!r) return; cb.checked=!!r.abilitato; cb.disabled=!r.supportato; }
+async function loadSCX(){ const cb=$("#scxcb"); const r=await api("/api/tuner/scx"); if(!r||r.offline) return; cb.checked=!!r.abilitato; cb.disabled=!r.supportato; }
 // the CPU frequency governor (issue #95)
-async function loadCpuGov(){ const r=await api("/api/tuner/cpu-gov"); if(!r) return; const av=r.available||[];
+async function loadCpuGov(){ const r=await api("/api/tuner/cpu-gov"); if(!r||r.offline) return; const av=r.available||[];
   const sel=$("#cpugov"), ap=$("#cpugovapply"), ps=$("#pstateson"), note=$("#govnote");
   sel.style.display=ap.style.display=ps.style.display="none"; note.textContent="";
   if(av.length){ sel.innerHTML=av.map(g=>'<option>'+esc(g)+'</option>').join(""); sel.value=r.saved||(r.current||[""])[0]; sel.style.display=ap.style.display=""; }
@@ -409,6 +419,7 @@ $("#cpugovapply").onclick=async()=>{ const g=$("#cpugov").value; const x=await a
 $("#pstateson").onclick=async()=>{ if(!confirm(C("Install the CPU P-state tables? They take effect after a restart."))) return; const x=await api("/api/tuner/cpu-gov",{pstates:true}); toast(x&&x.ok?C("P-states turned on: restart to use them."):(x.error||x.out)); };
 $("#scxcb").onchange=async e=>{ const x=await api("/api/tuner/scx",{on:e.target.checked}); if(!(x&&x.ok)) toast(x.error); setTimeout(loadSCX,800); };
 
-(typeof sfCarica==="function"?sfCarica():Promise.resolve()).then(()=>{ applicaC(); load(); caricaGov(); loadProfiles(); loadCoremap(); loadCPUCores(); loadCore8(); loadSCX(); loadCpuGov(); setInterval(caricaGov,4000); });
+(typeof sfCarica==="function"?sfCarica():Promise.resolve()).then(()=>{ applicaC(); load(); caricaGov(); loadProfiles(); loadCoremap(); loadCPUCores(); loadCore8(); loadSCX(); loadCpuGov(); setInterval(caricaGov,4000);
+  api("/api/tuner/cpu-prova").then(s=>{ if(s.ok&&s.attiva&&!provaCpuTimer) seguiProvaCpu(C("A test is already running."),null); }); });
 </script>
 </body></html>

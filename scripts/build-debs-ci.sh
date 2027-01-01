@@ -893,6 +893,8 @@ done
 put $P 0644 system/usr/share/skillfish/hwmon.py                      usr/share/skillfish/hwmon.py
 # Which Proton the launchers use: the Control Center and the Remote Manager.
 put $P 0644 system/usr/share/skillfish/steamconf.py                  usr/share/skillfish/steamconf.py
+# The answer of the AI engine while it is being written: the same two.
+put $P 0644 system/usr/share/skillfish/chat_stream.py                usr/share/skillfish/chat_stream.py
 for _l in system/usr/share/skillfish/i18n/*.json; do
   put $P 0644 "$_l" "usr/share/skillfish/i18n/$(basename "$_l")"
 done
@@ -2303,6 +2305,7 @@ check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/last_resort.p
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/ui/check-dark.svg '<svg'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/hwmon.py 'def scopri'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/steamconf.py 'def with_default'
+check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/chat_stream.py 'def pieces'
 # The fan. The daemon must contain its brakes: the emergency that does not go
 # through the curve, and the restore called by ExecStopPost. These are the two
 # lines that make the difference between a fan and a cooked board.

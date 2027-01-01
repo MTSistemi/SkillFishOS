@@ -220,7 +220,6 @@ function aggiornaTessere(){
 }
 
 /* ---------------- the chart, just one ---------------- */
-function area(c){return {l:42,t:10,r:c.width-12,b:c.height-24};}
 function disegna(){
   const c=$("#graf"), x=c.getContext("2d");
   const dpr=window.devicePixelRatio||1;
@@ -239,7 +238,7 @@ function disegna(){
     x.strokeStyle=SF.c("#3a322a"); x.beginPath(); x.moveTo(px,a.t); x.lineTo(px,a.b); x.stroke();
     const sec=Math.round(FINESTRA*(5-i)/5);
     x.fillStyle=SF.c("#8a6a2a");
-    x.fillText(sec===0?(sfT("v_now")||"adesso"):("-"+sec+" s"),px-(sec?16:22),a.b+16);
+    { const say=sec?("-"+sec+" s"):(sfT("v_now")||"now"); x.fillText(say,Math.min(px-16,a.r+10-x.measureText(say).width),a.b+16); }
   }
   const vis=ORD.filter(k=>SERIE[k].on&&SERIE[k].p.length);
   if(!vis.length){x.fillStyle=SF.c("#8a6a2a");x.fillText(sfT("v_nothing")||"niente da mostrare",a.l+12,(a.t+a.b)/2);return;}
@@ -276,7 +275,7 @@ function cursore(x,a,ini,fine){
   x.fillStyle=SF.c(s.col); x.beginPath(); x.arc(px,py,5.5,0,7); x.fill();
   const sec=Math.round(fine-quando);
   const grosso=fmt(best,s.unita);
-  const piccolo=s.et+"  ·  "+(sec<=0?(sfT("v_now")||"adesso"):("-"+sec+" s"));
+  const piccolo=s.et+"  ·  "+(sec<=0?(sfT("v_now")||"now"):("-"+sec+" s"));
   x.font="bold 22px system-ui"; const lg=x.measureText(grosso).width;
   x.font="11px system-ui"; const lp=x.measureText(piccolo).width;
   const larg=Math.max(lg,lp)+22, alt=54;
@@ -342,7 +341,7 @@ function apriSerie(k){
     const px=a.l+(a.r-a.l)*i/5;
     x.strokeStyle=SF.c("#3a322a"); x.beginPath(); x.moveTo(px,a.t); x.lineTo(px,a.b); x.stroke();
     const sec=Math.round(FINESTRA*(5-i)/5);
-    x.fillStyle=SF.c("#8a6a2a"); x.fillText(sec===0?(sfT("v_now")||"adesso"):("-"+sec+" s"),px-(sec?16:22),a.b+18);
+    x.fillStyle=SF.c("#8a6a2a"); { const say=sec?("-"+sec+" s"):(sfT("v_now")||"now"); x.fillText(say,Math.min(px-16,a.r+10-x.measureText(say).width),a.b+18); }
   }
   // ⚠️ The unit at the bottom left and large: it is what says what all the other
   // numbers in the box are, and small in a corner nobody reads it.
@@ -368,10 +367,9 @@ const PRESET={
 let trascina=-1;
 function areaC(c){return {l:34,t:6,r:c.clientWidth-12,b:c.clientHeight-22};}
 function disegnaCurva(){
-  const c=$("#curva"); c.width=c.clientWidth; c.height=$("#curvabox").clientHeight-$("#curvabar").offsetHeight;
+  const c=$("#curva"), dpr=window.devicePixelRatio||1, H=$("#curvabox").clientHeight-$("#curvabar").offsetHeight; c.style.height=H+"px"; c.width=Math.round(c.clientWidth*dpr); c.height=Math.round(H*dpr);
   const x=c.getContext("2d"), a=areaC(c);
-  a.b=c.height-22;
-  x.clearRect(0,0,c.width,c.height);
+  x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,c.clientWidth,H);
   x.font="10px system-ui";
   for(let t=20;t<=100;t+=10){
     const px=a.l+(t-20)/80*(a.r-a.l);
@@ -404,7 +402,7 @@ function disegnaCurva(){
   if(t!=null&&d!=null){const q=px(t,d); x.fillStyle=SF.c("#7fd4ff"); x.beginPath(); x.arc(q[0],q[1],4.5,0,7); x.fill();}
 }
 function puntoVicino(mx,my,finger){
-  const c=$("#curva"), a=areaC(c); a.b=c.height-22;
+  const c=$("#curva"), a=areaC(c);
   for(let i=0;i<PUNTI.length;i++){
     const qx=a.l+(Math.max(20,Math.min(100,PUNTI[i][0]))-20)/80*(a.r-a.l);
     const qy=a.b-PUNTI[i][1]/100*(a.b-a.t);
@@ -413,7 +411,7 @@ function puntoVicino(mx,my,finger){
   return -1;
 }
 function valCurva(mx,my){
-  const c=$("#curva"), a=areaC(c); a.b=c.height-22;
+  const c=$("#curva"), a=areaC(c);
   return [Math.max(20,Math.min(100,20+(mx-a.l)/(a.r-a.l)*80)),
           Math.max(0,Math.min(100,(a.b-my)/(a.b-a.t)*100))];
 }

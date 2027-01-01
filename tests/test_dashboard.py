@@ -792,22 +792,22 @@ def word(text, name="content", **more):
 
 
 def test_the_answer_is_passed_on_word_by_word(dash):
-    said = list(dash.chat_pieces(sse(word("hm", "reasoning_content"), word("Cia"), word("o"),
+    said = list(dash.chat_stream.pieces(sse(word("hm", "reasoning_content"), word("Cia"), word("o"),
                                      {"choices": [], "timings": {"predicted_per_second": 31.24}}, b"[DONE]")))
-    assert said == [{"think": "hm"}, {"text": "Cia"}, {"text": "o"}, {"done": True, "speed": 31.2}]
+    assert said == [{"think": "hm"}, {"text": "Cia"}, {"text": "o"}, {"done": True, "speed": 31.2, "count": 3}]
     # no [DONE], but the engine said it had finished
-    assert list(dash.chat_pieces(sse(word("a", finish_reason="stop"))))[-1]["done"] is True
+    assert list(dash.chat_stream.pieces(sse(word("a", finish_reason="stop"))))[-1]["done"] is True
     # the engine gives no figure: counted here
-    assert list(dash.chat_pieces(sse(word("a"), word("b"), b"[DONE]")))[-1]["speed"] > 0
+    assert list(dash.chat_stream.pieces(sse(word("a"), word("b"), b"[DONE]")))[-1]["speed"] > 0
 
 
 def test_an_answer_cut_short_is_not_a_finished_one(dash):
     def breaks():
         yield from sse(word("a"))
         raise ConnectionResetError("gone")
-    assert "cut short" in list(dash.chat_pieces(sse(word("a"))))[-1]["error"]
-    assert list(dash.chat_pieces(breaks()))[-1] == {"error": "Unsloth: gone"}
-    assert list(dash.chat_pieces(sse({"error": {"message": "no memory"}}))) == [{"error": "Unsloth: no memory"}]
+    assert list(dash.chat_stream.pieces(sse(word("a"))))[-1] == {"cut": True}
+    assert list(dash.chat_stream.pieces(breaks()))[-1] == {"error": "gone"}
+    assert list(dash.chat_stream.pieces(sse({"error": {"message": "no memory"}}))) == [{"error": "no memory"}]
 
 
 @pytest.fixture
@@ -854,6 +854,9 @@ def test_the_chat_page_gets_the_answer_as_it_is_written(server, dash, engine):
     got = [json.loads(x[6:]) for x in out.decode().split("\n") if x.startswith("data: ")]
     assert code == 200 and [p.get("text") for p in got] == ["Ci", "ao", None] and got[-1]["done"]
     assert engine.asked["stream"] is True and engine.asked["model"] == "m"
+    engine.lines = sse(word("Ci"))
+    said = ask(server, "POST", "/api/ai/chat", body, Cookie=cookie)[1].decode()
+    assert "cut short" in said and "Ci" in said
     # the engine refuses: a plain answer, with its reason
     engine.refuse = True
     code, out, head = ask(server, "POST", "/api/ai/chat", body, Cookie=cookie)

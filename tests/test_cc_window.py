@@ -1359,3 +1359,92 @@ def test_a_sensor_that_appears_keeps_the_ticks_not_saved(window):
     p.caselle_sorgente["gpu"].setChecked(True)
     p._riempi_sorgente([sensor("cpu"), sensor("gpu"), sensor("nvme")])
     assert {k: c.isChecked() for k, c in p.caselle_sorgente.items()} == {"cpu": False, "gpu": True, "nvme": False}
+
+
+# ------------------------------------------------------------- the quick AI chat --
+@pytest.fixture()
+def chat(window, monkeypatch):
+    """The AI page in front of a made-up engine: chat.say("...") and what it answered."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Engine(BaseHTTPRequestHandler):
+        words, asked, refuse, go = [], [], False, threading.Event()
+
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            Engine.asked.append([m["role"] + ":" + m["content"] for m in body["messages"]])
+            self.send_response(400 if Engine.refuse else 200)
+            self.end_headers()
+            if Engine.refuse:
+                self.wfile.write(b'{"detail": "the context is full"}')
+                return
+            try:
+                for w in Engine.words:
+                    if w is None:
+                        Engine.go.wait(10)
+                        continue
+                    self.wfile.write(b"data: " + (w if isinstance(w, bytes) else json.dumps(
+                        {"choices": [{"delta": {"content": w}}]}).encode()) + b"\n\n")
+                    self.wfile.flush()
+            except OSError:
+                pass                    # the window stopped it
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Engine)
+    httpd.daemon_threads = True
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    ai = module("ai")
+    monkeypatch.setattr(ai, "UNSLOTH_URL", "http://127.0.0.1:%d" % httpd.server_address[1])
+    page = window("ai").pagine["ai"]
+    page.timer.stop()
+    spin(lambda: not cc_helper.lavori_in_corso())
+    page.attivo, page.chiave = True, "sk-x"
+    page.modello.addItem("m")
+    page.modello.setCurrentText("m")
+
+    def say(text):
+        page.domanda.setText(text)
+        page.b_invia.click()
+    page.engine, page.say = Engine, say
+    yield page
+    Engine.go.set()
+    httpd.shutdown()
+    httpd.server_close()
+
+
+def test_the_quick_chat_writes_while_the_model_does(chat):
+    chat.engine.words = ["\n", "Ci", "ao\n", None, "bello", b"[DONE]"]
+    chat.say("hi")
+    spin(lambda: "Ciao" in chat.risposta.toPlainText())
+    assert chat._scrive and "bello" not in chat.risposta.toPlainText()       # still going
+    chat.engine.go.set()
+    spin(lambda: not chat._scrive)
+    assert chat.risposta.toPlainText() == "> hi\nCiao\nbello\n"
+    assert "tok/s" in chat.r_velocita.text()
+    chat.engine.words = ["ok", b"[DONE]"]
+    chat.say("again")
+    spin(lambda: not chat._scrive)
+    assert chat.engine.asked[-1] == ["user:hi", "assistant:Ciao\nbello", "user:again"]
+
+
+def test_the_quick_chat_can_be_stopped(chat):
+    chat.engine.words = ["one", None, "two", b"[DONE]"]
+    chat.say("hi")
+    spin(lambda: "one" in chat.risposta.toPlainText())
+    chat.b_invia.click()
+    assert not chat._scrive and chat.msgs[-1] == {"role": "assistant", "content": "one"}
+    chat.engine.go.set()
+    spin(lambda: not cc_helper.lavori_in_corso())
+    assert "two" not in chat.risposta.toPlainText()
+
+
+def test_a_question_without_an_answer_does_not_stay(chat):
+    chat.engine.refuse = True
+    chat.say("hi")
+    spin(lambda: not chat._scrive)
+    assert "the context is full" in chat.risposta.toPlainText() and chat.msgs == []
+    chat.engine.refuse, chat.engine.words = False, ["half"]
+    chat.say("hi")
+    spin(lambda: not chat._scrive)
+    assert "⚠" in chat.risposta.toPlainText() and chat.msgs[-1]["content"] == "half"

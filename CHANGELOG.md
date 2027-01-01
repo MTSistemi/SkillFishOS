@@ -53,8 +53,11 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Hub on the web: reviews are shown in the language of the page, for Flatpak apps that are not installed too, as in the window.
 - Hub on the web: removing a package says first which others go away with it; the Flatpak apps installed by a user (the emulators, for one) are shown as installed, updated and removed; an app just installed is shown as such at once.
 - Status page: the scheduler of our kernel is shown as BORE, not EEVDF.
-- Web panel, AI chat: the answer shows while the model writes it, with its speed, and a
-  button stops it. The reasoning is kept apart, closed. When the engine refuses, its
+- Web Tuner: without an answer from the board it says so instead of showing stock values, a
+  CPU test already going can be followed and stopped after the page is opened again, the
+  test of the compute units answers in words, and the curves are sharp on a phone.
+- AI chat, in the web panel and in the Control Center: the answer shows while the model
+  writes it, with its speed, and a button stops it. The reasoning is kept apart, closed. When the engine refuses, its
   reason is shown instead of "HTTP Error 400".
 - Web panel, home page: the numbers of the fan card move, the telemetry says when it has
   stopped, a card shows what was changed in the page opened from it, the cards can be

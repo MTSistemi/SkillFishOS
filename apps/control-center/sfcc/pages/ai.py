@@ -18,6 +18,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -28,6 +29,8 @@ from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QApplication, QCheckBox,
                              QPlainTextEdit, QProgressBar, QPushButton, QSlider, QSpinBox,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QHeaderView,
                              QAbstractItemView)
+
+import chat_stream
 
 from ..cluster import Cluster, in_words
 from ..common import L, leggi_testo, sh
@@ -143,8 +146,9 @@ def bootstrap_password():
         return ""
 
 
-def studio(path, dati=None, key=None, t=8, metodo=None):
-    """One call to Studio's API; JSON in, JSON out, None on any failure."""
+def studio_apri(path, dati=None, key=None, t=8, metodo=None):
+    """One call to Studio's API, its answer still to be read. The dictionary of the
+    refusal when it says no, {} when it does not answer."""
     testa = {"Accept": "application/json"}
     if key:
         testa["Authorization"] = "Bearer " + key
@@ -155,13 +159,24 @@ def studio(path, dati=None, key=None, t=8, metodo=None):
     req = urllib.request.Request(UNSLOTH_URL + path, data=corpo, headers=testa,
                                  method=metodo or ("POST" if dati is not None else "GET"))
     try:
-        with urllib.request.urlopen(req, timeout=t) as r:
-            return json.loads(r.read().decode() or "{}")
+        return urllib.request.urlopen(req, timeout=t)
     except urllib.error.HTTPError as e:
         try:
             return {"_errore": e.code, **json.loads(e.read().decode())}
         except Exception:
             return {"_errore": e.code}
+    except Exception:
+        return {}
+
+
+def studio(path, dati=None, key=None, t=8, metodo=None):
+    """One call to Studio's API; JSON in, JSON out, None on any failure."""
+    r = studio_apri(path, dati, key, t, metodo)
+    if isinstance(r, dict):
+        return r or None
+    try:
+        with r:
+            return json.loads(r.read().decode() or "{}")
     except Exception:
         return None
 
@@ -363,6 +378,12 @@ class Aggiornatore(QThread):
 
 # ---------------------------------------------------------------- the page
 class Pagina(PaginaBase):
+    pezzo = pyqtSignal(int, str)        # a piece of the answer, and the chat it belongs to
+
+    def chiudi(self):
+        if self._scrive:
+            self._scrive.set()          # the window is closing: nobody reads the rest
+
     def __init__(self, finestra):
         super().__init__(finestra)
         self.intervallo_ms = 5000
@@ -373,6 +394,9 @@ class Pagina(PaginaBase):
         self.chiave = chiave()
         self.msgs = []
         self._chat = 0
+        self._scrive = None         # set while an answer is coming: what tells it to stop
+        self._detto = ""
+        self.pezzo.connect(self._pezzo_arrivato)
         self.modelli = []
         self._chiave_morta = False
         self.varianti = []
@@ -649,7 +673,7 @@ class Pagina(PaginaBase):
         r.addWidget(self.domanda, 1)
         self.b_invia = QPushButton(L("Invia", "Send"))
         self.b_invia.setObjectName("primario")
-        self.b_invia.clicked.connect(self._invia)
+        self.b_invia.clicked.connect(self._premuto)
         r.addWidget(self.b_invia)
         self.c_chat.aggiungi(r)
         self.r_velocita = self.c_chat.riga(L("Velocità", "Speed"), "—")
@@ -1553,14 +1577,13 @@ class Pagina(PaginaBase):
     # ---- chat
     def _nuova_chat(self):
         self.msgs = []
-        self._chat += 1             # a reply still on its way belongs to the old one
-        self.b_invia.setEnabled(True)
+        self._libera()              # a reply still on its way belongs to the old one
         self.risposta.clear()
         self.r_velocita.setText("—")
 
     def _invia(self):
         q = self.domanda.text().strip()
-        if not q or not self.b_invia.isEnabled():
+        if not q or self._scrive:
             return                      # Enter, with an answer still on its way
         if not self.attivo or not self.chiave:
             self.toast(L("Serve il motore acceso e la chiave.", "Needs the engine on and the key."))
@@ -1573,47 +1596,100 @@ class Pagina(PaginaBase):
         self.msgs.append({"role": "user", "content": q})
         self.risposta.appendPlainText("> " + q)
         self.risposta.appendPlainText("…")
-        self.b_invia.setEnabled(False)
-        msgs = list(self.msgs)
-        t0, quale = time.time(), self._chat
+        self._detto = ""
+        self._scrive = ferma = threading.Event()
+        self.b_invia.setText(L("Ferma", "Stop"))
+        msgs, chiave, quale = list(self.msgs), self.chiave, self._chat
 
         def chiama():
             # thinking off: a quick test wants the answer, not the reasoning
-            r = studio("/v1/chat/completions", {"model": modello, "messages": msgs, "max_tokens": 512, "stream": False,
-                                                "chat_template_kwargs": {"enable_thinking": False}},
-                       key=self.chiave, t=600)
-            return {"r": r, "s": time.time() - t0, "chat": quale}
+            t0 = time.time()
+            r = studio_apri("/v1/chat/completions",
+                            {"model": modello, "messages": msgs, "stream": True,
+                             "chat_template_kwargs": {"enable_thinking": False}}, key=chiave, t=600)
+            if isinstance(r, dict):
+                return {"r": r, "chat": quale}
+            fine = {}
+            with r:                     # closing it is what tells the engine to stop
+                for p in chat_stream.pieces(r):
+                    if ferma.is_set():
+                        break
+                    if "text" in p or "think" in p:
+                        self.pezzo.emit(quale, p.get("text") or p.get("think"))
+                    else:
+                        fine = p
+            return {"fine": fine, "s": time.time() - t0, "chat": quale}
         in_sfondo(chiama, self._risposta_arrivata, self)
+
+    def _premuto(self):
+        """The same button sends, and stops the answer that is coming."""
+        if not self._scrive:
+            self._invia()
+            return
+        self._libera()
+        self._chiudi_risposta()
+
+    def _libera(self):
+        """No answer is awaited any more: the one on its way is told to stop, and what
+        still comes from it is not ours."""
+        if self._scrive:
+            self._scrive.set()
+        self._scrive = None
+        self._chat += 1
+        self.b_invia.setText(L("Invia", "Send"))
+
+    def _scrivi(self, testo, al_posto=False):
+        """Text at the end of the answers; the view follows only who is at the bottom."""
+        barra = self.risposta.verticalScrollBar()
+        in_fondo, dove = barra.value() >= barra.maximum() - 2, barra.value()
+        cur = self.risposta.textCursor()
+        cur.movePosition(QTextCursor.MoveOperation.End)
+        if al_posto:                    # in the place of the waiting marker
+            cur.select(QTextCursor.SelectionType.LineUnderCursor)
+            cur.removeSelectedText()
+        cur.insertText(testo)
+        barra.setValue(barra.maximum() if in_fondo else dove)
+
+    def _pezzo_arrivato(self, quale, testo):
+        if quale != self._chat:
+            return
+        primo = not self._detto
+        if primo:
+            testo = testo.lstrip()      # many models start with an empty line
+            if not testo:
+                return
+        self._detto += testo
+        self._scrivi(testo, al_posto=primo)
+
+    def _chiudi_risposta(self, perche_no=""):
+        """The answer is over: whole, stopped or failed."""
+        if self._detto:
+            self.msgs.append({"role": "assistant", "content": self._detto})
+            if perche_no:
+                self._scrivi("\n⚠ " + perche_no)
+        else:
+            if self.msgs:
+                self.msgs.pop()         # the question that got no answer
+            self._scrivi(perche_no or "—", al_posto=True)
+        self.risposta.appendPlainText("")
 
     def _risposta_arrivata(self, out):
         if out.get("chat", self._chat) != self._chat:
             return
-        self.b_invia.setEnabled(True)
-        r = out.get("r") or {}
-        testo = ""
-        try:
-            msg = r["choices"][0]["message"]
-            testo = msg.get("content") or msg.get("reasoning_content") or ""
-        except (KeyError, IndexError, TypeError):
-            testo = perche(r, L("nessuna risposta", "no reply"))
-            if self.msgs:
-                self.msgs.pop()     # the question that got no answer
+        self._libera()
+        fine = out.get("fine") or {}
+        if fine.get("done"):
+            self._chiudi_risposta("" if self._detto else L("nessuna risposta", "no reply"))
+        elif fine.get("cut"):
+            self._chiudi_risposta(L("La risposta si è interrotta: il motore AI si è fermato.",
+                                    "The answer was cut short: the AI engine stopped."))
         else:
-            self.msgs.append({"role": "assistant", "content": testo})
-        # replace the waiting marker with the reply
-        cur = self.risposta.textCursor()
-        cur.movePosition(QTextCursor.MoveOperation.End)
-        cur.select(QTextCursor.SelectionType.LineUnderCursor)
-        cur.removeSelectedText()
-        cur.insertText(str(testo).strip())
-        self.risposta.appendPlainText("")
-        uso = r.get("usage") or {}
-        n = uso.get("completion_tokens")
-        s = out.get("s") or 0
-        if n and s:
-            self.r_velocita.setText("%d token · %.0f tok/s · %.1f s" % (n, n / s, s))
-        elif s:
-            self.r_velocita.setText("%.1f s" % s)
+            self._chiudi_risposta(fine.get("error") or out.get("err") or
+                                  perche(out.get("r"), L("nessuna risposta", "no reply")))
+        if fine.get("speed"):
+            self.r_velocita.setText("%d token · %.0f tok/s · %.1f s" % (fine["count"], fine["speed"], out["s"]))
+        elif out.get("s"):
+            self.r_velocita.setText("%.1f s" % out["s"])
 
     # ---- network
     def _rete(self):
