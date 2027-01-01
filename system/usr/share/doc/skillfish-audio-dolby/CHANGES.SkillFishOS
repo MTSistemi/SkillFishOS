@@ -41,3 +41,18 @@ realigned with snd_pcm_rewind() at every change of quantum, which the a52 plugin
 honour: each sound that opened and closed left 32 ms more in the HDMI buffer, until it
 was full and samples were lost. Measured on a BC-250, frames waiting after nine short
 sounds: 16180 before, 2357 after.
+
+2027-01-01: one monitor script for each WirePlumber we know, 0.5.12 (Debian 13 with its
+backports), 0.5.18 and 0.5.21, in /usr/share/skillfish-audio-dolby. skillfish-dolby-select
+compares the original monitors/alsa.lua with stock.sha256 and links the one that fits; dpkg
+runs it again when the original changes. With an original that is not in the table the Dolby
+output goes off and the sound works as Debian ships it. Before, the package asked for one
+exact version and kept WirePlumber back. The two configuration files moved from /etc to
+/usr/share, linked by the same program: to change a value write a file of your own in
+/etc/wireplumber/wireplumber.conf.d. The 0.5.12 script is stock 0.5.12 with our delayed
+activation; the error recovery of 0.5.18 is not there, nor is the table of nodes being
+created. Tried on a BC-250 with the WirePlumber and the PipeWire of trixie-backports: nine
+sounds, four switches between Dolby and native HDMI.
+
+To add a version: git merge-file with the stock script of the last one as base, ours, and
+the new stock script; then a line in stock.sha256.

@@ -1,0 +1,10 @@
+Explanation: SkillFishOS on Debian 13: graphics, sound and firmware come from the
+Explanation: backports, and stay up to date from there. apt gives backports priority
+Explanation: 100, which would leave these at the versions of summer 2025: a Mesa that
+Explanation: does not know FSR 4, no gamescope at all, a WirePlumber the Dolby output
+Explanation: does not work with. Nothing else is taken from there on its own.
+Explanation: The ":any" is for the 32 bit libraries of the games, which apt would skip.
+Explanation: On Debian sid this file does nothing.
+Package: src:mesa:any src:pipewire:any src:wireplumber:any src:wayland:any src:gamescope:any src:firmware-nonfree:any
+Pin: release n=trixie-backports
+Pin-Priority: 500

@@ -1718,6 +1718,7 @@
  "there is no snapshot %s. Try: %s --list": "nie ma migawki %s. Spróbuj: %s --list",
  "there is no subvolume «%s» on %s": "nie ma podwoluminu «%s» na %s",
  "there was nothing to delete": "nie było czego usuwać",
+ "this WirePlumber is not one we know yet: the Dolby output stays off until the next update of the package": "tego WirePlumbera jeszcze nie znamy: wyjście Dolby pozostaje wyłączone do następnej aktualizacji pakietu",
  "this kernel does not let SMT be switched": "to jądro nie pozwala przełączać SMT",
  "this kernel has no sched_ext": "to jądro nie ma sched_ext",
  "this machine does not provide this reading": "ta maszyna nie udostępnia tego odczytu",

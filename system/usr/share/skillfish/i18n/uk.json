@@ -1718,6 +1718,7 @@
  "there is no snapshot %s. Try: %s --list": "знімка %s немає. Спробуйте: %s --list",
  "there is no subvolume «%s» on %s": "немає підтому «%s» на %s",
  "there was nothing to delete": "видаляти не було чого",
+ "this WirePlumber is not one we know yet: the Dolby output stays off until the next update of the package": "цей WirePlumber нам ще не знайомий: вихід Dolby лишається вимкненим до наступного оновлення пакунка",
  "this kernel does not let SMT be switched": "це ядро не дозволяє перемикати SMT",
  "this kernel has no sched_ext": "у цьому ядрі немає sched_ext",
  "this machine does not provide this reading": "ця машина не дає такого показання",

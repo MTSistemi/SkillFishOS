@@ -68,3 +68,12 @@ def test_the_session_is_closed_before_the_display_manager():
     text = SCRIPT.read_text(encoding="utf-8")
     assert (text.index("\n        chiudi_sessioni_grafiche\n")
             < text.index("systemctl stop display-manager.service"))
+
+
+def test_crash_handlers_without_a_desktop_are_stopped():
+    """Heroic, open when the desktop closes, crashes with it: the KDE service that
+    passes the crash on waited five minutes, failed, and left the system degraded."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert (text.index("systemctl stop display-manager.service")
+            < text.index('systemctl stop "drkonqi-coredump-processor@*.service"')
+            < text.index("\noff)"))
