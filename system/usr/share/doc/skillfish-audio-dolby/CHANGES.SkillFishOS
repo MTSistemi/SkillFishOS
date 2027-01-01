@@ -34,3 +34,10 @@ being created and drops the ones replaced meanwhile; ours delays the activation 
 HDMI nodes and does the same in its own way. Both stay, and our delayed paths clear
 the new table too. The recovery after an error, new in 0.5.18, now runs only on the
 devices that ask for it (device.recover-on-error).
+
+2027-01-01: the AC-3 backend drives the graph (priority.driver 3000, was 0) and keeps
+1536 frames of margin (api-alsa-headroom). As a follower of the null sink it was
+realigned with snd_pcm_rewind() at every change of quantum, which the a52 plugin cannot
+honour: each sound that opened and closed left 32 ms more in the HDMI buffer, until it
+was full and samples were lost. Measured on a BC-250, frames waiting after nine short
+sounds: 16180 before, 2357 after.
