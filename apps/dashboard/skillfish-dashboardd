@@ -2112,14 +2112,15 @@ def hub_categories():
 _SNAPS = {}
 
 
-def hub_app(key):
+def hub_app(key, lang="en"):
     a = HUBCAT["by_key"].get(key) or _SNAPS.get(key)
     if not a:
         return {"ok": False, "error": "App not found."}
     a = dict(a)
     a["iloc"] = bool(a.get("icon_local"))
     try:
-        p = subprocess.run([HUB_CATALOG, "reviews", a.get("id", ""), a.get("ver", "")],
+        newest = (a.get("releases") or [[""]])[0][0]
+        p = subprocess.run([HUB_CATALOG, "reviews", a.get("id", ""), a.get("ver") or newest or "", lang],
                            capture_output=True, text=True, timeout=20)
         a["reviews"] = json.loads(p.stdout)
     except Exception:
@@ -2166,6 +2167,51 @@ def hub_installed():
     return {"ok": True, "installed": res, "count": len(res)}
 
 
+def flatpak_users():
+    """Who has Flatpaks of their own: [(name, home)].
+
+    ⚠️ There are two installations, and root sees only the one of the system. The
+    emulators we install are in the other, in the home of the user: they never showed
+    up here, neither among the installed nor among the updates."""
+    import pwd
+    out = []
+    for d in sorted(glob.glob("/home/*/.local/share/flatpak/app")):
+        try:
+            out.append((pwd.getpwuid(os.stat(d).st_uid).pw_name, d[:-len("/.local/share/flatpak/app")]))
+        except (OSError, KeyError):
+            # the folder went away meanwhile, or its owner is not an account any more
+            continue
+    return out
+
+
+def _names(folder):
+    try:
+        return os.listdir(folder)
+    except OSError:
+        return []
+
+
+def flatpak_as(user, home):
+    """The beginning of a flatpak command on the installation of that user."""
+    return ["runuser", "-u", user, "--", "env", "-u", "XDG_RUNTIME_DIR", "HOME=" + home, "flatpak"]
+
+
+def hub_removal(pkg):
+    """What goes away with a package. Same question as the window of the Hub (removal):
+    a click on a text editor may take along a metapackage and all it had brought."""
+    if not _PKG_RE.match(pkg or ""):
+        return {"ok": False, "error": "Invalid name."}
+    try:
+        p = subprocess.run(["env", "LC_ALL=C", "apt-get", "-s", "purge", "--autoremove", "--", pkg],
+                           capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return {"ok": True, "allowed": True, "others": []}
+    if "essential packages will be removed" in p.stdout:
+        return {"ok": True, "allowed": False, "others": []}
+    gone = re.findall(r"^(?:Purg|Remv) (\S+)", p.stdout, re.M) if p.returncode == 0 else []
+    return {"ok": True, "allowed": True, "others": sorted(set(gone) - {pkg})}
+
+
 def hub_updates():
     ups = []
     try:
@@ -2177,15 +2223,17 @@ def hub_updates():
                 ups.append({"backend": "apt", "pkg": m.group(1), "old": m.group(2), "new": m.group(3)})
     except Exception:
         pass
-    try:
-        out = subprocess.run(["flatpak", "remote-ls", "--updates", "--columns=application,version"],
-                             capture_output=True, text=True, timeout=40).stdout
+    for flatpak, which in [(["flatpak"], "--system")] + [(flatpak_as(*u), "--user") for u in flatpak_users()]:
+        try:
+            out = subprocess.run(flatpak + [which, "remote-ls", "--updates", "--columns=application,version"],
+                                 capture_output=True, text=True, timeout=40).stdout
+        except (OSError, subprocess.SubprocessError):
+            # no Flatpak here, or no answer: the other lists are still good
+            continue
         for ln in out.splitlines():
             f = ln.split("\t")
             if f and f[0] and f[0] != "Application ID":
                 ups.append({"backend": "flatpak", "pkg": f[0], "old": "", "new": f[1] if len(f) > 1 else ""})
-    except Exception:
-        pass
     try:
         out = subprocess.run(["snap", "refresh", "--list"], capture_output=True, text=True, timeout=40).stdout
         for ln in out.splitlines()[1:]:
@@ -2340,6 +2388,12 @@ def hub_op(op, backend, pkg):
                 _APT + ["update"], _APT_Y + ["full-upgrade"]]
         if shutil.which("flatpak"):
             cmds.append(["flatpak", "update", "--system", "-y", "--noninteractive"])
+            # a runtime nobody uses is not updated and does not go away: it would stay
+            # in the list of the updates for ever
+            cmds.append(["flatpak", "uninstall", "--system", "--unused", "-y", "--noninteractive"])
+            for u in flatpak_users():
+                cmds.append(flatpak_as(*u) + ["--user", "update", "-y", "--noninteractive"])
+                cmds.append(flatpak_as(*u) + ["--user", "uninstall", "--unused", "-y", "--noninteractive"])
         if shutil.which("snap"):
             cmds.append(["snap", "refresh"])
         return job_start("hub", "upgrade", cmds, stop_on_error=False)
@@ -2352,8 +2406,11 @@ def hub_op(op, backend, pkg):
         elif backend == "flatpak":
             if not _FLAT_RE.match(pkg):
                 return {"ok": False, "error": "Invalid name."}
-            cmds = ([["flatpak", "install", "--system", "-y", "--noninteractive", "flathub", pkg]] if op == "install"
-                    else [["flatpak", "uninstall", "--system", "-y", "--noninteractive", pkg]])
+            cmds = [["flatpak", "install" if op == "install" else "uninstall", "--system", "-y", "--noninteractive"]
+                    + (["flathub"] if op == "install" else []) + [pkg]]
+            if op == "remove" and pkg not in _names("/var/lib/flatpak/app"):
+                owners = [u for u in flatpak_users() if pkg in _names(u[1] + "/.local/share/flatpak/app")]
+                cmds = [flatpak_as(*u) + ["--user", "uninstall", "-y", "--noninteractive", pkg] for u in owners] or cmds
         elif backend == "snap":
             if not _SNAP_RE.match(pkg):
                 return {"ok": False, "error": "Invalid name."}
@@ -2362,7 +2419,10 @@ def hub_op(op, backend, pkg):
             return {"ok": False, "error": "Invalid request."}
     else:
         return {"ok": False, "error": "Unknown action."}
-    return job_start("hub", op + ((" " + pkg) if pkg else ""), cmds)
+    r = job_start("hub", op + ((" " + pkg) if pkg else ""), cmds)
+    if r["ok"]:
+        _HUB_SEEN["app"] = (op, "%s:%s" % (backend, pkg))
+    return r
 
 
 def hub_job():
@@ -2370,6 +2430,12 @@ def hub_job():
     j = job_state("hub")
     if j["done"] and j["rc"] is not None and _HUB_SEEN.get("end") != (j["title"], j["log"][-200:]):
         _HUB_SEEN["end"] = (j["title"], j["log"][-200:])
+        # the catalogue takes a while to be made again, and the page asks for it at once:
+        # the button went back to "Install" under an app just installed
+        op, key = _HUB_SEEN.pop("app", ("", ""))
+        a = HUBCAT["by_key"].get(key)
+        if a and j["rc"] == 0 and op in ("install", "remove"):
+            a["installed"] = op == "install"
         cat_build_async()
     return j
 
@@ -4398,7 +4464,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self._guard("hub"):
                 return
             key = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("key", [""])[0]
-            return self._json(200, hub_app(key))
+            return self._json(200, hub_app(key, self._lang()))
         if path == "/api/hub/icon":
             if not self._guard("hub"):
                 return
@@ -4414,6 +4480,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, f.read(), ct, [("Cache-Control", "max-age=86400")])
             except Exception:
                 return self._json(404, {"error": "no icon"})
+        if path == "/api/hub/removal":
+            if not self._guard("hub"):
+                return
+            return self._json(200, hub_removal(
+                urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("pkg", [""])[0]))
         if path == "/api/hub/updates":
             if not self._guard("hub"):
                 return

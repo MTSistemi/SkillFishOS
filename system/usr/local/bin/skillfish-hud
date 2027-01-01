@@ -73,7 +73,10 @@ fi
 pkill -u "$(id -u)" -xf "conky -p 8 -c $CONF" 2>/dev/null || true
 
 # -p 8: wait for the desktop to be ready before drawing.
-# LANG=C.UTF-8: the HUD dates stay uniform in all languages.
+# LANG=C.UTF-8: the HUD dates stay uniform in all languages. The words are another
+# thing: the programs conky starts find the language of the user in LC_MESSAGES. With
+# LANG alone they saw C, and the panel spoke English to everybody.
 # exec: the PID stays this one, so systemd keeps watching conky instead of seeing
 # the parent exit and cleaning up the whole group.
-exec env LANG=C.UTF-8 conky -p 8 -c "$CONF"
+WORDS=${LC_ALL:-${LC_MESSAGES:-${LANG:-C.UTF-8}}}
+exec env -u LC_ALL LANG=C.UTF-8 LC_MESSAGES="$WORDS" conky -p 8 -c "$CONF"

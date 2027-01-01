@@ -26,5 +26,5 @@ case "$AZIONE" in
   repo-remove)  repo_togli "${1:-}" ;;
   repo-enable)  repo_accendi "${1:-}" "${2:-1}" ;;
   key-add)      chiave_aggiungi "${1:-}" "${2:-}" ;;
-  *) echo "uso: skillfish-hub-local tx-start deb|flatpakref|flatpakrepo|flatpakbundle <percorso> | repo-add | repo-remove | repo-enable | key-add"; exit 2 ;;
+  *) echo "usage: skillfish-hub-local tx-start deb|flatpakref|flatpakrepo|flatpakbundle <percorso> | repo-add | repo-remove | repo-enable | key-add"; exit 2 ;;
 esac

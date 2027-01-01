@@ -283,8 +283,17 @@ def test_the_gpu_is_found_whatever_its_number(box, number):
     for key, value in {"gpu_freq": "1500 MHz", "vram": "64", "vram_tot": "512", "gpu_temp": "47",
                        "apu_power": "30"}.items():
         assert box.run("bash", hud, key).stdout.strip() == value, key
-    line = box.run("sh", box.script(BIN / "skillfish-hud-gpu", **{"/sys/class/drm": top})).stdout
-    assert "47 C  1500 MHz  30 W  64 MiB" in line
+    (box.tmp / "run").mkdir(exist_ok=True)
+    game = box.script(BIN / "skillfish-hud-gpu", **{"/sys/class/drm": top, "/run/": "%s/run/" % box.tmp})
+    assert "47 C  1500 MHz  30 W  64 MiB" in box.run("sh", game).stdout
+    # the sampler is running: its numbers, without asking the SMU again
+    powers = box.tmp / "run/skillfish-potenze"
+    powers.write_text("91.7 12.0 70.1\n")
+    (box.tmp / "run/skillfish-gpu-freq").write_text("1850\n")
+    assert "47 C  1850 MHz  91 W  64 MiB" in box.run("sh", game).stdout
+    # it has stopped: old numbers are not shown
+    os.utime(powers, (1, 1))
+    assert "47 C  1500 MHz  30 W  64 MiB" in box.run("sh", game).stdout
 
 
 def test_the_cluster_reads_the_gpu_whatever_its_number(box):
@@ -1014,3 +1023,65 @@ def test_a_calibration_that_is_interrupted_puts_the_curve_back(calibrate, monkey
     assert calibrate.taratura() == 130
     assert calibrate.leggi_curva() == good and restarts[-1].startswith("systemctl start")
     assert not os.path.exists(calibrate.SEGNAPOSTO)
+
+
+@pytest.mark.parametrize("env, words", [("LANG=it_IT.UTF-8", "it_IT.UTF-8"), ("LC_ALL=de_DE.UTF-8", "de_DE.UTF-8"),
+                                        ("LC_MESSAGES=fr_FR.UTF-8", "fr_FR.UTF-8")])
+def test_the_panel_speaks_the_language_of_the_user(box, env, words):
+    conf = box.tmp / ".config/conky/skillfish.conf"
+    conf.parent.mkdir(parents=True)
+    conf.write_text("-- a configuration\n")
+    box.fake("pkill", "exit 1")
+    box.fake("conky", 'echo "$LANG $LC_MESSAGES ${LC_ALL:-none}"')
+    r = box.run("env", "-u", "LC_ALL", "-u", "LC_MESSAGES", "-u", "LANG", env, "HOME=%s" % box.tmp, "sh",
+                box.script(BIN / "skillfish-hud", **{"/usr/local/bin/skillfish-hud-config": box.tmp / "none"}))
+    assert r.stdout.split() == ["C.UTF-8", words, "none"], "dates as always, words of the user"
+    share = ROOT / "system/usr/share/skillfish"
+    words_py = box.script(share / "i18n.py", **{"/usr/share/skillfish/i18n": share / "i18n"})
+    lang = box.script(ROOT / "system/usr/local/lib/skillfish/lang.sh",
+                      **{"/usr/share/skillfish/i18n.py": words_py})
+    val = box.script(BIN / "skillfish-hud-val", **{"/usr/local/lib/skillfish/lang.sh": lang})
+    say = {k: box.run("env", "-u", "LC_ALL", "LANG=C.UTF-8", "LC_MESSAGES=" + words, "bash", val, k).stdout
+           for k in ("lbl_use", "lbl_disk")}
+    assert say == {"it": {"lbl_use": "uso\n", "lbl_disk": "DISCO\n"}, "de": {"lbl_use": "Last\n", "lbl_disk": "DISK\n"},
+                   "fr": {"lbl_use": "util.\n", "lbl_disk": "DISQUE\n"}}[words[:2]]
+
+
+# ------------------------------------------------------- the mods of Minecraft --
+def test_the_minecraft_mods_take_the_place_of_those_of_before(box):
+    home = box.tmp / "home"
+    mods = home / ".minecraft/mods"
+    mods.mkdir(parents=True)
+    (mods / "my-own.jar").write_text("mine")
+    box.fake("id", "echo 0")
+    box.fake("getent", "echo 'gamer:x:1000:1000::%s:/bin/bash'" % home)
+    box.fake("runuser", 'shift 3; exec "$@"')                    # -u name --
+    box.fake("java")
+    box.fake("curl", r"""
+out=; for a in "$@"; do [ "$last" = -o ] && out=$a; last=$a; done
+case "$last" in
+  *versions/installer) echo '[{"url": "https://fabric/i.jar", "stable": true}]' ;;
+  *versions/loader)    echo '[{"version": "0.19", "stable": true}]' ;;
+  *project/sodium/*)   echo "[{\"version_type\": \"alpha\", \"files\": [{\"filename\": \"sodium-$BUILD.jar\", \"url\": \"https://m/s-$BUILD\"}]}]" ;;
+  *project/lithium/*)  echo '[{"version_type": "release", "files": [{"filename": "../../evil.jar", "url": "https://m/e"}]}]' ;;
+  *project/*)          echo '[]' ;;
+  *s-3)                echo half > "$out"; exit 22 ;;
+  *)                   echo "$last" > "$out" ;;
+esac""")
+    script = ROOT / "scripts/install-minecraft-mods.sh"
+    there = lambda: sorted(p.name for p in mods.iterdir())
+
+    def install(build):
+        r = box.run("env", "BUILD=%s" % build, "SUDO_USER=gamer", "bash", script, "26.2")
+        assert r.returncode == 0, r.stderr
+        return r.stdout
+
+    assert "unexpected file name" in install(1)
+    assert there() == [".skillfish-mods", "my-own.jar", "sodium-1.jar"]
+    install(2)                                                   # a newer one: the old one goes, mine stays
+    assert there() == [".skillfish-mods", "my-own.jar", "sodium-2.jar"]
+    assert "download failed" in install(3)                       # cut short: the one of before stays
+    assert there() == [".skillfish-mods", "my-own.jar", "sodium-2.jar"]
+    jar = box.called("java")[0].split()[2]
+    assert not pathlib.Path(jar).parent.exists(), "the temporary folder is removed"
+    assert all("runuser -u gamer" in c for c in box.called("runuser"))

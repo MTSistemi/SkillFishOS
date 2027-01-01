@@ -96,13 +96,15 @@ fan_scheda(){
   done
 }
 
-# locale: it* -> Italian labels, anything else -> English
-_loc="${LC_ALL:-${LC_MESSAGES:-${LANG:-$LANGUAGE}}}"; case "$_loc" in it*) IT=1;; *) IT=0;; esac
+# The two words of the panel. The dictionary is read for these only: the other keys are
+# asked for every two seconds and have no use for it.
+words(){ L() { printf '%s' "$2"; }
+         [ -r /usr/local/lib/skillfish/lang.sh ] && . /usr/local/lib/skillfish/lang.sh; }
 
 get(){
   case "$1" in
-    lbl_use)  [ "$IT" = 1 ] && echo "uso"   || echo "use"  ;;
-    lbl_disk) [ "$IT" = 1 ] && echo "DISCO" || echo "DISK" ;;
+    lbl_use)  words; L uso use; echo ;;
+    lbl_disk) words; L DISCO DISK; echo ;;
     cpu_temp) v=$(cat "$(hw k10temp)/temp1_input" 2>/dev/null)
               [ -z "$v" ] && v=$(cpu_temp_generico)
               [ -n "$v" ] && echo "$v" | awk '{printf "%.0f",$1/1000}' ;;
@@ -179,7 +181,7 @@ get(){
     vram_tot) v=$(cat "$GPU/mem_info_vram_total" 2>/dev/null)
               [ -z "$v" ] && v=$(primo "$(drm_any mem_info_vram_total)")
               if [ -n "$v" ]; then echo "$v" | awk '{printf "%.0f",$1/1048576}'
-              else primo /run/skillfish/vram_total; fi ;;   # ripiego: dichiarata da Vulkan
+              else primo /run/skillfish/vram_total; fi ;;   # fallback: what Vulkan declares
     # ⚠️ Shown ONLY if the driver exposes more than one state. On the BC-250
     # pp_dpm_mclk holds a single line, "0: 450Mhz *", identical to pp_dpm_fclk: a
     # fixed value that never changes, not the speed of the memory. The board is an

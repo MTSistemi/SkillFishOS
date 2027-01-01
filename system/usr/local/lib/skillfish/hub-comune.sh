@@ -220,7 +220,7 @@ esegui_azione() {
       percorso_sicuro "$1" || exit 2
       flatpak install -y --noninteractive --system --bundle "$1" || RC=$?
       ;;
-    *) echo "azione sconosciuta: $AZIONE"; exit 2 ;;
+    *) echo "unknown action: $AZIONE"; exit 2 ;;
   esac
   # The count is ALWAYS redone at the end of a transaction, so the number next to
   # «Aggiornamenti» is true right after instead of a day old.

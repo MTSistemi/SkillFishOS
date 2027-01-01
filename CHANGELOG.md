@@ -48,7 +48,12 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - `skillfish-memcfg set` tries again a memory size that the firmware refused; it used to answer that it was already so.
 - The GPU clock of NVIDIA cards with the nouveau driver was never read.
 - Kernel section: with a plain and an *-x64* kernel of the same version, both could be marked as the default, and removing one could reset the choice of the other. Versions are sorted by number, and a default kept by GRUB itself is recognised.
+- Hub on the web: reviews are shown in the language of the page, for Flatpak apps that are not installed too, as in the window.
+- Hub on the web: removing a package says first which others go away with it; the Flatpak apps installed by a user (the emulators, for one) are shown as installed, updated and removed; an app just installed is shown as such at once.
 - Status page: the scheduler of our kernel is shown as BORE, not EEVDF.
+- `install-minecraft-mods.sh` works when it is run with sudo, for the user who called it, and a new version of a mod takes the place of the old one.
+- Desktop panel: its words are in the language of the user. They were always English, because the panel is started with a neutral locale for the dates.
+- The line shown in games takes clock and watts from the sampler, instead of asking the SMU for them every second.
 - `skillfish-theme` and the Bluetooth part of the desktop panel speak all nine languages, not only Italian and English.
 - GPU calibration: interrupted halfway, it puts the earlier curve back at once.
 - System restore: closing the terminal at the wrong moment can no longer leave the disk without a system.

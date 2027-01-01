@@ -88,7 +88,7 @@ OPACITA=$(pref opacita 165)
 FONT=$(pref font 9)
 INTERVALLO=$(pref intervallo 2)
 
-# c'e' <key>: true if the value is not empty and not a placeholder
+# ce <key>: true if the value is not empty and not a placeholder
 ce(){ v=$("$VAL" "$1" 2>/dev/null); [ -n "$v" ] && [ "$v" != "?" ] && [ "$v" != "0" ]; }
 # gpu_util returns 0 even when the data is missing: tell apart by looking at the source
 ce_util(){ [ -r /run/skillfish-gpu-util ] || \
@@ -262,7 +262,8 @@ b_uptime(){
   printf '${color2}UP    ${color1}${uptime_short}\n'
 }
 
-# ============================ the writing ============================# On a file of its own, that takes the place of the old one only when it is whole:
+# ============================ the writing ============================
+# On a file of its own, that takes the place of the old one only when it is whole:
 # conky reads its configuration again as soon as it changes, and a full disk left
 # half a file, that is no HUD at all.
 OUT=$(readlink -m "$OUT")
@@ -318,7 +319,7 @@ TESTA
 scritto=0
 for voce in $ORDINE; do
   case "$voce" in
-    *[!a-z_]*) continue ;;                     # solo lettere minuscole e trattino basso
+    *[!a-z_]*) continue ;;                     # lower case letters and underscore only
   esac
   if type "b_$voce" >/dev/null 2>&1; then
     prima=$( "b_$voce" )

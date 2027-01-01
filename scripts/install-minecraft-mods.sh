@@ -16,11 +16,14 @@
 #   sudo bash install-minecraft-mods.sh [MCVERSION]
 # MCVERSION defaults to the current Mojang release.
 set -euo pipefail
-USER_NAME="${SKILLFISH_USER:-skillfish}"
+[ "$(id -u)" = 0 ] || { echo "run it with sudo" >&2; exit 1; }
+# who called sudo, unless another name is given
+USER_NAME="${SKILLFISH_USER:-${SUDO_USER:-skillfish}}"
+id "$USER_NAME" >/dev/null 2>&1 || { echo "no such user: $USER_NAME (set SKILLFISH_USER)" >&2; exit 1; }
 HOME_DIR="$(getent passwd "$USER_NAME" | cut -d: -f6)"
 MC="$HOME_DIR/.minecraft"
 MODS="$MC/mods"
-asuser() { su "$USER_NAME" -c "$1"; }
+asuser() { runuser -u "$USER_NAME" -- env HOME="$HOME_DIR" "$@"; }
 
 # --- target MC version: 1st arg, else latest release from the Mojang manifest ---
 MCVER="${1:-}"
@@ -35,13 +38,19 @@ FIN_URL=$(curl -fsSL https://meta.fabricmc.net/v2/versions/installer \
   | python3 -c "import sys,json;print([x['url'] for x in json.load(sys.stdin) if x['stable']][0])")
 LOADER=$(curl -fsSL https://meta.fabricmc.net/v2/versions/loader \
   | python3 -c "import sys,json;print([x['version'] for x in json.load(sys.stdin) if x['stable']][0])")
-TMP=$(mktemp -d); curl -fsSL -o "$TMP/fabric-installer.jar" "$FIN_URL"
+# the folder belongs to the user: java runs as them, and a folder of root is closed to it
+TMP=$(asuser mktemp -d); trap 'rm -rf "$TMP"' EXIT
+asuser curl -fsSL -o "$TMP/fabric-installer.jar" "$FIN_URL"
 echo ">>> [2/3] Fabric loader $LOADER for $MCVER"
-asuser "java -jar '$TMP/fabric-installer.jar' client -mcversion '$MCVER' -loader '$LOADER' -dir '$MC'"
+asuser mkdir -p "$MC"
+asuser java -jar "$TMP/fabric-installer.jar" client -mcversion "$MCVER" -loader "$LOADER" -dir "$MC"
 
 # --- performance mods from Modrinth ---
 echo ">>> [3/3] performance mods"
-asuser "mkdir -p '$MODS'"
+asuser mkdir -p "$MODS"
+# what this script put there the last time: two versions of the same mod, or one for
+# another Minecraft, and the game does not start
+LIST="$MODS/.skillfish-mods"
 get_mod() {  # prints "<filename>\t<url>\t<type>" for the best build for $MCVER
   curl -fsSL "https://api.modrinth.com/v2/project/$1/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%22$MCVER%22%5D" \
     | python3 -c "
@@ -57,7 +66,17 @@ print(f['filename']+'\t'+f['url']+'\t'+d[0]['version_type'])
 for slug in sodium lithium ferrite-core fabric-api; do
   if ! line=$(get_mod "$slug"); then echo "  ! $slug: no build for $MCVER, skipped"; continue; fi
   fn=$(echo "$line" | cut -f1); url=$(echo "$line" | cut -f2); typ=$(echo "$line" | cut -f3)
-  asuser "curl -fsSL -o '$MODS/$fn' '$url'"
+  case "$fn" in */*|.*|'') echo "  ! $slug: unexpected file name, skipped"; continue;; esac
+  # whole, or the one of before stays
+  if ! asuser curl -fsSL -o "$MODS/$fn.part" "$url"; then
+    asuser rm -f "$MODS/$fn.part"; echo "  ! $slug: download failed, skipped"; continue
+  fi
+  old=$(awk -F'\t' -v s="$slug" '$1 == s {print $2}' "$LIST" 2>/dev/null || true)
+  if [ -n "$old" ] && [ "$old" != "$fn" ]; then asuser rm -f "$MODS/$old"; echo "  - $slug: $old"; fi
+  asuser mv -f "$MODS/$fn.part" "$MODS/$fn"
+  { grep -vP "^\Q$slug\E\t" "$LIST" 2>/dev/null || true; printf '%s\t%s\n' "$slug" "$fn"; } \
+    | asuser tee "$LIST.new" >/dev/null
+  asuser mv -f "$LIST.new" "$LIST"
   echo "  + $slug: $fn [$typ]"
 done
 
