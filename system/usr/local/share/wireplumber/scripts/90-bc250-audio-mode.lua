@@ -38,6 +38,7 @@ local SWITCH_DELAY_MS = tonumber (cfg["switch-delay-ms"] or "1000") or 1000
 local POLL_MS = tonumber (cfg["native-poll-ms"] or "50") or 50
 local RETRY_MS = tonumber (cfg["backend-retry-ms"] or "1000") or 1000
 local ALSA_START_DELAY = tonumber (cfg["api-alsa-start-delay"] or "1536") or 1536
+local ALSA_HEADROOM = tonumber (cfg["api-alsa-headroom"] or "1536") or 1536
 local STARTUP_SETTLE_MS = tonumber (cfg["startup-settle-ms"] or "1500") or 1500
 local NATIVE_PROBE_TIMEOUT_MS = tonumber (cfg["native-probe-timeout-ms"] or "5000") or 5000
 
@@ -431,7 +432,19 @@ local function create_ac3_backend (gen)
     ["node.suspend-on-idle"] = "false",
     ["session.suspend-timeout-seconds"] = "0",
     ["priority.session"] = "0",
-    ["priority.driver"] = "0",
+    -- ⚠️ THE ENCODER SETS THE PACE, never the null sink in front of it. A sink that
+    -- follows another clock is realigned by PipeWire when the quantum changes: it
+    -- adds silence when the quantum grows and takes it back with snd_pcm_rewind()
+    -- when it shrinks. The a52 plugin has already encoded and sent those samples and
+    -- cannot take them back, so every sound that opens and closes left 1536 frames
+    -- (32 ms) in the HDMI buffer for good: 337 ms late after nine notifications, and
+    -- with the buffer full, samples lost and a hundred errors a second in the log
+    -- (BC-250, 01/01/2027). A driver is never rewound. The number only has to beat
+    -- the null sink, 1 in 60-bc250-ac3-output.conf.
+    ["priority.driver"] = "3000",
+    -- The encoder takes samples one AC-3 frame (1536) at a time: without a frame of
+    -- margin the buffer touches zero between one and the next.
+    ["api.alsa.headroom"] = tostring (ALSA_HEADROOM),
     ["bc250.internal"] = "true",
   }
 
