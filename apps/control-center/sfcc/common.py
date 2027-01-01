@@ -56,7 +56,8 @@ def L(it, en):
 # are different .debs, so the import is guarded: without it the explanation is
 # shown as a tooltip and nothing else changes.
 try:
-    from aiuto import Aiuto
+    import aiuto
+    Aiuto = aiuto.Aiuto
 except Exception:
     from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import QToolButton, QMessageBox

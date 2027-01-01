@@ -120,7 +120,7 @@ def avvisa(titolo, corpo):
                 apri_hub()
             return
     except (OSError, ValueError):
-        pass
+        pass          # an old notify-send without buttons: the plain notice below
     try:
         subprocess.call(base + [titolo, corpo])
     except OSError:

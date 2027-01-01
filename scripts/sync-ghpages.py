@@ -46,7 +46,7 @@ def _credenziali():
                 k, _, v = riga.partition("=")
                 valori[k.strip()] = v.strip().strip('"').strip("'")
     except IOError:
-        pass
+        pass          # no file: the three names are asked for just below
     manca = [k for k in ("APT_HOST", "APT_USER", "APT_PASS") if not valori.get(k)]
     if manca:
         sys.exit(

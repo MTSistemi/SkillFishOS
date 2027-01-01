@@ -3183,7 +3183,7 @@ def ai_tune_status():
             m = re.search(r"SwapTotal:\s+(\d+)", f.read())
             swap_mb = int(m.group(1)) // 1024 if m else 0
     except Exception:
-        pass
+        pass          # no /proc/meminfo: 0 MB of swap
     # KV-cache and context length were variables of the Ollama compose file.
     # In Unsloth those parameters live inside Studio and we do not touch them
     # from here: what remains are the system knobs, the GTT cap and swap. The
@@ -3407,7 +3407,7 @@ def reti_locali():
             except ValueError:
                 continue
     except Exception:
-        pass
+        pass          # no ip command: no networks to list
     return fuori
 
 
@@ -4009,7 +4009,7 @@ class Handler(BaseHTTPRequestHandler):
                                  b"Connection: close\r\n\r\n" + corpo)
                 self.wfile.flush()
             except Exception:
-                pass
+                pass          # the browser is gone: nobody to tell
             self.close_connection = True
             return
         # no «return»: the base method always returns None and nobody looks at

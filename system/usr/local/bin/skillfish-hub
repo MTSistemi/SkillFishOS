@@ -1557,7 +1557,7 @@ def _ini(percorso):
                     k, v = riga.split("=", 1)
                     fuori[k.strip()] = v.strip()
     except OSError:
-        pass
+        pass          # an unreadable file has no fields to show
     return fuori
 
 
@@ -1596,7 +1596,7 @@ def descrivi(tipo, percorso):
             righe = [(L("Dimensione", "Size"),
                       "%.1f MiB" % (os.path.getsize(percorso) / 1048576.0))]
         except OSError:
-            pass
+            pass          # the size is a detail: the name is enough
     return nome, righe
 
 

@@ -140,12 +140,12 @@ def scrivi_json(percorso, dati):
     cartella = os.path.dirname(percorso)
     if not os.path.isdir(cartella):
         os.makedirs(cartella, 0o755)
+    os.umask(0o022)                  # the window reads it as an ordinary user
     tmp = percorso + ".tmp"
     with io.open(tmp, "w", encoding="utf-8") as f:
         f.write(json.dumps(dati, indent=2, ensure_ascii=False, sort_keys=True))
         f.flush()
         os.fsync(f.fileno())
-    os.chmod(tmp, 0o644)
     os.rename(tmp, percorso)
 
 
@@ -187,7 +187,7 @@ def prova_uscita(chiave_pwm, chiave_fan):
             with io.open(p, "w", encoding="utf-8") as f:
                 f.write("%d" % v)
         except (IOError, OSError):
-            pass
+            pass          # read only on some chips: the reading below tells
 
     letture = []
 

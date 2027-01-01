@@ -688,6 +688,10 @@ def demone(ogni=5):
     find half a file.
     """
     os.makedirs(os.path.dirname(STATO_PUB), exist_ok=True)
+    # READABLE BY ALL ON PURPOSE: the Control Center reads the file as a normal user,
+    # and that is the whole point of having it (see the comment at the top). Nothing
+    # secret inside: names, degrees, watts.
+    os.umask(0o022)
     while True:
         try:
             d = stato()
@@ -699,10 +703,6 @@ def demone(ogni=5):
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(d, f)
             os.replace(tmp, STATO_PUB)
-            # ⚠️ 0644 ON PURPOSE: the Control Center reads this file as a normal
-            # user, and that is the whole point of having it (see the comment at
-            # the top). Nothing secret inside: names, degrees, watts.
-            os.chmod(STATO_PUB, 0o644)
         except OSError:
             # a lost round is neither recovered nor reported: another one comes in
             # a second, and the reader already marks old data as such.
