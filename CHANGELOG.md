@@ -49,6 +49,8 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The GPU clock of NVIDIA cards with the nouveau driver was never read.
 - Kernel section: with a plain and an *-x64* kernel of the same version, both could be marked as the default, and removing one could reset the choice of the other. Versions are sorted by number, and a default kept by GRUB itself is recognised.
 - Status page: the scheduler of our kernel is shown as BORE, not EEVDF.
+- GPU calibration: interrupted halfway, it puts the earlier curve back at once.
+- System restore: closing the terminal at the wrong moment can no longer leave the disk without a system.
 - A saved map of the compute units that cannot be read turns all of them on, instead of leaving 24.
 - The freeze log says the GPU ceiling of our own governor when that is the one in use.
 - Status, Tuner and Monitor: the watts of the whole chip are called APU, not GPU.

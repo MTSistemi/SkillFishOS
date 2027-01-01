@@ -284,6 +284,7 @@ case "${1:-}" in
         [ -n "$ULTIMO" ] || { echo "ERR:niente-da-parte there is no system set aside to go back to" >&2; exit 1; }
         echo "$(L 'torno a' 'going back to') $(basename "$ULTIMO")"
         RIMESSO="$CIMA/${SOTTOVOL}-annullato-$(date +%Y%m%d-%H%M%S)"
+        trap '' INT TERM HUP        # see below: not in the middle of this
         mv "$RADICE" "$RIMESSO" || errore "$(L "non riesco a spostare il sottovolume di sistema attuale" "cannot move the present system subvolume")"
         # the snapshot history follows the system, it does not stay behind
         if [ -d "$RIMESSO/.snapshots" ] && [ ! -d "$ULTIMO/.snapshots" ]; then
@@ -304,6 +305,7 @@ case "${1:-}" in
         done
         segna_spento_bene "$RADICE"
         kernel_in_attesa pending.aside pending
+        sync -f "$CIMA" 2>/dev/null
         echo "$(L "fatto. Riavvia per tornare al sistema di prima." "done. Restart to go back to the earlier system.")"
         echo "$(L 'Il sistema ripristinato resta da parte come' 'The restored system is set aside as') $(basename "$RIMESSO")."
         exit 0 ;;
@@ -362,6 +364,10 @@ fi
 
 DAPARTE="$CIMA/${SOTTOVOL}-rotto-$(date +%Y%m%d-%H%M%S)"
 
+# ⚠️ Nobody stops it from here on. Between the move and the new subvolume the disk has
+# no system to start, and Ctrl+C or a terminal closed in that moment left it that way.
+trap '' INT TERM HUP
+
 mv "$RADICE" "$DAPARTE" || errore "$(Lf "non riesco a spostare «%s» da parte" "cannot set «%s» aside" "$SOTTOVOL")"
 # From here on the system is NOT bootable until we recreate the subvolume:
 # if something fails, we put everything back before exiting.
@@ -387,6 +393,8 @@ CHIESTO=$(versione_kernel "$RADICE")
 if [ -z "$CHIESTO" ] || [ "$CHIESTO" != "$(versione_kernel "$DAPARTE")" ]; then
     kernel_in_attesa pending pending.aside
 fi
+# and it goes to the disk now: whoever is repairing a system may pull the plug next
+sync -f "$CIMA" 2>/dev/null
 
 echo
 echo "$(Lf "Fatto. Al prossimo riavvio parte il sistema dello snapshot %s." "Done. The system of snapshot %s starts at the next restart." "$NUM")"

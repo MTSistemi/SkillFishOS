@@ -997,3 +997,20 @@ def test_the_freeze_log_says_the_ceiling_that_was_in_use(box, ours, ceiling):
         "/etc/skillfish-vf-governor.json": box.tmp / "ours.json"})
     assert box.run("bash", s, "boot").returncode == 0
     assert "gpu_max=%sMHz" % ceiling in (box.tmp / "freeze.log").read_text()
+
+
+def test_a_calibration_that_is_interrupted_puts_the_curve_back(calibrate, monkeypatch, capsys):
+    good = calibrate.leggi_curva()
+    restarts = []
+    monkeypatch.setattr(calibrate, "why_no_check", lambda: "")
+    monkeypatch.setattr(calibrate, "altro_governor", lambda: "")
+    monkeypatch.setattr(calibrate, "sh", lambda cmd, **k: restarts.append(cmd))
+    monkeypatch.setattr(calibrate.signal, "signal", lambda *a: None)
+
+    def trial(*_):
+        assert calibrate.leggi_curva() != good               # the value on trial is the one in use
+        raise KeyboardInterrupt
+    monkeypatch.setattr(calibrate, "prova_a_ondate", trial)
+    assert calibrate.taratura() == 130
+    assert calibrate.leggi_curva() == good and restarts[-1].startswith("systemctl start")
+    assert not os.path.exists(calibrate.SEGNAPOSTO)
