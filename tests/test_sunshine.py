@@ -18,6 +18,7 @@ def start(box, monkeypatch):  # noqa: F811
     program = box.tmp / "usr/sunshine"
     program.parent.mkdir()
     monkeypatch.setenv("XDG_CACHE_HOME", str(box.tmp / "cache"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(box.tmp / "config"))
 
     def go(bc250=True, desktop="kwin_x11", version="one"):
         program.write_text('#!/bin/sh\necho "%s $0 $*"\n' % version)
@@ -33,9 +34,18 @@ def start(box, monkeypatch):  # noqa: F811
 
 def test_on_the_board_desktop_it_runs_from_a_plain_copy(start):
     r = start()
-    assert r.stdout == "one %s a b c\n" % start.copy
+    assert r.stdout == "one %s a b c capture=x11\n" % start.copy
     assert start.copy.stat().st_mode & 0o777 == 0o700
     assert start.copy.name == "sunshine"            # the driver knows Sunshine by this name
+
+
+@pytest.mark.parametrize("line, added", [
+    ("capture = kms", False), ("capture=x11", False), ("# capture = kms", True), ("encoder = vaapi", True)])
+def test_the_capture_the_user_chose_is_kept(start, box, line, added):  # noqa: F811
+    conf = box.tmp / "config/sunshine/sunshine.conf"
+    conf.parent.mkdir(parents=True)
+    conf.write_text("fps = 60\n%s\n" % line)
+    assert start().stdout.endswith("capture=x11\n") is added
 
 
 def test_an_updated_sunshine_replaces_the_old_copy(start):

@@ -11,6 +11,10 @@
 # the same but reaches every game started from Moonlight, and there AppImages
 # could no longer mount themselves.
 #
+# There it is also told to read the screen through X. Left to choose, it asks the
+# desktop portal first, which X11 does not have, and KDE opens an error window at
+# every start. A choice made by the user in Sunshine's own settings wins.
+#
 # Everywhere else it starts exactly as its own package meant: on a PC, whose
 # driver needs no help, and in the gamescope session, where reading the screen
 # from the kernel is the only way.
@@ -22,6 +26,8 @@ is_bc250() {
 }
 
 if is_bc250 && pgrep -u "$(id -u)" -x kwin_x11 >/dev/null 2>&1; then
+    conf="${XDG_CONFIG_HOME:-$HOME/.config}/sunshine/sunshine.conf"
+    grep -qs '^[[:space:]]*capture[[:space:]]*=' "$conf" || set -- "$@" capture=x11
     dir="${XDG_CACHE_HOME:-$HOME/.cache}/skillfish"
     copy="$dir/sunshine"
     # Compared at every start: after an update the old copy must not stay.
