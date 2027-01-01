@@ -58,7 +58,7 @@ class Demo(dash.Handler):
     def do_GET(self):
         if self.path.startswith(("/terminal", "/kvm")):       # these would start a program
             return self._json(403, {"error": "demo"})
-        super().do_GET()
+        return super().do_GET()
 
     def do_POST(self):
         self._json(403, {"error": "demo"})

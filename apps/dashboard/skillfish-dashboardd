@@ -4845,7 +4845,7 @@ class Handler(BaseHTTPRequestHandler):
                      ".html": "text/html; charset=utf-8", ".svg": "image/svg+xml",
                      ".png": "image/png", ".webp": "image/webp", ".json": "application/json", ".ico": "image/x-icon"}.get(ext, "application/octet-stream")
         with open(full, "rb") as f:
-            self._send(200, f.read(), ctype)
+            return self._send(200, f.read(), ctype)
 
     def _sse_telemetry(self):
         self._sent = True
