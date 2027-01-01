@@ -70,7 +70,7 @@ def test_a_refused_package_leaves_the_old_one_and_nothing_goes_out(tmp_path):
 
 def test_a_copy_that_does_not_match_its_indexes_is_seen(tmp_path):
     import io
-    source = text("scripts/sincronizza-ghpages.py")
+    source = text("scripts/sync-ghpages.py")
     node = next(n for n in ast.parse(source).body if getattr(n, "name", "") == "not_matching")
     scope = {"os": os, "io": io, "hashlib": hashlib}
     exec(compile(ast.Module([node], []), "x", "exec"), scope)

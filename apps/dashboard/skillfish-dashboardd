@@ -14,6 +14,9 @@ CERT_F = os.path.join(STATE, "dashboard-cert.pem")
 KEY_F = os.path.join(STATE, "dashboard-key.pem")
 WEB = "/usr/share/skillfish/dashboard"
 GUIDE = os.environ.get("SKILLFISH_GUIDE", "/usr/share/skillfish/guide")
+# The first names of four pages: one left open during an update still asks for them.
+OLD_PAGES = {"giochi.html": "games.html", "profili.html": "profiles.html",
+             "telemetria.html": "telemetry.html", "ventola.html": "fan.html"}
 I18N_DIR = "/usr/share/skillfish/i18n"   # the dictionary shared with the apps
 HUD = "/usr/local/bin/skillfish-hud-val"
 SESSION_TTL = 8 * 3600
@@ -4828,6 +4831,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _serve_file(self, rel, ctype, root=None):
         rel = rel.lstrip("/")
+        rel = OLD_PAGES.get(rel, rel)
         # canonicalise and ensure the resolved path stays inside the folder (no traversal)
         root = os.path.realpath(root or WEB)
         full = os.path.realpath(os.path.join(root, rel))

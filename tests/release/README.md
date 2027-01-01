@@ -1,7 +1,7 @@
 # Release check
 
 Nothing is published before it has run on a real BC-250 and on a real x64
-install. `scripts/pubblica-apt.sh` enforces it: it refuses a package whose
+install. `scripts/publish-apt.sh` enforces it: it refuses a package whose
 exact bytes were not checked, or a version with a failure on any machine.
 
 ## Why
@@ -31,7 +31,7 @@ machine in `hosts.conf`. Then it runs `suite/run.py` there as root and brings
 the reports back to `~/release-reports/<version>/`. `--long` adds the
 benchmarks that take minutes (cu-test, test-gpu, test-cpu, suggest-uv).
 
-Then publish as usual. `pubblica-apt.sh` calls `gate.py` first.
+Then publish as usual. `publish-apt.sh` calls `gate.py` first.
 
 ## What it checks
 
@@ -65,7 +65,7 @@ in every report.
 ## Publishing anyway
 
 ```
-SKILLFISH_UNTESTED="the reason" scripts/pubblica-apt.sh ...
+SKILLFISH_UNTESTED="the reason" scripts/publish-apt.sh ...
 ```
 
 prints the reason in capitals and appends it to

@@ -166,14 +166,14 @@ def photo(name, w):
 
 # --------------------------------------------------------------- the programs --
 def control_center():
-    from sfcc import comune, demone, finestra, stile
-    from sfcc.pagine import ai, giochi, iso, kernel, monitor, snapshots, stato
-    stile.applica(app)
-    finestra.VERSIONE = VERSION
-    real_text = comune.leggi_testo
-    stato.leggi_testo = lambda p: "" if p == comune.FREEZE_LOG else real_text(p)
+    from sfcc import common, helper as cc_helper, style, window as cc_window
+    from sfcc.pages import ai, games, iso, kernel, monitor, snapshots, status
+    style.applica(app)
+    cc_window.VERSIONE = VERSION
+    real_text = common.leggi_testo
+    status.leggi_testo = lambda p: "" if p == common.FREEZE_LOG else real_text(p)
     real_exists = os.path.exists
-    os.path.exists = lambda p: False if p == comune.FREEZE_FLAG else real_exists(p)
+    os.path.exists = lambda p: False if p == common.FREEZE_FLAG else real_exists(p)
 
     # the kernels a user would have: the one in use and the one before
     kernel.installati = lambda: [KERNEL, "7.4.0-skillfishos"]
@@ -196,18 +196,18 @@ def control_center():
     ai.ip_locale = lambda: ADDRESS
     ai.chiave = lambda: "sk-unsloth-example"
     ai.studio, ai.sh, ai.CLUSTER_STATO = demo.studio(lang == "it"), demo.engine_on(ai.sh), demo.cluster()
-    giochi.freefg = demo.freefg(lang == "it")
+    games.freefg = demo.freefg(lang == "it")
     ge = "GE-Proton11-20-SkillFish"
-    giochi.proton_installati = lambda: {"steam": ["GE-Proton11-20", ge], "heroic": [ge]}
-    giochi.steam_default = giochi.heroic_default = lambda: ge
-    giochi.nome_interno = lambda folder, name: name
+    games.proton_installati = lambda: {"steam": ["GE-Proton11-20", ge], "heroic": [ge]}
+    games.steam_default = games.heroic_default = lambda: ge
+    games.nome_interno = lambda folder, name: name
     iso.montate = lambda: [("/home/user/Games.iso", "/dev/loop0", "/media/user/GAMES")]
     # the helper asks for the password: its answers were read before, by replies.py
     with open(os.path.join(HERE, "replies.json"), encoding="utf-8") as f:
         replies = json.load(f)
-    demone.Demone.cmd = lambda self, insisti=True, **kw: replies.get(kw.get("cmd"), {"ok": False, "err": "?"})
+    cc_helper.Demone.cmd = lambda self, insisti=True, **kw: replies.get(kw.get("cmd"), {"ok": False, "err": "?"})
 
-    w = finestra.Finestra("stato")
+    w = cc_window.Finestra("stato")
     w.resize(1280, 860)
     w.show()
     page = None
@@ -250,7 +250,7 @@ def control_center():
         if wanted and "tuner-" + key not in wanted:
             continue
         b = next(b for b in page.findChildren(QAbstractButton)
-                 if b.text() == {"core": comune.L("Core", "Cores"), "avanzate": comune.L("Avanzate", "Advanced"),
+                 if b.text() == {"core": common.L("Core", "Cores"), "avanzate": common.L("Avanzate", "Advanced"),
                                  "test": "Test"}.get(key, key.upper()) and b.isVisible())
         b.click()
         spin(1.5)
@@ -258,7 +258,7 @@ def control_center():
         page.pannelli[key].hide()
 
     if not wanted or "tuner-trial" in wanted:
-        from sfcc.pagine import tuner
+        from sfcc.pages import tuner
         trial = tuner.ProvaCurva(25, w)
         trial.show()
         spin(7)
@@ -285,7 +285,7 @@ def control_center():
     page.schede.setCurrentIndex(1)
     photo("maintenance", w)
     go("ai", 6, 1220)
-    page.domanda.setText(comune.L("Cos'è la BC-250, in due righe?", "What is the BC-250, in two lines?"))
+    page.domanda.setText(common.L("Cos'è la BC-250, in due righe?", "What is the BC-250, in two lines?"))
     page._invia()
     spin(4)
     photo("ai", w)
@@ -310,7 +310,7 @@ def control_center():
 
 
 def first_start():
-    m = load("apps/primo-avvio/skillfish-primo-avvio")
+    m = load("apps/first-boot/skillfish-primo-avvio")
     if getattr(m, "qt_palette", None):
         app.setPalette(m.qt_palette())
     m.governor_is_off = lambda: True

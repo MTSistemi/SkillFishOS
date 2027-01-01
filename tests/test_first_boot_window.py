@@ -22,7 +22,7 @@ APP = QApplication.instance() or QApplication([])
 @pytest.fixture
 def first(monkeypatch, tmp_path):
     monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
-    loader = importlib.machinery.SourceFileLoader("first_boot", str(ROOT / "apps/primo-avvio/skillfish-primo-avvio"))
+    loader = importlib.machinery.SourceFileLoader("first_boot", str(ROOT / "apps/first-boot/skillfish-primo-avvio"))
     m = importlib.util.module_from_spec(importlib.util.spec_from_loader("first_boot", loader))
     loader.exec_module(m)
     monkeypatch.setattr(m, "CATALOGO", str(ROOT / "system/usr/share/skillfish/primo-avvio-catalogo.json"))

@@ -27,7 +27,7 @@ on:
       - "README.md"
       - "SECURITY.md"
       - "docs/**"
-      - "scripts/controlla-invecchiamento.py"
+      - "scripts/check-staleness.py"
       # The download hop: if someone changes go.php, check right away where
       # the buttons lead, instead of waiting for Monday.
       - "website/public/**"
@@ -46,7 +46,7 @@ jobs:
         id: controllo
         run: |
           set +e
-          python3 scripts/controlla-invecchiamento.py --rapporto | tee /tmp/uscita.txt
+          python3 scripts/check-staleness.py --rapporto | tee /tmp/uscita.txt
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" -eq 0 ]; then

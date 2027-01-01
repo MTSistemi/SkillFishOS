@@ -11,7 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "system" / "usr" / "share" / "skillfish" / "palette.py"
 SHEETS = [ROOT / "system/usr/local/bin" / n for n in
           ("skillfish-hub", "skillfish-kernel-manager", "skillfish-ai-panel")] + [
-    ROOT / "apps/dashboard/skillfish-remote-manager", ROOT / "apps/primo-avvio/skillfish-primo-avvio"]
+    ROOT / "apps/dashboard/skillfish-remote-manager", ROOT / "apps/first-boot/skillfish-primo-avvio"]
 
 LIGHT = """[Colors:Window]
 BackgroundNormal=239,240,241

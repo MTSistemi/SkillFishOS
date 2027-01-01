@@ -8,7 +8,7 @@
 # the governor, our Mesa...), installs them on every machine in hosts.conf,
 # runs suite/run.py there as root and brings the reports back to
 # ~/release-reports/<version>/. It also records the sha256 of every package it
-# tested: scripts/pubblica-apt.sh refuses to publish a package whose bytes are
+# tested: scripts/publish-apt.sh refuses to publish a package whose bytes are
 # not in that list, or a version whose reports are missing or have a failure.
 #
 # The machines are reached as root with the build VM's ssh key. They must be

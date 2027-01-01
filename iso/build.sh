@@ -39,16 +39,16 @@ VAR_FILE=config/includes.chroot/etc/skillfish-kernel-variant
 printf '%s\n' "$VARIANTE" > "$VAR_FILE"
 echo "    variante del kernel per gli hook: $VARIANTE"
 
-# ⚠️ THE VERSION NUMBER IS IN iso/VERSIONE, AND THE RULE IS +1 OVER THE LAST
+# ⚠️ THE VERSION NUMBER IS IN iso/VERSION, AND THE RULE IS +1 OVER THE LAST
 # ONE PUBLISHED ON SOURCEFORGE. Not over the last one built: two different
 # images with the same number are the quickest way to lose track of which one
 # is running on a machine.
-VERSIONE=$(tr -d ' \n' < VERSIONE 2>/dev/null)
-[ -n "$VERSIONE" ] || { echo "manca iso/VERSIONE" >&2; exit 2; }
+VERSIONE=$(tr -d ' \n' < VERSION 2>/dev/null)
+[ -n "$VERSIONE" ] || { echo "manca iso/VERSION" >&2; exit 2; }
 
 # ⚠️ AND HERE IT IS ACTUALLY CHECKED. The comment above has been there since
 # day one and did not prevent two 26.06.6 images while SourceForge had 26.06.4.
-ATTESA=$(bash "$(dirname "$0")/../scripts/versione-iso-attesa.sh" 2>/dev/null)
+ATTESA=$(bash "$(dirname "$0")/../scripts/expected-iso-version.sh" 2>/dev/null)
 if [ -z "$ATTESA" ]; then
     echo "FERMO: non riesco a chiedere a SourceForge qual e' l'ultima" >&2
     echo "       immagine pubblicata, quindi non so se $VERSIONE e' giusta." >&2
@@ -56,7 +56,7 @@ if [ -z "$ATTESA" ]; then
     echo "       se il numero e' quello, rilancia con SALTA_CONTROLLO_VERSIONE=1" >&2
     [ "${SALTA_CONTROLLO_VERSIONE:-0}" = 1 ] || exit 2
 elif [ "$VERSIONE" != "$ATTESA" ]; then
-    echo "FERMO: iso/VERSIONE dice $VERSIONE, ma l'ultima pubblicata su" >&2
+    echo "FERMO: iso/VERSION dice $VERSIONE, ma l'ultima pubblicata su" >&2
     echo "       SourceForge chiede la $ATTESA." >&2
     echo "       Il numero e' +1 sull'ULTIMA PUBBLICATA, non sull'ultima" >&2
     echo "       costruita: i file di prova sul disco non contano. Se il nome" >&2
@@ -140,7 +140,7 @@ for ATTESO in $(cat config/package-lists/*.list.chroot | grep '^skillfish'); do
     FILE=$(field "$ATTESO" Filename)
     if [ -z "$FILE" ]; then
         echo "L'indice dell'archivio non elenca $ATTESO." >&2
-        echo "Hai pubblicato? scripts/pubblica-apt.sh e poi sincronizza-ghpages.py" >&2
+        echo "Hai pubblicato? scripts/publish-apt.sh e poi sync-ghpages.py" >&2
         exit 3
     fi
     if ! curl -fsI --max-time 30 "$ARCHIVIO/$FILE" >/dev/null 2>&1; then
@@ -159,14 +159,14 @@ SAPORE="${KPKG%%-*}$CODA"
 export SKILLFISH_LINUX_FLAVOUR="$SAPORE"
 echo "    kernel: $SAPORE, the one skillfishos-kernel $KPKG brings"
 
-# The number the installed system will show is in skillfish-base: iso/VERSIONE when the
+# The number the installed system will show is in skillfish-base: iso/VERSION when the
 # package was built. A different one here means that the package was not published again.
 BASE_DEB=$(mktemp)
 curl -fsS --max-time 120 -o "$BASE_DEB" "$ARCHIVIO/$(field skillfish-base Filename)"
 DENTRO_BASE=$(dpkg-deb --fsys-tarfile "$BASE_DEB" | tar xO ./usr/lib/os-release | sed -n 's/^VERSION_ID="\(.*\)"/\1/p')
 rm -f "$BASE_DEB"
 if [ "$DENTRO_BASE" != "$VERSIONE" ]; then
-    echo "STOP: iso/VERSIONE says $VERSIONE, the published skillfish-base says $DENTRO_BASE." >&2
+    echo "STOP: iso/VERSION says $VERSIONE, the published skillfish-base says $DENTRO_BASE." >&2
     echo "      The installed system would show the second. Publish skillfish-base again." >&2
     exit 3
 fi

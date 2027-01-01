@@ -68,13 +68,13 @@ def test_the_guide_of_the_control_center(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "system" / "usr" / "share" / "skillfish"))
     from PyQt6.QtWidgets import QApplication, QWidget
     app = QApplication.instance() or QApplication([])
-    from sfcc.pagine import guida
-    monkeypatch.setattr(guida.Guide.__init__, "__defaults__", (str(MANUAL), "en"))
+    from sfcc.pages import guide
+    monkeypatch.setattr(guide.Guide.__init__, "__defaults__", (str(MANUAL), "en"))
 
     class Window(QWidget):
         demone = None
     window = Window()
-    p = guida.Pagina(window)
+    p = guide.Pagina(window)
     p.resize(1100, 800)
     p.show()
     p.attiva()
@@ -89,7 +89,7 @@ def test_the_guide_of_the_control_center(monkeypatch):
     assert p.tree.currentItem().text(0) == "Opening the Control Center"
     # a picture is cut around the control, and one that is missing is not a crash
     whole, cut = p.guide.picture("status"), p.guide.picture("status|Abyss")
-    assert cut.width() == guida.STEP_WIDTH < whole.width()
+    assert cut.width() == guide.STEP_WIDTH < whole.width()
     assert p.guide.picture("no-such-picture").isNull()
     p.search.setText("fan silent")
     found = [p.tree.topLevelItem(i) for i in range(p.tree.topLevelItemCount())]

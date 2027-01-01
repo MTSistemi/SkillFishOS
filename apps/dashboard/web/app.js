@@ -580,7 +580,7 @@ const RENDER = {
       box.appendChild(el); charts.push({ spec, m: new Mini($("canvas", el), spec.s), el });
     });
     const bfull = $("#tfull", card);
-    if (bfull) bfull.onclick = () => openFrame("SkillFishOS " + T("m_telem"), "/static/telemetria.html");
+    if (bfull) bfull.onclick = () => openFrame("SkillFishOS " + T("m_telem"), "/static/telemetry.html");
     const cores = $(".cores", card);
     const es = new EventSource("/api/telemetry");
     es.onmessage = ev => { let v; try { v = JSON.parse(ev.data); } catch (e) { return; }
@@ -641,7 +641,7 @@ const RENDER = {
       row(sfC("Scheduler"), sfC(x.caricato ? "loaded" : x.abilitato ? "armed" : "stopped")) +
       row("Proton", ((d.proton || {}).default_heroic || "–")) + "</div>" +
       '<div class="brow"><button class="dbtn" id="opengiochi" style="border-color:var(--gold)">🎮 ' + T("x_open") + "</button></div>";
-    $("#opengiochi", card).onclick = () => openFrame("SkillFishOS " + sfC("Games"), "/static/giochi.html");
+    $("#opengiochi", card).onclick = () => openFrame("SkillFishOS " + sfC("Games"), "/static/games.html");
   },
   async profili(card) {
     // Profiles: one button per profile, as in the window.
@@ -653,7 +653,7 @@ const RENDER = {
     $("#pk", card).innerHTML = '<div class="brow">' + btns + '</div>' +
       '<div class="brow" style="margin-top:8px"><button class="dbtn" id="openprofili">' + T("x_open") + "</button></div>";
     card.querySelectorAll("[data-prof]").forEach(b => b.onclick = async () => { await action("/api/profili", { chiave: b.dataset.prof }, sfC("Profile «%s» applied").replace("%s", b.textContent)); RENDER.profili(card).then(() => addCardTools(card, "profili")); });
-    $("#openprofili", card).onclick = () => openFrame("SkillFishOS " + sfC("Profiles"), "/static/profili.html");
+    $("#openprofili", card).onclick = () => openFrame("SkillFishOS " + sfC("Profiles"), "/static/profiles.html");
   },
   async ventola(card) {
     // ⚠️ The card shows the two numbers people look at and opens the real module.
@@ -673,7 +673,7 @@ const RENDER = {
       '<div class="brow"><button class="dbtn" id="openventola" style="border-color:var(--gold)">🌀 ' +
       nome + "</button></div>";
     $("#openventola", card).onclick =
-      () => openFrame("SkillFishOS " + nome, "/static/ventola.html");
+      () => openFrame("SkillFishOS " + nome, "/static/fan.html");
   },
   async snapshots(card) {
     // ⚠️ The card does NOT manage snapshots: it shows how many there are, when

@@ -657,3 +657,9 @@ def test_no_preset_and_no_default_goes_over_the_limit_of_the_gpu(dash):
     # an empty request to these moved the GPU to 2200 MHz, and no page of ours used them
     source = (ROOT / "apps/dashboard/skillfish-dashboardd").read_text(encoding="utf-8")
     assert '"/api/tuner/gpu"' not in source and '"/api/tuner/test-gpu"' not in source
+
+
+def test_a_page_left_open_during_an_update_still_finds_the_renamed_ones(server, dash):
+    for old, new in dash.OLD_PAGES.items():
+        code, body, _r = ask(server, "GET", "/static/" + old)
+        assert code == 200 and body == (WEB / new).read_bytes(), old

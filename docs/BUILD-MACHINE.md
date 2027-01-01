@@ -24,7 +24,7 @@ something different from what the repository said.
 
 **The kernel**, both flavours, from the tree:
 
-    bash kernel-build/scripts/costruisci-kernel.sh 7.4.0   # the version is an argument
+    bash kernel-build/scripts/build-kernel.sh 7.4.0   # the version is an argument
 
 It comes out in `~/DEBS-<version>/bc250/` and `~/DEBS-<version>/x64/`. The two differ in
 `_processor_opt` (znver2 against x86-64) and `_kernel_localversion`: get one
@@ -39,7 +39,7 @@ The version is the FIRST ARGUMENT, not an environment variable. Output in
 
 **The website**:
 
-    cd ~/sfx-src && bash scripts/costruisci-sito.sh
+    cd ~/sfx-src && bash scripts/build-site.sh
 
 It counts what came out and refuses a site with no stylesheet. ⚠️ It puts
 `TMPDIR` inside the home on purpose: `astro.config.mjs` writes into
@@ -51,7 +51,7 @@ does NOT run unattended: an ISO is never built without Mattia saying so.
 
 ## Signing
 
-    cd ~/sfx-src && bash kernel-build/scripts/firma-kernel.sh <linux-image-*.deb>
+    cd ~/sfx-src && bash kernel-build/scripts/sign-kernel.sh <linux-image-*.deb>
 
 With Secure Boot on, a kernel nobody signed is refused by the shim and the
 machine does not boot: that is issue #53. `scripts/publish-kernel.sh` refuses to
@@ -65,7 +65,7 @@ x64 test VM:
     bash tests/release/release-check.sh 26.09.7 [~/DEBS-vkpeak/*.deb ...]
 
 It installs the packages on both machines, exercises everything we ship and
-brings the reports back to `~/release-reports/<version>/`. `pubblica-apt.sh`
+brings the reports back to `~/release-reports/<version>/`. `publish-apt.sh`
 refuses anything that did not pass there, down to the exact bytes. See
 `tests/release/README.md`.
 
@@ -73,12 +73,12 @@ refuses anything that did not pass there, down to the exact bytes. See
 
 **apt** (GitHub Pages and the mirror at home):
 
-    bash scripts/pubblica-apt.sh /tmp/sfx-debs/out/skillfish-*_26.09.7_all.deb
+    bash scripts/publish-apt.sh /tmp/sfx-debs/out/skillfish-*_26.09.7_all.deb
 
 **GitHub Pages**, which is where installed systems and the ISOs actually get
 their packages, is a separate step and is easy to forget:
 
-    python3 scripts/sincronizza-ghpages.py 26.09.7
+    python3 scripts/sync-ghpages.py 26.09.7
 
 **A kernel release** on GitHub, with the .deb files as assets:
 
@@ -87,7 +87,7 @@ their packages, is a separate step and is easy to forget:
 
 **The site**:
 
-    bash scripts/pubblica-sito.sh
+    bash scripts/publish-site.sh
 
 ## Two things to keep in mind
 

@@ -17,7 +17,7 @@ APPS = [
     "apps/hub/skillfish-hub",
     "apps/hud/skillfish-hud-editor",
     "apps/dashboard/skillfish-remote-manager",
-    "apps/primo-avvio/skillfish-primo-avvio",
+    "apps/first-boot/skillfish-primo-avvio",
     "system/usr/share/skillfish/last_resort.py",
     "system/usr/local/bin/skillfish-memcfg",
     "packages/skillfish-mesa-gfx1013/skillfish-mesa",

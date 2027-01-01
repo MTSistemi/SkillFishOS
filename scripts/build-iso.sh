@@ -428,7 +428,7 @@ python3 "$SCRIPT_DIR/fix-eggs-calamares-boot.py"
 # in a normal PC saw the menu and then a black screen, without ever reading
 # anywhere that this kernel is made for that board and does not boot elsewhere
 # (issue #53). The menu is the last place where we can tell them.
-python3 "$SCRIPT_DIR/fix-eggs-menu-avvio.py" "$EDIZIONE"
+python3 "$SCRIPT_DIR/fix-eggs-boot-menu.py" "$EDIZIONE"
 RC=$?
 echo "fix GRUB rc=$RC"
 if [ $RC -ne 0 ]; then
@@ -722,8 +722,8 @@ rimetti_identita() {
     # the safe overclock profile instead of Mattia's and without the flatpak
     # shared folders. Now the hygiene script drops a copy of itself, and that
     # one is used here if the original is gone.
-    IGIENE="$SCRIPT_DIR/igienizza-immagine.sh"
-    [ -x "$IGIENE" ] || IGIENE=/root/.igiene-immagine/igienizza-immagine.sh
+    IGIENE="$SCRIPT_DIR/sanitize-image.sh"
+    [ -x "$IGIENE" ] || IGIENE=/root/.igiene-immagine/sanitize-image.sh
     if [ -x "$IGIENE" ]; then
         bash "$IGIENE" ripristina 2>&1 | sed 's/^/   /'
     else
@@ -773,7 +773,7 @@ echo "   (identita' della macchina, codice di terzi senza licenza, ambiente di s
 # half a day.
 # They are all copies of files kept in git: deleting them loses nothing.
 # --- hygiene: out with everything that belongs to THIS machine --------------
-# igienizza-immagine.sh now handles the .skfbak files with all the rest, and
+# sanitize-image.sh now handles the .skfbak files with all the rest, and
 # MOVES them instead of deleting: nothing is lost and the board goes back as it was.
 #
 # What it covers, and why it exists (16/08/2026, opening images already made):
@@ -787,7 +787,7 @@ echo "   (identita' della macchina, codice di terzi senza licenza, ambiente di s
 #   800 MB of journal            his machine's logs
 # The same files are also in the published 26.06.3: not a regression, nobody had
 # ever looked.
-bash "$SCRIPT_DIR/igienizza-immagine.sh" applica 2>&1 | sed 's/^/   /'
+bash "$SCRIPT_DIR/sanitize-image.sh" applica 2>&1 | sed 's/^/   /'
 
 # cross-check before compressing: if a secret is still there, do not produce
 resti=0

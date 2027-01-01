@@ -3,7 +3,7 @@
 
     gate.py <file.deb> [...]
 
-Called by scripts/pubblica-apt.sh before anything leaves the build VM. For
+Called by scripts/publish-apt.sh before anything leaves the build VM. For
 every package it wants:
   - the report of each machine in hosts.conf for that version, with no failure;
   - the package's sha256 in the list release-check.sh wrote, so the bytes going

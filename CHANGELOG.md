@@ -24,6 +24,8 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - AI page: without the engine, *Install* is the button in evidence and the ones that need it are off.
 - In the Hub and in the Control Center, names are no longer boxed or cut, and dates are written the short way.
 - The Remote Manager window switches the Games, Profiles and Snapshots pages too.
+- `skillfish-control-center --page fan` opens a section by its English name; `--pagina` still works.
+- The files of the repository have English names. Installed commands, packages and settings keep theirs.
 - Command line tools and notices follow the language of the system, and speak English where there is no translation. All nine languages are there, `skillfish-rollback` included.
 
 ### Fixed

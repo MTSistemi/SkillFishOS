@@ -21,10 +21,10 @@ from PyQt6.QtCore import QPointF, Qt, QRectF
 from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
 from PyQt6.QtWidgets import QSizePolicy, QWidget
 
-from .comune import L
-from .stile import (AZZURRO, INCAVO, OTTONE, OTTONE_SCURO, ROSSO, TESTO, TESTO_2, TESTO_3,
+from .common import L
+from .style import (AZZURRO, INCAVO, OTTONE, OTTONE_SCURO, ROSSO, TESTO, TESTO_2, TESTO_3,
                     VERDE)
-from .stile import SCHEDA_BORDO as BORDO
+from .style import SCHEDA_BORDO as BORDO
 
 
 def in_words(text):
