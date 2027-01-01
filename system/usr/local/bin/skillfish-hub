@@ -78,6 +78,8 @@ except Exception:
         return en
 
 
+from hub_search import relevance, score                         # noqa: E402
+
 # --- the colours of the desktop theme -----------------------------------------
 # Every style sheet in this file is written in brass. restyle() turns each brass
 # tone into the same role of the theme in use, so one hook covers them all, and
@@ -571,7 +573,7 @@ class App:
                  "icon", "screens", "cats", "installed", "ver", "ver_inst", "origin",
                  "license", "developer", "homepage", "size_dl", "size_inst",
                  "confinement", "channels", "odrs_id", "rating", "rating_n", "releases",
-                 "_snap_icon_url")
+                 "keywords", "_snap_icon_url")
     def __init__(self, backend, appid, pkgid, name, summary="", description="",
                  icon=None, screens=None, cats=None, installed=False, ver="", ver_inst="",
                  origin="", license="", developer="", homepage="", size_dl=0, size_inst=0,
@@ -584,7 +586,7 @@ class App:
         self.size_dl = size_dl; self.size_inst = size_inst
         self.confinement = confinement; self.channels = channels or {}
         self.odrs_id = odrs_id or appid; self.rating = 0.0; self.rating_n = 0
-        self.releases = releases or []
+        self.releases = releases or []; self.keywords = ""
     @property
     def key(self):
         return "%s:%s" % (self.backend, self.appid)
@@ -765,6 +767,8 @@ class Catalog:
                 c.get_description() or "", icon, self._screens(c), list(c.get_categories() or []),
                 license=lic, developer=dev, homepage=home, odrs_id=c.get_id())
         a.releases = self._releases(c)
+        try: a.keywords = " ".join(c.get_keywords() or [])
+        except Exception: pass  # best-effort
         return a
 
     def _screens(self, c):
@@ -878,9 +882,9 @@ class Catalog:
         return a
 
     def search(self, q):
-        ql = q.lower().strip(); res = []
+        res = []
         for a in list(self.apps.values()):
-            if a.backend in ("apt", "flatpak") and (ql in a.name.lower() or ql in (a.summary or "").lower() or ql in a.pkgid.lower()):
+            if a.backend in ("apt", "flatpak") and relevance(q, a.name, a.pkgid, a.summary, a.keywords) is not None:
                 res.append(a)
         if have("snap"):
             d = snapd_get("/v2/find?" + urllib.parse.urlencode({"q": q}))
@@ -892,7 +896,9 @@ class Catalog:
         for a in res:
             if a.key in seen: continue
             seen.add(a.key); uniq.append(a)
-        return uniq
+        # what the store of the snaps found for reasons of its own goes last
+        rank = {a.key: relevance(q, a.name, a.pkgid, a.summary, a.keywords) for a in uniq}
+        return sorted(uniq, key=lambda a: (9 if rank[a.key] is None else rank[a.key], -a.rating_n, a.name.lower()))
 
     def updates(self):
         u"""What there is to update, source by source.
@@ -2000,13 +2006,32 @@ class Hub(QMainWindow):
     def backend_on(self, b):
         if b == "apt": return True
         return bool(self.cfg.get(b)) and have(b)
+    def _searching(self):
+        return bool(self._hist) and self._hist[-1][0] == "search"
+
+    def _sorting(self):
+        """The order of the list on the screen. A search comes in the order of how well
+        each app answers, until another one is chosen; the lists keep their own."""
+        if self._searching():
+            return getattr(self, "_search_sort", "relevance")
+        return "rating" if self.cfg.get("sort") == "rating" else "name"
+
+    def _sort_by(self, how):
+        if self._searching():
+            self._search_sort = how
+        else:
+            self.cfg["sort"] = how
+            save_cfg(self.cfg)
+        QTimer.singleShot(0, self._refresh_current)
+
     def _visible(self, apps, ignora_filtro=False):
         out = [a for a in apps if self.backend_on(a.backend)]
         if not ignora_filtro and self.cfg.get("filter", "all") != "all":
             out = [a for a in out if a.backend == self.cfg["filter"]]
-        if self.cfg.get("sort") == "rating":
-            out.sort(key=lambda a: (-a.rating, a.name.lower()))
-        else:
+        sort = self._sorting()
+        if sort == "rating":
+            out.sort(key=lambda a: (-score(a.rating, a.rating_n), a.name.lower()))
+        elif sort == "name":
             out.sort(key=lambda a: ((not a.installed), a.name.lower()))
         return out
 
@@ -2068,9 +2093,11 @@ class Hub(QMainWindow):
         # memory: a segmentation fault, not a Python exception.
         # singleShot(0) defers to the first moment Qt is done.
         fl.currentIndexChanged.connect(lambda: (self.cfg.__setitem__("filter", fl.currentData()), save_cfg(self.cfg), QTimer.singleShot(0, self._refresh_current)))
-        so = QComboBox(); so.addItem(L("Nome", "Name"), "name"); so.addItem(L("Valutazione", "Rating"), "rating")
-        so.setCurrentIndex(0 if self.cfg.get("sort") == "name" else 1)
-        so.currentIndexChanged.connect(lambda: (self.cfg.__setitem__("sort", so.currentData()), save_cfg(self.cfg), QTimer.singleShot(0, self._refresh_current)))
+        so = QComboBox()
+        if self._searching(): so.addItem(L("Attinenza", "Relevance"), "relevance")
+        so.addItem(L("Nome", "Name"), "name"); so.addItem(L("Valutazione", "Rating"), "rating")
+        so.setCurrentIndex(max(0, so.findData(self._sorting())))
+        so.currentIndexChanged.connect(lambda: self._sort_by(so.currentData()))
         for c in (fl, so): vesti_tendina(c)
         bar.addWidget(QLabel(L("Filtro:", "Filter:"))); bar.addWidget(fl)
         bar.addSpacing(8); bar.addWidget(QLabel(L("Ordina:", "Sort:"))); bar.addWidget(so); bar.addStretch(1)
@@ -2264,7 +2291,7 @@ class Hub(QMainWindow):
         fr = getattr(self, "_fr_app", None)
         if fr is not None and fr.isVisible(): fr.hide()     # it would cover the results
         # search spans all categories: drop any category/nav highlight (Discover-style)
-        self._active_cat = None; self._subcat = None
+        self._active_cat = None; self._subcat = None; self._search_sort = "relevance"
         for b in self.nav.values(): b.setChecked(False)
         QTimer.singleShot(0, self._build_categories)
         self.title.setText(L("Ricerca: ", "Search: ") + q); self._clear()

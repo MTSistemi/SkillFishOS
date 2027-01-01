@@ -229,7 +229,7 @@ def _our_app_from_desktop(pkg, cache):
     return {
         "key": "apt:" + pkg, "backend": "apt", "id": pkg, "pkgid": pkg,
         "name": name or pkg, "summary": summ, "desc": "", "icon": "",
-        "icon_local": _icon_from_name(icon), "cats": [], "top": "System",
+        "icon_local": _icon_from_name(icon), "cats": ["System"], "top": "System",
         "rating": 0, "rating_n": 0, "installed": inst, "ver": ver, "size": 0,
         "screens": [], "releases": [], "license": "", "developer": "SkillFishOS",
         "homepage": "https://skillfishos.com", "ours": True,
@@ -299,6 +299,11 @@ def build():
                     home = c.get_url(AS.UrlKind.HOMEPAGE) or ""
                 except Exception:
                     pass
+                keywords = ""
+                try:
+                    keywords = " ".join(c.get_keywords() or [])
+                except Exception:
+                    pass
                 installed = False
                 ver = ""
                 size = 0
@@ -314,6 +319,7 @@ def build():
                     "key": key, "backend": backend, "id": odrs_id, "pkgid": pkgid,
                     "name": c.get_name() or pkgid, "summary": c.get_summary() or "",
                     "desc": c.get_description() or "", "icon": remote, "icon_local": local,
+                    "keywords": keywords,
                     "cats": cats, "top": top_category_of(cats), "rating": rt[0], "rating_n": rt[1],
                     "installed": installed, "ver": ver, "size": size,
                     "screens": _screens(c), "releases": _releases(c),

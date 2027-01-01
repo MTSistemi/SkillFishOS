@@ -1479,6 +1479,7 @@ def _cc_proton_dir(dove):
 
 sys.path.insert(0, "/usr/share/skillfish")
 import chat_stream, steamconf
+from hub_search import relevance
 
 
 def _cc_proton_nome_interno(dove, n):
@@ -2086,7 +2087,7 @@ def hub_catalog(p):
             continue
         if bk and a.get("backend") != bk:
             continue
-        if q and q not in a.get("name", "").lower() and q not in (a.get("summary") or "").lower():
+        if q and relevance(q, a.get("name"), a.get("pkgid"), a.get("summary"), a.get("keywords")) is None:
             continue
         res.append(a)
     if sort == "rating":
@@ -2094,7 +2095,8 @@ def hub_catalog(p):
     elif sort == "installed":
         res.sort(key=lambda a: (not a.get("installed"), a.get("name", "").lower()))
     else:
-        res.sort(key=lambda a: a.get("name", "").lower())
+        # among ours, what can be opened comes before the parts of the system
+        res.sort(key=lambda a: (ours_only and not a.get("cats"), a.get("name", "").lower()))
     total = len(res)
     cards = [_card(a) for a in res[page * per:(page + 1) * per]]
     return {"ok": True, "ready": True, "total": total, "page": page, "per": per, "apps": cards}
@@ -2145,10 +2147,10 @@ def hub_search(q):
     q = (q or "").strip()
     if len(q) < 2:
         return {"ok": True, "results": []}
-    ql = q.lower()
-    res = [a for a in HUBCAT["apps"] if a.get("backend") in ("apt", "flatpak")
-           and (ql in a.get("name", "").lower() or ql in (a.get("summary") or "").lower()
-                or ql in a.get("pkgid", "").lower())][:80]
+    found = [(relevance(q, a.get("name"), a.get("pkgid"), a.get("summary"), a.get("keywords")), a)
+             for a in HUBCAT["apps"] if a.get("backend") in ("apt", "flatpak")]
+    res = [a for rank, a in sorted((x for x in found if x[0] is not None),
+                                   key=lambda x: (x[0], -(x[1].get("rating_n") or 0), x[1].get("name", "").lower()))][:80]
     snaps = []
     try:
         p = subprocess.run([HUB_CATALOG, "snap-find", q], capture_output=True, text=True, timeout=25)
