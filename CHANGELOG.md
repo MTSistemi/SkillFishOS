@@ -36,6 +36,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - **Dolby Digital output**: every sound that opened and closed, a notification for instance, left the audio 32 ms later than before, up to half a second, and then samples were lost. The delay now stays the same.
 - A video in the browser, or any steady movement on the desktop, held the GPU of the BC-250 at 2100 MHz: 84 W instead of 34. Games and AI models run as fast as before.
 - ROCm no longer takes the BC-250 down (kernel patch 0325, with 7.4.1).
+- Kernel modules built on the machine (DKMS: the fan, NVIDIA) work with the compiler of Debian 13 too, older than the one of our kernel (with 7.4.1).
 - Starting the HUD when it was already on drew a second panel over the first.
 - Turning AI mode on with Heroic open left the system marked *degraded* five minutes later.
 - `sudo skillfish-rollback`, `skillfish-cu` and the other commands of the guides answered *command not found* since Debian shortened the path of `sudo`.

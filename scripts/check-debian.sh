@@ -63,8 +63,8 @@ BY_HAND="skillfish-mesa-gfx1013 skillfish-vf-governor skillfish-vaapi-encoder sk
 
 
 echo "== the packages of the two images"
-# what iso/build.sh refuses to build without: packages/debian-13/extra.sh
-OURS="ttyd libdrm2 calamares"
+# what iso/build.sh wants in our archive (packages/debian-13/extra.sh makes them)
+OURS=$(sed -n "s/^for ATTESO in \(ttyd .*\); do/\1/p" "$ROOT/iso/build.sh")
 later="$(printf '%s\n' "$KNOWN" | cut -d= -f1) $OURS"
 names() { # names <list that stays out>
   for l in "$ROOT"/iso/config/package-lists/*.list.chroot; do

@@ -74,7 +74,15 @@ sed -i "s/^ libwebsockets-evlib-uv,/&\n \${shlibs:Depends},/" debian/control'
     dpkg-deb -f "$OUT"/ttyd_*.deb Depends | grep -q libjson-c5 || { echo "ttyd without its libraries in Depends" >&2; exit 1; }
 }
 
-make_calamares() { rebuild calamares ''; }
+make_calamares() {
+    # The tool that finds the QML modules is older in Debian 13 and does not know these
+    # lists: the modules are those the package of sid depends on.
+    rebuild calamares '
+sed -i "/dh-sequence-qmldeps/d" debian/control; rm debian/calamares.qmlfiles debian/qmldeps.overrides
+qml=$(printf ", qml6-module-%s" org-kde-kirigami qt5compat-graphicaleffects qtlocation qtpositioning qtqml-xmllistmodel qtquick qtquick-controls qtquick-layouts qtquick-window)
+sed -i "s/^Depends: os-prober$/Depends: os-prober, \${shlibs:Depends}, \${misc:Depends}$qml/" debian/control'
+    dpkg-deb -f "$OUT"/calamares_*.deb Depends | grep -q libkpmcore || { echo "calamares without its libraries in Depends" >&2; exit 1; }
+}
 
 [ $# -gt 0 ] || set -- libdrm ttyd calamares
 for what; do

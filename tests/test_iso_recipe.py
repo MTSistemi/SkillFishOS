@@ -60,3 +60,39 @@ def test_the_board_gets_its_p_states_when_it_is_installed():
 
 def test_the_installer_does_not_stay():
     assert "purge calamares" in (MODULES / "shellprocess@post-install.conf").read_text(encoding="utf-8")
+
+
+def test_the_base_is_debian_13_with_its_updates():
+    conf = (ISO / "auto" / "config").read_text(encoding="utf-8")
+    assert "--distribution trixie" in conf
+    for pocket in ("security", "updates", "backports"):
+        assert f"--{pocket} true" in conf, pocket
+
+
+def test_the_priorities_of_the_backports_are_those_we_ship():
+    # live-build needs them while it installs, before skillfish-base brings them
+    ours = ISO.parent / "system" / "etc" / "apt" / "preferences.d" / "skillfishos-backports.pref"
+    assert ours.exists()
+    build = (ISO / "build.sh").read_text(encoding="utf-8")
+    assert build.index("preferences.d/skillfishos-backports.pref") < build.index("bash auto/config")
+
+
+def test_what_debian_13_lacks_is_made_by_us():
+    build = (ISO / "build.sh").read_text(encoding="utf-8")
+    extra = (ISO.parent / "packages" / "debian-13" / "extra.sh").read_text(encoding="utf-8")
+    asked = re.search(r"for ATTESO in (ttyd [a-z0-9 ]+); do", build).group(1).split()
+    assert asked == ["ttyd", "libdrm2", "calamares"]
+    for name in asked:
+        assert f"make_{name.rstrip('2')}()" in extra
+
+
+def test_every_step_with_its_own_settings_is_declared():
+    # Calamares runs one that is not with no settings at all: the boot image was not
+    # made again after the disk was encrypted
+    text = (MODULES.parent / "settings.conf").read_text(encoding="utf-8")
+    used = re.findall(r"^    - (\w+)@([\w-]+)$", text, re.M)
+    declared = re.findall(r"^  - id: ([\w-]+)\n    module: (\w+)\n    config: (\S+)$", text, re.M)
+    assert used
+    for module, name in used:
+        assert (name, module, f"{module}@{name}.conf") in declared, name
+        assert (MODULES / f"{module}@{name}.conf").exists()

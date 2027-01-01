@@ -83,6 +83,6 @@ This produces a hybrid ISO with the KDE Plasma steampunk desktop, the gamescope 
 
 ## Notes
 
-- Base distro is Debian **sid**; package availability there is better than testing for the bleeding‑edge bits (Mesa, KDE, Vulkan).
+- The images are built on **Debian 13** with its security and stable updates. Mesa, PipeWire, WirePlumber, Wayland, gamescope and the firmware come from its backports; what Debian 13 lacks (`ttyd`, a newer `libdrm`, Calamares 3.4) is made by [`packages/debian-13/extra.sh`](../packages/debian-13/extra.sh) and must be in our archive before the build. Images up to 26.06.5 were built on Debian sid, and the packages keep working there.
 - Never enable IOMMU; avoid kernels 6.15.0–6.15.6 / 6.17.8–6.17.10.
 - See [OPTIMIZATIONS.md](OPTIMIZATIONS.md) for the runtime tuning the ISO bakes in.

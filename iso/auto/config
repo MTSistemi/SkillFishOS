@@ -12,6 +12,7 @@ lb config noauto \
     --archive-areas "main contrib non-free non-free-firmware" \
     --apt-recommends false \
     --apt-indices false \
+    --apt-source-archives false \
     --binary-images iso-hybrid \
     --bootloaders "grub-efi,syslinux" \
     --uefi-secure-boot disable \
