@@ -74,6 +74,11 @@ BATTITO = "/run/skillfish-vf-governor.battito"
 # Written on a clean exit, right before the heartbeat goes away: it tells the
 # watchdog that we parked the board ourselves and nobody died.
 USCITA = "/run/skillfish-vf-governor.uscita"
+# What is in use right now: our pid, the curve, the limits, and a counter that
+# moves at every reload taken. The Control Center reads it to know whether a new
+# configuration needs a restart (another curve) or only a reload, and to know when
+# the reload has been done.
+STATO = "/run/skillfish-vf-governor.stato"
 
 # ⚠️ ONE WRITER AT A TIME ON THE SMU. This program, its watchdog and
 # bc250_apply.py (the CPU clock) are separate processes that all program the same
@@ -1221,6 +1226,7 @@ class Governor:
         self.fence_ritmo = 0.0
         self.fermare = False
         self.ricaricare = False  # set by SIGHUP, acted on between two ticks
+        self.ricariche = 0       # how many reloads were taken
         # ⚠️ Every time below is time.monotonic(). With the wall clock, a step
         # backwards (NTP, an RTC in local time) froze the slow loop -- heat and
         # power control -- for as long as the step.
@@ -1702,6 +1708,8 @@ class Governor:
                         f.write("ok\n")
                 with contextlib.suppress(OSError):
                     os.unlink(BATTITO)
+            with contextlib.suppress(OSError):
+                os.unlink(STATO)
         self.grbm.chiudi()
         self.grafica.chiudi()
         self.traccia.svuota()
@@ -2080,8 +2088,27 @@ class Governor:
         if self.parlante:
             print(f"  configuration reloaded: floor {fmin}, freq_max {fmax}",
                   flush=True)
+        self.ricariche += 1
+        self.scrivi_stato()
+
+    def scrivi_stato(self):
+        """Say what is in use, for whoever changes the configuration (see STATO)."""
+        if self.prova:
+            return
+        try:
+            with open(STATO + ".tmp", "w", encoding="utf-8") as f:
+                json.dump({"pid": os.getpid(), "ricariche": self.ricariche,
+                           "curva": [list(p) for p in self.c["curva"]],
+                           "freq_min": self.c["freq_min"],
+                           "freq_max": self.c["freq_max"]}, f)
+            os.replace(STATO + ".tmp", STATO)
+        except OSError:
+            # /run full: without this file they restart us, as they always did
+            with contextlib.suppress(OSError):
+                os.unlink(STATO)
 
     def corri(self, percorso=CONF_PREDEFINITA):
+        self.scrivi_stato()
         while not self.fermare:
             if self.ricaricare:
                 self.ricaricare = False

@@ -1403,7 +1403,7 @@ class Pagina(PaginaBase):
             c[k] = s.value()
         c["droop_attivo"] = self.av_droop.isChecked()
         r = self.demone.cmd(cmd="gov-set", conf=c)
-        self.toast(L("Impostazioni applicate, governor riavviato", "Settings applied, governor restarted") if r.get("ok") else r.get("err", "?"), 6)
+        self.toast(L("Impostazioni applicate", "Settings applied") if r.get("ok") else r.get("err", "?"), 6)
         if not self._toccata:           # a curve being edited is left alone
             self._ricarica_curva()
 

@@ -941,7 +941,7 @@
  "Set to": "Definida em",
  "Setting the schedule…": "Programando…",
  "Setting up your system": "Preparando seu sistema",
- "Settings applied, governor restarted": "Configurações aplicadas, governor reiniciado",
+ "Settings applied": "Configurações aplicadas",
  "Several BC-250 boards sharing a model too large for one. It is NOT faster: the network costs. It is for models that do not fit on a single board.": "Várias placas BC-250 dividindo um modelo grande demais para uma só. NÃO é mais rápido: a rede custa. Serve para os modelos que não cabem em uma placa.",
  "Share of RAM the model may use on top of VRAM. Kernel parameter: a reboot is needed.": "Quota de RAM que o modelo pode usar além da VRAM. Parâmetro do kernel: é preciso reiniciar.",
  "Share the result (anonymous) in the silicon-lottery database on GitHub?": "Compartilhar o resultado (anônimo) no banco de dados da loteria do silício no GitHub?",
