@@ -4,7 +4,7 @@
 # A single place, called at two moments:
 #   - the postinst of skillfish-console (installation and updates);
 #   - skillfish-giochi-cartella at first boot. Needed because the image is cleaned
-#     by igienizza-immagine.sh, which removes EVERY filesystems= line from the
+#     by sanitize-image.sh, which removes EVERY filesystems= line from the
 #     overrides: the folder /opt/skillfish/steam-bin would be gone before the
 #     machine is even switched on for the first time.
 #

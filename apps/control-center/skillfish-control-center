@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # SkillFishOS Control Center - launcher.
 #
-#     skillfish-control-center [--pagina SECTION] [FILE.sfmon]
+#     skillfish-control-center [--page SECTION] [FILE.sfmon]
 #
 # The program itself lives in /usr/share/skillfish/control-center/sfcc. The
 # old per-app commands (skillfish-tuner, skillfish-fan, ...) now exec this
-# with --pagina, so anything that used to launch them still lands on the right
-# section.
+# with --page (--pagina, its first name, still works), so anything that used to
+# launch them still lands on the right section.
 import os
 import signal
 import sys
@@ -19,10 +19,19 @@ from PyQt6.QtCore import QTimer                      # noqa: E402
 from PyQt6.QtGui import QIcon                        # noqa: E402
 from PyQt6.QtWidgets import QApplication             # noqa: E402
 
-from sfcc import stile                               # noqa: E402
-from sfcc.comune import ICONA, L                     # noqa: E402
-from sfcc.demone import lavori_in_corso                # noqa: E402
-from sfcc.finestra import Finestra                   # noqa: E402
+from sfcc import style                               # noqa: E402
+from sfcc.common import ICONA, L                     # noqa: E402
+from sfcc.helper import lavori_in_corso              # noqa: E402
+from sfcc.window import Finestra                    # noqa: E402
+
+
+# The names of the sections are Italian inside the program; from outside, both.
+ENGLISH = {"status": "stato", "fan": "ventola", "games": "giochi", "profiles": "profili",
+           "emulators": "emulatori", "guide": "guida"}
+
+
+def section(name):
+    return ENGLISH.get(name, name)
 
 
 def main():
@@ -31,13 +40,14 @@ def main():
     args = sys.argv[1:]
     while args:
         a = args.pop(0)
-        if a == "--pagina" and args:
+        if a in ("--page", "--pagina") and args:
             pagina = args.pop(0)
-        elif a.startswith("--pagina="):
+        elif a.startswith(("--page=", "--pagina=")):
             pagina = a.split("=", 1)[1]
         elif a.endswith((".sfmon", ".csv")) and os.path.isfile(a):
             file_sfmon = a
             pagina = "monitor"
+    pagina = section(pagina)
     app = QApplication(sys.argv)
     app.setApplicationName("SkillFishOS Control Center")
     # Without this KDE shows "python3" in the task bar and loses the icon: the
@@ -45,7 +55,7 @@ def main():
     app.setDesktopFileName("os.skillfish.control-center")
     if os.path.exists(ICONA):
         app.setWindowIcon(QIcon(ICONA))
-    stile.applica(app)
+    style.applica(app)
     w = Finestra(pagina, file_sfmon)
     try:
         from last_resort import install

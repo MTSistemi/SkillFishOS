@@ -388,7 +388,7 @@ async function loadCoremap(){ const r=await api("/api/tuner/coremap"); const el=
   const byCore={}; r.cpus.forEach(c=>{ (byCore[c.core]=byCore[c.core]||[]).push(c); });
   let h='<table style="width:100%;border-collapse:collapse;font-size:.85rem">'; Object.keys(byCore).sort((a,b)=>a-b).forEach(core=>{ const cs=byCore[core]; h+='<tr style="border-top:1px solid rgba(var(--gold-rgb),.1)"><td style="padding:5px 4px">core '+core+'</td><td class="val" style="text-align:left">CPU '+esc(cs.map(c=>c.cpu).join(", "))+'</td><td style="text-align:right;color:var(--gold-lt);font-family:monospace">'+esc(cs.map(c=>c.mhz).filter(Boolean).join("/"))+'</td></tr>'; });
   el.innerHTML=h+'</table>'; }
-$("#openventola").onclick=()=>{ location.href="/static/ventola.html"; };
+$("#openventola").onclick=()=>{ location.href="/static/fan.html"; };
 async function loadSCX(){ const cb=$("#scxcb"); const r=await api("/api/tuner/scx"); if(!r) return; cb.checked=!!r.abilitato; cb.disabled=!r.supportato; }
 // the CPU frequency governor (issue #95)
 async function loadCpuGov(){ const r=await api("/api/tuner/cpu-gov"); if(!r) return; const av=r.available||[];

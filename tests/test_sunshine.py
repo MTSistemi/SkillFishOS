@@ -89,7 +89,7 @@ def test_without_room_for_the_copy_sunshine_starts_anyway(start, box):  # noqa: 
 def test_the_unit_runs_the_starter_the_package_installs():
     unit = [x for x in (PACKAGE / "sunshine-dropin.conf").read_text().splitlines() if not x.startswith("#")]
     assert unit == ["[Service]", "ExecStart=", "ExecStart=/usr/lib/skillfish/skillfish-sunshine"]
-    recipe = (PACKAGE / "pacchetto-encoder.sh").read_text(encoding="utf-8")
+    recipe = (PACKAGE / "package-encoder.sh").read_text(encoding="utf-8")
     assert '"$P/usr/lib/skillfish/skillfish-sunshine"' in recipe
     assert "app-dev.lizardbyte.app.Sunshine.service.d/skillfish.conf" in recipe
 

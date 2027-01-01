@@ -46,8 +46,8 @@ A RADV build that opens the compute queues on GFX1013. Worth 4.2 per cent on
 Cyberpunk 2077 on a BC-250.
 
 ```
-bash packages/skillfish-mesa-gfx1013/compila-mesa-pubblica.sh   # on a build host
-bash packages/skillfish-mesa-gfx1013/pacchetto-mesa.sh
+bash packages/skillfish-mesa-gfx1013/build-mesa.sh   # on a build host
+bash packages/skillfish-mesa-gfx1013/package-mesa.sh
 ```
 
 It installs under `/opt/skillfish-gfx1013` and never touches the system Mesa;

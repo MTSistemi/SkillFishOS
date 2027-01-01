@@ -96,7 +96,7 @@ jobs:
 
       - name: The buttons must serve the release the page announces
         working-directory: .
-        run: python3 scripts/controlla-pulsanti.py
+        run: python3 scripts/check-buttons.py
 
       - name: A document must not link out of its own language
         run: |

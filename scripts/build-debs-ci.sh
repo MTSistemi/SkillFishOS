@@ -134,7 +134,7 @@ P=skillfish-tuner
 # never switched on at boot, and "keep at boot" in the Tuner saved a file that
 # nothing read. tests/release checks every unit we ship with an [Install].
 # The window is a section of the Control Center since 26.09: this is the launcher.
-put $P 0755 apps/control-center/lanciatori/skillfish-tuner usr/local/bin/skillfish-tuner
+put $P 0755 apps/control-center/launchers/skillfish-tuner usr/local/bin/skillfish-tuner
 put $P 0755 apps/tuner/skillfish-tuner-helper     usr/local/bin/skillfish-tuner-helper
 put $P 0755 system/usr/local/bin/skillfish-cu     usr/local/bin/skillfish-cu
 # Memory configuration: ours, GPL-3.0. The Tuner used to look for a third-party
@@ -359,7 +359,7 @@ P=skillfish-fan
 #   skillfish-fan         the window, which runs as the user and drives nothing.
 #   skillfish-fan-helper  the only one that writes, and that does not trust what
 #                         it receives: it rebuilds the configuration field by field.
-put $P 0755 apps/control-center/lanciatori/skillfish-fan usr/local/bin/skillfish-fan
+put $P 0755 apps/control-center/launchers/skillfish-fan usr/local/bin/skillfish-fan
 put $P 0755 apps/fan/skillfish-fand              usr/local/bin/skillfish-fand
 put $P 0755 apps/fan/skillfish-fand-restore      usr/local/bin/skillfish-fand-restore
 put $P 0755 apps/fan/skillfish-fan-helper        usr/local/bin/skillfish-fan-helper
@@ -416,7 +416,7 @@ chmod 0755 "$OUT/$P/DEBIAN/postrm"
 chmod 0755 "$OUT/$P/DEBIAN/prerm"
 
 P=skillfish-monitor
-put $P 0755 apps/control-center/lanciatori/skillfish-monitor usr/local/bin/skillfish-monitor
+put $P 0755 apps/control-center/launchers/skillfish-monitor usr/local/bin/skillfish-monitor
 put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-monitor.svg usr/share/icons/hicolor/scalable/apps/skillfish-monitor.svg
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-monitor.png usr/share/icons/hicolor/48x48/apps/skillfish-monitor.png
 put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-monitor.png usr/share/icons/hicolor/128x128/apps/skillfish-monitor.png
@@ -467,7 +467,7 @@ MIT, adapted from pan-Rijovich/bc250-memory-temperature. Our payload counts the
 waits the original left unbounded, which is what kept the SMU alive."
 
 P=skillfish-kernel-manager
-put $P 0755 apps/control-center/lanciatori/skillfish-kernel-manager usr/local/bin/skillfish-kernel-manager
+put $P 0755 apps/control-center/launchers/skillfish-kernel-manager usr/local/bin/skillfish-kernel-manager
 put $P 0755 apps/kernel-manager/skillfish-kernel-helper  usr/local/bin/skillfish-kernel-helper
 put $P 0644 system/usr/share/icons/hicolor/scalable/apps/skillfish-kernel.svg usr/share/icons/hicolor/scalable/apps/skillfish-kernel.svg
 put $P 0644 system/usr/share/icons/hicolor/48x48/apps/skillfish-kernel.png usr/share/icons/hicolor/48x48/apps/skillfish-kernel.png
@@ -478,7 +478,7 @@ ctrl $P "python3, python3-pyqt6, polkitd | policykit-1, skillfish-control-center
 next. Choose the next boot, remove the ones you no longer want."
 
 P=skillfish-ai-panel
-put $P 0755 apps/control-center/lanciatori/skillfish-ai-panel usr/local/bin/skillfish-ai-panel
+put $P 0755 apps/control-center/launchers/skillfish-ai-panel usr/local/bin/skillfish-ai-panel
 put $P 0755 apps/ai-panel/skillfish-gtt      usr/local/bin/skillfish-gtt
 typed $P skillfish-gtt
 # the setup wizard shells out to this to install the Unsloth engine
@@ -928,11 +928,11 @@ put $P 0644 system/usr/share/skillfish/coreunlock/Makefile            usr/share/
 put $P 0755 system/usr/local/bin/skillfish-coreunlock-efi             usr/local/bin/skillfish-coreunlock-efi
 typed $P skillfish-coreunlock-efi skillfish-secureboot skillfish-rollback skillfish-repair-desktop skillfish-ai-mode skillfish-llama
 # The SYSTEM version (26.06.x), which is not that of the packages (26.09.x).
-# It is in iso/VERSIONE, the same place the ISO takes it from: a single number,
+# It is in iso/VERSION, the same place the ISO takes it from: a single number,
 # a single place. So whoever updates the packages also sees the system version go
 # up, instead of staying forever at that of the image they installed from.
-MEDIA=$(tr -d ' \n' < iso/VERSIONE 2>/dev/null)
-[ -n "$MEDIA" ] || { echo "manca iso/VERSIONE: non so che versione timbrare" >&2; exit 2; }
+MEDIA=$(tr -d ' \n' < iso/VERSION 2>/dev/null)
+[ -n "$MEDIA" ] || { echo "manca iso/VERSION: non so che versione timbrare" >&2; exit 2; }
 # ⚠️ PUT THE REPOSITORY FILE, THEN STAMP THE COPY. Every `put` records the
 # source, and `ctrl` further on builds the changelog by running `git log` on each:
 # given a file from /tmp, git exited 128 and the build died silently.
@@ -1510,7 +1510,7 @@ put $P 0644 apps/dashboard/web/icons.js    usr/share/skillfish/dashboard/icons.j
 # ⚠️ telem.js FIRST of all: it contains the charts and the TELEM table that
 # app.js uses. If it is missing, the dashboard stays a white screen.
 put $P 0644 apps/dashboard/web/telem.js    usr/share/skillfish/dashboard/telem.js
-put $P 0644 apps/dashboard/web/telemetria.html usr/share/skillfish/dashboard/telemetria.html
+put $P 0644 apps/dashboard/web/telemetry.html usr/share/skillfish/dashboard/telemetry.html
 # i18n.js is the shared dictionary of the pages that do NOT load app.js
 # (tuner, hub, aichat). If it does not travel in the package those three pages
 # request it, get a 404 and stay untranslated: the fault would have gone
@@ -1519,8 +1519,8 @@ put $P 0644 apps/dashboard/web/i18n.js     usr/share/skillfish/dashboard/i18n.js
 put $P 0644 apps/dashboard/web/aichat.html usr/share/skillfish/dashboard/aichat.html
 put $P 0644 apps/dashboard/web/tuner.html  usr/share/skillfish/dashboard/tuner.html
 # the Control Center sections, mirrored on the web
-put $P 0644 apps/dashboard/web/giochi.html usr/share/skillfish/dashboard/giochi.html
-put $P 0644 apps/dashboard/web/profili.html usr/share/skillfish/dashboard/profili.html
+put $P 0644 apps/dashboard/web/games.html usr/share/skillfish/dashboard/games.html
+put $P 0644 apps/dashboard/web/profiles.html usr/share/skillfish/dashboard/profiles.html
 put $P 0644 apps/dashboard/web/hub.html    usr/share/skillfish/dashboard/hub.html
 put $P 0644 apps/dashboard/web/hud.html    usr/share/skillfish/dashboard/hud.html
 put $P 0644 apps/dashboard/web/guide.html  usr/share/skillfish/dashboard/guide.html
@@ -1528,7 +1528,7 @@ put $P 0644 apps/dashboard/web/snapshots.html usr/share/skillfish/dashboard/snap
 # The Fan module of the Remote Manager. ⚠️ It does not redo the control: it reads
 # what skillfish-fand publishes and writes through its helper. We have already
 # had two controllers on the same PWM once, and it showed.
-put $P 0644 apps/dashboard/web/ventola.html usr/share/skillfish/dashboard/ventola.html
+put $P 0644 apps/dashboard/web/fan.html usr/share/skillfish/dashboard/fan.html
 # The favicon of the dashboard pages: the same as the website. Without this line
 # the page requests it and gets a 404, which shows in the browser tab as an empty
 # icon, that is as before.
@@ -1584,7 +1584,7 @@ P=skillfish-primo-avvio
 # ⚠️ THE WINDOW INSTALLS NOTHING. It passes the choices to the helper through
 # pkexec, and the helper starts the service. A program the user can close must
 # never be the one that decides whether the system finishes preparing itself.
-put $P 0755 apps/primo-avvio/skillfish-primo-avvio usr/local/bin/skillfish-primo-avvio
+put $P 0755 apps/first-boot/skillfish-primo-avvio usr/local/bin/skillfish-primo-avvio
 put $P 0755 system/usr/local/bin/skillfish-primo-avvio-helper usr/local/bin/skillfish-primo-avvio-helper
 put $P 0755 system/usr/local/bin/skillfish-install-flatpaks usr/local/bin/skillfish-install-flatpaks
 put $P 0755 system/usr/local/bin/skillfish-giochi-cartella usr/local/bin/skillfish-giochi-cartella
@@ -1593,7 +1593,7 @@ put $P 0755 system/usr/local/bin/skillfish-giochi-cartella usr/local/bin/skillfi
 # it in: org.ryujinx.Ryujinx no longer exists since that project closed, and the
 # install failed silently.
 put $P 0644 system/usr/share/skillfish/primo-avvio-catalogo.json usr/share/skillfish/primo-avvio-catalogo.json
-put $P 0644 apps/primo-avvio/os.skillfish.primo-avvio.policy usr/share/polkit-1/actions/os.skillfish.primo-avvio.policy
+put $P 0644 apps/first-boot/os.skillfish.primo-avvio.policy usr/share/polkit-1/actions/os.skillfish.primo-avvio.policy
 put $P 0644 system/etc/systemd/system/skillfish-firstboot-flatpaks.service etc/systemd/system/skillfish-firstboot-flatpaks.service
 put $P 0644 system/etc/skel/.config/autostart/skillfish-primo-avvio.desktop etc/skel/.config/autostart/skillfish-primo-avvio.desktop
 ctrl $P "flatpak, polkitd | policykit-1, python3-pyqt6" \
@@ -1963,7 +1963,7 @@ P=skillfish-snapshots
 # without a password and the password be asked to delete or restore.
 # If they were a single program, either the password is asked every time the
 # window opens, or it is never asked, not even to delete.
-put $P 0755 apps/control-center/lanciatori/skillfish-snapshots usr/local/bin/skillfish-snapshots
+put $P 0755 apps/control-center/launchers/skillfish-snapshots usr/local/bin/skillfish-snapshots
 put $P 0755 apps/snapshots/skillfish-snapshots-read   usr/local/bin/skillfish-snapshots-read
 put $P 0755 apps/snapshots/skillfish-snapshots-helper usr/local/bin/skillfish-snapshots-helper
 # Scheduled maintenance: both the reading program (for the status) and the helper
@@ -2359,7 +2359,7 @@ grep -q 'mask ttyd.service' "$OUT/skillfish-dashboard/DEBIAN/postinst" \
 check    skillfish-dashboard_${VER}_all.deb ./etc/systemd/system/skillfish-dashboard.service 'ExecStopPost=/usr/local/bin/skillfish-dashboard-stop'
 notcheck skillfish-dashboard_${VER}_all.deb ./etc/systemd/system/skillfish-dashboard.service 'ExecStopPost=/bin/sh'
 # the fan page, and that it talks to the daemon and not to the PWM
-check skillfish-dashboard_${VER}_all.deb  ./usr/share/skillfish/dashboard/ventola.html '/api/ventola'
+check skillfish-dashboard_${VER}_all.deb  ./usr/share/skillfish/dashboard/fan.html '/api/ventola'
 check skillfish-dashboard_${VER}_all.deb  ./usr/local/bin/skillfish-dashboardd 'ventola_demone'
 # 5. The BC-250 ACPI table must be REMOVED on machines that are not one, not just
 #    "not enabled": the image carries it already enabled.
@@ -2721,7 +2721,7 @@ check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-cent
 check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/proton-fix/GE-Proton11-20.tar.xz 7zXZ
 check skillfish-control-center_${VER}_all.deb ./usr/local/bin/skillfish-cc-helper 'reset-failed'
 check skillfish-control-center_${VER}_all.deb ./usr/local/bin/skillfish-cc-helper '/usr/bin/skillfish-mesa'
-check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/sfcc/pagine/tuner.py 'ProvaCurva'
+check skillfish-control-center_${VER}_all.deb ./usr/share/skillfish/control-center/sfcc/pages/tuner.py 'ProvaCurva'
 check skillfish-control-center_${VER}_all.deb ./usr/share/applications/os.skillfish.control-center.desktop 'StartupWMClass=os.skillfish.control-center'
 check skillfish-control-center_${VER}_all.deb ./usr/share/icons/hicolor/scalable/apps/skillfish-control-center.svg '<svg'
 # the old commands still work: they open the right section

@@ -5512,7 +5512,7 @@
        },
        "blocks": [
         {
-         "code": "bash scripts/build-debs-ci.sh 26.12.8                  # packages, into /tmp/sfx-debs/out\nbash kernel-build/scripts/costruisci-kernel.sh 7.4.0    # both kernels\npython3 -m pytest tests/                                # unit tests\npython3 docs/manual/build.py OUT                             # these manuals"
+         "code": "bash scripts/build-debs-ci.sh 26.12.8                  # packages, into /tmp/sfx-debs/out\nbash kernel-build/scripts/build-kernel.sh 7.4.0    # both kernels\npython3 -m pytest tests/                                # unit tests\npython3 docs/manual/build.py OUT                             # these manuals"
         },
         {
          "p": {

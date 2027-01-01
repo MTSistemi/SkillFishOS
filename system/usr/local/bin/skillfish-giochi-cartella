@@ -55,7 +55,7 @@ ha() { flatpak info --system "$1" >/dev/null 2>&1; }
 # steamos-session-select and the permission to power off the machine, which come
 # from skillfish-console. `flatpak override` adds the entries and leaves the rest.
 # The personal folders cloned from the board (/mnt/nas) are already removed by
-# igienizza-immagine.sh before making the image.
+# sanitize-image.sh before making the image.
 override() { # override <id|global> <opzioni di flatpak override...>
     local id="$1"; shift
     if [ "$id" = global ]; then

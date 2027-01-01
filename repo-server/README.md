@@ -68,7 +68,7 @@ are the parts a user actually reads.
    signing.
 7. `skillfish-rilascio <files>` — indexes and signs, stays in the house.
 8. `skillfish-rilascio --pubblica` — out to OVH.
-9. From the PC: `python scripts/sincronizza-ghpages.py <version>` — the mirror
+9. From the PC: `python scripts/sync-ghpages.py <version>` — the mirror
    installed machines actually use.
 10. `apt update && apt install` on the board, from the real repository, not by
    hand. Then `appstreamcli refresh-cache --force`, or the Hub keeps reading the

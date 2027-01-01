@@ -10,7 +10,7 @@
 #
 # ⚠️ ALL MIRRORS MUST SERVE THE SAME Release. If one falls behind, a client that
 # already has the new one cached rejects the old one and the update gets stuck.
-# That is why publishing is done with scripts/pubblica-tutto.py, which compares
+# That is why publishing is done with scripts/publish-all.py, which compares
 # the checksums at the end and does not say «fatto» until they match.
 #
 # ⚠️ Package signing does not depend on this file. Any mirror serves the same

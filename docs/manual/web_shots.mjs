@@ -93,7 +93,7 @@ try {
     await sleep(500);
     await photo("web-zerotier");
   }
-  for (const [name, page, wait] of [["web-tuner", "tuner.html", 6000], ["web-hub", "hub.html", 9000], ["web-fan", "ventola.html", 5000],
+  for (const [name, page, wait] of [["web-tuner", "tuner.html", 6000], ["web-hub", "hub.html", 9000], ["web-fan", "fan.html", 5000],
     ["web-guide", "guide.html#user/snapshots/snap-back", 1500]])
     if (take(name)) {
       await open("/static/" + page, wait);

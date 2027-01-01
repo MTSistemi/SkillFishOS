@@ -167,4 +167,4 @@ fi
 echo
 echo "PROMEMORIA: GitHub Pages NON e' stato aggiornato da questo comando."
 echo "            Le ISO scaricano da li'. Per allinearlo, dal portatile:"
-echo "                python scripts/sincronizza-ghpages.py"
+echo "                python scripts/sync-ghpages.py"

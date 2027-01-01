@@ -1,6 +1,8 @@
 """The Control Center window, offscreen: what a page shows and what it asks the
 helper to do. No root, no board: the helper is a stand-in that answers."""
 import importlib
+import importlib.machinery
+import importlib.util
 import io
 import json
 import os
@@ -24,7 +26,7 @@ for folder in (str(APP), str(SHARE)):
 
 from PyQt6.QtWidgets import QApplication, QMessageBox          # noqa: E402
 
-from sfcc import comune, demone, finestra                      # noqa: E402
+from sfcc import common, helper as cc_helper, window as cc_window                      # noqa: E402
 
 app = QApplication.instance() or QApplication([])
 
@@ -66,8 +68,8 @@ def window(monkeypatch, tmp_path):
     monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
 
     def build(page="stato", bc250=True, answers=None, **kw):
-        monkeypatch.setattr(finestra, "e_bc250", lambda: bc250)
-        w = finestra.Finestra("console", **kw)
+        monkeypatch.setattr(cc_window, "e_bc250", lambda: bc250)
+        w = cc_window.Finestra("console", **kw)
         w.demone = FakeHelper(answers)
         for p in w.pagine.values():
             p.demone = w.demone
@@ -78,11 +80,11 @@ def window(monkeypatch, tmp_path):
     for w in made:
         w.close()
         w.deleteLater()
-    spin(lambda: not demone.lavori_in_corso())
+    spin(lambda: not cc_helper.lavori_in_corso())
 
 
 def module(name):
-    return importlib.import_module("sfcc.pagine." + name)
+    return importlib.import_module("sfcc.pages." + name)
 
 
 # ------------------------------------------------------- talking to the helper --
@@ -97,9 +99,9 @@ REFUSAL = {"ok": False, "err": "2000 mV is outside 700-1129", "err_it": "2000 mV
     ("de", {"%d mV is outside %d-%d": "a broken translation %d"}, "2000 mV is outside 700-1129"),
 ])
 def test_a_refusal_is_shown_in_the_language_of_the_window(monkeypatch, lang, table, expected):
-    monkeypatch.setattr(demone, "LANG", lang)
-    monkeypatch.setattr(demone, "_TR", lambda en: table.get(en, en))
-    assert demone.nella_lingua(dict(REFUSAL))["err"] == expected
+    monkeypatch.setattr(cc_helper, "LANG", lang)
+    monkeypatch.setattr(cc_helper, "_TR", lambda en: table.get(en, en))
+    assert cc_helper.nella_lingua(dict(REFUSAL))["err"] == expected
 
 
 class Pipe:
@@ -128,8 +130,8 @@ def test_a_password_refused_once_is_asked_again_at_the_next_click(monkeypatch):
     def popen(*a, **k):
         started.append(1)
         return Pipe([] if len(started) == 1 else ['{"ready": true}\n', '{"ok": true}\n', '{"ok": true, "n": 7}\n'])
-    monkeypatch.setattr(demone.subprocess, "Popen", popen)
-    d = demone.Demone()
+    monkeypatch.setattr(cc_helper.subprocess, "Popen", popen)
+    d = cc_helper.Demone()
     assert d.cmd(cmd="x")["annullato"]
     # what nobody asked for does not bring the dialog back
     assert d.cmd(insisti=False, cmd="x")["annullato"] and len(started) == 1
@@ -138,7 +140,7 @@ def test_a_password_refused_once_is_asked_again_at_the_next_click(monkeypatch):
 
 
 def test_a_click_during_a_long_command_does_not_freeze_the_window():
-    d = demone.Demone()
+    d = cc_helper.Demone()
     d.attesa_finestra = 0.05
     with d.lock:
         t0 = time.monotonic()
@@ -149,15 +151,15 @@ def test_a_click_during_a_long_command_does_not_freeze_the_window():
 # ----------------------------------------------------------------- readings --
 def test_the_cpu_temperature_is_found_on_an_intel_too(monkeypatch):
     chips = {"coretemp": 51000}
-    monkeypatch.setattr(comune, "hwmon_valore", lambda chip, v: chips.get(chip))
-    assert comune.gradi_cpu() == 51000
+    monkeypatch.setattr(common, "hwmon_valore", lambda chip, v: chips.get(chip))
+    assert common.gradi_cpu() == 51000
     chips["k10temp"] = 62000
-    assert comune.gradi_cpu() == 62000
+    assert common.gradi_cpu() == 62000
 
 
 def test_the_fan_speed_comes_from_the_service_file():
     state = {"sensori": [{"type": "temp", "value": 50}, {"type": "fan", "value": 0}, {"type": "fan", "value": 1244}]}
-    assert comune.giri_ventola(state) == 1244
+    assert common.giri_ventola(state) == 1244
 
 
 # ----------------------------------------------------------- the PC and the board --
@@ -230,9 +232,9 @@ def test_a_fan_test_that_did_not_run_says_nothing_about_the_fan(window):
 
 
 def test_on_a_new_system_the_fan_page_names_the_curve_it_shows(window, monkeypatch, tmp_path):
-    ventola = module("ventola")
-    monkeypatch.setattr(ventola, "VENTOLA_CONF", str(tmp_path / "not-there.json"))
-    monkeypatch.setattr(ventola, "ventola_viva", lambda: {"pwm": "chip.0:pwm2", "sorgente": ["cpu.0:temp1"], "sensori": []})
+    fan = module("fan")
+    monkeypatch.setattr(fan, "VENTOLA_CONF", str(tmp_path / "not-there.json"))
+    monkeypatch.setattr(fan, "ventola_viva", lambda: {"pwm": "chip.0:pwm2", "sorgente": ["cpu.0:temp1"], "sensori": []})
     w = window("ventola")
     p = w.pagine["ventola"]
     p.aggiorna()
@@ -244,14 +246,14 @@ def test_on_a_new_system_the_fan_page_names_the_curve_it_shows(window, monkeypat
 
 
 def test_the_fan_page_follows_the_file_too(window, monkeypatch, tmp_path):
-    ventola = module("ventola")
+    fan = module("fan")
     conf = tmp_path / "ventola.json"
-    conf.write_text(json.dumps({"attivo": True, "curva": ventola.PRESET["silenzioso"], "preset": "silenzioso", "minimo": 30}))
-    monkeypatch.setattr(ventola, "VENTOLA_CONF", str(conf))
+    conf.write_text(json.dumps({"attivo": True, "curva": fan.PRESET["silenzioso"], "preset": "silenzioso", "minimo": 30}))
+    monkeypatch.setattr(fan, "VENTOLA_CONF", str(conf))
     w = window("ventola")
     p = w.pagine["ventola"]
     w.mostra("console")
-    conf.write_text(json.dumps({"attivo": True, "curva": ventola.PRESET["massimo"], "preset": "massimo", "minimo": 45}))
+    conf.write_text(json.dumps({"attivo": True, "curva": fan.PRESET["massimo"], "preset": "massimo", "minimo": 45}))
     os.utime(conf, (1, 1))
     w.mostra("ventola")
     assert p.minimo.value() == 45 and p._preset_scelto() == "massimo"
@@ -268,7 +270,7 @@ STATE = {"tetto": 2000, "cpu": 3700, "scale": -10, "temp": 90, "ventola": "perso
 
 
 def test_a_profile_with_its_own_fan_curve_is_active_only_with_that_curve():
-    profili = module("profili")
+    profili = module("profiles")
     p = dict(STATE, curva=[[40.0, 30.0], [80.0, 100.0]])
     assert profili.in_uso(p, STATE)
     assert not profili.in_uso(dict(p, curva=[[40, 30], [80, 90]]), STATE)
@@ -281,7 +283,7 @@ def test_a_profile_with_its_own_fan_curve_is_active_only_with_that_curve():
 
 @pytest.fixture()
 def profiles(window, monkeypatch, tmp_path):
-    profili = module("profili")
+    profili = module("profiles")
     for name, data in (("GOV_CONF", {"curva": [[350, 700], [2100, 1050]], "freq_max": 2000}),
                        ("VENTOLA_CONF", {"pwm": "x", "sorgente": ["y"], "preset": "personalizzata", "curva": [[40, 30], [80, 100]]})):
         f = tmp_path / name
@@ -332,38 +334,38 @@ def tarball(path, name, files):
 
 
 def test_a_proton_is_installed_whole_and_replaces_the_old_copy(tmp_path):
-    giochi = module("giochi")
+    games = module("games")
     tools = tmp_path / "tools"
     (tools / "GE-Proton11-6").mkdir(parents=True)
     (tools / "GE-Proton11-6" / "left-over").write_text("old")
     tarball(tmp_path / "a.tar.gz", "GE-Proton11-6", {"proton": b"new"})
-    giochi.estrai(str(tmp_path / "a.tar.gz"), str(tools))
+    games.estrai(str(tmp_path / "a.tar.gz"), str(tools))
     assert [p.name for p in tools.iterdir()] == ["GE-Proton11-6"]
     assert [p.name for p in (tools / "GE-Proton11-6").iterdir()] == ["proton"]
 
 
 def test_a_proton_cut_short_leaves_nothing_that_looks_installed(tmp_path):
-    giochi = module("giochi")
+    games = module("games")
     tools = tmp_path / "tools"
     tools.mkdir()
     tarball(tmp_path / "a.tar.gz", "GE-Proton11-6", {"proton": os.urandom(200000), "files": os.urandom(200000)})
     whole = (tmp_path / "a.tar.gz").read_bytes()
     (tmp_path / "a.tar.gz").write_bytes(whole[:len(whole) // 2])
     with pytest.raises(Exception):
-        giochi.estrai(str(tmp_path / "a.tar.gz"), str(tools))
+        games.estrai(str(tmp_path / "a.tar.gz"), str(tools))
     assert list(tools.iterdir()) == []
 
 
 def test_a_launcher_configuration_is_replaced_in_one_step(tmp_path, monkeypatch):
-    giochi = module("giochi")
+    games = module("games")
     conf = tmp_path / "config.json"
     conf.write_text("old")
     conf.chmod(0o600)
-    giochi.scrivi_intero(str(conf), "new")
+    games.scrivi_intero(str(conf), "new")
     assert conf.read_text() == "new" and conf.stat().st_mode & 0o777 == 0o600
-    monkeypatch.setattr(giochi.os, "replace", lambda a, b: (_ for _ in ()).throw(OSError("disk full")))
+    monkeypatch.setattr(games.os, "replace", lambda a, b: (_ for _ in ()).throw(OSError("disk full")))
     with pytest.raises(OSError):
-        giochi.scrivi_intero(str(conf), "newer")
+        games.scrivi_intero(str(conf), "newer")
     assert conf.read_text() == "new" and [p.name for p in tmp_path.iterdir()] == ["config.json"]
 
 
@@ -478,16 +480,16 @@ def test_the_memory_card_goes_on_with_a_recording_open(window, monkeypatch, tmp_
     go.set()
     spin(lambda: m.scheda_mem._attiva)
     # the threads of the readings do not pile up
-    spin(lambda: not w.findChildren(demone.Lavoro))
+    spin(lambda: not w.findChildren(cc_helper.Lavoro))
 
 
 # ---------------------------------------------------------- closing, downloads --
 def test_closing_during_a_download_asks_first(window, monkeypatch):
-    giochi = module("giochi")
+    games = module("games")
     w = window("console")
     go = threading.Event()
 
-    class Slow(giochi.Scarica):
+    class Slow(games.Scarica):
         def run(self):
             go.wait(10)
     t = Slow("", "x", [], None, w)
@@ -497,19 +499,19 @@ def test_closing_during_a_download_asks_first(window, monkeypatch):
                         lambda *a, **k: asked.append(a[2]) or QMessageBox.StandardButton.No)
     w.show()
     closed = w.close()
-    assert not closed and w.isVisible() and giochi.Scarica.lungo in asked[0]
-    assert demone.lavori_in_corso(w) and not w.riapri()
+    assert not closed and w.isVisible() and games.Scarica.lungo in asked[0]
+    assert cc_helper.lavori_in_corso(w) and not w.riapri()
     # the system closes it: nobody is there to answer
     w.senza_domande = True
     closed = w.close()
     assert closed and len(asked) == 2
     go.set()
     t.wait(5000)
-    assert not demone.lavori_in_corso(w)
+    assert not cc_helper.lavori_in_corso(w)
 
 
 def test_what_a_cut_download_left_is_removed_later(monkeypatch, tmp_path):
-    giochi = module("giochi")
+    games = module("games")
     temp, tools = tmp_path / "tmp", tmp_path / "tools"
     for d in (temp, tools, tools / ".ge-proton-old" / "GE-Proton11-1", tools / ".ge-proton-new", tools / "GE-Proton11-6"):
         d.mkdir(parents=True, exist_ok=True)
@@ -518,23 +520,23 @@ def test_what_a_cut_download_left_is_removed_later(monkeypatch, tmp_path):
     (temp / "something.tar.gz").write_text("not ours")
     for p in (temp / "ge-proton-a.tar.gz", temp / "something.tar.gz", tools / ".ge-proton-old", tools / "GE-Proton11-6"):
         os.utime(p, (1, 1))
-    monkeypatch.setattr(giochi.tempfile, "gettempdir", lambda: str(temp))
-    giochi.togli_avanzi([str(tools), str(tmp_path / "missing")])
+    monkeypatch.setattr(games.tempfile, "gettempdir", lambda: str(temp))
+    games.togli_avanzi([str(tools), str(tmp_path / "missing")])
     assert sorted(p.name for p in temp.iterdir()) == ["ge-proton-b.tar.gz", "something.tar.gz"]
     assert sorted(p.name for p in tools.iterdir()) == [".ge-proton-new", "GE-Proton11-6"]
 
 
 def test_the_default_proton_is_not_removed(window, monkeypatch, tmp_path):
-    giochi = module("giochi")
+    games = module("games")
     steam, heroic = tmp_path / "steam", tmp_path / "heroic"
     for d in (steam, heroic):
         (d / "GE-Proton11-6").mkdir(parents=True)
-    monkeypatch.setattr(giochi, "STEAM_TOOLS", str(steam))
-    monkeypatch.setattr(giochi, "HEROIC_TOOLS", str(heroic))
-    monkeypatch.setattr(giochi, "proton_installati", lambda: {"steam": ["GE-Proton11-6"], "heroic": ["GE-Proton11-6"]})
-    monkeypatch.setattr(giochi.Pagina, "_scarica_elenco", lambda self: {"ok": True, "versioni": []})
-    monkeypatch.setattr(giochi, "steam_default", lambda: "GE-Proton11-6")
-    monkeypatch.setattr(giochi, "heroic_default", lambda: "")
+    monkeypatch.setattr(games, "STEAM_TOOLS", str(steam))
+    monkeypatch.setattr(games, "HEROIC_TOOLS", str(heroic))
+    monkeypatch.setattr(games, "proton_installati", lambda: {"steam": ["GE-Proton11-6"], "heroic": ["GE-Proton11-6"]})
+    monkeypatch.setattr(games.Pagina, "_scarica_elenco", lambda self: {"ok": True, "versioni": []})
+    monkeypatch.setattr(games, "steam_default", lambda: "GE-Proton11-6")
+    monkeypatch.setattr(games, "heroic_default", lambda: "")
     g = window("giochi").pagine["giochi"]
     said = []
     monkeypatch.setattr(g, "toast", lambda text, seconds=4: said.append(text))
@@ -548,11 +550,11 @@ def test_the_default_proton_is_not_removed(window, monkeypatch, tmp_path):
 
 
 def test_a_failed_fsr4_switch_is_not_covered_by_a_success(window, monkeypatch):
-    giochi = module("giochi")
-    monkeypatch.setattr(giochi.Pagina, "_scarica_elenco", lambda self: {"ok": True, "versioni": []})
-    monkeypatch.setattr(giochi, "_fsr4_stato", lambda a: False)
+    games = module("games")
+    monkeypatch.setattr(games.Pagina, "_scarica_elenco", lambda self: {"ok": True, "versioni": []})
+    monkeypatch.setattr(games, "_fsr4_stato", lambda a: False)
     g = window("giochi").pagine["giochi"]
-    monkeypatch.setattr(giochi, "_fsr4_set", lambda a, on: (_ for _ in ()).throw(OSError("read only")))
+    monkeypatch.setattr(games, "_fsr4_set", lambda a, on: (_ for _ in ()).throw(OSError("read only")))
     said = []
     monkeypatch.setattr(g, "toast", lambda text, seconds=4: said.append(text))
     g.f_steam.click()
@@ -561,9 +563,9 @@ def test_a_failed_fsr4_switch_is_not_covered_by_a_success(window, monkeypatch):
 
 # ------------------------------------------------------------- kernel, emulators --
 def test_flathub_is_added_for_the_user_before_installing(window, monkeypatch, tmp_path):
-    emulatori = module("emulatori")
-    monkeypatch.setattr(emulatori, "EMU_SH", str(ROOT / "system/usr/local/share/skillfish/install-emulators.sh"))
-    monkeypatch.setattr(emulatori, "sh", lambda *a, **k: (0, "", ""))
+    emulators = module("emulators")
+    monkeypatch.setattr(emulators, "EMU_SH", str(ROOT / "system/usr/local/share/skillfish/install-emulators.sh"))
+    monkeypatch.setattr(emulators, "sh", lambda *a, **k: (0, "", ""))
     calls = tmp_path / "calls"
     (tmp_path / "bin").mkdir()
     fake = tmp_path / "bin" / "flatpak"
@@ -578,14 +580,14 @@ def test_flathub_is_added_for_the_user_before_installing(window, monkeypatch, tm
     spin(lambda: e._lavoro is None)
     lines = [x for x in calls.read_text().splitlines() if x.split()[0] in ("remote-add", "install")]
     assert lines[0].startswith("remote-add --user --if-not-exists flathub https://")
-    row = next(x for x in emulatori.elenco_emulatori() if x["chiave"] == one)
+    row = next(x for x in emulators.elenco_emulatori() if x["chiave"] == one)
     assert lines[1] == "install --user -y flathub " + row["id"]
 
 
 def test_one_emulator_gone_from_flathub_does_not_stop_the_others(window, monkeypatch, tmp_path):
-    emulatori = module("emulatori")
-    monkeypatch.setattr(emulatori, "EMU_SH", str(ROOT / "system/usr/local/share/skillfish/install-emulators.sh"))
-    monkeypatch.setattr(emulatori, "sh", lambda *a, **k: (0, "", ""))
+    emulators = module("emulators")
+    monkeypatch.setattr(emulators, "EMU_SH", str(ROOT / "system/usr/local/share/skillfish/install-emulators.sh"))
+    monkeypatch.setattr(emulators, "sh", lambda *a, **k: (0, "", ""))
     calls = tmp_path / "calls"
     (tmp_path / "bin").mkdir()
     fake = tmp_path / "bin" / "flatpak"
@@ -604,17 +606,17 @@ def test_one_emulator_gone_from_flathub_does_not_stop_the_others(window, monkeyp
 
 
 def test_emudeck_is_never_left_waiting_for_an_answer(window, monkeypatch, tmp_path):
-    emulatori = module("emulatori")
-    monkeypatch.setattr(emulatori, "sh", lambda *a, **k: (0, "", ""))
-    monkeypatch.setattr(emulatori, "EMUDECK_APP", str(tmp_path / "none"))
+    emulators = module("emulators")
+    monkeypatch.setattr(emulators, "sh", lambda *a, **k: (0, "", ""))
+    monkeypatch.setattr(emulators, "EMUDECK_APP", str(tmp_path / "none"))
     script = tmp_path / "emudeck.sh"
     script.write_text('echo "asked $1"; read -r x; echo "answer <$x>"\n')
-    monkeypatch.setattr(emulatori, "EMUDECK_SH", str(script))
+    monkeypatch.setattr(emulators, "EMUDECK_SH", str(script))
     asked = []
-    no = emulatori.QMessageBox.StandardButton.No
-    monkeypatch.setattr(emulatori.QMessageBox, "question", lambda *a, **k: asked.append(a[2]) or no)
+    no = emulators.QMessageBox.StandardButton.No
+    monkeypatch.setattr(emulators.QMessageBox, "question", lambda *a, **k: asked.append(a[2]) or no)
     free = [3 * 1024 ** 3]
-    monkeypatch.setattr(emulatori.shutil, "disk_usage", lambda p: type("U", (), {"free": free[0]}))
+    monkeypatch.setattr(emulators.shutil, "disk_usage", lambda p: type("U", (), {"free": free[0]}))
     e = window("emulatori").pagine["emulatori"]
     e._emudeck()
     assert len(asked) == 1 and e._lavoro is None, "with little space it asks, and stops at a no"
@@ -638,8 +640,8 @@ def test_the_outcome_of_a_kernel_change_stays_on_screen(window, monkeypatch):
 
 
 def test_the_emulators_page_is_not_drawn_twice(window, monkeypatch):
-    emulatori = module("emulatori")
-    monkeypatch.setattr(emulatori, "sh", lambda *a, **k: (0, "", ""))
+    emulators = module("emulators")
+    monkeypatch.setattr(emulators, "sh", lambda *a, **k: (0, "", ""))
     w = window("emulatori")
     e = w.pagine["emulatori"]
     e.log.setPlainText("what flatpak said")
@@ -749,7 +751,7 @@ def test_the_nodes_start_only_after_a_yes(window, monkeypatch):
     w = window("ai", answers={"cluster": {"ok": True, "schede": []}})
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)
     w.pagine["ai"]._cluster_avvia()
-    spin(lambda: not demone.lavori_in_corso())
+    spin(lambda: not cc_helper.lavori_in_corso())
     assert not [c for c in w.demone.asked if c.get("azione") == "avvia"]
 
 
@@ -799,29 +801,29 @@ def test_the_cluster_draws_its_boards():
 
 # --------------------------------------------------------------------- theme --
 def test_the_theme_choice_is_there_only_with_two_themes(window, monkeypatch, tmp_path):
-    stato = module("stato")
-    monkeypatch.setattr(comune, "CMD_TEMA", str(tmp_path / "skillfish-theme"))
+    status = module("status")
+    monkeypatch.setattr(common, "CMD_TEMA", str(tmp_path / "skillfish-theme"))
     looks = tmp_path / "looks"
     (looks / "org.skillfish.steampunk").mkdir(parents=True)
-    assert comune.temi_installati(str(looks)) == []
+    assert common.temi_installati(str(looks)) == []
     (tmp_path / "skillfish-theme").write_text("")
-    assert [n for n, _ in comune.temi_installati(str(looks))] == ["steampunk"]
-    monkeypatch.setattr(stato, "temi_installati", lambda: comune.temi_installati(str(looks)))
+    assert [n for n, _ in common.temi_installati(str(looks))] == ["steampunk"]
+    monkeypatch.setattr(status, "temi_installati", lambda: common.temi_installati(str(looks)))
     assert window("stato").pagine["stato"].b_temi == {}
     (looks / "org.skillfish.abyss").mkdir()
     assert set(window("stato").pagine["stato"].b_temi) == {"steampunk", "abyss"}
 
 
 def test_changing_the_theme_opens_the_window_again(window, monkeypatch):
-    stato = module("stato")
-    monkeypatch.setattr(stato, "temi_installati", lambda: [("steampunk", "Steampunk"), ("abyss", "Abyss")])
+    status = module("status")
+    monkeypatch.setattr(status, "temi_installati", lambda: [("steampunk", "Steampunk"), ("abyss", "Abyss")])
     ran, started, code = [], [], [1]
-    monkeypatch.setattr(stato, "sh", lambda cmd, t=30: ran.append(cmd) or (code[0] if "theme" in cmd else 0, "", "no Plasma"))
-    monkeypatch.setattr(stato.Pagina, "_leggi_mesa", lambda self: {})
-    monkeypatch.setitem(stato.stile.PALETTE, "name", "steampunk")
+    monkeypatch.setattr(status, "sh", lambda cmd, t=30: ran.append(cmd) or (code[0] if "theme" in cmd else 0, "", "no Plasma"))
+    monkeypatch.setattr(status.Pagina, "_leggi_mesa", lambda self: {})
+    monkeypatch.setitem(status.style.PALETTE, "name", "steampunk")
     w = window("stato")
     s = w.pagine["stato"]
-    monkeypatch.setattr(stato.subprocess, "Popen", lambda cmd, **k: started.append(cmd))
+    monkeypatch.setattr(status.subprocess, "Popen", lambda cmd, **k: started.append(cmd))
     w.show()
     s.b_temi["abyss"].click()
     spin(lambda: w.et_toast.text() == "no Plasma")
@@ -834,7 +836,7 @@ def test_changing_the_theme_opens_the_window_again(window, monkeypatch):
 
 
 def test_the_legend_of_a_chart_always_fits_and_keeps_its_numbers():
-    from sfcc.grafico_unita import GraficoUnita
+    from sfcc.unit_chart import GraficoUnita
     from PyQt6.QtGui import QFontMetrics
     names = ["Processor average", "Processor lowest", "Processor highest", "Graphics card", "Memory"]
     g = GraficoUnita("Clocks", "MHz", [("k%d" % i, n, "#ffffff") for i, n in enumerate(names)])
@@ -848,14 +850,14 @@ def test_the_legend_of_a_chart_always_fits_and_keeps_its_numbers():
 
 
 def test_another_theme_offers_to_open_again_and_keeps_the_window(window, monkeypatch):
-    from sfcc import stile
+    from sfcc import style
     started = []
     w = window()
-    monkeypatch.setattr(finestra.subprocess, "Popen",
+    monkeypatch.setattr(cc_window.subprocess, "Popen",
                         lambda cmd, **_k: started.append(cmd) if "--pagina" in cmd else None)
-    w._tema_nuovo(dict(stile.PALETTE, name="other"))
+    w._tema_nuovo(dict(style.PALETTE, name="other"))
     assert not w.r_tema.isHidden() and started == []
-    w._tema_nuovo(dict(stile.PALETTE))                   # back to the one in use
+    w._tema_nuovo(dict(style.PALETTE))                   # back to the one in use
     assert w.r_tema.isHidden()
     w.show()
     assert w.riapri() and started[0][-2:] == ["--pagina", w.attuale]
@@ -866,9 +868,9 @@ def test_another_theme_offers_to_open_again_and_keeps_the_window(window, monkeyp
 def test_no_page_is_cut_off_at_the_right(window, page):
     """The pages have no horizontal bar: what is wider than the window is lost."""
     from PyQt6.QtWidgets import QScrollArea
-    from sfcc import stile
+    from sfcc import style
     before = app.styleSheet()
-    app.setStyleSheet(stile.QSS)              # the padding of the buttons counts
+    app.setStyleSheet(style.QSS)              # the padding of the buttons counts
     try:
         w = window(page)
         w.show()
@@ -885,13 +887,13 @@ def test_no_page_is_cut_off_at_the_right(window, page):
 
 def test_cards_that_do_not_fit_go_to_the_next_row():
     from PyQt6.QtWidgets import QFrame, QScrollArea
-    from sfcc import stile
+    from sfcc import style
     cards = [QFrame() for _ in range(3)]
     for c, least in zip(cards, (330, 380, 310)):
         c.setMinimumWidth(least)
     area = QScrollArea()
     area.setWidgetResizable(True)
-    grid = stile.griglia_schede(*cards)
+    grid = style.griglia_schede(*cards)
     area.setWidget(grid)
     area.show()
     for width, columns in ((1300, 3), (1000, 2), (500, 1), (1300, 3)):
@@ -905,23 +907,23 @@ def test_cards_that_do_not_fit_go_to_the_next_row():
 
 
 def test_a_new_board_is_told_that_the_governor_waits(window, monkeypatch, tmp_path):
-    from sfcc.pagine import stato
+    from sfcc.pages import status
     settings = tmp_path / "control-center.json"
     state = ["off"]
-    monkeypatch.setattr(stato, "IMPOSTAZIONI", str(settings))
-    monkeypatch.setattr(stato, "governor_state", lambda: state[0])
-    monkeypatch.setattr(comune, "governor_state", lambda: state[0])
-    monkeypatch.setattr(stato, "battito", lambda: None)
+    monkeypatch.setattr(status, "IMPOSTAZIONI", str(settings))
+    monkeypatch.setattr(status, "governor_state", lambda: state[0])
+    monkeypatch.setattr(common, "governor_state", lambda: state[0])
+    monkeypatch.setattr(status, "battito", lambda: None)
     page = window().pagine["stato"]
     page.aggiorna()
     assert not page.c_consiglio.isHidden()
     assert page.r_tetto.text() == page.r_gpu_carico.text() == "—"
-    assert page.b_gov.text() == comune.L("governor spento", "governor off")
+    assert page.b_gov.text() == common.L("governor spento", "governor off")
     # turned on: nothing left to say
     state[0] = "on"
     page.aggiorna()
     assert page.c_consiglio.isHidden()
-    assert page.b_gov.text() == comune.L("governor fermo", "governor stopped")
+    assert page.b_gov.text() == common.L("governor fermo", "governor stopped")
     # "leave it off" is remembered, and the other settings stay
     state[0] = "off"
     settings.write_text(json.dumps({"other": 1}))
@@ -932,15 +934,15 @@ def test_a_new_board_is_told_that_the_governor_waits(window, monkeypatch, tmp_pa
 
 
 def test_a_pc_is_not_told_about_the_governor(window, monkeypatch):
-    from sfcc.pagine import stato
-    monkeypatch.setattr(stato, "governor_state", lambda: "off")
+    from sfcc.pages import status
+    monkeypatch.setattr(status, "governor_state", lambda: "off")
     page = window(bc250=False).pagine["stato"]
     page.aggiorna()
     assert page.c_consiglio.isHidden()
 
 
 def test_the_console_size_is_kept_and_a_missing_steam_is_said(window, monkeypatch, tmp_path):
-    from sfcc.pagine import console
+    from sfcc.pages import console
     settings = tmp_path / "control-center.json"
     settings.write_text(json.dumps({"other": 1}))
     started, said = [], []
@@ -974,7 +976,7 @@ def test_a_late_no_about_the_old_key_does_not_wipe_the_new_one(window, monkeypat
 
 
 def test_a_name_repeated_in_the_legend_is_said_once():
-    from sfcc.grafico_unita import GraficoUnita
+    from sfcc.unit_chart import GraficoUnita
     from PyQt6.QtGui import QFontMetrics
     names = ["CPU avg", "CPU min", "CPU max", "GPU", "GPU ceiling"]
     g = GraficoUnita("Clocks", "MHz", [("k%d" % i, n, "#ffffff") for i, n in enumerate(names)])
@@ -988,10 +990,10 @@ def test_a_name_repeated_in_the_legend_is_said_once():
 
 
 def test_the_processor_is_not_reported_as_a_graphics_driver():
-    stato = module("stato")
+    status = module("status")
     soft = "Devices:\n========\nGPU0:\n\tdriverName = llvmpipe\n\tdriverInfo = Mesa 26.3.2-2 (LLVM 22.1.8)\n"
     radv = "GPU%d:\n\tdriverName = radv\n\tdriverInfo = Mesa 26.3.3 (git-fdf425f624)\n"
-    said = stato.Pagina._driver_grafico
+    said = status.Pagina._driver_grafico
     assert "Mesa" not in said(soft) and said(soft)
     assert "26.3.3" in said(soft + radv % 1) and "26.3.3" in said(radv % 0 + soft.replace("GPU0", "GPU1"))
     assert said("") == ""
@@ -1008,3 +1010,31 @@ def test_without_the_ai_engine_the_button_to_press_is_install(window, monkeypatc
         assert page.b_aggiorna.objectName() == name
         assert not page.b_apri.isEnabled()
         assert page.b_reset.isHidden() is not there
+
+
+@pytest.mark.parametrize("args, section", [
+    (["--page", "fan"], "ventola"), (["--pagina", "ventola"], "ventola"), (["--page=games"], "giochi"), ([], "stato")])
+def test_a_section_opens_by_its_english_name_and_by_the_old_one(monkeypatch, args, section):
+    loader = importlib.machinery.SourceFileLoader("cc_launcher", str(APP / "skillfish-control-center"))
+    launcher = importlib.util.module_from_spec(importlib.util.spec_from_loader("cc_launcher", loader))
+    loader.exec_module(launcher)
+    asked = []
+
+    class Stop(Exception):
+        pass
+
+    def window(page, _file):
+        asked.append(page)
+        raise Stop
+    monkeypatch.setattr(launcher, "Finestra", window)
+    monkeypatch.setattr(launcher.style, "applica", lambda _app: None)
+    monkeypatch.setattr(launcher, "QApplication", lambda _argv: app)
+    monkeypatch.setattr(launcher.sys, "argv", ["skillfish-control-center"] + args)
+    with pytest.raises(Stop):
+        launcher.main()
+    assert asked == [section] and section in [s[0] for s in cc_window.SEZIONI]
+
+
+def test_every_section_has_its_module():
+    for s in cc_window.SEZIONI:
+        assert hasattr(module(s[4]), "Pagina"), s[0]

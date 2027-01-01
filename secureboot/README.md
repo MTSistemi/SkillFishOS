@@ -28,7 +28,7 @@ an error.
 
 ## How to sign
 
-    kernel-build/scripts/firma-kernel.sh /root/linux-tkg/DEBS/linux-image-*.deb
+    kernel-build/scripts/sign-kernel.sh /root/linux-tkg/DEBS/linux-image-*.deb
 
 It can be run again: a package already signed is left alone, so there is no risk of
 stacking two signatures.

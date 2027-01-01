@@ -16,7 +16,7 @@
 # slip in inside a workflow. Until he decides, the last step stays manual:
 #
 #     skillfish-rilascio --pubblica <the .debs downloaded from here>
-#     python scripts/sincronizza-ghpages.py <versione>
+#     python scripts/sync-ghpages.py <versione>
 name: Packages — build from git and attach to the release
 
 on:
@@ -92,7 +92,7 @@ jobs:
 
             ```
             skillfish-rilascio --pubblica *.deb
-            python scripts/sincronizza-ghpages.py ${{ steps.v.outputs.versione }}
+            python scripts/sync-ghpages.py ${{ steps.v.outputs.versione }}
             ```
 
       - name: Keep them as artifacts too

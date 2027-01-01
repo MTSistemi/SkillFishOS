@@ -2,7 +2,7 @@
 
 From GE-Proton11-12 the tarball unpacks into GE-Proton11-12-x86_64, not
 GE-Proton11-12. The page compared names only, showed the release as not
-installed and downloaded it again. giochi.py needs PyQt and the Control
+installed and downloaded it again. games.py needs PyQt and the Control
 Center package to import, so only cartella_di() is taken out of it.
 """
 import ast
@@ -10,7 +10,7 @@ import pathlib
 import re
 
 GIOCHI = (pathlib.Path(__file__).resolve().parents[1]
-          / "apps" / "control-center" / "sfcc" / "pagine" / "giochi.py")
+          / "apps" / "control-center" / "sfcc" / "pages" / "games.py")
 
 
 def _cartella_di():

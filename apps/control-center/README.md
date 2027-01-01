@@ -6,7 +6,7 @@ Emulators, Console, ISO. The HUD stays a separate program; the Hub (the
 software centre) stays separate too, because a shop is not a control.
 
 ```
-skillfish-control-center [--pagina SECTION] [file.sfmon]
+skillfish-control-center [--page SECTION] [file.sfmon]
 ```
 
 The old commands (`skillfish-tuner`, `skillfish-fan`, `skillfish-monitor`,
@@ -21,19 +21,18 @@ depend on this one.
 skillfish-control-center      the launcher (/usr/local/bin)
 skillfish-cc-helper           the privileged helper, JSON per line over pkexec
 sfcc/                         the program (/usr/share/skillfish/control-center)
-  comune.py                   language, the "?" button, small file helpers
-  stile.py                    palette, stylesheet, cards, tiles, badges
-  grafico.py                  the one chart, and the curve editors inside it
-  demone.py                   the helper client, started on the first write
-  finestra.py                 sidebar + pages, built on first show
-  pagine/*.py                 one module per section
-lanciatori/                   the six compatibility launchers
+  common.py                   language, the "?" button, small file helpers
+  style.py                    palette, stylesheet, cards, tiles, badges
+  chart.py                    the one chart, and the curve editors inside it
+  helper.py                   the helper client, started on the first write
+  window.py                   sidebar + pages, built on first show
+  pages/*.py                  one module per section
+launchers/                    the six compatibility launchers
 i18n/*.json                   the strings of this window, merged into the
-                              shared dictionaries by strumenti/unisci-i18n.py
+                              shared dictionaries by i18n/merge-i18n.py
 ../dashboard/web/             the same sections for the Remote Manager
-                              (tuner.html, giochi.html, profili.html)
-strumenti/                    the scripts that patch the CI build and the
-                              dashboard, and the i18n tools
+                              (tuner.html, games.html, profiles.html)
+strumenti/                    one-off scripts of past changes, kept for reference
 ```
 
 ## The scheme every page follows
@@ -89,8 +88,8 @@ Two things learned the hard way while building this:
 
 ## Testing on a board
 
-`installa-locale.sh --lancia <page>` installs the tree in place and opens the
-window in the desktop session with a screenshot; `prova-gui.sh` drives it
+`install-local.sh --lancia <page>` installs the tree in place and opens the
+window in the desktop session with a screenshot; `try-gui.sh` drives it
 from KRunner (so the process belongs to the logind session and polkit finds
 its agent: a window launched from an ssh shell has no agent and every pkexec
 fails). Both build the process name from pieces because a `pkill -f` pattern

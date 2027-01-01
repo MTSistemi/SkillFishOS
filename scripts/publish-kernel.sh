@@ -62,7 +62,7 @@ if [ "$nudi" -gt 0 ]; then
     echo "NON pubblico: $nudi kernel non sono firmati." >&2
     echo "Con Secure Boot acceso non partirebbero, e l'utente non saprebbe perche'." >&2
     echo >&2
-    echo "  kernel-build/scripts/firma-kernel.sh $DEBS_DIR/linux-image-*.deb" >&2
+    echo "  kernel-build/scripts/sign-kernel.sh $DEBS_DIR/linux-image-*.deb" >&2
     echo >&2
     exit 1
 fi

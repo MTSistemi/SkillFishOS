@@ -3,7 +3,7 @@ bc250-fsr4 v3 (dmorazasanchez, MIT), rebased by SkillFishOS onto mesa-26.3.1.
 Source: https://github.com/dmorazasanchez/bc250-fsr4 (branch v3, commit fd4e9dc)
 Only change from upstream v3: the radv_shader.c hunk that wraps the first
 radv_optimize_nir() call, whose surrounding context moved in Mesa 26.3. The
-ac_gpu_info.c part is left out on purpose: compila-mesa-pubblica.sh applies its
+ac_gpu_info.c part is left out on purpose: build-mesa.sh applies its
 own compute-queue changes to that file.
 
 diff --git a/src/amd/compiler/aco_ir.cpp b/src/amd/compiler/aco_ir.cpp

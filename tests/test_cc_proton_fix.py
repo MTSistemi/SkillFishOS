@@ -107,7 +107,7 @@ def test_the_button_runs_the_program_and_says_how_it_went(monkeypatch, answer, e
     monkeypatch.syspath_prepend(str(APP))
     monkeypatch.syspath_prepend(str(ROOT / "system" / "usr" / "share" / "skillfish"))
     from PyQt6.QtWidgets import QApplication, QLabel, QListWidget, QListWidgetItem, QPushButton, QWidget
-    from sfcc.pagine import giochi
+    from sfcc.pages import games
     app = QApplication.instance() or QApplication([])
     asked = []
 
@@ -115,8 +115,8 @@ def test_the_button_runs_the_program_and_says_how_it_went(monkeypatch, answer, e
         asked.append(args)
         return {"correggibili": ["GE-Proton11-19-x86_64"]} if args == ("stato",) else answer
 
-    monkeypatch.setattr(giochi, "protonfix", program)
-    monkeypatch.setattr(giochi, "proton_installati", lambda: {"steam": ["GE-Proton11-19-x86_64"], "heroic": []})
+    monkeypatch.setattr(games, "protonfix", program)
+    monkeypatch.setattr(games, "proton_installati", lambda: {"steam": ["GE-Proton11-19-x86_64"], "heroic": []})
     page = QWidget()
     page.b_correggi, page.e_proton = QPushButton(page), QLabel(page)
     page.lista = QListWidget(page)
@@ -125,8 +125,8 @@ def test_the_button_runs_the_program_and_says_how_it_went(monkeypatch, answer, e
         row.setData(32, name)
     page.lista.setCurrentRow(0)
     page._scelta, page._proton_elenca = lambda: "GE-Proton11-19", lambda: None
-    page._corretta = lambda r: giochi.Pagina._corretta(page, r)
-    giochi.Pagina._correggi(page)
+    page._corretta = lambda r: games.Pagina._corretta(page, r)
+    games.Pagina._correggi(page)
     assert not page.b_correggi.isEnabled()
     end = time.monotonic() + 10
     while not page.b_correggi.isEnabled() and time.monotonic() < end:
