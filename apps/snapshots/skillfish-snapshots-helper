@@ -82,7 +82,11 @@ case "$AZIONE" in
     [ -n "$DESC" ] || DESC="manual snapshot"
     # Strip newlines and control characters: they end up inside info.xml, which
     # is XML, and a single line keeps the list readable.
-    DESC=$(printf '%s' "$DESC" | tr -d '\000-\037' | cut -c1-120)
+    # ⚠️ 120 letters, not 120 bytes (`cut -c` counts bytes): half a Cyrillic letter
+    # at the end is not UTF-8, and snapper could not read its own file again.
+    DESC=$(printf '%s' "$DESC" | tr -d '\000-\037' | iconv -f UTF-8 -t UTF-8 -c)
+    LC_ALL=C.UTF-8
+    DESC=${DESC:0:120}
     # ⚠️ No cleanup algorithm (-c number): with NUMBER_LIMIT=3 a snapshot
     # made by hand would be thrown away after three system updates. Whoever
     # creates one before trying something expects it to stay until they delete

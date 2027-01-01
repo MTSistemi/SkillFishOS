@@ -6,13 +6,14 @@ section, Start opens the Status page. Everything is turned into the key
 presses the widgets already understand, so no page needs to know about pads.
 
 Reads /dev/input through python3-evdev; when the module or the device is
-missing the window simply works without it. Hot-plug: the scan is repeated
-every few seconds while no pad is attached.
+missing the window simply works without it. Pads can come and go: the folder is
+looked at every three seconds, and all the ones connected work.
 """
+import select
 import threading
 import time
 
-from PyQt6.QtCore import QEvent, QObject, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import QApplication
 
@@ -46,6 +47,53 @@ def _e_pad(dev):
     return bool(caps.get(E.EV_ABS))
 
 
+class _Reader:
+    """One pad: its events, turned into the names the window knows."""
+
+    def __init__(self, dev, emit):
+        self.dev, self.emit = dev, emit
+        self.ranges = {code: (info.min, info.max) for code, info in dev.capabilities().get(E.EV_ABS, [])}
+        self.held = {}      # (what is held, direction) -> when it repeats next
+        self.buttons = {E.BTN_SOUTH: "ok", E.BTN_EAST: "indietro", E.BTN_TL: "sezione-prec",
+                        E.BTN_TR: "sezione-succ", E.BTN_START: "stato"}
+        self.dpad = {E.BTN_DPAD_UP: "su", E.BTN_DPAD_DOWN: "giu",
+                     E.BTN_DPAD_LEFT: "sinistra", E.BTN_DPAD_RIGHT: "destra"}
+        self.axes = {E.ABS_Y: ("su", "giu"), E.ABS_X: ("sinistra", "destra"),
+                     E.ABS_HAT0Y: ("su", "giu"), E.ABS_HAT0X: ("sinistra", "destra")}
+
+    def _direction(self, source, name, down):
+        # by source: a stick that trembles at its centre must not let go of the D-pad
+        if not down:
+            self.held.pop((source, name), None)
+        elif (source, name) not in self.held:
+            self.held[(source, name)] = time.monotonic() + PRIMA_RIPETIZIONE
+            self.emit(name)
+
+    def _position(self, code, value):
+        """From -1 to 1, whatever range the pad declares."""
+        lo, hi = self.ranges.get(code, (-1, 1))
+        return (value - (lo + hi) / 2.0) / ((hi - lo) / 2.0 or 1)
+
+    def event(self, ev):
+        if ev.type == E.EV_KEY and ev.value != 2:           # 2 = repeat, we do our own
+            if ev.code in self.dpad:
+                self._direction("dpad", self.dpad[ev.code], ev.value == 1)
+            elif ev.value == 1 and ev.code in self.buttons:
+                self.emit(self.buttons[ev.code])
+        elif ev.type == E.EV_ABS and ev.code in self.axes:
+            f = self._position(ev.code, ev.value)
+            low, high = self.axes[ev.code]
+            self._direction(ev.code, low, f < -SOGLIA)
+            self._direction(ev.code, high, f > SOGLIA)
+
+    def repeat(self):
+        now = time.monotonic()
+        for key, when in list(self.held.items()):
+            if now >= when:
+                self.held[key] = now + RIPETIZIONE
+                self.emit(key[1])
+
+
 class Pad(QObject):
     """Emits `tasto(nome)` from a reader thread; the window maps names to keys."""
 
@@ -62,7 +110,8 @@ class Pad(QObject):
             if app is not None:
                 app.aboutToQuit.connect(self.ferma)
             self._thread = threading.Thread(target=self._giro, daemon=True)
-            self._thread.start()
+            # when the window is up: started here, it found the pad before anybody listened
+            QTimer.singleShot(0, self._thread.start)
 
     def ferma(self):
         self._vivo = False
@@ -86,111 +135,65 @@ class Pad(QObject):
             return False
 
     # ---- reader thread ---------------------------------------------------------
-    def _trova(self):
-        for p in evdev.list_devices():
+    def _new_pads(self, seen):
+        """The pads plugged in since the last look. `seen` holds the nodes already
+        looked at: opening all of them every few seconds would be for nothing."""
+        paths = set(evdev.list_devices())
+        seen &= paths
+        out = []
+        for p in sorted(paths - seen):
             try:
                 d = evdev.InputDevice(p)
-                if _e_pad(d):
-                    return d
-                d.close()
             except OSError:
-                continue
-        return None
+                continue        # not ready yet: the next round tries again
+            seen.add(p)
+            try:
+                if _e_pad(d):
+                    out.append(d)
+                    continue
+            except OSError:
+                # gone while we were asking what it is
+                pass
+            d.close()
+        return out
 
     def _giro(self):
+        """Every pad that is connected drives the window, not only the first one.
+        The thread sleeps until one of them moves."""
+        seen, pads, look = set(), {}, 0.0
         while self._vivo:
-            dev = self._trova()
-            if dev is None:
-                time.sleep(3)
-                continue
-            self.nome = dev.name
-            self._emetti(self.collegato, True)
+            now = time.monotonic()
+            if now >= look:
+                look = now + 3
+                for d in self._new_pads(seen):
+                    pads[d.fileno()] = _Reader(d, lambda name: self._emetti(self.tasto, name))
+                    self.nome = d.name
+                    self._emetti(self.collegato, True)
+            held = any(r.held for r in pads.values())
             try:
-                self._leggi(dev)
-            except OSError:
-                # the pad was unplugged mid-read: the outer loop scans for another one
-                pass
-            finally:
+                ready = select.select(list(pads), [], [], 0.03 if held else 0.5)[0]
+            except (OSError, ValueError):
+                ready = list(pads)      # one of them is gone: its read says which
+            for fd in ready:
                 try:
-                    dev.close()
-                except OSError:
-                    # already gone: nothing left to close
-                    pass
-            self.nome = ""
-            self._emetti(self.collegato, False)
-
-    def _leggi(self, dev):
-        assi = {}
-        for code, info in dev.capabilities().get(E.EV_ABS, []):
-            assi[code] = (info.min, info.max)
-        premuti = {}   # direction name -> time of last emission
-        stato = {}     # direction name -> held?
-
-        def direzione(nome, giu):
-            if giu and not stato.get(nome):
-                stato[nome] = True
-                premuti[nome] = time.monotonic() + PRIMA_RIPETIZIONE
-                self._emetti(self.tasto, nome)
-            elif not giu:
-                stato[nome] = False
-
-        def asse(code, val):
-            lo, hi = assi.get(code, (-1, 1))
-            mid = (lo + hi) / 2.0
-            span = (hi - lo) / 2.0 or 1
-            f = (val - mid) / span
-            return f
-
-        dev.grab = getattr(dev, "grab", None)  # never grab: the desktop keeps it
-        while self._vivo:
-            ev = dev.read_one()
-            if ev is None:
-                # key repeat for held directions
-                now = time.monotonic()
-                for nome, held in stato.items():
-                    if held and now >= premuti.get(nome, now):
-                        premuti[nome] = now + RIPETIZIONE
-                        self._emetti(self.tasto, nome)
-                time.sleep(0.02)
-                continue
-            if ev.type == E.EV_KEY:
-                giu = ev.value == 1
-                if ev.value == 2:
+                    for ev in pads[fd].dev.read():
+                        pads[fd].event(ev)
+                except BlockingIOError:
                     continue
-                code = ev.code
-                if code in (E.BTN_SOUTH,):
-                    giu and self._emetti(self.tasto, "ok")
-                elif code in (E.BTN_EAST,):
-                    giu and self._emetti(self.tasto, "indietro")
-                elif code in (E.BTN_TL,):
-                    giu and self._emetti(self.tasto, "sezione-prec")
-                elif code in (E.BTN_TR,):
-                    giu and self._emetti(self.tasto, "sezione-succ")
-                elif code in (E.BTN_START,):
-                    giu and self._emetti(self.tasto, "stato")
-                elif code in (E.BTN_DPAD_UP,):
-                    direzione("su", giu)
-                elif code in (E.BTN_DPAD_DOWN,):
-                    direzione("giu", giu)
-                elif code in (E.BTN_DPAD_LEFT,):
-                    direzione("sinistra", giu)
-                elif code in (E.BTN_DPAD_RIGHT,):
-                    direzione("destra", giu)
-            elif ev.type == E.EV_ABS:
-                if ev.code == E.ABS_HAT0Y:
-                    direzione("su", ev.value < 0)
-                    direzione("giu", ev.value > 0)
-                elif ev.code == E.ABS_HAT0X:
-                    direzione("sinistra", ev.value < 0)
-                    direzione("destra", ev.value > 0)
-                elif ev.code == E.ABS_Y:
-                    f = asse(ev.code, ev.value)
-                    direzione("su", f < -SOGLIA)
-                    direzione("giu", f > SOGLIA)
-                elif ev.code == E.ABS_X:
-                    f = asse(ev.code, ev.value)
-                    direzione("sinistra", f < -SOGLIA)
-                    direzione("destra", f > SOGLIA)
+                except OSError:
+                    # unplugged: the others go on
+                    try:
+                        pads.pop(fd).dev.close()
+                    except OSError:
+                        # already gone: nothing left to close
+                        pass
+                    if not pads:
+                        self.nome = ""
+                        self._emetti(self.collegato, False)
+            for r in pads.values():
+                r.repeat()
+        for r in pads.values():
+            r.dev.close()
 
 
 # what each pad action becomes on the keyboard

@@ -763,6 +763,17 @@ def test_every_repository_of_a_file_is_switched(box, on):
     assert [x.name for x in src.iterdir()] == ["debian.sources"]
 
 
+@pytest.mark.parametrize("text", ["Перед обновлением " * 20, "x" * 119 + "перед", "prima dell'aggiornamento"], ids=["russian", "on the edge", "short"])
+def test_a_long_snapshot_description_is_cut_between_letters(box, text):
+    out = box.tmp / "description"
+    box.fake("snapper", '[ "$3" = create ] && printf %s "${@: -1}" > "' + str(out) + '"\nexit 0')
+    script = box.script(ROOT / "apps/snapshots/skillfish-snapshots-helper",
+                        **{"/usr/local/bin/skillfish-snapshot-menu": box.tmp / "none"})
+    r = box.run("env", "LC_ALL=C", "bash", script, "crea", text)        # pkexec clears the language
+    assert r.returncode == 0, r.stderr
+    assert out.read_bytes().decode("utf-8") == text[:120]
+
+
 # ------------------------------------------------------ the HUD configuration --
 def test_a_hud_configuration_cut_short_does_not_take_the_place_of_the_good_one(box):
     box.fake("val", "echo 5")
