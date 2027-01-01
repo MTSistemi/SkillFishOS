@@ -180,7 +180,7 @@ def build(guide, which, lang, out, keep):
         body, pages = m.body(), {}
         name = "skillfishos-%s-%s" % (which, lang)
         source, target = os.path.join(work, name + ".html"), os.path.join(out, name + ".pdf")
-        for _pass in (1, 2):
+        for _ in range(2):                       # the second time the contents know the pages
             with open(source, "w", encoding="utf-8") as f:
                 f.write(m.page(body, pages))
             to_pdf(source, target)
