@@ -706,6 +706,8 @@ put $P 0644 system/usr/share/icons/hicolor/128x128/apps/skillfish-base.png usr/s
 put $P 0644 system/usr/share/icons/hicolor/256x256/apps/skillfish-base.png usr/share/icons/hicolor/256x256/apps/skillfish-base.png
 # Our scripts that were only inside the image and not in a package: a fix to one
 # of these could not reach those who had already installed.
+# Debian 13: what comes from the backports
+put $P 0644 system/etc/apt/preferences.d/skillfishos-backports.pref etc/apt/preferences.d/skillfishos-backports.pref
 put $P 0755 system/usr/local/bin/skillfish-dp-hotswap.sh    usr/local/bin/skillfish-dp-hotswap.sh
 # ⚠️ The script shipped without its unit, so no installed system ever ran it:
 # with the TV off at boot the screen was never detected and stayed without

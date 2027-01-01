@@ -24,7 +24,8 @@ sed 's#^Signed-By:.*#Signed-By: /usr/share/keyrings/skillfishos-archive-keyring.
   "$ROOT/system/etc/apt/sources.list.d/skillfishos.sources" > /etc/apt/sources.list.d/skillfishos.sources
 [ -d /etc/apt/mirrors ] || cp -r "$ROOT/system/etc/apt/mirrors" /etc/apt/mirrors
 . /etc/os-release
-# gamescope is only in the backports, and in contrib
+# gamescope is only in the backports, and in contrib; the priorities are those we ship
+cp "$ROOT/system/etc/apt/preferences.d/skillfishos-backports.pref" /etc/apt/preferences.d/
 echo "deb http://deb.debian.org/debian $VERSION_CODENAME-backports main contrib" > /etc/apt/sources.list.d/backports.list
 dpkg --add-architecture i386
 apt-get -qq update || exit 2
