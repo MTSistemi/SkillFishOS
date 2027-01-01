@@ -1,0 +1,275 @@
+#!/usr/bin/python3
+# -*- coding: utf-8 -*-
+"""skillfish-report - one text with what is needed to understand a problem.
+
+    sudo skillfish-report              prints it
+    sudo skillfish-report > report.md  keeps it
+
+It is the text to attach to a bug report: versions, drivers, settings of the board,
+services that failed, unclean shutdowns and the messages of the kernel. It only
+reads, changes nothing and sends nothing: who has the problem reads it first and
+then decides where to paste it.
+
+Names of people and of the machine, network addresses, serial numbers and disk
+identifiers are taken out before it is shown. Without sudo it works too, but the
+kernel messages are missing on most machines.
+
+The report is in English whatever the language of the desktop: whoever reads it
+may not speak the same one.
+"""
+import glob
+import json
+import os
+import pwd
+import re
+import sys
+import time
+
+sys.path.insert(0, "/usr/share/skillfish")
+import health
+from health import is_bc250, read, run
+
+# GitHub refuses an issue longer than 65536 characters
+LONGEST = 60000
+FREEZE_LOG = "/var/log/skillfish-freeze.log"
+PSTORE = "/var/lib/systemd/pstore"
+GOVERNOR = "/etc/skillfish-vf-governor.json"
+
+
+def read_json(path):
+    try:
+        d = json.loads(read(path) or "{}")
+        return d if isinstance(d, dict) else {}
+    except ValueError:
+        return {}
+
+
+# ------------------------------------------------------------- personal data --
+def private_names():
+    """Who uses this machine and how it is called, longest first."""
+    names = {"host": {os.uname().nodename.split(".")[0]}, "user": set()}
+    for p in pwd.getpwall():
+        if 1000 <= p.pw_uid < 60000:
+            names["user"].add(p.pw_name)
+            names["user"].update(w for w in p.pw_gecos.split(",")[0].split() if len(w) > 2)
+    # words that say nothing about anybody, and that would spoil the text
+    common = {"skillfishos", "skillfish", "localhost", "debian", "user", "host", "root", "bc250", "amd", "steam", "linux"}
+    return [(n, what) for what, those in names.items()
+            for n in sorted(those, key=len, reverse=True) if len(n) > 1 and n.lower() not in common]
+
+
+PRIVATE = (
+    (r"\b[0-9a-fA-F]{2}(?:[:-][0-9a-fA-F]{2}){5}\b", "<mac>"),
+    (r"\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\b", "<uuid>"),
+    (r"[\w.+-]+@[\w-]+\.[\w.-]*\w", "<mail>"),
+    # with "::" or with six groups and more: the address of a PCI device has three
+    (r"(?<![\w:])(?:[0-9a-fA-F]{1,4}:){1,7}:(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?(?![\w:])", "<ip>"),
+    (r"(?<![\w:])(?:[0-9a-fA-F]{1,4}:){5,7}[0-9a-fA-F]{1,4}(?![\w:])", "<ip>"),
+    (r"(?<![\w.])(?!127\.|0\.0\.0\.0)(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w.])", "<ip>"),
+    (r"(?i)(serial(?: ?number)?\s*[:=]\s*)\S+", r"\1<serial>"),
+    (r"(?i)(\bssid[ =]+)(?:\"[^\"]*\"|'[^']*'|\S+)", r"\1<network>"),
+    (r"(BTRFS: device (?:label )?)(?!fsid)\S+", r"\1<label>"),
+    # a pad or a phone carries the name of its owner
+    (r"(\binput: ).*( as /devices)", r"\1<name>\2"),
+    (r"(\b(?:Product|Manufacturer): ).*", r"\1<name>"),
+)
+
+
+def without_private(text, names=None, versions=False):
+    """versions: the text is a list of them, and 1.0.0.85 is not an address."""
+    for pattern, put in PRIVATE:
+        if versions and put == "<ip>":
+            continue
+        text = re.sub(pattern, put, text)
+    for name, what in private_names() if names is None else names:
+        text = re.sub(r"(?<![\w])%s(?![\w])" % re.escape(name), "<%s>" % what, text, flags=re.I)
+    return text
+
+
+# ------------------------------------------------------------------ sections --
+def packages():
+    """{name: version} of what matters, installed only."""
+    out = {}
+    for line in run("dpkg-query", "-W", "-f", "${db:Status-Status} ${Package} ${Version}\n").splitlines():
+        status, _, rest = line.partition(" ")
+        name, _, version = rest.partition(" ")
+        if status == "installed":
+            out[name] = version
+    return out
+
+
+def os_version():
+    found = dict(line.split("=", 1) for line in read("/etc/os-release").splitlines() if "=" in line)
+    return found.get("PRETTY_NAME", "?").strip('"')
+
+
+def system(pk):
+    dmi = "/sys/class/dmi/id/"
+    mem = dict((a, b.split()[0]) for a, _, b in (x.partition(":") for x in read("/proc/meminfo").splitlines()) if b.split())
+    cpu = re.search(r"model name\s*:\s*(.*)", read("/proc/cpuinfo"))
+    up = float((read("/proc/uptime") or "0").split()[0])
+    rows = [
+        ("SkillFishOS", "%s, skillfish-base %s, Debian %s" % (
+            os_version(), pk.get("skillfish-base", "missing"),
+            read("/etc/debian_version") or "base-files " + pk.get("base-files", "?"))),
+        ("Machine", "BC-250" if is_bc250() else "PC"),
+        ("Board", "%s %s, BIOS %s of %s" % tuple(read(dmi + k) or "?" for k in (
+            "board_vendor", "board_name", "bios_version", "bios_date"))),
+        ("Kernel", "%s, up %d h %02d min" % (os.uname().release, up // 3600, up % 3600 // 60)),
+        ("Start line", read("/proc/cmdline")),
+        ("Processor", "%s, threads on %s of %s" % (cpu.group(1) if cpu else "?", read("/sys/devices/system/cpu/online"),
+                                                   read("/sys/devices/system/cpu/present"))),
+        ("Memory", "%d MB, %d free" % (int(mem.get("MemTotal", 0)) // 1024, int(mem.get("MemAvailable", 0)) // 1024)),
+        ("Screen", screen()),
+        ("Secure Boot", secure_boot()),
+    ]
+    return "\n".join("%-12s %s" % r for r in rows if r[1])
+
+
+def screen():
+    session = run("loginctl", "show-seat", "seat0", "-p", "ActiveSession", "--value")
+    if not session:
+        return "nobody at the screen"
+    return " ".join(run("loginctl", "show-session", session, "-p", "Type", "-p", "Desktop", "-p", "Class", "--value").split())
+
+
+def secure_boot():
+    if not os.path.isdir("/sys/firmware/efi"):
+        return "old BIOS start"
+    for p in glob.glob("/sys/firmware/efi/efivars/SecureBoot-*"):
+        try:
+            with open(p, "rb") as f:
+                return "on" if f.read()[-1:] == b"\x01" else "off"
+        except OSError:
+            return "?"
+    return "off"
+
+
+def disks():
+    return run("df", "-h", "--output=target,fstype,size,used,avail,pcent", "-x", "tmpfs", "-x", "devtmpfs", "-x",
+               "efivarfs", "-x", "overlay", "-x", "squashfs")
+
+
+def graphics():
+    cards = [x for x in run("lspci", "-nnk").split("\n") if re.search(r"VGA|3D|Display", x)]
+    wanted = ("deviceName", "driverName", "driverInfo", "apiVersion")
+    vk = [x.strip() for x in run("vulkaninfo", "--summary", seconds=15).splitlines() if x.strip().startswith(wanted)]
+    ours = run("/usr/bin/skillfish-mesa", "json")
+    return "\n".join(cards + vk + (["skillfish-mesa %s" % ours] if ours else []))
+
+
+def board():
+    """What was set on the BC-250: here is most of what makes one different from another."""
+    g = read_json(GOVERNOR)
+    curve = " ".join("%s:%s" % tuple(p[:2]) for p in g.get("curva", []) if isinstance(p, list) and len(p) > 1)
+    rest = " ".join("%s=%s" % (k, v) for k, v in sorted(g.items()) if not isinstance(v, (list, dict)))
+    fan = read_json("/etc/skillfish/ventola.json")
+    return "\n".join("%-12s %s" % r for r in (
+        ("Governor", "%s, %s" % (run("systemctl", "is-enabled", "skillfish-vf-governor") or "not there",
+                                 run("systemctl", "is-active", "skillfish-vf-governor"))),
+        ("Curve", curve or "?"), ("Limits", rest or "?"),
+        ("CPU", re.sub(r"\s+", " ", " ".join(x for x in read("/etc/bc250-smu-oc.conf").splitlines()
+                                            if not x.startswith(("#", "[")))) or "stock"),
+        ("Units on", read("/run/skillfish/cu_active") or "?"),
+        ("Fan", "%s, preset %s, output %s" % (run("systemctl", "is-active", "skillfish-fand"), fan.get("preset", "?"),
+                                              fan.get("pwm") or "?")),
+    ))
+
+
+def sensors():
+    try:
+        import hwmon
+        channels, _pwm = hwmon.elenca()
+    except Exception:
+        return ""
+    rows = []
+    for c in channels:
+        v = c.leggi()
+        if v:
+            rows.append("%-10s %-22s %8.*f %s" % (c.chip, c.etichetta(), 2 if c.unita == "V" else 1, v, c.unita))
+    return "\n".join(rows)
+
+
+def our_packages(pk):
+    wanted = re.compile(r"^(skillfish|linux-image-amd64$|mesa-(vulkan|libgallium|va)|libdrm-amdgpu1$"
+                        r"|nvidia-driver|plasma-desktop$|steam|systemd$|grub-efi-amd64$)")
+    rows = ["%-40s %s" % (n, pk[n]) for n in sorted(pk) if wanted.match(n)]
+    rows.append("kernels: " + ", ".join(sorted(n[len("linux-image-"):] for n in pk if re.match(r"linux-image-\d", n))))
+    flat = [x for x in run("flatpak", "list", "--system", "--app", "--columns=application,version").splitlines()
+            if re.search(r"(?i)steam|heroic|lutris|bottles|emu|dolphin|rpcs3", x)]
+    return "\n".join(rows + ["flatpak " + re.sub(r"\s+", " ", x) for x in flat])
+
+
+# What every BC-250, and most PCs, say at each start and means nothing
+HARMLESS = re.compile(r"ACPI BIOS (Error|Warning) \(bug\)|ACPI Error: AE_NOT_FOUND|virt/tdx|'13\*32\+ 3'|the _CPC object"
+                      r"|uses wireless extensions|loading out-of-tree module|nct6687: force=1 refused: chip ID 0xffff")
+
+
+def grouped(lines, most=40):
+    """The same message with other numbers is one line, with how many times."""
+    seen = {}
+    for line in lines:
+        key = re.sub(r"(0x)?[0-9A-Fa-f]*\d[0-9A-Fa-f]*", "#", line)
+        if key in seen:
+            seen[key][1] += 1
+        else:
+            seen[key] = [line, 1]
+    rows = ["%4dx %s" % (n, line) if n > 1 else "      " + line for line, n in seen.values()]
+    return rows[:most] + (["      ... and %d more" % (len(rows) - most)] if len(rows) > most else [])
+
+
+def kernel_says(boot, most=40):
+    said = run("journalctl", "-k", "-b", str(boot), "-p", "4", "-o", "cat", "--no-pager", "-q", seconds=20).splitlines()
+    rows = grouped([x for x in said if not HARMLESS.search(x)], most)
+    return rows or (["nothing but the usual ones"] if said else [])
+
+
+def shutdowns():
+    rows = ["%s %s" % (x[:16], x.partition(" ")[2]) for x in read(FREEZE_LOG).splitlines()[-8:]]
+    for p in sorted(glob.glob(PSTORE + "/**/*.txt", recursive=True))[-2:]:
+        rows += ["", "last words of the kernel, %s:" % time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(p)))]
+        rows += read(p).splitlines()[-25:]
+    return "\n".join(rows)
+
+
+def crashed_programs():
+    """Name, signal and day: not the arguments, they may say anything."""
+    rows = []
+    for line in run("coredumpctl", "list", "--no-pager", "--no-legend", "-q").splitlines()[-200:]:
+        m = re.search(r"(\d{4}-\d\d-\d\d) .*?\b(SIG\w+) +\S+ +(\S+)", line)
+        if m:
+            rows.append("%s %s %s" % (m.group(1), m.group(2), os.path.basename(m.group(3))))
+    return "\n".join(grouped(reversed(rows), 12))
+
+
+def report():
+    pk = packages()
+    parts = ["### Worth a look\n" + ("\n".join("- " + health.english(f) for f in health.findings()) or "Nothing out of place was found.")]
+    this, before = kernel_says(0), kernel_says(-1)
+    sections = [("System", system(pk)), ("Disks", disks()), ("Graphics", graphics())]
+    if is_bc250():
+        sections.append(("Settings of the board", board()))
+    sections += [("Sensors", sensors()), ("Packages", our_packages(pk)), ("Unclean shutdowns", shutdowns()),
+                 ("Programs that crashed", crashed_programs()),
+                 ("Kernel messages since the start", "\n".join(this)),
+                 ("Kernel messages of the time before", "\n".join(before))]
+    if os.geteuid() != 0 and not this:
+        sections[-2] = (sections[-2][0], "not readable: run it with sudo")
+    names = private_names()
+    parts = [without_private(parts[0], names)]
+    for title, text in sections:
+        if text.strip():
+            text = without_private(text.strip("\n").replace("~~~", "~ ~ ~"), names, versions=title == "Packages")
+            parts.append("### %s\n~~~text\n%s\n~~~" % (title, text))
+    text = "\n\n".join(parts)
+    if len(text) > LONGEST:
+        # the fence that was open is closed again
+        text = text[:LONGEST].rsplit("\n", 1)[0] + "\n~~~\n\n(cut here: too long for an issue)"
+    return "## SkillFishOS report\n\n" + text + "\n"
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(__doc__.strip())
+        sys.exit(0 if sys.argv[1] in ("-h", "--help") else 2)
+    sys.stdout.write(report())

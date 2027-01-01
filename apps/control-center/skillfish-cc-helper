@@ -1098,6 +1098,15 @@ def snapshot(argomenti, attesa=600):
         return {"ok": False, "err": str(e)}
 
 
+def problem_report():
+    """The text for a bug report: as root, or the messages of the kernel are missing."""
+    try:
+        p = subprocess.run(["/usr/local/bin/skillfish-report"], capture_output=True, text=True, timeout=90)
+    except (OSError, subprocess.SubprocessError) as e:
+        return {"ok": False, "err": str(e)}
+    return {"ok": p.returncode == 0 and bool(p.stdout), "text": p.stdout, "err": (p.stderr or "").strip()[-400:]}
+
+
 def manutenzione(argomenti):
     if not isinstance(argomenti, list) or not all(isinstance(a, str) for a in argomenti):
         return _no("richiesta non valida", "not a valid request")
@@ -1894,6 +1903,8 @@ def handle(req):
         return kernel(req.get("azione"), req.get("kv"))
     if c == "snapshot":
         return snapshot(req.get("args", []), int(req.get("attesa", 600)))
+    if c == "report":
+        return problem_report()
     if c == "manutenzione":
         return manutenzione(req.get("args", []))
     if c == "gddr6":

@@ -107,5 +107,8 @@ body:
     id: logs
     attributes:
       label: Logs / output
-      description: "Relevant output — e.g. `journalctl -b -p err`, `dmesg`, app stderr. Redact secrets."
-      render: shell
+      description: >-
+        From 26.12.8 on, paste here what `sudo skillfish-report` prints (or Control Center, Status,
+        "Report a problem"): versions, settings of the board and errors, with names, addresses and
+        serial numbers already taken out. On older versions: `journalctl -b -p err`, `dmesg`, what
+        the program prints in a terminal. Redact secrets.

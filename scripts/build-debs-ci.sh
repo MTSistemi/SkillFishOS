@@ -828,6 +828,9 @@ done
 # base because base is what survives that removal, and on the website as
 # /repair.sh for the machines that were broken before it shipped.
 put $P 0755 system/usr/local/bin/skillfish-repair-desktop            usr/local/bin/skillfish-repair-desktop
+# The text to attach to a bug report, with the personal data taken out. The Control
+# Center and the web panel show what it prints.
+put $P 0755 system/usr/local/bin/skillfish-report                    usr/local/bin/skillfish-report
 # Two leftovers of the 26.06 ISOs, found through a review (SYSFORM, 27/10/2026).
 # The image carries no apt indices, so `apt install` failed until apt-daily ran
 # at some random hour: skillfish-apt-lists fetches them on the first boot with a
@@ -891,6 +894,9 @@ done
 # Recognition of real sensors, shared like the two above: fan control uses it and
 # they are the same channels that HUD and Monitor read.
 put $P 0644 system/usr/share/skillfish/hwmon.py                      usr/share/skillfish/hwmon.py
+# What is out of place on the machine: one list for the Status page, the web panel
+# and skillfish-report.
+put $P 0644 system/usr/share/skillfish/health.py                     usr/share/skillfish/health.py
 # Which Proton the launchers use: the Control Center and the Remote Manager.
 put $P 0644 system/usr/share/skillfish/steamconf.py                  usr/share/skillfish/steamconf.py
 # The answer of the AI engine while it is being written: the same two.
@@ -965,7 +971,7 @@ put $P 0644 system/usr/share/skillfish/coreunlock/LICENSE             usr/share/
 put $P 0644 system/usr/share/skillfish/coreunlock/main.c              usr/share/skillfish/coreunlock/main.c
 put $P 0644 system/usr/share/skillfish/coreunlock/Makefile            usr/share/skillfish/coreunlock/Makefile
 put $P 0755 system/usr/local/bin/skillfish-coreunlock-efi             usr/local/bin/skillfish-coreunlock-efi
-typed $P skillfish-coreunlock-efi skillfish-secureboot skillfish-rollback skillfish-repair-desktop skillfish-ai-mode skillfish-llama
+typed $P skillfish-coreunlock-efi skillfish-secureboot skillfish-rollback skillfish-repair-desktop skillfish-report skillfish-ai-mode skillfish-llama
 # The SYSTEM version (26.06.x), which is not that of the packages (26.09.x).
 # It is in iso/VERSION, the same place the ISO takes it from: a single number,
 # a single place. So whoever updates the packages also sees the system version go
@@ -2215,6 +2221,8 @@ check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mo
 # anything to recover (seen on the Generic).
 check skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-rollback 'sottovol_da_fstab'
 check skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-repair-desktop 'zz-skillfish-repair-testing'
+check skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-report 'def without_private'
+check skillfish-base_${VER}_all.deb ./usr/share/skillfish/health.py 'def findings'
 # The leftovers of the 26.06 ISOs found by the SYSFORM review (27/10/2026):
 # empty apt indices, Debian's conky launcher in the menu, no Recommends.
 check skillfish-base_${VER}_all.deb ./etc/systemd/system/skillfish-apt-lists.service 'ConditionPathExistsGlob=!/var/lib/apt/lists/\*_Packages'

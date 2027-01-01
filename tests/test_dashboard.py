@@ -886,3 +886,19 @@ def test_the_web_hub_answers_in_the_order_of_the_window(dash, monkeypatch):
     monkeypatch.setattr(dash.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(OSError()))
     assert [a["name"] for a in dash.hub_search("steam")["results"]] == ["Steam", "Steam tools", "A launcher"]
     assert [a["name"] for a in dash.hub_catalog({"ours": "1"})["apps"]] == ["SkillFishOS Hub", "SkillFishOS base"]
+
+
+def test_what_is_out_of_place_is_asked_once_a_minute(dash, monkeypatch):
+    import health
+    asked = []
+
+    def findings():
+        asked.append(1)
+        return [health.finding("full", "Il disco %s", "The disk %s", "/"), health.finding("held", "a", "b", user=False)]
+    monkeypatch.setattr(health, "findings", findings)
+    for _ in range(3):
+        assert dash.out_of_place() == [{"id": "full", "en": "The disk %s", "values": ["/"]}]
+    assert len(asked) == 1
+    dash._HEALTH["when"] -= 61
+    monkeypatch.setattr(health, "findings", lambda: 1 / 0)
+    assert dash.out_of_place() == []

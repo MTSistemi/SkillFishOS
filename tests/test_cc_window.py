@@ -66,6 +66,8 @@ def window(monkeypatch, tmp_path):
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
     monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
+    # what is out of place on the machine of the tests is not our business
+    monkeypatch.setattr(module("status").health, "findings", lambda: [])
 
     def build(page="stato", bc250=True, answers=None, **kw):
         monkeypatch.setattr(cc_window, "e_bc250", lambda: bc250)
@@ -1381,6 +1383,52 @@ def test_the_charts_of_the_regulators_are_there_only_with_their_readings(window,
     assert common["regulators"]() == {}
 
 
+def test_the_problem_report_is_shown_before_anything_is_done_with_it(window, monkeypatch, tmp_path):
+    from PyQt6.QtWidgets import QApplication, QFileDialog
+    w = window("stato")
+    report = sys.modules["sfcc.report"]
+    answers = {"ok": True, "text": "## SkillFishOS report\n\n### System"}
+
+    class Helper:
+        def cmd(self, **kw):
+            assert kw == {"cmd": "report"}
+            return dict(answers)
+
+    def opened():
+        d = report.ReportWindow(Helper(), w)
+        assert not d.b_copy.isEnabled()
+        end = time.time() + 10
+        while time.time() < end and "…" in d.text.toPlainText():
+            QApplication.processEvents()
+            time.sleep(0.01)
+        return d
+    d = opened()
+    d.b_copy.click()
+    assert QApplication.clipboard().text() == answers["text"] and d.said.text()
+    out = tmp_path / "r.md"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(out), ""))
+    d.b_save.click()
+    assert out.read_text(encoding="utf-8") == answers["text"]
+    d.close()
+
+    # no password: what this user can read is better than nothing
+    answers.clear()
+    answers.update(ok=False, annullato=True, err="no")
+    script = tmp_path / "skillfish-report"
+    script.write_text("#!/bin/sh\necho 'seen by the user'\n")
+    script.chmod(0o755)
+    monkeypatch.setattr(report, "COMMAND", str(script))
+    d = opened()
+    assert d.text.toPlainText() == "seen by the user\n" and d.b_copy.isEnabled()
+    d.close()
+    # a helper that failed says why, and there is nothing to copy
+    answers.clear()
+    answers.update(ok=False, err="broken")
+    d = opened()
+    assert d.text.toPlainText() == "broken" and not d.b_copy.isEnabled()
+    d.close()
+
+
 def test_a_sensor_that_appears_keeps_the_ticks_not_saved(window):
     p = window("ventola").pagine["ventola"]
     p.conf = {"sorgente": ["cpu"]}
@@ -1481,3 +1529,33 @@ def test_a_question_without_an_answer_does_not_stay(chat):
     chat.say("hi")
     spin(lambda: not chat._scrive)
     assert "⚠" in chat.risposta.toPlainText() and chat.msgs[-1]["content"] == "half"
+
+
+def test_what_needs_attention_is_said_on_the_status_page(window, monkeypatch):
+    status = module("status")
+    found = [{"id": "newer-kernel", "it": "Il kernel %s, non il %s.", "en": "Kernel %s, not %s.", "values": ["7.4.10", "7.4.9"],
+              "page": "kernel", "user": True},
+             {"id": "unclean", "it": "x", "en": "x", "values": [], "page": "", "user": False}]
+    monkeypatch.setattr(status.health, "findings", lambda: list(found))
+    w = window("stato")
+    page = w.pagine["stato"]
+
+    def said():
+        return [e.text() for e in page.c_health.findChildren(status.QLabel) if "7.4.10" in e.text()]
+    page._checked = None
+    page._check()
+    spin(said)
+    assert not page.c_health.isHidden() and len(said()) == 1 and "x" not in said()
+    [go] = [b for b in page.c_health.findChildren(status.QPushButton) if b.text().strip() == w.bottoni["kernel"].text().strip()]
+    go.click()
+    assert w.bottoni["kernel"].isChecked()
+    # a minute later it has been put right
+    found.clear()
+    page._check()
+    assert not page.c_health.isHidden()         # not asked again so soon
+    page._checked -= status.CHECK_EVERY + 1
+    page._check()
+    spin(page.c_health.isHidden)
+    # a check that fails leaves things as they are
+    page._show_health(OSError("x"))
+    assert page.c_health.isHidden()

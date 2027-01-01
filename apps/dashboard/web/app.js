@@ -553,11 +553,12 @@ function copyable(value) {
   return '<span class="cpw"><b style="user-select:all">' + esc(value) + '</b> <button class="cpy" type="button" data-cp="' +
     esc(value) + '" title="' + T("copied") + '">📋</button></span>';
 }
-document.addEventListener("click", (e) => {
-  const b = e.target.closest(".cpy"); if (!b) return;
-  const v = b.dataset.cp;
+function copyText(v) {
   (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast(T("copied")))
     .catch(() => { const t = document.createElement("textarea"); t.value = v; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); toast(T("copied")); } catch (_) {} t.remove(); });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".cpy"); if (b) copyText(b.dataset.cp);
 });
 
 
@@ -610,7 +611,12 @@ const RENDER = {
                      : (sfC("not connected"));
         return row(segno + " " + r.nome + " (" + che + ")", dove);
       }).join("");
-      $("#srows", card).innerHTML = row(T("s_host"), s.host) + reti +
+      // what is out of place goes first, in words
+      const wrong = (s.health || []).map(f => {
+        let n = 0;
+        return '<div class="stub warn">⚠ ' + esc(sfC(f.en).replace(/%s/g, () => f.values[n++])) + '</div>';
+      }).join("");
+      $("#srows", card).innerHTML = wrong + row(T("s_host"), s.host) + reti +
         (s.gateway ? row("↗ gateway", s.gateway) : "") +
         row(T("s_kernel"), s.kernel) +
         row(T("s_up"), s.uptime) + row(T("s_cu"), s.cu) + row(T("s_ram"), s.ram_used_mb ? `${s.ram_used_mb} / ${s.ram_total_mb} MB` : "") +
@@ -747,8 +753,17 @@ const RENDER = {
   },
   logs(card) {
     card.classList.add("span2");
-    card.innerHTML = '<h3>📜 Log <select id="lw" class="dsel"><option value="journal">journal</option><option value="kernel">kernel</option><option value="freeze">freeze</option></select> <button class="dbtn" id="lref">⟳</button></h3><pre class="logbox" id="lb">…</pre>';
-    const load = async () => { try { const j = await (await api("/api/logs?n=200&which=" + $("#lw", card).value)).json(); const lb = $("#lb", card); lb.textContent = (j.lines || []).join("\n") || T("empty"); lb.scrollTop = lb.scrollHeight; } catch (e) {} };
+    card.innerHTML = '<h3>📜 Log <select id="lw" class="dsel"><option value="journal">journal</option><option value="kernel">kernel</option><option value="freeze">freeze</option><option value="report">' + esc(sfC("Problem report")) + '</option></select> <button class="dbtn" id="lref">⟳</button> <button class="dbtn" id="lcp">' + esc(sfC("Copy")) + '</button></h3><div class="stub" id="lh" style="display:none">' + esc(sfC("The text to attach to a bug report, without names, network addresses and serial numbers. Nothing is sent.")) + '</div><pre class="logbox" id="lb">…</pre>';
+    const load = async () => {
+      const which = $("#lw", card).value, lb = $("#lb", card), report = which === "report";
+      $("#lh", card).style.display = report ? "" : "none"; lb.textContent = "…";
+      try {
+        const j = await (await api("/api/logs?n=200&which=" + which)).json();
+        if ($("#lw", card).value !== which) return;       // another one was chosen meanwhile
+        lb.textContent = (j.lines || []).join("\n") || T("empty"); lb.scrollTop = report ? 0 : lb.scrollHeight;
+      } catch (e) { lb.textContent = String(e.message || e); }
+    };
+    $("#lcp", card).onclick = () => copyText($("#lb", card).textContent);
     $("#lw", card).onchange = load; $("#lref", card).onclick = load; load();
   },
   launcher(card) {

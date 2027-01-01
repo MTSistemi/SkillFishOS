@@ -11,9 +11,10 @@ import os
 import re
 import shlex
 import subprocess
+import time
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
 from .. import style
 from ..common import (CMD_TEMA, CU_STATO, FREEZE_FLAG, FREEZE_LOG, GOV_CONF, IMPOSTAZIONI, L,
@@ -21,8 +22,17 @@ from ..common import (CMD_TEMA, CU_STATO, FREEZE_FLAG, FREEZE_LOG, GOV_CONF, IMP
                       leggi_json, leggi_testo, scrivi_json, sh,
                       temi_installati, ventola_viva, versione_pacchetto)
 from ..helper import in_sfondo
+from ..report import ReportWindow
 from ..window import PaginaBase
 from ..style import Anello, Numerone, Scheda, Stato, griglia_schede, intestazione
+
+try:
+    import health
+except ImportError:
+    # it comes with skillfish-base, which may be older than this window
+    health = None
+
+CHECK_EVERY = 60            # seconds between two looks at what is out of place
 
 
 def cpu_media_mhz():
@@ -51,12 +61,20 @@ class Pagina(PaginaBase):
         self._mesa_sistema = None
         self._mesa_giochi = None
         self._stat = None
+        self._checked = None        # when, and what was found
+        self._found = []
 
     def costruisci(self):
         v = self.corpo_scorrevole()
         v.addWidget(intestazione(L("Stato", "Status"), L(
             "Cosa sta facendo la macchina adesso. Qui non si imposta niente: si guarda.",
             "What the machine is doing right now. Nothing is set here: you look.")))
+
+        # --- what is out of place, only when something is
+        self.c_health = Scheda(L("Da sistemare", "Needs attention"))
+        self.c_health.hide()
+        self.in_health = None
+        v.addWidget(self.c_health)
 
         # --- the first thing to do on a new board, until it is done or refused
         self.c_consiglio = Scheda(L("La GPU può andare più veloce", "The GPU can go faster"))
@@ -140,6 +158,7 @@ class Pagina(PaginaBase):
                               (L("Terminale", "Terminal"), lambda: self._lancia("konsole"), False))
         self.c_azioni.bottoni((L("Riavvia", "Reboot"), lambda: self._spegni("riavvia"), False),
                               (L("Spegni", "Shut down"), lambda: self._spegni("spegni"), False))
+        self.c_azioni.bottoni((L("Segnala un problema", "Report a problem"), self._report, False))
         self._scelta_tema()
         v.addWidget(griglia_schede(self.c_sys, self.c_boot, self.c_azioni, colonne=3))
         v.addStretch(1)
@@ -161,6 +180,42 @@ class Pagina(PaginaBase):
         """A row that means something on the board only: elsewhere it is not shown,
         and what gets written into it goes nowhere."""
         return scheda.riga(etichetta) if self.finestra.bc250 else QLabel()
+
+    # ---- what is out of place -------------------------------------------------
+    def _check(self):
+        """In the background: one of the answers comes from dpkg and is not instant."""
+        if health is None or (self._checked is not None and time.monotonic() - self._checked < CHECK_EVERY):
+            return
+        self._checked = time.monotonic()
+        in_sfondo(lambda: [f for f in health.findings() if f["user"]], self._show_health, self)
+
+    def _show_health(self, found):
+        if not isinstance(found, list) or found == self._found:
+            return                          # the check itself failed, or nothing is new
+        self._found = found
+        if self.in_health is not None:
+            self.in_health.hide()
+            self.in_health.deleteLater()
+        self.in_health = QWidget()
+        v = QVBoxLayout(self.in_health)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(8)
+        for f in found:
+            r = QHBoxLayout()
+            r.setSpacing(12)
+            text = L(f["it"], f["en"])
+            e = QLabel(text % tuple(f["values"]) if f["values"] else text)
+            e.setTextFormat(Qt.TextFormat.PlainText)
+            e.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            e.setWordWrap(True)
+            r.addWidget(e, 1)
+            if f["page"] in self.finestra.bottoni:
+                b = QPushButton(self.finestra.bottoni[f["page"]].text().strip())
+                b.clicked.connect(lambda _c=False, p=f["page"]: self.finestra.mostra(p))
+                r.addWidget(b)
+            v.addLayout(r)
+        self.c_health.aggiungi(self.in_health)
+        self.c_health.setVisible(bool(found))
 
     # ---- readings ------------------------------------------------------------
     def _con_anello(self, scheda, numerone, colore, cosa):
@@ -253,6 +308,7 @@ class Pagina(PaginaBase):
         self.r_mesa_giochi.setText(d.get("giochi", "?"))
 
     def aggiorna(self):
+        self._check()
         b = battito()
         vivo = False
         if b:
@@ -262,7 +318,6 @@ class Pagina(PaginaBase):
             self.r_gpu_w.setText("%d W" % b["watt"])
             self.r_gpu_carico.setText("%d %%" % b["carico"])
             self.a_gpu.imposta(b["carico"])
-            import time
             vivo = time.time() - b["quando"] < 5
         else:
             self.a_gpu.imposta(None)
@@ -369,6 +424,9 @@ class Pagina(PaginaBase):
             subprocess.Popen([cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception:
             self.toast(L("%s non è installato", "%s is not installed") % cmd)
+
+    def _report(self):
+        ReportWindow(self.demone, self).show()
 
     def _spegni(self, cosa):
         titolo = L("Riavviare?", "Reboot?") if cosa == "riavvia" else L("Spegnere?", "Shut down?")
