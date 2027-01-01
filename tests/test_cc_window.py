@@ -66,6 +66,8 @@ def window(monkeypatch, tmp_path):
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
     monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
+    # what is out of place on the machine of the tests is not our business
+    monkeypatch.setattr(module("status").health, "findings", lambda: [])
 
     def build(page="stato", bc250=True, answers=None, **kw):
         monkeypatch.setattr(cc_window, "e_bc250", lambda: bc250)
@@ -1527,3 +1529,33 @@ def test_a_question_without_an_answer_does_not_stay(chat):
     chat.say("hi")
     spin(lambda: not chat._scrive)
     assert "⚠" in chat.risposta.toPlainText() and chat.msgs[-1]["content"] == "half"
+
+
+def test_what_needs_attention_is_said_on_the_status_page(window, monkeypatch):
+    status = module("status")
+    found = [{"id": "newer-kernel", "it": "Il kernel %s, non il %s.", "en": "Kernel %s, not %s.", "values": ["7.4.10", "7.4.9"],
+              "page": "kernel", "user": True},
+             {"id": "unclean", "it": "x", "en": "x", "values": [], "page": "", "user": False}]
+    monkeypatch.setattr(status.health, "findings", lambda: list(found))
+    w = window("stato")
+    page = w.pagine["stato"]
+
+    def said():
+        return [e.text() for e in page.c_health.findChildren(status.QLabel) if "7.4.10" in e.text()]
+    page._checked = None
+    page._check()
+    spin(said)
+    assert not page.c_health.isHidden() and len(said()) == 1 and "x" not in said()
+    [go] = [b for b in page.c_health.findChildren(status.QPushButton) if b.text().strip() == w.bottoni["kernel"].text().strip()]
+    go.click()
+    assert w.bottoni["kernel"].isChecked()
+    # a minute later it has been put right
+    found.clear()
+    page._check()
+    assert not page.c_health.isHidden()         # not asked again so soon
+    page._checked -= status.CHECK_EVERY + 1
+    page._check()
+    spin(page.c_health.isHidden)
+    # a check that fails leaves things as they are
+    page._show_health(OSError("x"))
+    assert page.c_health.isHidden()

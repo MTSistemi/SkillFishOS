@@ -560,6 +560,25 @@ def psp_sicurezza():
     return None
 
 
+_HEALTH = {"when": None, "found": []}
+
+
+def out_of_place():
+    """What skillfish-report would put first, for the System card. Once per minute:
+    the card asks every five seconds, and dpkg takes a moment to answer."""
+    if _HEALTH["when"] is None or time.monotonic() - _HEALTH["when"] > 60:
+        _HEALTH["when"] = time.monotonic()
+        try:
+            import health
+            _HEALTH["found"] = [{"id": f["id"], "en": f["en"], "values": f["values"]}
+                                for f in health.findings() if f["user"]]
+        except Exception as e:
+            # an older skillfish-base has no such module: the card does without
+            print("health: %s" % e, file=sys.stderr)
+            _HEALTH["found"] = []
+    return _HEALTH["found"]
+
+
 def sysinfo():
     def sh(c):
         try:
@@ -603,6 +622,7 @@ def sysinfo():
     except Exception:
         info["freezes"] = 0
         info["freeze_last"] = ""
+    info["health"] = out_of_place()
     return info
 
 

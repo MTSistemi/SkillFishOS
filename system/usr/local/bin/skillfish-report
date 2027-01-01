@@ -22,26 +22,18 @@ import json
 import os
 import pwd
 import re
-import subprocess
 import sys
 import time
 
 sys.path.insert(0, "/usr/share/skillfish")
+import health
+from health import is_bc250, read, run
 
 # GitHub refuses an issue longer than 65536 characters
 LONGEST = 60000
 FREEZE_LOG = "/var/log/skillfish-freeze.log"
-FREEZE_FLAG = "/run/skillfish-freeze-detected"
 PSTORE = "/var/lib/systemd/pstore"
 GOVERNOR = "/etc/skillfish-vf-governor.json"
-
-
-def read(path):
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return f.read().strip()
-    except OSError:
-        return ""
 
 
 def read_json(path):
@@ -50,16 +42,6 @@ def read_json(path):
         return d if isinstance(d, dict) else {}
     except ValueError:
         return {}
-
-
-def run(*argv, seconds=10):
-    """What a command prints, "" when it is missing, too slow or unhappy."""
-    try:
-        return subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace",
-                              timeout=seconds, env=dict(os.environ, LC_ALL="C.UTF-8", SYSTEMD_PAGER="", COLUMNS="160")
-                              ).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return ""
 
 
 # ------------------------------------------------------------- personal data --
@@ -105,10 +87,6 @@ def without_private(text, names=None, versions=False):
 
 
 # ------------------------------------------------------------------ sections --
-def is_bc250():
-    return "AMD BC-250" in read("/proc/cpuinfo")
-
-
 def packages():
     """{name: version} of what matters, installed only."""
     out = {}
@@ -264,56 +242,9 @@ def crashed_programs():
     return "\n".join(grouped(reversed(rows), 12))
 
 
-# ------------------------------------------------------------ what stands out --
-def newest_kernel(pk):
-    """The newest of our installed kernels, "" when there is none."""
-    ours = [n[len("linux-image-"):] for n in pk if re.match(r"linux-image-\d.*skillfishos", n)]
-    return max(ours, key=numbers, default="")
-
-
-def numbers(release):
-    return [int(x) for x in re.findall(r"\d+", release.split("-")[0])]
-
-
-def findings(pk):
-    """What is out of place, in words. Each one is a thing that has already been the cause of a report."""
-    out = []
-    running, newest = os.uname().release, newest_kernel(pk)
-    if "skillfishos" not in running:
-        out.append("The kernel in use is not one of ours (%s)." % running)
-    elif newest and numbers(newest) > numbers(running):
-        out.append("A newer kernel is installed, %s, and %s is running: reboot, or the start menu is set to the old one."
-                   % (newest, running))
-    if os.path.exists(FREEZE_FLAG):
-        out.append("The last time the machine went down by itself: it did not shut down in order.")
-    failed = [x.split()[0] for x in run("systemctl", "--failed", "--no-legend", "--plain").splitlines() if x.split()]
-    if failed:
-        out.append("Services that failed: %s." % ", ".join(failed))
-    for line in disks().splitlines()[1:]:
-        used = line.split()[-1].rstrip("%")
-        if used.isdigit() and int(used) >= 95:
-            out.append("%s is full at %s%%." % (line.split()[0], used))
-    for line in read("/proc/mounts").splitlines():
-        part = line.split()
-        if part[1:2] == ["/"] and "ro" in part[3].split(","):
-            out.append("The system disk is read-only: the file system found an error.")
-    if run("dpkg", "--audit"):
-        out.append("An update was left halfway: sudo dpkg --configure -a")
-    # our kernels are kept on purpose, so that an update never takes away one that starts
-    held = [x for x in run("apt-mark", "showhold").split() if "skillfishos" not in x]
-    if held:
-        out.append("Packages kept back from updates: %s." % ", ".join(held))
-    if is_bc250():
-        if run("systemctl", "is-enabled", "skillfish-vf-governor") != "enabled":
-            out.append("The GPU governor is off.")
-        elif run("systemctl", "is-active", "skillfish-vf-governor") != "active":
-            out.append("The GPU governor should be running and is not.")
-    return out
-
-
 def report():
     pk = packages()
-    parts = ["### Worth a look\n" + ("\n".join("- " + x for x in findings(pk)) or "Nothing out of place was found.")]
+    parts = ["### Worth a look\n" + ("\n".join("- " + health.english(f) for f in health.findings()) or "Nothing out of place was found.")]
     this, before = kernel_says(0), kernel_says(-1)
     sections = [("System", system(pk)), ("Disks", disks()), ("Graphics", graphics())]
     if is_bc250():

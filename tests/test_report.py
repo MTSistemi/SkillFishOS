@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import re
+import sys
 
 import pytest
 
@@ -14,7 +15,9 @@ NAMES = [("bc250-salotto", "host"), ("giovanna", "user"), ("Rossi", "user")]
 
 
 @pytest.fixture
-def rep():
+def rep(monkeypatch):
+    monkeypatch.syspath_prepend(os.path.join(REPO, "system", "usr", "share", "skillfish"))
+    monkeypatch.delitem(sys.modules, "health", raising=False)
     loader = importlib.machinery.SourceFileLoader("sf_report", SCRIPT)
     m = importlib.util.module_from_spec(importlib.util.spec_from_loader("sf_report", loader))
     loader.exec_module(m)
@@ -70,21 +73,22 @@ def test_the_same_message_is_one_line(rep):
 def fake(rep, monkeypatch, tmp_path, **said):
     """A machine where the commands answer what is written here, and nothing else."""
     def run(*argv, **_k):
-        line = " ".join(argv)
+        line = " ".join(x for x in argv if "${" not in x)
         for key, text in said.items():
             if line.startswith(key.replace("_", " ")):
                 return text
         return ""
     monkeypatch.setattr(rep, "run", run)
-    for name in ("FREEZE_LOG", "FREEZE_FLAG", "PSTORE", "GOVERNOR"):
-        monkeypatch.setattr(rep, name, str(tmp_path / name))
+    monkeypatch.setattr(rep.health, "run", run)
+    for where, name in ((rep, "FREEZE_LOG"), (rep.health, "FREEZE_FLAG"), (rep, "PSTORE"), (rep, "GOVERNOR")):
+        monkeypatch.setattr(where, name, str(tmp_path / name))
     monkeypatch.setattr(rep, "private_names", lambda: NAMES)
     monkeypatch.setattr(rep, "sensors", lambda: "")
     monkeypatch.setattr(rep.os, "uname", lambda: type("U", (), {"nodename": "bc250-salotto", "release": "7.4.0-skillfishos"}))
 
 
 def dpkg(*packages):
-    return "\n".join("installed %s 1-1" % p for p in packages)
+    return "\n".join("installed %s" % p for p in packages)
 
 
 def test_what_stands_out_comes_first(rep, monkeypatch, tmp_path):
@@ -92,24 +96,26 @@ def test_what_stands_out_comes_first(rep, monkeypatch, tmp_path):
         "dpkg-query": dpkg("skillfish-base", "linux-image-7.4.0-skillfishos", "linux-image-7.4.10-skillfishos",
                            "linux-image-7.4.9-skillfishos"),
         "systemctl --failed": "skillfish-fand.service loaded failed failed Fan",
-        "df": "Mounted on Type Size Used Avail Use%\n/ btrfs 100G 99G 1G 99%\n/boot/efi vfat 300M 9M 290M 4%",
+        "df --output=source": "Filesystem Use% Mounted on\n/dev/nvme0n1p2 99% /\n/dev/nvme0n1p1 4% /boot/efi",
         "apt-mark showhold": "linux-image-7.4.0-skillfishos\nsteam-installer",
         "systemctl is-enabled skillfish-vf-governor": "disabled",
     })
-    monkeypatch.setattr(rep, "is_bc250", lambda: True)
+    for where in (rep, rep.health):
+        monkeypatch.setattr(where, "is_bc250", lambda: True)
     (tmp_path / "FREEZE_FLAG").write_text("1\n")
     (tmp_path / "GOVERNOR").write_text(json.dumps({"curva": [[350, 700], [2100, 1050]], "freq_max": 2100}))
     text = rep.report()
     top = text.split("### System")[0]
-    for said in ("7.4.10-skillfishos, and 7.4.0-skillfishos is running", "went down by itself", "skillfish-fand.service",
-                 "/ is full at 99%", "kept back from updates: steam-installer.", "governor is off"):
+    for said in ("Kernel 7.4.10-skillfishos is installed, but the machine still runs 7.4.0-skillfishos", "went down by itself",
+                 "skillfish-fand.service", "/ is full at 99%", "kept back from updates: steam-installer.", "governor is off"):
         assert said in top, said
     assert "350:700 2100:1050" in text and "freq_max=2100" in text
 
 
 def test_a_healthy_machine_and_a_poor_one(rep, monkeypatch, tmp_path):
     fake(rep, monkeypatch, tmp_path, **{"dpkg-query": dpkg("linux-image-7.4.0-skillfishos", "linux-image-7.3.8-skillfishos")})
-    monkeypatch.setattr(rep, "is_bc250", lambda: False)
+    for where in (rep, rep.health):
+        monkeypatch.setattr(where, "is_bc250", lambda: False)
     text = rep.report()
     assert "Nothing out of place was found." in text and "### Settings of the board" not in text
     assert text.count("~~~") % 2 == 0

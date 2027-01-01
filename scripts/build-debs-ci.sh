@@ -894,6 +894,9 @@ done
 # Recognition of real sensors, shared like the two above: fan control uses it and
 # they are the same channels that HUD and Monitor read.
 put $P 0644 system/usr/share/skillfish/hwmon.py                      usr/share/skillfish/hwmon.py
+# What is out of place on the machine: one list for the Status page, the web panel
+# and skillfish-report.
+put $P 0644 system/usr/share/skillfish/health.py                     usr/share/skillfish/health.py
 # Which Proton the launchers use: the Control Center and the Remote Manager.
 put $P 0644 system/usr/share/skillfish/steamconf.py                  usr/share/skillfish/steamconf.py
 # The answer of the AI engine while it is being written: the same two.
@@ -2219,6 +2222,7 @@ check skillfish-console_${VER}_all.deb       ./usr/local/bin/skillfish-gaming-mo
 check skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-rollback 'sottovol_da_fstab'
 check skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-repair-desktop 'zz-skillfish-repair-testing'
 check skillfish-base_${VER}_all.deb ./usr/local/bin/skillfish-report 'def without_private'
+check skillfish-base_${VER}_all.deb ./usr/share/skillfish/health.py 'def findings'
 # The leftovers of the 26.06 ISOs found by the SYSFORM review (27/10/2026):
 # empty apt indices, Debian's conky launcher in the menu, no Recommends.
 check skillfish-base_${VER}_all.deb ./etc/systemd/system/skillfish-apt-lists.service 'ConditionPathExistsGlob=!/var/lib/apt/lists/\*_Packages'
