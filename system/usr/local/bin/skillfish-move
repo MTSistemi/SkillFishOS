@@ -7,7 +7,7 @@
   skillfish-move --from X [--disk DEV] [--try] put the system in X in place of the present one
   skillfish-move --keep                        a system that was only tried takes its place
   skillfish-move --undo   [--disk DEV]         the system of before comes back
-  skillfish-move --clean  [--disk DEV]         delete what was set aside
+  skillfish-move --clean  [--disk DEV]         delete what was set aside, and a system only tried
   skillfish-move --packages                    the added programs again, if there was no network
 
 X is a SkillFishOS ISO file, a squashfs, a folder, or "live" for the system of the USB
@@ -20,7 +20,7 @@ a subvolume of its own, and what belongs to the people who use the computer move
   - /home and /games are subvolumes of their own, and are not touched at all;
   - users, passwords, groups, host name, language, disks, networks, Bluetooth, printers;
   - the settings of SkillFishOS, and the files of /etc somebody wrote or changed in the
-    folders where that is normal (the ETC list below);
+    folders where that is normal (the ETC list below) and in those of the added programs;
   - Flatpak with everything in it, /opt, /srv, /root, /usr/local, and the folders of
     /var/lib the new system does not have;
   - the packages that were added: they are installed again from the new release.
@@ -31,6 +31,7 @@ for whoever restarts: an error, or the power going away, leaves the computer as 
 """
 import argparse
 import contextlib
+import ctypes
 import datetime
 import fnmatch
 import hashlib
@@ -80,6 +81,8 @@ systemd/*.conf.d/* apt/auth.conf.d/*
 """.split()
 # ... and the ones a live image or its maker leaves behind
 NOT_ETC = ["*eggs*", "sudoers.d/*live*", "polkit-1/rules.d/*live*", "*.dpkg-*", "*.ucf-*"]
+# folders of /etc that do not follow even where the new system has none
+NOT_ETC_FOLDERS = ("penguins-eggs*", "*live*", "calamares")
 # our own packages change these after Debian brought them: nobody has to hear of it
 BRAND = re.compile(r"/etc/(debian_version|issue|issue\.net|os-release|skel/.*|xdg/kcm-about-distrorc|plymouth/plymouthd\.conf)$")
 # Folders of /var/lib both systems have, where the old one wins. Those only the old one has
@@ -379,6 +382,23 @@ def etc_of_the_user(before, packages):
     return sorted(go), sorted(stay)
 
 
+def etc_of_the_added(before, root, packages, what):
+    """The programs that were added have folders of their own in /etc, and the new system does
+    not: what somebody wrote there follows, and is kept when the package comes back."""
+    for top in sorted(os.listdir(f"{before}/etc")):
+        folder = f"{before}/etc/{top}"
+        if os.path.islink(folder) or not os.path.isdir(folder) or os.path.lexists(f"{root}/etc/{top}") \
+                or any(fnmatch.fnmatchcase(top, p) for p in NOT_ETC_FOLDERS):
+            continue
+        for rel in sorted(files_of(before, f"etc/{top}")):
+            path, real = f"/etc/{top}/{rel}", f"{folder}/{rel}"
+            if (os.path.islink(real) or os.path.isfile(real)) and not packages.untouched(path, real) \
+                    and not matches(f"{top}/{rel}", NOT_ETC) and f"{top}/{rel}" not in what["etc"]:
+                what["etc"].append(f"{top}/{rel}")
+                if path in what["left"]:
+                    what["left"].remove(path)
+
+
 def enabled_units(root):
     """Units switched on, from the links systemctl makes."""
     base = f"{root}/etc/systemd/system"
@@ -426,6 +446,7 @@ def plan(before, packages):
 
 def take_along(before, root, packages, what):
     """Everything that belongs to the user, from the old tree into the new one."""
+    etc_of_the_added(before, root, packages, what)
     for rel in what["etc"]:
         take(before, root, f"etc/{rel}")
     for name in what["sources"]:
@@ -499,6 +520,28 @@ def rename_in_fstab(root, names):
             line = re.sub(r"(subvol=/*)[^,\s]+", lambda m: m.group(1) + names[subvol(part[3])], line, count=1)
         out.append(line)
     write(f"{root}/etc/fstab", "\n".join(out) + "\n")
+
+
+def new_swap_files(root):
+    """A swap file inside the system shares its blocks with the one of the earlier system, and
+    the kernel refuses it: it is made again. One on a subvolume of its own is not touched."""
+    for line in read(f"{root}/etc/fstab").splitlines():
+        part = line.split()
+        if len(part) >= 3 and part[0].startswith("/") and part[2] == "swap" and os.path.isfile(f"{root}{part[0]}"):
+            size = os.path.getsize(f"{root}{part[0]}")
+            os.unlink(f"{root}{part[0]}")
+            run("btrfs", "filesystem", "mkswapfile", "--size", str(size), f"{root}{part[0]}", check=False)
+
+
+def swap_in_use(mounts="/proc/swaps"):
+    """The swap files in use on the subvolume of the running system: no copy of it can be made."""
+    out = []
+    for line in read(mounts).splitlines()[1:]:
+        part = line.split()
+        with contextlib.suppress(OSError):
+            if part[1] == "file" and os.stat(part[0]).st_dev == os.stat("/").st_dev:
+                out.append(part[0])
+    return out
 
 
 def looks_like_ours(path):
@@ -886,6 +929,10 @@ def check_target(top, root_name):
     if st.f_bavail * st.f_frsize < NEED:
         raise Stop(L("servono {} GB liberi sul disco, ce ne sono {}", "{} GB free on the disk are needed, there are {}")
                    .format(NEED // 2 ** 30, st.f_bavail * st.f_frsize // 2 ** 30))
+    used = swap_in_use() if running()[1] == root_name else []
+    if used:
+        raise Stop(L("il file di swap {0} è dentro il sistema: spegnilo con «sudo swapoff {0}» e riprova",
+                     "the swap file {0} is inside the system: turn it off with «sudo swapoff {0}» and try again").format(used[0]))
     return root, mounts
 
 
@@ -984,6 +1031,7 @@ def prepare(top, device, root_name, source, packages_too=True):
 
         step(50, L("tolgo le copie che non servono", "removing the copies that are not needed"))
         shutil.rmtree(before)
+        new_swap_files(new)
         os.sync()
 
         with inside(device, new_name) as (root, chroot):
@@ -1046,6 +1094,14 @@ def trial_in_menu(root, new_name=None):
         os.unlink(path)
 
 
+def exchange(a, b):
+    """Each of the two takes the name of the other, in one go: the power may go away at any
+    moment, and a name that is missing is a computer that does not start."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.renameat2(-100, os.fsencode(a), -100, os.fsencode(b), 2):       # AT_FDCWD, RENAME_EXCHANGE
+        raise OSError(ctypes.get_errno(), os.strerror(ctypes.get_errno()), a)
+
+
 def swap(top, device, root_name):
     """The system made by prepare() takes the name of the present one, which goes aside."""
     new_name = root_name + TRIAL
@@ -1066,23 +1122,33 @@ def swap(top, device, root_name):
     rename_in_fstab(new, {v: k for k, v in names.items()})
     grub = f"{new}/boot/grub/grub.cfg"
     write(grub, read(grub).replace(f"{new_name}/", f"{root_name}/").replace(f"subvol={new_name}", f"subvol={root_name}"))
+    # until it is installed again, the GRUB of the EFI partition is the one of the earlier
+    # system: it looks for its modules here, and wants its own
+    if os.path.isdir(f"{old}/boot/grub/x86_64-efi"):
+        shutil.rmtree(f"{new}/boot/grub/x86_64-efi", ignore_errors=True)
+        run("cp", "-a", "--reflink=auto", f"{old}/boot/grub/x86_64-efi", f"{new}/boot/grub/")
     os.sync()
     done = []
     try:
         for name, other in names.items():
-            os.rename(f"{top}/{name}", f"{top}/{gone[name]}")
-            done.append((f"{top}/{gone[name]}", f"{top}/{name}"))
-            os.rename(f"{top}/{other}", f"{top}/{name}")
-            done.append((f"{top}/{name}", f"{top}/{other}"))
+            exchange(f"{top}/{name}", f"{top}/{other}")
+            done.append((exchange, f"{top}/{name}", f"{top}/{other}"))
+            os.rename(f"{top}/{other}", f"{top}/{gone[name]}")
+            done.append((os.rename, f"{top}/{gone[name]}", f"{top}/{other}"))
         rename_in_fstab(f"{top}/{gone[root_name]}", gone)
         os.sync()
     except OSError:
-        for a, b in reversed(done):
-            os.rename(a, b)
+        for back, a, b in reversed(done):
+            back(a, b)
         rename_in_fstab(new, names)
         raise
     step(95, L("scrivo il menu d'avvio", "writing the boot menu"))
-    start_from(device, root_name, f"{top}/{gone[root_name]}", gone[root_name], uuid)
+    try:
+        start_from(device, root_name, f"{top}/{gone[root_name]}", gone[root_name], uuid)
+    except BaseException:
+        say(L("il menu d'avvio non si è fatto scrivere: rimetto il sistema di prima", "the boot menu could not be written: putting the earlier system back"))
+        undo(top, root_name)
+        raise
     return gone[root_name]
 
 
@@ -1108,8 +1174,10 @@ def undo(top, root_name):
     leaving = {name: f"{name}{AFTER}{now}" for name in back}
     for name, other in back.items():
         if os.path.isdir(f"{top}/{name}"):
-            os.rename(f"{top}/{name}", f"{top}/{leaving[name]}")
-        os.rename(f"{top}/{other}", f"{top}/{name}")
+            exchange(f"{top}/{name}", f"{top}/{other}")
+            os.rename(f"{top}/{other}", f"{top}/{leaving[name]}")
+        else:
+            os.rename(f"{top}/{other}", f"{top}/{name}")
     root = f"{top}/{root_name}"
     rename_in_fstab(f"{top}/{leaving[root_name]}", leaving)
     rename_in_fstab(root, {v: k for k, v in back.items()})
@@ -1122,14 +1190,19 @@ def undo(top, root_name):
 
 
 def clean(top, root_name):
-    """Deletes what moves and undos left. The boot menu forgets it at its next writing."""
+    """Deletes what moves and undos left, and a system that was only tried. The boot menu
+    forgets them at its next writing. The one that is running stays, with its folders."""
     n = 0
-    here = running()[1]
+    mark = re.compile(rf"(?:{BEFORE}|{AFTER})\d{{8}}-\d{{6}}$|{TRIAL}$")
+    here = mark.search(running()[1])
     for name in sorted(os.listdir(top)):
-        if re.search(rf"({BEFORE}|{AFTER})\d{{8}}-\d{{6}}$", name) and name != here:
+        found = mark.search(name)
+        if found and not (here and found[0] == here[0]):
             delete_subvolume(f"{top}/{name}")
             say(L("cancellato {}", "deleted {}"), name)
             n += 1
+    if not os.path.isdir(f"{top}/{root_name}{TRIAL}"):
+        trial_in_menu(f"{top}/{root_name}")
     with contextlib.suppress(FileNotFoundError):
         if not aside(top, root_name):
             os.unlink(f"{top}/{root_name}/etc/grub.d/13_skillfish_before")
@@ -1221,6 +1294,12 @@ def main(args):
                 say(L("Pronto in {}: il sistema di adesso non è cambiato. «skillfish-move --keep» gli dà il suo posto.",
                       "Ready in {}: the present system has not changed. «skillfish-move --keep» gives it its place."), name + TRIAL)
                 return 0
+        elif running()[1] != name + TRIAL:
+            made = json.loads(read(f"{top}/{name}{TRIAL}/{STATE}/report.json") or "{}").get("when", "")
+            if made:
+                say(L("Il sistema pronto è del {}: programmi, impostazioni e password cambiati qui dopo quel momento non ci sono. Per averli rifai --from.",
+                      "The system that is ready was made on {}: programs, settings and passwords changed here after that are not in it. To have them do --from again."),
+                    made.replace("T", " ")[:16])
         gone = swap(top, device, name)
         step(100, L("Fatto. Riavvia per entrare nel sistema nuovo. Quello di prima resta nel menu d'avvio ({}) finché non lo cancelli con «skillfish-move --clean»; «skillfish-move --undo» lo rimette al suo posto.",
                     "Done. Restart to enter the new system. The earlier one stays in the boot menu ({}) until you delete it with «skillfish-move --clean»; «skillfish-move --undo» gives it its place back."), gone)

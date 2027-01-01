@@ -88,6 +88,7 @@ def new(tmp_path):
                       "fwupd:x:990:989::/var/lib/fwupd:/n\nlive:x:1000:1000::/home/live:/bin/bash\n",
         "etc/group": "root:x:0:\nshadow:x:42:\nsddm:x:982:\nfwupd:x:989:\nrender:x:991:live\nsudo:x:27:live\nlive:x:1000:\n",
         "etc/shadow": "root:!:1::::::\nsddm:!:1::::::\nfwupd:!:1::::::\nlive:LIVE:1::::::\n",
+        "etc/sudoers.d/README": "", "etc/alternatives/y": "->/usr/bin/y", "etc/apt/sources.list": "", "etc/systemd/system.conf": "",
         "etc/ssh/sshd_config": "Port 22\n", "var/lib/sddm/state": "new", "var/lib/systemd/catalog/database": "new",
         "usr/local/bin/skillfish-info": "new one\n", "root/.bashrc": "stock\n", "opt/.keep": "", "var/lib/dpkg/status": ""})
     return root
@@ -330,3 +331,101 @@ def test_programs_built_for_a_newer_system_are_named(tool, tmp_path):
         path.write_bytes(b"\x7fELF....\0GLIBC_2.2.5\0GLIBC_2.%d\0" % wants)
     (tmp_path / "opt/notes.txt").write_text("GLIBC_2.99\0")
     assert tool.too_new(str(tmp_path)) == ["/opt/llama", "/usr/local/bin/mine"]
+
+
+def test_what_was_written_for_an_added_program_follows(tool, old, new):
+    put(old, {"etc/nginx/nginx.conf": "changed\n", "etc/nginx/mime.types": "as it came\n", "etc/nginx/sites/mine": "site\n",
+              "etc/nginx/on/mine": "->../sites/mine", "etc/penguins-eggs.d/eggs.yaml": "live\n", "etc/ssh/notes": "mine\n"})
+    with (old / "var/lib/dpkg/status").open("a") as f:
+        f.write("\nPackage: nginx-common\nStatus: install ok installed\nVersion: 1\nConffiles:\n"
+                + sums(nginx__nginx_conf="x").replace("nginx_conf", "nginx.conf") + sums(nginx__mime="as it came\n").replace("mime", "mime.types") + "\n")
+    what = moved(tool, old, new)
+    assert text(new, "etc/nginx/nginx.conf") == "changed\n" and text(new, "etc/nginx/sites/mine") == "site\n"
+    assert os.readlink(new / "etc/nginx/on/mine") == "../sites/mine"
+    assert not (new / "etc/nginx/mime.types").exists()                 # the package brings it
+    assert not (new / "etc/penguins-eggs.d").exists()
+    assert what["left"] == ["/etc/bash.bashrc"] and "nginx/sites/mine" in what["etc"]
+
+
+def test_two_names_are_exchanged_in_one_go(tool, tmp_path):
+    put(tmp_path, {"@/who": "old", "@-trial/who": "new"})
+    tool.exchange(tmp_path / "@", tmp_path / "@-trial")
+    assert text(tmp_path, "@/who") == "new" and text(tmp_path, "@-trial/who") == "old"
+    with pytest.raises(OSError):
+        tool.exchange(tmp_path / "@", tmp_path / "nothing")
+    assert text(tmp_path, "@/who") == "new"
+
+
+@pytest.fixture
+def disk(tool, tmp_path, monkeypatch):
+    """A disk with a system, one on trial and the EFI partition; no real mount."""
+    top = tmp_path / "top"
+    table = "UUID=1 / btrfs subvol=/{0},defaults 0 0\nUUID=1 /var/cache btrfs subvol=/@cache{1} 0 0\nUUID=2 /boot/efi vfat x 0 0\n"
+    put(top, {"@/usr/x": "", "@/etc/fstab": table.format("@", ""), "@/who": "old", "@/boot/grub/x86_64-efi/normal.mod": "old grub",
+              "@/var/lib/dpkg/info/skillfish-base.list": "", "@cache/x": "old",
+              "@-trial/usr/x": "", "@-trial/etc/fstab": table.format("@-trial", "-trial"), "@-trial/who": "new", "@cache-trial/x": "new",
+              "@-trial/boot/grub/grub.cfg": "linux /@-trial/boot/vmlinuz rootflags=subvol=@-trial\n", "@-trial/var/lib/dpkg/info/skillfish-base.list": "",
+              "@-trial/var/lib/skillfish/move/report.json": '{"names": {"@": "@-trial", "@cache": "@cache-trial"}, "when": "2027-01-02T01:02:03"}'})
+    put(tmp_path / "efi", {"EFI/BOOT/BOOTX64.EFI": "old core"})
+
+    class Mounted:
+        def __enter__(self):
+            return str(tmp_path / "efi")
+
+        def __exit__(self, *_):
+            pass
+    monkeypatch.setattr(tool, "mounted", lambda *a, **k: Mounted())
+    monkeypatch.setattr(tool, "running", lambda: ("/dev/x", "@"))
+    real = tool.run
+    monkeypatch.setattr(tool, "run", lambda *c, **k: subprocess.CompletedProcess(c, 0, "1234\n") if c[0] in ("blkid", "btrfs") else real(*c, **k))
+    monkeypatch.setattr(tool, "delete_subvolume", lambda path: shutil.rmtree(path))
+    return top
+
+
+def test_the_swap_and_the_way_back(tool, disk, monkeypatch):
+    monkeypatch.setattr(tool, "start_from", lambda *a: None)
+    gone = tool.swap(str(disk), "/dev/x", "@")
+    assert text(disk, "@/who") == "new" and text(disk, "@cache/x") == "new" and text(disk, f"{gone}/who") == "old"
+    assert "subvol=/@," in text(disk, "@/etc/fstab") and "@-trial" not in text(disk, "@/boot/grub/grub.cfg")
+    assert f"subvol=/{gone}," in text(disk, f"{gone}/etc/fstab")
+    # with the power off before GRUB is written again, the one that is there finds its modules
+    assert text(disk, "@/boot/grub/x86_64-efi/normal.mod") == "old grub"
+    left = tool.undo(str(disk), "@")
+    assert text(disk, "@/who") == "old" and text(disk, "@cache/x") == "old" and text(disk, f"{left}/who") == "new"
+    assert "subvol=/@," in text(disk, "@/etc/fstab")
+
+
+def test_a_menu_that_cannot_be_written_brings_the_earlier_system_back(tool, disk, tmp_path, monkeypatch):
+    def full(*_a):
+        (tmp_path / "efi/EFI/BOOT/BOOTX64.EFI").write_text("half a co")
+        raise tool.Stop("no space left")
+    monkeypatch.setattr(tool, "start_from", full)
+    with pytest.raises(tool.Stop):
+        tool.swap(str(disk), "/dev/x", "@")
+    assert text(disk, "@/who") == "old" and text(disk, "@cache/x") == "old" and "subvol=/@," in text(disk, "@/etc/fstab")
+    assert (tmp_path / "efi/EFI/BOOT/BOOTX64.EFI").read_text() == "old core"
+
+
+def test_clean_deletes_what_was_only_tried_but_never_what_is_running(tool, disk, monkeypatch):
+    put(disk, {"@-before-20270102-010101/usr/x": "", "@cache-before-20270102-010101/x": ""})
+    tool.trial_in_menu(str(disk / "@"), "@-trial")
+    for name in ("@-trial", "@-before-20270102-010101"):
+        with monkeypatch.context() as m:
+            m.setattr(tool, "running", lambda name=name: ("/dev/x", name))
+            m.setattr(tool, "delete_subvolume", lambda path: removed.append(os.path.basename(path)))
+            removed = []
+            tool.clean(str(disk), "@")
+            assert len(removed) == 2 and not any(name[1:] in r for r in removed)
+    assert tool.clean(str(disk), "@") == 4
+    assert sorted(os.listdir(disk)) == ["@", "@cache"] and not (disk / "@/boot/grub/custom.cfg").exists()
+
+
+def test_a_swap_file_of_the_system_is_made_again(tool, tmp_path, monkeypatch):
+    put(tmp_path, {"etc/fstab": "/swapfile none swap sw 0 0\n/swap/swapfile swap swap defaults 0 0\n", "swapfile": "12345"})
+    made = []
+    monkeypatch.setattr(tool, "run", lambda *c, **k: made.append(c))
+    tool.new_swap_files(str(tmp_path))
+    assert made == [("btrfs", "filesystem", "mkswapfile", "--size", "5", f"{tmp_path}/swapfile")]
+    (tmp_path / "swaps").write_text(f"Filename Type Size Used Priority\n/dev/zram0 partition 1 0 100\n{tmp_path}/gone file 1 0 -1\n{__file__} file 1 0 -1\n")
+    monkeypatch.setattr(tool.os, "stat", lambda p, real=os.stat, **k: real(__file__) if p == "/" else real(p, **k))
+    assert tool.swap_in_use(str(tmp_path / "swaps")) == [__file__]
