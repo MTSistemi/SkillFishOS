@@ -43,7 +43,7 @@ So both halves are gated on the running kernel being ours, and the gate is
 re-applied at every boot by skillfish-mesa.service, which is what makes booting
 a stock kernel safe.
 
-⚠️ PERCHE' NON `flatpak override --unset-env`. That command does not remove the
+⚠️ WHY NOT `flatpak override --unset-env`. That command does not remove the
 variable: it adds the name to unset-environment and leaves the value EMPTY in
 [Environment]. With VK_DRIVER_FILES="" the Vulkan loader finds no ICD at all and
 the game does not start, which looks like our driver is broken when it is the
@@ -53,13 +53,13 @@ restore command that is. So we write the override file ourselves.
 unset-environment as well, the variable is dropped anyway: every time we switch
 on, the other line has to be cleaned too.
 
-⚠️ PERCHE' SERVE LD_LIBRARY_PATH. Our libvulkan_radeon.so is built on sid and
-wants libdisplay-info.so.3, which the org.freedesktop.Platform runtime does not
-carry. Without it the loader drops our ICD IN SILENCE and the game runs on the
-stock driver: it looks as if our work were worth nothing.
+⚠️ WHY LD_LIBRARY_PATH IS THERE. Until 26.12.7 our libvulkan_radeon.so wanted
+libdisplay-info.so.3, which the org.freedesktop.Platform runtime does not carry.
+Without it the loader drops our ICD IN SILENCE and the game runs on the stock
+driver: it looks as if our work were worth nothing. The driver is now built
+without that library and DIPENDENZE is empty: the place stays for the next one.
 
-⚠️ AND LD_LIBRARY_PATH POINTS AT DIPENDENZE, NEVER AT LIBS. DIPENDENZE holds
-only the copy of libdisplay-info. Until 26.12.1 the variable pointed at LIBS,
+⚠️ AND LD_LIBRARY_PATH POINTS AT DIPENDENZE, NEVER AT LIBS. Until 26.12.1 the variable pointed at LIBS,
 which also holds our libgbm, libEGL_mesa and libGLX_mesa. Steam re-execs into
 its SteamRT container, and pressure-vessel then imported libgbm and libEGL_mesa
 from LIBS (found on LD_LIBRARY_PATH) but dri_gbm.so and the DRI drivers from
@@ -89,7 +89,7 @@ PREFISSO = "/opt/skillfish-gfx1013"
 LIBS = PREFISSO + "/lib/x86_64-linux-gnu"
 ICD = PREFISSO + "/share/vulkan/icd.d/radeon_icd.x86_64.json"
 # What the flatpaks get on LD_LIBRARY_PATH: the libraries our RADV needs that
-# the runtime lacks, and nothing of Mesa itself. Filled by the postinst.
+# the runtime lacks (none today), and nothing of Mesa itself.
 DIPENDENZE = PREFISSO + "/flatpak-lib"
 RADV = LIBS + "/libvulkan_radeon.so"
 CONF = "/etc/ld.so.conf.d/00-skillfish-gfx1013.conf"

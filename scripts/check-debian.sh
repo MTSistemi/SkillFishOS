@@ -13,7 +13,7 @@ DEBS=$(realpath "${1:?folder with the .deb files}")
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # package=why it cannot be installed here yet
 KNOWN="${KNOWN-skillfish-audio-dolby=the monitor script is the one of WirePlumber 0.5.21
-skillfish-mesa-gfx1013=built on sid: glibc 2.43 and libdisplay-info3}"
+skillfish-mesa-gfx1013=the published one is built on sid (glibc 2.43); the next one wants libdrm 2.4.133, which is not in Debian 13}"
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 
 work=$(mktemp -d); chmod 755 "$work"

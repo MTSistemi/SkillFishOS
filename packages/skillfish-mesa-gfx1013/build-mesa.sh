@@ -1,7 +1,9 @@
 #!/bin/bash
 # Build the Mesa we ship: the WHOLE driver with our patches, not only RADV.
 #
-#     build-mesa.sh [versione] [versione-llvm]     esempio: 26.3.3 22
+#     build-mesa.sh [version] [llvm version]     example: 26.3.3 22
+#
+# What we publish is built inside Debian 13: in-debian-13.sh calls this script.
 #
 # Why: until now we shipped one file, libvulkan_radeon.so, and the rest of the
 # machine kept Debian's Mesa. Two drivers on one board, and the desktop never
@@ -16,8 +18,8 @@
 # ⚠️ -Damd-use-llvm=false IS NOT OPTIONAL. Turning LLVM on for radeonsi also
 # links RADV against libLLVM.so.<n>, which does not exist inside the flatpak
 # sandbox the games run in: the Vulkan loader then drops our ICD IN SILENCE and
-# the game starts on the runtime's driver. Same trap as libdisplay-info, and it
-# only shows up in a measurement. RADV compiles shaders with ACO; LLVM there is
+# the game starts on the runtime's driver. It only shows up in a
+# measurement. RADV compiles shaders with ACO; LLVM there is
 # dead weight.
 #
 # ⚠️ libdir MUST stay lib/x86_64-linux-gnu. That directory goes into
@@ -115,6 +117,9 @@ printf "[binaries]\nllvm-config = '%s'\n" "$(command -v "llvm-config-$LLVM")" > 
 # graphs. What we ship must not depend on what the build VM had installed that
 # day, and anything that loads these libraries where libsensors is absent (the
 # freedesktop runtime has none) fails to load them at all.
+# -Ddisplay-info=disabled: only Vulkan drawing straight on a screen, with no desktop,
+# reads the EDID through it. Its library has a different name in Debian 13 and in sid,
+# and the sandbox of the games has none.
 meson setup "$BUILD" "$SORG" \
     --native-file "$NATIVE" \
     -Dprefix=$PREFISSO \
@@ -130,6 +135,7 @@ meson setup "$BUILD" "$SORG" \
     -Dvideo-codecs=all \
     -Dgallium-va=enabled \
     -Dlmsensors=disabled \
+    -Ddisplay-info=disabled \
     -Db_ndebug=true || { echo "meson setup failed"; exit 1; }
 
 echo "=== $(date +%H:%M:%S) compiling"
