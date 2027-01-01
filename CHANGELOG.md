@@ -11,6 +11,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - **GE-Proton 11-20**: *Fix Direct3D 12* makes a corrected copy of this release too.
 - **Guide**: the user manual and the technical manual, with a picture for every step, in the Control Center and in the Remote Manager, in Italian and in English.
 - The colours of every window, of the Remote Manager pages and of the Hub follow the theme of the desktop.
+- New users find our applications, the browser and the tools of the system among the favourites of the menu, which used to be empty.
 - Remote Manager: the ZeroTier card installs ZeroTier, which Debian does not have.
 - The Hub shows what else a removal takes along, and the reviews of Flatpak applications.
 - The first-start window and the Status page say that the GPU governor is off on a new BC-250, and open the Tuner.
@@ -47,6 +48,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - German, French and Brazilian Portuguese speak to the reader in one way only, in the applications, in the Remote Manager and on the website.
 - Profiles set the fan without opening its page first.
 - ISO: the installer asks once more before it starts writing on the disk.
+- ISO: a step of the installer that makes the boot image again ran without its settings, so it did nothing.
 - In AI mode the button that brings the desktop back is always in the Remote Manager, even with the AI card off.
 - Remote Manager: the *Turbo* and *Crazy* presets named a GPU clock, 2200 MHz, over the 2100 they set; two addresses of the API that no page used, and that moved the GPU to 2200 MHz, are gone.
 - Remote Manager: the fan page says when its service is off, instead of *The change was refused*.

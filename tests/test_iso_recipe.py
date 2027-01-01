@@ -96,3 +96,14 @@ def test_every_step_with_its_own_settings_is_declared():
     for module, name in used:
         assert (name, module, f"{module}@{name}.conf") in declared, name
         assert (MODULES / f"{module}@{name}.conf").exists()
+
+
+def test_a_new_user_has_favourites_in_the_menu():
+    root = ISO.parent
+    skel = (root / "system" / "etc" / "skel" / ".config" / "plasma-org.kde.plasma.desktop-appletsrc").read_text(encoding="utf-8")
+    # true means "already taken from the list", and the list was never looked at
+    assert "favoritesPortedToKAstats=false" in skel
+    listed = re.search(r"^favorites=(.+)$", skel, re.M).group(1).split(",")
+    ours = [x for x in listed if x.startswith("os.skillfish.")]
+    shipped = {p.name for p in root.rglob("os.skillfish.*.desktop")}
+    assert len(ours) >= 4 and set(ours) <= shipped

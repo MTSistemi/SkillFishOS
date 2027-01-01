@@ -52,7 +52,10 @@ popupHeight=517
 popupWidth=653
 
 [Containments][2][Applets][3][Configuration][General]
-favoritesPortedToKAstats=true
+favorites=os.skillfish.control-center.desktop,os.skillfish.hub.desktop,os.skillfish.remote-manager.desktop,os.skillfish.emulators.desktop,preferred://browser,org.kde.dolphin.desktop,systemsettings.desktop,org.kde.plasma-systemmonitor.desktop,org.kde.konsole.desktop
+# The menu takes the list above at the first start and then sets this by itself: with
+# true from the beginning every new user had no favourites at all.
+favoritesPortedToKAstats=false
 # ⚠️ Icon NAME, not path. Up to Plasma 6.7.2 this said
 #   icon=/usr/share/icons/hicolor/256x256/apps/skillfish-tuner.png
 # and it worked. From 6.7.4 that path is no longer resolved and the menu button
