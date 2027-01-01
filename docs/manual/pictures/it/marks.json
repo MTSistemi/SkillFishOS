@@ -544,6 +544,26 @@
    684
   ]
  },
+ "report": {
+  "marks": {
+   "Apri GitHub": [
+    170,
+    575,
+    107,
+    34
+   ],
+   "Copia": [
+    11,
+    575,
+    67,
+    34
+   ]
+  },
+  "size": [
+   820,
+   620
+  ]
+ },
  "snapshots": {
   "marks": {
    "Fai uno snapshot adesso": [
@@ -573,21 +593,27 @@
  "status": {
   "marks": {
    "Abyss": [
-    1120,
-    768,
+    1110,
+    810,
     121,
     34
    ],
    "HUD": [
-    949,
+    939,
     684,
     142,
     34
    ],
    "Remote Manager": [
-    1099,
+    1089,
     642,
     142,
+    34
+   ],
+   "Segnala un problema": [
+    939,
+    768,
+    292,
     34
    ],
    "Stato": [

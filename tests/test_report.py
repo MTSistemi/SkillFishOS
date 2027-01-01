@@ -38,7 +38,12 @@ def rep(monkeypatch):
     ("BTRFS: device label FotoCasa devid 1", "BTRFS: device label <label> devid 1"),
     ("mail giovanna.rossi@example.com", "mail <mail>"),
     ('connect to SSID "Casa Rossi" failed', "connect to SSID <network> failed"),
+    ("File /var/log/journal/5421702bbd014dbd8987f2ec19414076/system.journal corrupted", "File /var/log/journal/<id>/system.journal corrupted"),
+    ("r8152 2-1:1.0 enx3ca62f019eb4: renamed from eth0", "r8152 2-1:1.0 enx<mac>: renamed from eth0"),
+    ("root=UUID=1A2B-3C4D ro", "root=UUID=<uuid> ro"),
+    ("nvme-eui.0025385b21404a5f-part2 and wwn-0x5002538e4093a2c1", "nvme-eui.<serial>-part2 and wwn-<serial>"),
     # what looks like personal data and is not: the report needs it
+    ("Mesa 26.3.3 (git-fdf425f624) at 0xffffffff81234567", None),
     ("amdgpu 0000:01:00.0: amdgpu: ring gfx_0.0.0 timeout", None),
     ("[12:34:56] nvme nvme0: I/O 12 QID 3 timeout at 0x1f:0x2e", None),
     ("listening on 127.0.0.1 and 0.0.0.0", None),
@@ -110,6 +115,15 @@ def test_what_stands_out_comes_first(rep, monkeypatch, tmp_path):
                  "skillfish-fand.service", "/ is full at 99%", "kept back from updates: steam-installer.", "governor is off"):
         assert said in top, said
     assert "350:700 2100:1050" in text and "freq_max=2100" in text
+
+
+def test_the_subvolumes_of_a_disk_are_one_line(rep, monkeypatch):
+    monkeypatch.setattr(rep, "run", lambda *a, **k: (
+        "Filesystem Type Size Used Avail Use% Mounted on\n/dev/nvme0n1p2 btrfs 932G 460G 471G 50% /\n"
+        "/dev/nvme0n1p2 btrfs 932G 460G 471G 50% /home\n/dev/sda1 ext4 1T 1G 1T 1% /media/My games"))
+    assert rep.disks().splitlines()[1:] == ["btrfs    932G  460G  471G  50%  / /home", "ext4       1T    1G    1T   1%  /media/My games"]
+    monkeypatch.setattr(rep, "run", lambda *a, **k: "")
+    assert rep.disks() == ""
 
 
 def test_a_healthy_machine_and_a_poor_one(rep, monkeypatch, tmp_path):
