@@ -796,7 +796,7 @@ def repack(packages, name, folder):
         for part in ("preinst", "postinst", "prerm", "postrm", "triggers"):
             if os.path.isfile(f"{info}/{stem}.{part}"):
                 shutil.copy2(f"{info}/{stem}.{part}", f"{tree}/DEBIAN/{part}")
-        os.chmod(tree, 0o755)
+        shutil.copystat(old, tree)           # a temporary folder is closed to everybody else
         out = f"{folder}/{name}.deb"
         return None if run("dpkg-deb", "-Zgzip", "-z1", "--build", tree, out, check=False).returncode else out
 

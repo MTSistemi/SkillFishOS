@@ -280,7 +280,8 @@ def test_a_program_that_came_from_a_file_is_packed_again(tool, tmp_path, new):
               "var/lib/dpkg/status": "Package: game\nStatus: install ok installed\nMaintainer: Maker <a@b.c>\nArchitecture: all\nVersion: 2.1\n"
                                      "Conffiles:\n /etc/game.conf 0123\n /etc/old.conf 4567 obsolete\nDescription: a game\n with a second line\n"})
     (old / "lib").symlink_to("usr/lib")
-    os.chmod(old / "var/lib/dpkg/info/game.postinst", 0o755)
+    script = old / "var/lib/dpkg/info/game.postinst"
+    script.chmod(script.stat().st_mode | 0o111)
     put(new, {"var/lib/apt/lists/x_Packages": ""})
     calls = []
 
