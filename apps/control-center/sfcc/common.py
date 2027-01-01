@@ -266,7 +266,15 @@ TEMI = [("steampunk", "org.skillfish.steampunk", "Steampunk"),
 CMD_TEMA = "/usr/local/bin/skillfish-theme"
 
 
-def temi_installati(base="/usr/share/plasma/look-and-feel"):
+LOOKS = "/usr/share/plasma/look-and-feel"
+
+
+def theme_picture(name, base=LOOKS):
+    """The preview of a theme: the one Plasma shows in its settings."""
+    return next((os.path.join(base, d, "contents/previews/preview.png") for n, d, _t in TEMI if n == name), "")
+
+
+def temi_installati(base=LOOKS):
     """The themes that can be chosen here, as (name, label)."""
     if not os.path.exists(CMD_TEMA):
         return []

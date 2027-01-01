@@ -13,14 +13,16 @@ import shlex
 import subprocess
 import time
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QIcon, QImageReader, QPixmap
+from PyQt6.QtWidgets import (QHBoxLayout, QLabel, QMessageBox, QPushButton, QSizePolicy, QToolButton,
+                             QVBoxLayout, QWidget)
 
 from .. import style
 from ..common import (CMD_TEMA, CU_STATO, FREEZE_FLAG, FREEZE_LOG, GOV_CONF, IMPOSTAZIONI, L,
                       battito, giri_ventola, governor_badge, governor_state, gradi_cpu, hwmon_valore,
                       leggi_json, leggi_testo, scrivi_json, sh,
-                      temi_installati, ventola_viva, versione_pacchetto)
+                      temi_installati, theme_picture, ventola_viva, versione_pacchetto)
 from ..helper import in_sfondo
 from ..report import ReportWindow
 from ..window import PaginaBase
@@ -397,9 +399,17 @@ class Pagina(PaginaBase):
             return
         r = QHBoxLayout()
         r.setSpacing(8)
-        r.addWidget(QLabel(L("Tema", "Theme")))
         for nome, testo in temi:
-            b = QPushButton(testo)
+            b = QToolButton()
+            b.setObjectName("theme")
+            b.setText(testo)
+            b.setAccessibleName(L("Tema", "Theme") + " " + testo)
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            reader = QImageReader(theme_picture(nome))
+            reader.setScaledSize(QSize(256, 144))
+            b.setIcon(QIcon(QPixmap.fromImage(reader.read())))
+            b.setIconSize(QSize(128, 72))
             b.setCheckable(True)
             b.setChecked(style.PALETTE["name"] == nome)
             b.setToolTip(L("Cambia il tema del desktop. Questa finestra si riapre con i colori nuovi; "
@@ -409,6 +419,7 @@ class Pagina(PaginaBase):
             b.clicked.connect(lambda _c=False, n=nome: self._cambia_tema(n))
             self.b_temi[nome] = b
             r.addWidget(b, 1)
+        self.c_azioni.aggiungi(QLabel(L("Tema", "Theme")))
         self.c_azioni.aggiungi(r)
 
     def _segna_tema(self, attivi=True):

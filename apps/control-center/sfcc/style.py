@@ -105,6 +105,9 @@ QPushButton#lato:checked { background: %(selected)s; color: %(accent)s; border-l
 QFrame#nuovo_tema { background: %(selected)s; border-top: 1px solid %(border)s; }
 QToolButton { background: transparent; border: none; color: %(text2)s; }
 QToolButton:hover { color: %(text)s; }
+QToolButton#theme { background: %(button)s; border: 2px solid %(border)s; border-radius: 8px; padding: 6px; }
+QToolButton#theme:hover, QToolButton#theme:focus { background: %(button_hi)s; border-color: %(accent_dim)s; }
+QToolButton#theme:checked { border-color: %(accent)s; color: %(accent)s; }
 
 QComboBox, QSpinBox, QDoubleSpinBox, QTimeEdit, QLineEdit {
   background: %(inset)s; color: %(text)s; border: 1px solid %(field_border)s; border-radius: 7px;

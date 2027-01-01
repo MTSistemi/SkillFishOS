@@ -10,8 +10,8 @@ icons. What is made is kept in the repository, so that building a package needs 
 Icons: the folders and the small system icons are the drawings of Abyss in the colours of
 the theme. The applications have pictures (theme/looks/<name>/<subject>.webp), made with
 Z-Image Turbo, cut out here with the outline every icon has. One that is missing is drawn
-like those of Abyss. --pictures takes new ones from the 1024x1024 originals, and the
-wallpaper with them. The fish is ours and is never redrawn.
+like those of Abyss. --pictures takes new ones from the 1024x1024 originals in
+FOLDER/<name>/<subject>.png, and the wallpaper from FOLDER/<name>/wallpaper.png. The fish is ours and is never redrawn.
 """
 import argparse
 import importlib.util
@@ -263,6 +263,18 @@ def take_pictures(name, folder):
         found = sorted(folder.glob(subject + ".png"))
         if found:
             Image.open(found[0]).convert("RGB").resize((512, 512), Image.Resampling.LANCZOS).save(kept / (subject + ".webp"), quality=88, method=6)
+    wall = folder / "wallpaper.png"
+    if wall.exists():
+        spec = importlib.util.spec_from_file_location("abyss_wallpaper", HERE / "abyss" / "make-wallpaper.py")
+        enlarge = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(enlarge)
+        out = HERE / "wallpapers-looks" / ("SkillFish" + name.capitalize()) / "contents/images/3840x2160.jpg"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        picture = Image.open(wall).convert("RGB")
+        flat = io.BytesIO()              # the outermost pixels of a generated picture are often a line
+        picture.crop((8, 0, picture.width - 8, picture.height)).save(flat, "PNG")
+        flat.seek(0)
+        enlarge.main(flat, out)
 
 
 def make(name, pictures=None):
