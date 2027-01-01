@@ -15,18 +15,42 @@
 # desktop portal first, which X11 does not have, and KDE opens an error window at
 # every start. A choice made by the user in Sunshine's own settings wins.
 #
-# Everywhere else it starts exactly as its own package meant: on a PC, whose
-# driver needs no help, and in the gamescope session, where reading the screen
-# from the kernel is the only way.
+# Everywhere else the program is the one of the package: on a PC, whose driver
+# needs no help, and in the gamescope session, where reading the screen from the
+# kernel is the only way.
+#
+# The settings page, opened from another computer, refused to save anything with
+# "CSRF Protection Error": Sunshine trusts only the pages it served to this same
+# machine. Its own addresses on the network are added at every start, because
+# they change. A list written by the user in Sunshine's settings wins.
 PROGRAM=/usr/bin/sunshine
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/sunshine/sunshine.conf"
+
+# origins: the addresses of this machine as a browser writes them, with commas
+origins() {
+    # The settings page is on the port after the one in the settings
+    port=$(sed -n 's/^[[:space:]]*port[[:space:]]*=[[:space:]]*\([1-9][0-9]\{0,4\}\)[[:space:]]*$/\1/p' "$conf" 2>/dev/null | tail -n 1)
+    port=$((${port:-47989} + 1))
+    name=$(hostname 2>/dev/null)
+    list=
+    for host in $(hostname -I 2>/dev/null) ${name:+"$name" "$name.local"}; do
+        case "$host" in *:*) host="[$host]" ;; esac
+        list="$list${list:+,}https://$host:$port"
+    done
+    printf '%s' "$list"
+}
 
 is_bc250() {
     [ -x /usr/local/bin/skillfish-is-bc250 ] &&
         /usr/local/bin/skillfish-is-bc250 >/dev/null 2>&1
 }
 
+if ! grep -qs '^[[:space:]]*csrf_allowed_origins[[:space:]]*=' "$conf"; then
+    own=$(origins)
+    [ -z "$own" ] || set -- "$@" "csrf_allowed_origins=$own"
+fi
+
 if is_bc250 && pgrep -u "$(id -u)" -x kwin_x11 >/dev/null 2>&1; then
-    conf="${XDG_CONFIG_HOME:-$HOME/.config}/sunshine/sunshine.conf"
     grep -qs '^[[:space:]]*capture[[:space:]]*=' "$conf" || set -- "$@" capture=x11
     dir="${XDG_CACHE_HOME:-$HOME/.cache}/skillfish"
     copy="$dir/sunshine"
