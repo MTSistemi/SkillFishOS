@@ -84,6 +84,7 @@ FIRME = {
     b"WDTF": L("il watchdog e' scattato: avvio precedente non riuscito",
                    "the watchdog fired: the previous start did not succeed"),
 }
+REFUSED = (b"CHKE", b"SIGE", b"WDTF")
 AREA = (0x80, 0x100)         # where to look for the signature
 PAYLOAD = (6, 0x1C)          # relative to the signature: bytes under the checksum
 OFF_CHECKSUM = 4
@@ -323,8 +324,8 @@ def cmd_dump(args):
         print("  %02X: %s" % (AREA[0] + r,
                               " ".join("%02X" % b for b in grezzo[r:r + 16])))
     if cfg is None:
-        print(L("\nFirma 'CMSB' non trovata: questo firmware non lo conosciamo.",
-                   "\nNo 'CMSB' signature: this firmware is not one we know."))
+        print(L("\nNessuna firma nota: questo firmware non lo conosciamo.",
+                   "\nNo known signature: this firmware is not one we know."))
         return 1
     print(L("\n=== blocco riconosciuto a 0x%02X ===",
                    "\n=== block found at 0x%02X ===") % cfg["base"])
@@ -372,7 +373,9 @@ def cmd_set(args):
                    "This firmware is not the one we know: nothing written.") % (cfg["checksum_dichiarato"],
                                                      cfg["checksum_calcolato"]))
 
-    if cfg["uma_size_mb"] == args.mb:
+    # A refused request leaves its value in the block: asking again has to write it
+    # again, or nobody could try a second time.
+    if cfg["uma_size_mb"] == args.mb and bytes(blocco[:4]) not in REFUSED:
         cmos.chiudi()
         print(L("UMA_SIZE=%d (era gia' cosi', non tocco niente)",
                    "UMA_SIZE=%d (already so, nothing changed)") % args.mb)

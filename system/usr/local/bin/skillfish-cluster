@@ -28,6 +28,7 @@ asks for it, never at boot, by a user of its own with no rights, and systemd let
 only the address of this board reach it (see ACCENDI).
 """
 import base64
+import glob
 import hashlib
 import io
 import json
@@ -46,7 +47,9 @@ NODO = "/opt/skillfish-rpc/ggml-rpc-server"
 VERSIONE = "version"            # next to the node: the llama.cpp it was built from
 SERVIZIO = "skillfish-cluster.service"
 
-D = "/sys/class/drm/card0/device"
+# card0 with our kernel, card1 with the one of Debian
+D = (sorted(glob.glob("/sys/class/drm/card[0-9]/device/mem_info_vram_total"))
+     or ["/sys/class/drm/card0/device/x"])[0].rpartition("/")[0]
 
 
 # ----------------------------------------------------------------- the list --
@@ -63,13 +66,13 @@ def leggi():
 def scrivi(d):
     os.makedirs(os.path.dirname(CONF), exist_ok=True)
     tmp = CONF + ".nuovo"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(d, f, indent=1)
-    os.replace(tmp, CONF)
     # ⚠️ 0600: it holds the addresses and users of the other boards, and only
     # skillfish-cluster and the helper read it, both running as root. The file
     # everyone reads is another one, the one in /run.
-    os.chmod(CONF, 0o600)
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        os.fchmod(f.fileno(), 0o600)
+        json.dump(d, f, indent=1)
+    os.replace(tmp, CONF)
 
 
 # ------------------------------------------------------------- the telemetry --
@@ -83,7 +86,6 @@ def _leggi_int(p):
 
 def locale():
     """The numbers of THIS board, read from the kernel."""
-    import glob
     watt = 0
     for p in glob.glob(D + "/hwmon/hwmon*/power1_average"):
         watt = _leggi_int(p) // 1000000
@@ -125,7 +127,8 @@ def locale():
 # more package to keep updated.
 RACCOGLI = r'''
 import glob, json
-D = "/sys/class/drm/card0/device"
+D = (sorted(glob.glob("/sys/class/drm/card[0-9]/device/mem_info_vram_total"))
+     or ["/sys/class/drm/card0/device/x"])[0].rpartition("/")[0]
 def i(p):
     try:
         return int(open(p).read().strip())
@@ -253,7 +256,6 @@ SORGENTI = [
 def _dove_llama():
     """The llama.cpp tree on this machine, if there is one. First the one of the
     user whose engine will run: the two ends have to be of the same version."""
-    import glob
     import pwd
     import sys
     sys.path.insert(0, "/usr/share/skillfish")

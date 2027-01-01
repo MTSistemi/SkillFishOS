@@ -79,7 +79,7 @@ fi
 # generic source is Vulkan, which declares the device memory and - where the
 # driver supports it - the number of compute units. It costs ~60 ms, so it is
 # done here once and not at every HUD refresh.
-if [ ! -e /sys/class/drm/card0/device/mem_info_vram_total ] \
+if ! ls /sys/class/drm/card[0-9]/device/mem_info_vram_total >/dev/null 2>&1 \
    && command -v vulkaninfo >/dev/null 2>&1; then
     vulkaninfo 2>/dev/null | awk '
         # llvmpipe is skipped: software rendering, not a real card

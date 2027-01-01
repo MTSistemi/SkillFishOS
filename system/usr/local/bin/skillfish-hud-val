@@ -11,7 +11,11 @@
 # fixed. Each key now falls back to whatever the machine actually exposes, and
 # returns nothing only when the machine genuinely has no such sensor. The
 # BC-250 paths are still tried FIRST, so nothing changes on the board.
-GHW=$(echo /sys/class/drm/card0/device/hwmon/hwmon*)
+# The AMD card. It is card0 with our kernel; with the one of Debian the boot screen
+# takes that number first and the GPU is card1.
+GPU=/sys/class/drm/card0/device
+for d in /sys/class/drm/card[0-9]/device; do [ -e "$d/mem_info_vram_total" ] && { GPU=$d; break; }; done
+GHW=$(echo "$GPU"/hwmon/hwmon*)
 hw(){ for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = "$1" ] && { echo "$h"; return; }; done; }
 # The NCT6686 is claimed by two drivers (mainline nct6683 + out-of-tree nct6687) and
 # both register an "nct6686" hwmon, in an order that changes between boots. Only one
@@ -106,7 +110,7 @@ get(){
               if [ -n "$f" ]; then echo "${f} MHz"
               else
                 # AMD: the active level is the one marked with the asterisk
-                v=$(awk '/\*/{sub(/Mhz/," MHz",$2); print $2}' /sys/class/drm/card0/device/pp_dpm_sclk 2>/dev/null)
+                v=$(awk '/\*/{sub(/Mhz/," MHz",$2); print $2}' "$GPU/pp_dpm_sclk" 2>/dev/null)
                 # Intel: i915 and xe publish the real frequency in MHz, in two
                 # different places depending on the generation.
                 if [ -z "$v" ]; then
@@ -122,7 +126,7 @@ get(){
                 # those GPUs. Not our defect and there is no way round it: where it
                 # does not answer, the entry stays empty and the line does not show.
                 if [ -z "$v" ]; then
-                  p=$(cat /sys/kernel/debug/dri/0/pstate 2>/dev/null | sed -n 's/.*AC: core \([0-9]\{1,\}\).*//p' | head -1)
+                  p=$(cat /sys/kernel/debug/dri/[0-9]/pstate 2>/dev/null | sed -n 's/.*AC: core \([0-9]\{1,\}\).*/\1/p' | head -1)
                   [ -n "$p" ] && v="${p} MHz"
                 fi
                 [ -n "$v" ] && echo "$v"
@@ -142,7 +146,7 @@ get(){
     # publish, the honest answer is no answer.
     gpu_power) v=$(pot 3)
                if [ -n "$v" ]; then echo "$v"
-               elif [ ! -e /sys/class/drm/card0/device/gpu_metrics ]; then
+               elif [ ! -e "$GPU/gpu_metrics" ]; then
                     v=$(cat "$GHW/power1_average" 2>/dev/null)
                     [ -z "$v" ] && v=$(primo "$(drm_any power1_average)")
                     [ -n "$v" ] && echo "$v" | awk '{printf "%.0f",$1/1000000}'
@@ -157,7 +161,7 @@ get(){
             [ -z "$v" ] && v=$(primo "$(drm_any in0_input)")
             [ -n "$v" ] && echo "$v" ;;
     cpu_mv) cat "$GHW/in1_input" 2>/dev/null ;;   # vddnb = APU SoC/uncore (CPU-side) rail; nct6686 Vcore reads 0 on the BC-250
-    vram) v=$(cat /sys/class/drm/card0/device/mem_info_vram_used 2>/dev/null)
+    vram) v=$(cat "$GPU/mem_info_vram_used" 2>/dev/null)
           [ -z "$v" ] && v=$(primo "$(drm_any mem_info_vram_used)")
           [ -n "$v" ] && echo "$v" | awk '{printf "%.0f",$1/1048576}' ;;
     fan) v=$(cat "$(hw_with nct6686 fan2_input)/fan2_input" 2>/dev/null)
@@ -172,7 +176,7 @@ get(){
     cpu_mhz) awk -F: '/cpu MHz/{printf "%d",$2; exit}' /proc/cpuinfo 2>/dev/null ;;
     kernel) uname -r ;;
     ram_mhz) primo /run/skillfish/ram_mhz ;;
-    vram_tot) v=$(cat /sys/class/drm/card0/device/mem_info_vram_total 2>/dev/null)
+    vram_tot) v=$(cat "$GPU/mem_info_vram_total" 2>/dev/null)
               [ -z "$v" ] && v=$(primo "$(drm_any mem_info_vram_total)")
               if [ -n "$v" ]; then echo "$v" | awk '{printf "%.0f",$1/1048576}'
               else primo /run/skillfish/vram_total; fi ;;   # ripiego: dichiarata da Vulkan
@@ -183,7 +187,7 @@ get(){
     # line. Writing "@450" next to VRAM made that memory look slower than an old
     # DDR: the opposite of the truth.
     # Where the driver exposes a real table of states the value is useful, and stays.
-    vram_mhz) f=/sys/class/drm/card0/device/pp_dpm_mclk
+    vram_mhz) f=$GPU/pp_dpm_mclk
               [ -r "$f" ] || f=$(drm_any pp_dpm_mclk)
               if [ -n "${f:-}" ] && [ -r "$f" ] && [ "$(grep -c . "$f")" -gt 1 ]; then
                 awk '/\*/{gsub(/[Mm]hz/,"",$2); print $2; exit}' "$f" 2>/dev/null

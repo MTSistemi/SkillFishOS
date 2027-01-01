@@ -44,6 +44,9 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - NVIDIA 550: the driver of Debian 13 builds on our kernel too, and so do the open modules (built, not tried on a card).
 - NVMe disks: with Linux 7.4 and the IOMMU on, many models read past the end of their request list (`IO_PAGE_FAULT` in the log, damaged files in one report elsewhere). Our kernel keeps every list away from the edge, for all drives (with 7.4.1).
 - Kernel fixes that the first 7.4 releases do not have yet: a lockup when memory runs out, one in the Wi-Fi driver rtw89, one for sched_ext (with 7.4.1).
+- On the BC-250 with the kernel of Debian the GPU has another number: the HUD, the clock sampler, the monitor swap and the cluster did not find it.
+- `skillfish-memcfg set` tries again a memory size that the firmware refused; it used to answer that it was already so.
+- The GPU clock of NVIDIA cards with the nouveau driver was never read.
 - Starting the HUD when it was already on drew a second panel over the first.
 - Turning AI mode on with Heroic open left the system marked *degraded* five minutes later.
 - `sudo skillfish-rollback`, `skillfish-cu` and the other commands of the guides answered *command not found* since Debian shortened the path of `sudo`.

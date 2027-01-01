@@ -1,6 +1,6 @@
 {
  "\n=== block found at 0x%02X ===": "\n=== блок знайдено за адресою 0x%02X ===",
- "\nNo 'CMSB' signature: this firmware is not one we know.": "\nНемає підпису 'CMSB': цієї прошивки ми не знаємо.",
+ "\nNo known signature: this firmware is not one we know.": "\nНемає відомого підпису: цієї прошивки ми не знаємо.",
  "\nThis cannot be undone. Continue?": "\nЦю дію не можна скасувати. Продовжити?",
  "\n⚠ It's the default kernel: the default will move to the running one.": "\n⚠ Це типове ядро: типовим стане запущене.",
  "\n✓ Unsloth Studio installed and started. On first sign-in it will ask you to set a password: you choose it.": "\n✓ Unsloth Studio встановлено і запущено. При першому вході він попросить встановити пароль: ви обираєте його самі.",

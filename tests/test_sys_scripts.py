@@ -242,6 +242,86 @@ def test_a_damaged_copy_of_the_memory_settings_is_not_written(cmos, monkeypatch,
     assert os.listdir(cmos.BACKUP)
 
 
+def test_a_refused_request_can_be_made_again(cmos):
+    args = type("A", (), {"mb": 512, "forza": False})
+    base = cmos.leggi_config(cmos.Cmos())[0]["base"] - cmos.AREA[0]
+    for answer in (b"CMSB", b"$ABL", b"APCB"):
+        cmos.mem[base:base + 4] = answer
+        assert cmos.cmd_set(args) == 0
+        assert not cmos.written, "it was already so"
+    # the firmware said no, and the value it refused is still in the block
+    for answer in cmos.REFUSED:
+        cmos.mem[base:base + 4] = answer
+        cmos.written.clear()
+        assert cmos.cmd_set(args) == 0
+        assert cmos.written and bytes(cmos.mem[base:base + 4]) == b"APCB"
+
+
+# ------------------------------------------------------------- the graphics card --
+def drm(tmp, number):
+    """/sys/class/drm with the GPU of the BC-250 as card0 or as card1."""
+    top = tmp / "drm"
+    dev = top / ("card%d" % number) / "device"
+    (dev / "hwmon/hwmon5").mkdir(parents=True)
+    if number:
+        (top / "card0/device").mkdir(parents=True)               # the boot screen
+    for name, text in {"mem_info_vram_total": 512 << 20, "mem_info_vram_used": 64 << 20,
+                       "pp_dpm_sclk": "0: 350Mhz\n1: 1500Mhz *", "hwmon/hwmon5/temp1_input": 47000,
+                       "hwmon/hwmon5/power1_average": 30000000}.items():
+        (dev / name).write_text("%s\n" % text)
+    port = top / ("card%d-DP-1" % number)
+    port.mkdir()
+    (port / "edid").write_text("x" * 128)
+    (port / "status").write_text("connected\n")
+    return top
+
+
+@pytest.mark.parametrize("number", [0, 1])
+def test_the_gpu_is_found_whatever_its_number(box, number):
+    top = drm(box.tmp, number)
+    hud = box.script(BIN / "skillfish-hud-val", **{"/sys/class/drm": top, "/run/": "%s/run/" % box.tmp})
+    for key, value in {"gpu_freq": "1500 MHz", "vram": "64", "vram_tot": "512", "gpu_temp": "47",
+                       "apu_power": "30"}.items():
+        assert box.run("bash", hud, key).stdout.strip() == value, key
+    line = box.run("sh", box.script(BIN / "skillfish-hud-gpu", **{"/sys/class/drm": top})).stdout
+    assert "47 C  1500 MHz  30 W  64 MiB" in line
+
+
+def test_the_cluster_reads_the_gpu_whatever_its_number(box):
+    top = drm(box.tmp, 1)
+    m = module(box.script(BIN / "skillfish-cluster", **{"/sys/class/drm": top}), "sf_cluster_card")
+    here = m.locale()
+    there = json.loads(box.run("python3", "-c", m.RACCOGLI).stdout)
+    for d in (here, there):
+        assert (d["vram_totale"], d["clock"], d["temp"], d["watt"]) == (512 << 20, 1500, 47, 30)
+
+
+def test_a_monitor_is_followed_whatever_the_number_of_the_card(box):
+    top = drm(box.tmp, 1)
+    debug = box.tmp / "dri/1/DP-1"
+    debug.mkdir(parents=True)
+    (debug / "trigger_hotplug").write_text("")
+    script = box.script(BIN / "skillfish-dp-hotswap.sh",
+                        **{"/sys/class/drm": top, "/sys/kernel/debug/dri": box.tmp / "dri"})
+    # the second sleep is the end of the first round
+    box.fake("sleep", 'n=$(grep -c "^sleep" "%s"); [ "$n" -ge 2 ] && kill $PPID; exit 0' % box.calls)
+    box.run("bash", script)
+    assert (debug / "trigger_hotplug").read_text() == "1\n"
+
+
+def test_no_invisible_characters_in_the_code():
+    # a "\1" written through one shell too many becomes the byte 0x01: the line
+    # looks right in an editor, and does nothing
+    bad = []
+    for folder in ("system", "apps", "packages", "scripts", "iso", "kernel-build", "tests"):
+        for f in (ROOT / folder).rglob("*"):
+            if f.is_file() and not f.is_symlink():
+                data = f.read_bytes()
+                if b"\0" not in data and re.search(rb"[\x01-\x08\x0e-\x1a\x1c-\x1f]", data):
+                    bad.append(str(f.relative_to(ROOT)))
+    assert not bad
+
+
 def test_memory_settings_are_read_one_program_at_a_time(cmos, monkeypatch):
     monkeypatch.setattr(cmos.time, "sleep", lambda s: None)
     monkeypatch.setattr(cmos.os, "geteuid", lambda: 0)

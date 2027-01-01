@@ -40,7 +40,8 @@ NODO = "/sys/kernel/debug/dri/0000:01:00.0/amdgpu_smu_send_raw"
 MSG_UNFORCE_FREQ = 0x3A
 MSG_UNFORCE_VID = 0x3C
 LUCCHETTO = "/run/skillfish-smu.lock"      # shared by all who talk to the SMU
-LIVELLO = "/sys/class/drm/card0/device/power_dpm_force_performance_level"
+# by address, as above: the number of the card changes with the kernel
+LIVELLO = "/sys/bus/pci/devices/0000:01:00.0/power_dpm_force_performance_level"
 
 
 def smu(msg, param=0):
