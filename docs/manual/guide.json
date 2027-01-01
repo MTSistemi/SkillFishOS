@@ -618,6 +618,12 @@
           "it": "**Cancella disco** elimina per sempre tutto quello che c'è sul disco scelto. Se sopra hai file che ti servono, copiali prima da un'altra parte.",
           "en": "**Erase disk** removes everything on the chosen disk for good. If there are files you need on it, copy them somewhere else first."
          }
+        },
+        {
+         "note": {
+          "it": "La casella **Cifra il sistema**, nella pagina del disco, è facoltativa: chi ruba il disco non può leggerlo, ma a ogni accensione va scritta una password in più. Scrivila con lettere e numeri, senza i simboli che si fanno con il tasto **AltGr** (come @ e #) e senza < e >: all'accensione quei tasti non funzionano, e l'installatore si ferma per dirtelo. Dopo averla scritta aspetta: può servire quasi un minuto. Se la dimentichi, i dati sono persi.",
+          "en": "The **Encrypt system** box, on the disk page, is optional: whoever steals the disk cannot read it, but there is one more password to type at every start. Use letters and numbers, without the symbols that need the **AltGr** key and without < and >: those keys do not work that early, and the installer stops to tell you. After typing it, wait: it can take almost a minute. If you forget it, the data is lost."
+         }
         }
        ]
       }
@@ -3800,6 +3806,12 @@
          "p": {
           "it": "La prima partizione è la EFI (FAT32). Con la cifratura, LUKS sta sotto a Btrfs.",
           "en": "The first partition is the EFI one (FAT32). With encryption, LUKS sits under Btrfs."
+         }
+        },
+        {
+         "p": {
+          "it": "Su un disco cifrato la prima domanda la fa GRUB, che legge ogni tastiera come americana. L'installatore aggiunge quindi a LUKS una seconda chiave: gli stessi tasti, letti così. Dopo aver cambiato la password del disco lancia `sudo skillfish-grub-passphrase`, che la rifà e toglie la vecchia; con `--remove` la toglie e basta.",
+          "en": "On an encrypted disk the first question comes from GRUB, which reads every keyboard as an American one. So the installer adds a second key to LUKS: the same keys, read that way. After changing the passphrase of the disk run `sudo skillfish-grub-passphrase`, which makes it again and removes the old one; `--remove` only removes it."
          }
         }
        ]

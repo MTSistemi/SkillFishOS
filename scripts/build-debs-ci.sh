@@ -852,6 +852,9 @@ put $P 0644 system/etc/initramfs-tools/conf.d/skillfish-keymap.conf etc/initramf
 # already has a machine broken by issue #61 needs it and repairs it from a live
 # session.
 put $P 0755 system/usr/local/bin/skillfish-crypto-fix usr/local/bin/skillfish-crypto-fix
+# GRUB reads every keyboard as an American one: a second key for the encrypted disk.
+put $P 0755 system/usr/local/bin/skillfish-grub-passphrase usr/local/bin/skillfish-grub-passphrase
+typed $P skillfish-grub-passphrase
 # The CPU governor chosen in the Tuner (issue #95): the tool, the boot service
 # that puts it back, and the udev rule that puts it back on a CPU that comes
 # online again (cores and SMT switched from the Tuner start on the default).
@@ -1649,7 +1652,8 @@ P=skillfish-boot
 #
 # ⚠️ There is NO GRUB inside. The one we use is Debian's binary signed by their
 # CA (same md5 as grubx64.efi.signed), and it already has LUKS inside:
-# cryptodisk, luks, luks2, argon2. Building our own would mean losing that
+# cryptodisk, luks, luks2 (argon2 from 2.14 on, so not in Debian 13). Building our own
+# would mean losing that
 # signature and having to sign it with our MOK.
 putdir $P theme/grub/skillfish boot/grub/themes/skillfish
 put $P 0644 system/etc/default/grub.d/80-skillfish-boot.cfg etc/default/grub.d/80-skillfish-boot.cfg
