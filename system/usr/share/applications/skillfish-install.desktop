@@ -1,0 +1,25 @@
+[Desktop Entry]
+Type=Application
+Name=Update SkillFishOS from this ISO
+Name[it]=Aggiorna SkillFishOS da questa ISO
+Name[de]=SkillFishOS mit dieser ISO aktualisieren
+Name[es]=Actualizar SkillFishOS con esta ISO
+Name[fr]=Mettre à jour SkillFishOS avec cette ISO
+Name[pl]=Zaktualizuj SkillFishOS z tego obrazu ISO
+Name[pt]=Atualizar o SkillFishOS com esta ISO
+Name[ru]=Обновить SkillFishOS из этого образа ISO
+Name[uk]=Оновити SkillFishOS з цього образу ISO
+Comment=A new system in place of the present one, keeping users, files, games and programs
+Comment[it]=Un sistema nuovo al posto di quello di adesso, tenendo utenti, file, giochi e programmi
+Comment[de]=Ein neues System anstelle des jetzigen; Benutzer, Dateien, Spiele und Programme bleiben
+Comment[es]=Un sistema nuevo en lugar del actual, conservando usuarios, archivos, juegos y programas
+Comment[fr]=Un nouveau système à la place de l'actuel, en gardant utilisateurs, fichiers, jeux et programmes
+Comment[pl]=Nowy system zamiast obecnego, z zachowaniem użytkowników, plików, gier i programów
+Comment[pt]=Um sistema novo no lugar do atual, mantendo usuários, arquivos, jogos e programas
+Comment[ru]=Новая система вместо нынешней, с сохранением пользователей, файлов, игр и программ
+Comment[uk]=Нова система замість нинішньої, зі збереженням користувачів, файлів, ігор і програм
+Exec=/usr/local/bin/skillfish-install %f
+Icon=skillfish-installer
+NoDisplay=true
+MimeType=application/x-cd-image;application/x-iso9660-image;application/vnd.efi.iso;
+Terminal=false

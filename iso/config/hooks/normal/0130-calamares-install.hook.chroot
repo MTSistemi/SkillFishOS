@@ -6,7 +6,9 @@ set -e
 
 apt-get install -y --install-recommends calamares calamares-data 2>/dev/null ||     apt-get install -y calamares
 
-# Create desktop launcher for Calamares
+# Create desktop launcher for Calamares. skillfish-install goes straight to it, unless the
+# computer has a SkillFishOS already: then it asks whether to keep what is there. Should
+# that window ever fail, the installer opens all the same.
 mkdir -p /usr/share/applications
 cat > /usr/share/applications/calamares.desktop << 'DESKTOP'
 [Desktop Entry]
@@ -15,7 +17,7 @@ Type=Application
 Name=Install SkillFishOS
 GenericName=System Installer
 Comment=Install SkillFishOS to disk
-Exec=pkexec calamares
+Exec=sh -c "skillfish-install || pkexec calamares"
 # ⚠️ NOT `calamares`: that is the purple arrow of the upstream project, and it
 # was the first icon seen by whoever tried the system. The image comes with
 # skillfish-theme, which is in list 70.

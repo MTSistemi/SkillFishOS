@@ -1,5 +1,6 @@
 #!/bin/sh
-# From the live USB stick, snapshot operations do not ask for a password.
+# From the live USB stick, snapshot operations, and the update that keeps everything
+# (skillfish-install), do not ask for a password.
 #
 # WHY
 # The policy normally asks for an administrator password, and rightly so: on an
@@ -41,7 +42,8 @@ if in_live; then
 // password protects nothing and only stops people from repairing their own system,
 // because the live user does not have one.
 polkit.addRule(function (action, subject) {
-    if (action.id.indexOf("os.skillfish.snapshots.") === 0 &&
+    if ((action.id.indexOf("os.skillfish.snapshots.") === 0 ||
+         action.id.indexOf("os.skillfish.move.") === 0) &&
         subject.local && subject.active) {
         return polkit.Result.YES;
     }

@@ -17,11 +17,13 @@ APPS = [
     "apps/hub/skillfish-hub",
     "apps/hud/skillfish-hud-editor",
     "apps/dashboard/skillfish-remote-manager",
+    "apps/first-boot/skillfish-install",
     "apps/first-boot/skillfish-primo-avvio",
     "system/usr/share/skillfish/last_resort.py",
     "system/usr/local/bin/skillfish-memcfg",
     "system/usr/local/bin/skillfish-theme",
     "system/usr/local/bin/skillfish-grub-passphrase",
+    "system/usr/local/bin/skillfish-move",
     "packages/skillfish-mesa-gfx1013/skillfish-mesa",
 ]
 SCRIPTS = [
