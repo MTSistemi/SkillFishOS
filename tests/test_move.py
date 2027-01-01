@@ -7,6 +7,7 @@ import importlib.machinery
 import importlib.util
 import os
 import pathlib
+import shutil
 import subprocess
 
 import pytest
@@ -267,3 +268,34 @@ def test_subvolumes_inside_the_system(tool, monkeypatch, tmp_path):
     monkeypatch.setattr(tool, "running", lambda: (None, ""))
     tool.delete_subvolume(f"{tmp_path}/@")
     assert [d[1] for d in done] == ["@/var/lib/docker/btrfs/a/in", "@/var/lib/docker/btrfs/a", "@/.snapshots/1/snapshot", "@/.snapshots", "@"]
+
+
+@pytest.mark.skipif(not shutil.which("dpkg-deb"), reason="needs dpkg-deb")
+def test_a_program_that_came_from_a_file_is_packed_again(tool, tmp_path, new):
+    """Sunshine and Minecraft on the BC-250 of the developers: no archive has them."""
+    old = tmp_path / "theirs"
+    put(old, {"opt/game/run": "#!/bin/sh\n", "usr/lib/game.so": "so", "etc/game.conf": "mine\n", "usr/bin/game": "->../../opt/game/run",
+              "var/lib/dpkg/info/game.list": "/.\n/opt\n/opt/game\n/opt/game/run\n/lib\n/lib/game.so\n/usr\n/usr/bin\n/usr/bin/game\n/etc\n/etc/game.conf\n/gone\n",
+              "var/lib/dpkg/info/game.postinst": "#!/bin/sh\nexit 0\n",
+              "var/lib/dpkg/status": "Package: game\nStatus: install ok installed\nMaintainer: Maker <a@b.c>\nArchitecture: all\nVersion: 2.1\n"
+                                     "Conffiles:\n /etc/game.conf 0123\n /etc/old.conf 4567 obsolete\nDescription: a game\n with a second line\n"})
+    (old / "lib").symlink_to("usr/lib")
+    os.chmod(old / "var/lib/dpkg/info/game.postinst", 0o755)
+    put(new, {"var/lib/apt/lists/x_Packages": ""})
+    calls = []
+
+    def chroot(*c, check=True):
+        calls.append(c)
+        return subprocess.CompletedProcess(c, 0, "", "")
+    (tmp_path / "out").mkdir()
+    deb = tool.repack(tool.Packages(str(old)), "game", str(tmp_path / "out"))
+    said = subprocess.run(["dpkg-deb", "-f", deb], capture_output=True, text=True, check=True).stdout
+    assert "Status" not in said and "Conffiles" not in said and said.endswith("Description: a game\n with a second line\n")
+    inside = subprocess.run(["dpkg-deb", "-c", deb], capture_output=True, text=True, check=True).stdout
+    assert all(x in inside for x in ("./usr/lib/game.so", "./opt/game/run", "./usr/bin/game -> ../../opt/game/run")) and "./lib" not in inside
+    subprocess.run(["dpkg-deb", "-e", deb, str(tmp_path / "control")], check=True)
+    assert (tmp_path / "control/conffiles").read_text() == "/etc/game.conf\n" and (tmp_path / "control/postinst").exists()
+    assert tool.add_packages(chroot, str(new), ["game", "lost"], tool.Packages(str(old))) == (["game"], ["lost"])
+    assert calls[-1][-1] == "/var/cache/skillfish-move/game.deb"
+    os.unlink(new / "var/lib/apt/lists/x_Packages")          # no network: nothing is known, and nothing is made up
+    assert tool.add_packages(chroot, str(new), ["game"], tool.Packages(str(old))) == ([], ["game"])

@@ -38,6 +38,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -157,12 +158,13 @@ class Packages:
     PLACES = ("/etc/", "/opt/", "/usr/local/", "/var/lib/", "/usr/share/keyrings/")
 
     def __init__(self, root):
-        self.root, self.installed, self.sums, self.files = root, {}, {}, set()
+        self.root, self.installed, self.sums, self.files, self.blocks = root, {}, {}, set(), {}
         for block in read(f"{root}/var/lib/dpkg/status").split("\n\n"):
             field = dict(re.findall(r"^(Package|Status|Version|Architecture|Essential): (.*)$", block, re.M))
             if not field.get("Status", "").endswith(" installed"):
                 continue
             self.installed[field["Package"]] = field
+            self.blocks[field["Package"]] = block.strip("\n")
             m = re.search(r"^Conffiles:\n((?: .*\n?)+)", block, re.M)
             for line in (m.group(1).splitlines() if m else ()):
                 part = line.split()
@@ -764,8 +766,40 @@ def previous_in_menu(root, old, old_name, uuid):
     write(f"{root}/etc/grub.d/13_skillfish_before", PREVIOUS.format(title=title, entries="\n".join(entries)), 0o755)
 
 
-def add_packages(chroot, root, wanted):
-    """Installs again what was added. Returns (installed, not in the new release)."""
+def repack(packages, name, folder):
+    """An installed package as a file again, or None: for the programs that came from a .deb
+    of their maker, which no archive has."""
+    old, info = packages.root, f"{packages.root}/var/lib/dpkg/info"
+    stem = next((s for s in (name, f"{name}:{packages.installed[name].get('Architecture')}") if os.path.isfile(f"{info}/{s}.list")), None)
+    if not stem:
+        return None
+    with tempfile.TemporaryDirectory(dir=folder) as tree:
+        for path in read(f"{info}/{stem}.list").splitlines():
+            rel = re.sub(r"^/(bin|sbin|lib|lib64)(/|$)", r"/usr/\1\2", path).strip("/")
+            a, b = f"{old}/{rel}", f"{tree}/{rel}"
+            if rel in ("", ".") or not os.path.lexists(a) or not parents(old, tree, rel):
+                continue
+            if os.path.isdir(a) and not os.path.islink(a):
+                if not os.path.isdir(b):
+                    os.mkdir(b)
+                    shutil.copystat(a, b)
+            else:
+                run("cp", "-a", "--reflink=auto", a, b)
+        control = re.sub(r"^(Status|Config-Version|Conffiles):.*\n(?: .*\n)*", "", packages.blocks[name] + "\n", flags=re.M)
+        write(f"{tree}/DEBIAN/control", control, 0o644)
+        kept = [line.split()[0] for line in re.findall(r"^ (/\S+ \S+)$", packages.blocks[name], re.M)]
+        write(f"{tree}/DEBIAN/conffiles", "".join(f"{p}\n" for p in kept if os.path.isfile(f"{tree}{p}")), 0o644)
+        for part in ("preinst", "postinst", "prerm", "postrm", "triggers"):
+            if os.path.isfile(f"{info}/{stem}.{part}"):
+                shutil.copy2(f"{info}/{stem}.{part}", f"{tree}/DEBIAN/{part}")
+        os.chmod(tree, 0o755)
+        out = f"{folder}/{name}.deb"
+        return None if run("dpkg-deb", "-Zgzip", "-z1", "--build", tree, out, check=False).returncode else out
+
+
+def add_packages(chroot, root, wanted, old=None):
+    """Installs again what was added. Returns (installed, not in the new release). With the
+    Packages of the old system, what came from a file and not from an archive comes too."""
     have = Packages(root).installed
     wanted = [p for p in wanted if p not in have]
     if not wanted:
@@ -773,10 +807,21 @@ def add_packages(chroot, root, wanted):
     if chroot("apt-get", "-q", "update", check=False).returncode or not wanted:
         pass                             # a source that does not answer is no reason to stop
     known = set(re.findall(r"^Package: (\S+)$", chroot("apt-cache", "show", "--no-all-versions", *wanted, check=False).stdout, re.M))
-    good, bad = [], [p for p in wanted if p not in known]
+    good, bad, files = [], [p for p in wanted if p not in known], {}
+    lists = f"{root}/var/lib/apt/lists"
+    online = os.path.isdir(lists) and any("Packages" in n for n in os.listdir(lists))
+    folder = f"{root}/var/cache/skillfish-move"
+    if old and online and bad:           # without the archives everything would look unknown
+        os.makedirs(folder, exist_ok=True)
+        for name in bad:
+            if name in old.installed and repack(old, name, folder):
+                files[name] = f"/var/cache/skillfish-move/{name}.deb"
+
+    def asked(names):
+        return [files.get(n, n) for n in names]
 
     def fits(names):
-        r = chroot("apt-get", "-s", "-q", "install", *names, check=False)
+        r = chroot("apt-get", "-s", "-q", "install", *asked(names), check=False)
         # an old program is not worth the ones of the new system
         return r.returncode == 0 and not re.search(r"^Remv ", r.stdout, re.M)
 
@@ -791,15 +836,19 @@ def add_packages(chroot, root, wanted):
             grow(names[:len(names) // 2])
             grow(names[len(names) // 2:])
     grow([p for p in wanted if p in known])
+    bad = [p for p in bad if p not in files]
+    for name in files:                   # one at a time: most are of Debian sid and do not fit
+        grow([name])
     if good:
         # nobody lives in there yet: one sync at the end is enough, and it is much faster
         r = chroot("apt-get", "-y", "-q", "-o", "Dpkg::Options::=--force-confold", "-o", "Dpkg::Options::=--force-unsafe-io",
-                   "install", *good, check=False)
+                   "install", *asked(good), check=False)
         if r.returncode:
             chroot("dpkg", "--configure", "-a", check=False)
             have = Packages(root).installed
             bad += [p for p in good if p not in have]
             good = [p for p in good if p in have]
+    shutil.rmtree(folder, ignore_errors=True)
     return good, sorted(bad)
 
 
@@ -807,7 +856,11 @@ def later():
     """The programs that could not be installed during the move, now that there is a network."""
     path = f"/{STATE}/report.json"
     report = json.loads(read(path) or "{}")
-    added, missing = add_packages(lambda *c, check=True: run(*c, check=check), "/", report.get("missing", []))
+    device, name = running()
+    with mounted(device, "-o", "ro,subvolid=5") if device else contextlib.nullcontext("/nowhere") as top:
+        last = aside(top, name)[-1:] if device else []
+        added, missing = add_packages(lambda *c, check=True: run(*c, check=check), "", report.get("missing", []),
+                                      Packages(f"{top}/{last[0]}") if last else None)
     say(L("Rimessi: {}", "Installed again: {}"), " ".join(added) or "-")
     if missing:
         say(L("Non ci sono nel sistema nuovo: {}", "Not there in the new system: {}"), " ".join(missing))
@@ -912,7 +965,7 @@ def prepare(top, device, root_name, source, packages_too=True):
             added, missing = [], [p for p in what["packages"] if p not in have]
             if packages_too and missing:
                 step(65, L("rimetto i programmi aggiunti", "installing the added programs again"))
-                added, missing = add_packages(chroot, root, missing)
+                added, missing = add_packages(chroot, root, missing, Packages(old))
             step(85, L("preparo l'avvio", "preparing the start-up"))
             chroot("/usr/local/bin/skillfish-acpi-pstates", "auto", check=False)
             boot_files(root, chroot)
@@ -1073,6 +1126,8 @@ def main(args):
         raise Stop(L("serve essere root (usa sudo)", "this needs root (use sudo)"))
     if o.look and (o.source or o.keep or o.undo or o.clean or o.packages):
         p.error("--look only looks")
+    for number in (signal.SIGTERM, signal.SIGHUP):       # stopped from outside: tidy up all the same
+        signal.signal(number, lambda n, _frame: sys.exit(128 + n))
     alone()
     if o.systems:
         found = systems()
