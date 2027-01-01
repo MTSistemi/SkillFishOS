@@ -44,6 +44,7 @@ EXECUTABLES = {
     "/usr/local/bin/skillfish-coreunlock-efi": ("run", "skillfish-coreunlock-efi stato", {}),
     "/usr/local/bin/skillfish-cpu-governor": ("run", "skillfish-cpu-governor status", {"out": r'"ok": true'}),
     "/usr/local/bin/skillfish-crypto-fix": ("manual", "installer step (Calamares); needs an installation from the ISO"),
+    "/usr/local/bin/skillfish-grub-passphrase": ("manual", "asks for the passphrase of an encrypted disk; tried in QEMU with the signed GRUB"),
     "/usr/local/bin/skillfish-dp-hotswap.sh": ("unit", "skillfish-dp-hotswap.service"),
     "/usr/local/bin/skillfish-firstboot-snapshots.sh": ("manual", "first boot only; its result is checked by skillfish-rollback --elenco"),
     "/usr/local/bin/skillfish-fix-boot-extents": ("manual", "boot repair for issue #12; only acts on a sparse vmlinuz"),

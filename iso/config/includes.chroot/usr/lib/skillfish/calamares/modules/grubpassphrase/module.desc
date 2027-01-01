@@ -1,0 +1,7 @@
+# GRUB reads the passphrase of an encrypted disk as if every keyboard were American.
+---
+type: "job"
+name: "grubpassphrase"
+interface: "python"
+script: "main.py"
+noconfig: true

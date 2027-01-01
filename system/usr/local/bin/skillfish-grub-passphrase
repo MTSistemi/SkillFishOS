@@ -1,0 +1,355 @@
+#!/usr/bin/python3
+"""The disk passphrase, for a keyboard that is not American.
+
+  skillfish-grub-passphrase            add the key GRUB needs (asks for the passphrase)
+  skillfish-grub-passphrase --remove   take it away
+  skillfish-grub-passphrase --installer DEVICE --layout it [--variant x] --root DIR
+                                       what Calamares runs: passphrase on standard input
+
+On an encrypted disk the first question comes from GRUB, and GRUB reads every keyboard
+as an American one. A keymap cannot help: it would be in /boot, inside the volume that
+is still closed. So "perché" typed on an Italian keyboard reaches GRUB as "perch{", and
+the right passphrase is refused.
+
+What can be done is to let the disk open with that too: the same keys, read the American
+way, go in a key slot of their own. Same keys, same number of them, so it is no easier to
+guess than the first. It takes slot 0, because GRUB needs many seconds for each key and
+tries them in order.
+
+Two things never reach GRUB: what is typed with AltGr ("@" on an Italian or a German
+keyboard) and the key next to the left Shift that American keyboards do not have ("<").
+Leaving those out would mean a shorter key on the disk, so no key is added and the reason
+is said.
+"""
+import argparse
+import getpass
+import json
+import os
+import re
+import subprocess
+import sys
+import unicodedata
+
+sys.path.insert(0, "/usr/share/skillfish")
+try:
+    from i18n import L
+except ImportError:                      # half way through an update: English
+    def L(it, en):
+        return en
+
+NOTE = "/var/lib/skillfish/grub-passphrase.json"      # --root puts its folder in front
+KEYBOARD = "/etc/default/keyboard"
+PLAIN, SHIFT, ALTGR = 0, 1, 2
+EXTRA = 86                               # the key American keyboards do not have
+# dead key -> the combining mark it puts on the next letter
+DEAD = {"dead_grave": "\u0300", "dead_acute": "\u0301", "dead_circumflex": "\u0302",
+        "dead_tilde": "\u0303", "dead_macron": "\u0304", "dead_breve": "\u0306",
+        "dead_abovedot": "\u0307", "dead_diaeresis": "\u0308", "dead_abovering": "\u030a",
+        "dead_doubleacute": "\u030b", "dead_caron": "\u030c", "dead_cedilla": "\u0327",
+        "dead_ogonek": "\u0328"}
+# the same dead key and then the space bar
+ALONE = {"`": "\u0300", "\u00b4": "\u0301", "^": "\u0302", "~": "\u0303", "\u00a8": "\u0308",
+         "'": "\u0301", '"': "\u0308"}
+
+
+def parse_keymap(text):
+    """What ckbcomp prints -> {character or combining mark: (key, level)}, the easiest way
+    to type each."""
+    out = {}
+    for line in text.splitlines():
+        m = re.match(r"keycode\s+(\d+)\s*=\s*(.*)", line)
+        if not m or int(m.group(1)) > 88:            # the main block: no keypad, no media keys
+            continue
+        key = int(m.group(1))
+        if key in (55, 74, 78) or 71 <= key <= 83:   # the keypad
+            continue
+        for level, sym in enumerate(m.group(2).split()[:4]):
+            u = re.fullmatch(r"\+?U\+([0-9a-fA-F]+)", sym)
+            what = chr(int(u.group(1), 16)) if u else DEAD.get(sym)
+            level = min(level, ALTGR)
+            if what and (what not in out or level < out[what][1]):
+                out[what] = (key, level)
+    return out
+
+
+def american(keymap):
+    """{(key, level): character}, as the firmware reads the keys."""
+    return {v: k for k, v in keymap.items() if v[0] != EXTRA}
+
+
+def presses(char, keymap):
+    """The keys that type this character, or None."""
+    if char == " ":
+        return [(57, PLAIN)]
+    if char in keymap:
+        return [keymap[char]]
+    mark = ALONE.get(char)
+    if mark in keymap:
+        return [keymap[mark], (57, PLAIN)]
+    parts = unicodedata.normalize("NFD", char)
+    if len(parts) == 2 and parts[1] in keymap and parts[0] in keymap:
+        return [keymap[parts[1]], keymap[parts[0]]]
+    return None
+
+
+def as_grub_reads(text, keymaps, us):
+    """(what GRUB receives, characters it cannot receive) for text typed with one of these
+    keymaps, the first that has every character."""
+    best = None
+    for keymap in keymaps:
+        out, lost = "", ""
+        for c in text:
+            keys = presses(c, keymap)
+            if keys is None or any(level == ALTGR for _k, level in keys):
+                lost += c
+                continue
+            read = [" " if k[0] == 57 else us.get(k) for k in keys]
+            if None in read:
+                lost += c
+            else:
+                out += "".join(read)
+        if not lost:
+            return out, ""
+        if best is None or len(lost) < len(best[1]):
+            best = (out, lost)
+    return best or ("", text)
+
+
+def split_layouts(names, variants):
+    names, variants = names.split(","), variants.split(",")
+    return [(n.strip(), variants[i].strip() if i < len(variants) else "")
+            for i, n in enumerate(names) if n.strip()]
+
+
+def layouts(path=KEYBOARD):
+    conf = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                m = re.match(r'\s*(XKB\w+)="?([^"#\n]*)"?', line)
+                if m:
+                    conf[m.group(1)] = m.group(2).strip()
+    except OSError:
+        return []          # never told which keyboard it has: better not to guess
+    return split_layouts(conf.get("XKBLAYOUT", ""), conf.get("XKBVARIANT", ""))
+
+
+def load_keymap(layout, variant=""):
+    cmd = ["ckbcomp"] + (["-variant", variant] if variant else []) + ["-layout", layout]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    return parse_keymap(r.stdout) if r.returncode == 0 else {}
+
+
+def slots(dump):
+    """{slot: its salt} from cryptsetup luksDump. The salt is drawn again at every key, so
+    it says whether the slot is still the one written by us."""
+    out, slot, salt = {}, None, None
+    for line in dump.splitlines():
+        m = re.match(r"Key Slot (\d+): ENABLED", line) or re.match(r"  (\d+): luks2", line)
+        if m:
+            slot, salt = int(m.group(1)), None
+            out[slot] = ""
+            continue
+        if re.match(r"Key Slot \d+: DISABLED|\S", line):
+            slot = None
+        if slot is None:
+            continue
+        m = re.match(r"\s+Salt:\s*([0-9a-f ]+)$", line)
+        if m and not out[slot]:
+            salt = out[slot] = m.group(1).replace(" ", "")
+        elif salt is not None and re.match(r"\s+[0-9a-f]{2}( [0-9a-f]{2})+\s*$", line):
+            salt = out[slot] = out[slot] + line.replace(" ", "").strip()
+        else:
+            salt = None
+    return out
+
+
+class Disk:
+    def __init__(self, device):
+        self.device = device
+
+    def run(self, *args, passphrase=None, new=None, timeout=300):
+        """cryptsetup; the passphrase on its standard input and the new one through a pipe,
+        so that neither is ever in a file or in the list of the processes."""
+        fds, cmd = (), ["cryptsetup", *args]
+        if new is not None:
+            r, w = os.pipe()
+            os.write(w, new.encode())
+            os.close(w)
+            fds, cmd = (r,), cmd + [f"/proc/self/fd/{r}"]
+        try:
+            return subprocess.run(cmd, input=None if passphrase is None else passphrase.encode(),
+                                  stdin=subprocess.DEVNULL if passphrase is None else None,
+                                  capture_output=True, pass_fds=fds, timeout=timeout,
+                                  env={**os.environ, "LC_ALL": "C"})
+        finally:
+            for fd in fds:
+                os.close(fd)
+
+    def dump(self):
+        r = self.run("luksDump", self.device)
+        return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else ""
+
+    def uuid(self):
+        return self.run("luksUUID", self.device).stdout.decode().strip()
+
+    def opens(self, passphrase, slot=None):
+        args = [] if slot is None else ["--key-slot", str(slot)]
+        return self.run("open", "--test-passphrase", *args, "--key-file", "-", self.device,
+                        passphrase=passphrase).returncode == 0
+
+    def add(self, passphrase, new, slot):
+        args = ["luksAddKey", "--key-slot", str(slot), "--key-file", "-"]
+        if re.search(r"^Version:\s*2", self.dump(), re.M):
+            args += ["--pbkdf", "pbkdf2"]            # the one every GRUB can do
+        return self.run(*args, self.device, passphrase=passphrase, new=new).returncode == 0
+
+    def kill(self, slot, passphrase):
+        return self.run("luksKillSlot", "--key-file", "-", self.device, str(slot),
+                        passphrase=passphrase).returncode == 0
+
+
+def root_disk():
+    """The partition under an encrypted root, or None."""
+    src = subprocess.run(["findmnt", "-no", "SOURCE", "/"], capture_output=True, text=True).stdout
+    src = re.sub(r"\[.*", "", src).strip()
+    if not src:
+        return None
+    tree = subprocess.run(["lsblk", "-snpo", "NAME,FSTYPE", "--list", src],
+                          capture_output=True, text=True).stdout
+    for line in tree.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1] == "crypto_LUKS":
+            return parts[0]
+    return None
+
+
+def read_note():
+    try:
+        with open(NOTE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def write_note(uuid, slot, salt):
+    os.makedirs(os.path.dirname(NOTE), exist_ok=True)
+    tmp = NOTE + ".new"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"uuid": uuid, "slot": slot, "salt": salt}, f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, NOTE)
+
+
+def ours(disk):
+    """The slot added by an earlier run, if it still is that one."""
+    note = read_note()
+    if note.get("salt") and note.get("uuid") == disk.uuid() \
+            and slots(disk.dump()).get(note.get("slot")) == note["salt"]:
+        return note["slot"]
+    return None
+
+
+def put_first(disk, passphrase, typed):
+    """The key for GRUB in slot 0. The passphrase of the owner is in at least one slot at
+    every moment, so an interruption here locks nobody out."""
+    def free():
+        used = slots(disk.dump())
+        return next(n for n in range(len(used) + 1) if n not in used)
+
+    used = slots(disk.dump())
+    if 0 in used and disk.opens(passphrase, 0):
+        if not any(disk.opens(passphrase, n) for n in used if n) \
+                and not disk.add(passphrase, passphrase, free()):
+            return False
+        if not disk.kill(0, passphrase):
+            return False
+    slot = free()
+    if not disk.add(passphrase, typed, slot):
+        return False
+    write_note(disk.uuid(), slot, slots(disk.dump()).get(slot, ""))
+    return True
+
+
+def remove(disk, passphrase):
+    slot = ours(disk)
+    if slot is None:
+        print(L("Nessuna seconda chiave da togliere.", "There is no second key to remove."))
+        return 0
+    # cryptsetup refuses unless this passphrase opens one of the slots that stay
+    if not disk.kill(slot, passphrase):
+        print(L("La seconda chiave non si può togliere.", "The second key cannot be removed."),
+              file=sys.stderr)
+        return 1
+    os.unlink(NOTE)
+    print(L("Seconda chiave tolta.", "Second key removed."))
+    return 0
+
+
+def add(disk, passphrase, maps, us):
+    typed, lost = as_grub_reads(passphrase, maps, us)
+    if lost:
+        print(L("GRUB non può ricevere alcuni caratteri di questa password: ignora il tasto AltGr e il "
+                "tasto «< >» accanto allo Shift. Scegli una password senza quei caratteri.",
+                "GRUB cannot receive some characters of this passphrase: it ignores the AltGr key and "
+                "the \"< >\" key next to Shift. Choose a passphrase without those characters."),
+              file=sys.stderr)
+        return 3
+    old = ours(disk)
+    if typed == passphrase:
+        print(L("Su questa tastiera la password è la stessa anche per GRUB: non serve altro.",
+                "On this keyboard the passphrase is the same for GRUB too: nothing else is needed."))
+        return remove(disk, passphrase) if old is not None else 0
+    if old is not None and disk.opens(typed):
+        print(L("La seconda chiave c'è già.", "The second key is already there."))
+        return 0
+    if not (old is None or disk.kill(old, passphrase)) or not put_first(disk, passphrase, typed):
+        print(L("La seconda chiave non si può aggiungere.", "The second key cannot be added."),
+              file=sys.stderr)
+        return 1
+    print(L("Fatto: alla domanda di GRUB scrivi la tua password come sempre.",
+            "Done: when GRUB asks, type your passphrase as always."))
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="skillfish-grub-passphrase",
+                                 description="Lets GRUB open the encrypted disk with the "
+                                             "passphrase typed on your keyboard.")
+    ap.add_argument("--remove", action="store_true", help="take the second key away")
+    for name in ("--installer", "--layout", "--variant", "--root"):
+        ap.add_argument(name, default="", help=argparse.SUPPRESS)
+    a = ap.parse_args()
+    if os.geteuid() != 0:
+        print(L("Servono i permessi di amministratore: usa sudo.",
+                "This needs administrator rights: use sudo."), file=sys.stderr)
+        return 1
+    device = a.installer or root_disk()
+    if not device:
+        print(L("Questo sistema non è su un disco cifrato.", "This system is not on an encrypted disk."))
+        return 0
+    global NOTE
+    NOTE = a.root.rstrip("/") + NOTE
+    disk = Disk(device)
+    if a.installer:
+        passphrase = sys.stdin.read()
+    else:
+        passphrase = getpass.getpass(L("Password del disco: ", "Passphrase of the disk: "))
+    if not disk.opens(passphrase):
+        print(L("Questa password non apre il disco.", "This passphrase does not open the disk."),
+              file=sys.stderr)
+        return 1
+    if a.remove:
+        return remove(disk, passphrase)
+    chosen = split_layouts(a.layout, a.variant) if a.layout else layouts()
+    maps = [m for m in (load_keymap(*x) for x in chosen) if m]
+    us = load_keymap("us")
+    if not maps or not us:
+        print(L("Non so quale tastiera usa questo sistema.",
+                "I do not know which keyboard this system uses."), file=sys.stderr)
+        return 1
+    return add(disk, passphrase, maps, american(us))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

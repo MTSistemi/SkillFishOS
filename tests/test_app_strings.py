@@ -20,6 +20,7 @@ APPS = [
     "apps/first-boot/skillfish-primo-avvio",
     "system/usr/share/skillfish/last_resort.py",
     "system/usr/local/bin/skillfish-memcfg",
+    "system/usr/local/bin/skillfish-grub-passphrase",
     "packages/skillfish-mesa-gfx1013/skillfish-mesa",
 ]
 SCRIPTS = [

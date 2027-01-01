@@ -2,7 +2,7 @@
 # Prepares an encrypted installation so that it actually boots (issue #61).
 #
 #   skillfish-crypto-fix pre    the crypttab
-#   skillfish-crypto-fix post   the boot line and the GRUB keyboard
+#   skillfish-crypto-fix post   the boot line
 #   skillfish-crypto-fix        everything (to repair by hand from a live system)
 #
 # ⚠️ TWO MOMENTS, NOT ONE, and this is the heart of the matter. Calamares does its
@@ -48,15 +48,10 @@
 #
 # ─── THIRD: the keyboard at the GRUB prompt ───
 #
-# ⚠️ The FIRST passphrase request is GRUB's, not the initramfs's, because /boot is
-# inside the encrypted volume (`Enter passphrase for hd0,gpt2`). GRUB has its own
-# keyboard, US layout, and KEYMAP=y in the initramfs does not touch it.
-#
-# ⚠️ GRUB_TERMINAL_INPUT keeps TWO terminals, "console at_keyboard": at_keyboard
-# talks to the PS/2 controller and on some UEFI machines with a USB keyboard gets
-# nothing. On its own, a mistake there would mean a dead keyboard at the passphrase
-# prompt — a computer that no longer boots, far worse than the wrong layout we are
-# fixing.
+# The FIRST passphrase request is GRUB's, not the initramfs's, because /boot is inside
+# the encrypted volume, and GRUB reads an American keyboard. Until 26.12.7 this script
+# added a keymap to grub.cfg: it was read from inside the volume, so after the question
+# it was meant for. skillfish-grub-passphrase does it now, with a second key.
 set -u
 
 FASE="${1:-tutto}"
@@ -95,45 +90,13 @@ fi
 if [ "$FASE" = post ] || [ "$FASE" = tutto ]; then
 
     # --- the splash that covers the prompt ------------------------------
-    if [ -f "$GRUBDEF" ] && grep -q 'splash' "$GRUBDEF"; then
+    if [ -f "$GRUBDEF" ] && grep '^ *GRUB_CMDLINE_LINUX' "$GRUBDEF" | grep -qw splash; then
         cp "$GRUBDEF" "$GRUBDEF.prima-della-correzione" 2>/dev/null
-        sed -i 's/\bsplash\b//g; s/  */ /g; s/ "/"/g' "$GRUBDEF"
+        sed -i -e '/^ *GRUB_CMDLINE_LINUX/{s/\bsplash\b//g; s/  */ /g; s/=\(["'\'']\) /=\1/; s/ \(["'\'']\)/\1/}' "$GRUBDEF"
         echo "boot line: 'splash' removed (the question has to be seen)"
         grep '^GRUB_CMDLINE_LINUX_DEFAULT' "$GRUBDEF" | sed 's/^/   /'
     else
         echo "boot line: no splash to remove"
-    fi
-
-    # --- the keyboard at the GRUB prompt --------------------------------
-    LAYOUT=$(sed -n 's/^XKBLAYOUT="\([^"]*\)".*/\1/p' /etc/default/keyboard 2>/dev/null | cut -d, -f1)
-    VARIANTE=$(sed -n 's/^XKBVARIANT="\([^"]*\)".*/\1/p' /etc/default/keyboard 2>/dev/null | cut -d, -f1)
-    if [ -n "${LAYOUT:-}" ] && command -v ckbcomp >/dev/null && command -v grub-mklayout >/dev/null; then
-        mkdir -p /boot/grub/layouts
-        if ckbcomp ${VARIANTE:+-variant "$VARIANTE"} "$LAYOUT" 2>/dev/null \
-             | grub-mklayout -o "/boot/grub/layouts/$LAYOUT.gkb" 2>/dev/null; then
-            echo "GRUB keyboard: map '$LAYOUT' made"
-            sed -i '/^GRUB_TERMINAL_INPUT=/d; /^GRUB_PRELOAD_MODULES=/d' "$GRUBDEF"
-            printf 'GRUB_TERMINAL_INPUT="console at_keyboard"\nGRUB_PRELOAD_MODULES="keylayouts"\n' >> "$GRUBDEF"
-            C=/etc/grub.d/00_header
-            if ! grep -q 'skillfish-keymap' "$C" 2>/dev/null; then
-                cat >> "$C" <<FINE
-
-# --- SkillFishOS: keyboard layout at the passphrase prompt (issue #61)
-cat <<'EOF'
-insmod keylayouts
-terminal_input console at_keyboard
-keymap LAYOUT_SEGNAPOSTO
-EOF
-# --- end of SkillFishOS (skillfish-keymap)
-FINE
-                sed -i "s/LAYOUT_SEGNAPOSTO/$LAYOUT/" "$C"
-                echo "GRUB keyboard: loading of the map added to 00_header"
-            fi
-        else
-            echo "GRUB keyboard: could not make the map for '$LAYOUT'"
-        fi
-    else
-        echo "GRUB keyboard: skipped (layout '${LAYOUT:-?}', ckbcomp and grub-mklayout are needed)"
     fi
 
     # --- rewrite grub.cfg, or none of the above has any effect ----------
@@ -141,7 +104,7 @@ FINE
         echo "writing the GRUB configuration again:"
         update-grub 2>&1 | sed 's/^/   /'
         echo -n "   check: splash in the final configuration -> "
-        grep -c 'splash' /boot/grub/grub.cfg 2>/dev/null || echo 0
+        grep -cw 'splash' /boot/grub/grub.cfg 2>/dev/null
     fi
 fi
 
