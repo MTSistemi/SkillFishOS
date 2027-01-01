@@ -27,6 +27,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 
 ### Fixed
 - Sunshine: its settings page, opened from another computer, refused to save with *CSRF Protection Error*. The addresses of the machine are now trusted; other sites stay blocked.
+- FSR 4 could flicker and stay coarse until the next restart, as seen on a BC-250 of the community: its compute shaders got wrong wave numbers (Mesa patch by erewego).
 - A video in the browser, or any steady movement on the desktop, held the GPU of the BC-250 at 2100 MHz: 84 W instead of 34. Games and AI models run as fast as before.
 - ROCm no longer takes the BC-250 down (kernel patch 0325, with 7.4.1).
 - `sudo skillfish-rollback`, `skillfish-cu` and the other commands of the guides answered *command not found* since Debian shortened the path of `sudo`.
