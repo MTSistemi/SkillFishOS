@@ -969,7 +969,10 @@ def prepare(top, device, root_name, source, packages_too=True):
             step(85, L("preparo l'avvio", "preparing the start-up"))
             chroot("/usr/local/bin/skillfish-acpi-pstates", "auto", check=False)
             boot_files(root, chroot)
-            if not os.path.isdir(f"{root}/.snapshots") and os.path.isfile(f"{root}/etc/snapper/configs/root"):
+            if os.path.isfile(f"{root}/etc/snapper/configs/root"):
+                # a plain folder, as it comes out of an image, is not enough for snapper
+                with contextlib.suppress(OSError):
+                    os.rmdir(f"{root}/.snapshots")
                 chroot("btrfs", "subvolume", "create", "/.snapshots", check=False)
                 chroot("chmod", "750", "/.snapshots", check=False)
         report = {**what, "to": release(new).get("PRETTY_NAME", "?"), "to_debian": debian(new), "added": added,
