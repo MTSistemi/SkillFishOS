@@ -301,3 +301,31 @@ def test_from_a_console_the_kde_commands_read_what_the_theme_says(monkeypatch, t
         monkeypatch.setenv("XDG_CONFIG_DIRS", before)
         theme.session_settings()
         assert theme.os.environ["XDG_CONFIG_DIRS"] == after
+
+
+@pytest.mark.parametrize("there", (True, False))
+def test_the_panel_is_not_running_while_its_file_changes(tmp_path, monkeypatch, there):
+    """Conky rereads the file by itself and can die doing it: seen on the board."""
+    theme = command()
+    conf = tmp_path / "skillfish.conf"
+    conf.write_text("default_color = 'D8A849',\n", encoding="utf-8")
+    steps = []
+
+    def run(*c):
+        steps.append((c[0], conf.read_text(encoding="utf-8")))
+        return 0 if there or c[0] != "pgrep" else 1
+    monkeypatch.setattr(theme, "run", run)
+    monkeypatch.setattr(theme.os, "getuid", lambda: 1000, raising=False)
+    theme.panel(conf, "medusa")
+    after = conf.read_text(encoding="utf-8")
+    assert "D8A849" not in after
+    if there:
+        assert [s[0] for s in steps] == ["pgrep", "pkill", "systemd-run"]
+        assert "D8A849" in steps[1][1] and steps[2][1] == after
+    else:
+        assert [s[0] for s in steps] == ["pgrep"]
+
+
+def test_the_panel_does_not_reread_its_file():
+    made = (ROOT / "system/usr/local/bin/skillfish-hud-config").read_text(encoding="utf-8")
+    assert "disable_auto_reload = true," in made

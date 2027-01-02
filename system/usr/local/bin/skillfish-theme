@@ -47,6 +47,7 @@ THEMES = {
     },
 }
 WALLPAPERS = "/usr/share/wallpapers"
+HUD_START = "/usr/local/bin/skillfish-hud"
 # The colours of each theme, in the same order: the first of one becomes the first of
 # another. No colour may stand in two places, or there would be no way back.
 HUD = {                     # accent, values, labels, background
@@ -133,6 +134,27 @@ def run(*command):
         return 1
 
 
+def panel(path, theme):
+    """The HUD on the desktop in the new colours. Conky rereads its file when the
+    file changes and can die doing it (XAllocColor inside its own reload, seen on
+    the board): it is stopped first and started again after. Only if it was there,
+    and only ours, the one with this command line."""
+    ours_only = ("-u", str(os.getuid()), "-xf", f"conky -p 8 -c {path}")
+    there = run("pgrep", *ours_only) == 0
+    if there:
+        run("pkill", *ours_only)
+    hud(path, theme)
+    if not there:
+        return
+    # in a unit of the session: a child of the web panel would go away with it
+    if run("systemd-run", "--user", "--collect", "--quiet", HUD_START):
+        try:
+            subprocess.Popen([HUD_START], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        except OSError:
+            return                       # it comes back at the next login
+
+
 def ours(path):
     """Is one of our wallpapers the one in this file?"""
     try:
@@ -203,7 +225,7 @@ def take_along(theme):
             f"{package}/contents/images/{data['picture']}")
     for version in ("gtk-3.0", "gtk-4.0"):
         rewrite(home / version / "gtk.css", GTK, theme)
-    hud(home / "conky" / "skillfish.conf", theme)
+    panel(home / "conky" / "skillfish.conf", theme)
     terminal(theme)
     # the home has the accent of the theme before, and the accent beats the
     # colours of whatever theme comes after

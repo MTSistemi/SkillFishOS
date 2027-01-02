@@ -178,6 +178,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - A full disk no longer leaves half a HUD configuration, that is no HUD.
 - The HUD does not run what is written in the name of a Bluetooth device.
 - The HUD window follows the theme, and opens even when its file is damaged.
+- The desktop panel (HUD) no longer disappears now and then when its settings or the theme change: conky could crash while it read its file again, so it is started again instead.
 - Dolby Digital 5.1 can be installed again: it follows WirePlumber 0.5.21, the version now in Debian.
 - The clock is set from the network on systems installed from our images: the program that does it was missing.
 - Next images: 64-bit Vulkan drivers in the edition for PCs, the CPU P-states of the BC-250 from the first start, tools for NTFS and exFAT disks, power profiles on PCs, no installer left in the menu.
