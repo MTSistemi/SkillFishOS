@@ -302,13 +302,15 @@ def _versione_del_nodo():
         return ""
 
 
-def _parte(nodo):
+def _parte(nodo, di=()):
     """Do its libraries fit this system? What was built on a newer one does not start on
-    an older one: the C library of Debian 13 is older than that of sid."""
+    an older one: the C library of Debian 13 is older than that of sid. `di` runs it as
+    the owner of the file: ldd hands a program to the loader, and a library named inside
+    it can run code."""
     if not os.access(nodo, os.X_OK):
         return False
     try:
-        r = subprocess.run(["ldd", nodo], capture_output=True, text=True, timeout=30)
+        r = subprocess.run([*di, "ldd", nodo], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         return True
     return "not found" not in r.stdout + r.stderr
@@ -387,7 +389,7 @@ def compila_nodo(log=None):
     except OSError:
         costruito = ""
     # an update of llama.cpp leaves the old build where it was
-    if costruito == versione and _parte(pronto):
+    if costruito == versione and _parte(pronto, di):
         nota("the node is already built here")
         return _metti_nodo(os.path.dirname(pronto), di, versione)
     nota("building the node on this machine")
@@ -568,6 +570,9 @@ def aggiungi(ip, utente, password):
         return ok
 
     rc, out, err = ssh(ip, utente, "echo vivo", password=password)
+    if "host key verification failed" in err.lower():
+        # the whole warning of ssh is a frame of @: said in one line instead
+        err = "This address used to be another system: remove the board and add it again."
     if not passo("connection", rc == 0 and "vivo" in out, err.strip()[:160]):
         return {"ok": False, "passi": passi}
 
@@ -650,6 +655,9 @@ def togli(ip):
                         "[ ! -s authorized_keys.skillfish-new ]; } && "
                         "mv -f authorized_keys.skillfish-new authorized_keys" % shlex.quote(pub))
         pulita = rc == 0 and rc2 == 0
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.:-]*", ip or ""):
+        # a board installed again has another key: taking it out is how it comes back
+        subprocess.run(["ssh-keygen", "-R", ip], capture_output=True, timeout=20)
     d["schede"] = [s for s in d["schede"] if s["ip"] != ip]
     scrivi(d)
     if via and not d["schede"]:

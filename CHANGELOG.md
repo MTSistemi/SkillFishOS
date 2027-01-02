@@ -43,6 +43,11 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The Dolby package works with several versions of WirePlumber, the one of Debian 13 included, and no longer holds back its updates. Its two files moved out of `/etc`.
 
 ### Fixed
+- **Our Mesa, turned off for the whole system**: root wrote by itself in the folder of each user, where a link could send it to any file. It does so as the owner of the folder now, a broken or strange file no longer stops the others, and a library path the user wrote stays.
+- **Games page**: a click on Steam no longer changes what was set by hand for Heroic, and the other way round; the state of the driver is read off the window, which stopped for a moment every five seconds.
+- **Console**: with Steam already open on the desktop the screen went black for a moment and nothing started. The page offers to close it first.
+- **Controller**: in lists and drop-down menus the arrows pick a row, so a Proton version or a resolution can be chosen without a mouse.
+- **AI**: the password of Studio goes to the port it was given, and only if Studio is what answers there; the update works on the Studio in use whoever asks for it; a board of the cluster that was installed again can come back.
 - Control Center: switching the AI engine and applying a profile no longer freeze the window, and closing the Monitor while a sensor is slow to answer no longer closes everything.
 - AI mode: with the level *Studio on* and Studio off, the question says that no model will answer once the desktop is gone.
 - A sensor name or a CPU temperature limit that could not be saved is no longer shown as saved.

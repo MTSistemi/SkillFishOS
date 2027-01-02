@@ -15,7 +15,7 @@ import time
 
 from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QKeyEvent
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QAbstractItemView, QApplication
 
 try:
     import evdev
@@ -210,11 +210,26 @@ TASTI = {
 }
 
 
+# an open menu or drop-down list takes the arrows and Return
+TASTI_MENU = {"su": Qt.Key.Key_Up, "giu": Qt.Key.Key_Down, "ok": Qt.Key.Key_Return}
+
+
+def _in_a_list(w, nome):
+    """Is there another row that way? Past the last one the focus moves on as elsewhere."""
+    if not isinstance(w, QAbstractItemView) or w.model() is None or nome not in ("su", "giu"):
+        return False
+    row, rows = w.currentIndex().row(), w.model().rowCount()
+    return row < rows - 1 if nome == "giu" else row > 0
+
+
 def invia_tasto(nome):
     """Deliver the key press (and release) to the widget that has the focus."""
-    w = QApplication.focusWidget()
+    popup = QApplication.activePopupWidget()
+    w = (popup.focusWidget() or popup) if popup else QApplication.focusWidget()
     if w is None:
         return
     key, mod = TASTI[nome]
+    if nome in TASTI_MENU and (popup or _in_a_list(w, nome)):
+        key, mod = TASTI_MENU[nome], Qt.KeyboardModifier.NoModifier
     QApplication.postEvent(w, QKeyEvent(QEvent.Type.KeyPress, key, mod))
     QApplication.postEvent(w, QKeyEvent(QEvent.Type.KeyRelease, key, mod))

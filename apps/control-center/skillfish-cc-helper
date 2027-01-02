@@ -1518,20 +1518,33 @@ def unsloth_password_reset(scelta=""):
             "errore_chiave": "" if chiave else err_k}
 
 
+def _studio_call(rotta, dati, token=""):
+    """One request to Studio, on the port it was given. ⚠️ Only if it is Studio: with
+    the engine stopped any account of the machine could listen there, and it would
+    be handed the password."""
+    import urllib.request
+    sys.path.insert(0, "/usr/share/skillfish")
+    import studio_user
+    porta = studio_user.port()
+    fidati = {0}
+    utente = _unsloth_utente()
+    if utente:
+        fidati.add(pwd.getpwnam(utente).pw_uid)
+    if studio_user.listener_uid(porta) not in fidati:
+        raise OSError("nobody answers on port %d" % porta)
+    req = urllib.request.Request(
+        "http://127.0.0.1:%d%s" % (porta, rotta),
+        data=json.dumps(dati).encode("utf-8"),
+        headers={"Content-Type": "application/json",
+                 **({"Authorization": "Bearer " + token} if token else {})})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
 def _studio_nuova_chiave(password):
     """A new API key after the reset. Returns (key, reason)."""
-    import json as _json
-    import urllib.request
+    chiama = _studio_call
     try:
-        def chiama(rotta, dati, token=""):
-            req = urllib.request.Request(
-                "http://127.0.0.1:8888" + rotta,
-                data=_json.dumps(dati).encode("utf-8"),
-                headers={"Content-Type": "application/json",
-                         **({"Authorization": "Bearer " + token} if token else {})})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                return _json.loads(r.read().decode("utf-8"))
-
         # ⚠️ Retry: after a reset Studio's rate limit can stay closed for up to
         # a minute even with the right password, and a single attempt makes it
         # look like the password does not work.
@@ -1577,18 +1590,8 @@ def _studio_cambia_password(vecchia, nuova):
     there, even when it is open on the network, because it is the only address
     that is always there.
     """
-    import json as _json
     import urllib.error
-    import urllib.request
-
-    def chiama(rotta, dati, token=""):
-        req = urllib.request.Request(
-            "http://127.0.0.1:8888" + rotta,
-            data=_json.dumps(dati).encode("utf-8"),
-            headers={"Content-Type": "application/json",
-                     **({"Authorization": "Bearer " + token} if token else {})})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            return _json.loads(r.read().decode("utf-8"))
+    chiama = _studio_call
 
     # ⚠️ Right after a reset Studio may reject even the right password: the
     # command itself says so, "repeated failed logins can hold the rate limit
