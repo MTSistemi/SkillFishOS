@@ -238,9 +238,25 @@ def grouped(lines, most=40):
     return rows[:most] + (["      ... and %d more" % (len(rows) - most)] if len(rows) > most else [])
 
 
+def without_memory_dumps(lines):
+    """When the memory runs out the kernel prints a hundred lines each time, and the
+    last one says what matters. One that was not finished is left as it is."""
+    out, held = [], []
+    for line in lines:
+        if "invoked oom-killer" in line:
+            out += held
+            held = [line]
+        elif re.match(r"(Memory cgroup out|Out) of memory: Killed", line):
+            out += held[:1] + [line]
+            held = []
+        else:
+            (held if held else out).append(line)
+    return out + held
+
+
 def kernel_says(boot, most=40):
     said = run("journalctl", "-k", "-b", str(boot), "-p", "4", "-o", "cat", "--no-pager", "-q", seconds=20).splitlines()
-    rows = grouped([x for x in said if not HARMLESS.search(x)], most)
+    rows = grouped([x for x in without_memory_dumps(said) if not HARMLESS.search(x)], most)
     return rows or (["nothing but the usual ones"] if said else [])
 
 

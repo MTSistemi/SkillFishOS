@@ -16,6 +16,7 @@ import subprocess
 FREEZE_FLAG = "/run/skillfish-freeze-detected"
 DPKG_LOCKS = ("/var/lib/dpkg/lock-frontend", "/var/lib/dpkg/lock")
 FULL = 95           # per cent
+MANY = 6            # names in one line
 
 
 def read(path):
@@ -123,7 +124,7 @@ def findings():
     if others:
         out.append(finding("other-service", "Altri servizi fermi per un errore: %s.",
                            "Other services that stopped with an error: %s.", ", ".join(others), user=False))
-    out += disks()
+    out += disks() + memory()
     if not updating() and run("dpkg", "--audit"):
         out.append(finding("halfway", "Un aggiornamento è rimasto a metà. Si finisce da un terminale con: %s",
                            "An update was left halfway. It is finished from a terminal with: %s",
@@ -165,6 +166,29 @@ def disks():
                            "Salva altrove quello che conta prima di riavviare.",
                            "The system disk is read-only: the file system found an error. Save what matters "
                            "somewhere else before restarting."))
+    return out
+
+
+def memory():
+    """The memory ran out and the kernel closed programs. A game or a model that
+    disappears without a word is asked about everywhere but here. The names are in
+    the journal, which not everybody may read; the count is for everybody, and says
+    nothing of when. After a day it is old news for who uses the machine, and stays
+    in the report."""
+    out, count = [], re.search(r"^oom_kill (\d+)", read("/proc/vmstat"), re.M)
+    if not count or count.group(1) == "0":
+        return out
+    lines = run("journalctl", "-k", "-b", "--since", "-24h", "-g", "Out of memory: Killed", "--case-sensitive=yes",
+                "-o", "cat", "--no-pager", "-q")
+    names = list(dict.fromkeys(re.findall(r"Killed process \d+ \((.*?)\) total-vm", lines)))
+    if names:
+        out.append(finding("memory", "Nell'ultimo giorno la memoria è finita e il sistema ha chiuso dei programmi: %s.",
+                           "In the last day the memory ran out and the system closed programs: %s.",
+                           ", ".join(names[:MANY]) + (", …" if len(names) > MANY else "")))
+    else:
+        out.append(finding("memory-count", "Programmi chiusi perché la memoria era finita, dall'ultimo avvio: %s.",
+                           "Programs closed because the memory ran out, since the last start: %s.",
+                           count.group(1), user=float((read("/proc/uptime") or "1e9").split()[0]) < 86400))
     return out
 
 
