@@ -3,7 +3,7 @@ Name=SkillFish Pearl
 Comment=Icons for the system and the SkillFishOS apps; every other app keeps its own
 Inherits=breeze,hicolor
 Example=skillfish-hub
-Directories=22x22/apps,32x32/apps,48x48/apps,64x64/apps,128x128/apps,256x256/apps,512x512/apps,scalable/apps,scalable/places
+Directories=22x22/apps,22x22/places,32x32/apps,48x48/apps,64x64/apps,128x128/apps,256x256/apps,scalable/apps,scalable/places
 
 [22x22/apps]
 Size=22
@@ -35,10 +35,12 @@ Size=256
 Type=Fixed
 Context=Applications
 
-[512x512/apps]
-Size=512
-Type=Fixed
-Context=Applications
+[22x22/places]
+Size=22
+MinSize=8
+MaxSize=24
+Type=Scalable
+Context=Places
 
 [scalable/apps]
 Size=64

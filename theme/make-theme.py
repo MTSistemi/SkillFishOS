@@ -193,8 +193,11 @@ def drawn(name, p):
             out[f"scalable/places/{icon}.svg"] = paint(draw.icon(hue, glyph))
         for icon, glyph in draw.PLACES.items():
             out[f"scalable/places/{icon}.svg"] = paint(draw.folder(glyph))
+        for icon, path in draw.SMALL.items():
+            out[f"22x22/places/{icon}.svg"] = draw.small(path, p["accent"])
         for icon, same in draw.ALIASES.items():
-            out[f"scalable/places/{icon}.svg"] = out[f"scalable/places/{same}.svg"]
+            for where in ("scalable", "22x22"):
+                out[f"{where}/places/{icon}.svg"] = out[f"{where}/places/{same}.svg"]
     finally:
         draw.HUES = before
     return out

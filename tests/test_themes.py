@@ -30,12 +30,13 @@ def test_every_app_of_ours_has_its_icon(icons):
     ours = {n for n in names(HICOLOR) if n.startswith("skillfish")}
     assert ours - names(icons) == set()
     assert names(icons / "scalable" / "places") == names(ROOT / "theme/icons/SkillFishAbyss/scalable/places")
+    assert names(icons / "22x22" / "places") == names(icons / "scalable" / "places")
 
 
 def test_an_icon_is_a_drawing_or_a_picture_in_every_size(icons):
     drawn = names(icons / "scalable" / "apps")
     for size in (22, 32, 48, 64, 128, 256):
-        pictures = names(icons / f"{size}x{size}")
+        pictures = names(icons / f"{size}x{size}" / "apps")
         assert pictures == names(icons / "256x256") and not pictures & drawn
 
 
@@ -45,7 +46,7 @@ def test_no_other_app_is_overridden(icons):
 
 
 def test_svgs_use_only_what_qt_draws(icons):
-    allowed = {"svg", "defs", "linearGradient", "radialGradient", "stop", "path", "rect", "circle"}
+    allowed = {"svg", "defs", "style", "linearGradient", "radialGradient", "stop", "path", "rect", "circle"}
     for f in icons.rglob("*.svg"):
         text = f.read_text(encoding="utf-8")
         tags = {e.tag.split("}")[1] for e in ET.fromstring(text).iter()}

@@ -137,6 +137,38 @@ ALIASES = {
 }
 
 
+# The same places up to 24 pixels (side bar of the file manager, panel): a dark folder with
+# a drawing in it is a smudge there, so they are lines on a 22x22 sheet. The colour is the
+# accent of the desktop, and KDE turns it into the colour of the words on a selected row.
+SMALL = {
+    "folder": "M3 6.500Q3 5 4.500 5H8.500L10.500 7H17.500Q19 7 19 8.500V15.500Q19 17 17.500 17H4.500Q3 17 3 15.500Z",
+    "user-home": "M3.500 11L11 4L18.500 11M6 9.500V17.500H16V9.500",
+    "user-desktop": "M4.500 4.500H17.500Q19 4.500 19 6V13Q19 14.500 17.500 14.500H4.500Q3 14.500 3 13V6Q3 4.500 4.500 4.500ZM7.500 17.500H14.500",
+    "folder-documents": "M5.500 3.500H12.500L16.500 7.500V18.500H5.500ZM8.500 11H13.500M8.500 14.500H13.500",
+    "folder-download": "M11 4V13M7 9.500L11 13.500L15 9.500M4.500 17.500H17.500",
+    "folder-music": "M8 15.500V5.500L16.500 4V14M8 15.500A2 2 0 1 1 4 15.500A2 2 0 1 1 8 15.500M16.500 14A2 2 0 1 1 12.500 14A2 2 0 1 1 16.500 14",
+    "folder-pictures": "M4.500 4.500H17.500Q19 4.500 19 6V16Q19 17.500 17.500 17.500H4.500Q3 17.500 3 16V6Q3 4.500 4.500 4.500ZM5.500 15L9 10.500L11.500 13L14 10L16.500 13.500",
+    "folder-videos": "M4.500 4.500H17.500Q19 4.500 19 6V16Q19 17.500 17.500 17.500H4.500Q3 17.500 3 16V6Q3 4.500 4.500 4.500ZM9.500 8.500V13.500L13.500 11Z",
+    "folder-games": "M7 6.500H15C17.500 6.500 18.500 9.500 18.700 12.500C18.900 15.800 16.500 16.500 15 14.800L13.700 13.300H8.300L7 14.800C5.500 16.500 3.100 15.800 3.300 12.500C3.500 9.500 4.500 6.500 7 6.500ZM8 8.500V11.500M6.500 10H9.500M14.500 10V10.100",
+    "folder-publicshare": "M14 7.500A3 3 0 1 1 8 7.500A3 3 0 1 1 14 7.500M4.500 18C5 12.500 17 12.500 17.500 18",
+    "folder-templates": "M5.500 4H16.500Q18 4 18 5.500V16.500Q18 18 16.500 18H5.500Q4 18 4 16.500V5.500Q4 4 5.500 4ZM4 8.500H18M9 8.500V18",
+    "folder-remote": "M3.500 9Q11 2.500 18.500 9M6.800 12.800Q11 9 15.200 12.800M11 17V17.100",
+    "user-trash": "M4 6H18M8.500 6V3.800H13.500V6M5.800 6L6.800 18H15.200L16.200 6",
+    "user-trash-full": "M4 6H18M8.500 6V3.800H13.500V6M5.800 6L6.800 18H15.200L16.200 6M9.300 9.500V14.500M12.700 9.500V14.500",
+    "computer": "M4.500 4H17.500Q19 4 19 5.500V12.500Q19 14 17.500 14H4.500Q3 14 3 12.500V5.500Q3 4 4.500 4ZM7.500 18H14.500M11 14V18",
+    "drive-harddisk": "M5 5.500H17Q19 5.500 19 7.500V14.500Q19 16.500 17 16.500H5Q3 16.500 3 14.500V7.500Q3 5.500 5 5.500ZM6.500 13H10.500M15.500 13V13.100",
+    "drive-removable-media": "M8 3.500H14Q16 3.500 16 5.500V16.500Q16 18.500 14 18.500H8Q6 18.500 6 16.500V5.500Q6 3.500 8 3.500ZM9.500 7H12.500M11 15V15.100",
+}
+
+
+def small(path, accent="#2fb8a6"):
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+<defs><style type="text/css" id="current-color-scheme">.ColorScheme-Accent {{ color:{accent}; }}</style></defs>
+<path class="ColorScheme-Accent" d="{path}" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+'''
+
+
 def fish(out, art):
     """The SkillFishOS fish, as it is, on the dark tile."""
     import io
@@ -166,8 +198,8 @@ def fish(out, art):
 
 def main():
     out = pathlib.Path(sys.argv[1])
-    apps, places = out / "scalable" / "apps", out / "scalable" / "places"
-    for d in (apps, places):
+    apps, places, little = out / "scalable" / "apps", out / "scalable" / "places", out / "22x22" / "places"
+    for d in (apps, places, little):
         d.mkdir(parents=True, exist_ok=True)
 
     def write(path, text):
@@ -179,8 +211,11 @@ def main():
         write(places / (name + ".svg"), icon(hue, glyph))
     for name, glyph in PLACES.items():
         write(places / (name + ".svg"), folder(glyph))
+    for name, path in SMALL.items():
+        write(little / (name + ".svg"), small(path))
     for name, same in ALIASES.items():
-        write(places / (name + ".svg"), (places / (same + ".svg")).read_text(encoding="utf-8"))
+        for where in (places, little):
+            write(where / (name + ".svg"), (where / (same + ".svg")).read_text(encoding="utf-8"))
     n = fish(out, pathlib.Path(__file__).resolve().parent)
     print(len(GLYPHS) + len(SYSTEM) + len(PLACES) + len(ALIASES) + n, "names")
 
