@@ -35,6 +35,13 @@
 # per-core arrays (that is what patch 0006 is about). 40 the whole package, 44 the
 # CPU cores, 46 the GPU, 76 current_gfxclk (gpu_metrics v2.x). 0xFFFF means "not
 # reported" and must never be shown as 65 W.
+#
+# ⚠️ THE WATTS OF THIS TABLE START AGAIN FROM ZERO AT 65.5. They are milliwatts in 16
+# bits, and the SMU has 32: 68 W of a busy CPU were shown as 2.5, and a GPU at 125 W as
+# 59 (02/01/2027). hwmon power1_input is the whole package from the same reading, uncut,
+# and amdgpu answers it from the table it has just fetched: no second message. What is
+# neither CPU nor GPU is 25-34 W at any load, so the turns that are missing can only be
+# as many as fit; checked against the voltage regulators.
 import glob, os, struct, sys, time
 
 # card0 with our kernel, card1 with the one of Debian: the boot screen is first there.
@@ -46,6 +53,8 @@ POWER_OFFSETS = (40, 44, 46)               # apu, cpu, gpu
 GFXCLK_OFFSET = 76
 GFXCLK_RANGE = (50, 2500)
 INTERVAL = 2.0
+TURN = 65536                               # milliwatts after which a field starts again
+GPU_BUSY_MHZ = 1000                        # below this clock the GPU never draws 65 W
 
 
 def read_metrics():
@@ -64,12 +73,37 @@ def u16(d, off):
     return struct.unpack_from("<H", d, off)[0]
 
 
-def power_line(d):
-    out = []
-    for o in POWER_OFFSETS:
-        v = u16(d, o)
-        out.append("-" if v == 0xFFFF else "%.1f" % (v / 1000.0))
-    return " ".join(out)
+def package_power():
+    """Milliwatts of the whole package, uncut, or None."""
+    for path in glob.glob(os.path.join(os.path.dirname(METRICS), "hwmon/hwmon*/power1_input")):
+        try:
+            with open(path) as f:
+                return int(f.read()) // 1000
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def unwrap(apu, cpu, gpu, mhz, whole):
+    """The three numbers with the turns of 65.5 W they lost put back."""
+    if apu is None or whole is None:
+        return apu, cpu, gpu
+    full = apu + TURN * max(0, round((whole - apu) / TURN))
+    if abs(full - whole) > 5000:            # another kind of number: not this board
+        return apu, cpu, gpu
+    if cpu is not None and gpu is not None:
+        lost = TURN * max(0, (full - cpu - gpu) // TURN)
+        if mhz < GPU_BUSY_MHZ:
+            cpu += lost
+        else:
+            gpu += lost
+    return full, cpu, gpu
+
+
+def power_line(d, whole=None):
+    values = [None if u16(d, o) == 0xFFFF else u16(d, o) for o in POWER_OFFSETS]
+    return " ".join("-" if v is None else "%.1f" % (v / 1000.0)
+                    for v in unwrap(*values, u16(d, GFXCLK_OFFSET), whole))
 
 
 def publish(path, text):
@@ -96,10 +130,11 @@ def main():
     while True:
         d = read_metrics()
         if d is not None:
+            whole = package_power()         # right away: from the table just fetched
             v = u16(d, GFXCLK_OFFSET)
             if GFXCLK_RANGE[0] <= v <= GFXCLK_RANGE[1]:
                 last = v
-            publish(OUT_POWER, power_line(d))
+            publish(OUT_POWER, power_line(d, whole))
         # The clock is published even when the table could not be read: the last
         # good value, never garbage, and the power file stays the previous one.
         publish(OUT_FREQ, str(last))

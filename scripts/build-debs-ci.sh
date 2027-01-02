@@ -1238,6 +1238,8 @@ if [ -d /run/systemd/system ]; then
   done
   systemctl daemon-reload || true
   sf_start skillfish-gpu-freq.service
+  # the one of the version before goes on with the old program until the next restart
+  systemctl try-restart skillfish-gpu-freq.service 2>/dev/null || true
   # the earlier failed state stays stuck even after the fix
   systemctl reset-failed skillfish-wol.service bc250-smu-oc.service 2>/dev/null || true
   sf_start skillfish-wol.service
