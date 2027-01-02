@@ -42,7 +42,8 @@ def test_an_icon_is_a_drawing_or_a_picture_in_every_size(icons):
 
 def test_no_other_app_is_overridden(icons):
     apps = names(icons / "scalable" / "apps") | names(icons / "256x256")
-    assert {n for n in apps if not n.startswith(("skillfish", "start-here"))} == set()
+    system = {"org.kde.dolphin", "system-file-manager", "preferences-system", "systemsettings", "utilities-terminal"}
+    assert {n for n in apps if not n.startswith(("skillfish", "start-here"))} == system
 
 
 def test_svgs_use_only_what_qt_draws(icons):
