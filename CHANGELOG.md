@@ -180,6 +180,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The HUD does not run what is written in the name of a Bluetooth device.
 - The HUD window follows the theme, and opens even when its file is damaged.
 - The desktop panel (HUD) no longer disappears now and then when its settings or the theme change: conky could crash while it read its file again, so it is started again instead.
+- The list of updates, in the Hub and in the Remote Manager, is there in 2 seconds instead of 22 with 400 packages to update. With a thousand it went over its time limit and said there was nothing. The hourly check no longer keeps a core busy for 20 seconds.
 - The desktop panel reads its sensors without starting a program for every number: half the CPU time. The fan of a graphics card is no longer listed among those of the motherboard.
 - The help of the game scheduler says what was measured again on this kernel (four runs with and four without): in Cyberpunk the 1% lows rise from 64 to 74 fps, the average does not change.
 - Dolby Digital 5.1 can be installed again: it follows WirePlumber 0.5.21, the version now in Debian.

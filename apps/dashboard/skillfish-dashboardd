@@ -1552,7 +1552,7 @@ def _cc_proton_dir(dove):
 
 
 sys.path.insert(0, "/usr/share/skillfish")
-import chat_stream, steamconf
+import apt_updates, chat_stream, steamconf
 from hub_search import relevance
 
 
@@ -2301,13 +2301,8 @@ def hub_removal(pkg):
 def hub_updates():
     ups = []
     try:
-        out = subprocess.run(["apt-get", "-s", "full-upgrade"], capture_output=True,
-                             text=True, timeout=60, env=_apt_env()).stdout
-        for ln in out.splitlines():
-            m = re.match(r"Inst (\S+) \[([^\]]*)\] \(([^ ]+)", ln)
-            if m:
-                ups.append({"backend": "apt", "pkg": m.group(1), "old": m.group(2), "new": m.group(3)})
-    except (OSError, subprocess.SubprocessError) as e:      # the Flatpak ones can still be told
+        ups = [{"backend": "apt", "pkg": name, "old": old, "new": new} for name, old, new in apt_updates.updates()]
+    except (OSError, RuntimeError, subprocess.SubprocessError) as e:      # the Flatpak ones can still be told
         sys.stderr.write("dashboard: no list of updates from apt (%s)\n" % e)
     for flatpak, which in [(["flatpak"], "--system")] + [(flatpak_as(*u), "--user") for u in flatpak_users()]:
         try:

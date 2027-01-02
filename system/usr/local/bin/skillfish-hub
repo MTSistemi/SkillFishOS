@@ -78,6 +78,7 @@ except Exception:
         return en
 
 
+import apt_updates                                              # noqa: E402
 from hub_search import relevance, score                         # noqa: E402
 
 # --- the colours of the desktop theme -----------------------------------------
@@ -909,10 +910,10 @@ class Catalog:
         """
         ups = []
         if have("apt-get"):
-            rc, out, _ = run(["apt-get", "-s", "full-upgrade"], 60)
-            for ln in out.splitlines():
-                m = re.match(r'Inst (\S+) \[([^\]]*)\] \(([^ ]+)', ln)
-                if m: ups.append(("apt", m.group(1), m.group(2), m.group(3), ""))
+            try:
+                ups = [("apt", *row, "") for row in apt_updates.updates()]
+            except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+                sys.stderr.write("hub: no list of updates from apt (%s)\n" % e)
         if have("flatpak"):
             # ⚠️ THE BRANCH TOO, not just the ID. Without it, GL.default 24.08 and
             # 25.08 are two identical rows, and so are org.kde.Platform 6.9 and
