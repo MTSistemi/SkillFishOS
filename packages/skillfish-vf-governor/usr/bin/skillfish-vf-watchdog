@@ -539,6 +539,8 @@ class Guardiano:
     RIPETI_CALDO = 15.0
     # ...and how soon to try again when the board did not go down.
     RIPROVA = 5.0
+    # ...and when it cannot: this kernel has no command to send.
+    RIPROVA_SENZA_NODO = 60.0
 
     def __init__(self, soglia):
         self.soglia = soglia
@@ -556,7 +558,8 @@ class Guardiano:
         if self.non_prima is not None and ora < self.non_prima:
             return False
         fatto = libera(motivo, tipo)
-        self.non_prima = None if fatto else ora + self.RIPROVA
+        attesa = self.RIPROVA if os.path.exists(NODO_SMU) else self.RIPROVA_SENZA_NODO
+        self.non_prima = None if fatto else ora + attesa
         return fatto
 
     def giro(self, ora):

@@ -1376,6 +1376,39 @@ if [ "$1" = configure ] && [ ! -e /var/lib/skillfish/limite-95-migrato ]; then
   fi
 fi
 
+# The thermal guard no longer writes the file with the clock the user chose, and
+# works from the mark bc250_apply.py leaves in /run. Where the old guard was in the
+# middle of something, the value of the user goes back into their file; and since
+# the clock in use was set before the mark existed, the mark is made here, once.
+# BEGIN guard-migration
+if [ "$1" = configure ] && [ -f /var/lib/skillfish/thermal-guard ]; then
+  sf_num() { sed -n "s/^$1[[:space:]]*=[[:space:]]*\(-\{0,1\}[0-9]\{1,\}\)[[:space:]]*$/\1/p" "$2" 2>/dev/null | head -1; }
+  sf_target=$(sf_num obiettivo /var/lib/skillfish/thermal-guard)
+  sf_ours=$(sf_num nostro /var/lib/skillfish/thermal-guard)
+  sf_freq=$(sf_num frequency /etc/bc250-smu-oc.conf)
+  # applied in this boot? the service says so, or a clock no stock CPU reaches
+  sf_ran=$(systemctl show -p ExecMainExitTimestampMonotonic --value bc250-smu-oc.service 2>/dev/null || true)
+  sf_mhz=$(awk -F: "/^cpu MHz/ {m = (\$2 > m) ? \$2 : m} END {printf \"%d\", m}" /proc/cpuinfo 2>/dev/null || true)
+  if [ -n "$sf_freq" ] && [ ! -e /run/skillfish-cpu-applied ] &&
+     { [ "${sf_ran:-0}" -gt 0 ] || [ "${sf_mhz:-0}" -gt 3550 ]; } 2>/dev/null; then
+    {
+      echo "frequency=$sf_freq"
+      echo "scale=$(sf_num scale /etc/bc250-smu-oc.conf)"
+      echo "max_temperature=$(sf_num max_temperature /etc/bc250-smu-oc.conf)"
+      echo "stamp=1"
+    } > /run/skillfish-cpu-applied
+  fi
+  if [ -n "$sf_freq" ] && [ "$sf_freq" = "$sf_ours" ] && [ "${sf_target:-0}" -gt "$sf_freq" ]; then
+    sed -i "s/^frequency[[:space:]]*=.*/frequency = $sf_target/" /etc/bc250-smu-oc.conf
+    # the guard still owes those MHz: it gives them back when the board is cool
+    printf "obiettivo=%s\nnostro=1\n" "$sf_target" > /run/skillfish-thermal-guard
+    echo "skillfish-base: the CPU clock you chose, $sf_target MHz, is back in /etc/bc250-smu-oc.conf"
+  fi
+  rm -f /var/lib/skillfish/thermal-guard
+  systemctl try-restart skillfish-thermal-guard.service >/dev/null 2>&1 || true
+fi
+# END guard-migration
+
 # The 8-core unlock done BEFORE the bootloader (Hexxeh's EFI program, MIT):
 # only on a BC-250, only where the user opted into the unlock, only with an
 # ESP. Verified with a cold boot on the dev board (BIOS P3.00): one OS boot

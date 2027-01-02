@@ -2024,6 +2024,22 @@ def _plain_curve(c):
         return []
 
 
+# What the processor runs when nobody has set anything since power on.
+STOCK_CPU = (3500, 0)
+
+
+def _unit_says(what, unit):
+    return subprocess.run(["systemctl", what, unit], capture_output=True, text=True).stdout.strip()
+
+
+def _until_restart(p):
+    """Whether the next boot forgets a part of this profile."""
+    if p.get("tetto") and _unit_says("is-enabled", "skillfish-vf-governor.service") != "enabled":
+        return True
+    return (bool(p.get("cpu")) and (p["cpu"], p.get("scale", 0)) != STOCK_CPU
+            and _unit_says("is-enabled", "bc250-smu-oc.service") != "enabled")
+
+
 def _profile_in_use(p, now, bc250):
     """Whether the machine is running this profile. Same rule as the Control Center."""
     if now["scx"] != bool(p.get("scx")) or now["ventola"] != p.get("ventola"):
@@ -2034,6 +2050,11 @@ def _profile_in_use(p, now, bc250):
     if not bc250:
         return True
     if now["tetto"] != p.get("tetto") or (p.get("cpu") and now["cpu"] != p["cpu"]):
+        return False
+    # the files say what was chosen, these two whether somebody is following them
+    if not now.get("gov", True) and p.get("tetto"):
+        return False
+    if not now.get("oc", True) and p.get("cpu") and (p["cpu"], p.get("scale", 0)) != STOCK_CPU:
         return False
     return all(k not in p or p[k] == now[k] for k in ("scale", "temp"))
 
@@ -2052,10 +2073,11 @@ def cc_profili():
     g = _cc_conf_governor()
     fan = ventola_conf() or {}
     mhz, scale, temp = _cpu_on_disk()
-    scx_on = subprocess.run(["systemctl", "is-enabled", "skillfish-scx.path"],
-                            capture_output=True, text=True).stdout.strip() == "enabled"
+    scx_on = _unit_says("is-enabled", "skillfish-scx.path") == "enabled"
     stato = {"tetto": int(g.get("freq_max", 0) or 0), "cpu": mhz, "scale": scale, "temp": temp,
-             "ventola": fan.get("preset", ""), "curva": fan.get("curva") or [], "scx": scx_on}
+             "ventola": fan.get("preset", ""), "curva": fan.get("curva") or [], "scx": scx_on,
+             "gov": _unit_says("is-active", "skillfish-vf-governor.service") == "active",
+             "oc": os.path.exists("/run/skillfish-cpu-applied")}
     bc250 = e_bc250()
     attivo = next((k for k, p in profili.items() if _profile_in_use(p, stato, bc250)), None)
     return {"ok": True, "profili": profili, "stato": stato, "attivo": attivo, "bc250": bc250}
@@ -2083,7 +2105,7 @@ def cc_profilo_applica(chiave):
         if p["scx"]:
             # switching it off where it does not exist is not a failure
             done.append(("Scheduler", r))
-    return _all_done(done, profilo=chiave)
+    return _all_done(done, profilo=chiave, until_restart=bool(bc250 and _until_restart(p)))
 
 
 def launch_app(cmd):

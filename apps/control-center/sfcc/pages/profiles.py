@@ -63,6 +63,10 @@ def curva_ventola(p):
     return PRESET_VENTOLA.get(p.get("ventola")) or p.get("curva") or []
 
 
+# What the processor runs when nobody has set anything since power on.
+CPU_DI_SERIE = (3500, 0)
+
+
 def in_uso(p, att, bc250=True):
     """Whether the machine is running this profile right now."""
     if att["scx"] != bool(p.get("scx")) or att["ventola"] != p.get("ventola"):
@@ -72,6 +76,12 @@ def in_uso(p, att, bc250=True):
     if not bc250:
         return True
     if att["tetto"] != p.get("tetto") or (p.get("cpu") and att["cpu"] != p["cpu"]):
+        return False
+    # The files say what was chosen. With the governor off nobody follows that
+    # ceiling, and a clock never applied since power on is not there.
+    if not att.get("gov", True) and p.get("tetto"):
+        return False
+    if not att.get("oc", True) and p.get("cpu") and (p["cpu"], p.get("scale", 0)) != CPU_DI_SERIE:
         return False
     return all(k not in p or p[k] == att[k] for k in ("scale", "temp"))
 
@@ -116,8 +126,22 @@ class Pagina(PaginaBase):
         f = leggi_json(VENTOLA_CONF, {})
         mhz, scale, temp = cpu_su_disco(leggi_testo("/etc/bc250-smu-oc.conf"))
         rc, en, _ = sh("systemctl is-enabled skillfish-scx.path 2>/dev/null", 5)
+        _rc, gov, _ = sh("systemctl is-active skillfish-vf-governor.service 2>/dev/null", 5)
         return {"tetto": int(g.get("freq_max", 0) or 0), "cpu": mhz, "scale": scale, "temp": temp,
-                "ventola": f.get("preset", ""), "curva": f.get("curva") or [], "scx": en == "enabled"}
+                "ventola": f.get("preset", ""), "curva": f.get("curva") or [], "scx": en == "enabled",
+                "gov": gov == "active", "oc": bool(leggi_testo("/run/skillfish-cpu-applied"))}
+
+    def _solo_per_ora(self, p):
+        """Whether the next boot forgets a part of this profile: the governor and the
+        clock of the CPU come back only if they were told to, in the Tuner."""
+        if not self.finestra.bc250:
+            return False
+        def al_boot(unita):
+            return sh("systemctl is-enabled %s 2>/dev/null" % unita, 5)[1].strip() == "enabled"
+        if p.get("tetto") and not al_boot("skillfish-vf-governor.service"):
+            return True
+        return (bool(p.get("cpu")) and (p["cpu"], p.get("scale", 0)) != CPU_DI_SERIE
+                and not al_boot("bc250-smu-oc.service"))
 
     def _rifai(self):
         vecchio = self.griglia
@@ -166,7 +190,11 @@ class Pagina(PaginaBase):
         except Annullato:
             self.toast(L("autenticazione annullata", "authentication cancelled"))
             return
-        self.toast(("; ".join(errori)) if errori else L("Profilo «%s» applicato", "Profile «%s» applied") % nome_profilo(k, p), 7)
+        esito = L("Profilo «%s» applicato", "Profile «%s» applied") % nome_profilo(k, p)
+        if not errori and self._solo_per_ora(p):
+            esito += ". " + L("Vale fino al riavvio: per tenerlo, nel Tuner accendi il governor e premi «Salva al boot».",
+                              "It lasts until the next restart: to keep it, switch the governor on in the Tuner and press “Save at boot”.")
+        self.toast("; ".join(errori) if errori else esito, 7)
         self._rifai()
 
     def _manda(self, **kw):

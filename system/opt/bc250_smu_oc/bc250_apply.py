@@ -79,6 +79,48 @@ def smu_lock(wait=3.0):
         os.close(fd)
 
 
+# What the processor is running, as far as we know: written after every success,
+# gone at every boot with the rest of /run. The configuration file cannot say it:
+# it holds what was chosen, and only "Save at boot" applies it again. The thermal
+# guard works from here, and so does the order of the two commands below.
+APPLIED = "/run/skillfish-cpu-applied"
+
+
+def applied_frequency():
+    """The clock set since the board was switched on, or None."""
+    try:
+        with open(APPLIED, encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("frequency="):
+                    return int(line.split("=", 1)[1])
+    except (OSError, ValueError):
+        # nothing applied yet
+        return None
+    return None
+
+
+def write_applied(frequency, scale, max_temp):
+    """Written aside and renamed: the guard reads it at any moment."""
+    try:
+        with open(APPLIED + ".tmp", "w", encoding="utf-8") as f:
+            f.write(f"frequency={frequency}\nscale={scale}\n"
+                    f"max_temperature={max_temp}\nstamp={time.time_ns()}\n")
+        os.replace(APPLIED + ".tmp", APPLIED)
+    except OSError as e:
+        print(f"could not write {APPLIED}: {e}", file=sys.stderr)
+
+
+def set_clock(smu, frequency, scale, before):
+    """⚠️ Going down, the clock first. A deeper undervolt belongs to the lower clock
+    it was asked with: sent before it, the board ran it at the old one."""
+    if before is not None and frequency < before:
+        smu.q3_0x8f_set_max_cpu_boost_clk(frequency)
+        smu.q3_0x50_scale_f_vid_curve(scale)
+    else:
+        smu.q3_0x50_scale_f_vid_curve(scale)
+        smu.q3_0x8f_set_max_cpu_boost_clk(frequency)
+
+
 def apply_config(path):
     frequency, scale, max_temp = get_config(path)
 
@@ -111,8 +153,8 @@ def apply_config(path):
 
             smu.disable_extra_cpu_gpu_voltage(True)
 
-            smu.q3_0x50_scale_f_vid_curve(scale)
-            smu.q3_0x8f_set_max_cpu_boost_clk(frequency)
+            set_clock(smu, frequency, scale, applied_frequency())
+            write_applied(frequency, scale, max_temp)
         finally:
             smu.close()
 

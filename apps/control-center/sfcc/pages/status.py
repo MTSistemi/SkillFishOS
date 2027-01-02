@@ -362,7 +362,8 @@ class Pagina(PaginaBase):
         self.r_cpu_thread.setText("%d %s" % (n, L("attivi", "online")))
         t = gradi_cpu()
         self.r_cpu_c.setText("%.0f °C" % (t / 1000.0) if t else "—")
-        m = re.search(r"frequency\s*=\s*(\d+)", leggi_testo("/etc/bc250-smu-oc.conf"))
+        # what was applied since power on, not what is written for the next boot
+        m = re.search(r"frequency\s*=\s*(\d+)", leggi_testo("/run/skillfish-cpu-applied"))
         self.r_cpu_oc.setText("%s MHz" % m.group(1) if m else "—")
 
         cu = leggi_json(CU_STATO, {})

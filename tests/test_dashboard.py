@@ -185,9 +185,24 @@ def test_a_profile_keeps_the_undervolt_it_was_saved_with(dash, monkeypatch):
     monkeypatch.setattr(dash, "_cpu_on_disk", lambda: (3500, 0, 95))
     monkeypatch.setattr(dash, "cc_profili", lambda: {"profili": {"mine": {
         "cpu": 3800, "scale": -16, "temp": 90, "ventola": "personalizzata", "curva": [[30, 20], [80, 100]], "scx": False}}})
-    assert dash.cc_profilo_applica("mine")["ok"]
+    monkeypatch.setattr(dash, "_unit_says", lambda what, unit: "disabled")
+    r = dash.cc_profilo_applica("mine")
+    assert r["ok"] and r["until_restart"]
     assert seen[0] == {"cmd": "apply-cpu", "mhz": 3800, "scale": -16, "temp": 90}
     assert seen[1]["curva"] == [[30, 20], [80, 100]]
+
+
+def test_a_profile_nobody_follows_is_not_the_active_one(dash, monkeypatch):
+    p = {"tetto": 2100, "cpu": 3800, "ventola": "x", "scx": False}
+    now = dict(p, scale=0, temp=95, curva=[])
+    assert dash._profile_in_use(p, dict(now, gov=True, oc=True), True)
+    assert not dash._profile_in_use(p, dict(now, gov=False, oc=True), True)
+    assert not dash._profile_in_use(p, dict(now, gov=True, oc=False), True)
+    monkeypatch.setattr(dash, "_unit_says", lambda what, unit: "disabled")
+    assert dash._until_restart(p) and dash._until_restart({"tetto": 2100})
+    assert not dash._until_restart({"cpu": 3500})
+    monkeypatch.setattr(dash, "_unit_says", lambda what, unit: "enabled")
+    assert not dash._until_restart(p)
 
 
 # ---- files written for the user ----

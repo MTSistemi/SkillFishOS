@@ -3,10 +3,14 @@ import importlib.machinery
 import importlib.util
 import pathlib
 import re
+import sys
 
 import pytest
 
-HUB = pathlib.Path(__file__).resolve().parents[1] / "apps" / "hub" / "skillfish-hub"
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+HUB = ROOT / "apps" / "hub" / "skillfish-hub"
+# what the Hub imports from /usr/share/skillfish
+sys.path.insert(0, str(ROOT / "system" / "usr" / "share" / "skillfish"))
 
 
 @pytest.fixture(scope="module")

@@ -69,7 +69,8 @@ curve that boots:
 
 1. the current (known good) curve is copied aside;
 2. the candidate is written and the governor told to read it (a restart if the curve is new, a reload otherwise);
-3. the known good curve is written back at once;
+3. once the governor says it has read it (`/run/skillfish-vf-governor.stato`), the
+   known good curve is written back;
 4. the window counts down 25 seconds; Keep writes the candidate for good,
    anything else (including the board dying) leaves the good curve on disk.
 

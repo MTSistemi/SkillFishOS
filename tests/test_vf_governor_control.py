@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import subprocess
 import sys
 import types
 
@@ -411,6 +412,53 @@ def test_unreadable_temperature_lowers_the_ceiling(rig):
     assert r.g.tetto < 1700
 
 
+def test_a_blind_governor_brings_the_clock_down_in_the_end(rig):
+    # Neither the power nor the temperature: a reset of the GPU, and it is left alone
+    # while it lasts. After half a minute it is not a reset, and 2100 is no place to be.
+    r = rig()
+    r.ticks(3, load=100)
+    hwmon = r.chip.hwmon
+    r.gov.hwmon = lambda name: None if name in ("temp1_input", "power1_average") else hwmon(name)
+    r.ticks(100)                            # 20 s
+    assert r.g.applicata == 2100
+    r.ticks(100)
+    assert r.g.applicata == 350 and r.chip.short == []
+    r.gov.hwmon = hwmon
+    r.ticks(400)
+    assert r.g.applicata > 1000
+
+
+def test_the_curve_in_use_is_told_before_the_idle_board_is_measured(rig, monkeypatch):
+    r = rig()
+    told = []
+    os.unlink(r.gov.STATO)
+    monkeypatch.setattr(r.gov.Governor, "calibra",
+                        lambda self: told.append(json.load(open(r.gov.STATO, encoding="utf-8"))) or 10.0)
+    r.gov.Governor(r.conf, False, False)
+    assert told[0]["curva"] == [list(p) for p in r.conf["curva"]] and told[0]["pid"] == os.getpid()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs sh")
+def test_without_the_command_of_our_kernel_nothing_is_taken_over(tmp_path):
+    with open(os.path.join(BIN, "../lib/skillfish-vf-governor/stock-governor"), encoding="utf-8") as f:
+        s = f.read()
+    node = "/sys/kernel/debug/dri/0000:01:00.0/amdgpu_smu_send_raw"
+    assert node in s
+    script = tmp_path / "s"
+    script.write_text(s.replace(node, str(tmp_path / "node")).replace("sleep 0.1", "sleep 0"))
+
+    def check():
+        return subprocess.run(["sh", str(script), "check"], capture_output=True, text=True)
+    r = check()
+    assert r.returncode == 1 and "SkillFishOS kernel" in r.stderr
+    (tmp_path / "node").write_text("")
+    assert check().returncode == 0
+    unit = os.path.join(BIN, "../../lib/systemd/system/skillfish-vf-governor.service")
+    with open(unit, encoding="utf-8") as f:
+        steps = [x.split()[-1] for x in f if x.startswith("ExecStartPre=")]
+    assert steps == ["check", "claim"]
+
+
 def test_ceiling_does_not_climb_back_blind(rig):
     r = rig()
     r.ticks(3, load=100)
@@ -523,6 +571,8 @@ def dog(monkeypatch, tmp_path):
     wd = load("skillfish-vf-watchdog")
     for name in ("BATTITO", "USCITA", "LUCCHETTO", "AVVISO"):
         monkeypatch.setattr(wd, name, str(tmp_path / name))
+    (tmp_path / "node").write_text("")
+    monkeypatch.setattr(wd, "NODO_SMU", str(tmp_path / "node"))
     acts = []
     state = types.SimpleNamespace(temp=50, parks=True)
     monkeypatch.setattr(wd, "gradi", lambda: state.temp)
@@ -592,6 +642,15 @@ def test_watchdog_insists_when_the_board_does_not_go_down(dog):
     for t in range(17, 60):
         dog.g.giro(t)
     assert dog.acts == ["fermo"] * 4
+
+
+def test_watchdog_has_nothing_to_insist_with_on_another_kernel(dog, tmp_path):
+    (tmp_path / "node").unlink()
+    dog.beat.write_text("1 2100")
+    dog.state.parks = False
+    for t in range(70):
+        dog.g.giro(t)
+    assert dog.acts == ["fermo"] * 2      # once a minute, not every five seconds
 
 
 def watchdog_on(r, monkeypatch):
@@ -939,5 +998,6 @@ def test_the_state_file_goes_away_on_a_clean_exit(rig):
 def test_a_dry_run_says_nothing(rig):
     r = rig()
     r.g.prova = True
+    os.unlink(r.gov.STATO)
     r.g.scrivi_stato()
     assert not os.path.exists(r.gov.STATO)
