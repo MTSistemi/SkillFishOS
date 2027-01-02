@@ -11,6 +11,7 @@ import sys
 import tarfile
 import threading
 import time
+import types
 
 import pytest
 
@@ -433,6 +434,7 @@ def test_saving_and_applying_a_profile_keeps_curve_and_undervolt(profiles, tmp_p
     saved = json.loads((tmp_path / "mine.json").read_text())["mine"]
     assert saved["curva"] == [[40, 30], [80, 100]] and saved["scale"] == -10 and saved["temp"] == 90
     p._applica("mine")
+    spin(lambda: not p._in_corso)
     sent = {a["cmd"]: a for a in w.demone.asked}
     assert sent["ventola"]["dati"]["curva"] == [[40, 30], [80, 100]]
     assert (sent["apply-cpu"]["mhz"], sent["apply-cpu"]["scale"], sent["apply-cpu"]["temp"]) == (3700, -10, 90)
@@ -446,7 +448,9 @@ def test_a_profile_the_next_boot_forgets_says_so(profiles, monkeypatch, enabled)
     said = []
     monkeypatch.setattr(p, "toast", lambda text, *a: said.append(text))
     p._applica("prestazioni")
-    assert any(x in said[0] for x in ("until the next restart", "fino al riavvio")) is not enabled
+    spin(lambda: not p._in_corso)
+    assert any(x in said[-1] for x in ("until the next restart", "fino al riavvio")) is not enabled
+    assert p.griglia.isEnabled()
 
 
 def test_going_back_from_a_trial_does_not_hold_the_window(window, monkeypatch):
@@ -477,8 +481,83 @@ def test_a_profile_of_the_same_name_is_not_replaced_without_asking(profiles, mon
 
 def test_a_refused_password_is_asked_once_per_profile(profiles):
     w = profiles("profili", answers={k: {"ok": False, "annullato": True} for k in ("gov-set", "apply-cpu", "ventola", "scx-set")})
-    w.pagine["profili"]._applica("equilibrato")
+    p = w.pagine["profili"]
+    p._applica("equilibrato")
+    p._applica("equilibrato")            # a second click while the first is at work
+    spin(lambda: not p._in_corso)
     assert w.demone.names() == ["gov-set"]
+
+
+def test_switching_the_engine_does_not_hold_the_window(window):
+    threads = []
+
+    def service(kw):
+        threads.append(threading.current_thread() is threading.main_thread())
+        return {"ok": True}
+    w = window("ai", answers={"servizio": service})
+    a = w.pagine["ai"]
+    a._accendi(False)
+    assert not a.acceso.isEnabled()
+    spin(lambda: not a.occupato)
+    assert threads == [False] and w.demone.asked[-1]["azione"] == "stop"
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_ai_mode_says_when_nothing_would_be_left_running(window, monkeypatch, on):
+    a = window("ai").pagine["ai"]
+    asked = []
+    monkeypatch.setattr(module("ai"), "rete_della_sessione", lambda: "")
+    monkeypatch.setattr(QMessageBox, "question", lambda s, t, text, *k: asked.append(text) or QMessageBox.StandardButton.No)
+    a.livello.blockSignals(True)
+    a.livello.setCurrentIndex(a.livello.findData("studio"))
+    a.acceso.setChecked(on)
+    a._ai_mode()
+    assert ("Unsloth Studio" in asked[0]) is not on
+
+
+def test_a_slow_sampler_is_kept_until_it_ends(window, monkeypatch):
+    """Let go while it runs, Qt ended the whole program."""
+    monitor = module("monitor")
+    gate, reading = threading.Event(), threading.Event()
+
+    def slow_reading(bc250):
+        reading.set()
+        gate.wait(20)
+        return {}
+    monkeypatch.setattr(monitor, "leggi_tutto", slow_reading)
+    m = window("monitor").pagine["monitor"]
+    s = m.campionatore
+    spin(reading.is_set)
+    monkeypatch.setattr(s, "wait", lambda ms=0: False)
+    m._ferma_campionatore()
+    assert m.campionatore is None and s in monitor._ending
+    gate.set()
+    spin(lambda: s not in monitor._ending)
+
+
+def test_a_sampler_that_ends_at_the_last_moment_is_not_kept(window, monkeypatch):
+    monitor = module("monitor")
+    monkeypatch.setattr(monitor, "leggi_tutto", lambda bc250: {})
+    m = window("monitor").pagine["monitor"]
+    s = m.campionatore
+    spin(s.isRunning)
+    really = s.wait
+    monkeypatch.setattr(s, "wait", lambda ms=0: really(5000) and False)      # gone, but the answer was "not yet"
+    m._ferma_campionatore()
+    assert s not in monitor._ending
+
+
+def test_a_name_that_was_not_saved_is_not_shown(window, monkeypatch):
+    fan = module("fan")
+    monkeypatch.setattr(fan.QInputDialog, "getText", lambda *a, **k: ("Front", True))
+    w = window("ventola", answers={"ventola": lambda kw: {"ok": False, "err": "no"}})
+    f = w.pagine["ventola"]
+    f.grafico.serie["a.1:temp1"] = s = {"etichetta": "Temp 1", "visibile": True}
+    monkeypatch.setattr(f, "_tessera", lambda k: types.SimpleNamespace(aggiorna=lambda s: None))
+    f._rinomina_serie("a.1:temp1")
+    spin(lambda: w.demone.asked)
+    spin(lambda: not cc_helper.lavori_in_corso())
+    assert s["etichetta"] == "Temp 1" and w.demone.asked[-1]["dati"] == {"a.1:temp1": "Front"}
 
 
 # --------------------------------------------------------------------- games --
@@ -827,18 +906,18 @@ def snapshots_page(window, monkeypatch, **where):
 
 def test_a_system_without_snapshots_promises_none(window, monkeypatch):
     s, text = snapshots_page(window, monkeypatch, fs="ext4")
-    assert "ext4" in text and not s.bcrea.isEnabled() and not s.schede.isTabEnabled(1)
+    assert "ext4" in text and not s.bcrea.isEnabled() and not s.schede.isTabVisible(1)
 
 
 def test_a_closed_disk_is_not_a_disk_without_snapshots(window, monkeypatch):
     s, text = snapshots_page(window, monkeypatch, live=True, chiusi=["/dev/sda3"])
     assert not s.chiuso.isHidden() and "/dev/sda3" in s.chiuso_testo.text()
-    assert "btrfs" not in text and not s.bcrea.isEnabled()
+    assert "btrfs" not in text and not s.bcrea.isEnabled() and s.lista.itemAt(0).widget().isHidden()
 
 
 def test_the_normal_system_sees_neither_notice(window, monkeypatch):
     s, _text = snapshots_page(window, monkeypatch)
-    assert s.chiuso.isHidden() and s.bcrea.isEnabled() and s.schede.isTabEnabled(1)
+    assert s.chiuso.isHidden() and s.bcrea.isEnabled() and s.schede.isTabVisible(1)
 
 
 def test_a_snapshot_is_made_off_the_gui_thread(window, monkeypatch):

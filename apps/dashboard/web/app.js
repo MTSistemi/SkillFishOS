@@ -985,7 +985,8 @@ const RENDER = {
         // board and closes what they have open, without saving. Remotely you
         // cannot see whether someone is there: the question is the only defence
         // we have.
-        if (!s.ai_mode && !confirm(T("x_aimode_ask"))) return;
+        if (!s.ai_mode && !confirm(T("x_aimode_ask") + ((s.livello || "studio") === "studio" && !s.running
+          ? "\n\n" + sfC("Careful: the level chosen is “Studio on”, but Unsloth Studio is off. With the desktop off no model will answer: turn it on first, or choose a level with the engine alone.") : ""))) return;
         await action("/api/ai/mode", { azione: s.ai_mode ? "off" : "on" },
                      T(s.ai_mode ? "x_aimode_off" : "x_aimode_on"));
         setTimeout(refresh, 3000);

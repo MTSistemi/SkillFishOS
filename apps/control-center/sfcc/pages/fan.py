@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox,
 
 from .. import style
 from ..common import VENTOLA_CONF, VENTOLA_STATO, L, Aiuto, data_file, leggi_json, ventola_viva
+from ..helper import in_sfondo
 from ..window import PaginaBase
 from ..chart import CurvaVentola, Grafico, GraficoSingolo
 from ..style import Tessera, intestazione
@@ -584,10 +585,16 @@ class Pagina(PaginaBase):
                                          L("Come si chiama davvero questo sensore?", "What is this sensor really called?"), text=s["etichetta"])
         if not ok or not nuovo.strip():
             return
-        self.etichette[k] = nuovo.strip()[:40]
-        s["etichetta"] = nuovo.strip()[:40]
-        self._tessera(k).aggiorna(s)
-        self.demone.cmd(cmd="ventola", azione="etichette", dati=self.etichette)
+        nuovo = nuovo.strip()[:40]
+
+        def fatto(r):
+            if not r.get("ok"):
+                self.toast(r.get("err") or L("non riuscito", "failed"))
+                return
+            self.etichette[k] = s["etichetta"] = nuovo
+            self._tessera(k).aggiorna(s)
+        # only this one: the helper adds it to the names there are
+        in_sfondo(lambda: self.demone.cmd(cmd="ventola", azione="etichette", dati={k: nuovo}), fatto, self)
 
     def _apri_serie(self, k):
         s = self.grafico.serie.get(k)

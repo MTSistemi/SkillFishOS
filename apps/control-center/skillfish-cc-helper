@@ -880,7 +880,7 @@ def thermal_guard(limit):
     if not _unit("is-enabled", unit):
         sh("systemctl enable --now " + unit)
     sh("systemctl restart " + unit)
-    return True
+    return _unit("is-active", unit)
 
 
 def thermal_guard_get():

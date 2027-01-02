@@ -365,7 +365,8 @@ class Pagina(PaginaBase):
                 "%s è cifrato: finché è chiuso non si vede il sistema che contiene, né i suoi snapshot. Aprilo dal gestore dei file, con un clic sul disco nella colonna a sinistra e la sua password, poi premi «Guarda di nuovo».",
                 "%s is encrypted: while it is closed, neither the system on it nor its snapshots can be seen. Open it from the file manager, with a click on the disk in the column on the left and its password, then press «Look again».")
                 % ", ".join(self.posto["chiusi"]))
-        self.schede.setTabEnabled(1, not self.posto["fs"])
+        # the schedule is about the btrfs of the system in use
+        self.schede.setTabVisible(1, not self.posto["fs"] and not self.posto["live"])
         if self.daparte:
             indietro = self._indietro()
             if indietro:
@@ -389,6 +390,7 @@ class Pagina(PaginaBase):
             e = QLabel(testo)
             e.setWordWrap(True)
             e.setObjectName("quieto")
+            e.setVisible(not self.posto["chiusi"])      # the notice above says it already
             self.lista.addWidget(e)
         for i, s in enumerate(self.snap):
             riga = QFrame()
