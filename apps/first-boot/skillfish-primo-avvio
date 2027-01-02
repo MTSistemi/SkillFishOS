@@ -30,11 +30,11 @@ import sys
 import threading
 import traceback
 
-from PyQt6.QtCore import QEventLoop, Qt, QTimer
+from PyQt6.QtCore import QEventLoop, QSize, Qt, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QHBoxLayout,
                              QLabel, QMessageBox, QProgressBar, QPushButton,
-                             QScrollArea, QStackedWidget,
+                             QScrollArea, QSizePolicy, QStackedWidget, QToolButton,
                              QVBoxLayout, QWidget)
 
 sys.path.insert(0, "/usr/share/skillfish")
@@ -63,6 +63,10 @@ ICONA = "/usr/share/icons/hicolor/256x256/apps/skillfishos.png"
 CONTROL_CENTER = "/usr/local/bin/skillfish-control-center"
 ZITTO = os.path.expanduser("~/.config/skillfish-primo-avvio-zitto")
 
+THEME = "/usr/local/bin/skillfish-theme"
+LOOKS = "/usr/share/plasma/look-and-feel/org.skillfish.%s/contents/previews/preview.png"
+IN_USE = ""
+
 FONDO = "#15110d"
 SCHEDA = "#1f1913"
 BORDO = "#33291f"
@@ -78,6 +82,7 @@ try:
     from palette import PALETTE as _P, qt_palette, restyle
     FONDO, SCHEDA, BORDO, TESTO, TESTO_2, TESTO_3, OTTONE, VERDE, ROSSO = (
         _P[k] for k in ("bg", "card", "border", "text", "text2", "text3", "accent", "good", "bad"))
+    IN_USE = _P["name"]
 except Exception:
     qt_palette = None
 
@@ -106,6 +111,12 @@ QPushButton {
     padding: 8px 20px;
 }
 QPushButton:hover { background: #261f18; }
+QToolButton {
+    background: %(scheda)s; border: 1px solid %(bordo)s; border-radius: 8px; padding: 6px 4px;
+}
+QToolButton:hover { background: #261f18; }
+QToolButton:focus { border: 1px solid %(testo2)s; }
+QToolButton:checked { border: 2px solid %(ottone)s; color: %(ottone)s; font-weight: bold; }
 QPushButton#primario {
     background: %(ottone)s; color: #1a130a; font-weight: bold;
     border: 1px solid %(ottone)s;
@@ -169,10 +180,18 @@ class VoceApp(QFrame):
         return self.id if self.casella.isChecked() else None
 
 
+def themes():
+    """Our themes that are installed, each with its picture."""
+    if not os.path.exists(THEME):
+        return []
+    return [(n, LOOKS % n) for n in ("steampunk", "abyss", "coral", "medusa", "pearl") if os.path.exists(LOOKS % n)]
+
+
 class PaginaScelta(QWidget):
-    def __init__(self, avanti):
+    def __init__(self, avanti, dress=None):
         super().__init__()
         self.voci = []
+        self.looks = []
         v = QVBoxLayout(self)
         v.setContentsMargins(24, 20, 24, 18)
         v.setSpacing(12)
@@ -203,11 +222,40 @@ class PaginaScelta(QWidget):
 
         area = QScrollArea()
         area.setWidgetResizable(True)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         area.setFrameShape(QFrame.Shape.NoFrame)
         dentro = QWidget()
         dv = QVBoxLayout(dentro)
         dv.setContentsMargins(0, 0, 8, 0)
         dv.setSpacing(6)
+
+        there = themes() if dress else []
+        if len(there) > 1:
+            c = QLabel(L("Tema", "Theme"))
+            c.setObjectName("cat")
+            dv.addSpacing(8)
+            dv.addWidget(c)
+            e = QLabel(L("I colori del desktop. Puoi cambiarli quando vuoi: Control Center, pagina Stato.",
+                         "The colours of the desktop. You can change them whenever you like: Control Center, Status page."))
+            e.setObjectName("catsub")
+            e.setWordWrap(True)
+            dv.addWidget(e)
+            row = QHBoxLayout()
+            row.setSpacing(6)
+            for name, picture in there:
+                b = QToolButton()
+                b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+                b.setText(name.capitalize())
+                b.setAccessibleName(L("Tema", "Theme") + " " + name.capitalize())
+                b.setIcon(QIcon(picture))
+                b.setIconSize(QSize(96, 54))
+                b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)    # five in a row, whatever the style asks for
+                b.setCheckable(True)
+                b.setChecked(name == IN_USE)
+                b.clicked.connect(lambda _c=False, n=name: dress(n))
+                self.looks.append(b)
+                row.addWidget(b, 1)
+            dv.addLayout(row)
 
         for cat in catalogo():
             c = QLabel(L(cat.get("nome_it"), cat.get("nome_en")) or cat.get("id", ""))
@@ -271,6 +319,10 @@ class PaginaScelta(QWidget):
 
     def scelte(self):
         return [s for s in (v.scelta() for v in self.voci) if s]
+
+    def segna(self, chosen):
+        for v in self.voci:
+            v.casella.setChecked(v.id in chosen)
 
 
 def this_boot():
@@ -529,13 +581,28 @@ class Finestra(QWidget):
             self.setWindowIcon(QIcon(ICONA))
 
         self.pile = QStackedWidget()
-        self.scelta = PaginaScelta(self.installa)
+        self.scelta = PaginaScelta(self.installa, self.dress)
         self.avanz = PaginaAvanzamento(self.chiudi)
         self.pile.addWidget(self.scelta)
         self.pile.addWidget(self.avanz)
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.addWidget(self.pile)
+
+    def dress(self, name):
+        """Another theme: the desktop changes, then this window opens again in its
+        colours, with the same boxes ticked."""
+        self.scelta.setEnabled(False)
+        done = None if name == IN_USE else run_aside([THEME, name])
+        self.scelta.setEnabled(True)
+        if done is not None and not isinstance(done, OSError) and done.returncode == 0:
+            os.execv(sys.executable, [sys.executable, os.path.abspath(__file__), "--chosen", *self.scelta.scelte()])
+            return
+        for b, (n, _picture) in zip(self.scelta.looks, themes()):
+            b.setChecked(n == IN_USE)
+        if done is not None:
+            QMessageBox.warning(self, L("Non ci riesco", "Cannot do that"),
+                                str(done) if isinstance(done, OSError) else (done.stderr or "").strip() or L("errore sconosciuto", "unknown error"))
 
     def installa(self, scelte):
         """Pass the choices to the system service, the only one that installs."""
@@ -625,6 +692,8 @@ def main():
     if os.path.exists(ICONA):
         app.setWindowIcon(QIcon(ICONA))
     f = Finestra()
+    if sys.argv[1:2] == ["--chosen"]:    # back from a change of theme
+        f.scelta.segna(sys.argv[2:])
     # If the choice has already been made (the user closed while it was
     # downloading, or rebooted), reopen straight on the progress: asking again
     # what they want, while the service is already downloading, would be a

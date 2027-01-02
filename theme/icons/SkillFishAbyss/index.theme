@@ -3,7 +3,7 @@ Name=SkillFish Abyss
 Comment=Dark icons for the system and the SkillFishOS apps; every other app keeps its own
 Inherits=breeze-dark,hicolor
 Example=skillfish-hub
-Directories=22x22/apps,32x32/apps,48x48/apps,64x64/apps,128x128/apps,256x256/apps,512x512/apps,scalable/apps,scalable/places
+Directories=22x22/apps,32x32/apps,48x48/apps,64x64/apps,128x128/apps,256x256/apps,512x512/apps,22x22/places,scalable/apps,scalable/places
 
 [22x22/apps]
 Size=22
@@ -39,6 +39,13 @@ Context=Applications
 Size=512
 Type=Fixed
 Context=Applications
+
+[22x22/places]
+Size=22
+MinSize=8
+MaxSize=24
+Type=Scalable
+Context=Places
 
 [scalable/apps]
 Size=64

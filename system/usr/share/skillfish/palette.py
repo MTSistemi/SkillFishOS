@@ -3,7 +3,9 @@
 
 Three cases:
   - our brass theme (SkillFish Steampunk): the palette our windows always had;
-  - our dark theme (SkillFish Abyss): graphite and teal;
+  - our other themes: Abyss (graphite and teal), Coral (carbon and red), Medusa
+    (indigo and violet), Pearl (light). theme/make-theme.py makes their colour
+    schemes out of these same palettes;
   - any other KDE colour scheme, dark or light: the palette is worked out from
     that scheme, and every text is checked for contrast against its background.
 
@@ -56,8 +58,57 @@ ABYSS = {
     "grid": "#2b323c", "grid_hi": "#3a4350",
 }
 
-OURS = {"SkillFishSteampunk": BRASS, "SkillFishAbyss": ABYSS}
-LOOKS = {"org.skillfish.steampunk": BRASS, "org.skillfish.abyss": ABYSS}
+CORAL = {
+    "name": "coral", "dark": True,
+    "bg": "#151315", "side": "#100e10", "inset": "#0e0c0e",
+    "card": "#1e1a1d", "card_hi": "#262125",
+    "border": "#352d32", "border_hi": "#4d4248", "field_border": "#42383e",
+    "text": "#f2ebeb", "text2": "#b3a5a8", "text3": "#8d7f83",
+    "accent": "#ff6b5c", "accent_dim": "#a8402f", "accent_hi": "#ff9d8f", "on_accent": "#2a0805",
+    "button": "#2b2529", "button_hi": "#373035", "button_lo": "#201b1e",
+    "primary": "#50231d", "primary_hi": "#652d25", "primary_text": "#ffded8",
+    "selected": "#33201f", "rec": "#b3303a",
+    "good": "#74c98a", "warn": "#f2ab5a", "bad": "#f0577e", "info": "#74bdf0", "violet": "#b79af0",
+    "teal": "#58cdbf", "blue": "#7aa5ec", "yellow": "#e6cc62", "copper": "#d09472", "pink": "#e08fc8",
+    "lime": "#aad66c", "sand": "#e3cdb4",
+    "grid": "#352d32", "grid_hi": "#483d43",
+}
+
+MEDUSA = {
+    "name": "medusa", "dark": True,
+    "bg": "#13111f", "side": "#0e0c18", "inset": "#0d0b16",
+    "card": "#1b182b", "card_hi": "#241f39",
+    "border": "#302b4a", "border_hi": "#473f6c", "field_border": "#3c355a",
+    "text": "#ece9f8", "text2": "#a8a2c4", "text3": "#837da2",
+    "accent": "#a07bff", "accent_dim": "#6044ad", "accent_hi": "#c5abff", "on_accent": "#140a2e",
+    "button": "#272142", "button_hi": "#322b53", "button_lo": "#1e1930",
+    "primary": "#36266d", "primary_hi": "#443087", "primary_text": "#e8dfff",
+    "selected": "#261e46", "rec": "#b3303a",
+    "good": "#66d0a0", "warn": "#f2a266", "bad": "#f26a86", "info": "#5fcdf5", "violet": "#c48df2",
+    "teal": "#52d6d0", "blue": "#7c9ff5", "yellow": "#e4ce6a", "copper": "#cf957c", "pink": "#ea8fd6",
+    "lime": "#a9dc7a", "sand": "#d8cdb8",
+    "grid": "#2d2845", "grid_hi": "#3e375d",
+}
+
+PEARL = {
+    "name": "pearl", "dark": False,
+    "bg": "#eef3f7", "side": "#e1e9f0", "inset": "#e7eef4",
+    "card": "#ffffff", "card_hi": "#f3f7fa",
+    "border": "#d2dde7", "border_hi": "#a9bbca", "field_border": "#b8c8d5",
+    "text": "#16222e", "text2": "#46586a", "text3": "#637587",
+    "accent": "#0f74b5", "accent_dim": "#8fbfe0", "accent_hi": "#0b5c92", "on_accent": "#ffffff",
+    "button": "#e4ecf3", "button_hi": "#d6e2eb", "button_lo": "#eff4f8",
+    "primary": "#cfe4f3", "primary_hi": "#b8d7ee", "primary_text": "#0a3a5c",
+    "selected": "#d7e8f5", "rec": "#c0303a",
+    "good": "#2c8040", "warn": "#b0570f", "bad": "#c13540", "info": "#1b6fc0", "violet": "#6a4fc4",
+    "teal": "#0d7d72", "blue": "#2f63b8", "yellow": "#866a00", "copper": "#9a5a34", "pink": "#a6459d",
+    "lime": "#4c7a11", "sand": "#7a6a32",
+    "grid": "#d9e2ea", "grid_hi": "#bccad6",
+}
+
+OWN = {p["name"]: p for p in (BRASS, ABYSS, CORAL, MEDUSA, PEARL)}
+OURS = {"SkillFish" + n.capitalize(): p for n, p in OWN.items()}        # by colour scheme
+LOOKS = {"org.skillfish." + n: p for n, p in OWN.items()}               # by global theme
 SCHEMES = ("/usr/share/color-schemes",)
 
 # The colours of the lines in a chart and of the good/bad words. In a scheme of
@@ -191,7 +242,7 @@ def from_scheme(ini, accent=None):
     p["button_lo"] = mix(p["button"], bg, 0.45)
     p["primary_text"] = readable(text, p["primary_hi"], 5.0)
     for h in HUES:
-        p[h] = readable(ABYSS[h], card, 3.4, bg)
+        p[h] = readable((ABYSS if dark else PEARL)[h], card, 3.4, bg)
     return p
 
 
@@ -223,7 +274,7 @@ def detect(home=None):
     # Our accent, left behind by our theme, says nothing about this scheme.
     if raw and re.match(r"^\d+,\d+,\d+", raw):
         c = hexa(int(v) for v in raw.split(",")[:3])
-        accent = None if c in (BRASS["accent"], ABYSS["accent"]) else c
+        accent = None if c in {p["accent"] for p in OWN.values()} else c
     for ini in ([_scheme_file(name, home)] if name else []) + layers:
         found = from_scheme(ini, accent) if ini is not None else None
         if found:
@@ -251,7 +302,7 @@ def web_themes(home=None):
     ini = configparser.RawConfigParser()
     ini.optionxform = str
     ini.read_string(LIGHT)
-    return {"desktop": detect(home), "steampunk": dict(BRASS), "abyss": dict(ABYSS),
+    return {"desktop": detect(home), **{n: dict(p) for n, p in OWN.items()},
             "light": dict(from_scheme(ini), name="light")}
 
 # ------------------------------------- the style sheets written in brass --

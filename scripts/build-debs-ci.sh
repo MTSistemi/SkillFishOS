@@ -1785,11 +1785,18 @@ putdir $P theme/icons/SkillFishAbyss                  usr/share/icons/SkillFishA
 putdir $P theme/look-and-feel/org.skillfish.abyss     usr/share/plasma/look-and-feel/org.skillfish.abyss
 putdir $P theme/wallpapers-abyss/SkillFishAbyss       usr/share/wallpapers/SkillFishAbyss
 put $P 0644 theme/color-scheme/SkillFishAbyss.colors  usr/share/color-schemes/SkillFishAbyss.colors
+# Three more, all made by theme/make-theme.py from the palettes of our windows.
+for look in Coral Medusa Pearl; do
+  putdir $P theme/icons/SkillFish$look                    usr/share/icons/SkillFish$look
+  putdir $P theme/look-and-feel/org.skillfish.${look,,}   usr/share/plasma/look-and-feel/org.skillfish.${look,,}
+  putdir $P theme/wallpapers-looks/SkillFish$look         usr/share/wallpapers/SkillFish$look
+  put $P 0644 theme/color-scheme/SkillFish$look.colors    usr/share/color-schemes/SkillFish$look.colors
+done
 put $P 0644 system/etc/xdg/plasma-workspace/env/skillfish-qt-style.sh etc/xdg/plasma-workspace/env/skillfish-qt-style.sh
 # A home written by the Plasma of sid, on Debian 13: without this the desktop is lost.
 put $P 0755 system/usr/local/bin/skillfish-plasma-settings usr/local/bin/skillfish-plasma-settings
 put $P 0644 system/etc/xdg/plasma-workspace/env/skillfish-plasma-settings.sh etc/xdg/plasma-workspace/env/skillfish-plasma-settings.sh
-# What Plasma does not change with the theme (wallpaper, lock screen, HUD, GTK).
+# What Plasma does not change with the theme (wallpaper, lock screen, HUD, terminal, GTK).
 put $P 0755 system/usr/local/bin/skillfish-theme usr/local/bin/skillfish-theme
 put $P 0644 system/etc/xdg/autostart/skillfish-theme-sync.desktop etc/xdg/autostart/skillfish-theme-sync.desktop
 # The wallpaper as a real wallpaper PACKAGE, not as a loose PNG.
@@ -1826,6 +1833,9 @@ put $P 0755 system/usr/local/bin/skillfish-first-login-wallpaper usr/local/bin/s
 # ("Accedi") even in Polish and Ukrainian: the very first thing you see of the
 # system, in the wrong language.
 putdir $P system/usr/share/sddm/themes/skillfish-brass usr/share/sddm/themes/skillfish-brass
+# It wears the theme of the last user: SDDM asks for it right before it starts.
+put $P 0755 system/usr/local/bin/skillfish-login-theme usr/local/bin/skillfish-login-theme
+put $P 0644 system/usr/lib/systemd/system/sddm.service.d/skillfish.conf usr/lib/systemd/system/sddm.service.d/skillfish.conf
 put $P 0644 system/etc/skel/.config/autostart/skillfish-wallpaper.desktop etc/skel/.config/autostart/skillfish-wallpaper.desktop
 
 # ⚠️ THE INSTALLED THEME IS NOT THE APPLIED THEME.
@@ -1843,10 +1853,11 @@ for f in plasmarc kcminputrc ksplashrc ksmserverrc kwalletrc mimeapps.list \
          kdedefaults/kcminputrc kdedefaults/ksplashrc kdedefaults/kwinrc; do
   put $P 0644 "system/etc/skel/.config/$f" "etc/skel/.config/$f"
 done
-# The Konsole color scheme: the terminal is the only window that stays open for
-# hours, and with the default colors it clashes with everything else.
-put $P 0644 system/etc/skel/.local/share/konsole/SkillFishSteampunk.colorscheme \
-    etc/skel/.local/share/konsole/SkillFishSteampunk.colorscheme
+# The colours of Konsole, one profile for each theme: the terminal is the only window
+# that stays open for hours, and with the default colors it clashes with everything
+# else. skillfish-theme changes the profile, a home starts from the brass one.
+putdir $P theme/konsole usr/share/konsole
+put $P 0644 system/etc/skel/.config/konsolerc etc/skel/.config/konsolerc
 
 # ⚠️ /etc/xdg ALSO APPLIES TO THOSE WHO ALREADY HAVE A HOME.
 # /etc/skel only serves users created after the package is installed: whoever
@@ -1899,7 +1910,7 @@ put $P 0644 system/etc/skel/.config/kscreenlockerrc    etc/skel/.config/kscreenl
 for a in theme/avatars/steampunk-*.png; do
   put $P 0644 "$a" "usr/share/plasma/avatars/$(basename "$a")"
 done
-ctrl $P "hicolor-icon-theme, plymouth, plymouth-label" "SkillFishOS themes - Steampunk (default) and Abyss: icons, cursors, Plasma theme and colours" \
+ctrl $P "hicolor-icon-theme, plymouth, plymouth-label" "SkillFishOS themes - Steampunk (default), Abyss, Coral, Medusa and Pearl: icons, cursors, Plasma theme and colours" \
   "Icons, cursors, Plasma theme, colours and panel layout. Also puts the menu
 button back if an update changed it."
 # Do NOT generate an icon-theme.cache for our themes: REMOVE it.
@@ -1950,6 +1961,15 @@ fi
 exit 0
 POSTTHEME
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
+cat > "$OUT/$P/DEBIAN/prerm" <<'PRERMTHEME'
+#!/bin/sh
+# the colours of the login screen, written at every start: dpkg knows nothing of them
+set -e
+f=/usr/share/sddm/themes/skillfish-brass/theme.conf.user
+if [ "$1" = remove ] && head -n1 "$f" 2>/dev/null | grep -q skillfish-login-theme; then rm -f "$f"; fi
+exit 0
+PRERMTHEME
+chmod 0755 "$OUT/$P/DEBIAN/prerm"
 
 
 # ⚠️ COMPILING IS NOT STARTING. The AI panel of 26.08.37 compiled and did not
@@ -2615,6 +2635,8 @@ done
 # The login screen must no longer say "Accedi" to a Polish user: check that the
 # text goes through the translation function and is no longer a constant.
 check skillfish-theme_${VER}_all.deb         ./usr/share/sddm/themes/skillfish-brass/Main.qml "root.tr(root.txtLogin)"
+check skillfish-theme_${VER}_all.deb         ./usr/share/sddm/themes/skillfish-brass/Choice.qml ComboBox
+check skillfish-theme_${VER}_all.deb         ./usr/lib/systemd/system/sddm.service.d/skillfish.conf skillfish-login-theme
 # The Polish diacritics in the presets: "Wydajnosc" does not exist, it is written
 # "Wydajnosc" with an accented n. Without this check they would get lost again.
 check skillfish-tuner_${VER}_all.deb         ./usr/share/skillfish/tuner-presets.json "Wydajność"
@@ -2622,6 +2644,17 @@ check skillfish-theme_${VER}_all.deb         ./usr/share/icons/SkillFishSteampun
 check skillfish-theme_${VER}_all.deb ./usr/share/icons/SkillFishAbyss/index.theme "Inherits=breeze-dark,hicolor"
 check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.abyss/contents/defaults ColorScheme=SkillFishAbyss
 check skillfish-theme_${VER}_all.deb ./usr/share/wallpapers/SkillFishAbyss/metadata.json SkillFishAbyss
+check skillfish-theme_${VER}_all.deb ./etc/skel/.config/konsolerc DefaultProfile=SkillFishSteampunk.profile
+for look in Steampunk Abyss Coral Medusa Pearl; do
+  check skillfish-theme_${VER}_all.deb ./usr/share/konsole/SkillFish$look.profile ColorScheme=SkillFish$look
+done
+for look in Coral Medusa Pearl; do
+  check skillfish-theme_${VER}_all.deb ./usr/share/icons/SkillFish$look/index.theme "Name=SkillFish $look"
+  check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.${look,,}/contents/defaults ColorScheme=SkillFish$look
+  check skillfish-theme_${VER}_all.deb ./usr/share/plasma/look-and-feel/org.skillfish.${look,,}/contents/previews/preview.png PNG
+  check skillfish-theme_${VER}_all.deb ./usr/share/wallpapers/SkillFish$look/metadata.json SkillFish$look
+  check skillfish-theme_${VER}_all.deb ./usr/share/konsole/SkillFish$look.colorscheme "Description=SkillFish $look"
+done
 check skillfish-theme_${VER}_all.deb ./etc/xdg/plasma-workspace/env/skillfish-qt-style.sh QT_STYLE_OVERRIDE
 check skillfish-theme_${VER}_all.deb ./etc/xdg/plasma-workspace/env/skillfish-plasma-settings.sh skillfish-plasma-settings
 check skillfish-theme_${VER}_all.deb ./usr/local/bin/skillfish-plasma-settings SystrayContainmentId

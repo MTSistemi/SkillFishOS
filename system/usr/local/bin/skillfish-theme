@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Choose between the two SkillFishOS themes, brass (steampunk) and Abyss.
+"""Choose one of the SkillFishOS themes: steampunk, abyss, coral, medusa, pearl.
 
     skillfish-theme                 which one is in use
     skillfish-theme abyss           change it, now
@@ -7,9 +7,9 @@
     skillfish-theme --hud FILE      give a HUD configuration the theme's colours
 
 Plasma changes colours, icons, panel and window borders by itself. It leaves
-behind the wallpaper, the lock screen, the HUD and the GTK colours, because
-every home has its own copy of those. They are taken along here, and only while
-they are still ours: a picture or a colour the user has chosen is not touched.
+behind the wallpaper, the lock screen, the HUD, the terminal and the GTK colours,
+because every home has its own copy of those. They are taken along here, and only
+while they are still ours: what the user has chosen is not touched.
 """
 import configparser
 import os
@@ -30,13 +30,39 @@ THEMES = {
         "accent": "#2fb8a6",
         "wallpaper": "SkillFishAbyss", "picture": "3840x2160.jpg",
     },
+    "coral": {
+        "package": "org.skillfish.coral", "name": "SkillFish Coral",
+        "accent": "#ff6b5c",
+        "wallpaper": "SkillFishCoral", "picture": "3840x2160.jpg",
+    },
+    "medusa": {
+        "package": "org.skillfish.medusa", "name": "SkillFish Medusa",
+        "accent": "#a07bff",
+        "wallpaper": "SkillFishMedusa", "picture": "3840x2160.jpg",
+    },
+    "pearl": {
+        "package": "org.skillfish.pearl", "name": "SkillFish Pearl",
+        "accent": "#0f74b5",
+        "wallpaper": "SkillFishPearl", "picture": "3840x2160.jpg",
+    },
 }
 WALLPAPERS = "/usr/share/wallpapers"
-# brass, abyss: one to one, so that the way back gives the same file again
-HUD = [("d8a849", "2fb8a6"), ("f1e3c6", "e6eaf0"), ("b9a07a", "8b96a5"), ("14100a", "14171c")]
-GTK = [("#1a130a", "#191d24"), ("#1b1409", "#181c23"), ("#2a1d0c", "#1f242d"),
-       ("#d8a849", "#2fb8a6"), ("#e8c878", "#dce2ea"), ("#f1e3c6", "#e6eaf0"),
-       ("216,168,73", "47,184,166")]
+# The colours of each theme, in the same order: the first of one becomes the first of
+# another. No colour may stand in two places, or there would be no way back.
+HUD = {                     # accent, values, labels, background
+    "steampunk": ("d8a849", "f1e3c6", "b9a07a", "14100a"),
+    "abyss": ("2fb8a6", "e6eaf0", "8b96a5", "14171c"),
+    "coral": ("ff6b5c", "f2ebeb", "b3a5a8", "151315"),
+    "medusa": ("a07bff", "ece9f8", "a8a2c4", "13111f"),
+    "pearl": ("0f74b5", "16222e", "46586a", "eef3f7"),
+}
+GTK = {                     # menu, title bar (bottom, top), accent, text of a menu, of a title, accent again
+    "steampunk": ("#1a130a", "#1b1409", "#2a1d0c", "#d8a849", "#e8c878", "#f1e3c6", "216,168,73"),
+    "abyss": ("#191d24", "#181c23", "#1f242d", "#2fb8a6", "#dce2ea", "#e6eaf0", "47,184,166"),
+    "coral": ("#1e1a1d", "#1a171a", "#262125", "#ff6b5c", "#e6dcdd", "#f2ebeb", "255,107,92"),
+    "medusa": ("#1b182b", "#171426", "#241f39", "#a07bff", "#ddd7f2", "#ece9f8", "160,123,255"),
+    "pearl": ("#fcfdfe", "#e4ecf3", "#f3f7fa", "#0f74b5", "#1c4f73", "#16222e", "15,116,181"),
+}
 
 sys.path.insert(0, "/usr/share/skillfish")
 try:
@@ -54,6 +80,16 @@ def config():
     return pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config")
 
 
+def session_settings():
+    """Plasma adds ~/.config/kdedefaults, where it keeps what a theme says, to the
+    places a program of the session reads. Called from a console or from the network
+    that is missing, and the KDE commands painted a dark theme with light colours."""
+    defaults = str(config() / "kdedefaults")
+    there = [d for d in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]
+    if defaults not in there:
+        os.environ["XDG_CONFIG_DIRS"] = ":".join([defaults, *there])
+
+
 def current():
     """The key of our theme in use, or None."""
     for folder in (config(), config() / "kdedefaults", pathlib.Path("/etc/xdg")):
@@ -68,18 +104,18 @@ def current():
     return None
 
 
-def recolour(text, pairs, theme):
+def recolour(text, colours, theme):
     """Swap our colours for those of `theme`; every other colour stays."""
-    table = {b: a for b, a in pairs} if theme == "abyss" else {a: b for b, a in pairs}
+    table = {a: b for name, row in colours.items() if name != theme for a, b in zip(row, colours[theme], strict=True)}
     return re.sub("|".join(re.escape(k) for k in table), lambda m: table[m.group().lower()], text, flags=re.I)
 
 
-def rewrite(path, pairs, theme):
+def rewrite(path, colours, theme):
     try:
         old = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return
-    new = recolour(old, pairs, theme)
+    new = recolour(old, colours, theme)
     if new != old:
         temporary = path.with_name(path.name + ".new")
         temporary.write_text(new, encoding="utf-8")
@@ -135,6 +171,26 @@ def repaint(package):
                ' ds[i].writeConfig("Image", "file://%s/"); }' % (names, package))
 
 
+def accent(theme):
+    """The accent of the home, which beats the one of the theme."""
+    rgb = ",".join(str(int(THEMES[theme]["accent"][i:i + 2], 16)) for i in (1, 3, 5))
+    run("kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", "AccentColor", rgb)
+
+
+def terminal(theme):
+    """Konsole opens in the colours of the theme, unless the user has a profile of their own."""
+    def name(key):
+        return f"SkillFish{key.capitalize()}.profile"
+    ini = configparser.RawConfigParser(strict=False, allow_no_value=True, delimiters=("=",))
+    try:
+        ini.read_string((config() / "konsolerc").read_text(encoding="utf-8", errors="replace"))
+    except (OSError, configparser.Error):
+        pass                             # never opened: nothing chosen
+    used = ini.get("Desktop Entry", "DefaultProfile", fallback=None)
+    if not used or used in map(name, THEMES):
+        run("kwriteconfig6", "--file", "konsolerc", "--group", "Desktop Entry", "--key", "DefaultProfile", name(theme))
+
+
 def take_along(theme):
     """What Plasma leaves behind."""
     data, home = THEMES[theme], config()
@@ -148,12 +204,12 @@ def take_along(theme):
     for version in ("gtk-3.0", "gtk-4.0"):
         rewrite(home / version / "gtk.css", GTK, theme)
     hud(home / "conky" / "skillfish.conf", theme)
-    # the home sets the accent for the brass theme, and the accent beats the
+    terminal(theme)
+    # the home has the accent of the theme before, and the accent beats the
     # colours of whatever theme comes after
     run("plasma-apply-colorscheme", "--accent-color", data["accent"])
     # that call recolours the session and may leave the old value in the file
-    rgb = ",".join(str(int(data["accent"][i:i + 2], 16)) for i in (1, 3, 5))
-    run("kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", "AccentColor", rgb)
+    accent(theme)
     mark = home / "skillfish-theme-applied"
     mark.write_text(theme + "\n", encoding="utf-8")
 
@@ -179,7 +235,12 @@ def change(theme):
     # the same two keys, written in the home, would beat those of the theme
     for group, key in (("KDE", "widgetStyle"), ("Icons", "Theme")):
         run("kwriteconfig6", "--file", "kdeglobals", "--group", group, "--key", key, "--delete")
+    # before the theme: the panel of Plasma 6.3 keeps the accent it finds when the theme changes
+    before = current()
+    accent(theme)
     if run("plasma-apply-lookandfeel", "--apply", data["package"]):
+        if before:
+            accent(before)
         say(L("Plasma non ha accettato il tema: siamo in una sessione di Plasma?",
               "Plasma did not accept the theme: is this a Plasma session?"), out=sys.stderr)
         return 1
@@ -190,6 +251,7 @@ def change(theme):
 
 
 def main(args):
+    session_settings()
     if not args:
         theme = current()
         say(L("Tema in uso: {}", "Theme in use: {}"),
@@ -202,7 +264,7 @@ def main(args):
         return 0
     if len(args) == 1 and args[0] in THEMES:
         return change(args[0])
-    say(L("uso: skillfish-theme [steampunk|abyss]", "usage: skillfish-theme [steampunk|abyss]"), out=sys.stderr)
+    say(L("uso: skillfish-theme [{}]", "usage: skillfish-theme [{}]"), "|".join(THEMES), out=sys.stderr)
     return 2
 
 

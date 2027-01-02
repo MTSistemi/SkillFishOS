@@ -13,7 +13,8 @@ guide.json says which control every step talks about ("mark"): its place in the
 picture is written to marks.json, and the frame is drawn around it when the
 manual is built. A control that is not found is an error, so a step can never
 talk about a button that is not in the picture. With CONTROLS=1 in the environment
-the file lists the controls of every picture too.
+the file lists the controls of every picture too; with LOOK=pearl (or another of our
+themes) the windows wear that one, to look at them before a release.
 """
 import importlib.machinery
 import importlib.util
@@ -40,7 +41,8 @@ os.environ["SKILLFISH_GUIDE"] = HERE
 config = os.path.join(out, ".config")          # the settings of a new user, with our default theme
 os.makedirs(config, exist_ok=True)
 with open(config + "/kdeglobals", "w") as f:
-    f.write("[KDE]\nLookAndFeelPackage=org.skillfish.steampunk\n[General]\nColorScheme=SkillFishSteampunk\n")
+    look = os.environ.get("LOOK", "steampunk")
+    f.write(f"[KDE]\nLookAndFeelPackage=org.skillfish.{look}\n[General]\nColorScheme=SkillFish{look.capitalize()}\n")
 os.makedirs(config + "/Kvantum", exist_ok=True)
 with open(config + "/Kvantum/kvantum.kvconfig", "w") as f:
     f.write("[General]\ntheme=SkillFishSteampunk\n")
@@ -51,7 +53,7 @@ sys.path[:0] = [HERE, ROOT + "/apps/control-center", ROOT + "/system/usr/share/s
 import demo                                                                       # noqa: E402
 from PyQt6.QtCore import QPoint                                                   # noqa: E402
 from PyQt6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QLabel,  # noqa: E402
-                             QLineEdit, QTabBar, QWidget)
+                             QLineEdit, QScrollArea, QTabBar, QWidget)
 
 for module in ("i18n", "palette"):      # the ones of this tree, before a program puts the installed ones in front
     importlib.import_module(module)
@@ -219,6 +221,10 @@ def control_center():
         replies = json.load(f)
     cc_helper.Demone.cmd = lambda self, insisti=True, **kw: replies.get(kw.get("cmd"), {"ok": False, "err": "?"})
 
+    # the themes of this tree
+    for look in (common.temi_installati, common.theme_picture):
+        look.__defaults__ = (ROOT + "/theme/look-and-feel",)
+
     # nor of what is out of place on the machine of the developers
     status.health.findings = lambda: []
 
@@ -266,6 +272,12 @@ def control_center():
     s = page
     versions(s)
     photo("status", w)
+    if not wanted or "status-theme" in wanted:
+        bar = s.findChild(QScrollArea).verticalScrollBar()
+        bar.setValue(bar.maximum())
+        spin(1)
+        photo("status-theme", w)
+        bar.setValue(0)
 
     if not wanted or "report" in wanted:
         replies["report"] = {"ok": True, "text": problem_report(release.release)}
@@ -351,6 +363,8 @@ def first_start():
     if getattr(m, "qt_palette", None):
         app.setPalette(m.qt_palette())
     m.governor_is_off = lambda: True
+    m.THEME, m.LOOKS = ROOT + "/system/usr/local/bin/skillfish-theme", ROOT + "/theme/look-and-feel/org.skillfish.%s/contents/previews/preview.png"
+    m.IN_USE = m.IN_USE or "steampunk"
     f = m.Finestra()
     f.show()
     spin(1.5)

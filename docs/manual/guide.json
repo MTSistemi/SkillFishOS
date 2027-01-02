@@ -937,6 +937,18 @@
          "steps": [
           {
            "do": {
+            "it": "In alto, sotto **Tema**, premi il disegno che ti piace: sono i colori del desktop. Se ti va bene **Steampunk**, non toccare niente.",
+            "en": "At the top, under **Theme**, press the picture you like: these are the colours of the desktop. If **Steampunk** is fine for you, leave it."
+           },
+           "shot": "first-start",
+           "mark": "Abyss",
+           "then": {
+            "it": "Il desktop cambia colore e questa finestra si riapre da sola.",
+            "en": "The desktop changes colour and this window opens again by itself."
+           }
+          },
+          {
+           "do": {
             "it": "I programmi già spuntati vanno bene per quasi tutti: **Steam**, **Heroic** (per i giochi Epic e GOG), **ProtonUp-Qt** (le versioni di Proton), **Firefox** e **OnlyOffice** (documenti). Premi una casella per aggiungere o togliere.",
             "en": "The programs already ticked suit almost everybody: **Steam**, **Heroic** (for Epic and GOG games), **ProtonUp-Qt** (the versions of Proton), **Firefox** and **OnlyOffice** (documents). Press a box to add or remove."
            },
@@ -1281,14 +1293,14 @@
           },
           {
            "do": {
-            "it": "In **Azioni**, accanto a **Tema**, premi **Abyss** (scuro e semplice) oppure **Steampunk** (ottone).",
-            "en": "In **Actions**, next to **Theme**, press **Abyss** (dark and plain) or **Steampunk** (brass)."
+            "it": "In fondo alla pagina, nella scheda **Tema**, premi il disegno del tema che ti piace: **Steampunk** (ottone), **Abyss** (blu scuro), **Coral** (nero e rosso corallo), **Medusa** (viola scuro) o **Pearl** (chiaro).",
+            "en": "At the bottom of the page, in the **Theme** card, press the picture of the theme you like: **Steampunk** (brass), **Abyss** (dark blue), **Coral** (black and coral red), **Medusa** (dark violet) or **Pearl** (light)."
            },
-           "shot": "status",
+           "shot": "status-theme",
            "mark": "Abyss",
            "then": {
-            "it": "Il desktop cambia colore e questa finestra si riapre. I programmi già aperti cambiano quando li riapri.",
-            "en": "The desktop changes colour and this window opens again. Programs already open change when you open them again."
+            "it": "Il desktop cambia colore e questa finestra si riapre. I programmi già aperti cambiano quando li riapri, la schermata di accesso al prossimo avvio.",
+            "en": "The desktop changes colour and this window opens again. Programs already open change when you open them again, the login screen at the next start."
            }
           }
          ]
@@ -2950,6 +2962,42 @@
           "it": "L'Hub nel browser.",
           "en": "The Hub in the browser."
          }
+        }
+       ]
+      },
+      {
+       "id": "rm-theme",
+       "title": {
+        "it": "Cambiare il tema del desktop",
+        "en": "Changing the theme of the desktop"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Nel riquadro **Stato sistema**, sulla riga **Tema del desktop**, premi **Cambia**.",
+            "en": "In the **System status** box, on the line **Desktop theme**, press **Change**."
+           },
+           "shot": "web-theme",
+           "mark": {
+            "it": "Cambia",
+            "en": "Change"
+           }
+          },
+          {
+           "do": {
+            "it": "Premi il disegno del tema che ti piace.",
+            "en": "Press the picture of the theme you like."
+           },
+           "shot": "web-theme",
+           "mark": "Coral",
+           "then": {
+            "it": "Il desktop sulla scheda cambia colore in pochi secondi, e questa pagina con lui. Se leggi che non c'è nessun desktop aperto, entra prima nella sessione sulla scheda.",
+            "en": "The desktop on the board changes colour in a few seconds, and this page with it. If it says that no desktop is open, log in on the board first."
+           }
+          }
+         ]
         }
        ]
       },
@@ -4910,8 +4958,8 @@
           ],
           [
            {
-            "it": "skillfish-theme steampunk | abyss",
-            "en": "skillfish-theme steampunk | abyss"
+            "it": "skillfish-theme steampunk | abyss | coral | medusa | pearl",
+            "en": "skillfish-theme steampunk | abyss | coral | medusa | pearl"
            },
            {
             "it": "Tema del desktop",

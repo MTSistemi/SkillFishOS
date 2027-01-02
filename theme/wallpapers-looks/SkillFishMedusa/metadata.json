@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "SkillFishOS"
+            }
+        ],
+        "Id": "SkillFishMedusa",
+        "License": "CC-BY-SA-4.0",
+        "Name": "SkillFish Medusa"
+    }
+}

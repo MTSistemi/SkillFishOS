@@ -54,6 +54,6 @@ def test_the_preview_has_the_colours_the_hud_gets():
     """One list for the real HUD, in skillfish-theme, and the same here."""
     theme = (ROOT / "system/usr/local/bin/skillfish-theme").read_text(encoding="utf-8")
     window = (ROOT / "apps/hud/skillfish-hud-editor").read_text(encoding="utf-8")
-    pairs = ast.literal_eval(theme.split("\nHUD = ", 1)[1].split("]", 1)[0] + "]")
-    for brass, abyss in pairs:
-        assert '"#%s"' % brass in window and '"#%s"' % abyss in window
+    colours = ast.literal_eval(theme.split("\nHUD = ", 1)[1].split("\n}", 1)[0] + "\n}")
+    for name, row in colours.items():
+        assert "(" + ", ".join('"#%s"' % c for c in row) + ")" in window, name

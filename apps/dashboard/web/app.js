@@ -573,6 +573,32 @@ function captureOrder() { const g = $("#grid"); if (g && g.children.length) layo
 function saveLayout() { captureOrder(); localStorage.setItem("sflayout", JSON.stringify(layout)); toast(T("ly_saved")); }
 function resetLayout() { localStorage.removeItem("sflayout"); layout = { order: [], hidden: [], collapsed: [] }; buildDashboard(); }
 
+// The theme of the desktop, in the system card: its name and, on request, the pictures of
+// the others. With a single theme there is nothing to choose, and nothing is shown.
+async function desktopThemes(box) {
+  const d = await SF.ask("/api/theme/desktop");
+  if (!d.ok || (d.themes || []).length < 2) return;
+  const name = n => n.charAt(0).toUpperCase() + n.slice(1);
+  const used = d.themes.includes(d.used) ? name(d.used) : sfC("a theme that is not ours");
+  box.innerHTML = '<div class="rows"><div class="r"><span>' + sfC("Desktop theme") + "</span><span>" + used +
+    ' <button class="dbtn" aria-expanded="false">' + sfC("Change") + '</button></span></div></div><div class="looks" hidden></div>';
+  const more = $(".dbtn", box), all = $(".looks", box);
+  more.onclick = () => {
+    all.hidden = !all.hidden;
+    more.setAttribute("aria-expanded", String(!all.hidden));
+    if (all.children.length) return;
+    all.innerHTML = d.themes.map(n => '<button data-look="' + n + '" aria-pressed="' + (n === d.used) + '"><img alt="" src="/api/theme/picture?name=' + n + '">' + name(n) + "</button>").join("");
+    all.querySelectorAll("button").forEach(b => b.onclick = async () => {
+      all.querySelectorAll("button").forEach(x => x.disabled = true);
+      toast(sfC("Changing the theme…"), true);
+      const j = await action("/api/theme/desktop", { name: b.dataset.look },
+        sfC("Theme changed to {}. The programs already open take it when they start again.").replace("{}", () => name(b.dataset.look)));
+      if (j.ok) SF.refresh();
+      desktopThemes(box);
+    });
+  };
+}
+
 const RENDER = {
   telemetry(card) {
     card.classList.add("span2");
@@ -598,7 +624,8 @@ const RENDER = {
     });
   },
   status(card) {
-    card.innerHTML = "<h3>🧊 " + (T("m_sys")) + '</h3><div class="rows" id="srows">…</div>';
+    card.innerHTML = "<h3>🧊 " + (T("m_sys")) + '</h3><div class="rows" id="srows">…</div><div id="looks"></div>';
+    desktopThemes($("#looks", card));
     const fill = async () => { try { const s = await (await api("/api/status")).json();
       const row = (a, b) => `<div class="r"><span>${esc(a)}</span><span>${esc(b || "–")}</span></div>`;
       // One row per network card: cable, Wi-Fi or ZeroTier, with the address or
@@ -1159,7 +1186,7 @@ function applicaTitoli() {
     if (t) el.title = t;
   });
   const m = $("#theme");
-  if (m) SF.menu(m, { desktop: T("th_desktop"), steampunk: T("th_steampunk"), abyss: T("th_abyss"), light: T("th_light") });
+  if (m) SF.menu(m, { desktop: T("th_desktop"), steampunk: T("th_steampunk"), abyss: T("th_abyss"), coral: "Coral", medusa: "Medusa", pearl: "Pearl", light: T("th_light") });
 }
 
 // The closed box of the drop-down shows the language in use. Without this,

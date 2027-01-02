@@ -1,0 +1,17 @@
+{
+    "KPlugin": {
+        "Id": "org.skillfish.pearl",
+        "Name": "SkillFish Pearl",
+        "Description": "Light: white and ocean blue",
+        "Description[it]": "Chiaro: bianco e blu oceano",
+        "Authors": [
+            {
+                "Name": "SkillFishOS"
+            }
+        ],
+        "License": "GPL-3.0",
+        "Version": "1.0",
+        "Website": "https://github.com/MTSistemi/SkillFishOS"
+    },
+    "KPackageStructure": "Plasma/LookAndFeel"
+}

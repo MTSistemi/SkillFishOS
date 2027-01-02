@@ -13,14 +13,16 @@ import shlex
 import subprocess
 import time
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QIcon, QImageReader, QPixmap
+from PyQt6.QtWidgets import (QHBoxLayout, QLabel, QMessageBox, QPushButton, QSizePolicy, QToolButton,
+                             QVBoxLayout, QWidget)
 
 from .. import style
 from ..common import (CMD_TEMA, CU_STATO, FREEZE_FLAG, FREEZE_LOG, GOV_CONF, IMPOSTAZIONI, L,
                       battito, giri_ventola, governor_badge, governor_state, gradi_cpu, hwmon_valore,
                       leggi_json, leggi_testo, scrivi_json, sh,
-                      temi_installati, ventola_viva, versione_pacchetto)
+                      temi_installati, theme_picture, ventola_viva, versione_pacchetto)
 from ..helper import in_sfondo
 from ..report import ReportWindow
 from ..window import PaginaBase
@@ -175,8 +177,8 @@ class Pagina(PaginaBase):
         self.c_azioni.bottoni((L("Riavvia", "Reboot"), lambda: self._spegni("riavvia"), False),
                               (L("Spegni", "Shut down"), lambda: self._spegni("spegni"), False))
         self.c_azioni.bottoni((L("Segnala un problema", "Report a problem"), self._report, False))
-        self._scelta_tema()
         v.addWidget(griglia_schede(self.c_sys, self.c_boot, self.c_azioni, colonne=3))
+        self._scelta_tema(v)
         v.addStretch(1)
         self._statico()
         in_sfondo(self._leggi_mesa, self._mesa_letta, self)
@@ -388,18 +390,26 @@ class Pagina(PaginaBase):
             self.r_ventola_chi.setText(L("controllo non attivo", "controller not running"))
 
     # ---- the theme -------------------------------------------------------------
-    def _scelta_tema(self):
-        """One button per installed theme, the one in use pressed. With a single
-        theme there is nothing to choose, so nothing is shown."""
+    def _scelta_tema(self, page):
+        """A card with one button per installed theme, the one in use pressed. With a
+        single theme there is nothing to choose, so nothing is shown."""
         self.b_temi = {}
         temi = temi_installati()
         if len(temi) < 2:
             return
         r = QHBoxLayout()
         r.setSpacing(8)
-        r.addWidget(QLabel(L("Tema", "Theme")))
         for nome, testo in temi:
-            b = QPushButton(testo)
+            b = QToolButton()
+            b.setObjectName("theme")
+            b.setText(testo)
+            b.setAccessibleName(L("Tema", "Theme") + " " + testo)
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)     # never wider than the page
+            reader = QImageReader(theme_picture(nome))
+            reader.setScaledSize(QSize(256, 144))
+            b.setIcon(QIcon(QPixmap.fromImage(reader.read())))
+            b.setIconSize(QSize(128, 72))
             b.setCheckable(True)
             b.setChecked(style.PALETTE["name"] == nome)
             b.setToolTip(L("Cambia il tema del desktop. Questa finestra si riapre con i colori nuovi; "
@@ -409,7 +419,9 @@ class Pagina(PaginaBase):
             b.clicked.connect(lambda _c=False, n=nome: self._cambia_tema(n))
             self.b_temi[nome] = b
             r.addWidget(b, 1)
-        self.c_azioni.aggiungi(r)
+        card = Scheda(L("Tema", "Theme"))
+        card.aggiungi(r)
+        page.addWidget(card)
 
     def _segna_tema(self, attivi=True):
         for n, b in self.b_temi.items():

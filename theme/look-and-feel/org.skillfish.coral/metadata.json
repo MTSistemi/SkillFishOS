@@ -1,0 +1,17 @@
+{
+    "KPlugin": {
+        "Id": "org.skillfish.coral",
+        "Name": "SkillFish Coral",
+        "Description": "Carbon and red, with the light of embers",
+        "Description[it]": "Carbonio e rosso, con la luce della brace",
+        "Authors": [
+            {
+                "Name": "SkillFishOS"
+            }
+        ],
+        "License": "GPL-3.0",
+        "Version": "1.0",
+        "Website": "https://github.com/MTSistemi/SkillFishOS"
+    },
+    "KPackageStructure": "Plasma/LookAndFeel"
+}

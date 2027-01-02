@@ -10,6 +10,7 @@
 // the brass tone goes in, the tone of the theme in use comes out.
 var SF = (function () {
   "use strict";
+  var NAMES = ["desktop", "steampunk", "abyss", "coral", "medusa", "pearl", "light"];
   var KEY = "sftheme", root = document.documentElement, now = null;
   // the meaning of each brass tone used in the drawings
   var ROLE = {
@@ -42,7 +43,7 @@ var SF = (function () {
   function choice() {
     var c = null;
     try { c = localStorage.getItem(KEY); } catch (e) { /* storage switched off: the default */ }
-    return c === "steampunk" || c === "abyss" || c === "light" ? c : "desktop";
+    return NAMES.indexOf(c) > 0 ? c : "desktop";
   }
 
   function vars(p) {
@@ -98,6 +99,13 @@ var SF = (function () {
       try { localStorage.setItem(KEY, name); } catch (e) { /* it lasts for this page only */ }
       apply();
     },
+    // the desktop has another theme: its colours are asked again
+    refresh: function () {
+      var s = document.createElement("script");
+      s.src = "/api/theme.js?" + Date.now();
+      s.onload = function () { apply(); s.remove(); };
+      document.head.appendChild(s);
+    },
     // text into HTML, attributes included: names of apps, networks and folders are
     // written by somebody else
     esc: function (s) {
@@ -122,7 +130,7 @@ var SF = (function () {
     menu: function (el, words) {
       el.className = "theme-pick";
       el.innerHTML = "";
-      ["desktop", "steampunk", "abyss", "light"].forEach(function (n) {
+      NAMES.forEach(function (n) {
         if (n !== "steampunk" && !themes()[n]) return;
         var o = document.createElement("option");
         o.value = n; o.textContent = words[n] || n; el.appendChild(o);

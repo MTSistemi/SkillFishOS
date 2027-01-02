@@ -33,6 +33,8 @@ dash.HUB_CATALOG = ROOT + "/apps/dashboard/skillfish-hub-catalog"
 dash.WEB = ROOT + "/apps/dashboard/web"
 dash.GUIDE = HERE
 dash.I18N_DIR = ROOT + "/system/usr/share/skillfish/i18n"
+dash.LOOKS = ROOT + "/theme/look-and-feel"
+dash.THEME_CMD = ROOT + "/system/usr/local/bin/skillfish-theme"
 dash.CONFIG = {"user": "", "modules": dict(dash.MODULI_PREDEFINITI)}
 
 real_sysinfo = dash.sysinfo
@@ -48,6 +50,8 @@ def sysinfo():
 
 
 dash.sysinfo = sysinfo
+real_themes = dash.desktop_themes
+dash.desktop_themes = lambda: dict(real_themes(), used="steampunk")
 dash.zt_status = lambda: {"ok": True, "installed": True, "address": "a1b2c3d4e5", "online": True, "networks": []}
 
 

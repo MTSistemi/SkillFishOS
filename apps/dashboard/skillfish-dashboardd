@@ -267,6 +267,50 @@ def theme_script():
     return _theme_cache[1]
 
 
+# The themes of the desktop: the same five of the Control Center, Status page.
+THEME_CMD = "/usr/local/bin/skillfish-theme"
+THEME_NAMES = ("steampunk", "abyss", "coral", "medusa", "pearl")
+LOOKS = "/usr/share/plasma/look-and-feel"
+
+
+def theme_picture(name):
+    """The preview of one of our themes, or "". The name comes from the browser: what
+    goes on is the one of the list."""
+    for known in THEME_NAMES:
+        path = os.path.join(LOOKS, "org.skillfish." + known, "contents/previews/preview.png")
+        if known == name and os.path.isfile(path):
+            return path
+    return ""
+
+
+def desktop_themes():
+    """The themes that can be chosen here, and the one in use."""
+    here = [n for n in THEME_NAMES if os.path.exists(THEME_CMD) and theme_picture(n)]
+    try:
+        from palette import detect
+        used = detect(user_home())["name"]
+    except (ImportError, KeyError):      # half way through an update
+        used = ""
+    return {"ok": True, "themes": here, "used": used}
+
+
+def desktop_theme_set(name):
+    """Changes it as the user, in their session: a theme belongs to the desktop."""
+    known = next((n for n in desktop_themes()["themes"] if n == name), None)
+    if not known:
+        return _no("%s is not installed.", str(name)[:40])
+    user = hud_utente()
+    env = hud_ambiente(user) if user else {}
+    if not env.get("DBUS_SESSION_BUS_ADDRESS"):
+        return _no("No desktop is open now: log in on the board, then change the theme.")
+    rc, out = hud_come_utente(user, [THEME_CMD, known], env)
+    _theme_cache[:] = [0, ""]            # the pages ask for the new colours at once
+    if rc != 0:
+        sys.stderr.write("dashboard: theme: %s\n" % out[-300:])
+        return _no("The theme did not change.")
+    return {"ok": True}
+
+
 def pam_check(username, password, service="login"):
     if not _PAM_OK:
         return False
@@ -3940,8 +3984,10 @@ def hud_ambiente(utente):
                 if b"=" not in voce:
                     continue
                 k, v = voce.decode("utf-8", "replace").split("=", 1)
+                # the last ones tell the KDE commands which desktop and which settings
                 if k in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR",
-                         "DBUS_SESSION_BUS_ADDRESS", "XAUTHORITY"):
+                         "DBUS_SESSION_BUS_ADDRESS", "XAUTHORITY", "XDG_SESSION_TYPE", "XDG_CONFIG_DIRS",
+                         "XDG_CURRENT_DESKTOP", "KDE_FULL_SESSION", "KDE_SESSION_VERSION"):
                     fuori[k] = v
     except Exception:
         pass
@@ -4386,6 +4432,18 @@ class Handler(BaseHTTPRequestHandler):
             s = sysinfo()
             s["you"] = (self.headers.get("Host", "") or "").split(":")[0]  # host you actually reached us on
             return self._json(200, s)
+        if path == "/api/theme/desktop":
+            if not self._guard("status"):
+                return
+            return self._json(200, desktop_themes())
+        if path == "/api/theme/picture":
+            if not self._guard("status"):
+                return
+            picture = theme_picture(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("name", [""])[0])
+            if not picture:
+                return self._json(404, {"error": "not found"})
+            with open(picture, "rb") as f:
+                return self._send(200, f.read(), "image/png", [("Cache-Control", "max-age=86400")])
         if path == "/api/telemetry":
             if not self._guard("telemetry"):
                 return
@@ -4805,6 +4863,10 @@ class Handler(BaseHTTPRequestHandler):
             if not self._guard("hub"):
                 return None
             return self._json(200, hub_source_toggle(data.get("name"), bool(data.get("enable"))))
+        if path == "/api/theme/desktop":
+            if not self._guard("status"):
+                return None
+            return self._json(200, desktop_theme_set(data.get("name")))
         if path == "/api/power":
             if not self._user():
                 return self._json(401, {"error": "auth"})

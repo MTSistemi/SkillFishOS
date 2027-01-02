@@ -83,6 +83,14 @@ try {
     await sleep(1500);
     await photo("web-modules");
   }
+  if (take("web-theme")) {
+    await open("/", 7000);
+    await js(`document.querySelector("#looks .dbtn").click()`);
+    await sleep(1500);
+    await js(`document.querySelector("#looks").scrollIntoView({ block: "center" })`);
+    await sleep(500);
+    await photo("web-theme");
+  }
   if (take("web-zerotier")) {
     // the card of a system where it is not installed yet
     await open("/", 5000);
