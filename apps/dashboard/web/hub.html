@@ -243,7 +243,7 @@ async function openApp(key){
     '</div></div>';
   h+='<div class="metarow">'+(a.ver?'<span>'+C("Version")+' <b>'+esc(a.ver)+'</b></span>':'')+
     (a.license?'<span>'+C("License")+' <b>'+esc(a.license)+'</b></span>':'')+
-    (a.size?'<span>'+C("Size")+' <b>'+(Math.round(a.size/1024))+' MB</b></span>':'')+
+    (a.size?'<span>'+C("Size")+' <b>'+(a.size<1048576?"<1":Math.round(a.size/1048576))+' MB</b></span>':'')+
     (/^https?:\/\//i.test(a.homepage||"")?'<span><a href="'+esc(a.homepage)+'" target="_blank" rel="noreferrer noopener">'+sfT("p_website")+'</a></span>':'')+'</div>';
   if((a.screens||[]).length)h+='<div class="shots">'+a.screens.map(s=>'<img loading="lazy" src="'+esc(s)+'" onerror="this.remove()">').join("")+'</div>';
   if(a.desc)h+='<div class="sec"><h3>'+sfT("p_desc")+'</h3><div class="desc">'+sanitize(a.desc)+'</div></div>';

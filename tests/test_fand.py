@@ -17,6 +17,8 @@ The four that matter:
   minute of fan noise once; being wrong downwards costs heat exactly when the
   most heat is arriving.
 """
+import io
+import json
 import importlib.machinery
 import importlib.util
 import pathlib
@@ -669,10 +671,53 @@ def test_a_fan_that_stops_for_a_moment_keeps_its_output(fand, monkeypatch):
     assert d.conf["pwm"] == key + ":pwm6"
 
 
-def test_the_helper_fills_in_what_a_new_system_has_not_chosen(monkeypatch):
+@pytest.fixture
+def helper(monkeypatch, tmp_path):
     loader = importlib.machinery.SourceFileLoader("skillfish_fan_helper", str(DAEMON.with_name("skillfish-fan-helper")))
-    helper = importlib.util.module_from_spec(importlib.util.spec_from_loader("skillfish_fan_helper", loader))
-    loader.exec_module(helper)
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader("skillfish_fan_helper", loader))
+    loader.exec_module(m)
+    monkeypatch.setattr(m, "CONF", str(tmp_path / "ventola.json"))
+    monkeypatch.setattr(m, "ETICHETTE", str(tmp_path / "etichette.json"))
+    monkeypatch.setattr(m.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+
+    def ask(action, **data):
+        monkeypatch.setattr(m.sys, "argv", ["helper", action])
+        monkeypatch.setattr(m.sys, "stdin", io.StringIO(json.dumps(data)))
+        return m.main()
+    m.ask = ask
+    return m
+
+
+def test_renaming_a_sensor_keeps_the_names_of_the_others(helper):
+    helper.ask("etichette", **{"a.1:temp1": "Front", "a.1:temp2": "Back"})
+    helper.ask("etichette", **{"a.1:temp2": "Rear"})
+    assert helper.leggi_json(helper.ETICHETTE) == {"a.1:temp1": "Front", "a.1:temp2": "Rear"}
+    helper.ask("etichette", **{"a.1:temp1": ""})
+    assert helper.leggi_json(helper.ETICHETTE) == {"a.1:temp2": "Rear"}
+
+
+def test_what_the_page_does_not_show_is_not_reset(helper):
+    curve = [[40, 30], [80, 100]]
+    helper.ask("scrivi", attivo=False, curva=curve, predittivo={"watt_pesante": 80, "guadagno": 2})
+    helper.ask("scrivi", attivo=False, curva=curve, predittivo={"guadagno": 4})
+    kept = helper.leggi_json(helper.CONF)["predittivo"]
+    assert kept["watt_pesante"] == 80 and kept["guadagno"] == 4
+
+
+@pytest.mark.parametrize("action", ["accendi", "scrivi"])
+def test_a_service_that_does_not_stay_up_is_not_ok(helper, monkeypatch, capsys, action):
+    monkeypatch.setattr(helper, "complete", lambda d: d)
+    data = {"attivo": True, "pwm": "a.1:pwm1", "sorgente": ["a.1:temp1"], "curva": [[40, 30], [80, 100]]}
+    monkeypatch.setattr(helper.subprocess, "call", lambda cmd: 0 if "enable" in cmd else 3)
+    with pytest.raises(SystemExit) as e:
+        helper.ask(action, **data)
+    assert e.value.code and "did not start" in capsys.readouterr().err
+    monkeypatch.setattr(helper.subprocess, "call", lambda cmd: 0)
+    assert helper.ask(action, **data) == 0
+
+
+def test_the_helper_fills_in_what_a_new_system_has_not_chosen(monkeypatch, helper):
     monkeypatch.setattr(hwmon, "elenca", lambda: ([], []))
     monkeypatch.setattr(hwmon, "suggested", lambda c, p: ("chip.0:pwm2", ["cpu.0:temp1"]))
     curve = [[40, 30], [80, 100]]

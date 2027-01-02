@@ -34,6 +34,16 @@ def test_the_icons_have_the_names_the_hub_window_uses():
         assert re.search(r'"%s":\s*"%s"' % (package, icon), text), package
 
 
+def test_a_flatpak_is_called_as_flatpak_calls_it():
+    """With the whole ref the page said "Invalid name." to every installation."""
+    m = load()
+    assert m.flatpak_name("app/org.kde.kate/x86_64/stable") == "org.kde.kate"
+    assert m.flatpak_name("org.kde.kate") == "org.kde.kate" and m.flatpak_name(None) == ""
+    text = (ROOT / "apps/dashboard/skillfish-dashboardd").read_text(encoding="utf-8")
+    accepted = re.search(r'^_FLAT_RE = re.compile\(r"(.+)"\)', text, re.M).group(1)
+    assert re.match(accepted, m.flatpak_name("app/org.kde.kate/x86_64/stable"))
+
+
 def test_the_reviews_are_asked_for_as_the_window_does(monkeypatch):
     m = load()
     asked, answer = [], []

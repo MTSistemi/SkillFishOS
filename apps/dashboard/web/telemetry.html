@@ -176,7 +176,7 @@
     });
   }
 
-  fetch("/api/i18n?lang=" + encodeURIComponent((navigator.language || "en").slice(0, 2)))
+  fetch("/api/i18n?lang=" + encodeURIComponent((localStorage.getItem("sflang") || navigator.language || "en").slice(0, 2)))
     .then(r => r.json()).then(d => { VOCI = (d && d.voci) || {}; })
     .catch(() => {})
     .then(() => {

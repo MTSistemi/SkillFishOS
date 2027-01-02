@@ -251,6 +251,12 @@ def _our_app_from_desktop(pkg, cache):
     }
 
 
+def flatpak_name(ref):
+    """The application id in a bundle: "app/org.kde.kate/x86_64/stable", or the id alone."""
+    parts = (ref or "").split("/")
+    return parts[1] if len(parts) > 1 else parts[0]
+
+
 def build():
     apps = {}
     ratings = load_ratings()
@@ -290,7 +296,9 @@ def build():
                     bundle = None
                 if bundle is not None:
                     backend = "flatpak"
-                    pkgid = bundle.get_id()
+                    # "app/org.kde.kate/x86_64/stable": what flatpak installs, lists and
+                    # removes is the second piece, and that is the name used everywhere
+                    pkgid = flatpak_name(bundle.get_id())
                 if not pkgid:
                     continue
                 key = backend + ":" + pkgid

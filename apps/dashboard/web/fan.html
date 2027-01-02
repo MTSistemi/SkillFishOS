@@ -197,8 +197,9 @@ function rifaiTessere(){
       if(k.startsWith("__")) return;
       const n=prompt(sfT("v_rename")||"Nome del sensore", s.et);
       if(!n) return;
+      const r=await api("/api/ventola/etichette",{[k]:n.slice(0,40)});
+      if(!r.ok){ toast(r.error); return; }
       s.et=n.slice(0,40);
-      await api("/api/ventola/etichette",{[k]:s.et});
       aggiornaTessere();
     };
     box.appendChild(d);
@@ -511,11 +512,26 @@ function apri(titolo, html){
   sfApply($("#ovbx")); $("#ov").classList.add("on");
 }
 function chiudi(){ $("#ov").classList.remove("on"); }
+// The boxes share one place on the page: opening another, or even this one again, threw
+// away what had been changed here, and Apply said "applied" all the same. What is
+// changed is kept aside until Apply.
+let BOZZA={};
+const scelta=()=>Object.assign({},CONF,BOZZA);
+$("#ovbx").addEventListener("input",()=>{
+  if($(".srg")){
+    const srg=[...document.querySelectorAll(".srg:checked")].map(x=>x.value);
+    if(srg.length) BOZZA.sorgente=srg; else delete BOZZA.sorgente;
+  }
+  if($("#pa")) BOZZA.predittivo=Object.assign({},CONF.predittivo,{attivo:$("#pa").checked, guadagno:+$("#pg").value,
+                                finestra:+$("#pf").value, preraffredda:+$("#pp").value});
+  if($("#smin")) Object.assign(BOZZA,{minimo:+$("#smin").value, isteresi:+$("#sist").value, emergenza:+$("#seme").value});
+  toccata=true; mostraStato();
+});
 $("#ov").onclick=e=>{ if(e.target.id==="ov") chiudi(); };
 
 $("#bsorg").onclick=()=>{
   const t=(S.stato&&S.stato.sensori||[]).filter(x=>x.type==="temp");
-  const st=S.stato||{}, sel=new Set((CONF.sorgente||[]).length?CONF.sorgente:st.sorgente);  // a new system: what the service proposes
+  const st=S.stato||{}, c=scelta(), sel=new Set((c.sorgente||[]).length?c.sorgente:st.sorgente);  // a new system: what the service proposes
   apri(sfT("v_source")||"Sorgente",
     '<p style="color:var(--muted);font-size:.85rem;margin-bottom:8px">'+
     (sfT("v_source_h")||"La curva si legge su una temperatura sola. Sceglendone piu' d'una, comanda la piu' alta.")+'</p>'+
@@ -524,7 +540,7 @@ $("#bsorg").onclick=()=>{
       esc(x.label)+'</label><b style="color:var(--gold-lt)">'+fmt(x.value,"C")+'</b></div>').join(""));
 };
 $("#bant").onclick=()=>{
-  const p=CONF.predittivo||{};
+  const p=scelta().predittivo||{};
   apri(sfT("v_lead")||"Anticipo",
     '<div class="row"><label>'+(sfT("v_on")||"Attivo")+'</label><input type="checkbox" id="pa"'+(p.attivo!==false?" checked":"")+'/></div>'+
     '<div class="row"><label>'+(sfT("v_gain")||"Guadagno")+'</label><input type="number" id="pg" step="0.5" min="0" max="10" value="'+(p.guadagno!=null?p.guadagno:2.5)+'"/></div>'+
@@ -532,11 +548,11 @@ $("#bant").onclick=()=>{
     '<div class="row"><label>'+(sfT("v_precool")||"Pre-raffredda")+'</label><input type="number" id="pp" min="20" max="100" value="'+(p.preraffredda||55)+'"/> %</div>');
 };
 $("#bsic").onclick=()=>{
-  const pr=S.prova||{};
+  const pr=S.prova||{}, c=scelta();
   apri(sfT("v_safety")||"Sicurezza",
-    '<div class="row"><label>'+(sfT("v_min")||"Minimo")+'</label><input type="number" id="smin" min="20" max="100" value="'+(CONF.minimo||30)+'"/> %</div>'+
-    '<div class="row"><label>'+(sfT("v_hyst")||"Isteresi")+'</label><input type="number" id="sist" step="0.5" min="0" max="20" value="'+(CONF.isteresi!=null?CONF.isteresi:3)+'"/> °C</div>'+
-    '<div class="row"><label>'+(sfT("v_emerg")||"Emergenza")+'</label><input type="number" id="seme" step="0.5" min="60" max="105" value="'+(CONF.emergenza||88)+'"/> °C</div>'+
+    '<div class="row"><label>'+(sfT("v_min")||"Minimo")+'</label><input type="number" id="smin" min="20" max="100" value="'+(c.minimo||30)+'"/> %</div>'+
+    '<div class="row"><label>'+(sfT("v_hyst")||"Isteresi")+'</label><input type="number" id="sist" step="0.5" min="0" max="20" value="'+(c.isteresi!=null?c.isteresi:3)+'"/> °C</div>'+
+    '<div class="row"><label>'+(sfT("v_emerg")||"Emergenza")+'</label><input type="number" id="seme" step="0.5" min="60" max="105" value="'+(c.emergenza||88)+'"/> °C</div>'+
     '<div class="row"><button class="btn sec" onclick="provaPwm()">Test PWM</button>'+
     '<span id="pwmres" style="font-size:.84rem;color:'+(pr.risponde?"var(--good)":"var(--warn)")+'">'+
     (pr.quando?(pr.risponde?(sfT("v_pwm_ok")||"la ventola risponde ai comandi"):(sfT("v_pwm_no")||"la ventola NON risponde: il valore viene accettato e i giri non cambiano")):"")+
@@ -551,6 +567,8 @@ async function provaPwm(){
   if(!f||!pwm){ toast(sfT("v_pwm_cant")||"serve un'uscita PWM e una ventola che dia i giri"); return; }
   $("#pwmres").textContent=sfT("v_pwm_run")||"prova in corso, una trentina di secondi…";
   const r=await api("/api/ventola/prova",{pwm,fan:f.key});
+  if(!$("#pwmres")) return;                 // the box was closed in the meantime
+  if(!r.ok){ $("#pwmres").style.color="var(--warn)"; $("#pwmres").textContent=r.error||"?"; return; }   // not done: it says nothing of the fan
   const ok=r.ok&&r.esito&&r.esito.risponde;
   $("#pwmres").style.color=ok?"var(--good)":"var(--warn)";
   $("#pwmres").textContent=ok?(sfT("v_pwm_ok")||"la ventola risponde ai comandi")
@@ -593,13 +611,8 @@ $("#attivo").onchange=()=>{ attivoToccato=true; mostraStato(); };
 
 /* ---------------- saving --------------------- */
 $("#applica").onclick=async()=>{
-  const conf={attivo:$("#attivo").checked, curva:PUNTI,
-              preset:(document.querySelector("#preset input:checked")||{}).value||"personalizzata"};
-  const srg=[...document.querySelectorAll(".srg:checked")].map(x=>x.value);
-  if(srg.length) conf.sorgente=srg;
-  if($("#pa")) conf.predittivo={attivo:$("#pa").checked, guadagno:+$("#pg").value,
-                                finestra:+$("#pf").value, preraffredda:+$("#pp").value};
-  if($("#smin")) { conf.minimo=+$("#smin").value; conf.isteresi=+$("#sist").value; conf.emergenza=+$("#seme").value; }
+  const conf=Object.assign({},BOZZA,{attivo:$("#attivo").checked, curva:PUNTI,
+              preset:(document.querySelector("#preset input:checked")||{}).value||"personalizzata"});
   salvando++; mostraStato();
   let r;
   try { r=await api("/api/ventola/conf",conf); } finally { salvando--; }
@@ -607,7 +620,7 @@ $("#applica").onclick=async()=>{
     // From here on every round that left BEFORE carries an old conf: letting it
     // write, the tick just applied would flip back under your fingers.
     seqSalvato++; attesaConferma=true;
-    CONF=Object.assign({},CONF,conf);
+    CONF=Object.assign({},CONF,conf); BOZZA={};
     toccata=false; attivoToccato=false;
     toast(sfT("v_saved")||"applied");
   } else {

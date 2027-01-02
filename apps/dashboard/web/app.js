@@ -834,19 +834,26 @@ const RENDER = {
       const box = $("#aidl", card); if (!box || !card.isConnected) { clearInterval(dlTimer); dlTimer = null; return; }
       let d; try { d = await (await api("/api/ai/downloads")).json(); } catch (e) { return; }
       const ds = d.downloads || [];
+      if (d.answered === false) { box.textContent = sfC("Studio does not answer: the download cannot be followed."); return; }
       if (!ds.length) { clearInterval(dlTimer); dlTimer = null; box.textContent = T("ai_dl_done"); setTimeout(refresh, 1500); return; }
       box.textContent = ds.map(x => x.repo_id + (x.variant ? " · " + x.variant : "") + (x.percent != null ? "  " + x.percent + "%" : "")).join("\n");
     };
     // The log of an installation or update, also for whoever comes back to the page halfway.
-    let updTimer = null;
+    let updTimer = null, updFailed = "";
     const followUpdate = () => {
+      updFailed = "";
       const box = $("#aiupdlog", card); box.style.display = "block"; box.textContent = T("ai_updating");
       clearInterval(updTimer);
       updTimer = setInterval(async () => {
         if (!card.isConnected) return clearInterval(updTimer);
         let u; try { u = await (await api("/api/ai/update")).json(); } catch (e) { return; }
         box.textContent = u.log || T("ai_updating"); box.scrollTop = box.scrollHeight;
-        if (!u.running) { clearInterval(updTimer); setTimeout(refresh, 1500); }
+        if (!u.running) {
+          clearInterval(updTimer);
+          updFailed = u.rc ? sfC("It did not finish. The last lines say why:") + "\n\n" + (u.log || "") : "";
+          if (updFailed) toast(sfC("It did not finish. The last lines say why:").replace(/[:：]$/, "."), false);
+          setTimeout(refresh, 1500);
+        }
       }, 2000);
     };
     let asked = false;                       // the downloads already going, asked once
@@ -920,15 +927,19 @@ const RENDER = {
           T(v === "studio" ? "x_ailv_studio" : v === "motore" ? "x_ailv_motore" : "x_ailv_api") +
           "</option>").join("") + "</select>" +
         ((s.livello && s.livello !== "studio" && (s.modelli || []).length)
-          ? '<select id="ailmod" class="dsel" style="flex:1">' + s.modelli.map(m =>
+          // none chosen yet, or the chosen one is gone: without a line of its own the
+          // list showed the first model, and changing anything else saved that one
+          ? '<select id="ailmod" class="dsel" style="flex:1">' +
+            (s.modelli.some(m => m.file === s.modello) ? "" : '<option value="" selected>' + esc(sfC("Choose the model")) + "</option>") + s.modelli.map(m =>
               '<option value="' + esc(m.file) + '"' + (m.file === s.modello ? " selected" : m.fits === false ? " disabled" : "") + '>' +
               esc(m.nome) + (m.fits === false ? " · " + sfC("too large") : "") + "</option>").join("") + "</select>"
           : "") +
         '</div>' + (s.livello && s.livello !== "studio"
           ? '<div class="brow" style="margin-top:6px;align-items:center;gap:8px"><span class="stub">' + sfC("Context") + '</span>' +
             '<select id="ailctx" class="dsel" style="flex:1" title="' + esc(sfC("How much text the model can keep in mind. Coding tools want 32k or more; a longer context takes memory.")) + '">' +
-            [0, 8192, 16384, 32768, 65536, 131072].map(n => '<option value="' + n + '"' + (s.contesto === n ? " selected" : "") + '>' +
-              (n ? (n / 1024) + "k" : sfC("As much as fits")) + "</option>").join("") + "</select></div>" +
+            // a length written by hand has its line too, or it was lost at the first change
+            [...new Set([0, 8192, 16384, 32768, 65536, 131072, s.contesto || 0])].sort((a, b) => a - b).map(n => '<option value="' + n + '"' + (s.contesto === n ? " selected" : "") + '>' +
+              (n ? (n % 1024 ? n : (n / 1024) + "k") : sfC("As much as fits")) + "</option>").join("") + "</select></div>" +
             ((s.modelli || []).some(m => m.file === s.modello && m.mtp)
               ? '<label class="chk" style="margin-top:6px" title="' + esc(sfC("It guesses the next words and keeps the right ones. Much faster when it changes code you gave it, slower with anything new. Only for models that carry this function.")) + '"><input type="checkbox" id="ailcode"' + (s.code ? " checked" : "") + '/> ' + sfC("Faster when it edits code") + "</label>" : "") +
             (s.can_remember || s.remember
@@ -991,6 +1002,7 @@ const RENDER = {
         followUpdate();
       };
       if (s.update_running) followUpdate();
+      else if (updFailed) { const box = $("#aiupdlog", card); box.style.display = "block"; box.textContent = updFailed; box.scrollTop = box.scrollHeight; }
       if ($("#aiconf", card)) $("#aiconf", card).onclick = async () => {
         await action("/api/ai/conf", { autostart: $("#aiauto", card).checked, lan: $("#ailan", card).checked, parallel: +$("#aislots", card).value || 4 }, T("x_updated"));
         setTimeout(refresh, 1500);
