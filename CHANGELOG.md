@@ -24,6 +24,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The first-start window and the Status page say that the GPU governor is off on a new BC-250, and open the Tuner.
 
 ### Changed
+- The terminal in the Remote Manager has the colors of the theme, readable on the light one too, and the one-time password of the remote desktop is no longer in the part of the address that reaches the server and its logs.
 - When the memory ran out and the system closed programs, the Remote Manager says which ones and the Status page how many, and `skillfish-report` keeps the lines that matter instead of the hundred the kernel prints each time.
 - An AI model that does not fit in the memory of the board is refused with its size and what is free, in the chats and before AI mode closes the desktop; it used to end with the desktop closed. If the memory runs out anyway, it is the AI engine that stops.
 - The memory of the conversation of AI models is kept at 8 bits: half the space, and long texts read up to 3.5 times faster.
