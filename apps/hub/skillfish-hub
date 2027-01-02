@@ -905,11 +905,11 @@ class Catalog:
         It stays empty for apt, flatpak and snap.
         """
         ups = []
+        # what apt has to say besides the list: see apt_updates.look
+        self.apt = {"removed": [], "halfway": False, "error": ""}
         if have("apt-get"):
-            try:
-                ups = [("apt", *row, "") for row in apt_updates.updates()]
-            except (OSError, RuntimeError, subprocess.SubprocessError) as e:
-                sys.stderr.write("hub: no list of updates from apt (%s)\n" % e)
+            self.apt = apt_updates.look()
+            ups = [("apt", *row, "") for row in self.apt.pop("updates")]
         if have("flatpak"):
             # ⚠️ THE BRANCH TOO, not just the ID. Without it, GL.default 24.08 and
             # 25.08 are two identical rows, and so are org.kde.Platform 6.9 and
@@ -969,6 +969,16 @@ def odrs_version(app):
     Flatpak that is not installed has none here: no review of those was ever shown."""
     newest = app.releases[0][0] if app.releases else ""
     return app.ver_inst or app.ver or newest or "unknown"
+
+
+def arrival(pkgid):
+    """What would be removed to make room for a package: names."""
+    return apt_updates.not_agreed((), ["install", pkgid])
+
+
+def some(names):
+    """A list of packages for a question: not a page of them."""
+    return ", ".join(names[:20]) + ("…" if len(names) > 20 else "")
 
 
 def removal(pkgid):
@@ -1250,9 +1260,13 @@ class SeguiTransazione(QDialog):
             self.bar.setRange(0, 100)
             self.bar.setValue(100)
             rc = st.get("rc")
-            self.log.appendPlainText(
-                "\n" + (L("✓ Completato.", "✓ Done.") if rc in (0, "0")
-                        else L("! Non riuscito (rc=%s)", "! Failed (rc=%s)") % rc))
+            if rc == apt_updates.NOT_AGREED:
+                esito = L("! Non ho cambiato nulla: nel frattempo sono arrivati elenchi nuovi e ora apt rimuoverebbe altri pacchetti. Riprova: te li mostro prima.",
+                          "! Nothing was changed: newer lists have come in and apt would now remove other packages. Try again: they are shown first.")
+            else:
+                esito = (L("✓ Completato.", "✓ Done.") if rc in (0, "0")
+                         else L("! Non riuscito (rc=%s)", "! Failed (rc=%s)") % rc)
+            self.log.appendPlainText("\n" + esito)
             if self._alla_fine:
                 self._alla_fine(rc)
                 self._alla_fine = None
@@ -2202,7 +2216,7 @@ class Hub(QMainWindow):
         text = L("Rimuovere %s?", "Remove %s?") % app.name
         if others:
             text += "\n\n" + L("Se ne vanno anche questi pacchetti (%d):", "These packages go away too (%d):") % len(others)
-            text += "\n" + ", ".join(others[:20]) + ("…" if len(others) > 20 else "")
+            text += "\n" + some(others)
         if QMessageBox.question(self, "SkillFishOS", text) == QMessageBox.StandardButton.Yes:
             self.do_op(app, "remove")
 
@@ -2749,10 +2763,16 @@ class Hub(QMainWindow):
         # window dying is enough to interrupt it. Not so for Flatpak and snap:
         # there an interruption at worst leaves a file to download again.
         if app.backend == "apt":
-            azione = "installa" if action == "install" else "rimuovi"
-            verbo = (L("Installazione", "Installing") if action == "install"
-                     else L("Rimozione", "Removing"))
-            self._avvia_transazione(azione, [app.pkgid], "%s %s…" % (verbo, app.name))
+            if action == "install":
+                if getattr(self, "_avviando", False):
+                    return
+                self._avviando = True
+                self.statusBar().showMessage(L("Guardo cosa serve…", "Looking at what it needs…"))
+                self._inw = Worker(lambda: arrival(app.pkgid))
+                self._inw.done.connect(lambda gone: self._ask_install(app, gone or []))
+                self._inw.start()
+            else:
+                self._avvia_transazione("rimuovi", [app.pkgid], "%s %s…" % (L("Rimozione", "Removing"), app.name))
             return
         if action == "install":
             argv = self._install_cmd(app); verb = L("Installazione", "Installing")
@@ -2761,6 +2781,21 @@ class Hub(QMainWindow):
         if not argv:
             self.statusBar().showMessage(L("Backend non supportato: ", "Unsupported backend: ") + app.backend, 5000); return
         self._run_op(argv, "%s %s…" % (verb, app.name))
+
+    def _ask_install(self, app, gone):
+        self._avviando = False
+        self.statusBar().clearMessage()
+        if gone and not self._accept_removal(L("Installare %s?", "Install %s?") % app.name, gone):
+            return
+        self._avvia_transazione("installa", [app.pkgid] + (["--agreed"] + gone if gone else []),
+                                "%s %s…" % (L("Installazione", "Installing"), app.name))
+
+    def _accept_removal(self, question, gone):
+        text = question + "\n\n" + L("Questi pacchetti verranno rimossi (%d):", "These packages will be removed (%d):") % len(gone)
+        r = QMessageBox.warning(self, "SkillFishOS Hub", text + "\n" + some(gone),
+                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                                QMessageBox.StandardButton.Cancel)
+        return r == QMessageBox.StandardButton.Yes
 
     # THE FLATPAK SCOPE MUST ALWAYS BE GIVEN.
     #
@@ -2837,14 +2872,31 @@ class Hub(QMainWindow):
         ups = [u for u in ups if u[0] == "firmware" or self.backend_on(u[0])]
         pacchetti = [u for u in ups if u[0] != "firmware"]
         firmware = [u for u in ups if u[0] == "firmware"]
+        apt = getattr(self.cat, "apt", {})
+        # an empty list means nothing when apt could not make it
+        guasto = self.backend_on("apt") and bool(apt.get("halfway") or apt.get("error"))
         self._clear(); top = QHBoxLayout(); n = len(ups)
         t = QLabel(L("%d aggiornamenti disponibili", "%d updates available") % n if n
+                   else L("Gli aggiornamenti sono da sistemare", "The updates need a repair") if guasto
                    else L("Tutto aggiornato ✓", "Everything is up to date ✓"))
         t.setStyleSheet("color:#e8c878;font-size:16px;font-weight:700;"); top.addWidget(t); top.addStretch(1)
-        if pacchetti:
+        if pacchetti or guasto:
             allb = QPushButton(L("Aggiorna tutto", "Update all")); allb.clicked.connect(self.update_all)
             allb.setStyleSheet("QPushButton{background:#9ccf6a;color:#10240a;border-radius:10px;padding:8px 20px;font-weight:800;}"); top.addWidget(allb)
         hw = QWidget(); hw.setLayout(top); self.p_lay.addWidget(hw)
+        avvisi = []
+        if guasto and apt.get("halfway"):
+            avvisi.append(L("L'ultimo aggiornamento si è fermato a metà. Premi «Aggiorna tutto» per finirlo.",
+                            "The last update stopped halfway. Press “Update all” to finish it."))
+        elif guasto:
+            avvisi.append(L("apt non riesce a dire cosa c'è da aggiornare. «Aggiorna tutto» prova a rimettere a posto.",
+                            "apt cannot tell what there is to update. “Update all” tries to put it right.") + "\n" + apt["error"])
+        if apt.get("removed") and self.backend_on("apt"):
+            avvisi.append(L("Questi pacchetti verranno rimossi (%d):", "These packages will be removed (%d):")
+                          % len(apt["removed"]) + "\n" + some(apt["removed"]))
+        for frase in avvisi:
+            av = QLabel(); av.setTextFormat(Qt.TextFormat.PlainText); av.setText(frase); av.setWordWrap(True); av.setStyleSheet("color:#d8a849;font-size:13px;")
+            self.p_lay.addWidget(av)
         for backend, name, oldv, newv, _id in pacchetti:
             row = QFrame(); rl = QHBoxLayout(row); rl.setContentsMargins(12, 8, 12, 8); row.setStyleSheet("QFrame{background:rgba(255,255,255,0.03);border:1px solid rgba(216,168,73,0.14);border-radius:10px;}QLabel{background:transparent;border:none;}")
             nm = QLabel(name); nm.setStyleSheet("color:#f1e3c6;font-weight:600;"); rl.addWidget(nm); rl.addWidget(badge(SRC_LABEL.get(backend, backend))); rl.addStretch(1)
@@ -2904,7 +2956,10 @@ class Hub(QMainWindow):
                                   "Updating the firmware of %s…") % nome)
 
     def update_all(self):
-        self._avvia_transazione("aggiorna", [],
+        gone = getattr(self.cat, "apt", {}).get("removed") or []
+        if gone and not self._accept_removal(L("Aggiornare tutto?", "Update everything?"), gone):
+            return
+        self._avvia_transazione("aggiorna", ["--agreed"] + gone if gone else [],
                                 L("Aggiornamento di tutto il sistema…",
                                   "Updating the whole system…"))
 

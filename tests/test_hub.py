@@ -68,8 +68,11 @@ def test_updates_always_have_five_fields(hub, monkeypatch):
     breakage shows up as an empty page rather than as an error.
     """
     monkeypatch.setattr(hub, "have", lambda b: b == "apt-get")
-    monkeypatch.setattr(hub.apt_updates, "updates", lambda *a, **k: [("libnss3", "2:3.126-1", "2:3.127-1")])
-    righe = hub.Catalog().updates()
+    monkeypatch.setattr(hub.apt_updates, "look", lambda: {
+        "updates": [("libnss3", "2:3.126-1", "2:3.127-1")], "removed": ["kate"], "halfway": False, "error": ""})
+    cat = hub.Catalog()
+    righe = cat.updates()
+    assert cat.apt["removed"] == ["kate"]
     assert righe and all(len(r) == 5 for r in righe)
     assert righe[0][0] == "apt" and righe[0][4] == ""
 

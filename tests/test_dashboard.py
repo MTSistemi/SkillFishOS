@@ -716,6 +716,25 @@ def test_what_goes_away_with_a_package_is_said_before(dash, monkeypatch):
     assert dash.hub_removal("-o=x")["ok"] is False
 
 
+def test_what_the_page_did_not_show_is_not_removed(dash, monkeypatch):
+    monkeypatch.setattr(dash, "job_start", lambda name, title, cmds, **k: {"ok": True, "cmds": cmds})
+    for op, pkg in (("upgrade", ""), ("install", "vlc")):
+        cmd = [c for c in dash.hub_op(op, "apt", pkg, ["kate", "libc6:i386"])["cmds"] if "--agreed" in c][0]
+        assert cmd[cmd.index("--agreed") + 1] == "kate libc6:i386"
+        assert cmd[-1] == (pkg or "full-upgrade")
+        assert not dash.hub_op(op, "apt", pkg, ["-oX=y"])["ok"]
+    repair = dash.hub_op("upgrade", "", "")["cmds"][2]
+    assert "--fix-broken" in repair and "--no-remove" in repair
+
+
+def test_an_update_cut_short_reaches_the_page(dash, monkeypatch):
+    monkeypatch.setattr(dash.apt_updates, "look", lambda: {"updates": [], "removed": ["kate"], "halfway": True, "error": "E: x"})
+    monkeypatch.setattr(dash, "flatpak_users", lambda: [])
+    monkeypatch.setattr(dash.subprocess, "run", lambda argv, **k: types.SimpleNamespace(returncode=0, stdout="", stderr=""))
+    u = dash.hub_updates()
+    assert u["count"] == 0 and u["apt"] == {"removed": ["kate"], "halfway": True, "error": "E: x"}
+
+
 def test_the_flatpaks_of_a_user_are_seen_updated_and_removed_as_that_user(dash, monkeypatch):
     emu = "/home/gamer/.local/share/flatpak/app"
     monkeypatch.setattr(dash, "flatpak_users", lambda: [("gamer", "/home/gamer")])

@@ -126,8 +126,8 @@ def findings():
                            "Other services that stopped with an error: %s.", ", ".join(others), user=False))
     out += disks() + memory()
     if not updating() and run("dpkg", "--audit"):
-        out.append(finding("halfway", "Un aggiornamento è rimasto a metà. Si finisce da un terminale con: %s",
-                           "An update was left halfway. It is finished from a terminal with: %s",
+        out.append(finding("halfway", "Un aggiornamento è rimasto a metà. Finiscilo nel Hub, alla voce Aggiornamenti, oppure da un terminale con: %s",
+                           "An update was left halfway. Finish it in the Hub, under Updates, or from a terminal with: %s",
                            "sudo dpkg --configure -a"))
     # our kernels are kept on purpose, so that an update never takes away one that starts
     held = [x for x in run("apt-mark", "showhold").split() if "skillfishos" not in x]

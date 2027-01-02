@@ -2123,6 +2123,7 @@ def launch_app(cmd):
 _HUBLOCK = threading.Lock()
 # apt: a name that ends with "-" means "remove it", even after "install"
 _PKG_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]{0,80}[a-z0-9.+]$")
+_GONE_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]*(:[a-z0-9]+)?$")       # a name apt has printed
 _FLAT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")  # flatpak app id
 _SNAP_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,80}$")           # snap name
 HUB_CATALOG = "/usr/local/bin/skillfish-hub-catalog"
@@ -2328,12 +2329,17 @@ def hub_removal(pkg):
     return {"ok": True, "allowed": True, "others": sorted(set(gone) - {pkg})}
 
 
+def hub_arrival(pkg):
+    """What would be removed to make room for a package."""
+    if not _PKG_RE.match(pkg or ""):
+        return {"ok": False, "error": "Invalid name."}
+    return {"ok": True, "others": apt_updates.not_agreed((), ["install", pkg])}
+
+
 def hub_updates():
-    ups = []
-    try:
-        ups = [{"backend": "apt", "pkg": name, "old": old, "new": new} for name, old, new in apt_updates.updates()]
-    except (OSError, RuntimeError, subprocess.SubprocessError) as e:      # the Flatpak ones can still be told
-        sys.stderr.write("dashboard: no list of updates from apt (%s)\n" % e)
+    # removed, halfway and error go to the page as they are: see apt_updates.look
+    apt = apt_updates.look()
+    ups = [{"backend": "apt", "pkg": name, "old": old, "new": new} for name, old, new in apt.pop("updates")]
     for flatpak, which in [(["flatpak"], "--system")] + [(flatpak_as(*u), "--user") for u in flatpak_users()]:
         try:
             out = subprocess.run(flatpak + [which, "remote-ls", "--updates", "--columns=application,version"],
@@ -2353,7 +2359,7 @@ def hub_updates():
                 ups.append({"backend": "snap", "pkg": f[0], "old": "", "new": f[1] if len(f) > 1 else ""})
     except Exception:
         pass
-    return {"ok": True, "updates": ups, "count": len(ups)}
+    return {"ok": True, "updates": ups, "count": len(ups), "apt": apt}
 
 
 def hub_sources():
@@ -2489,14 +2495,26 @@ _APT_Y = _APT + ["-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Opt
                  "-o", "Dpkg::Use-Pty=0"]
 
 
-def hub_op(op, backend, pkg):
+def _agreed_apt(agreed, *what):
+    """apt, unless it would remove something the page has not shown: see apt_updates."""
+    return [sys.executable, apt_updates.__file__, "--agreed", " ".join(agreed), "--"] + _APT_Y + list(what)
+
+
+def hub_op(op, backend, pkg, agreed=()):
+    """`agreed`: the packages the person was told would go away, and said yes."""
     import shutil
     pkg = str(pkg or "").strip()
+    agreed = [str(a) for a in agreed or ()]
+    if not all(_GONE_RE.match(a) for a in agreed):
+        return {"ok": False, "error": "Invalid name."}
     if op == "update":
         cmds = [_APT + ["update"]]
     elif op == "upgrade":
         cmds = [["dpkg", "--force-confdef", "--force-confold", "--configure", "-a"],
-                _APT + ["update"], _APT_Y + ["full-upgrade"]]
+                _APT + ["update"],
+                # packages unpacked without what they need; never by removing something
+                _APT_Y + ["--no-remove", "--fix-broken", "install"],
+                _agreed_apt(agreed, "full-upgrade")]
         if shutil.which("flatpak"):
             cmds.append(["flatpak", "update", "--system", "-y", "--noninteractive"])
             # a runtime nobody uses is not updated and does not go away: it would stay
@@ -2512,7 +2530,7 @@ def hub_op(op, backend, pkg):
         if backend == "apt":
             if not _PKG_RE.match(pkg):
                 return {"ok": False, "error": "Invalid name."}
-            cmds = ([_APT + ["update"], _APT_Y + ["install", pkg]] if op == "install"
+            cmds = ([_APT + ["update"], _agreed_apt(agreed, "install", pkg)] if op == "install"
                     else [_APT_Y + ["purge", pkg], _APT_Y + ["autoremove"]])
         elif backend == "flatpak":
             if not _FLAT_RE.match(pkg):
@@ -4657,10 +4675,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, f.read(), ct, [("Cache-Control", "max-age=86400")])
             except Exception:
                 return self._json(404, {"error": "no icon"})
-        if path == "/api/hub/removal":
+        if path in ("/api/hub/removal", "/api/hub/arrival"):
             if not self._guard("hub"):
                 return
-            return self._json(200, hub_removal(
+            return self._json(200, (hub_removal if path.endswith("removal") else hub_arrival)(
                 urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("pkg", [""])[0]))
         if path == "/api/hub/updates":
             if not self._guard("hub"):
@@ -4881,7 +4899,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/hub/op":
             if not self._guard("hub"):
                 return None
-            return self._json(200, hub_op(data.get("op"), data.get("backend", "apt"), data.get("pkg")))
+            return self._json(200, hub_op(data.get("op"), data.get("backend", "apt"), data.get("pkg"),
+                                          data.get("agreed")))
         if path == "/api/hub/refresh":
             if not self._guard("hub"):
                 return None

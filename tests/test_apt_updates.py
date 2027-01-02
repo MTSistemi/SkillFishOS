@@ -51,3 +51,57 @@ def test_apt_is_asked_and_never_told_yes(tmp_path, monkeypatch):
     says("echo 'E: Unmet dependencies.' >&2\nexit 100\n")
     with pytest.raises(RuntimeError, match="Unmet"):
         apt_updates.updates()
+
+
+# --- what goes away, and what was cut short ----------------------------------------------
+
+LOSING = PLAN.replace("The following packages will be upgraded:",
+                      "The following packages will be REMOVED:\n   kde-standard* (5:170)\n   libold1:i386 (1.0-1)\n"
+                      "The following packages will be upgraded:")
+
+
+@pytest.fixture()
+def apt(tmp_path, monkeypatch):
+    """apt-get and dpkg of this test: apt(plan, rc, audit)."""
+    def says(plan="", rc=1, audit="", error=""):
+        (tmp_path / "plan").write_text(plan)
+        for name, body in (("apt-get", 'case "$*" in *--assume-no*) cat %s/plan; echo "%s" >&2; exit %d;; esac\necho "$*" >> %s/done\n'
+                            % (tmp_path, error, rc, tmp_path)),
+                           ("dpkg", "printf '%s'\n" % audit)):
+            (tmp_path / name).write_text("#!/bin/sh\n" + body, encoding="utf-8")
+            (tmp_path / name).chmod(0o755)
+        return tmp_path / "done"
+    monkeypatch.setenv("PATH", "%s:%s" % (tmp_path, os.environ["PATH"]))
+    return says
+
+
+posix = pytest.mark.skipif(os.name == "nt", reason="needs a POSIX shell")
+
+
+def test_what_goes_away_is_told_from_what_is_upgraded():
+    assert apt_updates.parse_removed(LOSING) == ["kde-standard", "libold1:i386"]
+    assert apt_updates.parse(LOSING) == ROWS
+    assert apt_updates.parse_removed(PLAN) == []           # no longer required is not removed
+
+
+@posix
+def test_an_update_cut_short_is_not_everything_up_to_date(apt):
+    apt("", 0)
+    assert apt_updates.look() == {"updates": [], "removed": [], "halfway": False, "error": ""}
+    apt("", 100, audit="The following packages are only half configured", error="E: Unmet dependencies.")
+    said = apt_updates.look()
+    assert said["halfway"] and "Unmet" in said["error"] and not said["updates"]
+
+
+@posix
+@pytest.mark.parametrize("agreed,runs", [("", False), ("kde-standard", False), ("kde-standard libold1:i386", True)])
+def test_nothing_is_removed_that_was_not_agreed(apt, agreed, runs):
+    import subprocess
+    done = apt(LOSING)
+    r = subprocess.run([sys.executable, apt_updates.__file__, "--agreed", agreed, "--",
+                        "apt-get", "-y", "-o", "Dpkg::Use-Pty=0", "full-upgrade"], capture_output=True, text=True)
+    assert done.exists() is runs
+    if runs:
+        assert r.returncode == 0 and done.read_text() == "-y -o Dpkg::Use-Pty=0 full-upgrade\n"
+    else:
+        assert r.returncode == apt_updates.NOT_AGREED and "libold1:i386" in r.stdout
