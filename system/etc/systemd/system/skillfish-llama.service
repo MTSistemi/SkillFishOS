@@ -25,6 +25,9 @@ RestartPreventExitStatus=78
 # there is. A MemoryMax here would get it OOM-killed just when it has finished
 # loading.
 OOMPolicy=continue
+# But if the memory does end, it is the engine that goes: what it holds on the GPU
+# does not count for the kernel, which would pick any other program.
+OOMScoreAdjust=900
 
 [Install]
 WantedBy=multi-user.target

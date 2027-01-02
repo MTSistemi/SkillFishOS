@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QApplication, QCheckBox,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QHeaderView,
                              QAbstractItemView)
 
+import ai_fit
 import chat_stream
 
 from ..cluster import Cluster, in_words
@@ -191,6 +192,20 @@ def perche(r, ripiego):
     elif isinstance(d, dict):
         d = d.get("message") or d.get("msg") or json.dumps(d, ensure_ascii=False)
     return str(d).strip() or ripiego
+
+
+def troppo_grande(frase, peso, posto):
+    """Why a model is not loaded: the two sentences of ai_fit, in the language of the page."""
+    parole = {
+        ai_fit.NEVER: L(
+            "Questo modello è troppo grande per questa scheda: occupa %s GB e ce ne stanno al massimo %s. Scegline uno più piccolo.",
+            "This model is too large for this board: it takes %s GB, and at most %s GB fit. Choose a smaller one."),
+        ai_fit.NOT_NOW: L(
+            "Adesso per questo modello non c'è posto: occupa %s GB e ne sono liberi %s. Chiudi gli altri programmi, "
+            "accendi l'AI mode o scegline uno più piccolo.",
+            "There is no room for this model now: it takes %s GB and %s GB are free. Close the other programs, "
+            "turn on AI mode, or choose a smaller one.")}
+    return parole.get(frase, frase) % (peso, posto)
 
 
 def dim_n(n):
@@ -962,12 +977,15 @@ class Pagina(PaginaBase):
         # What the Hub does not know, the disk does.
         sul_disco = _gguf_sul_disco(rinfresca=True)
         righe = []
+        massimo = ai_fit.largest()
         for m in sorted(dati, key=lambda x: x["id"]):
             q = m.get("quant") or quant_dal_nome(m["id"])
             if m.get("loaded"):
                 q += ("  ·  " if q else "") + L("in memoria", "loaded")
             peso = dimensioni.get(m["id"]) or sul_disco.get(m["id"])
-            righe.append((m["id"], q, dim(peso)))
+            # only for a single file: a repository counts all its versions together
+            no = massimo and sul_disco.get(m["id"], 0) > massimo
+            righe.append((m["id"], q, dim(peso) + (" · " + L("troppo grande", "too large") if no else "")))
         self.tab.setRowCount(len(righe))
         for i, (a, b, c) in enumerate(righe):
             for j, t in enumerate((a, b, c)):
@@ -1114,7 +1132,9 @@ class Pagina(PaginaBase):
         if [self.modello_motore.itemData(i) for i in range(self.modello_motore.count())] != attesi:
             self.modello_motore.clear()
             for m in elenco:
-                self.modello_motore.addItem("%s  (%s)" % (m["nome"], dim(m["byte"])), m["file"])
+                self.modello_motore.addItem("%s  (%s%s)" % (
+                    m["nome"], dim(m["byte"]), "" if m.get("fits", True) else ", " + L(
+                        "troppo grande per questa scheda", "too large for this board")), m["file"])
             if not elenco:
                 # Issue #105: an empty drop-down looked like the page had not
                 # loaded, and the engine then had nothing to start.
@@ -1603,6 +1623,9 @@ class Pagina(PaginaBase):
         def chiama():
             # thinking off: a quick test wants the answer, not the reasoning
             t0 = time.time()
+            no = ai_fit.refusal(modello)
+            if no:
+                return {"err": troppo_grande(*no), "chat": quale}
             r = studio_apri("/v1/chat/completions",
                             {"model": modello, "messages": msgs, "stream": True,
                              "chat_template_kwargs": {"enable_thinking": False}}, key=chiave, t=600)

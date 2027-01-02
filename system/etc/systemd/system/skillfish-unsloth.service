@@ -12,6 +12,10 @@ Restart=on-failure
 RestartSec=10
 # inference must never starve the desktop
 Nice=5
+# ⚠️ What the model holds on the GPU does not count for the kernel: when the memory
+# ends it would close the programs of the desktop, one after the other, and not the
+# engine (02/01/2027). This puts the engine first; it starts again by itself.
+OOMScoreAdjust=900
 
 [Install]
 WantedBy=multi-user.target

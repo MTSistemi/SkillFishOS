@@ -1324,6 +1324,8 @@ AI_MODE_REFUSED = (
     ("Unsloth Studio non è installato", "Unsloth Studio is not installed"),
     ("non trovo llama-server: aggiorna Unsloth Studio", "llama-server was not found: update Unsloth Studio"),
     ("sul disco non c'è nessun modello .gguf", "there is no .gguf model on the disk"),
+    ("Questo modello è troppo grande per questa scheda: scegline uno più piccolo.",
+     "This model is too large for this board: choose a smaller one."),
 )
 
 

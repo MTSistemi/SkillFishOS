@@ -23,6 +23,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The first-start window and the Status page say that the GPU governor is off on a new BC-250, and open the Tuner.
 
 ### Changed
+- An AI model that does not fit in the memory of the board is refused with its size and what is free, in the chats and before AI mode closes the desktop; it used to end with the desktop closed. If the memory runs out anyway, it is the AI engine that stops.
 - The memory of the conversation of AI models is kept at 8 bits: half the space, and long texts read up to 3.5 times faster.
 - The fan speeds up when a load starts and slows down gradually; a load that wobbles no longer moves it.
 - The corrected GE-Proton copies are at the top of the Proton list.

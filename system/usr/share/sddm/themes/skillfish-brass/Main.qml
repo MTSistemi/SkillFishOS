@@ -17,7 +17,9 @@ Rectangle {
     property color words2: of("text2", "#b9a27a")
     property color accent: of("accent", "#d8a849")
     property color accentHi: of("accentHi", "#f6e2a0")
-    property color onAccent: of("onAccent", "#0d0903")
+    // not "onAccent": a name that begins like a signal handler is never read, and the
+    // words on the button stayed black in the light theme too
+    property color overAccent: of("onAccent", "#0d0903")
     property color power: of("power", "#b9722f")
     property color bad: of("bad", "#e8806a")
     function veil(c, a) { return Qt.rgba(c.r, c.g, c.b, a); }
@@ -158,7 +160,7 @@ Rectangle {
                 id: userBox
                 Layout.fillWidth: true
                 field: root.field; line: root.accent; words: root.words
-                chosen: root.accent; chosenWords: root.onAccent
+                chosen: root.accent; chosenWords: root.overAccent
                 model: userModel
                 Component.onCompleted: currentIndex = userModel.lastIndex
                 onActivated: pw.forceActiveFocus()
@@ -174,7 +176,7 @@ Rectangle {
                 placeholderTextColor: words2
                 focus: true
                 color: words
-                selectionColor: accent; selectedTextColor: onAccent
+                selectionColor: accent; selectedTextColor: overAccent
                 font.pixelSize: 15
                 background: Rectangle {
                     color: root.field; radius: 8
@@ -190,7 +192,7 @@ Rectangle {
                 Layout.preferredHeight: 46
                 text: root.tr(root.txtLogin)
                 contentItem: Text {
-                    text: enter.text; color: onAccent
+                    text: enter.text; color: overAccent
                     font.bold: true; font.pixelSize: 16
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
@@ -227,7 +229,7 @@ Rectangle {
         anchors.left: parent.left; anchors.bottom: parent.bottom
         anchors.margins: 24
         field: root.field; line: root.accent; words: root.words
-        chosen: root.accent; chosenWords: root.onAccent
+        chosen: root.accent; chosenWords: root.overAccent
         model: sessionModel
         Component.onCompleted: currentIndex = sessionModel.lastIndex
     }
