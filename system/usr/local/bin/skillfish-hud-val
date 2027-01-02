@@ -15,16 +15,22 @@
 # takes that number first and the GPU is card1.
 GPU=/sys/class/drm/card0/device
 for d in /sys/class/drm/card[0-9]/device; do [ -e "$d/mem_info_vram_total" ] && { GPU=$d; break; }; done
-GHW=$(echo "$GPU"/hwmon/hwmon*)
-hw(){ for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = "$1" ] && { echo "$h"; return; }; done; }
+for GHW in "$GPU"/hwmon/hwmon*; do break; done
+
+# ⚠️ Nothing here starts a program to read one number. The desktop panel asks for ten
+# values every two seconds, and with a cat for every chip and an awk for every division
+# it cost 5.5% of a core, five times the governor. rd reads a file into V, div rounds.
+rd(){ V=; { read -r V < "$1"; } 2>/dev/null; [ -n "$V" ]; }
+div(){ [[ $1 =~ ^[0-9]+$ ]] && printf '%d' $(( ($1 + $2 / 2) / $2 )); }
+hw(){ local h; for h in /sys/class/hwmon/hwmon*; do rd "$h/name" && [ "$V" = "$1" ] && { echo "$h"; return; }; done; }
 # The NCT6686 is claimed by two drivers (mainline nct6683 + out-of-tree nct6687) and
 # both register an "nct6686" hwmon, in an order that changes between boots. Only one
 # carries the fan tacho, so pick by the node we actually need, not by first match.
-hw_with(){ for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = "$1" ] && [ -e "$h/$2" ] && { echo "$h"; return; }; done; }
+hw_with(){ local h; for h in /sys/class/hwmon/hwmon*; do rd "$h/name" && [ "$V" = "$1" ] && [ -e "$h/$2" ] && { echo "$h"; return; }; done; }
 
 # The voltage regulators of the BC-250, from kernel 7.4.1 on. The chip is looked for
 # once: "all" asks for five of its numbers.
-vrm(){ [ -n "${VRM+x}" ] || VRM=$(hw bc250_vrm); [ -n "$VRM" ] && cat "$VRM/$1" 2>/dev/null; }
+vrm(){ [ -n "${VRM+x}" ] || VRM=$(hw bc250_vrm); [ -n "$VRM" ] && rd "$VRM/$1" && echo "$V"; }
 
 # --- the three power figures, read from whoever publishes them ---------------
 # ⚠️ THIS FILE NO LONGER READS gpu_metrics, AND MUST NOT GO BACK TO IT. Every read
@@ -37,7 +43,7 @@ vrm(){ [ -n "${VRM+x}" ] || VRM=$(hw bc250_vrm); [ -n "$VRM" ] && cat "$VRM/$1" 
 #
 # Exactly one program reads the table, skillfish-gpu-freq-sampler, every two
 # seconds, and publishes the three numbers in /run/skillfish-potenze. Here we
-# just `cut`, which costs nothing and talks to nobody.
+# just read it, which costs nothing and talks to nobody.
 #
 # ⚠️ And we look at how old the file is: if the sampler is not running, a number
 # frozen for an hour is worse than no number.
@@ -48,8 +54,8 @@ POTENZE=/run/skillfish-potenze
 # Comparing seconds with stat has no subtleties.
 pot(){ # $1: 1 = APU, 2 = CPU, 3 = GPU
        mt=$(stat -c %Y "$POTENZE" 2>/dev/null) || return 1
-       [ $(( $(date +%s) - mt )) -le 10 ] || return 1
-       v=$(cut -d" " -f"$1" "$POTENZE" 2>/dev/null)
+       [ $(( $(printf '%(%s)T' -1) - mt )) -le 10 ] || return 1
+       { read -r -a p < "$POTENZE"; } 2>/dev/null; v=${p[$1 - 1]:-}
        [ -n "$v" ] && [ "$v" != "-" ] && echo "$v"; }
 
 # --- generic fallbacks -------------------------------------------------------
@@ -80,7 +86,7 @@ cpu_temp_generico(){
   # last fallback: the system thermal zone
   cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null
 }
-primo(){ [ -n "${1:-}" ] && [ -e "$1" ] && cat "$1" 2>/dev/null; }
+primo(){ [ -n "${1:-}" ] && rd "$1" && echo "$V"; }
 
 # The MOTHERBOARD fans, in hwmon order. Those under a graphics card are excluded
 # (fan_gpu reports them) and so are the stopped ones: a connector with no fan
@@ -92,11 +98,10 @@ primo(){ [ -n "${1:-}" ] && [ -e "$1" ] && cat "$1" 2>/dev/null; }
 # the case one: the values are shown in the order the chip exposes them, which at
 # least stays stable from one boot to the next.
 fan_scheda(){
+  local f
   for f in /sys/class/hwmon/hwmon*/fan[0-9]_input; do
-    [ -e "$f" ] || continue
-    case "$(readlink -f "$f")" in *devices/pci*/drm/*) continue ;; esac
-    v=$(cat "$f" 2>/dev/null)
-    [ -n "$v" ] && [ "$v" -gt 0 ] 2>/dev/null && echo "$v"
+    [ -e "$f" ] && [ ! -d "${f%/*}/device/drm" ] || continue
+    rd "$f" && [ "$V" -gt 0 ] 2>/dev/null && echo "$V"
   done
 }
 
@@ -109,10 +114,10 @@ get(){
   case "$1" in
     lbl_use)  words; L uso use; echo ;;
     lbl_disk) words; L DISCO DISK; echo ;;
-    cpu_temp) v=$(cat "$(hw k10temp)/temp1_input" 2>/dev/null)
+    cpu_temp) v=$(primo "$(hw k10temp)/temp1_input")
               [ -z "$v" ] && v=$(cpu_temp_generico)
-              [ -n "$v" ] && echo "$v" | awk '{printf "%.0f",$1/1000}' ;;
-    gpu_freq) f=$(cat /run/skillfish-gpu-freq 2>/dev/null)   # current_gfxclk, published by the sampler
+              div "$v" 1000 ;;
+    gpu_freq) f=$(primo /run/skillfish-gpu-freq)   # current_gfxclk, published by the sampler
               if [ -n "$f" ]; then echo "${f} MHz"
               else
                 # AMD: the active level is the one marked with the asterisk
@@ -137,12 +142,12 @@ get(){
                 fi
                 [ -n "$v" ] && echo "$v"
               fi ;;
-    gpu_util) u=$(cat /run/skillfish-gpu-util 2>/dev/null)
+    gpu_util) u=$(primo /run/skillfish-gpu-util)
               [ -z "$u" ] && u=$(primo "$(drm_any gpu_busy_percent)")
               echo "${u:-0}" ;;
-    gpu_temp) v=$(cat "$GHW/temp1_input" 2>/dev/null)
+    gpu_temp) v=$(primo "$GHW/temp1_input")
               [ -z "$v" ] && v=$(primo "$(drm_any temp1_input)")
-              [ -n "$v" ] && echo "$v" | awk '{printf "%.0f",$1/1000}' ;;
+              div "$v" 1000 ;;
     # The GPU for real. Outside the BC-250 there is no sampler and power1_average
     # is the graphics card power: there the fallback is right.
     # ⚠️ THE FALLBACK ONLY APPLIES WHERE THERE IS NO TABLE. On a real graphics card
@@ -153,48 +158,47 @@ get(){
     gpu_power) v=$(pot 3)
                if [ -n "$v" ]; then echo "$v"
                elif [ ! -e "$GPU/gpu_metrics" ]; then
-                    v=$(cat "$GHW/power1_average" 2>/dev/null)
+                    v=$(primo "$GHW/power1_average")
                     [ -z "$v" ] && v=$(primo "$(drm_any power1_average)")
-                    [ -n "$v" ] && echo "$v" | awk '{printf "%.0f",$1/1000000}'
+                    div "$v" 1000000
                fi ;;
     cpu_power) pot 2 ;;
     apu_power) v=$(pot 1)
                if [ -n "$v" ]; then echo "$v"
-               else v=$(cat "$GHW/power1_average" 2>/dev/null)
-                    [ -n "$v" ] && echo "$v" | awk '{printf "%.0f",$1/1000000}'
+               else div "$(primo "$GHW/power1_average")" 1000000
                fi ;;
-    gpu_mv) v=$(cat "$GHW/in0_input" 2>/dev/null)
+    gpu_mv) v=$(primo "$GHW/in0_input")
             [ -z "$v" ] && v=$(primo "$(drm_any in0_input)")
             [ -n "$v" ] && echo "$v" ;;
     # The regulator measures the processor itself. Without it there is vddnb, the
     # SoC/uncore rail of the APU: the Vcore of the nct6686 reads 0 on the BC-250.
     cpu_mv) v=$(vrm in1_input)
-            [ -n "$v" ] && echo "$v" || cat "$GHW/in1_input" 2>/dev/null ;;
+            [ -n "$v" ] && echo "$v" || primo "$GHW/in1_input" ;;
     # The hottest of the two regulators, or the sensor the board has near them.
     vrm_temp) v=$( { vrm temp1_input; vrm temp2_input; } | sort -n | tail -1)
-              [ -z "$v" ] && v=$(cat "$(hw_with nct6686 temp3_input)/temp3_input" 2>/dev/null)
-              [ -n "$v" ] && echo "$v" | awk '$1>0{printf "%.0f",$1/1000}' ;;
+              [ -z "$v" ] && v=$(primo "$(hw_with nct6686 temp3_input)/temp3_input")
+              [ "${v:-0}" != 0 ] && div "$v" 1000 ;;
     vin) vrm in0_input | awk '{printf "%.2f",$1/1000}' ;;
     cpu_a) vrm curr1_input | awk '{printf "%.1f",$1/1000}' ;;
     gpu_a) vrm curr2_input | awk '{printf "%.1f",$1/1000}' ;;
-    vram) v=$(cat "$GPU/mem_info_vram_used" 2>/dev/null)
+    vram) v=$(primo "$GPU/mem_info_vram_used")
           [ -z "$v" ] && v=$(primo "$(drm_any mem_info_vram_used)")
-          [ -n "$v" ] && echo "$v" | awk '{printf "%.0f",$1/1048576}' ;;
-    fan) v=$(cat "$(hw_with nct6686 fan2_input)/fan2_input" 2>/dev/null)
+          div "$v" 1048576 ;;
+    fan) v=$(primo "$(hw_with nct6686 fan2_input)/fan2_input")
          [ -z "$v" ] && v=$(primo "$(hw_any fan1_input)")
          [ -n "$v" ] && echo "$v" ;;
     # On the BC-250 skillfish-cu keeps the count; elsewhere Vulkan declares it
     # (compute units on AMD, CUDA cores on NVIDIA) and skillfish-sensori stores it
     # at boot. Where neither can answer we stay silent.
-    cu) v=$(cat /run/skillfish/cu_active 2>/dev/null)
+    cu) v=$(primo /run/skillfish/cu_active)
         [ -z "$v" ] && v=$(primo /run/skillfish/gpu_cores)
         [ -n "$v" ] && echo "$v" ;;
     cpu_mhz) awk -F: '/cpu MHz/{printf "%d",$2; exit}' /proc/cpuinfo 2>/dev/null ;;
     kernel) uname -r ;;
     ram_mhz) primo /run/skillfish/ram_mhz ;;
-    vram_tot) v=$(cat "$GPU/mem_info_vram_total" 2>/dev/null)
+    vram_tot) v=$(primo "$GPU/mem_info_vram_total")
               [ -z "$v" ] && v=$(primo "$(drm_any mem_info_vram_total)")
-              if [ -n "$v" ]; then echo "$v" | awk '{printf "%.0f",$1/1048576}'
+              if [ -n "$v" ]; then div "$v" 1048576
               else primo /run/skillfish/vram_total; fi ;;   # fallback: what Vulkan declares
     # ⚠️ Shown ONLY if the driver exposes more than one state. On the BC-250
     # pp_dpm_mclk holds a single line, "0: 450Mhz *", identical to pp_dpm_fclk: a
@@ -209,7 +213,8 @@ get(){
                 awk '/\*/{gsub(/[Mm]hz/,"",$2); print $2; exit}' "$f" 2>/dev/null
               fi ;;
     # The rpm of the motherboard fans, separated by a middle dot.
-    fan_all) fan_scheda | awk '{s = s (s ? " · " : "") $1} END{if (s) print s}' ;;
+    fan_all) s=; while read -r v; do s="${s:+$s · }$v"; done < <(fan_scheda)
+             [ -n "$s" ] && echo "$s" ;;
     # The graphics card fan. Many cards have no tachometer and only declare the
     # PWM: in that case the percentage is shown, which is a real figure, instead of
     # staying silent or passing PWM off as revolutions per minute.

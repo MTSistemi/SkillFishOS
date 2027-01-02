@@ -180,6 +180,8 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The HUD does not run what is written in the name of a Bluetooth device.
 - The HUD window follows the theme, and opens even when its file is damaged.
 - The desktop panel (HUD) no longer disappears now and then when its settings or the theme change: conky could crash while it read its file again, so it is started again instead.
+- The desktop panel reads its sensors without starting a program for every number: half the CPU time. The fan of a graphics card is no longer listed among those of the motherboard.
+- The help of the game scheduler says what was measured again on this kernel (four runs with and four without): in Cyberpunk the 1% lows rise from 64 to 74 fps, the average does not change.
 - Dolby Digital 5.1 can be installed again: it follows WirePlumber 0.5.21, the version now in Debian.
 - The clock is set from the network on systems installed from our images: the program that does it was missing.
 - Next images: 64-bit Vulkan drivers in the edition for PCs, the CPU P-states of the BC-250 from the first start, tools for NTFS and exFAT disks, power profiles on PCs, no installer left in the menu.
