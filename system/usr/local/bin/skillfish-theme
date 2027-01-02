@@ -134,6 +134,19 @@ def run(*command):
         return 1
 
 
+def answer(*command):
+    """What a command says, or nothing."""
+    try:
+        return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10,
+                              text=True, errors="replace").stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def qdbus():
+    return next((q for q in ("qdbus6", "qdbus-qt6", "qdbus") if shutil.which(q)), None)
+
+
 def panel(path, theme):
     """The HUD on the desktop in the new colours. Conky rereads its file when the
     file changes and can die doing it (XAllocColor inside its own reload, seen on
@@ -181,11 +194,11 @@ def repaint(package):
     the change goes through Plasma's own scripting, one desktop at a time."""
     if not others(config() / "plasma-org.kde.plasma.desktop-appletsrc"):
         return run("plasma-apply-wallpaperimage", package)
-    qdbus = next((q for q in ("qdbus6", "qdbus-qt6", "qdbus") if shutil.which(q)), None)
-    if not qdbus:
+    speak = qdbus()
+    if not speak:
         return 1                         # better our old picture than the user's photo gone
     names = "|".join(t["wallpaper"] for t in THEMES.values())
-    return run(qdbus, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript",
+    return run(speak, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript",
                'var ours = new RegExp("/wallpapers/(%s)(/|$)"); var ds = desktops();'
                'for (var i = 0; i < ds.length; i++) {'
                ' ds[i].currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];'
@@ -211,6 +224,21 @@ def terminal(theme):
     used = ini.get("Desktop Entry", "DefaultProfile", fallback=None)
     if not used or used in map(name, THEMES):
         run("kwriteconfig6", "--file", "konsolerc", "--group", "Desktop Entry", "--key", "DefaultProfile", name(theme))
+    open_terminals(THEMES[theme]["name"])
+
+
+def open_terminals(profile):
+    """The terminals already open: each tab that has a profile of ours takes the new one,
+    and so do the tabs that will be opened in those windows."""
+    speak, ours_only = qdbus(), {t["name"] for t in THEMES.values()} - {profile}
+    if not speak:
+        return
+    for service in re.findall(r"org\.kde\.konsole-\d+", answer(speak)):
+        for path in re.findall(r"^/(?:Sessions|Windows)/\d+$", answer(speak, service), re.M):
+            kind, read, write = (("Session", "profile", "setProfile") if path.startswith("/S") else
+                                 ("Window", "defaultProfile", "setDefaultProfile"))
+            if answer(speak, service, path, f"org.kde.konsole.{kind}.{read}") in ours_only:
+                run(speak, service, path, f"org.kde.konsole.{kind}.{write}", profile)
 
 
 def take_along(theme):

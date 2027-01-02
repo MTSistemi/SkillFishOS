@@ -175,12 +175,21 @@ get(){
     cpu_mv) v=$(vrm in1_input)
             [ -n "$v" ] && echo "$v" || primo "$GHW/in1_input" ;;
     # The hottest of the two regulators, or the sensor the board has near them.
-    vrm_temp) v=$( { vrm temp1_input; vrm temp2_input; } | sort -n | tail -1)
+    vrm_temp) v=$(vrm temp1_input); t=$(vrm temp2_input)
+              [ "${t:-0}" -gt "${v:-0}" ] && v=$t
               [ -z "$v" ] && v=$(primo "$(hw_with nct6686 temp3_input)/temp3_input")
               [ "${v:-0}" != 0 ] && div "$v" 1000 ;;
     vin) vrm in0_input | awk '{printf "%.2f",$1/1000}' ;;
     cpu_a) vrm curr1_input | awk '{printf "%.1f",$1/1000}' ;;
     gpu_a) vrm curr2_input | awk '{printf "%.1f",$1/1000}' ;;
+    # One line for the panel: every one of these numbers crosses the bus of the
+    # regulators, and three programs for one line would ask for the same things twice.
+    vrm) VRM=$(hw bc250_vrm); v=$(vrm in0_input)
+         [[ $v =~ ^[0-9]+$ ]] || return
+         printf -v v '%d.%02d V' $((v / 1000)) $((v % 1000 / 10))
+         a=$(div "$(vrm curr2_input)" 1000); [ -n "$a" ] && v="$v   GPU $a A"
+         t=$(get vrm_temp); [ -n "$t" ] && v="$v   ${t}°C"
+         echo "$v" ;;
     vram) v=$(primo "$GPU/mem_info_vram_used")
           [ -z "$v" ] && v=$(primo "$(drm_any mem_info_vram_used)")
           div "$v" 1048576 ;;

@@ -320,9 +320,13 @@ def test_the_voltage_regulators_are_read_where_they_are(box):
         assert said["vrm_temp"] == box.run("bash", hud, "vrm_temp").stdout.strip()
         return [said[k] for k in ("vrm_temp", "vin", "cpu_a", "gpu_a", "cpu_mv")]
     assert everything(chips(box.tmp / "new", near, REGULATORS)) == ["51", "12.13", "12.3", "90.0", "1042"]
+    panel = box.script(BIN / "skillfish-hud-val", **{"/sys/class/drm": top, "/sys/class/hwmon": box.tmp / "new"})
+    assert box.run("bash", panel, "vrm").stdout == "12.13 V   GPU 90 A   51°C\n"
     # an older kernel: the sensor the board has near them, and nothing made up
     assert everything(chips(box.tmp / "old", near)) == ["48", "", "", "", ""]
     assert everything(chips(box.tmp / "pc", {"name": "coretemp", "temp1_input": 50000})) == [""] * 5
+    panel = box.script(BIN / "skillfish-hud-val", **{"/sys/class/drm": top, "/sys/class/hwmon": box.tmp / "old"})
+    assert box.run("bash", panel, "vrm").stdout == ""
 
 
 def test_the_panel_reads_its_sensors_without_starting_programs(box):
@@ -941,6 +945,39 @@ def test_a_hud_configuration_cut_short_does_not_take_the_place_of_the_good_one(b
     assert r.returncode == 1 and "stays" in r.stderr
     assert out.read_text() == good
     assert [p.name for p in box.tmp.glob("skillfish.conf*")] == ["skillfish.conf"], "nothing left behind"
+
+
+def test_the_hud_writes_the_regulators_only_when_asked_and_there(box):
+    script = box.script(BIN / "skillfish-hud-config", **{"/usr/local/bin/skillfish-hud-val": box.bin / "val"})
+    out, chosen = box.tmp / "skillfish.conf", box.tmp / "hud.json"
+    box.fake("skillfish-theme")
+
+    def line():
+        r = box.run("env", "SKILLFISH_HUD_PREF=%s" % chosen, "bash", script, out)
+        assert r.returncode == 0, r.stderr
+        return "skillfish-hud-val vrm}" in out.read_text()
+    box.fake("val", "echo 5")
+    assert not line()                                           # nobody asked for it
+    chosen.write_text('{"voci": ["titolo", "vrm"]}')
+    assert line()
+    box.fake("val", '[ "$1" = vrm ] || echo 5')
+    assert not line()                                           # an older kernel, or a PC
+
+
+def test_every_entry_of_the_hud_is_known_everywhere():
+    m = module(ROOT / "system/usr/share/skillfish/hud_dati.py", "sf_hud_data")
+    writer = (BIN / "skillfish-hud-config").read_text(encoding="utf-8")
+    window = (ROOT / "apps/hud/skillfish-hud-editor").read_text(encoding="utf-8")
+    page = (ROOT / "apps/dashboard/web/hud.html").read_text(encoding="utf-8")
+    for key in m.CHIAVI:
+        assert "\nb_%s(){" % key in writer and '        ("%s", L(' % key in window, key
+        assert re.search(r"\b%s: \"" % key, page) and 'k === "%s"' % key in page, key
+    # what the previews show is what the module reads
+    read = set(re.findall(r"\bd\.(\w+)", page[page.index("function anteprima"):page.index("function daPref")]))
+    read |= set(re.findall(r'd(?:\.get\(|\[)"(\w+)"', window[window.index("def righe"):window.index("def paintEvent")]))
+    source = (ROOT / "system/usr/share/skillfish/hud_dati.py").read_text(encoding="utf-8")
+    for key in read:
+        assert '"%s"' % key in source, key
 
 
 def test_a_second_start_of_the_hud_takes_the_place_of_the_first(box):

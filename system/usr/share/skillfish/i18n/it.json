@@ -62,6 +62,7 @@
  "+ Add repository": "+ Aggiungi repository",
  "/usr/local/bin/umr is missing: without it the CUs cannot be routed": "manca /usr/local/bin/umr, senza il quale le CU non si possono instradare",
  "12 V input": "Ingresso 12 V",
+ "12 V input, GPU current, regulators": "Ingresso 12 V, corrente della GPU, regolatori",
  "24 CU: %s GFLOPS": "24 CU: %s GFLOPS",
  "24 units on by default: we turn the other 16 on at boot.": "24 unità attive di serie: le altre 16 le accendiamo noi all'avvio.",
  "2D graphics": "Grafica 2D",

@@ -335,6 +335,33 @@ def test_the_panel_is_not_running_while_its_file_changes(tmp_path, monkeypatch, 
         assert [s[0] for s in steps] == ["pgrep"]
 
 
+def test_the_terminals_already_open_take_the_new_colours(monkeypatch):
+    theme, said = command(), []
+    windows = {"/Sessions/1": "SkillFish Abyss", "/Sessions/2": "My own", "/Sessions/3": "SkillFish Pearl",
+               "/Windows/1": "SkillFish Abyss"}
+
+    def answer(speak, service="", path="", method=""):
+        if not service:
+            return " org.kde.konsole-41\n org.kde.plasmashell\n:1.7"
+        assert service == "org.kde.konsole-41"
+        return windows[path] if path else "\n".join(["/", "/Sessions", *windows, "/konsole/MainWindow_1"])
+    monkeypatch.setattr(theme, "qdbus", lambda: "qdbus6")
+    monkeypatch.setattr(theme, "answer", answer)
+    monkeypatch.setattr(theme, "run", lambda *c: said.append(c[2:]))
+    theme.open_terminals("SkillFish Pearl")
+    assert said == [("/Sessions/1", "org.kde.konsole.Session.setProfile", "SkillFish Pearl"),
+                    ("/Windows/1", "org.kde.konsole.Window.setDefaultProfile", "SkillFish Pearl")]
+    monkeypatch.setattr(theme, "qdbus", lambda: None)
+    theme.open_terminals("SkillFish Coral")
+    assert len(said) == 2
+
+
+def test_the_name_of_a_theme_is_the_one_of_its_terminal_profile():
+    for key, data in command().THEMES.items():
+        text = (ROOT / f"theme/konsole/SkillFish{key.capitalize()}.profile").read_text(encoding="utf-8")
+        assert f"\nName={data['name']}\n" in text
+
+
 def test_the_panel_does_not_reread_its_file():
     made = (ROOT / "system/usr/local/bin/skillfish-hud-config").read_text(encoding="utf-8")
     assert "disable_auto_reload = true," in made

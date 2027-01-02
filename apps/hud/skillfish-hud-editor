@@ -123,6 +123,7 @@ def blocchi():
         ("gpu", L("GPU: frequenza, temperatura, carico", "GPU: clock, temperature, load")),
         ("gpubar", L("Barra del carico GPU", "GPU load bar")),
         ("volt", L("Tensione e watt della GPU", "GPU voltage and watts")),
+        ("vrm", L("Ingresso 12 V, corrente della GPU, regolatori", "12 V input, GPU current, regulators")),
         ("vram", L("Memoria video", "Video memory")),
         ("ram", L("Memoria", "Memory")),
         ("fan", L("Ventole", "Fans")),
@@ -301,6 +302,8 @@ class Anteprima(QWidget):
                     # and looked indented compared with all the others.
                     # The voltage has a name: write it.
                     out.append(("VDD", "   ".join(p), "riga"))
+            elif v == "vrm" and d.get("vrm"):
+                out.append(("12V", d["vrm"], "riga"))
             elif v == "vram":
                 if d.get("vram") and d.get("vram_tot"):
                     out.append(("VRAM", d["vram"] + "/" + d["vram_tot"], "riga"))

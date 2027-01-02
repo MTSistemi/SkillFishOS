@@ -137,7 +137,7 @@ const NOMI = {
   titolo: "Name and clock", kernel: "Kernel version",
   cpu: "CPU: clock, temperature, load", barre: "Thread bars",
   gpu: "GPU: clock, temperature, load", gpubar: "GPU load bar",
-  volt: "GPU voltage and watts", vram: "Video memory", ram: "Memory",
+  volt: "GPU voltage and watts", vrm: "12 V input, GPU current, regulators", vram: "Video memory", ram: "Memory",
   fan: "Fans", disco: "Disk", rete: "Network", uptime: "Uptime",
   bluetooth: "Bluetooth"
 };
@@ -235,9 +235,10 @@ function anteprima() {
     // separated, gpu_power is the graphics alone, four watts instead of thirty.
     else if (k === "volt") out.push(riga("VDD", (d.gpu_mv || "—") + " mV   " +
         (d.apu_power || "—") + " W"));
+    else if (k === "vrm") { if (d.vrm) out.push(riga("12V", d.vrm)); }
     else if (k === "vram") out.push(riga("VRAM", (d.vram || "—") + " / " + (d.vram_tot || "—")));
     else if (k === "ram") out.push(riga("RAM", d.ram || "—"));
-    else if (k === "fan") out.push(riga("FAN", (d.fan || d.fan_all || "—")));
+    else if (k === "fan") out.push(riga("FAN", (d.fan_all || d.fan || "—")));
     else if (k === "disco") out.push(riga("DISK", d.disco || "—"));
     else if (k === "rete") out.push(riga("NET", d.rete || "—"));
     else if (k === "uptime") out.push(riga("UP", d.uptime || "—"));
