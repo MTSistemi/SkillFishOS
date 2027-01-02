@@ -103,8 +103,8 @@ def main():
                         sftp.remove(percorso)
                         tolti += 1
                         print("   removed (obsolete): %s" % rel)
-                    except IOError:
-                        pass
+                    except IOError as e:
+                        print("   still there: %s (%s)" % (rel, e))
         return tolti
 
     vecchi = spazza(REMOTA + "/pool")

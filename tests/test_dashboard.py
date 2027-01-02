@@ -763,11 +763,34 @@ def test_wake_on_lan_is_remembered_at_the_next_start(dash, monkeypatch):
     assert len(ran) == 1
 
 
-def test_waking_another_machine_says_when_it_cannot(dash, monkeypatch):
-    def missing(argv, **k):
-        raise FileNotFoundError("wakeonlan")
-    monkeypatch.setattr(dash.subprocess, "run", missing)
-    assert dash.wol_send("02:00:00:00:00:01")["ok"] is False
+def test_waking_another_machine(dash, monkeypatch):
+    sent, fails = [], []
+
+    class Socket:
+        def __init__(self, *kind):
+            assert kind == (dash.socket.AF_INET, dash.socket.SOCK_DGRAM)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def setsockopt(self, *what):
+            assert what == (dash.socket.SOL_SOCKET, dash.socket.SO_BROADCAST, 1)
+
+        def sendto(self, packet, to):
+            if fails:
+                raise OSError("Network is unreachable")
+            sent.append((packet, to))
+    monkeypatch.setattr(dash.socket, "socket", Socket)
+    assert dash.wol_send("02:00:00:aA:00:01") == {"ok": True, "mac": "02:00:00:aA:00:01"}
+    assert set(sent) == {(b"\xff" * 6 + b"\x02\x00\x00\xaa\x00\x01" * 16, ("255.255.255.255", 9))}
+    sent.clear()
+    for wrong in ("", None, 7, "02:00:00:00:00", "02:00:00:00:00:01\n", "-h"):
+        assert dash.wol_send(wrong)["ok"] is False and not sent
+    fails.append(1)
+    assert dash.wol_send("02-00-00-00-00-01") == {"ok": False, "error": "Network is unreachable"}
 
 
 @pytest.mark.parametrize("mode,what", [("reboot", "reboot"), ("poweroff", "poweroff"), ("halt", "poweroff")])

@@ -70,7 +70,6 @@ novnc
 websockify
 x11vnc
 ethtool
-wakeonlan
 # And two Recommends of skillfish-control-center: bsdtar, which installs FreeFG, and
 # the module that lets a gamepad drive the window.
 libarchive-tools
