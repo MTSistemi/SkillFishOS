@@ -13,7 +13,8 @@ guide.json says which control every step talks about ("mark"): its place in the
 picture is written to marks.json, and the frame is drawn around it when the
 manual is built. A control that is not found is an error, so a step can never
 talk about a button that is not in the picture. With CONTROLS=1 in the environment
-the file lists the controls of every picture too.
+the file lists the controls of every picture too; with LOOK=pearl (or another of our
+themes) the windows wear that one, to look at them before a release.
 """
 import importlib.machinery
 import importlib.util
@@ -40,7 +41,8 @@ os.environ["SKILLFISH_GUIDE"] = HERE
 config = os.path.join(out, ".config")          # the settings of a new user, with our default theme
 os.makedirs(config, exist_ok=True)
 with open(config + "/kdeglobals", "w") as f:
-    f.write("[KDE]\nLookAndFeelPackage=org.skillfish.steampunk\n[General]\nColorScheme=SkillFishSteampunk\n")
+    look = os.environ.get("LOOK", "steampunk")
+    f.write(f"[KDE]\nLookAndFeelPackage=org.skillfish.{look}\n[General]\nColorScheme=SkillFish{look.capitalize()}\n")
 os.makedirs(config + "/Kvantum", exist_ok=True)
 with open(config + "/Kvantum/kvantum.kvconfig", "w") as f:
     f.write("[General]\ntheme=SkillFishSteampunk\n")
