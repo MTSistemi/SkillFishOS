@@ -64,8 +64,7 @@ def test_updates_always_have_five_fields(hub, monkeypatch):
     breakage shows up as an empty page rather than as an error.
     """
     monkeypatch.setattr(hub, "have", lambda b: b == "apt-get")
-    monkeypatch.setattr(hub, "run", lambda cmd, t=120: (
-        0, "Inst libnss3 [2:3.126-1] (2:3.127-1 Debian:unstable)\n", ""))
+    monkeypatch.setattr(hub.apt_updates, "updates", lambda *a, **k: [("libnss3", "2:3.126-1", "2:3.127-1")])
     righe = hub.Catalog().updates()
     assert righe and all(len(r) == 5 for r in righe)
     assert righe[0][0] == "apt" and righe[0][4] == ""
