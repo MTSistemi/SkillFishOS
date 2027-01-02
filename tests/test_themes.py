@@ -330,3 +330,10 @@ def test_the_panel_is_not_running_while_its_file_changes(tmp_path, monkeypatch, 
 def test_the_panel_does_not_reread_its_file():
     made = (ROOT / "system/usr/local/bin/skillfish-hud-config").read_text(encoding="utf-8")
     assert "disable_auto_reload = true," in made
+
+
+def test_no_property_is_named_like_a_signal_handler():
+    """QML reads "onAccent" as what to do at the signal "accent": the colour was never
+    there, and the words on the login button were black on blue in the light theme."""
+    for file in (ROOT / "system").rglob("*.qml"):
+        assert not re.search(r"property\s+\w+\s+on[A-Z]", file.read_text(encoding="utf-8")), file

@@ -39,6 +39,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, "/usr/share/skillfish")
+import ai_fit  # noqa: E402
 import studio_user  # noqa: E402
 
 CONF = "/etc/skillfish/ai-mode.json"
@@ -69,7 +70,7 @@ PROMPTS_DIR = ".cache/skillfish/ai-prompts"
 
 PREDEFINITI = {
     "livello": "studio",     # studio | motore | motore-api
-    "modello": "",           # path of the .gguf, empty = the largest one there is
+    "modello": "",           # path of the .gguf, empty = the largest one that fits
     "contesto": 8192,
     "parallelo": 1,
     "code": False,           # guess ahead with the model's own MTP head
@@ -339,7 +340,8 @@ def forget_prompts(u):
 
 
 def modelli(u=""):
-    """The .gguf files on the disk, largest first.
+    """The .gguf files on the disk, largest first; the ones too large for this board
+    come last, with "fits" false.
 
     ⚠️ The disk, not Studio's Hub: /api/hub/cached-gguf knows only what was
     downloaded from there, and a file copied by hand - the usual case on a
@@ -378,8 +380,9 @@ def modelli(u=""):
                                            % (glob.escape(m.group("testa")), m.group("tot"))))
             n = sum(os.path.getsize(q) for q in parti if os.path.exists(q))
         visti[p] = n
-    return [{"file": p, "nome": os.path.basename(p)[:-5], "byte": n, "mtp": has_mtp(p)}
-            for p, n in sorted(visti.items(), key=lambda kv: -kv[1])]
+    limit = largest() or float("inf")
+    return [{"file": p, "nome": os.path.basename(p)[:-5], "byte": n, "mtp": has_mtp(p), "fits": n <= limit}
+            for p, n in sorted(visti.items(), key=lambda kv: (kv[1] > limit, -kv[1]))]
 
 
 def chiave():
@@ -403,6 +406,21 @@ def give_up(why):
     sys.exit(NOTHING_TO_RUN)
 
 
+def other_boards():
+    """The addresses of the other boards of the cluster."""
+    try:
+        with open(CLUSTER, encoding="utf-8") as f:
+            return [s["ip"] for s in json.load(f).get("schede") or [] if not s.get("locale") and s.get("ip")]
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def largest():
+    """The largest model that can be loaded here. With more boards it is split among
+    them, and how much they hold together is not for this one to say."""
+    return 0 if other_boards() else ai_fit.largest()
+
+
 def nodi_rpc():
     """The other boards of the cluster, if their nodes really answer.
 
@@ -410,19 +428,12 @@ def nodi_rpc():
     with a --rpc that does not answer does not start at all, and the message does
     not say which address is the problem.
     """
-    try:
-        with open(CLUSTER, encoding="utf-8") as f:
-            d = json.load(f)
-    except (OSError, ValueError):
-        return []
     fuori = []
-    for s in d.get("schede") or []:
-        if s.get("locale") or not s.get("ip"):
-            continue
+    for ip in other_boards():
         try:
-            c = socket.create_connection((s["ip"], PORTA_RPC), timeout=2)
+            c = socket.create_connection((ip, PORTA_RPC), timeout=2)
             c.close()
-            fuori.append("%s:%d" % (s["ip"], PORTA_RPC))
+            fuori.append("%s:%d" % (ip, PORTA_RPC))
         except OSError:
             continue
     return fuori
@@ -439,11 +450,14 @@ def engine_and_model(c):
         give_up("llama-server was not found: update Unsloth Studio")
 
     m = c.get("modello") or ""
+    elenco = modelli(u)
     if not m or not os.path.exists(m):
-        elenco = modelli(u)
         if not elenco:
             give_up("there is no .gguf model on the disk")
         m = elenco[0]["file"]
+    # Said here, with the desktop still open: this is asked before closing it.
+    if not next((x.get("fits", True) for x in elenco if x["file"] == m), True):
+        give_up("This model is too large for this board: choose a smaller one.")
     return u, b, m
 
 

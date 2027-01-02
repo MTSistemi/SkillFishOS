@@ -973,3 +973,13 @@ def test_the_theme_of_the_desktop_is_changed_by_its_user(server, dash, monkeypat
     for name in ("coral", "--sync", None, ["pearl"]):
         assert dash.desktop_theme_set(name)["ok"] is False
     assert len(done) == 1
+
+
+def test_the_chat_does_not_load_a_model_that_does_not_fit(dash, monkeypatch):
+    monkeypatch.setattr(dash, "_studio_up", lambda: True)
+    monkeypatch.setattr(dash, "_unsloth_key", lambda: "sk-x")
+    monkeypatch.setattr(dash.ai_fit, "refusal", lambda name: (dash.ai_fit.NEVER, "20.5", "13.3"))
+    asked = []
+    monkeypatch.setattr(dash.urllib.request, "urlopen", lambda *a, **k: asked.append(a))
+    r = dash.localized(dash.ai_chat("Big", [{"role": "user", "content": "hi"}]), "it")
+    assert r["ok"] is False and "20.5 GB" in r["error"] and "troppo grande" in r["error"] and not asked

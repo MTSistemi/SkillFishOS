@@ -1552,7 +1552,7 @@ def _cc_proton_dir(dove):
 
 
 sys.path.insert(0, "/usr/share/skillfish")
-import apt_updates, chat_stream, steamconf
+import ai_fit, apt_updates, chat_stream, steamconf
 from hub_search import relevance
 
 
@@ -3398,6 +3398,9 @@ def _chat_open(model, messages, stream):
     key = _unsloth_key()
     if not key:
         return None, {"ok": False, "error": "The chat needs an Unsloth key: create it from the On-device AI card."}
+    too_large = ai_fit.refusal(model)
+    if too_large:
+        return None, _no(*too_large)
     body = {"messages": messages, "stream": stream}
     if model:
         body["model"] = model

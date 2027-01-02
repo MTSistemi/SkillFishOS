@@ -438,3 +438,27 @@ def test_the_telemetry_does_not_knock_at_the_node():
     """The node serves one client at a time: while a model works, that is the engine."""
     assert "create_connection" not in text("system/usr/local/bin/skillfish-cluster")
     assert ".connect(" not in text("system/usr/local/bin/skillfish-cluster")
+
+
+def test_a_model_too_large_for_the_board_is_refused_before_the_desktop_closes(llama, monkeypatch, capsys):
+    (llama.tmp / "Huge.gguf").write_bytes(b"x")
+    huge = {"file": str(llama.tmp / "Huge.gguf"), "nome": "Huge", "byte": 9, "fits": False}
+    monkeypatch.setattr(llama, "modelli", lambda u="": [huge])
+    with pytest.raises(SystemExit) as stop:
+        llama.engine_and_model({"modello": huge["file"]})
+    assert stop.value.code == llama.NOTHING_TO_RUN and "too large" in capsys.readouterr().err
+
+
+def test_without_a_choice_the_largest_model_that_fits_is_taken(llama, monkeypatch):
+    monkeypatch.undo()
+    folder = llama.tmp / "modelli"
+    folder.mkdir()
+    for name, size in (("Huge", 30), ("Good", 20), ("Small", 10)):
+        (folder / (name + ".gguf")).write_bytes(b"x" * size)
+    monkeypatch.setattr(llama.pwd, "getpwnam", lambda u: type("P", (), {"pw_dir": str(llama.tmp)}))
+    monkeypatch.setattr(llama.ai_fit, "largest", lambda: 25)
+    monkeypatch.setattr(llama, "CLUSTER", str(llama.tmp / "cluster.json"))
+    assert [(m["nome"], m["fits"]) for m in llama.modelli("x")] == [("Good", True), ("Small", True), ("Huge", False)]
+    # more boards share a model: this one alone cannot say what is too large
+    (llama.tmp / "cluster.json").write_text('{"schede": [{"locale": true, "ip": "a"}, {"ip": "b"}]}')
+    assert [m["nome"] for m in llama.modelli("x") if m["fits"]] == ["Huge", "Good", "Small"]
