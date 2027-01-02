@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""The login screen in the theme of the last user.
+
+SDDM runs this right before it starts (see sddm.service.d/skillfish.conf). It reads
+which of our themes the last user has and writes its colours and its wallpaper in
+theme.conf.user, which the login screen reads over theme.conf. With the brass theme,
+with a theme that is not ours, or when anything is missing, the file goes away and the
+login screen is the usual one. A theme.conf.user written by somebody else stays.
+
+Only colours of palette.py and a picture of ours end up in there: nothing that is
+written in the home of a user is shown before the login.
+"""
+import configparser
+import os
+import pathlib
+import pwd
+import sys
+
+sys.path.insert(0, "/usr/share/skillfish")
+LOGIN = pathlib.Path("/usr/share/sddm/themes/skillfish-brass")
+STATE = pathlib.Path("/var/lib/sddm/state.conf")
+WALLPAPERS = pathlib.Path("/usr/share/wallpapers")
+MARK = "; written by skillfish-login-theme"
+
+
+def last_user():
+    """Who logged in last; on a machine where nobody did yet, its only user."""
+    ini = configparser.RawConfigParser(strict=False, allow_no_value=True)
+    try:
+        ini.read_string(STATE.read_text(encoding="utf-8", errors="replace"))
+        return pwd.getpwnam(ini.get("Last", "User", fallback="").strip())
+    except (OSError, configparser.Error, KeyError):
+        people = [p for p in pwd.getpwall() if 1000 <= p.pw_uid < 60000]
+        return people[0] if len(people) == 1 else None
+
+
+def colours(p, picture):
+    """theme.conf.user for a palette. The veil is light: these wallpapers are calm."""
+    veil = (0.20, 0.45) if p["dark"] else (0.15, 0.35)
+    rows = {"background": picture, "veilTop": veil[0], "veilBottom": veil[1], "ground": p["bg"], "card": p["card"],
+            "field": p["inset"], "text": p["text"], "text2": p["text2"], "accent": p["accent"], "accentHi": p["accent_hi"],
+            "onAccent": p["on_accent"], "power": p["warn"], "bad": p["bad"]}
+    return f"{MARK}\n[General]\n" + "".join(f"{k}={v}\n" for k, v in rows.items())
+
+
+def wanted():
+    """What theme.conf.user should say, or None for the brass one."""
+    try:
+        from palette import BRASS, OWN, detect
+    except ImportError:                  # half way through an update
+        return None
+    user = last_user()
+    name = detect(user.pw_dir)["name"] if user else BRASS["name"]
+    if name == BRASS["name"] or name not in OWN:
+        return None
+    picture = WALLPAPERS / ("SkillFish" + name.capitalize()) / "contents/images/3840x2160.jpg"
+    return colours(OWN[name], picture) if picture.is_file() else None
+
+
+def main():
+    file = LOGIN / "theme.conf.user"
+    try:
+        there = file.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        there = None
+    if not LOGIN.is_dir() or (there is not None and not there.startswith(MARK)):
+        return 0
+    text = wanted()
+    if text is None:
+        file.unlink(missing_ok=True)
+    elif text != there:
+        new = file.with_name(file.name + ".new")
+        new.write_text(text, encoding="utf-8")
+        os.replace(new, file)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1833,6 +1833,9 @@ put $P 0755 system/usr/local/bin/skillfish-first-login-wallpaper usr/local/bin/s
 # ("Accedi") even in Polish and Ukrainian: the very first thing you see of the
 # system, in the wrong language.
 putdir $P system/usr/share/sddm/themes/skillfish-brass usr/share/sddm/themes/skillfish-brass
+# It wears the theme of the last user: SDDM asks for it right before it starts.
+put $P 0755 system/usr/local/bin/skillfish-login-theme usr/local/bin/skillfish-login-theme
+put $P 0644 system/usr/lib/systemd/system/sddm.service.d/skillfish.conf usr/lib/systemd/system/sddm.service.d/skillfish.conf
 put $P 0644 system/etc/skel/.config/autostart/skillfish-wallpaper.desktop etc/skel/.config/autostart/skillfish-wallpaper.desktop
 
 # ⚠️ THE INSTALLED THEME IS NOT THE APPLIED THEME.
@@ -1958,6 +1961,15 @@ fi
 exit 0
 POSTTHEME
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
+cat > "$OUT/$P/DEBIAN/prerm" <<'PRERMTHEME'
+#!/bin/sh
+# the colours of the login screen, written at every start: dpkg knows nothing of them
+set -e
+f=/usr/share/sddm/themes/skillfish-brass/theme.conf.user
+if [ "$1" = remove ] && head -n1 "$f" 2>/dev/null | grep -q skillfish-login-theme; then rm -f "$f"; fi
+exit 0
+PRERMTHEME
+chmod 0755 "$OUT/$P/DEBIAN/prerm"
 
 
 # ⚠️ COMPILING IS NOT STARTING. The AI panel of 26.08.37 compiled and did not
@@ -2623,6 +2635,8 @@ done
 # The login screen must no longer say "Accedi" to a Polish user: check that the
 # text goes through the translation function and is no longer a constant.
 check skillfish-theme_${VER}_all.deb         ./usr/share/sddm/themes/skillfish-brass/Main.qml "root.tr(root.txtLogin)"
+check skillfish-theme_${VER}_all.deb         ./usr/share/sddm/themes/skillfish-brass/Choice.qml ComboBox
+check skillfish-theme_${VER}_all.deb         ./usr/lib/systemd/system/sddm.service.d/skillfish.conf skillfish-login-theme
 # The Polish diacritics in the presets: "Wydajnosc" does not exist, it is written
 # "Wydajnosc" with an accented n. Without this check they would get lost again.
 check skillfish-tuner_${VER}_all.deb         ./usr/share/skillfish/tuner-presets.json "Wydajność"

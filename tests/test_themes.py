@@ -232,3 +232,61 @@ def test_the_accent_is_written_before_the_theme(tmp_path, monkeypatch, accepted)
     accents = [c[-1] for c in calls if "AccentColor" in c]
     assert "AccentColor" in calls[applied - 1] and accents[0] == "255,107,92"
     assert accents[-1] == ("255,107,92" if accepted else "47,184,166")
+
+
+def login():
+    loader = importlib.machinery.SourceFileLoader("sf_login", str(ROOT / "system/usr/local/bin/skillfish-login-theme"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("sf_login", loader))
+    loader.exec_module(module)
+    return module
+
+
+BRASS_LOGIN = ROOT / "system/usr/share/sddm/themes/skillfish-brass"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs the users of a Unix system")
+def test_the_login_screen_wears_the_theme_of_the_last_user(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "system/usr/share/skillfish"))
+    tool = login()
+    home, theme = tmp_path / "anna", tmp_path / "login"
+    (home / ".config").mkdir(parents=True)
+    theme.mkdir()
+    people = {"anna": type("P", (), {"pw_dir": str(home), "pw_uid": 1000})}
+    monkeypatch.setattr(tool.pwd, "getpwnam", lambda n: people[n])
+    monkeypatch.setattr(tool.pwd, "getpwall", lambda: list(people.values()))
+    monkeypatch.setattr(tool, "LOGIN", theme)
+    monkeypatch.setattr(tool, "STATE", tmp_path / "state.conf")
+    monkeypatch.setattr(tool, "WALLPAPERS", tmp_path / "wallpapers")
+    for look in LOOKS:
+        picture = tmp_path / "wallpapers" / f"SkillFish{look}" / "contents/images/3840x2160.jpg"
+        picture.parent.mkdir(parents=True)
+        picture.touch()
+    user = theme / "theme.conf.user"
+
+    def wears(scheme, last="[Last]\nUser=anna \n"):
+        (home / ".config/kdeglobals").write_text(f"[General]\nColorScheme={scheme}\n")
+        (tmp_path / "state.conf").write_text(last)
+        assert tool.main() == 0
+        return user.read_text() if user.exists() else None
+
+    keys = set(re.findall(r"^(\w+)=", (BRASS_LOGIN / "theme.conf").read_text(encoding="utf-8"), re.M))
+    for look in LOOKS:
+        text = wears("SkillFish" + look)
+        assert set(re.findall(r"^(\w+)=", text, re.M)) == keys
+        assert f"accent={command().THEMES[look.lower()]['accent']}\n" in text and f"SkillFish{look}/" in text
+    assert wears("SkillFishSteampunk") is None
+    assert wears("SkillFishCoral", "") is not None          # nobody logged in yet, and there is one user only
+    assert wears("SomebodyElse") is None
+    people["bob"] = people["anna"]
+    assert wears("SkillFishCoral", "[Last]\nUser=gone\n") is None
+    user.write_text("[General]\naccent=#123456\n")          # written by hand
+    assert wears("SkillFishCoral") == "[General]\naccent=#123456\n"
+
+
+def test_the_login_screen_speaks_nine_languages():
+    text = (BRASS_LOGIN / "Main.qml").read_text(encoding="utf-8")
+    for block in re.findall(r"property var txt(\w+): \{(.*?)\}", text, re.S):
+        assert set(re.findall(r'"(\w\w)":', block[1])) == {"en", "it", "pl", "uk", "ru", "es", "pt", "de", "fr"}, block[0]
+    assert "errata" not in re.sub(r"property var txt\w+: \{.*?\}", "", text, flags=re.S)
+    asked = set(re.findall(r'of\("(\w+)"', text))
+    assert asked == set(re.findall(r"^(\w+)=", (BRASS_LOGIN / "theme.conf").read_text(encoding="utf-8"), re.M))
