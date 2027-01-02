@@ -357,7 +357,7 @@ fi
 if [ "$EDIZIONE" = generic ]; then
     if [ -f /boot/SkillFishOS-acpi.cpio ] || grep -q '^GRUB_EARLY_INITRD_LINUX_CUSTOM=' /etc/default/grub 2>/dev/null; then
         touch "$ACPIMARK"
-        /usr/local/bin/skillfish-acpi-pstates disable >/dev/null 2>&1
+        /usr/local/bin/skillfish-acpi-pstates disable --package >/dev/null 2>&1
         echo "ACPI: BC-250 table removed while the Generic build runs"
     fi
 else
@@ -565,6 +565,7 @@ FUORI_IMMAGINE="
 
 IDENTITA="
 /etc/skillfish/core-unlock.abilitato
+/etc/skillfish/acpi-pstates-off
 /etc/skillfish/dashboard-key.pem
 /etc/skillfish/dashboard-cert.pem
 /etc/skillfish/dashboard.secret

@@ -1,6 +1,7 @@
 """The list of Debian updates, out of what apt writes before asking."""
 import os
 import pathlib
+import subprocess
 import sys
 
 import pytest
@@ -96,7 +97,6 @@ def test_an_update_cut_short_is_not_everything_up_to_date(apt):
 @posix
 @pytest.mark.parametrize("agreed,runs", [("", False), ("kde-standard", False), ("kde-standard libold1:i386", True)])
 def test_nothing_is_removed_that_was_not_agreed(apt, agreed, runs):
-    import subprocess
     done = apt(LOSING)
     r = subprocess.run([sys.executable, apt_updates.__file__, "--agreed", agreed, "--",
                         "apt-get", "-y", "-o", "Dpkg::Use-Pty=0", "full-upgrade"], capture_output=True, text=True)
@@ -105,3 +105,15 @@ def test_nothing_is_removed_that_was_not_agreed(apt, agreed, runs):
         assert r.returncode == 0 and done.read_text() == "-y -o Dpkg::Use-Pty=0 full-upgrade\n"
     else:
         assert r.returncode == apt_updates.NOT_AGREED and "libold1:i386" in r.stdout
+
+
+@pytest.mark.parametrize("error", [RuntimeError("E: no lists"), subprocess.TimeoutExpired("apt-get", 120)])
+def test_without_a_plan_nothing_runs(monkeypatch, capsys, error):
+    """The command itself has no time limit and waits for the locks: it could go through,
+    and remove what nobody was shown."""
+    def plan(*a, **k):
+        raise error
+    monkeypatch.setattr(apt_updates, "plan", plan)
+    monkeypatch.setattr(apt_updates.os, "execvp", lambda *a: pytest.fail("it ran"))
+    assert apt_updates.run_agreed(["a"], ["apt-get", "-y", "install", "b"]) == 100
+    assert "Nothing was changed" in capsys.readouterr().out

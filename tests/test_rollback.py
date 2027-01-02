@@ -251,3 +251,13 @@ def test_a_snapshot_made_under_another_name_starts_too(disk, tmp_path, monkeypat
     assert (box / "etc/fstab").read_text() == ("UUID=1 / btrfs noatime,subvol=/%s 0 0\nUUID=1 /home btrfs subvol=/@home 0 0\n"
                                                "UUID=1 /var/cache btrfs subvol=%s,noatime 0 0\n" % (now, cache_now))
     assert (box / "boot/grub/grub.cfg").read_text() == ("linux /%s/boot/vmlinuz rootflags=subvol=%s\nlinux /@-before-20260101-010101/boot/vmlinuz\n" % (now, now))
+
+
+def test_apt_on_another_filesystem_hears_nothing(disk, tmp_path, monkeypatch):
+    fake = tmp_path / "ext4"
+    fake.mkdir()
+    (fake / "findmnt").write_text("#!/bin/sh\ncase \"$*\" in *FSTYPE*) echo ext4;; *) echo /dev/sda2;; esac\n")
+    (fake / "findmnt").chmod(0o755)
+    monkeypatch.setenv("PATH", "%s:%s" % (fake, os.environ["PATH"]))
+    r = run(TOOL, "--after-apt")
+    assert (r.returncode, r.stdout, r.stderr) == (0, "", "")

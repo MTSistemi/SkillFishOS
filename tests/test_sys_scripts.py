@@ -605,6 +605,26 @@ def test_removing_a_kernel_leaves_the_default_of_another(box):
     assert grub.read_text() == line and not (boot / "vmlinuz-1.0-sf").exists()
 
 
+@pytest.mark.parametrize("gone", [True, False])
+def test_the_default_does_not_go_back_to_a_kernel_that_is_gone(box, gone):
+    """apt fails for another package too, after it has removed this one."""
+    boot, grub = box.tmp / "boot", box.tmp / "grub"
+    boot.mkdir()
+    for v in ("1.0-a", "1.0-b"):
+        (boot / ("vmlinuz-" + v)).write_text("")
+    line = 'GRUB_DEFAULT="gnulinux-advanced-x>gnulinux-1.0-a-advanced-x"\n'
+    grub.write_text(line)
+    box.fake("uname", "echo 1.0-b")
+    box.fake("dpkg-query", "printf 'hold ok installed'")
+    box.fake("apt-get", ("rm -f %s/vmlinuz-1.0-a; " % boot if gone else "") + "exit 100")
+    for c in ("apt-mark", "update-grub", "grub-mkconfig"):
+        box.fake(c)
+    s = box.script(BIN / "skillfish-kernel-helper", **{"/boot": boot, "G=/etc/default/grub": "G=%s" % grub,
+                                                       "/usr/lib/modules": box.tmp, "/lib/modules": box.tmp})
+    assert box.run("bash", s, "uninstall", "1.0-a").returncode == (0 if gone else 6)
+    assert (grub.read_text() == line) is not gone
+
+
 # --------------------------------------------------- the /games subvolume --
 def games(box, mount_ok=True, fstab="UUID=x / btrfs defaults 0 0\n"):
     box.fake("find")                                  # not the /games of this machine

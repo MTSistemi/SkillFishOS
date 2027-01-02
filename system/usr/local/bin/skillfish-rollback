@@ -132,6 +132,9 @@ if [ "${1:-}" = "--dischi" ] || [ "${1:-}" = "--disks" ]; then
     exit 0
 fi
 
+# after every apt run: on another filesystem there is nothing to put right, and nothing to say
+if [ "${1:-}" = "--after-apt" ] && [ "$(findmnt -no FSTYPE / 2>/dev/null)" != btrfs ]; then exit 0; fi
+
 if [ -n "$BERSAGLIO" ]; then
     [ -b "$BERSAGLIO" ] || errore "$(Lf "«%s» non e' una partizione" "«%s» is not a partition" "$BERSAGLIO")"
     [ "$(blkid -o value -s TYPE "$BERSAGLIO" 2>/dev/null)" = "btrfs" ] \

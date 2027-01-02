@@ -95,11 +95,12 @@ def look():
 
 
 def not_agreed(agreed, what):
-    """What the command would remove and nobody has been told about."""
+    """What the command would remove and nobody has been told about, for the question
+    before it. Without an answer there is nothing to ask: run_agreed() looks again."""
     try:
         return sorted(set(plan(what)[1]) - set(agreed))
     except (OSError, RuntimeError, subprocess.SubprocessError):
-        # the command is about to say it itself, and apt does nothing when it cannot plan
+        # after an update cut short apt answers only once that has been repaired
         return []
 
 
@@ -109,7 +110,13 @@ def run_agreed(agreed, command):
     The list the person said yes to is of a moment ago, and the package lists have just
     been downloaded again: the plan is made anew and compared."""
     first = next(i for i, word in enumerate(command) if word in ("full-upgrade", "install"))
-    extra = not_agreed(agreed, command[first:])
+    try:
+        extra = sorted(set(plan(command[first:])[1]) - set(agreed))
+    except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+        # without a plan nobody knows what would go away, and the command, which waits
+        # longer and for the locks, could still go through
+        print("Nothing was changed: %s" % error, flush=True)
+        return 100
     if extra:
         print("Nothing was changed: this would also remove %s" % " ".join(extra), flush=True)
         return NOT_AGREED
