@@ -10,6 +10,8 @@ import re
 import stat
 import subprocess
 import sys
+import threading
+import time
 import types
 
 import pytest
@@ -380,7 +382,10 @@ CURVE = [[350, 700], [1500, 850], [2100, 1050]]
 def governor(helper, monkeypatch, tmp_path):
     """A governor in the other process: it answers a reload by counting it."""
     state, conf = tmp_path / "state", tmp_path / "conf.json"
-    g = types.SimpleNamespace(pid=4242, answers=True, restarts=0, read=[], state=state, conf=conf)
+    beat = tmp_path / "beat"
+    beat.write_text("1 350 2100 50 30 0\n")
+    g = types.SimpleNamespace(pid=4242, answers=True, restarts=0, read=[], state=state, conf=conf,
+                              late=0, starts=True, reads_as=None, running=CURVE, active=True)
 
     def write(n, curve=CURVE):
         state.write_text(json.dumps({"pid": 4242, "ricariche": n, "curva": curve}))
@@ -390,18 +395,43 @@ def governor(helper, monkeypatch, tmp_path):
         if cmd.startswith("systemctl reload") and g.answers:
             g.read.append(json.loads(conf.read_text())["freq_max"])
             write(len(g.read))
+            beat.write_text("%s 350 2100 50 30 0\n" % time.time())
         out = str(g.pid) + "\n" if "MainPID" in cmd else ""
-        return types.SimpleNamespace(returncode=0, stdout=out, stderr="")
+        if cmd.startswith("systemctl stop"):
+            g.active = False
+        rc = 3 if "is-active" in cmd and not g.active else 0
+        return types.SimpleNamespace(returncode=rc, stdout=out, stderr="")
+
+    def boot():
+        """What the governor does after systemctl start has already returned."""
+        if g.late:
+            time.sleep(g.late)
+        c = json.loads(conf.read_text())
+        g.read.append(c["freq_max"])
+        g.running = c["curva"]
+        write(0, g.reads_as or c["curva"])
+        beat.write_text("%s 350 2100 50 30 0\n" % time.time())
 
     def restart():
         g.restarts += 1
-        g.read.append(json.loads(conf.read_text())["freq_max"])
+        g.pid = 4242
+        state.unlink(missing_ok=True)
+        if not g.starts:
+            return True
+        t = threading.Thread(target=boot, daemon=True)
+        t.start()
+        if not g.late:
+            t.join()
         return True
     conf.write_text(json.dumps({"curva": CURVE, "freq_min": 350, "freq_max": 2100}))
     write(0)
     monkeypatch.setattr(helper, "sh", sh)
     monkeypatch.setattr(helper, "gov_riavvia", restart)
     monkeypatch.setattr(helper, "GOV_STATO", str(state))
+    monkeypatch.setattr(helper, "GOV_BATTITO", str(beat))
+    for name, seconds in (("_gov_letta", 2), ("_gov_batte", 2)):
+        real = getattr(helper, name)
+        monkeypatch.setattr(helper, name, lambda x, real=real, seconds=seconds: real(x, seconds))
     monkeypatch.setattr(helper, "GOV_PROVA", str(tmp_path / "trial.json"))
     monkeypatch.setattr(helper, "GOV_BUONO", str(tmp_path / "good.json"))
 
@@ -444,3 +474,57 @@ def test_a_trial_is_read_before_the_good_one_goes_back(helper, governor):
     assert json.loads(governor.conf.read_text())["freq_max"] == 2100
     assert helper.gov_annulla()["ok"] is True
     assert governor.read == [1900, 2100] and governor.restarts == 0
+
+
+# --- a curve on trial -----------------------------------------------------------
+
+NEW = CURVE[:-1] + [[2100, 1040]]
+
+
+def test_the_curve_on_trial_is_the_one_that_runs(helper, governor):
+    # systemctl start returns before the governor has read its file: until 26.12.7 the
+    # good curve was already back by then, and "Keep" saved one that had never run
+    governor.late = 0.5
+    r = helper.gov_prova({"curva": NEW, "freq_min": 350, "freq_max": 2100})
+    assert r["ok"] is True, r
+    assert governor.running == NEW
+    assert json.loads(governor.conf.read_text())["curva"] == CURVE
+    assert helper.gov_conferma()["ok"] is True
+    assert json.loads(governor.conf.read_text())["curva"] == NEW
+
+
+@pytest.mark.parametrize("trouble", ["another curve", "no heartbeat"])
+def test_a_curve_the_governor_did_not_take_is_not_on_trial(helper, governor, monkeypatch, trouble):
+    if trouble == "another curve":
+        governor.reads_as = [[350, 700], [2000, 1000]]
+    else:
+        monkeypatch.setattr(helper, "_gov_batte", lambda _before: False)
+    r = helper.gov_prova({"curva": NEW, "freq_min": 350, "freq_max": 2100})
+    assert r["ok"] is False and "did not take" in r["err"]
+    assert not os.path.exists(helper.GOV_PROVA)
+    assert json.loads(governor.conf.read_text())["curva"] == CURVE
+    assert governor.running == CURVE
+
+
+def test_the_good_curve_goes_back_on_the_disk_whatever_happens(helper, governor, monkeypatch):
+    monkeypatch.setattr(helper, "gov_applica", lambda c: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        helper.gov_prova({"curva": NEW, "freq_min": 350, "freq_max": 2100})
+    assert json.loads(governor.conf.read_text())["curva"] == CURVE
+
+
+def test_a_governor_that_was_off_is_off_again_after_a_trial(helper, governor):
+    governor.active, governor.pid = False, 0
+    assert helper.gov_prova({"curva": NEW, "freq_min": 350, "freq_max": 2100})["ok"] is True
+    governor.active = True
+    helper.calls.clear()
+    assert helper.gov_annulla()["ok"] is True
+    assert "systemctl stop skillfish-vf-governor" in " ".join(helper.calls) and not governor.active
+    assert governor.restarts == 1
+
+
+def test_the_governor_is_not_switched_on_where_it_can_do_nothing(helper, governor, monkeypatch, tmp_path):
+    monkeypatch.setattr(helper, "NODO_SMU", str(tmp_path / "missing"))
+    r = helper.gov_attiva(True)
+    assert r["ok"] is False and "this kernel" in r["err"]
+    assert not any("enable" in c for c in helper.calls)

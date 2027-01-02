@@ -465,7 +465,8 @@ function toast(msg, ok = true) {
 async function action(p, body, okmsg) {
   const j = await SF.ask(p, body || {});
   const ok = j.ok !== false && !j.error;
-  toast(ok ? (okmsg || T("done")) : (j.error || j.errore || T("err").trim()), ok);
+  // okmsg may look at the answer before choosing its words
+  toast(ok ? ((typeof okmsg === "function" ? okmsg(j) : okmsg) || T("done")) : (j.error || j.errore || T("err").trim()), ok);
   return j;
 }
 const esc = SF.esc;
@@ -709,7 +710,7 @@ const RENDER = {
     const btns = Object.entries(d.profili || {}).map(([k, p]) => `<button class="dbtn" data-prof="${esc(k)}" ${d.attivo === k ? 'style="border-color:var(--gold)"' : ""}>${esc((it ? p.nome_it : sfC(p.nome_en || "")) || p.nome || k)}</button>`).join("");
     $("#pk", card).innerHTML = '<div class="brow">' + btns + '</div>' +
       '<div class="brow" style="margin-top:8px"><button class="dbtn" id="openprofili">' + T("x_open") + "</button></div>";
-    card.querySelectorAll("[data-prof]").forEach(b => b.onclick = async () => { await action("/api/profili", { chiave: b.dataset.prof }, sfC("Profile «%s» applied").replace("%s", b.textContent)); redraw("profili"); });
+    card.querySelectorAll("[data-prof]").forEach(b => b.onclick = async () => { await action("/api/profili", { chiave: b.dataset.prof }, j => sfC("Profile «%s» applied").replace("%s", b.textContent) + (j.until_restart ? ". " + sfC("It lasts until the next restart: to keep it, switch the governor on in the Tuner and press “Save at boot”.") : "")); redraw("profili"); });
     $("#openprofili", card).onclick = () => openFrame("SkillFishOS " + sfC("Profiles"), "/static/profiles.html", "profili");
   },
   async ventola(card) {

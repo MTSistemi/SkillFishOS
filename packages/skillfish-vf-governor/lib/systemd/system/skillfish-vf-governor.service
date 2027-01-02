@@ -33,6 +33,9 @@ Type=simple
 # covers every path in: a manual enable, the Tuner, and boot.
 #
 # Idempotent, so the restarts cost a couple of systemctl calls and nothing else.
+# ⚠️ Checked BEFORE the stock governor is put aside: on a kernel without our
+# command this unit fails here and says why.
+ExecStartPre=/usr/lib/skillfish-vf-governor/stock-governor check
 ExecStartPre=/usr/lib/skillfish-vf-governor/stock-governor claim
 ExecStart=/usr/bin/skillfish-vf-governor
 # `systemctl reload` re-reads freq_min, freq_max and the tunables between two

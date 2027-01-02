@@ -43,6 +43,11 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The Dolby package works with several versions of WirePlumber, the one of Debian 13 included, and no longer holds back its updates. Its two files moved out of `/etc`.
 
 ### Fixed
+- **Tuner: a new GPU curve on trial was not the one running.** The old one was put back on the disk before the governor had read the new one, so the 25 seconds of the trial, and *Keep*, were about a curve nobody had tried. Now the trial starts when the governor says it is using it, and when it does not take it that is said. Going back no longer freezes the window.
+- The CPU thermal guard took the clock written in the settings for the one in use: on a processor at its stock clock it could set an overclock that had only been tried once, and a minute after every start it put back the MHz it had taken off before. Now it works from what was applied since power on, and never rewrites the clock you chose. An update gives back the one it had lowered.
+- CPU: going to a lower clock with a deeper undervolt, the clock goes down first.
+- Profiles: one whose ceiling or CPU clock nobody is applying is no longer shown as active after a restart, and applying it says when it will last only until then. Cancelling the trial of a curve turns the governor off again if it was off.
+- On a kernel without our command for the GPU clock the governor no longer looks active while doing nothing: it stops and says why. If the sensors of the GPU stay silent for half a minute, the clock comes down.
 - The preview of the HUD, in its window and in the browser, had no watts.
 - After a change of theme the file manager, the settings and the other programs kept the brown widgets, and the GTK ones the dark ones, until the next login. Now they follow the theme, most of them while they are open.
 - GNOME programs (the ones made with libadwaita, Flatpaks included) had lost their own look since our theme exists: flat buttons of the wrong size and no colors of their own. The variable that caused it leaves every home at the next login, and the settings of Flatpak with the update. Flatpak applications made with GTK take the colors of the theme too.

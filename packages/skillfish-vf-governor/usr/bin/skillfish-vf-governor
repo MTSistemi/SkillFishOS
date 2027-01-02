@@ -545,6 +545,9 @@ TOLLERANZA_AGGANCIO = 5
 # interval -- long enough not to fire on a single dropped read, short enough to
 # stop moving before the next ceiling step. See giro().
 LETTURE_MUTE_MAX = 3
+# ...and how long power and temperature may both stay unreadable before the clock
+# comes down anyway. During a reset of the GPU (seconds) we keep off the SMU.
+CIECO_MASSIMO = 30.0
 ATTESE = {"freq_ok": 0, "freq_scaduta": 0, "volt_ok": 0, "volt_scaduta": 0,
           "freq_assurda": 0}
 
@@ -1249,6 +1252,9 @@ class Governor:
                           f"{c['margine_salita']} mV")
         for n in note:
             self.traccia.riga(f"configuration: {n}")
+        # Said before those seconds as well: whoever has just put a curve on trial
+        # waits for this, to put the good one back on the disk.
+        self.scrivi_stato()
         self.riposo = self.calibra()
         if parlante and not self.grbm.vivo:
             print("  GRBM not readable directly: using radeontop (1 s late)")
@@ -1986,7 +1992,11 @@ class Governor:
             self.freq = min(self.freq, self.applicata)
         # Held still because the power reads 0, but the temperature can be read and
         # it is too high: then the sensors do work, and down is where it has to go.
-        scotta = (t is not None and t >= c["gradi_rottura"]
+        # And when neither can be read for CIECO_MASSIMO: a reset of the GPU is over by
+        # then, and what is left is a clock nobody can say is not cooking the board.
+        cieco = (self.temperatura_persa is not None
+                 and ora - self.temperatura_persa >= CIECO_MASSIMO)
+        scotta = ((cieco or (t is not None and t >= c["gradi_rottura"]))
                   and self.applicata is not None and self.freq < self.applicata)
         # With the power at 0 even once, and the clock not where we thought, what is
         # needed is a whole new climb: not now.

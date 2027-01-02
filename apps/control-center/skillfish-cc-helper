@@ -47,6 +47,8 @@ GOV_UNIT = "skillfish-vf-governor.service"
 GOV_STOCK_UNIT = "cyan-skillfish-governor.service"
 GOV_BATTITO = "/run/skillfish-vf-governor.battito"
 GOV_STATO = "/run/skillfish-vf-governor.stato"
+# the command our kernel adds to amdgpu: without it nobody sets the GPU clock
+NODO_SMU = "/sys/kernel/debug/dri/0000:01:00.0/amdgpu_smu_send_raw"
 MEMCFG = next((p for p in ("/usr/local/bin/skillfish-memcfg", "/opt/bc250_memcfg/bc250memcfg")
                if os.path.exists(p)), "/usr/local/bin/skillfish-memcfg")
 def find_vkpeak():
@@ -291,6 +293,38 @@ def _gov_in_uso():
     return {"pid": pid, "curva": curva, "ricariche": giro}
 
 
+def _gov_letta(c, attesa=15):
+    """Whether the governor just started is using `c`, once it has said so.
+
+    ⚠️ systemctl start RETURNS WHEN THE PROCESS IS BORN, not when it has read its
+    file: that comes a second later, or more. Until 26.12.7 a trial put the good
+    curve back in between, so the governor read that one, and the 25 seconds of the
+    trial and "Keep" were about a curve that had never run.
+    """
+    vuole = _gov_curva(c)
+    fine = time.monotonic() + attesa
+    while True:
+        uso = _gov_in_uso()
+        if uso is not None:
+            return uso["curva"] == vuole
+        if time.monotonic() >= fine:
+            # a version that says nothing, or one that cannot stay up
+            return _unit("is-active", GOV_UNIT)
+        time.sleep(0.2)
+
+
+def _gov_batte(prima, attesa=12):
+    """Whether the heartbeat moves again after `prima`: from there on it governs."""
+    fine = time.monotonic() + attesa
+    while True:
+        ora = gov_battito()
+        if ora is not None and ora != prima:
+            return True
+        if time.monotonic() >= fine:
+            return False
+        time.sleep(0.2)
+
+
 def gov_applica(c):
     """Have the governor use what is on disk, with a restart only for a new curve.
 
@@ -305,12 +339,13 @@ def gov_applica(c):
     uso = _gov_in_uso()
     try:
         if uso is None or uso["curva"] != _gov_curva(c):
-            return gov_riavvia()
+            return gov_riavvia() and _gov_letta(c)
     except (ValueError, KeyError, TypeError):
         # no usable curve on disk: the governor falls back to the shipped one
         return gov_riavvia()
     if sh("systemctl reload " + GOV_UNIT, 30).returncode == 0:
-        for _ in range(30):
+        # a governor that has just started answers after measuring the idle board
+        for _ in range(60):
             time.sleep(0.1)
             ora = _gov_in_uso()
             if ora is None or ora["pid"] != uso["pid"]:
@@ -318,7 +353,7 @@ def gov_applica(c):
             if ora["ricariche"] != uso["ricariche"]:
                 return True
     _log("governor: ricarica non presa, lo riavvio")
-    return gov_riavvia()
+    return gov_riavvia() and _gov_letta(c)
 
 
 def gov_battito():
@@ -372,6 +407,11 @@ def _prova_in_corso():
     return False
 
 
+# What to say when the governor did not start, or runs another curve than ours.
+NON_PRESA = ("il governor non ha preso la curva: guarda journalctl -u skillfish-vf-governor",
+             "the governor did not take the curve: see journalctl -u skillfish-vf-governor")
+
+
 def gov_set(c):
     pulita, err = gov_valida(c)
     if err:
@@ -381,7 +421,9 @@ def gov_set(c):
     _log("curva GPU riscritta: tetto %d, %d punti, ultimo %s" % (
         pulita["freq_max"], len(pulita["curva"]), pulita["curva"][-1]))
     gov_scrivi(pulita)
-    return {"ok": gov_applica(pulita), "conf": pulita}
+    if not gov_applica(pulita):
+        return _no(*NON_PRESA, conf=pulita)
+    return {"ok": True, "conf": pulita}
 
 
 def gov_prova(c):
@@ -392,16 +434,34 @@ def gov_prova(c):
     if _prova_in_corso():
         return _no("c'è già una prova in corso", "a trial is already running", codice="prova")
     buona = gov_leggi()
+    era_acceso = _unit("is-active", GOV_UNIT)
+    battito = gov_battito()
     gov_scrivi(buona, GOV_BUONO)
     _log("PROVA curva GPU: tetto %d, ultimo punto %s" % (pulita["freq_max"], pulita["curva"][-1]))
     gov_scrivi(pulita)
-    ok = gov_applica(pulita)
-    # the governor has read the candidate: put the good one back on disk NOW,
-    # so a hang in the next minute reboots into it
-    gov_scrivi(buona)
+    try:
+        presa = gov_applica(pulita)
+    finally:
+        # the governor has read the candidate: put the good one back on disk NOW,
+        # so a hang in the next minute reboots into it
+        gov_scrivi(buona)
+    # the seconds of the trial count from here: before the first beat the governor
+    # is still measuring the idle board, and the clock is parked
+    if not (presa and _gov_batte(battito)):
+        _log("PROVA curva GPU: non presa, torno a quella di prima")
+        _gov_torna(buona, era_acceso)
+        return _no(*NON_PRESA)
     os.makedirs(os.path.dirname(GOV_PROVA), exist_ok=True)
-    _wr(GOV_PROVA, json.dumps({"candidata": pulita, "da": time.time()}))
-    return {"ok": ok, "conf": pulita}
+    _wr(GOV_PROVA, json.dumps({"candidata": pulita, "da": time.time(),
+                               "era_acceso": era_acceso}))
+    return {"ok": True, "conf": pulita}
+
+
+def _gov_torna(buona, era_acceso):
+    """Back to the good curve, and to a governor that was off if it was."""
+    if era_acceso:
+        return gov_applica(buona)
+    return sh("systemctl stop " + GOV_UNIT, 60).returncode == 0
 
 
 def gov_conferma():
@@ -416,14 +476,25 @@ def gov_conferma():
 
 
 def gov_annulla():
+    era_acceso = True
+    try:
+        era_acceso = json.loads(_rd(GOV_PROVA)).get("era_acceso", True)
+    except (OSError, ValueError, AttributeError):
+        # no trial, or one written by an older version: it was on
+        era_acceso = True
     if os.path.exists(GOV_PROVA):
         os.unlink(GOV_PROVA)
     _log("prova curva GPU annullata: torno alla curva su disco")
     buona = gov_leggi()
-    return {"ok": gov_applica(buona), "conf": buona}
+    if not _gov_torna(buona, era_acceso):
+        return _no(*NON_PRESA, conf=buona)
+    return {"ok": True, "conf": buona}
 
 
 def gov_attiva(on):
+    if on and not os.path.exists(NODO_SMU):
+        return _no("questo kernel non permette di impostare la frequenza della GPU: avvia il kernel di SkillFishOS",
+                   "this kernel does not let the GPU clock be set: start the SkillFishOS kernel")
     if on:
         ok = sh("systemctl enable --now " + GOV_UNIT, 60).returncode == 0
     else:

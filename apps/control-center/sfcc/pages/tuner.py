@@ -606,15 +606,19 @@ class Pagina(PaginaBase):
             return
         d = ProvaCurva(SECONDI_PROVA, self)
         d.exec()
-        if d.tenuta:
-            r2 = self.demone.cmd(cmd="gov-conferma")
-            esito = L("applicata", "applied") if r2.get("ok") else r2.get("err", "?")
-        else:
-            r2 = self.demone.cmd(cmd="gov-annulla")
-            esito = (L("annullata: torna la curva di prima", "cancelled: the previous curve is back")
-                     if r2.get("ok") else r2.get("err", "?"))
+        # going back is a restart of the governor, several seconds: not in the window
+        self._occupato = True
+        self.b_applica.setEnabled(False)
+        comando = "gov-conferma" if d.tenuta else "gov-annulla"
+        in_sfondo(lambda: self.demone.cmd(cmd=comando), lambda r2: self._curva_decisa(d.tenuta, r2), self)
+
+    def _curva_decisa(self, tenuta, r):
+        self._occupato = False
+        self.b_applica.setEnabled(True)
+        fatto = (L("applicata", "applied") if tenuta
+                 else L("annullata: torna la curva di prima", "cancelled: the previous curve is back"))
         self._ricarica_curva()
-        self.et_salva.setText(esito)
+        self.et_salva.setText(fatto if r.get("ok") else r.get("err", "?"))
 
     # systemctl is-enabled is a process and this page ticks every second, so
     # the boot state is re-read every few seconds instead of every frame.

@@ -400,6 +400,18 @@ def test_a_profile_with_its_own_fan_curve_is_active_only_with_that_curve():
     assert profili.in_uso(dict(p, tetto=1, cpu=1), STATE, bc250=False)
 
 
+def test_a_profile_is_not_active_when_nobody_follows_it():
+    # after a restart the files still said 2000 and 3700, with the governor off and the
+    # CPU at its stock clock, and the card kept saying "active"
+    profili = module("profiles")
+    assert profili.in_uso(STATE, dict(STATE, gov=True, oc=True))
+    assert not profili.in_uso(STATE, dict(STATE, gov=False, oc=True))
+    assert not profili.in_uso(STATE, dict(STATE, gov=True, oc=False))
+    stock = dict(STATE, cpu=3500)
+    del stock["scale"]
+    assert profili.in_uso(stock, dict(STATE, cpu=3500, gov=True, oc=False))
+
+
 @pytest.fixture()
 def profiles(window, monkeypatch, tmp_path):
     profili = module("profiles")
@@ -424,6 +436,32 @@ def test_saving_and_applying_a_profile_keeps_curve_and_undervolt(profiles, tmp_p
     sent = {a["cmd"]: a for a in w.demone.asked}
     assert sent["ventola"]["dati"]["curva"] == [[40, 30], [80, 100]]
     assert (sent["apply-cpu"]["mhz"], sent["apply-cpu"]["scale"], sent["apply-cpu"]["temp"]) == (3700, -10, 90)
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_a_profile_the_next_boot_forgets_says_so(profiles, monkeypatch, enabled):
+    profili = module("profiles")
+    monkeypatch.setattr(profili, "sh", lambda cmd, t=30: (0, "enabled" if enabled else "disabled", ""))
+    p = profiles("profili").pagine["profili"]
+    said = []
+    monkeypatch.setattr(p, "toast", lambda text, *a: said.append(text))
+    p._applica("prestazioni")
+    assert any(x in said[0] for x in ("until the next restart", "fino al riavvio")) is not enabled
+
+
+def test_going_back_from_a_trial_does_not_hold_the_window(window, monkeypatch):
+    tuner = module("tuner")
+    monkeypatch.setattr(tuner.ProvaCurva, "exec", lambda self: 0)
+    from PyQt6.QtCore import QThread
+    threads = []
+    def undo(kw):
+        threads.append(QThread.currentThread() is app.thread())
+        return {"ok": True}
+    w = window("tuner", answers={"gov-annulla": undo})
+    t = w.pagine["tuner"]
+    t._applica()
+    spin(lambda: t.et_salva.text().startswith(("cancelled", "annullata")))
+    assert threads == [False] and t.b_applica.isEnabled()
 
 
 def test_a_profile_of_the_same_name_is_not_replaced_without_asking(profiles, monkeypatch, tmp_path):

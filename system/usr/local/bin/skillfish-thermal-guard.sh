@@ -5,24 +5,27 @@
 # takes 100 MHz off the overclock; when the board is cold again, it puts them
 # back.
 #
-# ⚠️ THE PART THAT PUTS THEM BACK IS NEW, AND IT WAS MISSING. Until 27/08/2026
-# this guard could only step down: once lowered from 3700 to 3500 it never went
-# back up, and since it rewrites /etc/bc250-smu-oc.conf with the new value, after
-# half an hour of gaming the file said 3500 as if the user had chosen it. Nobody
-# noticed. Measured with the benchmark: 1.2% fewer frames, forever, on every
-# machine that had gamed once with a struggling fan.
+# ⚠️ IT WORKS FROM WHAT THE PROCESSOR IS RUNNING, never from the file with the
+# user's choice. bc250_apply.py leaves a mark in /run after every success, and a
+# mark that is not there means a processor at its stock clock: nothing to lower,
+# and nothing to put back. Until 26.12.7 this read /etc/bc250-smu-oc.conf, which
+# says what was chosen and not what is running: a clock tried once without "Save
+# at boot" was "lowered" to 3700 on a hot board running at 3500, and one the guard
+# had lowered itself was put back a minute after every boot, on a board that was
+# meant to start at the stock clock.
 #
-# ⚠️ AND IT MUST NOT RAISE WHAT THE USER LOWERED. If it blindly raised back to a
-# remembered value, it would undo the choice of someone who set 3400 on purpose
-# because their board crashes at 3700. So it keeps track of the last value written
-# BY US: if the file differs from that, someone else changed it, and that value
-# becomes the new target.
+# ⚠️ AND IT NEVER WRITES THAT FILE. What it lowers is for now: at the next boot the
+# user finds the clock they saved.
+#
+# ⚠️ IT MUST NOT RAISE WHAT THE USER LOWERED. Every mark carries its own stamp: one
+# that is not ours was left by somebody else (the Tuner, the Remote Manager), and
+# what it says becomes the value we never go above.
 #
 # The temperature is read from k10temp, the processor sensor.
 
 CONF=/etc/skillfish/thermal-guard.conf
-OC=/etc/bc250-smu-oc.conf
-STATO=/var/lib/skillfish/thermal-guard
+SEGNO=/run/skillfish-cpu-applied
+STATO=/run/skillfish-thermal-guard
 APPLY=/opt/bc250_smu_oc/bc250_apply.py
 [ -f "$APPLY" ] || APPLY=/root/bc250_smu_oc/bc250_apply.py
 
@@ -36,9 +39,8 @@ ATTESA=6           # consecutive cold readings before stepping up (10s each)
 [ -r "$CONF" ] && . "$CONF" 2>/dev/null
 RIPRISTINO=$((LIMITE - MARGINE))
 
-mkdir -p "$(dirname "$STATO")" 2>/dev/null
-obiettivo=''
-nostro=''
+obiettivo=''       # the clock asked for by somebody who is not us
+nostro=''          # the stamp of the last mark we have seen, or left
 [ -r "$STATO" ] && . "$STATO" 2>/dev/null
 
 freddi=0
@@ -53,19 +55,22 @@ leggi_temperatura() {
     done
 }
 
-frequenza_attuale() {
-    awk -F= '/frequency/{print $2}' "$OC" 2>/dev/null | tr -d ' ' | head -1
+# frequency, scale, max_temperature and stamp, or the empty string.
+leggi_segno() {
+    frequency='' scale='' max_temperature='' stamp=''
+    [ -r "$SEGNO" ] && . "$SEGNO" 2>/dev/null
 }
 
-# Applies a clock and records it, in this order. Returns 1 if the SMU refused.
-#
-# The configuration used to be rewritten first and the result ignored: when the
-# SMU said no, the file and our own state claimed a clock that was not there, and
-# the next step down started from the wrong number. Now the new value is tried
-# from a copy, and the real file changes only if it took.
+salva_stato() {
+    printf 'obiettivo=%s\nnostro=%s\n' "$obiettivo" "$nostro" > "$STATO"
+}
+
+# Applies a clock, with the undervolt and the limit in use. Returns 1 if the SMU
+# refused: then nothing has changed, and nothing says it has.
 applica() {
-    nuovo_oc="$OC.guard"
-    sed "s/^frequency[[:space:]]*=.*/frequency = $1/" "$OC" > "$nuovo_oc" || return 1
+    prova="$STATO.conf"
+    printf '[overclock]\nfrequency = %s\nscale = %s\nmax_temperature = %s\n' \
+        "$1" "$scale" "$max_temperature" > "$prova" || return 1
     # The stock GPU governor has no lock on the SMU, so it is stopped meanwhile;
     # ours has one (bc250_apply.py takes it too) and must keep running.
     serie=0
@@ -74,31 +79,33 @@ applica() {
         systemctl stop cyan-skillfish-governor 2>/dev/null
     fi
     # with a limit: a program that hangs must not take the guard with it
-    timeout -k 5 30 python3 "$APPLY" --apply "$nuovo_oc" >/dev/null 2>&1
+    timeout -k 5 30 python3 "$APPLY" --apply "$prova" >/dev/null 2>&1
     esito=$?
     [ "$serie" = 1 ] && systemctl start cyan-skillfish-governor 2>/dev/null
+    rm -f "$prova"
     if [ "$esito" -ne 0 ]; then
-        rm -f "$nuovo_oc"
         echo "the SMU refused $1 MHz (exit $esito): nothing changed, trying again"
         return 1
     fi
-    mv -f "$nuovo_oc" "$OC"
-    nostro=$1
-    printf 'obiettivo=%s\nnostro=%s\n' "$obiettivo" "$nostro" > "$STATO"
+    # Ours, unless somebody applied something else in the meantime: then the next
+    # round finds a stamp it does not know.
+    leggi_segno
+    [ "$frequency" = "$1" ] && nostro=$stamp
+    salva_stato
 }
 
 while true; do
     t=$(leggi_temperatura)
-    cur=$(frequenza_attuale)
+    leggi_segno
+    cur=$frequency
 
     if [ -n "$cur" ] && [ -n "$t" ]; then
-        # If the file does not contain the value we had written, the user or the
-        # Tuner changed it: that becomes the target, and from then on we never
-        # go higher.
-        if [ -z "$obiettivo" ] || [ "$cur" != "$nostro" ]; then
+        # A mark we did not leave: the user or the Tuner applied that clock. It is
+        # the target, and from then on we never go higher.
+        if [ -z "$obiettivo" ] || [ "$stamp" != "$nostro" ]; then
             obiettivo=$cur
-            nostro=$cur
-            printf 'obiettivo=%s\nnostro=%s\n' "$obiettivo" "$nostro" > "$STATO"
+            nostro=$stamp
+            salva_stato
         fi
 
         if [ "$t" -gt "$LIMITE" ] && [ "$cur" -gt "$MINIMO" ]; then
