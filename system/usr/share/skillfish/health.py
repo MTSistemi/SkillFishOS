@@ -172,8 +172,9 @@ def disks():
 def memory():
     """The memory ran out and the kernel closed programs. A game or a model that
     disappears without a word is asked about everywhere but here. The names are in
-    the journal, which not everybody may read; the count is for everybody. After a
-    day it is old news for who uses the machine, and stays in the report."""
+    the journal, which not everybody may read; the count is for everybody, and says
+    nothing of when. After a day it is old news for who uses the machine, and stays
+    in the report."""
     out, count = [], re.search(r"^oom_kill (\d+)", read("/proc/vmstat"), re.M)
     if not count or count.group(1) == "0":
         return out
@@ -187,7 +188,7 @@ def memory():
     else:
         out.append(finding("memory-count", "Programmi chiusi perché la memoria era finita, dall'ultimo avvio: %s.",
                            "Programs closed because the memory ran out, since the last start: %s.",
-                           count.group(1), user=False))
+                           count.group(1), user=float((read("/proc/uptime") or "1e9").split()[0]) < 86400))
     return out
 
 

@@ -146,6 +146,9 @@ def test_the_memory_that_ran_out(machine):
     machine.files["/proc/vmstat"] = "pgfault 12\noom_kill 8"
     [f] = machine.findings()
     assert f["id"] == "memory-count" and f["values"] == ["8"] and not f["user"]
+    for up, shown in (("3600.5 1", True), ("90000.1 1", False)):
+        machine.files["/proc/uptime"] = up
+        assert (ids(machine, user=True) == ["memory-count"]) is shown
     machine.said["journalctl"] = "\n".join(
         "Out of memory: Killed process %d (%s) total-vm:336404kB, anon-rss:324kB, UID:1001" % (n, name)
         for n, name in enumerate(("heroic", "Web Content (x)", "heroic", "a", "b", "c", "d", "e")))
