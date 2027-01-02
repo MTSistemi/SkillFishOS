@@ -203,6 +203,7 @@ def test_the_curve_is_read_again_when_somebody_else_changed_it(window, monkeypat
     t = w.pagine["tuner"]
     assert t.tetto.value() == 2100
     w.mostra("console")
+    assert w.focusWidget() is w.bottoni["console"]      # the outline of the keyboard is where the page is
     conf.write_text(json.dumps({"curva": [[350, 700], [2100, 1050]], "freq_max": 1850}))
     os.utime(conf, (1, 1))
     w.mostra("tuner")

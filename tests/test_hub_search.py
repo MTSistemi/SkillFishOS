@@ -69,9 +69,9 @@ def test_the_closest_ones_when_nothing_answers(words, names, closest):
 
 
 def test_a_name_almost_right_comes_before_a_word_in_the_middle():
-    apps = [*STORE, ("Ecosystema", "eco", "", "", 1000)]
+    apps = [*STORE, ("Ecosystema", "eco", "", "", 1000), ("Dark Tema", "dt", "", "", 0)]
     found, only_close = best("stema", apps, lambda a: a)
-    assert [a[0] for a in found] == ["Steam", "Ecosystema"] and not only_close
+    assert [a[0] for a in found] == ["Steam", "Dark Tema", "Ecosystema"] and not only_close
 
 
 def test_one_vote_does_not_win():

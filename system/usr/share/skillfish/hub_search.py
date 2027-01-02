@@ -51,7 +51,8 @@ def best(words, apps, fields):
     if hits:
         there = {id(app) for app in near}
         return near + [app for app in found if id(app) not in there], False
-    near = near or _some_of(words, rows)
+    there = {id(app) for app in near}
+    near += [app for app in _some_of(words, rows) if id(app) not in there]
     return near, bool(near)
 
 
@@ -59,17 +60,20 @@ def _spelled_like(words, rows, most=12):
     asked = " ".join((words or "").lower().split())
     if len(asked) < 4:                      # with three letters everything is alike
         return []
+    # more words have more room for a likeness by chance
+    least = 0.85 if " " in asked else 0.75
     same, found = difflib.SequenceMatcher(b=asked, autojunk=False), []
     for app, name, pkgid, _summary, _keywords, votes in rows:
         name = (name or "").lower()
         like = 0
         for text in {name, *name.split()} if " " not in asked else {name}:
             same.set_seq1(text)
-            if min(same.real_quick_ratio(), same.quick_ratio()) >= 0.75:
+            if min(same.real_quick_ratio(), same.quick_ratio()) >= least:
                 like = max(like, same.ratio())
-        if like >= 0.75:
-            found.append((-round(like, 1), -(votes or 0), name, app))
-    return [f[3] for f in sorted(found, key=lambda f: f[:3])[:most]]
+        if like >= least:
+            # the better known of two that are almost as alike is the one that was meant
+            found.append((-like - min(votes or 0, 500) / 2500, name, app))
+    return [f[2] for f in sorted(found, key=lambda f: f[:2])[:most]]
 
 
 def _some_of(words, rows, most=40):
