@@ -773,6 +773,7 @@
  "No network here": "Brak sieci",
  "No network here. Choose anyway: what you ticked downloads by itself as soon as the machine is online.": "Brak sieci. Wybierz mimo to: zaznaczone programy pobiorą się same, gdy komputer będzie online.",
  "No output": "Brak wyjścia",
+ "No program answers to these words. Here are the closest ones:": "Żaden program nie pasuje do tych słów. Oto najbliższe:",
  "No rating yet: how many stars?": "Jeszcze bez oceny: ile gwiazdek?",
  "No results with the «%s» filter.\nWithout it there are %d here.": "Brak wyników z filtrem «%s».\nBez niego jest ich tu %d.",
  "No results.": "Brak wyników.",

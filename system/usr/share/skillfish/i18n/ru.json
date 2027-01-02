@@ -773,6 +773,7 @@
  "No network here": "Сети нет",
  "No network here. Choose anyway: what you ticked downloads by itself as soon as the machine is online.": "Сети нет. Всё равно выберите: отмеченное скачается само, как только компьютер будет в сети.",
  "No output": "Нет выхода",
+ "No program answers to these words. Here are the closest ones:": "Ни одна программа не подходит под эти слова. Вот самые близкие:",
  "No rating yet: how many stars?": "Оценки ещё нет: сколько звёзд?",
  "No results with the «%s» filter.\nWithout it there are %d here.": "Нет результатов с фильтром «%s».\nБез него здесь их %d.",
  "No results.": "Ничего не найдено.",

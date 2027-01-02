@@ -180,7 +180,7 @@ def test_a_request_that_starts_is_followed(hub, window, monkeypatch):
 
 
 def test_the_search_shows_what_was_just_installed(hub, window):
-    window._search_done(list(window.cat.apps.values()), "v", window._vtok)
+    window._search_done(list(window.cat.apps.values()), False, "v", window._vtok)
     assert not window._hist[-1][1][0].installed
     window._reloaded(catalogue(hub, installed=True))
     assert all(a.installed for a in window._hist[-1][1])
@@ -228,6 +228,20 @@ def test_a_search_is_not_hidden_by_the_open_app(hub, window, monkeypatch):
     spin(lambda: window._hist[-1][0] == "search")
     assert [a.pkgid for a in window._hist[-1][1]] == ["gimp"]
     window.hide()
+
+
+def test_it_searches_when_the_typing_stops(hub, window):
+    window.go("home")
+    steps = len(window._hist)
+    for words in ("gi", "gimp", "gmip"):
+        window.search.setText(words)
+        window._typed()
+        spin(lambda w=words: window._hist[-1][0] == "search" and window._hist[-1][2].endswith(" " + w))
+    assert len(window._hist) == steps + 1               # one search, one step back
+    assert window._hist[-1][1][0].pkgid == "gimp" and window._hist[-1][3] is True
+    window.search.clear()
+    window._typed()
+    assert window._hist[-1][0] != "search"
 
 
 class Answer:
@@ -279,7 +293,7 @@ def test_a_closed_password_window_is_not_an_error(hub, window, monkeypatch):
 def test_show_more_adds_the_rest_once(hub, window, qapp):
     from PyQt6.QtWidgets import QPushButton
     apps = [hub.App("apt", "a%d" % i, "a%d" % i, "A%03d" % i) for i in range(130)]
-    window._search_done(apps, "a", window._vtok)
+    window._search_done(apps, False, "a", window._vtok)
     more = [b for b in window.p_host.findChildren(QPushButton) if "30" in b.text()][0]
     more.click()
     more.click()

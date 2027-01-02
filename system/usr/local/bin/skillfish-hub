@@ -79,7 +79,7 @@ except Exception:
 
 
 import apt_updates                                              # noqa: E402
-from hub_search import relevance, score                         # noqa: E402
+from hub_search import best, score                              # noqa: E402
 
 # --- the colours of the desktop theme -----------------------------------------
 # Every style sheet in this file is written in brass. restyle() turns each brass
@@ -883,23 +883,19 @@ class Catalog:
         return a
 
     def search(self, q):
-        res = []
-        for a in list(self.apps.values()):
-            if a.backend in ("apt", "flatpak") and relevance(q, a.name, a.pkgid, a.summary, a.keywords) is not None:
-                res.append(a)
+        res = [a for a in list(self.apps.values()) if a.backend in ("apt", "flatpak")]
+        snaps = []
         if have("snap"):
             d = snapd_get("/v2/find?" + urllib.parse.urlencode({"q": q}))
             for s in d.get("result", [])[:40]:
                 key = "snap:" + (s.get("name") or "")
-                if key in self.apps: res.append(self.apps[key]); continue
-                a = self._snap_app(s); self.apps[key] = a; res.append(a)
-        seen = set(); uniq = []
-        for a in res:
-            if a.key in seen: continue
-            seen.add(a.key); uniq.append(a)
+                if key not in self.apps: self.apps[key] = self._snap_app(s)
+                snaps.append(self.apps[key])
+        uniq = {a.key: a for a in res + snaps}
+        found, closest = best(q, uniq.values(), lambda a: (a.name, a.pkgid, a.summary, a.keywords, a.rating_n))
         # what the store of the snaps found for reasons of its own goes last
-        rank = {a.key: relevance(q, a.name, a.pkgid, a.summary, a.keywords) for a in uniq}
-        return sorted(uniq, key=lambda a: (9 if rank[a.key] is None else rank[a.key], -a.rating_n, a.name.lower()))
+        there = {a.key for a in found}
+        return found + [a for a in {s.key: s for s in snaps}.values() if a.key not in there], closest
 
     def updates(self):
         u"""What there is to update, source by source.
@@ -1824,6 +1820,10 @@ class Hub(QMainWindow):
         self.search.setFixedWidth(280)
         self.search.setStyleSheet("QLineEdit{background:#171206;border:1px solid rgba(216,168,73,0.25);border-radius:9px;padding:6px 10px;color:#f1e3c6;font-size:13px;}")
         self.search.returnPressed.connect(self.do_search); top.addWidget(self.search)
+        # and by itself when the typing stops, as in the browser
+        self._typing = QTimer(self); self._typing.setSingleShot(True); self._typing.setInterval(450)
+        self._typing.timeout.connect(self._typed)
+        self.search.textEdited.connect(lambda _t: self._typing.start())
         self.refresh = QToolButton(); self.refresh.setText("⟳"); self.refresh.setToolTip(L("Aggiorna elenchi e controlla aggiornamenti", "Refresh lists and check for updates"))
         self.refresh.setCursor(Qt.CursorShape.PointingHandCursor)
         self.refresh.setStyleSheet("QToolButton{color:#e8c878;font-size:18px;border:1px solid rgba(216,168,73,0.25);border-radius:9px;padding:3px 9px;}QToolButton:hover{background:rgba(216,168,73,0.12);}")
@@ -1924,6 +1924,10 @@ class Hub(QMainWindow):
                 # window with no explanation
                 self.search.setText(chiesta)
                 self.do_search()
+            return
+        if self.search.text().strip():      # written while the catalogue was loading
+            self.go("home")
+            self.do_search()
             return
         view = os.environ.get("SFX_HUB_VIEW")
         if view:
@@ -2107,6 +2111,11 @@ class Hub(QMainWindow):
     def _grid(self, apps, toolbar=True):
         tutte = apps
         apps = self._visible(apps)
+        if self._searching() and self._hist[-1][3:] == (True,) and apps:
+            e = QLabel(L("Nessun programma risponde a queste parole. Ecco i più vicini:",
+                         "No program answers to these words. Here are the closest ones:"))
+            e.setStyleSheet("color:#e8c878;font-size:14px;")
+            self.p_lay.addWidget(e)
         if toolbar:
             tb = self._toolbar()
             cnt = QLabel("  %d" % len(apps)); cnt.setStyleSheet("color:#b9a07a;")
@@ -2286,7 +2295,14 @@ class Hub(QMainWindow):
         self.title.setText(title if isinstance(title, str) else ""); self._clear(); self._grid(apps)
         self.stack.setCurrentWidget(self.p_scroll)
 
+    def _typed(self):
+        if self.search.text().strip():
+            self.do_search()
+        elif self._searching():             # emptied: back to where the search started
+            self.go_back() if len(self._hist) > 1 else self.go("home", push=False)
+
     def do_search(self):
+        self._typing.stop()
         q = self.search.text().strip()
         if len(q) < 2 or self.cat is None: return
         fr = getattr(self, "_fr_app", None)
@@ -2300,10 +2316,11 @@ class Hub(QMainWindow):
         sl = QLabel(L("Cerco…", "Searching…")); sl.setStyleSheet("color:#b9a07a;font-size:14px;")
         self.p_lay.addWidget(sl); self.p_lay.addStretch(1); self.stack.setCurrentWidget(self.p_scroll)
         self._sw = Worker(lambda: self.cat.search(q))
-        self._sw.done.connect(lambda res, qq=q, t=tok: self._search_done(res or [], qq, t)); self._sw.start()
-    def _search_done(self, res, q, tok):
+        self._sw.done.connect(lambda res, qq=q, t=tok: self._search_done(*(res or ([], False)), qq, t)); self._sw.start()
+    def _search_done(self, res, closest, q, tok):
         if tok != getattr(self, "_vtok", 0): return  # user navigated away; don't clobber their view
-        self._hist.append(("search", res, L("Ricerca: ", "Search: ") + q)); self._clear(); self._grid(res)
+        if self._searching(): self._hist.pop()       # one search while it is typed is one step back
+        self._hist.append(("search", res, L("Ricerca: ", "Search: ") + q, closest)); self._clear(); self._grid(res)
 
     # ---------- detail ----------
     def _riquadro_app(self):

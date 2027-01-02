@@ -1553,7 +1553,7 @@ def _cc_proton_dir(dove):
 
 sys.path.insert(0, "/usr/share/skillfish")
 import ai_fit, apt_updates, chat_stream, steamconf
-from hub_search import relevance
+from hub_search import best, relevance
 
 
 def _cc_proton_nome_interno(dove, n):
@@ -2221,10 +2221,8 @@ def hub_search(q):
     q = (q or "").strip()
     if len(q) < 2:
         return {"ok": True, "results": []}
-    found = [(relevance(q, a.get("name"), a.get("pkgid"), a.get("summary"), a.get("keywords")), a)
-             for a in HUBCAT["apps"] if a.get("backend") in ("apt", "flatpak")]
-    res = [a for rank, a in sorted((x for x in found if x[0] is not None),
-                                   key=lambda x: (x[0], -(x[1].get("rating_n") or 0), x[1].get("name", "").lower()))][:80]
+    res, closest = best(q, [a for a in HUBCAT["apps"] if a.get("backend") in ("apt", "flatpak")],
+                        lambda a: [a.get(k) for k in ("name", "pkgid", "summary", "keywords", "rating_n")])
     snaps = []
     try:
         p = subprocess.run([HUB_CATALOG, "snap-find", q], capture_output=True, text=True, timeout=25)
@@ -2234,7 +2232,7 @@ def hub_search(q):
         _SNAPS.update((s["key"], s) for s in snaps)
     except Exception:
         snaps = []
-    return {"ok": True, "results": [_card(a) for a in res] + [_card(s) for s in snaps]}
+    return {"ok": True, "results": [_card(a) for a in res[:80]] + [_card(s) for s in snaps], "closest": closest and not snaps}
 
 
 def hub_installed():

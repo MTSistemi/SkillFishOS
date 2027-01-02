@@ -275,7 +275,7 @@ async function installedView(){const m=$("#main"),on=still();m.innerHTML='<div c
   (r.installed||[]).forEach(a=>g.appendChild(card(a)));if(!(r.installed||[]).length)g.innerHTML='<div class="stub">'+C("None.")+'</div>';}
 async function searchView(){const m=$("#main"),on=still();m.innerHTML='<div class="stub"><span class="spin"></span> '+C("Searching…")+'</div>';
   const r=await api("/api/hub/search?q="+encodeURIComponent(ST.q));if(!on())return;const g=ce("div","grid");
-  m.innerHTML='<h2>'+esc(sfT("p_resultsforq").replace("{x}",ST.q))+'</h2>';m.appendChild(g);
+  m.innerHTML='<h2>'+esc(sfT("p_resultsforq").replace("{x}",ST.q))+'</h2>'+(r.closest?'<div class="stub">'+C("No program answers to these words. Here are the closest ones:")+'</div>':"");m.appendChild(g);
   (r.results||[]).forEach(a=>g.appendChild(card(a)));if(!(r.results||[]).length)g.innerHTML='<div class="stub">'+sfT("p_noresults")+'</div>';}
 async function homeView(){
   const m=$("#main"),on=still();m.innerHTML='<div class="stub"><span class="spin"></span> '+C("Loading…")+'</div>';

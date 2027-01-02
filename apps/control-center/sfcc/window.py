@@ -319,6 +319,9 @@ class Finestra(QMainWindow):
         p = self._pagina(chiave)
         self.pila.setCurrentWidget(p)
         self.bottoni[chiave].setChecked(True)
+        if self.focusWidget() in (None, *self.bottoni.values()):
+            # opened on a section, the outline of the keyboard stayed on the first one
+            self.bottoni[chiave].setFocus()
         self.attuale = chiave
         p.attiva()
 
