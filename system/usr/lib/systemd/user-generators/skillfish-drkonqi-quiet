@@ -1,0 +1,9 @@
+#!/bin/sh
+# A generator of systemd, for the user managers.
+# KDE has its crash socket held up by sockets.target and, in the same unit, a condition that
+# is never true for the accounts of the system (root, the login screen): systemd tried again
+# at every event, and on a BC-250 half of the journal of a night was that line. For those
+# accounts nothing holds it up; for people nothing changes.
+# $2: the folder that comes before the ones in /etc
+[ -n "$2" ] && [ "$(id -u)" -lt 1000 ] || exit 0
+mkdir -p "$2/sockets.target.upholds" && ln -sf /dev/null "$2/sockets.target.upholds/drkonqi-coredump-launcher.socket"

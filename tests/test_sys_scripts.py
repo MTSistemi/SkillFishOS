@@ -1131,3 +1131,14 @@ esac""")
     jar = box.called("java")[0].split()[2]
     assert not pathlib.Path(jar).parent.exists(), "the temporary folder is removed"
     assert all("runuser -u gamer" in c for c in box.called("runuser"))
+
+
+@pytest.mark.parametrize("uid, held", [(0, True), (990, True), (1000, False)])
+def test_the_crash_socket_is_held_up_for_people_only(box, uid, held):
+    """Tried without end for root and the login screen, it was half of the journal."""
+    box.fake("id", "echo %d" % uid)
+    early = box.tmp / "early"
+    r = box.run("sh", ROOT / "system/usr/lib/systemd/user-generators/skillfish-drkonqi-quiet", box.tmp / "n", early, box.tmp / "l")
+    assert r.returncode == 0
+    link = early / "sockets.target.upholds/drkonqi-coredump-launcher.socket"
+    assert (os.path.islink(link) and os.readlink(link) == "/dev/null") is held
