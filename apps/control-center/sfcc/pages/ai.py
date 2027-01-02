@@ -1019,22 +1019,26 @@ class Pagina(PaginaBase):
             in_sfondo(self._leggi_studio, self._studio_letto, self)
 
     # ---- engine
-    def _accendi(self, on):
+    def _servizio(self, azione):
+        """Off the GUI thread: stopping an engine with a model loaded takes up to a
+        minute and a half, and the window looked dead all that time."""
         self.occupato = True
+        self.acceso.setEnabled(False)
+        self.autostart.setEnabled(False)
+
+        def fatto(r):
+            self.occupato = False
+            if not r.get("ok"):
+                self.toast(r.get("err") or L("non riuscito", "failed"))
+            self.aggiorna()
         # insisti: a click, so a prompt cancelled earlier must not answer for it (#109)
-        r = self.demone.cmd(cmd="servizio", insisti=True,
-                            azione="start" if on else "stop", unit=UNSLOTH_SVC)
-        self.occupato = False
-        if not r.get("ok"):
-            self.toast(r.get("err") or L("non riuscito", "failed"))
-        self.aggiorna()
+        in_sfondo(lambda: self.demone.cmd(cmd="servizio", insisti=True, azione=azione, unit=UNSLOTH_SVC), fatto, self)
+
+    def _accendi(self, on):
+        self._servizio("start" if on else "stop")
 
     def _autostart(self, on):
-        r = self.demone.cmd(cmd="servizio", insisti=True,
-                            azione="enable" if on else "disable", unit=UNSLOTH_SVC)
-        if not r.get("ok"):
-            self.toast(r.get("err") or L("non riuscito", "failed"))
-        self.aggiorna()
+        self._servizio("enable" if on else "disable")
 
     def _aggiorna(self):
         if self._agg is not None:
@@ -1217,6 +1221,10 @@ class Pagina(PaginaBase):
                   "black.\n\n"
                   "To come back: from the Remote Manager on another computer, "
                   "or `skillfish-ai-mode off` over ssh."))
+        if (self.livello.currentData() or "studio") == "studio" and not self.acceso.isChecked():
+            testo += "\n\n" + L(
+                "Attenzione: il livello scelto è «Studio acceso», ma Unsloth Studio è spento. Spento il desktop, nessun modello risponde: accendilo prima, o scegli un livello con il solo motore.",
+                "Careful: the level chosen is “Studio on”, but Unsloth Studio is off. With the desktop off no model will answer: turn it on first, or choose a level with the engine alone.")
         rete = rete_della_sessione()
         if rete:
             testo += "\n\n" + L(

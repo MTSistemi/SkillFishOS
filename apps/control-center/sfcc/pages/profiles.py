@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QInputDialog, QMessageBox, QPushButton,
 
 from ..common import (GOV_CONF, PROFILI_SISTEMA, PROFILI_UTENTE, VENTOLA_CONF, L, Aiuto,
                       leggi_json, leggi_testo, scrivi_json, sh)
+from ..helper import in_sfondo
 from ..window import PaginaBase
 from ..style import Scheda, Stato, griglia_schede, intestazione
 from .fan import PRESET as PRESET_VENTOLA, nome_preset
@@ -100,6 +101,7 @@ class Pagina(PaginaBase):
         self.intervallo_ms = 4000
         self.schede = {}
         self._disegnato = None
+        self._in_corso = False
 
     def costruisci(self):
         self.v = self.corpo_scorrevole()
@@ -183,13 +185,28 @@ class Pagina(PaginaBase):
 
     def _applica(self, k):
         p = profili_tutti().get(k)
-        if not p:
+        if not p or self._in_corso:
             return
-        try:
-            errori = self._manda_tutto(p)
-        except Annullato:
+        self._in_corso = True
+        self.griglia.setEnabled(False)
+        self.toast(L("Applico il profilo…", "Applying the profile…"), 30)
+
+        def lavoro():
+            try:
+                return self._manda_tutto(p)
+            except Annullato:
+                return None
+        # the password, the governor that restarts, the fan: seconds of a dead window
+        in_sfondo(lavoro, lambda errori: self._applicato(k, p, errori), self)
+
+    def _applicato(self, k, p, errori):
+        self._in_corso = False
+        self.griglia.setEnabled(True)
+        if errori is None:
             self.toast(L("autenticazione annullata", "authentication cancelled"))
             return
+        if isinstance(errori, dict):        # the work itself broke
+            errori = [errori.get("err") or "?"]
         esito = L("Profilo «%s» applicato", "Profile «%s» applied") % nome_profilo(k, p)
         if not errori and self._solo_per_ora(p):
             esito += ". " + L("Vale fino al riavvio: per tenerlo, nel Tuner accendi il governor e premi «Salva al boot».",

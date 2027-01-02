@@ -43,6 +43,9 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The Dolby package works with several versions of WirePlumber, the one of Debian 13 included, and no longer holds back its updates. Its two files moved out of `/etc`.
 
 ### Fixed
+- Control Center: switching the AI engine and applying a profile no longer freeze the window, and closing the Monitor while a sensor is slow to answer no longer closes everything.
+- AI mode: with the level *Studio on* and Studio off, the question says that no model will answer once the desktop is gone.
+- A sensor name or a CPU temperature limit that could not be saved is no longer shown as saved.
 - Hub in the browser: Flatpak applications can be installed and removed (the answer was "Invalid name.") and the installed ones are shown as such. The size was a thousand times too large.
 - Fan, in the browser: what is changed in the three boxes survives opening another one, renaming a sensor no longer erases the names of the others, and a PWM test that could not run is not told as a fan that does not answer.
 - Fan: the values written by hand in the configuration stay there when a page saves, and a service that does not start is said, instead of "applied".
