@@ -79,6 +79,7 @@
  "+ Add repository": "+ Ajouter un dépôt",
  "--disk needs a partition, for example /dev/sda2": "--disk demande une partition, par exemple /dev/sda2",
  "/boot is on a partition of its own: this is not handled": "/boot est sur sa propre partition : ce cas n'est pas prévu",
+ "/usr/local is a link to another folder: this is not handled": "/usr/local est un lien vers un autre dossier : ce cas n'est pas prévu",
  "/usr/local/bin/umr is missing: without it the CUs cannot be routed": "/usr/local/bin/umr est absent : sans lui, les CU ne peuvent pas être routées",
  "1. {:.1f} GB are downloaded to {}, and checked.\n2. You see what comes with you: users, files, games, programs and settings.\n3. The new system takes the place of this one, which stays in the boot menu as long as you like.": "1. {:.1f} Go sont téléchargés dans {} et vérifiés.\n2. Vous voyez ce qui vient avec vous : utilisateurs, fichiers, jeux, programmes et réglages.\n3. Le nouveau système prend la place de celui-ci, qui reste dans le menu de démarrage aussi longtemps que vous le voulez.",
  "12 V input": "Entrée 12 V",

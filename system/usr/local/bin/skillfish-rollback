@@ -389,14 +389,18 @@ if [ -d "$DAPARTE/.snapshots" ]; then
         || echo "$PROG: $(L "attenzione, non ho potuto spostare la cronologia degli snapshot" "warning, the history of the snapshots could not be moved")" >&2
 fi
 # A snapshot made while the system had another name (on trial, or set aside by
-# skillfish-move) has that name in fstab and in its boot menu, and it is gone.
+# skillfish-move) has that name in fstab and in its boot menu: it gets the present one.
+sottovol_in() { # sottovol_in <root> <mount point>: the subvolume fstab gives it
+    awk -v m="$2" '!/^#/ && $2 == m && match($4, /subvol=[^,]+/) {
+        s = substr($4, RSTART + 7, RLENGTH - 7); sub(/^\/+/, "", s); print s; exit }' "$1/etc/fstab" 2>/dev/null
+}
 for punto in / /var/cache; do
-    era=$(awk -v m="$punto" '!/^#/ && $2 == m && match($4, /subvol=[^,]+/) {
-            s = substr($4, RSTART + 7, RLENGTH - 7); sub(/^\/+/, "", s); print s; exit }' "$RADICE/etc/fstab" 2>/dev/null)
-    ora=$(printf '%s\n' "$era" | sed -E 's/-(trial|(before|after)-[0-9]{8}-[0-9]{6})$//')
-    [ -n "$era" ] && [ "$era" != "$ora" ] || continue
-    for m in etc/fstab boot/grub/grub.cfg boot/grub/grub-btrfs.cfg; do
-        [ -f "$RADICE/$m" ] && sed -i "s/$era/$ora/g" "$RADICE/$m"
+    era=$(sottovol_in "$RADICE" "$punto")
+    ora=$SOTTOVOL; [ "$punto" = / ] || ora=$(sottovol_in "$DAPARTE" "$punto")
+    [ -n "$era" ] && [ -n "$ora" ] && [ "$era" != "$ora" ] || continue
+    sed -i -E "s#(subvol=/*)$era([,[:space:]]|\$)#\1$ora\2#" "$RADICE/etc/fstab"
+    for m in "$RADICE/boot/grub/grub.cfg" "$RADICE/boot/grub/grub-btrfs.cfg"; do
+        [ -f "$m" ] && sed -i -E "s#/$era/#/$ora/#g; s#(subvol=/*)$era([,[:space:]\"']|\$)#\1$ora\2#g" "$m"
     done
 done
 segna_spento_bene "$RADICE"

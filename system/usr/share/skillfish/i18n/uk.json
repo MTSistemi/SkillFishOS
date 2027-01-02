@@ -79,6 +79,7 @@
  "+ Add repository": "+ Додати репозиторій",
  "--disk needs a partition, for example /dev/sda2": "--disk потребує розділу, наприклад /dev/sda2",
  "/boot is on a partition of its own: this is not handled": "/boot на окремому розділі: цей випадок не передбачено",
+ "/usr/local is a link to another folder: this is not handled": "/usr/local — посилання на іншу теку: такий випадок не передбачено",
  "/usr/local/bin/umr is missing: without it the CUs cannot be routed": "немає /usr/local/bin/umr: без нього не можна перенаправити CU",
  "1. {:.1f} GB are downloaded to {}, and checked.\n2. You see what comes with you: users, files, games, programs and settings.\n3. The new system takes the place of this one, which stays in the boot menu as long as you like.": "1. {:.1f} ГБ завантажаться до {} і будуть перевірені.\n2. Ви побачите, що переходить разом з вами: користувачі, файли, ігри, програми й налаштування.\n3. Нова система займе місце цієї, а ця лишиться в меню завантаження, скільки захочете.",
  "12 V input": "Вхід 12 В",

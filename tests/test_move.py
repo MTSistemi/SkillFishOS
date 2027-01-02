@@ -242,6 +242,8 @@ def test_a_system_set_aside_is_not_taken_for_the_one_that_starts(tool, tmp_path,
     for name in ("@-before-20270102-010101", "@-trial", "@"):
         monkeypatch.setattr(tool, "running", lambda name=name: ("/dev/x", name))
         assert tool.find_root(str(tmp_path), "/dev/x") == "@"
+    # one that skillfish-rollback threw away, while the earlier system was running
+    put(tmp_path / "@-before-20270102-010101-rotto-20270103-010101", {"usr/x": ""})
     assert tool.aside(str(tmp_path), "@") == ["@-before-20270102-010101"]
 
 
@@ -435,6 +437,27 @@ def test_the_way_back_leaves_the_others_on_the_efi_partition_alone(tool, disk, t
     tool.undo(str(disk), "@", "/dev/x")
     assert windows.read_text() == "updated since" and (tmp_path / "efi/EFI/BOOT/BOOTX64.EFI").read_text() == "old core"
     assert text(disk, "@/boot/grub/x86_64-efi/normal.mod") == "old grub"
+
+
+def test_grub_never_looks_for_a_name_that_is_gone(tool, disk, tmp_path, monkeypatch):
+    """Updated inside the one on trial, or inside the earlier one, it starts from there."""
+    path = tmp_path / "efi/EFI/BOOT/grub.cfg"
+    put(disk, {"@-trial/boot/grub/x86_64-efi/normal.mod": "its own"})
+    path.write_text("set prefix=($root)'/@-trial/boot/grub'\n")
+    seen = []
+    monkeypatch.setattr(tool, "start_from", lambda *a: seen.append((path.read_text(), text(disk, "@/boot/grub/x86_64-efi/normal.mod"))))
+    gone = tool.swap(str(disk), "/dev/x", "@")
+    path.write_text(f"set prefix=($root)'/{gone}/boot/grub'\n")
+    tool.undo(str(disk), "@", "/dev/x")
+    good = "set prefix=($root)'/@/boot/grub'\n"
+    assert seen == [(good, "its own"), (good, "old grub")]
+
+
+def test_programs_kept_on_another_disk(tool, old, new):
+    shutil.rmtree(old / "opt")
+    (old / "opt").symlink_to("/games/opt")
+    moved(tool, old, new)
+    assert os.readlink(new / "opt") == "/games/opt"
 
 
 @pytest.mark.parametrize("breaks", [1, 2])

@@ -79,6 +79,7 @@
  "+ Add repository": "+ Paketquelle hinzufügen",
  "--disk needs a partition, for example /dev/sda2": "--disk braucht eine Partition, zum Beispiel /dev/sda2",
  "/boot is on a partition of its own: this is not handled": "/boot liegt auf einer eigenen Partition: dieser Fall ist nicht vorgesehen",
+ "/usr/local is a link to another folder: this is not handled": "/usr/local ist eine Verknüpfung auf einen anderen Ordner: Dieser Fall ist nicht vorgesehen",
  "/usr/local/bin/umr is missing: without it the CUs cannot be routed": "/usr/local/bin/umr fehlt: Ohne es lassen sich die CUs nicht zuordnen",
  "1. {:.1f} GB are downloaded to {}, and checked.\n2. You see what comes with you: users, files, games, programs and settings.\n3. The new system takes the place of this one, which stays in the boot menu as long as you like.": "1. {:.1f} GB werden nach {} heruntergeladen und geprüft.\n2. Du siehst, was mitkommt: Benutzer, Dateien, Spiele, Programme und Einstellungen.\n3. Das neue System tritt an die Stelle von diesem; es bleibt im Startmenü, solange du willst.",
  "12 V input": "12-V-Eingang",

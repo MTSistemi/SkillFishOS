@@ -494,6 +494,9 @@ def take_along(before, root, packages, what):
     trial_in_menu(root)
     # programs put there by hand, not by a package: those come back with their package
     for top in ("opt", "usr/local"):
+        if os.path.islink(f"{before}/{top}"):            # kept somewhere else: the link is what goes
+            take(before, root, top)
+            continue
         owned = {p[len(top) + 2:] for p in packages.files if p.startswith(f"/{top}/")}
         for name in sorted(os.listdir(f"{before}/{top}")) if os.path.isdir(f"{before}/{top}") else ():
             if not any(p == name or p.startswith(name + "/") for p in owned):
@@ -691,7 +694,8 @@ def find_root(top, device, asked=None):
 
 def aside(top, root_name, mark=BEFORE):
     """The systems set aside, the last one at the end."""
-    return sorted(n for n in os.listdir(top) if n.startswith(root_name + mark) and os.path.isdir(f"{top}/{n}/usr"))
+    # the whole name: skillfish-rollback adds its own mark to one that was put back to a snapshot
+    return sorted(n for n in os.listdir(top) if re.fullmatch(re.escape(root_name + mark) + r"\d{8}-\d{6}", n) and os.path.isdir(f"{top}/{n}/usr"))
 
 
 def nested(top, name):
@@ -997,6 +1001,8 @@ def check_target(top, root_name):
         raise Stop(L("/boot è su una partizione sua: questo caso non è previsto", "/boot is on a partition of its own: this is not handled"))
     if "/boot/efi" not in mounts:
         raise Stop(L("questo sistema non parte in modo UEFI: questo caso non è previsto", "this system does not start the UEFI way: this is not handled"))
+    if os.path.islink(f"{root}/usr/local"):
+        raise Stop(L("/usr/local è un collegamento a un'altra cartella: questo caso non è previsto", "/usr/local is a link to another folder: this is not handled"))
     if subvol(mounts.get("/", ("", "", ""))[2]) != root_name:
         raise Stop(L("fstab non parla di {}: mi fermo", "fstab does not speak of {}: stopping here").format(root_name))
     # a system on trial is deleted before another one is made: its room is counted then
@@ -1197,6 +1203,25 @@ def efi_copy(source, target):
             shutil.copytree(f"{source}/{name}", f"{target}/{name}", dirs_exist_ok=True)
 
 
+def start_names(root, names, change=True):
+    """The GRUB of the EFI partition has the name of a system in it: the one it was installed
+    from, which an update of GRUB inside another makes that other. It gets the name that is
+    going to be there. Returns whether it had one of these."""
+    source, kind, _options = fstab(root)["/boot/efi"]
+    found = False
+    with mounted(source, "-t", kind) as efi:
+        for folder in OURS:
+            path = f"{efi}/EFI/{folder}/grub.cfg"
+            text = new = read(path)
+            for old, now in names.items():
+                new = new.replace(f"/{old}/", f"/{now}/")
+            if new != text:
+                found = True
+                if change:
+                    write(path, new)
+    return found
+
+
 def modules_of(root, other):
     """The GRUB of the EFI partition is the one of `other` until it is installed again: it
     looks for its modules in `root`, and wants its own."""
@@ -1224,10 +1249,14 @@ def swap(top, device, root_name):
     step(92, L("scambio i due sistemi", "swapping the two systems"))
     rename_in_fstab(new, {v: k for k, v in names.items()})
     rename_in_menu(new, {v: k for k, v in names.items()})
-    modules_of(new, old)
+    pointed = start_names(old, {new_name: root_name}, change=False)
+    if not pointed:                      # or it is the new one already, updated while it was tried
+        modules_of(new, old)
     os.sync()
     done = []
     try:
+        if pointed:
+            start_names(old, {new_name: root_name})
         for name, other in names.items():
             # in this order the present system never has the name of one on trial, which the
             # next --from would delete
@@ -1280,11 +1309,15 @@ def undo(top, root_name, device=None):
     rename_in_fstab(earlier, {v: k for k, v in back.items()})
     rename_in_menu(earlier, {v: k for k, v in back.items()})
     own = f"{earlier}/{MODULES}.own"
-    if device and os.path.isdir(f"{root}/{MODULES}") and os.path.isdir(f"{earlier}/{MODULES}"):
+    pointed = device and start_names(earlier, {last[-1]: root_name}, change=False)
+    if device and not pointed and os.path.isdir(f"{root}/{MODULES}") and os.path.isdir(f"{earlier}/{MODULES}"):
         if not os.path.isdir(own):
             os.rename(f"{earlier}/{MODULES}", own)
         modules_of(earlier, root)
     os.sync()
+    if pointed:                          # its name goes away: from here on GRUB looks for the one that stays
+        start_names(earlier, {last[-1]: root_name})
+        os.sync()
     for name, other in back.items():
         if os.path.isdir(f"{top}/{name}"):
             exchange(f"{top}/{name}", f"{top}/{other}")
@@ -1307,6 +1340,7 @@ def undo(top, root_name, device=None):
         source, kind, _options = fstab(root)["/boot/efi"]
         with mounted(source, "-t", kind) as efi:
             efi_copy(f"{root}/{STATE}/EFI", f"{efi}/EFI")
+        start_names(root, {root_name + TRIAL: root_name, last[-1]: root_name})
     shutil.rmtree(own, ignore_errors=True)
     os.sync()
     return leaving[root_name]
@@ -1328,9 +1362,11 @@ def clean(top, root_name, device=None):
     efi = fstab(f"{top}/{root_name}").get("/boot/efi")
     if names and device and efi:
         with mounted(efi[0], "-t", efi[1]) as part:      # not "ro": where it is mounted already that is refused
-            said = "".join(read(f"{part}/EFI/{folder}/grub.cfg") for folder in (os.listdir(f"{part}/EFI") if os.path.isdir(f"{part}/EFI") else ()))
+            # in a text file with the signed GRUB, inside the program with the other one
+            said = "".join(read(f"{part}/EFI/{folder}/{name}") for folder in OURS if os.path.isdir(f"{part}/EFI/{folder}")
+                           for name in os.listdir(f"{part}/EFI/{folder}") if name.lower().endswith((".cfg", ".efi")))
         # an update of GRUB in one of these made the computer start from there
-        if any(f"/{n}/" in said for n in names):
+        if any(f"/{n}/boot/grub" in said for n in names):
             start_from(device, root_name)
     for name in names:
         delete_subvolume(f"{top}/{name}")
