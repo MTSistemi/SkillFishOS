@@ -22,8 +22,10 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The search of the Hub starts when you stop typing, forgives a spelling mistake (*stema* finds Steam), and when no program has all the words it shows the closest ones instead of an empty page. The same in the browser.
 - The Hub shows what else a removal takes along, and the reviews of Flatpak applications.
 - The first-start window and the Status page say that the GPU governor is off on a new BC-250, and open the Tuner.
+- HUD: a line with the 12 V input, the amperes of the GPU and the temperature of the voltage regulators, to switch on in its settings (BC-250, with kernel 7.4.1).
 
 ### Changed
+- A terminal already open takes the colors of a new theme at once. A profile of your own is left alone.
 - The terminal in the Remote Manager has the colors of the theme, readable on the light one too, and the one-time password of the remote desktop is no longer in the part of the address that reaches the server and its logs.
 - When the memory ran out and the system closed programs, the Remote Manager says which ones and the Status page how many, and `skillfish-report` keeps the lines that matter instead of the hundred the kernel prints each time.
 - An AI model that does not fit in the memory of the board is refused with its size and what is free, in the chats and before AI mode closes the desktop; it used to end with the desktop closed. When it is only the GTT limit that is set too low for it, that is what is said. If the memory runs out anyway, it is the AI engine that stops.
@@ -41,6 +43,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The Dolby package works with several versions of WirePlumber, the one of Debian 13 included, and no longer holds back its updates. Its two files moved out of `/etc`.
 
 ### Fixed
+- The preview of the HUD, in its window and in the browser, had no watts.
 - After a change of theme the file manager, the settings and the other programs kept the brown widgets, and the GTK ones the dark ones, until the next login. Now they follow the theme, most of them while they are open.
 - GNOME programs (the ones made with libadwaita, Flatpaks included) had lost their own look since our theme exists: flat buttons of the wrong size and no colors of their own. The variable that caused it leaves every home at the next login, and the settings of Flatpak with the update. Flatpak applications made with GTK take the colors of the theme too.
 - First start: the bar of each application shows how much has arrived. It always moved back and forth, because Flatpak had changed the line it was read from.

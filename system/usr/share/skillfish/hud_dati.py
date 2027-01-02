@@ -30,8 +30,8 @@ GEN = "/usr/local/bin/skillfish-hud-config"
 # The entries skillfish-hud-config can write. ⚠️ The keys are the same there, here
 # and in the preferences file: changing one in only one place means a written
 # order nobody understands.
-CHIAVI = ["titolo", "kernel", "cpu", "barre", "gpu", "gpubar", "volt", "vram",
-          "ram", "fan", "disco", "rete", "uptime", "bluetooth"]
+CHIAVI = ["titolo", "kernel", "cpu", "barre", "gpu", "gpubar", "volt", "vrm",
+          "vram", "ram", "fan", "disco", "rete", "uptime", "bluetooth"]
 
 ORDINE_PREDEFINITO = ["titolo", "kernel", "cpu", "barre", "gpu", "gpubar",
                       "volt", "vram", "ram", "fan", "disco", "bluetooth"]
@@ -72,7 +72,7 @@ def dati():
     u"""The real values of this machine, now."""
     d = {}
     for k in ("kernel", "cpu_temp", "gpu_freq", "gpu_temp", "gpu_util",
-              "gpu_mv", "gpu_power", "vram", "vram_tot", "fan", "fan_all"):
+              "gpu_mv", "apu_power", "vrm", "vram", "vram_tot", "fan", "fan_all"):
         v = val(k)
         if v:
             d[k] = v
@@ -113,7 +113,7 @@ def dati():
     try:
         with io.open("/proc/uptime", encoding="utf-8") as f:
             sec = float(f.read().split()[0])
-        d["uptime"] = "%dg %dh" % (sec // 86400, (sec % 86400) // 3600)
+        d["uptime"] = "%dd %dh" % (sec // 86400, (sec % 86400) // 3600)
     except Exception:
         pass
     d["gpu_util_c_e"] = c_e_util()
@@ -140,7 +140,8 @@ def disponibili(d=None):
         "kernel": bool(d.get("kernel")),
         "gpu": bool(d.get("gpu_freq") or d.get("gpu_temp") or d.get("gpu_util_c_e")),
         "gpubar": bool(d.get("gpu_util_c_e")),
-        "volt": bool(d.get("gpu_mv") or d.get("gpu_power")),
+        "volt": bool(d.get("gpu_mv") or d.get("apu_power")),
+        "vrm": bool(d.get("vrm")),
         "vram": bool(d.get("vram") or d.get("vram_tot")),
         "fan": bool(d.get("fan") or d.get("fan_all")),
         "rete": bool(d.get("rete")),

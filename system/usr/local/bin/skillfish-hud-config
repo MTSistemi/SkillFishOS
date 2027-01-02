@@ -160,6 +160,13 @@ b_volt(){
   [ -n "$linea" ] && printf '%s\n' "$linea"
 }
 
+# What comes in from the power supply, and what the graphics core draws. Only on a
+# BC-250 with kernel 7.4.1 or newer. Not in the default order: reading the regulators
+# takes tens of milliseconds, so it is for whoever asks for it, and every five seconds.
+b_vrm(){
+  ce vrm && printf '${color2}12V   ${color1}${execi 5 skillfish-hud-val vrm}\n'
+}
+
 # VRAM: where the driver says how much is in use we write "used / total", where it
 # only says how much there is we write the total alone. On AMD both numbers are in
 # sysfs; elsewhere Vulkan declares the total and skillfish-sensori stores it at
@@ -362,6 +369,6 @@ trap - EXIT
 echo "written: $OUT"
 echo "  order: $ORDINE"
 echo "  threads: $THREAD   rows of bars: $(( (THREAD + PER_RIGA - 1) / PER_RIGA ))"
-for k in cpu_temp gpu_freq gpu_temp gpu_mv gpu_power apu_power cpu_power vram vram_tot vram_mhz ram_mhz cu fan fan_all fan_gpu; do
+for k in cpu_temp gpu_freq gpu_temp gpu_mv gpu_power apu_power cpu_power vram vram_tot vram_mhz ram_mhz cu fan fan_all fan_gpu vrm; do
   ce "$k" && echo "  there:   $k" || echo "  missing: $k"
 done

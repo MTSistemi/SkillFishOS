@@ -83,6 +83,7 @@
  "/usr/local/bin/umr is missing: without it the CUs cannot be routed": "нет /usr/local/bin/umr: без него нельзя перенаправить CU",
  "1. {:.1f} GB are downloaded to {}, and checked.\n2. You see what comes with you: users, files, games, programs and settings.\n3. The new system takes the place of this one, which stays in the boot menu as long as you like.": "1. {:.1f} ГБ загрузятся в {} и будут проверены.\n2. Вы увидите, что переходит вместе с вами: пользователи, файлы, игры, программы и настройки.\n3. Новая система займёт место этой, а эта останется в меню загрузки, сколько захотите.",
  "12 V input": "Вход 12 В",
+ "12 V input, GPU current, regulators": "Вход 12 В, ток GPU, регуляторы",
  "24 CU: %s GFLOPS": "24 CU: %s GFLOPS",
  "24 units on by default: we turn the other 16 on at boot.": "24 блока включены по умолчанию: остальные 16 мы включаем при загрузке.",
  "2D graphics": "2D-графика",
