@@ -176,3 +176,22 @@ def test_the_pictures_named_are_there():
     for data in theme.THEMES.values():
         found = [p for p in ROOT.rglob(f"{data['wallpaper']}/contents/images/{data['picture']}") if ".git" not in p.parts]
         assert found, data["wallpaper"]
+
+
+@pytest.mark.parametrize("accepted", [True, False])
+def test_the_accent_is_written_before_the_theme(tmp_path, monkeypatch, accepted):
+    """The panel of Plasma 6.3 keeps the accent it finds when the theme changes."""
+    theme, calls = command(), []
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    (tmp_path / "kdeglobals").write_text("[KDE]\nLookAndFeelPackage=org.skillfish.abyss\n")
+    monkeypatch.setattr(theme.pathlib.Path, "is_dir", lambda self: True)
+
+    def run(*c):
+        calls.append(c)
+        return int(c[0] == "plasma-apply-lookandfeel" and not accepted)
+    monkeypatch.setattr(theme, "run", run)
+    assert theme.change("coral") == (0 if accepted else 1)
+    applied = next(i for i, c in enumerate(calls) if c[0] == "plasma-apply-lookandfeel")
+    accents = [c[-1] for c in calls if "AccentColor" in c]
+    assert "AccentColor" in calls[applied - 1] and accents[0] == "255,107,92"
+    assert accents[-1] == ("255,107,92" if accepted else "47,184,166")

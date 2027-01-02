@@ -161,6 +161,12 @@ def repaint(package):
                ' ds[i].writeConfig("Image", "file://%s/"); }' % (names, package))
 
 
+def accent(theme):
+    """The accent of the home, which beats the one of the theme."""
+    rgb = ",".join(str(int(THEMES[theme]["accent"][i:i + 2], 16)) for i in (1, 3, 5))
+    run("kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", "AccentColor", rgb)
+
+
 def take_along(theme):
     """What Plasma leaves behind."""
     data, home = THEMES[theme], config()
@@ -178,8 +184,7 @@ def take_along(theme):
     # colours of whatever theme comes after
     run("plasma-apply-colorscheme", "--accent-color", data["accent"])
     # that call recolours the session and may leave the old value in the file
-    rgb = ",".join(str(int(data["accent"][i:i + 2], 16)) for i in (1, 3, 5))
-    run("kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", "AccentColor", rgb)
+    accent(theme)
     mark = home / "skillfish-theme-applied"
     mark.write_text(theme + "\n", encoding="utf-8")
 
@@ -205,7 +210,12 @@ def change(theme):
     # the same two keys, written in the home, would beat those of the theme
     for group, key in (("KDE", "widgetStyle"), ("Icons", "Theme")):
         run("kwriteconfig6", "--file", "kdeglobals", "--group", group, "--key", key, "--delete")
+    # before the theme: the panel of Plasma 6.3 keeps the accent it finds when the theme changes
+    before = current()
+    accent(theme)
     if run("plasma-apply-lookandfeel", "--apply", data["package"]):
+        if before:
+            accent(before)
         say(L("Plasma non ha accettato il tema: siamo in una sessione di Plasma?",
               "Plasma did not accept the theme: is this a Plasma session?"), out=sys.stderr)
         return 1
