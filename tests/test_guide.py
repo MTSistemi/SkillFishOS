@@ -88,7 +88,7 @@ def test_the_guide_of_the_control_center(monkeypatch):
     p.go(*link.group(1).split("/"))
     assert p.tree.currentItem().text(0) == "Opening the Control Center"
     # a picture is cut around the control, and one that is missing is not a crash
-    whole, cut = p.guide.picture("status"), p.guide.picture("status|Abyss")
+    whole, cut = p.guide.picture("status-theme"), p.guide.picture("status-theme|Abyss")
     assert cut.width() == guide.STEP_WIDTH < whole.width()
     assert p.guide.picture("no-such-picture").isNull()
     p.search.setText("fan silent")
