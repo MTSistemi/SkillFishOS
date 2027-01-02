@@ -1878,6 +1878,7 @@
  "the command «{}» did not succeed:\n{}": "polecenie «{}» nie powiodło się:\n{}",
  "the copy failed": "kopiowanie się nie powiodło",
  "the curve": "krzywa",
+ "the encrypted disk is open as «{}», but the installed system calls it «{}». Close it and open it with that name.": "zaszyfrowany dysk jest otwarty jako „{}”, a zainstalowany system nazywa go „{}”. Zamknij go i otwórz pod tą nazwą.",
  "the fan is the firmware's: the curve is not in charge": "wentylator należy do firmware'u: krzywa nie steruje",
  "the fan still belongs to the firmware: the curve is not in charge": "wentylator nadal należy do oprogramowania układowego: krzywa nie rządzi",
  "the firmware": "firmware",
