@@ -339,7 +339,7 @@ function seguiProvaCpu(testo, fine){ clearInterval(provaCpuTimer);
     $("#cpuconto").textContent=s.attiva?(s.etichetta+"   "+s.resto+" s"):"";
     for(;esitiVisti<s.esiti.length;esitiVisti++){ const e=s.esiti[esitiVisti]; lg("cpulog", e.mhz+" MHz @ "+e.scale+": "+(e.tenuto?C("holds"):C("does NOT hold"))+" (min "+e.min+" MHz)"+(e.err?" "+e.err:"")); }
     if(s.finita&&!s.attiva){ clearInterval(provaCpuTimer); provaCpuTimer=null; $("#cpuconto").style.display="none"; bottoniCpu(false);
-      if(s.fermata){ $("#cpuesito").textContent=C("Stopped. Previous values are back."); } else if(provaCpuFine) provaCpuFine(s.migliore); } },1000); }
+      if(s.tornati===false){ $("#cpuesito").textContent=C("The previous values could not be put back: press Apply, or restart."); } else if(s.fermata){ $("#cpuesito").textContent=C("Stopped. Previous values are back."); } else if(provaCpuFine) provaCpuFine(s.migliore); } },1000); }
 $("#cpustop").onclick=()=>api("/api/tuner/cpu-prova",{azione:"stop"});
 $("#cputest").onclick=()=>{ const v=cpuVals(); avviaProvaCpu(Object.assign({azione:"test"},v), C("Test: a minute of load on every thread…"),
   best=>{ $("#cpuesito").textContent=best?C("Holds. Press Apply to keep it."):C("Does not hold: previous values are back."); }); };

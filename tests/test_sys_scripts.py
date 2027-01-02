@@ -284,7 +284,11 @@ def test_the_gpu_is_found_whatever_its_number(box, number):
     for key, value in {"gpu_freq": "1500 MHz", "vram": "64", "vram_tot": "512", "gpu_temp": "47",
                        "apu_power": "30"}.items():
         assert box.run("bash", hud, key).stdout.strip() == value, key
+    # nobody measures the load: no answer, and not a GPU at rest
+    assert box.run("bash", hud, "gpu_util").stdout == ""
     (box.tmp / "run").mkdir(exist_ok=True)
+    (box.tmp / "run/skillfish-gpu-util").write_text("0\n")
+    assert box.run("bash", hud, "gpu_util").stdout == "0\n"
     game = box.script(BIN / "skillfish-hud-gpu", **{"/sys/class/drm": top, "/run/": "%s/run/" % box.tmp})
     assert "47 C  1500 MHz  30 W  64 MiB" in box.run("sh", game).stdout
     # the sampler is running: its numbers, without asking the SMU again
@@ -1238,3 +1242,20 @@ def test_the_running_managers_of_the_system_read_the_new_generator():
     loop = text[text.index("for M in $(systemctl list-units --plain --no-legend 'user@*.service'"):]
     loop = loop[:loop.index("done")]
     assert '"$U" -lt 1000' in loop and 'systemctl reload "$M"' in loop
+
+
+@pytest.mark.parametrize("state, at_work, refused", [
+    ("ready", False, False), ("reading", True, False), ("preparing", True, False),
+    ("reading", False, True), ("failed", True, True)])
+def test_a_memory_reading_at_work_is_not_one_cut_off(box, state, at_work, refused):
+    """Between two samples the guard says "reading": the page asked for a restart."""
+    (box.tmp / "name").write_text("BC-250\n")
+    (box.tmp / "guard").write_text('{"state": "%s"}' % state)
+    (box.tmp / "collector").write_text("")
+    path = box.script(BIN / "skillfish-gddr6-helper", **{
+        "/sys/class/dmi/id/product_name": box.tmp / "name", "/run/bc250-memory/patch-state.json": box.tmp / "guard",
+        "/usr/lib/skillfish/gddr6/collector.py": box.tmp / "collector"})
+    helper = {"__name__": "helper"}
+    exec(compile(pathlib.Path(path).read_text(encoding="utf-8"), str(path), "exec"), helper)
+    helper["attiva"] = lambda: at_work
+    assert bool(helper["perche_no"]()) is refused

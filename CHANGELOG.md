@@ -43,6 +43,13 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The Dolby package works with several versions of WirePlumber, the one of Debian 13 included, and no longer holds back its updates. Its two files moved out of `/etc`.
 
 ### Fixed
+- **Sound with the display off**: with the HDMI output chosen and the display switched off or unplugged, programs stayed silent even with USB speakers connected. They play there, and go back to HDMI when the display returns. A Dolby output is still never taken by itself.
+- **Remote Manager, sessions**: an open terminal, remote desktop or live graph ends within a few seconds when you log out, when the session expires and when its card is turned off; turning off the terminal or the remote desktop also stops the program behind it.
+- Remote Manager: the files of a user (Steam, Heroic, profiles, first password of Studio) are read as that user, never as root.
+- Remote Manager: programs opened on the desktop stay open when the panel restarts, and the page says why one was not opened (nobody logged in, Steam already open, program missing). Leaving a ZeroTier network, turning the HUD on or off and the end of a CPU test say when something went wrong, the last one in the Tuner window too.
+- Remote Manager: a damaged settings file no longer loses the port, the networks and the other cards at the next box ticked.
+- Memory temperature: the page no longer asks for a restart while a reading is at work.
+- HUD: where nobody measures the load of the GPU the value is missing, not 0.
 - **Memory of the GPU on boards installed from the 26.06 images**: they stayed at 6 GiB, where a new installation gives it 13.5. The amount those images wrote is taken out once, at the update, and the present one holds from the next restart. An amount chosen in the AI page is not touched.
 - **On a normal PC** the fan driver of the BC-250 took any Nuvoton chip of the same family and wrote in its registers. It is forced on the BC-250 only; elsewhere it loads for the chips it knows, and the sensors of the others show again.
 - The CPU frequency table turned off with `skillfish-acpi-pstates disable` came back at the next update.

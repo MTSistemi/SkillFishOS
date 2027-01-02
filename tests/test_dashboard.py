@@ -736,8 +736,13 @@ def test_what_goes_away_with_a_package_is_said_before(dash, monkeypatch):
     assert dash.hub_removal("kate") == {"ok": True, "allowed": True, "others": ["kde-standard", "konsole"]}
     said.update(returncode=100, stdout="WARNING: The following essential packages will be removed.\n")
     assert dash.hub_removal("dpkg")["allowed"] is False
-    said.update(returncode=100, stdout="")                       # no answer: apt itself will say why
+    said.update(returncode=100, stdout="")                       # refused: apt itself will say why
     assert dash.hub_removal("kate") == {"ok": True, "allowed": True, "others": []}
+
+    def late(argv, **k):
+        raise dash.subprocess.TimeoutExpired(argv, 60)
+    monkeypatch.setattr(dash.subprocess, "run", late)            # no list, no question
+    assert dash.hub_removal("kate")["ok"] is False
     assert dash.hub_removal("-o=x")["ok"] is False
 
 
@@ -1056,3 +1061,139 @@ def test_the_password_of_the_desktop_is_not_in_the_request():
     # after the "#" it stays in the browser: no log of the server has it
     sent, _, kept = address.partition("#")
     assert "j.password" in kept and "password" not in sent
+
+
+# ---- what stays open, and what belongs to somebody else ----
+
+def _websocket(dash, monkeypatch, tmp_path, cookie):
+    """An open remote desktop through the panel: the two ends, and its server."""
+    import socket
+
+    class Plain(socket.socket):
+        def pending(self):              # what a TLS connection has and a plain one has not
+            return 0
+
+    class Handler(dash.Handler):
+        def setup(self):
+            self.request = Plain(fileno=self.request.detach())
+            dash.Handler.setup(self)
+    back = socket.socket(socket.AF_UNIX)
+    back.bind(str(tmp_path / "ws"))
+    back.listen(1)
+    monkeypatch.setattr(dash, "KVM_SOCK", str(tmp_path / "ws"))
+    monkeypatch.setattr(dash, "_alive", lambda name: True)
+    monkeypatch.setattr(dash, "STILL_SECS", 0.1)
+    monkeypatch.setattr(dash, "CONFIG", {"user": "", "modules": {"kvm": True, "telemetry": True}})
+    s = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    s.daemon_threads = True
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    page = socket.create_connection(s.server_address, timeout=5)
+    page.sendall(("GET /kvm/ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nCookie: %s\r\n\r\n" % cookie).encode())
+    behind, _ = back.accept()
+    behind.settimeout(5)
+    assert behind.recv(4096).startswith(b"GET /ws ")
+    back.close()
+    return page, behind, s
+
+
+@pytest.mark.parametrize("end", ["logout", "card"])
+def test_an_open_desktop_ends_with_the_session_or_the_card(dash, admin, monkeypatch, tmp_path, end):
+    page, behind, s = _websocket(dash, monkeypatch, tmp_path, admin["Cookie"])
+    time.sleep(0.5)                                     # quiet, and still allowed
+    behind.sendall(b"picture")
+    assert page.recv(100) == b"picture"
+    if end == "logout":
+        dash.revoke_token(admin["Cookie"].split("=", 1)[1])
+    else:
+        dash.CONFIG["modules"]["kvm"] = False
+    assert page.recv(100) == b"" and behind.recv(100) == b""
+    s.shutdown()
+    s.server_close()
+
+
+def test_the_live_values_end_with_the_session(server, dash, admin, monkeypatch):
+    monkeypatch.setitem(dash.CONFIG["modules"], "telemetry", True)
+    monkeypatch.setattr(dash, "read_all", lambda: {"cpu_temp": 50.0})
+    c = http.client.HTTPConnection("127.0.0.1", server, timeout=5)
+    c.request("GET", "/api/telemetry", headers=admin)
+    r = c.getresponse()
+    assert r.readline().startswith(b"data: ")
+    dash.revoke_token(admin["Cookie"].split("=", 1)[1])
+    r.read()                                            # it comes to an end
+
+
+def test_a_card_turned_off_stops_its_program(server, dash, admin, monkeypatch):
+    stopped = []
+    monkeypatch.setattr(dash, "terminal_stop", lambda: stopped.append("terminal"))
+    monkeypatch.setattr(dash, "kvm_stop", lambda: stopped.append("kvm"))
+    for card, on in (("terminal", True), ("terminal", False), ("kvm", False), ("hub", False)):
+        assert ask(server, "POST", "/api/config", json.dumps({"module": card, "on": on}), **admin)[0] == 200
+    assert stopped == ["terminal", "kvm"]
+
+
+def test_the_files_of_a_user_are_read_as_that_user(dash, monkeypatch, tmp_path):
+    asked = []
+
+    def read(user, path):
+        asked.append((user, path))
+        raise OSError("no")
+    monkeypatch.setattr(dash, "user_read", read)
+    monkeypatch.setattr(dash, "desktop_user", lambda: "anna")
+    monkeypatch.setattr(dash, "user_home", lambda: str(tmp_path))
+    monkeypatch.setattr(dash, "_unsloth_home", lambda: str(tmp_path))
+    monkeypatch.setattr(dash.studio_user, "find", lambda: "studio")
+    dash.cc_proton()
+    dash.cc_profili()
+    assert dash.ai_setup("long enough")["ok"] is False
+    assert [u for u, _ in asked] == ["anna", "anna", "anna", "studio"]
+
+
+def test_a_pipe_in_the_place_of_a_file_is_an_error(dash, monkeypatch, tmp_path):
+    run = dash.subprocess.run
+    monkeypatch.setattr(dash.subprocess, "run", lambda argv, **k: run(argv, **dict(k, timeout=0.3)))
+    os.mkfifo(tmp_path / "f")
+    with pytest.raises(OSError):
+        dash.user_read(ME, str(tmp_path / "f"))
+
+
+def test_values_that_did_not_come_back_are_said(dash, monkeypatch):
+    p = dash.ProvaCpuWeb()
+    monkeypatch.setattr(dash, "tuner_cmd", lambda reqs, timeout=60: {"ok": reqs[0]["cmd"] == "get"})
+    p._giro([(3500, 0, 60)])
+    assert p.stato()["tornati"] is False
+    monkeypatch.setattr(dash, "tuner_cmd", lambda reqs, timeout=60: {"ok": reqs[0]["cmd"] != "cpu-volatile"})
+    p._giro([(3500, 0, 60)])
+    assert p.stato()["tornati"] is True
+
+
+def test_a_program_is_opened_on_the_desktop_or_the_page_knows_why(dash, monkeypatch, tmp_path):
+    ran, session, said = [], {}, types.SimpleNamespace(returncode=0, stderr="")
+    monkeypatch.setattr(dash, "desktop_user", lambda: ME)
+    monkeypatch.setattr(dash, "hud_ambiente", lambda user: dict(session))
+    monkeypatch.setattr(dash.subprocess, "run", lambda argv, **k: ran.append(argv) or said)
+    app = tmp_path / "skillfish-gaming-mode"
+    assert "not installed" in dash.localized(dash.launch_app([str(app)]), "en")["error"]
+    app.write_text("#!/bin/sh\n")
+    app.chmod(0o755)
+    assert "Nobody" in dash.launch_app([str(app)])["error"] and not ran
+    session["DISPLAY"] = ":1"
+    monkeypatch.setattr(dash.steamconf, "launcher_open", lambda which: True)
+    assert "Steam" in dash.launch_app([str(app)])["error"] and not ran
+    monkeypatch.setattr(dash.steamconf, "launcher_open", lambda which: False)
+    assert dash.launch_app([str(app)]) == {"ok": True}
+    assert "DISPLAY=:1" in ran[0] and "--setenv=DISPLAY" in ran[0] and ran[0][-1] == str(app)
+    said.returncode, said.stderr = 1, "Failed to start\n"
+    assert dash.launch_app([str(app)]) == {"ok": False, "error": "Failed to start"}
+
+
+def test_leaving_a_network_says_what_zerotier_said(dash, monkeypatch):
+    for answer, ok in (("200 leave OK", True), ("", False), ("zerotier-cli: no connection", False)):
+        monkeypatch.setattr(dash, "_zt", lambda args, a=answer: a)
+        assert dash.zt_leave("0123456789abcdef")["ok"] is ok
+    assert dash.zt_leave("x")["ok"] is False
+
+
+def test_a_calibration_that_is_not_running_is_not_undone(dash, monkeypatch):
+    monkeypatch.setattr(dash, "calibra_in_corso", lambda: False)
+    monkeypatch.setattr(dash.subprocess, "run", lambda *a, **k: pytest.fail("the old curve came back"))
+    assert dash.calibra_ferma()["ok"]

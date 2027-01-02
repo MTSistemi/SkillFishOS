@@ -126,7 +126,8 @@ def perche_no():
     try:
         with open(GUARDIA) as fh:
             stato = json.load(fh).get("state")
-        if stato and stato != "ready":
+        # these two are a reading at work, not one that was cut off
+        if stato and stato != "ready" and not (stato in ("preparing", "reading") and attiva()):
             return "The last reading was cut off badly: a restart is needed."
     except (OSError, ValueError):
         # No guard file, or unreadable: the normal case before the first read

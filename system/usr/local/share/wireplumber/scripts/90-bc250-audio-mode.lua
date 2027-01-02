@@ -1068,6 +1068,23 @@ SimpleEventHook {
       end
     end
 
+    -- The chosen HDMI output is gone (display off or unplugged) and nobody is
+    -- changing or holding the hardware: play on the output WirePlumber has fallen
+    -- back to, if it is a real one. The choice stays, and the streams go back to
+    -- it with the next rescan, when the display returns.
+    if desired_mode == "native" and not transition_busy and not encoded_backend_present () then
+      local other = get_default_sink_name ()
+      if other ~= nil and other ~= AC3_FRONTEND and other ~= LEGACY_AC3_FRONTEND then
+        for linkable in om:iterate { type = "SiLinkable" } do
+          if linkable.properties["node.name"] == other then
+            event:set_data ("target", linkable)
+            log:debug (si, "chosen output is gone, playing on " .. tostring (other))
+            return
+          end
+        end
+      end
+    end
+
     -- During a transition the requested target can briefly be absent. Do not
     -- allow the stock hooks to fall back to the other hw:Generic,3 owner.
     -- Keeping the stream unlinked is safer than risking an EBUSY race.

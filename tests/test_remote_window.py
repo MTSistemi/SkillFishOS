@@ -67,7 +67,11 @@ def test_the_configuration_is_whole_and_everybody_can_read_it(ctl, tmp_path, mon
     finally:
         os.umask(before)
     assert json.loads(conf.read_text()) == {"port": 9000} and conf.stat().st_mode & 0o777 == 0o644
-    assert os.listdir(tmp_path) == ["dashboard.json"]
+    assert sorted(os.listdir(tmp_path)) == ["dashboard.json", "dashboard.json.bak"]
+    # damaged by hand: one box ticked must not lose the port, the networks and the others
+    conf.write_text("{ not json")
+    assert ctl.load() == {"port": 9000}
+    conf.write_text(json.dumps({"port": 9000}))
     # what cannot be written leaves the old one as it was
     with pytest.raises(TypeError):
         ctl.save({"port": object()})
