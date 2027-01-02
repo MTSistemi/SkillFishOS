@@ -75,11 +75,11 @@ import glob
 import json
 import os
 import pwd
+import shutil
 import signal
 import stat
 import subprocess
 import sys
-import tempfile
 import time
 
 sys.path.insert(0, "/usr/share/skillfish")
@@ -262,10 +262,10 @@ def as_the_owner(folder, work, wait=20):
             os.setuid(home.st_uid)
             work()
             rc = 0
-        except BaseException as e:      # a child must end here, whatever happened
+        except Exception as e:
             os.write(2, ("skillfish-mesa: %s: %s\n" % (folder, e)).encode("utf-8", "replace"))
         finally:
-            os._exit(rc)
+            os._exit(rc)                # a child must end here, whatever happened
     end = time.monotonic() + wait
     while time.monotonic() < end:
         done, status = os.waitpid(pid, os.WNOHANG)
@@ -283,13 +283,12 @@ def leggi(f):
     c.optionxform = str
     try:
         # a pipe in place of the file must not hold the boot service
-        fd = os.open(f, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
-    except OSError:
-        fd = -1         # not there yet, as most of the time
-    if fd >= 0:
-        with open(fd, encoding="utf-8") as fh:
-            if stat.S_ISREG(os.fstat(fd).st_mode):
+        with open(f, encoding="utf-8", opener=lambda p, how: os.open(p, how | os.O_NONBLOCK)) as fh:
+            if stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
                 c.read_file(fh)
+    except OSError:
+        # not there yet, as most of the time
+        pass
     for s in ("Context", "Environment"):
         if not c.has_section(s):
             c.add_section(s)
@@ -301,16 +300,18 @@ def scrivi(c, f):
     launcher to see, a library on another disk for one."""
     vero = os.path.realpath(f)
     os.makedirs(os.path.dirname(vero), exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(vero), prefix=".skillfish-")
+    nuovo = vero + ".skillfish-new"
     try:
-        with open(fd, "w", encoding="utf-8", newline="\n") as fh:
+        with open(nuovo, "w", encoding="utf-8", newline="\n") as fh:
             c.write(fh, space_around_delimiters=False)
             fh.flush()
             os.fsync(fh.fileno())
-        os.chmod(tmp, stat.S_IMODE(os.stat(vero).st_mode) if os.path.exists(vero) else 0o644)
-        os.replace(tmp, vero)
-    except BaseException:
-        os.unlink(tmp)
+        if os.path.exists(vero):
+            shutil.copymode(vero, nuovo)
+        os.replace(nuovo, vero)
+    except OSError:
+        if os.path.exists(nuovo):
+            os.unlink(nuovo)
         raise
 
 
