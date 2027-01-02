@@ -962,6 +962,10 @@ def test_the_theme_of_the_desktop_is_changed_by_its_user(server, dash, monkeypat
     monkeypatch.setattr(dash, "hud_come_utente", lambda *a: done.append(a) or (0, ""))
     cookie = "sfdash=" + dash.make_token(ME)
     assert dash.desktop_themes()["themes"] == ["abyss", "pearl"]
+    # the theme shown is the one of who is at the desktop, not of the account in dashboard.json
+    with monkeypatch.context() as m:
+        m.setattr(pwd, "getpwnam", lambda u: types.SimpleNamespace(pw_dir="/h/" + u))
+        assert dash.theme_home() == "/h/anna"
     assert ask(server, "GET", "/api/theme/picture?name=pearl", Cookie=cookie)[0] == 200
     for name in ("coral", "../abyss", ""):
         assert ask(server, "GET", "/api/theme/picture?name=" + name, Cookie=cookie)[0] == 404

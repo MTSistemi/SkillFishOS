@@ -921,7 +921,7 @@ const RENDER = {
         ((s.livello && s.livello !== "studio" && (s.modelli || []).length)
           ? '<select id="ailmod" class="dsel" style="flex:1">' + s.modelli.map(m =>
               '<option value="' + esc(m.file) + '"' + (m.file === s.modello ? " selected" : m.fits === false ? " disabled" : "") + '>' +
-              esc(m.nome) + (m.fits === false ? " · " + sfC("too large for this board") : "") + "</option>").join("") + "</select>"
+              esc(m.nome) + (m.fits === false ? " · " + sfC("too large") : "") + "</option>").join("") + "</select>"
           : "") +
         '</div>' + (s.livello && s.livello !== "studio"
           ? '<div class="brow" style="margin-top:6px;align-items:center;gap:8px"><span class="stub">' + sfC("Context") + '</span>' +

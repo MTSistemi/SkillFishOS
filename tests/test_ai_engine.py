@@ -447,6 +447,10 @@ def test_a_model_too_large_for_the_board_is_refused_before_the_desktop_closes(ll
     with pytest.raises(SystemExit) as stop:
         llama.engine_and_model({"modello": huge["file"]})
     assert stop.value.code == llama.NOTHING_TO_RUN and "too large" in capsys.readouterr().err
+    monkeypatch.setattr(llama.ai_fit, "gpu_limited", lambda size: size == 9)
+    with pytest.raises(SystemExit):
+        llama.engine_and_model({"modello": huge["file"]})
+    assert "raise the GTT limit" in capsys.readouterr().err
 
 
 def test_without_a_choice_the_largest_model_that_fits_is_taken(llama, monkeypatch):

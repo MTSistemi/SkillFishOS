@@ -456,7 +456,11 @@ def engine_and_model(c):
             give_up("there is no .gguf model on the disk")
         m = elenco[0]["file"]
     # Said here, with the desktop still open: this is asked before closing it.
-    if not next((x.get("fits", True) for x in elenco if x["file"] == m), True):
+    no = next((x for x in elenco if x["file"] == m and not x.get("fits", True)), None)
+    if no and ai_fit.gpu_limited(no["byte"]):
+        give_up("The GPU may use too little memory for this model: raise the GTT limit in the AI section of the "
+                "Control Center and restart, or choose a smaller one.")
+    if no:
         give_up("This model is too large for this board: choose a smaller one.")
     return u, b, m
 

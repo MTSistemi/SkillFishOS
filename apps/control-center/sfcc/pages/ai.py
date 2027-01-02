@@ -195,11 +195,16 @@ def perche(r, ripiego):
 
 
 def troppo_grande(frase, peso, posto):
-    """Why a model is not loaded: the two sentences of ai_fit, in the language of the page."""
+    """Why a model is not loaded: the sentences of ai_fit, in the language of the page."""
     parole = {
         ai_fit.NEVER: L(
             "Questo modello è troppo grande per questa scheda: occupa %s GB e ce ne stanno al massimo %s. Scegline uno più piccolo.",
             "This model is too large for this board: it takes %s GB, and at most %s GB fit. Choose a smaller one."),
+        ai_fit.MORE_GPU: L(
+            "Questo modello occupa %s GB e col limite attuale della GPU ce ne stanno al massimo %s. Alza il limite GTT "
+            "nella sezione AI del Control Center e riavvia, oppure scegline uno più piccolo.",
+            "This model takes %s GB, and with the present limit of the GPU at most %s GB fit. Raise the GTT limit "
+            "in the AI section of the Control Center and restart, or choose a smaller one."),
         ai_fit.NOT_NOW: L(
             "Adesso per questo modello non c'è posto: occupa %s GB e ne sono liberi %s. Chiudi gli altri programmi, "
             "accendi l'AI mode o scegline uno più piccolo.",
@@ -1135,7 +1140,7 @@ class Pagina(PaginaBase):
             for m in elenco:
                 self.modello_motore.addItem("%s  (%s%s)" % (
                     m["nome"], dim(m["byte"]), "" if m.get("fits", True) else ", " + L(
-                        "troppo grande per questa scheda", "too large for this board")), m["file"])
+                        "troppo grande", "too large")), m["file"])
             if not elenco:
                 # Issue #105: an empty drop-down looked like the page had not
                 # loaded, and the engine then had nothing to start.

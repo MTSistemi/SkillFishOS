@@ -26,7 +26,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 ### Changed
 - The terminal in the Remote Manager has the colors of the theme, readable on the light one too, and the one-time password of the remote desktop is no longer in the part of the address that reaches the server and its logs.
 - When the memory ran out and the system closed programs, the Remote Manager says which ones and the Status page how many, and `skillfish-report` keeps the lines that matter instead of the hundred the kernel prints each time.
-- An AI model that does not fit in the memory of the board is refused with its size and what is free, in the chats and before AI mode closes the desktop; it used to end with the desktop closed. If the memory runs out anyway, it is the AI engine that stops.
+- An AI model that does not fit in the memory of the board is refused with its size and what is free, in the chats and before AI mode closes the desktop; it used to end with the desktop closed. When it is only the GTT limit that is set too low for it, that is what is said. If the memory runs out anyway, it is the AI engine that stops.
 - The memory of the conversation of AI models is kept at 8 bits: half the space, and long texts read up to 3.5 times faster.
 - The fan speeds up when a load starts and slows down gradually; a load that wobbles no longer moves it.
 - The corrected GE-Proton copies are at the top of the Proton list.
