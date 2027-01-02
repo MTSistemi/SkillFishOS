@@ -32,7 +32,7 @@ SkillFishOS takes the cheap, abundant **AMD BC-250** compute board — a semi-cu
 | CPU | AMD Zen 2 (*Oberon*), **8 cores / 16 threads** — the board exposes 6, SkillFishOS can unlock the other two via the SMU (**+20%** measured); **4.0 GHz** all-core validated |
 | GPU | RDNA 2, 24 CUs at the driver baseline → **all 40 CUs unlockable** |
 | Memory | 16 GB GDDR6 (shared / UMA) |
-| Base distro | Debian **sid** |
+| Base distro | Debian **13** (trixie), with its backports; images up to 26.06.5 stand on sid |
 
 The BC-250 is fantastic value but a difficult target: non-standard clock control through the SMU, a broken display IRQ/HPD path, an unreliable RDSEED, locked-down compute units, no IOMMU and BIOS ACPI gaps. SkillFishOS papers over all of it. See **[docs/OPTIMIZATIONS.md](docs/OPTIMIZATIONS.md)** for the full list and how each problem is solved.
 

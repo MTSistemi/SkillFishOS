@@ -1,11 +1,11 @@
 ---
 title: Aktualisierungen und Paketquelle
-description: Wie sich SkillFishOS sicher aktualisiert, ohne von Debian sid zerlegt zu werden.
+description: Wie sich SkillFishOS sicher aktualisiert, ohne von einer Aktualisierung zerlegt zu werden.
 group: Benutzung
 order: 4
 ---
 
-SkillFishOS baut auf **Debian sid** (*unstable*) auf, dem Entwicklungszweig von Debian: immer aktuell, aber naturgemäß hin und wieder von Rückschritten betroffen. Auf ungewöhnlicher Hardware wie der BC-250 kann eine schlechte Aktualisierung (von Mesa, der Firmware oder des Kernels) das System zerlegen. SkillFishOS begegnet dem mit zwei Mitteln.
+SkillFishOS baut auf **Debian 13** (*stable*) auf, mit dessen Sicherheitsaktualisierungen und, für Grafik und Ton, den neueren Paketen aus den *Backports*. Die Abbilder bis 26.06.5 beruhten auf Debian sid, dem Entwicklungszweig: Die Seite **Status** im Control Center zeigt, auf welcher Basis du bist, und bietet den Umstieg an. Auf ungewöhnlicher Hardware wie der BC-250 kann eine schlechte Aktualisierung (von Mesa, der Firmware oder des Kernels) das System trotzdem zerlegen. SkillFishOS begegnet dem mit zwei Mitteln.
 
 ## 1. Eigene Bestandteile aus einer eigenen Paketquelle
 
@@ -62,7 +62,7 @@ Neuere SkillFishOS-Abbilder bringen sie **fertig eingerichtet** mit; sonst richt
 
 ## Quellen
 
-- [Debian unstable (sid)](https://wiki.debian.org/DebianUnstable)
+- [Debian 13 (trixie)](https://www.debian.org/releases/trixie/)
 - [APT-Pinning — Debian-Handbuch](https://wiki.debian.org/AptConfiguration)
 - [reprepro](https://salsa.debian.org/debian/reprepro) — Verwaltung der APT-Paketquelle
 - [Snapper](http://snapper.io/) — Schnappschüsse vor und nach APT

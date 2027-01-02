@@ -68,7 +68,7 @@ ia upload "$NOME" \
   --metadata="licenseurl:https://www.gnu.org/licenses/gpl-3.0.html" \
   --metadata="subject:linux;debian;bc250;amd;gaming;distribution;steampunk;skillfishos" \
   --metadata="originalurl:https://skillfishos.com" \
-  --metadata="description:SkillFishOS is a Debian sid based Linux distribution built for the AMD BC-250, the ex-mining board with a Zen 2 CPU and an RDNA 2 GPU. It ships a custom TKG kernel with BC-250 patches, unlocks all 40 compute units and the 8 CPU cores, and includes purpose built tools for monitoring, tuning, kernel management, local AI and remote control. Two editions are provided: BC-250, tuned for that board, and Generic, for ordinary amd64 PCs. Interface in English, Italian, Polish and Ukrainian. Project site: https://skillfishos.com - source: https://github.com/skillfishos/SkillFishOS - GPL-3.0-or-later." \
+  --metadata="description:SkillFishOS is a Debian 13 based Linux distribution built for the AMD BC-250, the ex-mining board with a Zen 2 CPU and an RDNA 2 GPU. It ships a custom TKG kernel with BC-250 patches, unlocks all 40 compute units and the 8 CPU cores, and includes purpose built tools for monitoring, tuning, kernel management, local AI and remote control. Two editions are provided: BC-250, tuned for that board, and Generic, for ordinary amd64 PCs. Interface in English, Italian, Polish and Ukrainian. Project site: https://skillfishos.com - source: https://github.com/skillfishos/SkillFishOS - GPL-3.0-or-later." \
   --retries=10 \
   2>&1 | sed 's/^/   /'
 

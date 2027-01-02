@@ -1,11 +1,11 @@
 ---
 title: Обновления и репозиторий
-description: Как SkillFishOS обновляется безопасно и не ломается из-за Debian sid.
+description: Как SkillFishOS обновляется безопасно и не ломается из-за обновлений.
 group: Использование
 order: 4
 ---
 
-SkillFishOS построен на **Debian sid** (*unstable*) — ветке разработки Debian: всегда свежая, но по своей природе иногда приносящая откаты назад. На необычном железе вроде BC-250 неудачное обновление (Mesa, прошивок или ядра) может сломать систему. SkillFishOS отвечает на это двумя средствами.
+SkillFishOS построен на **Debian 13** (*stable*) с его обновлениями безопасности, а для графики и звука — с более новыми пакетами из *backports*. Образы до 26.06.5 включительно собирались на Debian sid, ветке разработки: страница **Состояние** в Control Center показывает, на какой основе работает система, и предлагает переход. На необычном железе вроде BC-250 неудачное обновление (Mesa, прошивок или ядра) всё равно может сломать систему. SkillFishOS отвечает на это двумя средствами.
 
 ## 1. Свои составные части, из отдельного репозитория
 
@@ -62,7 +62,7 @@ sudo apt update && sudo apt install skillfishos-kernel
 
 ## Источники
 
-- [Debian unstable (sid)](https://wiki.debian.org/DebianUnstable)
+- [Debian 13 (trixie)](https://www.debian.org/releases/trixie/)
 - [Закрепление APT — руководство Debian](https://wiki.debian.org/AptConfiguration)
 - [reprepro](https://salsa.debian.org/debian/reprepro) — управление репозиторием APT
 - [Snapper](http://snapper.io/) — снимки до и после операций APT

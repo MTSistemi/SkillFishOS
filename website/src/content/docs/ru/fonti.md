@@ -34,7 +34,7 @@ SkillFishOS — работа по сведению воедино: он соби
 
 ## Основа системы
 
-- **[Debian](https://www.debian.org/)** — базовый дистрибутив (ветвь *sid*).
+- **[Debian](https://www.debian.org/)** — базовый дистрибутив (стабильный выпуск, 13).
 - **[KDE Plasma](https://kde.org/plasma-desktop/)** — рабочая среда.
 - **[linux-tkg (Frogging-Family)](https://github.com/Frogging-Family/linux-tkg)** — рецепт сборки ядра.
 - **[Mesa / RADV](https://docs.mesa3d.org/drivers/radv.html)** — открытые графические драйверы Vulkan.

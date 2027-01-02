@@ -18,7 +18,7 @@ Admin → Tools → **Import** (or the Code tool's "Import from GitHub"):
 ## 2. Project summary & description
 
 **Summary (one line):**
-> Steampunk gaming Linux for the AMD BC-250 — Debian sid + KDE Plasma 6, pre-tuned.
+> Steampunk gaming Linux for the AMD BC-250 — Debian 13 + KDE Plasma 6, pre-tuned.
 
 **Description (project home):**
 
@@ -97,7 +97,7 @@ Tell us about your setup: which BC-250, your cooling solution, and what you're p
 # SkillFishOS Wiki
 
 **SkillFishOS** is a steampunk gaming Linux distribution for the **AMD BC-250**
-(Debian sid + KDE Plasma 6), pre-tuned out of the box.
+(Debian 13 + KDE Plasma 6), pre-tuned out of the box.
 
 ## Start here
 - [Download & install](https://skillfishos.com/docs/installazione)

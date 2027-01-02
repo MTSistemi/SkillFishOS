@@ -2,7 +2,7 @@
 
 The official SkillFishOS package repository (suite **`aetherium`**, matching
 `VERSION_CODENAME=aetherium` in `/etc/os-release`). It lets installed systems receive the
-SkillFishOS kernel, apps and themes **tested by us**, so Debian sid updates can't break the
+SkillFishOS kernel, apps and themes **tested by us**, so Debian updates can't break the
 BC-250 setup.
 
 **Live at:** <https://mtsistemi.github.io/SkillFishOS/> — hosted on **GitHub Pages**
@@ -40,7 +40,7 @@ sudo apt update
 sudo apt install skillfishos-kernel
 ```
 
-On SkillFishOS the suite is `aetherium`; the Debian `sid` lines are independent and
+On SkillFishOS the suite is `aetherium`; the Debian lines are independent and
 unaffected. The repo serves both **amd64** and **i386** (the `Architecture: all` apps are
 available to i386 too), so systems with the i386 multiarch enabled for 32-bit gaming
 (Steam/Wine/Proton) get **no "architecture not supported" warning**. No `[arch=…]` pin is

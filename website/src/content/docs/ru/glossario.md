@@ -53,7 +53,7 @@ order: 5
 
 ## Системное программное обеспечение
 
-**Debian sid** — ветка *unstable* у Debian, всегда свежая, но склонная к откатам: основа SkillFishOS (см. [Обновления](/ru/docs/aggiornamenti)).
+**Debian 13** — выпуск *stable* Debian, кодовое имя *trixie*: основа SkillFishOS (см. [Обновления](/ru/docs/aggiornamenti)).
 
 **KDE Plasma 6** — используемая рабочая среда, одетая в стимпанк-оформление.
 

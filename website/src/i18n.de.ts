@@ -145,7 +145,7 @@ export const de: Record<string, string> = {
   "dl.step3": "Beim ersten Start ist alles eingerichtet: einschalten und spielen.",
   "dl.repo.h": "Aktualisierungen",
   "dl.repo.d":
-    "SkillFishOS aktualisiert sich aus seiner <strong>eigenen Paketquelle</strong>: Kernel, Anwendungen und Gestaltung kommen von uns und sind geprüft, damit Aktualisierungen von Debian sid das System nicht kaputt machen können.",
+    "SkillFishOS aktualisiert sich aus seiner <strong>eigenen Paketquelle</strong>: Kernel, Anwendungen und Gestaltung kommen von uns und sind geprüft, damit Aktualisierungen von Debian das System nicht kaputt machen können.",
 
   "news.title": "Neuigkeiten",
   "news.eye": "Immer auf dem Laufenden",

@@ -34,7 +34,7 @@ SkillFishOS ist eine Arbeit des Zusammenführens: es bringt die Mühe vieler que
 
 ## Grundlage des Systems
 
-- **[Debian](https://www.debian.org/)** — die zugrunde liegende Distribution (Zweig *sid*).
+- **[Debian](https://www.debian.org/)** — die zugrunde liegende Distribution (die stabile Version 13).
 - **[KDE Plasma](https://kde.org/plasma-desktop/)** — die Arbeitsumgebung.
 - **[linux-tkg (Frogging-Family)](https://github.com/Frogging-Family/linux-tkg)** — Baurezept für den Kernel.
 - **[Mesa / RADV](https://docs.mesa3d.org/drivers/radv.html)** — quelloffene Vulkan-Grafiktreiber.

@@ -53,7 +53,7 @@ Terminy, które wracają w całej dokumentacji, każdy wyjaśniony w jednym zdan
 
 ## Oprogramowanie systemowe
 
-**Debian sid** — gałąź *unstable* Debiana, zawsze świeża, ale podatna na regresje: podstawa SkillFishOS (zobacz [Aktualizacje](/pl/docs/aggiornamenti)).
+**Debian 13** — wydanie *stable* Debiana, nazwa kodowa *trixie*: podstawa SkillFishOS (zobacz [Aktualizacje](/pl/docs/aggiornamenti)).
 
 **KDE Plasma 6** — używane środowisko pulpitu, ubrane w motyw steampunk.
 

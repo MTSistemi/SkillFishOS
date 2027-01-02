@@ -142,7 +142,7 @@ export const es: Record<string, string> = {
   "dl.step3": "En el primer arranque está todo configurado: enciende y juega.",
   "dl.repo.h": "Actualizaciones",
   "dl.repo.d":
-    "SkillFishOS se actualiza desde su <strong>repositorio oficial</strong>: núcleo, aplicaciones y temas vienen de nosotros y están probados, así las actualizaciones de Debian sid no pueden romper el sistema.",
+    "SkillFishOS se actualiza desde su <strong>repositorio oficial</strong>: núcleo, aplicaciones y temas vienen de nosotros y están probados, así las actualizaciones de Debian no pueden romper el sistema.",
 
   "news.title": "Novedades",
   "news.eye": "Al día",

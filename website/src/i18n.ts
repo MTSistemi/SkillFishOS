@@ -391,8 +391,8 @@ export const strings: Record<string, Entry> = {
 
   "dl.repo.h": { it: "Aggiornamenti", en: "Updates" },
   "dl.repo.d": {
-    it: "SkillFishOS si aggiorna dal <strong>repository ufficiale</strong>: kernel, app e temi arrivano da noi e sono testati, così gli aggiornamenti di Debian sid non rompono il sistema.",
-    en: "SkillFishOS updates from its <strong>official repository</strong>: kernel, apps and themes come from us and are tested, so Debian sid updates can't break the system.",
+    it: "SkillFishOS si aggiorna dal <strong>repository ufficiale</strong>: kernel, app e temi arrivano da noi e sono testati, così gli aggiornamenti di Debian non rompono il sistema.",
+    en: "SkillFishOS updates from its <strong>official repository</strong>: kernel, apps and themes come from us and are tested, so Debian updates can't break the system.",
   },
 
   // --- Gallery page ---

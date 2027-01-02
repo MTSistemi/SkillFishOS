@@ -3592,8 +3592,8 @@
       "en": "Architecture"
      },
      "intro": {
-      "it": "SkillFishOS è Debian sid con KDE Plasma 6 e un archivio APT nostro. Quello che è specifico della BC-250 sta in pacchetti `skillfish-*`, che su un altro PC si installano e restano fermi.",
-      "en": "SkillFishOS is Debian sid with KDE Plasma 6 and an APT archive of ours. What is specific to the BC-250 is in `skillfish-*` packages, which on another PC install and stay idle."
+      "it": "SkillFishOS è Debian 13 con KDE Plasma 6 e un archivio APT nostro. Quello che è specifico della BC-250 sta in pacchetti `skillfish-*`, che su un altro PC si installano e restano fermi.",
+      "en": "SkillFishOS is Debian 13 with KDE Plasma 6 and an APT archive of ours. What is specific to the BC-250 is in `skillfish-*` packages, which on another PC install and stay idle."
      },
      "sections": [
       {
@@ -4150,8 +4150,8 @@
         },
         {
          "p": {
-          "it": "Per aggiungerlo a una Debian sid esistente:",
-          "en": "To add it to an existing Debian sid:"
+          "it": "Per aggiungerlo a una Debian 13 esistente:",
+          "en": "To add it to an existing Debian 13:"
          }
         },
         {

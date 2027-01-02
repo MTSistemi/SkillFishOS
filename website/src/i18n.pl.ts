@@ -124,7 +124,7 @@ export const pl: Record<string, string> = {
 
   "dl.repo.h": "Aktualizacje",
   "dl.repo.d":
-    "SkillFishOS aktualizuje się z <strong>oficjalnego repozytorium</strong>: jądro, aplikacje i motywy pochodzą od nas i są przetestowane, więc aktualizacje Debiana sid nie zepsują systemu.",
+    "SkillFishOS aktualizuje się z <strong>oficjalnego repozytorium</strong>: jądro, aplikacje i motywy pochodzą od nas i są przetestowane, więc aktualizacje Debiana nie zepsują systemu.",
 
   "gal.title": "Galeria — SkillFishOS",
   "gal.eye": "Galeria",

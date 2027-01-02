@@ -1,11 +1,11 @@
 ---
 title: Mises à jour et dépôt
-description: Comment SkillFishOS se met à jour sans se faire casser par Debian sid.
+description: Comment SkillFishOS se met à jour sans se faire casser par une mise à jour.
 group: Utilisation
 order: 4
 ---
 
-SkillFishOS repose sur **Debian sid** (*unstable*), la branche de développement de Debian : toujours à jour, mais par nature sujette à des régressions de temps en temps. Sur un matériel aussi particulier que la BC-250, une mauvaise mise à jour (de Mesa, du micrologiciel ou du noyau) peut casser le système. SkillFishOS répond à cela avec deux outils.
+SkillFishOS repose sur **Debian 13** (*stable*), avec ses mises à jour de sécurité et, pour le graphisme et le son, les paquets plus récents de ses *backports*. Les images jusqu'à la 26.06.5 étaient construites sur Debian sid, la branche de développement : la page **État** du Control Center indique sur quelle base vous êtes et propose le passage. Sur un matériel aussi particulier que la BC-250, une mauvaise mise à jour (de Mesa, du micrologiciel ou du noyau) peut tout de même casser le système. SkillFishOS répond à cela avec deux outils.
 
 ## 1. Nos propres composants, depuis un dépôt dédié
 
@@ -66,7 +66,7 @@ et le client vérifie la signature grâce au *trousseau* dédié.
 
 ## Sources
 
-- [Debian unstable (sid)](https://wiki.debian.org/DebianUnstable)
+- [Debian 13 (trixie)](https://www.debian.org/releases/trixie/)
 - [L'épinglage APT — manuel Debian](https://wiki.debian.org/AptConfiguration)
 - [reprepro](https://salsa.debian.org/debian/reprepro) — gestion du dépôt APT
 - [Snapper](http://snapper.io/) — instantanés avant et après APT

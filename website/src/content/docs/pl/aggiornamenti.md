@@ -1,11 +1,11 @@
 ---
 title: Aktualizacje i repozytorium
-description: Jak SkillFishOS aktualizuje się bezpiecznie, nie dając się popsuć Debianowi sid.
+description: Jak SkillFishOS aktualizuje się bezpiecznie, nie dając się popsuć aktualizacji.
 group: Używanie
 order: 4
 ---
 
-SkillFishOS opiera się na **Debianie sid** (*unstable*), czyli gałęzi rozwojowej Debiana: zawsze świeżej, ale z natury podatnej na sporadyczne regresje. Na „egzotycznym” sprzęcie w rodzaju BC-250 nieudana aktualizacja (Mesy, firmware'u albo jądra) potrafi popsuć system. SkillFishOS radzi sobie z tym na dwa sposoby.
+SkillFishOS opiera się na **Debianie 13** (*stable*), z jego poprawkami bezpieczeństwa, a w części graficznej i dźwiękowej z nowszymi pakietami z *backports*. Obrazy do 26.06.5 włącznie budowano na Debianie sid, czyli gałęzi rozwojowej: strona **Stan** w Control Center mówi, na jakiej podstawie działasz, i proponuje przejście. Na „egzotycznym” sprzęcie w rodzaju BC-250 nieudana aktualizacja (Mesy, firmware'u albo jądra) nadal potrafi popsuć system. SkillFishOS radzi sobie z tym na dwa sposoby.
 
 ## 1. Nasze własne części, z osobnego repozytorium
 
@@ -62,7 +62,7 @@ sudo apt update && sudo apt install skillfishos-kernel
 
 ## Źródła
 
-- [Debian unstable (sid)](https://wiki.debian.org/DebianUnstable)
+- [Debian 13 (trixie)](https://www.debian.org/releases/trixie/)
 - [Przypinanie APT — podręcznik Debiana](https://wiki.debian.org/AptConfiguration)
 - [reprepro](https://salsa.debian.org/debian/reprepro) — zarządzanie repozytorium APT
 - [Snapper](http://snapper.io/) — migawki przed i po APT

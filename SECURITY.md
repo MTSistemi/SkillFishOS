@@ -1,6 +1,6 @@
 # Security Policy
 
-SkillFishOS is a Debian-sid–based gaming distribution for the AMD **BC-250**. This policy covers
+SkillFishOS is a Debian 13 based gaming distribution for the AMD **BC-250**. This policy covers
 the parts **we** ship and maintain — the custom kernel patches, the native apps, the APT
 repository, the ISO/installer configuration and the website. It does **not** cover upstream
 software we merely repackage (the Linux kernel itself, Debian, Mesa, KDE Plasma, Unsloth Studio, …);
@@ -62,7 +62,7 @@ anonymous. We follow coordinated disclosure (typically 90 days, or sooner once a
 - The website ([`website/`](website/)) and the deploy tooling.
 
 **Out of scope**
-- Upstream Linux, Debian sid packages, Mesa, KDE, Unsloth Studio, penguins-eggs.
+- Upstream Linux, Debian 13 packages, Mesa, KDE, Unsloth Studio, penguins-eggs.
   (Ollama, open-webui and Docker were here until 26.08; the AI stack is a single
   native service now and they are no longer shipped at all.)
 - Issues that require the attacker to already be root, or physical access plus a willing operator.

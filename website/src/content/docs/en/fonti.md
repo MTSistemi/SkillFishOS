@@ -34,7 +34,7 @@ SkillFishOS is an integration effort: it brings together the work of many open s
 
 ## System base
 
-- **[Debian](https://www.debian.org/)** — the base distribution (*sid* branch).
+- **[Debian](https://www.debian.org/)** — the base distribution (the stable release, 13).
 - **[KDE Plasma](https://kde.org/plasma-desktop/)** — the desktop environment.
 - **[linux-tkg (Frogging-Family)](https://github.com/Frogging-Family/linux-tkg)** — kernel build recipe.
 - **[Mesa / RADV](https://docs.mesa3d.org/drivers/radv.html)** — open source Vulkan graphics drivers.

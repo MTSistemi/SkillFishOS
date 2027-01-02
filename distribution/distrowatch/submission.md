@@ -37,13 +37,13 @@ of its stated rules affect us directly:
 |---|---|
 | **Project / distribution name** | SkillFishOS |
 | **Website URL** | https://skillfishos.com |
-| **Description (with base)** | Steampunk gaming Linux for the AMD BC-250, based on **Debian sid** + KDE Plasma 6 (see 100-word version below) |
+| **Description (with base)** | Steampunk gaming Linux for the AMD BC-250, based on **Debian 13** + KDE Plasma 6 (see 100-word version below) |
 | **ISO download link** | yes **LIVE** — `https://sourceforge.net/projects/skillfishos/files/26.06-Aetherium/SkillFishOS-26.06-Aetherium-BC250-amd64.iso/download` (6.0 GB, default download for Linux) |
 
 ## Useful extra context (DistroWatch fills the DB entry themselves)
 
 - Origin: Italy · Architecture: x86_64 (amd64), BC-250-specific · Desktop: KDE Plasma 6
-- Base: Debian unstable (sid) · Installer: Calamares · Packaging: APT/dpkg + Flatpak · Init: systemd
+- Base: Debian 13 (trixie) · Installer: Calamares · Packaging: APT/dpkg + Flatpak · Init: systemd
 - Category: Desktop, Gaming, Live Medium · Release: 26.06 "Aetherium" · Status: Active
 - License: open source (GPL-compatible) · Source: https://github.com/MTSistemi/SkillFishOS
 - Screenshots: https://skillfishos.com/gallery
@@ -52,7 +52,7 @@ of its stated rules affect us directly:
 
 SkillFishOS is a steampunk-themed gaming Linux distribution built specifically for the
 AMD BC-250 — a salvaged, low-cost mining board carrying a semi-custom Zen 2 + RDNA 2 APU
-(16 GB GDDR6). Based on Debian sid with KDE Plasma 6, it ships a custom linux-tkg kernel
+(16 GB GDDR6). Based on Debian 13 with KDE Plasma 6, it ships a custom linux-tkg kernel
 that unlocks all 40 Compute Units, a dedicated SMU governor, CPU/GPU overclock and undervolt
 profiles with thermal protection, Btrfs snapshots with one-click rollback, a full gaming and
 emulation stack (Steam, EmuDeck, ES-DE, Heroic) and an on-device Vulkan AI stack. The system
@@ -72,12 +72,12 @@ I'd like to submit a new Linux distribution for listing on DistroWatch.
 
 - **Name:** SkillFishOS
 - **Website:** https://skillfishos.com
-- **Based on:** Debian (unstable / sid), KDE Plasma 6
+- **Based on:** Debian 13 (stable), KDE Plasma 6
 - **Installation media (ISO):** https://sourceforge.net/projects/skillfishos/files/26.06-Aetherium/SkillFishOS-26.06-Aetherium-BC250-amd64.iso/download
 
 **Description:** SkillFishOS is a steampunk-themed gaming Linux distribution built specifically
 for the AMD BC-250 — a low-cost, salvaged mining board with a semi-custom Zen 2 + RDNA 2 APU
-(16 GB GDDR6). Based on Debian sid with KDE Plasma 6, it ships a custom linux-tkg kernel that
+(16 GB GDDR6). Based on Debian 13 with KDE Plasma 6, it ships a custom linux-tkg kernel that
 unlocks all 40 Compute Units, a dedicated SMU governor, CPU/GPU overclock & undervolt profiles
 with thermal protection, Btrfs snapshots with one-click rollback, a full gaming/emulation stack
 (Steam, EmuDeck, ES-DE, Heroic) and an on-device Vulkan AI stack. It boots in English with

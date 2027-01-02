@@ -1,11 +1,11 @@
 ---
 title: Atualizações e repositório
-description: Como o SkillFishOS se atualiza com segurança, sem ser quebrado pelo Debian sid.
+description: Como o SkillFishOS se atualiza com segurança, sem ser quebrado por uma atualização.
 group: Uso
 order: 4
 ---
 
-O SkillFishOS é baseado no **Debian sid** (*unstable*), o ramo de desenvolvimento do Debian: sempre atualizado, mas por natureza sujeito a regressões de vez em quando. Num hardware “exótico” como a BC-250, uma atualização ruim (do Mesa, do firmware ou do kernel) pode quebrar o sistema. O SkillFishOS enfrenta isso com duas ferramentas.
+O SkillFishOS é baseado no **Debian 13** (*stable*), com as suas atualizações de segurança e, para gráficos e áudio, os pacotes mais novos dos *backports*. As imagens até a 26.06.5 eram construídas sobre o Debian sid, o ramo de desenvolvimento: a página **Estado** do Control Center diz em qual base você está e oferece a mudança. Num hardware “exótico” como a BC-250, uma atualização ruim (do Mesa, do firmware ou do kernel) ainda pode quebrar o sistema. O SkillFishOS enfrenta isso com duas ferramentas.
 
 ## 1. Componentes próprios, de um repositório dedicado
 
@@ -62,7 +62,7 @@ As compilações recentes do SkillFishOS já vêm com ele **pré-configurado**; 
 
 ## Fontes
 
-- [Debian unstable (sid)](https://wiki.debian.org/DebianUnstable)
+- [Debian 13 (trixie)](https://www.debian.org/releases/trixie/)
 - [Fixação do APT — manual do Debian](https://wiki.debian.org/AptConfiguration)
 - [reprepro](https://salsa.debian.org/debian/reprepro) — gestão do repositório APT
 - [Snapper](http://snapper.io/) — snapshots antes e depois do APT

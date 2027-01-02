@@ -53,7 +53,7 @@ order: 5
 
 ## Системне програмне забезпечення
 
-**Debian sid** — гілка *unstable* Debian, завжди свіжа, але схильна до регресій: основа SkillFishOS (див. [Оновлення](/uk/docs/aggiornamenti)).
+**Debian 13** — випуск *stable* Debian, кодова назва *trixie*: основа SkillFishOS (див. [Оновлення](/uk/docs/aggiornamenti)).
 
 **KDE Plasma 6** — використовуване середовище стільниці, вдягнене в тему steampunk.
 

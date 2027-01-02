@@ -141,7 +141,7 @@ export const pt: Record<string, string> = {
   "dl.step3": "No primeiro boot está tudo configurado: é só ligar e jogar.",
   "dl.repo.h": "Atualizações",
   "dl.repo.d":
-    "O SkillFishOS se atualiza pelo <strong>repositório oficial</strong>: kernel, aplicativos e temas vêm de nós e são testados, então as atualizações do Debian sid não conseguem quebrar o sistema.",
+    "O SkillFishOS se atualiza pelo <strong>repositório oficial</strong>: kernel, aplicativos e temas vêm de nós e são testados, então as atualizações do Debian não conseguem quebrar o sistema.",
 
   "news.title": "Novidades",
   "news.eye": "Sempre em dia",

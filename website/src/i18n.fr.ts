@@ -151,7 +151,7 @@ export const fr: Record<string, string> = {
     "Au premier démarrage tout est déjà en place : on allume et on joue.",
   "dl.repo.h": "Mises à jour",
   "dl.repo.d":
-    "SkillFishOS se met à jour depuis son <strong>dépôt officiel</strong> : le noyau, les applications et les thèmes viennent de nous et sont testés, si bien que les mises à jour de Debian sid ne peuvent pas casser le système.",
+    "SkillFishOS se met à jour depuis son <strong>dépôt officiel</strong> : le noyau, les applications et les thèmes viennent de nous et sont testés, si bien que les mises à jour de Debian ne peuvent pas casser le système.",
 
   "news.title": "Actualités",
   "news.eye": "Tenu à jour",

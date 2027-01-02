@@ -4,7 +4,7 @@ Ready-to-paste metadata for creating the SourceForge project (host of the ISO do
 
 - **Project name:** SkillFishOS
 - **Unix name (URL):** `skillfishos` → https://sourceforge.net/projects/skillfishos/
-- **Summary (1 line):** Steampunk gaming Linux for the AMD BC-250 (Debian sid + KDE Plasma 6).
+- **Summary (1 line):** Steampunk gaming Linux for the AMD BC-250 (Debian 13 + KDE Plasma 6).
 - **Categories:** Operating System Distribution · Games/Entertainment · Desktop Environment (KDE)
 - **License:** Open source — GPL-compatible (Debian-based; components under their own licenses)
 - **Audience:** End Users/Desktop · Advanced End Users

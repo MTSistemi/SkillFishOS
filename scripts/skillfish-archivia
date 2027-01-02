@@ -73,7 +73,7 @@ for t in "$BC.torrent" "$GEN.torrent"; do
     [ -f "$t" ] && FILE+=("$t")
 done
 
-DESCR="SkillFishOS is a Debian sid based Linux distribution built for the AMD BC-250, the ex-mining board with a Zen 2 CPU and an RDNA 2 GPU. It ships a custom TKG kernel with BC-250 patches, unlocks all 40 compute units and the 8 CPU cores, and includes purpose built tools for monitoring, tuning, kernel management, local AI, snapshots and remote control.
+DESCR="SkillFishOS is a Debian 13 based Linux distribution built for the AMD BC-250, the ex-mining board with a Zen 2 CPU and an RDNA 2 GPU. It ships a custom TKG kernel with BC-250 patches, unlocks all 40 compute units and the 8 CPU cores, and includes purpose built tools for monitoring, tuning, kernel management, local AI, snapshots and remote control.
 
 TWO IMAGES, NOT INTERCHANGEABLE:
 

@@ -53,7 +53,7 @@ Los términos que se repiten por toda la documentación, cada uno explicado en u
 
 ## Software del sistema
 
-**Debian sid** — la rama *unstable* de Debian, siempre al día pero propensa a retrocesos: la base de SkillFishOS (ver [Actualizaciones](/es/docs/aggiornamenti)).
+**Debian 13** — la versión *stable* de Debian, nombre en clave *trixie*: la base de SkillFishOS (ver [Actualizaciones](/es/docs/aggiornamenti)).
 
 **KDE Plasma 6** — el entorno de escritorio que se usa, vestido con la estética steampunk.
 

@@ -53,7 +53,7 @@ The terms that recur throughout the documentation, each explained in one line. I
 
 ## System software
 
-**Debian sid** — Debian's *unstable* branch, always up to date but prone to regressions: the base of SkillFishOS (see [Updates](/en/docs/aggiornamenti)).
+**Debian 13** — Debian's *stable* release, codename *trixie*: the base of SkillFishOS (see [Updates](/en/docs/aggiornamenti)).
 
 **KDE Plasma 6** — the desktop environment used, dressed in a steampunk theme.
 
