@@ -27,8 +27,16 @@ FISH_NAMES = ("skillfishos", "skillfish", "skillfish-menu-button", "start-here-k
 TRASH = ('<path d="{lid}" {s}/><path d="M44 46L48 90Q48.500 97 56 97H72Q79.500 97 80 90L84 46" {s}/>'
          '<path d="M58 60V82M70 60V82" {d}/>')
 
+# The tools of the system itself, the first ones on the panel. Any other program keeps its own icon.
+FILES = ("sea", '<path d="M32 47Q32 38 41 38H52Q55 38 57 41L61 47H87Q96 47 96 56V83Q96 92 87 92H41Q32 92 32 83Z" {s}/><path d="M34 61H94" {d}/>')
+SETTINGS = ("ice", '<circle cx="64" cy="64" r="22" {s}/><path d="M64 34V40M64 88V94M34 64H40M88 64H94M42.800 42.800L47 47M81 81L85.200 85.200'
+            'M85.200 42.800L81 47M47 81L42.800 85.200" {s}/><circle cx="64" cy="64" r="8" {f}/>')
+TERMINAL = ("lime", '<rect x="30" y="36" width="68" height="56" rx="10" {s}/><path d="M44 54L54 63L44 72M62 74H80" {s}/>')
+
 # {s} = stroked with the glyph gradient, {f} = filled with it, {d} = dimmed stroke
 GLYPHS = {
+    "org.kde.dolphin": FILES, "system-file-manager": FILES,
+    "preferences-system": SETTINGS, "systemsettings": SETTINGS, "utilities-terminal": TERMINAL,
     "skillfish-control-center": ("sea", '<path d="M64 32a32 32 0 1 1-.1 0Z" {d}/><path d="M41.4 86.6A32 32 0 1 1 86.6 86.6" {s}/>'
                                  '<path d="M64 64L79 47" {s}/><circle cx="64" cy="64" r="6.5" {f}/>'),
     "skillfish-hub": ("sky", '<path d="M38 50H90L94 88Q95 96 87 96H41Q33 96 34 88Z" {s}/><path d="M50 60V46a14 14 0 0 1 28 0V60" {s}/>'),
