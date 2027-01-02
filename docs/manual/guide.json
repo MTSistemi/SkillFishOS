@@ -1844,6 +1844,12 @@
           "it": "Per nasconderlo togli la spunta a **Mostra il HUD** e premi **Applica**. Per tornare com'era all'inizio premi **Predefinito**.",
           "en": "To hide it untick **Show the HUD** and press **Apply**. To go back to how it was at the start press **Default**."
          }
+        },
+        {
+         "note": {
+          "it": "Con il kernel 7.4.1 fra le voci c'è **Ingresso 12 V, corrente della GPU, regolatori**: la tensione che arriva dall'alimentatore, gli ampere della GPU e la temperatura dei regolatori. È utile per capire se l'alimentatore basta: sotto sforzo la tensione non deve scendere sotto 11,4 V.",
+          "en": "With kernel 7.4.1 the items include **12 V input, GPU current, regulators**: the voltage that comes from the power supply, the amperes of the GPU and the temperature of the regulators. It helps to tell whether the power supply is enough: under load the voltage must not go below 11.4 V."
+         }
         }
        ]
       },
@@ -2082,9 +2088,15 @@
          ]
         },
         {
+         "p": {
+          "it": "Se un aggiornamento toglie dei programmi, la pagina li elenca e prima di cominciare ti chiede se va bene. Se fra quelli c'è qualcosa che usi, premi **No** e riprova fra qualche giorno: di solito Debian sta ancora finendo di aggiornare quel programma.",
+          "en": "If an update removes some programs, the page lists them and asks you whether that is fine before it starts. If one of them is something you use, press **No** and try again in a few days: usually Debian is still finishing the update of that program."
+         }
+        },
+        {
          "warn": {
-          "it": "Non staccare la corrente durante un aggiornamento.",
-          "en": "Do not pull the power during an update."
+          "it": "Non staccare la corrente durante un aggiornamento. Se succede, riaccendi, apri l'Hub e premi **Aggiornamenti**: la pagina dice che l'ultimo aggiornamento non è arrivato in fondo, e **Aggiorna tutto** lo completa.",
+          "en": "Do not pull the power during an update. If it happens, switch on again, open the Hub and press **Updates**: the page says that the last update did not get to the end, and **Update all** completes it."
          }
         }
        ]
@@ -2713,6 +2725,12 @@
            "do": {
             "it": "Quando appare il desktop, apri il Control Center e premi **Snapshots**.",
             "en": "When the desktop appears, open the Control Center and press **Snapshots**."
+           }
+          },
+          {
+           "do": {
+            "it": "Solo se il disco è cifrato: in alto c'è scritto **Encrypted disk, still closed**. Apri il gestore dei file, premi il disco nella colonna a sinistra, scrivi la sua password, torna qui e premi **Look again**.",
+            "en": "Only if the disk is encrypted: at the top it says **Encrypted disk, still closed**. Open the file manager, press the disk in the column on the left, type its password, come back here and press **Look again**."
            }
           },
           {
@@ -4757,8 +4775,8 @@
             "en": "skillfish-thermal-guard"
            },
            {
-            "it": "Rallenta la CPU di 100 MHz alla volta sopra il limite. Lavora solo se il limite è impostato.",
-            "en": "Slows the CPU by 100 MHz at a time above the limit. It works only when a limit is set."
+            "it": "Rallenta la CPU di 100 MHz alla volta sopra il limite, partendo dal clock che è davvero in uso (`/run/skillfish-cpu-applied`), e lo rimette quando si raffredda. Lavora solo se il limite è impostato. Su una CPU al clock di serie non tocca niente.",
+            "en": "Slows the CPU by 100 MHz at a time above the limit, starting from the clock that is really in use (`/run/skillfish-cpu-applied`), and gives it back when it cools down. It works only when a limit is set. On a CPU at its stock clock it touches nothing."
            }
           ],
           [
@@ -5206,8 +5224,8 @@
         },
         {
          "p": {
-          "it": "`skillfish-rollback` sposta `@` in `@-rotto-<data>` e crea un nuovo `@` scrivibile dallo snapshot. Non usare `snapper rollback`: cambia il sottovolume predefinito, ma GRUB fissa `subvol=@`. Gli snapshot nel menu di GRUB partono in sola lettura e servono per guardare o recuperare file.",
-          "en": "`skillfish-rollback` moves `@` to `@-rotto-<date>` and creates a new writable `@` from the snapshot. Do not use `snapper rollback`: it changes the default subvolume, but GRUB pins `subvol=@`. The snapshots in the GRUB menu start read-only and are for looking around or rescuing files."
+          "it": "`skillfish-rollback` sposta `@` in `@-rotto-<data>` e crea un nuovo `@` scrivibile dallo snapshot. Non usare `snapper rollback`: cambia il sottovolume predefinito, ma GRUB fissa `subvol=@`. Gli snapshot nel menu di GRUB partono in sola lettura e servono per guardare o recuperare file. Se GRUB viene aggiornato fra un ripristino e il riavvio, il suo file nella partizione EFI viene corretto da solo, così parte il sistema ripristinato. Su ext4 non ci sono snapshot.",
+          "en": "`skillfish-rollback` moves `@` to `@-rotto-<date>` and creates a new writable `@` from the snapshot. Do not use `snapper rollback`: it changes the default subvolume, but GRUB pins `subvol=@`. The snapshots in the GRUB menu start read-only and are for looking around or rescuing files. If GRUB is updated between a rollback and the restart, its file on the EFI partition is put right by itself, so that the restored system starts. On ext4 there are no snapshots."
          }
         }
        ]
