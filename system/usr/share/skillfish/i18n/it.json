@@ -656,6 +656,7 @@
  "No model on the disk: download one from Studio or copy a .gguf into ~/modelli": "Nessun modello sul disco: scaricane uno da Studio o copia un .gguf in ~/modelli",
  "No network here. Choose anyway: what you ticked downloads by itself as soon as the machine is online.": "Non vedo la rete. Puoi scegliere lo stesso: quello che hai spuntato si scarica da solo appena il computer sarà collegato.",
  "No output": "Nessuna uscita",
+ "No program answers to these words. Here are the closest ones:": "Nessun programma risponde a queste parole. Ecco i più vicini:",
  "No results.": "Nessun risultato.",
  "No source chosen": "Manca la sorgente",
  "No user of the desktop was found.": "Non ho trovato nessun utente del desktop.",

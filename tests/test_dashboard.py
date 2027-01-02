@@ -908,6 +908,8 @@ def test_the_web_hub_answers_in_the_order_of_the_window(dash, monkeypatch):
     monkeypatch.setattr(dash, "HUBCAT", dict(dash.HUBCAT, apps=apps, ready=True))
     monkeypatch.setattr(dash.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(OSError()))
     assert [a["name"] for a in dash.hub_search("steam")["results"]] == ["Steam", "Steam tools", "A launcher"]
+    close = dash.hub_search("staem")
+    assert close["results"][0]["name"] == "Steam" and close["closest"] is True
     assert [a["name"] for a in dash.hub_catalog({"ours": "1"})["apps"]] == ["SkillFishOS Hub", "SkillFishOS base"]
 
 

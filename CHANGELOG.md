@@ -19,6 +19,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The colours of every window, of the Remote Manager pages and of the Hub follow the theme of the desktop.
 - New users find our applications, the browser and the tools of the system among the favourites of the menu, which used to be empty.
 - Remote Manager: the ZeroTier card installs ZeroTier, which Debian does not have.
+- The search of the Hub starts when you stop typing, forgives a spelling mistake (*stema* finds Steam), and when no program has all the words it shows the closest ones instead of an empty page. The same in the browser.
 - The Hub shows what else a removal takes along, and the reviews of Flatpak applications.
 - The first-start window and the Status page say that the GPU governor is off on a new BC-250, and open the Tuner.
 
