@@ -581,7 +581,7 @@ WRITE_TESTS = {
 # this has hung an idle board so far, but when one hangs somebody must press its
 # button: --calm leaves these out, for a check with nobody in front of the machine.
 SOMEBODY_THERE = {"gov-set", "gov-prova", "gov-annulla", "gov-conferma", "apply-gpu", "gov-attiva",
-                  "apply-cpu", "persist-cpu", "cpu-volatile", "cu-apply", "test-gpu", "test-cpu", "suggest-uv", "cu-test"}
+                  "apply-cpu", "persist-cpu", "cpu-volatile", "cu-apply", "gddr6", "test-gpu", "test-cpu", "suggest-uv", "cu-test"}
 LONG_TESTS = {"cu-test": t_cu_test, "test-gpu": t_test_gpu, "test-cpu": t_test_cpu, "suggest-uv": t_suggest_uv}
 
 

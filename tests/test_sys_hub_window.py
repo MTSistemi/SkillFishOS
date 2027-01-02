@@ -244,6 +244,33 @@ def test_it_searches_when_the_typing_stops(hub, window):
     assert window._hist[-1][0] != "search"
 
 
+def test_a_page_chosen_by_hand_wins_over_a_search_half_typed(hub, window):
+    window.go("home")
+    for choose in (lambda: window.go("installed"), lambda: window.show_category("Graphics"),
+                   lambda: window.open_app(window.cat.apps[next(iter(window.cat.apps))]), window.go_back):
+        window._typing.start()
+        choose()
+        assert not window._typing.isActive()
+    # a page that is only drawn again is nobody's choice
+    window._typing.start()
+    window._refresh_current()
+    assert window._typing.isActive()
+    window._typing.stop()
+
+
+def test_a_box_emptied_before_the_answer_goes_back_at_once(hub, window):
+    window.go("home")
+    steps = list(window._hist)
+    window.search.setText("gimp")
+    window._typed()
+    window.search.clear()
+    window._typed()
+    window._sw.wait()
+    later = time.time() + 0.3
+    spin(lambda: time.time() > later)
+    assert window._hist == steps
+
+
 class Answer:
     status = 200
 

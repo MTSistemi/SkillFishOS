@@ -33,6 +33,13 @@ def test_a_model_larger_than_the_board_is_refused(fit):
     assert sentence == fit.NEVER and size == "22.5" and limit == "14.5"
 
 
+def test_a_low_limit_of_the_gpu_is_told_from_a_small_board(fit, monkeypatch):
+    monkeypatch.setattr(fit, "_gpu", lambda: (512 * MIB, 128 * MIB, 6 * GB))
+    sentence, size, limit = fit.refusal("Mid-Q4")
+    assert sentence == fit.MORE_GPU and (size, limit) == ("12.9", "6.4")
+    assert fit.refusal("Big-Q6")[0] == fit.NEVER            # no limit makes room for this one
+
+
 def test_a_model_that_fits_only_with_the_desktop_closed_says_so(fit, monkeypatch):
     sentence, size, free = fit.refusal("Mid-Q4")
     assert sentence == fit.NOT_NOW and (size, free) == ("12.9", "11.7")

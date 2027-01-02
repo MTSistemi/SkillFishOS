@@ -88,6 +88,12 @@ def largest():
     return max(0, min(total + own - SYSTEM, own + borrowed) - WORK)
 
 
+def gpu_limited(size):
+    """Whether a model over the limit would fit if the GPU were allowed to borrow more:
+    how much it may is a choice, the GTT limit of the AI page."""
+    return 0 < largest() < size <= _ram()[0] + _gpu()[0] - SYSTEM - WORK
+
+
 def room():
     """The largest model that fits as things are now, in bytes."""
     own, used, _ = _gpu()
@@ -117,8 +123,8 @@ def find(name, models):
 
 def too_large(name):
     """None when this model can be loaded, or when nothing is known about it. Otherwise
-    {"size", "room", "never"}: the two sizes in bytes, and whether it is too large for
-    this board even with everything else closed."""
+    {"size", "room", "never", "gpu"}: the two sizes in bytes, whether it is too large even
+    with everything else closed, and whether that is only the limit of the GPU."""
     limit = largest()
     model = find(name or "", on_disk()) if limit else None
     if not model:
@@ -129,10 +135,12 @@ def too_large(name):
     now = room()
     if model["byte"] <= now:
         return None
-    return {"size": model["byte"], "room": now, "never": model["byte"] > limit}
+    return {"size": model["byte"], "room": now, "never": model["byte"] > limit, "gpu": gpu_limited(model["byte"])}
 
 
 NEVER = "This model is too large for this board: it takes %s GB, and at most %s GB fit. Choose a smaller one."
+MORE_GPU = ("This model takes %s GB, and with the present limit of the GPU at most %s GB fit. Raise the GTT limit "
+            "in the AI section of the Control Center and restart, or choose a smaller one.")
 NOT_NOW = ("There is no room for this model now: it takes %s GB and %s GB are free. Close the other "
            "programs, turn on AI mode, or choose a smaller one.")
 
@@ -144,4 +152,4 @@ def refusal(name):
     if not bad:
         return None
     limit = largest() if bad["never"] else bad["room"]
-    return (NEVER if bad["never"] else NOT_NOW, *("%.1f" % (n / 1e9) for n in (bad["size"], limit)))
+    return (MORE_GPU if bad["gpu"] else NEVER if bad["never"] else NOT_NOW, *("%.1f" % (n / 1e9) for n in (bad["size"], limit)))

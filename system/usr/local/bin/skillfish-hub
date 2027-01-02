@@ -2053,6 +2053,7 @@ class Hub(QMainWindow):
             return
         fr = getattr(self, "_fr_app", None)
         if fr is not None and fr.isVisible(): fr.hide()
+        if push: self._typing.stop()        # chosen by hand: a search half typed must not take its place
         if push and (not self._hist or self._hist[-1] != (key,)): self._hist.append((key,))
         for k, b in self.nav.items(): b.setChecked(k == key)
         if key in ("home", "installed", "updates", "sources") and getattr(self, "_active_cat", None) is not None:
@@ -2064,6 +2065,7 @@ class Hub(QMainWindow):
         elif key == "updates": self.show_updates()
         elif key == "sources": self.show_sources()
     def go_back(self):
+        self._typing.stop()
         if len(self._hist) > 1:
             self._hist.pop(); item = self._hist[-1]
             if item[0] == "detail": self.open_app(item[1], push=False)
@@ -2244,7 +2246,9 @@ class Hub(QMainWindow):
             return
         fr = getattr(self, "_fr_app", None)
         if fr is not None and fr.isVisible(): fr.hide()
-        if push: self._hist.append(("cat", key))
+        if push:
+            self._typing.stop()
+            self._hist.append(("cat", key))
         if getattr(self, "_active_cat", None) != key: self._subcat = None
         self._active_cat = key; self._last_cat = key
         # defer sidebar rebuild: it deletes the very button that emitted the click,
@@ -2276,6 +2280,7 @@ class Hub(QMainWindow):
             self.show_category(key)
 
     def _set_subcat(self, val):
+        self._typing.stop()
         self._subcat = val
         self.show_category(self._active_cat, push=False)
     def _append_snap(self, apps, key, tok):
@@ -2300,6 +2305,10 @@ class Hub(QMainWindow):
             self.do_search()
         elif self._searching():             # emptied: back to where the search started
             self.go_back() if len(self._hist) > 1 else self.go("home", push=False)
+        elif getattr(self, "_asked", None) == getattr(self, "_vtok", 0):
+            # emptied before the answer: the page from before, and the answer is dropped
+            while self._hist and self._hist[-1][0] == "detail": self._hist.pop()
+            self._refresh_current()
 
     def do_search(self):
         self._typing.stop()
@@ -2312,13 +2321,14 @@ class Hub(QMainWindow):
         for b in self.nav.values(): b.setChecked(False)
         QTimer.singleShot(0, self._build_categories)
         self.title.setText(L("Ricerca: ", "Search: ") + q); self._clear()
-        tok = self._vtok
+        tok = self._asked = self._vtok
         sl = QLabel(L("Cerco…", "Searching…")); sl.setStyleSheet("color:#b9a07a;font-size:14px;")
         self.p_lay.addWidget(sl); self.p_lay.addStretch(1); self.stack.setCurrentWidget(self.p_scroll)
         self._sw = Worker(lambda: self.cat.search(q))
         self._sw.done.connect(lambda res, qq=q, t=tok: self._search_done(*(res or ([], False)), qq, t)); self._sw.start()
     def _search_done(self, res, closest, q, tok):
         if tok != getattr(self, "_vtok", 0): return  # user navigated away; don't clobber their view
+        self._asked = None
         if self._searching(): self._hist.pop()       # one search while it is typed is one step back
         self._hist.append(("search", res, L("Ricerca: ", "Search: ") + q, closest)); self._clear(); self._grid(res)
 
@@ -2387,7 +2397,9 @@ class Hub(QMainWindow):
         self.stack.setCurrentWidget(self.p_scroll)
 
     def open_app(self, app, push=True):
-        if push: self._hist.append(("detail", app))
+        if push:
+            self._typing.stop()
+            self._hist.append(("detail", app))
         # Answers that arrive late (reviews, channels, permissions) carry this number:
         # if another app has been opened in the meantime they are dropped.
         self._scheda = quale = getattr(self, "_scheda", 0) + 1

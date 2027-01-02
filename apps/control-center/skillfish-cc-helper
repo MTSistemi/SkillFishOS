@@ -1326,6 +1326,10 @@ AI_MODE_REFUSED = (
     ("sul disco non c'è nessun modello .gguf", "there is no .gguf model on the disk"),
     ("Questo modello è troppo grande per questa scheda: scegline uno più piccolo.",
      "This model is too large for this board: choose a smaller one."),
+    ("La GPU può usare troppa poca memoria per questo modello: alza il limite GTT nella sezione AI del Control Center "
+     "e riavvia, oppure scegline uno più piccolo.",
+     "The GPU may use too little memory for this model: raise the GTT limit in the AI section of the Control Center "
+     "and restart, or choose a smaller one."),
 )
 
 

@@ -248,6 +248,16 @@ def i18n_voci(lang):
 _theme_cache = [0.0, ""]
 
 
+def theme_home():
+    """The home whose theme is shown: of who is at the desktop, the one it is changed for.
+    dashboard.json may name another account."""
+    import pwd
+    try:
+        return pwd.getpwnam(hud_utente()).pw_dir
+    except KeyError:
+        return user_home()
+
+
 def theme_script():
     """The palettes of the panel, as a script loaded before each page.
 
@@ -260,7 +270,7 @@ def theme_script():
         themes = {}
         try:
             from palette import web_themes
-            themes = web_themes(user_home())
+            themes = web_themes(theme_home())
         except Exception as e:
             sys.stderr.write("dashboard: no palettes (%s)\n" % e)
         _theme_cache[:] = [now, "window.SF_THEMES=%s;\n" % json.dumps(themes)]
@@ -288,7 +298,7 @@ def desktop_themes():
     here = [n for n in THEME_NAMES if os.path.exists(THEME_CMD) and theme_picture(n)]
     try:
         from palette import detect
-        used = detect(user_home())["name"]
+        used = detect(theme_home())["name"]
     except (ImportError, KeyError):      # half way through an update
         used = ""
     return {"ok": True, "themes": here, "used": used}
