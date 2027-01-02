@@ -291,3 +291,13 @@ def test_the_login_screen_speaks_nine_languages():
     assert "errata" not in re.sub(r"property var txt\w+: \{.*?\}", "", text, flags=re.S)
     asked = set(re.findall(r'of\("(\w+)"', text))
     assert asked == set(re.findall(r"^(\w+)=", (BRASS_LOGIN / "theme.conf").read_text(encoding="utf-8"), re.M))
+
+
+def test_from_a_console_the_kde_commands_read_what_the_theme_says(monkeypatch, tmp_path):
+    theme = command()
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    ours = str(tmp_path / "kdedefaults")
+    for before, after in (("", ours + ":/etc/xdg"), ("/etc/xdg:/opt/x", ours + ":/etc/xdg:/opt/x"), (f"{ours}:/etc/xdg", f"{ours}:/etc/xdg")):
+        monkeypatch.setenv("XDG_CONFIG_DIRS", before)
+        theme.session_settings()
+        assert theme.os.environ["XDG_CONFIG_DIRS"] == after

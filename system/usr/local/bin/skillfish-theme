@@ -80,6 +80,16 @@ def config():
     return pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config")
 
 
+def session_settings():
+    """Plasma adds ~/.config/kdedefaults, where it keeps what a theme says, to the
+    places a program of the session reads. Called from a console or from the network
+    that is missing, and the KDE commands painted a dark theme with light colours."""
+    defaults = str(config() / "kdedefaults")
+    there = [d for d in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]
+    if defaults not in there:
+        os.environ["XDG_CONFIG_DIRS"] = ":".join([defaults, *there])
+
+
 def current():
     """The key of our theme in use, or None."""
     for folder in (config(), config() / "kdedefaults", pathlib.Path("/etc/xdg")):
@@ -241,6 +251,7 @@ def change(theme):
 
 
 def main(args):
+    session_settings()
     if not args:
         theme = current()
         say(L("Tema in uso: {}", "Theme in use: {}"),
