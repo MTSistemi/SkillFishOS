@@ -138,9 +138,10 @@ NOT_NOW = ("There is no room for this model now: it takes %s GB and %s GB are fr
 
 
 def refusal(name):
-    """(sentence, size, limit) in English, or None. The numbers are text, in GB."""
+    """(sentence, size, limit) in English, or None. The numbers are text, in GB of a thousand million like
+    the ones of the two panels."""
     bad = too_large(name)
     if not bad:
         return None
     limit = largest() if bad["never"] else bad["room"]
-    return (NEVER if bad["never"] else NOT_NOW, *("%.1f" % (n / (1 << 30)) for n in (bad["size"], limit)))
+    return (NEVER if bad["never"] else NOT_NOW, *("%.1f" % (n / 1e9) for n in (bad["size"], limit)))

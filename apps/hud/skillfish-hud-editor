@@ -52,11 +52,11 @@ sys.path.insert(0, "/usr/share/skillfish")
 import hud_dati
 
 try:
-    from palette import PALETTE, qt_palette
+    from palette import PALETTE, adopt, qt_palette, watch
 except Exception:
     # an older skillfish-base: the colours this window always had
     PALETTE = {"name": "steampunk", "text": "#efe6d3", "text2": "#9a8a70", "text3": "#7a6c58", "bg": "#0d0b06"}
-    qt_palette = None
+    qt_palette = watch = None
 
 # The colours of the HUD itself, for the preview: accent, values, labels, background.
 # The same ones skillfish-theme gives it: brass, unless the theme is another of ours.
@@ -64,7 +64,7 @@ BRASS_HUD = ("#d8a849", "#f1e3c6", "#b9a07a", "#14100a")
 HUD_COLOURS = {"abyss": ("#2fb8a6", "#e6eaf0", "#8b96a5", "#14171c"),
                "coral": ("#ff6b5c", "#f2ebeb", "#b3a5a8", "#151315"),
                "medusa": ("#a07bff", "#ece9f8", "#a8a2c4", "#13111f"),
-               "pearl": ("#0f74b5", "#16222e", "#46586a", "#eef3f7")}.get(PALETTE["name"], BRASS_HUD)
+               "pearl": ("#0f74b5", "#16222e", "#46586a", "#eef3f7")}
 
 
 # ---------- i18n ----------
@@ -247,10 +247,9 @@ class Anteprima(QWidget):
     look broken when it comes out half a pixel different.
     """
 
-    OTTONE, CHIARO, SPENTO, FONDO = map(QColor, HUD_COLOURS)
-
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.colori()
         self.voci = []
         self.larghezza = 240
         self.opacita = 165
@@ -258,6 +257,10 @@ class Anteprima(QWidget):
         self.dati = {}
         self.setMinimumSize(360, 380)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+
+    def colori(self):
+        self.OTTONE, self.CHIARO, self.SPENTO, self.FONDO = map(
+            QColor, HUD_COLOURS.get(PALETTE["name"], BRASS_HUD))
 
     def righe(self):
         u"""The lines to draw: (text_on_the_left, text_on_the_right, kind)."""
@@ -629,6 +632,18 @@ class Finestra(QMainWindow):
         self.segna_disponibili()
         self.ridisegna()
 
+    def tema_nuovo(self, colori):
+        """The desktop took another theme: the open window follows it."""
+        adopt(colori)
+        QApplication.setPalette(qt_palette())
+        self.et_stato.setStyleSheet("color:%s;" % PALETTE["text2"])
+        self.anteprima.colori()
+        for w in self.findChildren(Aiuto):
+            if hasattr(w, "colori"):        # not in the one of an older skillfish-base
+                w.colori()
+        self.segna_disponibili()
+        self.ridisegna()
+
     def segna_disponibili(self):
         u"""Entries this machine cannot provide are greyed out, with the reason.
 
@@ -720,6 +735,8 @@ def main():
     if os.path.exists(ICON):
         app.setWindowIcon(QIcon(ICON))
     f = Finestra()
+    if watch:
+        watch(f, f.tema_nuovo)
     f.show()
     return app.exec()
 

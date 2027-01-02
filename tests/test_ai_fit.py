@@ -30,12 +30,12 @@ def fit(monkeypatch):
 
 def test_a_model_larger_than_the_board_is_refused(fit):
     sentence, size, limit = fit.refusal("Big-Q6")
-    assert sentence == fit.NEVER and size == "21.0" and limit == "13.5"
+    assert sentence == fit.NEVER and size == "22.5" and limit == "14.5"
 
 
 def test_a_model_that_fits_only_with_the_desktop_closed_says_so(fit, monkeypatch):
     sentence, size, free = fit.refusal("Mid-Q4")
-    assert sentence == fit.NOT_NOW and (size, free) == ("12.0", "10.9")
+    assert sentence == fit.NOT_NOW and (size, free) == ("12.9", "11.7")
     monkeypatch.setattr(fit, "_ram", lambda: (15200 * MIB, 14 * GB))
     assert fit.refusal("Mid-Q4") is None
 
@@ -55,7 +55,7 @@ def test_the_model_in_use_is_never_refused(fit, monkeypatch):
 
 def test_the_name_of_a_repository_finds_its_files(fit):
     assert fit.refusal("org/Mid-GGUF") is None              # the smallest one fits
-    assert fit.refusal("org/Mid-GGUF:Q8")[1] == "13.0"
+    assert fit.refusal("org/Mid-GGUF:Q8")[1] == "14.0"
     for unknown in ("org/Gone-GGUF", "nothing", "", None):
         assert fit.refusal(unknown) is None
 
