@@ -101,10 +101,11 @@ def leggi_tutto():
         rc, out = p.returncode, (p.stdout or "").strip()
     except Exception:
         rc, out = 1, ""
+    posto = {"fs": "", "live": False, "chiusi": []}
     vuoto = ([], None, DaParte(), {}, None, None, [])
     if rc != 0:
         err = L("operazione annullata", "operation cancelled") if rc in (126, 127) else L("Non riesco a leggere gli snapshot.", "cannot read the snapshots")
-        return vuoto + (err,)
+        return vuoto + (err, posto)
     snap, spazio, daparte, manut, disco, verifica, bersagli = [], None, DaParte(), {}, None, None, []
     for riga in out.splitlines():
         p = riga.split("\t")
@@ -137,10 +138,16 @@ def leggi_tutto():
             disco = (p[1], p[2], p[3])
         elif p[0] == "VERIFICA":
             verifica = (p[1], p[2], p[3], p[4])
+        elif p[0] == "SENZA":
+            posto["fs"] = p[1]
+        elif p[0] == "LIVE":
+            posto["live"] = True
+        elif p[0] == "CHIUSO" and p[1]:
+            posto["chiusi"].append(p[1])
     snap.sort(key=lambda s: int(s.num), reverse=True)
     for b in bersagli:
         b["snap"].sort(key=lambda s: int(s.num), reverse=True)
-    return snap, spazio, daparte, manut, disco, verifica, bersagli, None
+    return snap, spazio, daparte, manut, disco, verifica, bersagli, None, posto
 
 
 def spiega(testo):
@@ -178,6 +185,7 @@ class Pagina(PaginaBase):
         self.intervallo_ms = 0
         self.snap, self.daparte, self.spazio, self.manut, self.disco, self.verifica = [], DaParte(), None, {}, None, None
         self.bersagli, self.bersaglio = [], None
+        self.posto = {"fs": "", "live": False, "chiusi": []}
 
     def costruisci(self):
         v = self.corpo_scorrevole()
@@ -193,6 +201,14 @@ class Pagina(PaginaBase):
         rb.addWidget(self.scelta_bersaglio, 1)
         self.riga_bersaglio.hide()
         v.addWidget(self.riga_bersaglio)
+        # A disk still closed with its password hides the system on it.
+        self.chiuso = Scheda(L("Disco cifrato ancora chiuso", "Encrypted disk, still closed"))
+        self.chiuso_testo = QLabel("")
+        self.chiuso_testo.setWordWrap(True)
+        self.chiuso.aggiungi(self.chiuso_testo)
+        self.b_chiuso = self.chiuso.bottoni((L("Guarda di nuovo", "Look again"), lambda: self.ricarica(), True))
+        self.chiuso.hide()
+        v.addWidget(self.chiuso)
         self.avviso = Scheda(L("Sistema messo da parte", "System set aside"))
         self.avviso_testo = QLabel("")
         self.avviso_testo.setWordWrap(True)
@@ -290,7 +306,7 @@ class Pagina(PaginaBase):
     def _occupa(self, si):
         """While something is running the buttons are off: the work is done off the
         GUI thread, and a second click would start it again."""
-        for b in [self.bcancella, self.bpulizia, self.bcrea, self.bripristina, self.b_salva] + list(self.b_avviso):
+        for b in [self.bcancella, self.bpulizia, self.bcrea, self.bripristina, self.b_salva] + list(self.b_avviso) + list(self.b_chiuso):
             b.setEnabled(not si)
         self.scelta_bersaglio.setEnabled(not si)
         if not si:
@@ -304,7 +320,7 @@ class Pagina(PaginaBase):
 
         def letto(r):
             if isinstance(r, dict):          # the reader itself failed
-                r = ([], None, DaParte(), {}, None, None, [], r.get("err") or "?")
+                r = ([], None, DaParte(), {}, None, None, [], r.get("err") or "?", self.posto)
             self._letto = r
             self._mostra()
             self._occupa(False)
@@ -319,7 +335,7 @@ class Pagina(PaginaBase):
             it = self.lista.takeAt(0)
             if it.widget():
                 it.widget().deleteLater()
-        (self.snap, spazio, self.daparte, self.manut, self.disco, self.verifica, self.bersagli, errore) = self._letto
+        (self.snap, spazio, self.daparte, self.manut, self.disco, self.verifica, self.bersagli, errore, self.posto) = self._letto
         if self.bersagli:
             vecchio = self.bersaglio["dev"] if self.bersaglio else None
             self.scelta_bersaglio.blockSignals(True)
@@ -343,6 +359,13 @@ class Pagina(PaginaBase):
             self.snap = []
             return
         self.spazio = spazio
+        self.chiuso.setVisible(bool(self.posto["chiusi"]))
+        if self.posto["chiusi"]:
+            self.chiuso_testo.setText(L(
+                "%s è cifrato: finché è chiuso non si vede il sistema che contiene, né i suoi snapshot. Aprilo dal gestore dei file, con un clic sul disco nella colonna a sinistra e la sua password, poi premi «Guarda di nuovo».",
+                "%s is encrypted: while it is closed, neither the system on it nor its snapshots can be seen. Open it from the file manager, with a click on the disk in the column on the left and its password, then press «Look again».")
+                % ", ".join(self.posto["chiusi"]))
+        self.schede.setTabEnabled(1, not self.posto["fs"])
         if self.daparte:
             indietro = self._indietro()
             if indietro:
@@ -359,7 +382,7 @@ class Pagina(PaginaBase):
         else:
             self.avviso.hide()
         if not self.snap:
-            testo = (L("Hai appena ripristinato. Gli snapshot sono nel sistema che parte al prossimo riavvio.",
+            testo = self._niente() or (L("Hai appena ripristinato. Gli snapshot sono nel sistema che parte al prossimo riavvio.",
                        "You have just restored. The snapshots are in the system that boots on the next restart.") if self.daparte
                      else L("Non c'è ancora nessuno snapshot. Il sistema ne fa uno da solo prima di ogni installazione o aggiornamento.",
                             "There are no snapshots yet. The system takes one by itself before every install or update."))
@@ -390,12 +413,26 @@ class Pagina(PaginaBase):
             rv.addLayout(col, 1)
             self.lista.addWidget(riga)
         n = len(self.snap)
+        if self.posto["fs"]:
+            self.stato.setText("")
+            self._aggiorna_bottoni()
+            return
         t = L("uno snapshot.", "one snapshot.") if n == 1 else L("%d snapshot.", "%d snapshots.") % n
         if self.spazio:
             t += "   " + L("Spazio libero: %s su %s", "Free space: %s of %s") % (bytes_leggibili(self.spazio[0]), bytes_leggibili(self.spazio[1]))
         self.stato.setText(t)
         self._aggiorna_bottoni()
         self._mostra_manutenzione()
+
+    def _niente(self):
+        """Why there is no snapshot, when it is not that none was taken yet."""
+        if self.posto["fs"]:
+            return L("Questo sistema è installato su %s, che non sa fare snapshot: qui non c'è un punto a cui tornare. Gli snapshot ci sono se in installazione si sceglie btrfs. Intanto conviene tenere una copia dei file importanti altrove.",
+                     "This system is installed on %s, which cannot take snapshots: there is no point to go back to here. Snapshots are there when btrfs is chosen during installation. In the meantime, keep a copy of the files that matter somewhere else.") % self.posto["fs"]
+        if self.posto["live"] and not self.bersagli:
+            return L("Su questi dischi non vedo un sistema installato da riparare.",
+                     "I see no installed system to repair on these disks.")
+        return ""
 
     def _mostra_manutenzione(self):
         for chiave, r in self.m_righe.items():
@@ -481,7 +518,8 @@ class Pagina(PaginaBase):
         altrove = self.bersaglio is not None
         self.bcancella.setEnabled(c and not altrove)
         self.bripristina.setEnabled(c)
-        self.bcrea.setEnabled(not altrove)
+        self.bcrea.setEnabled(not altrove and not self.posto["fs"] and not self.posto["live"])
+        self.bpulizia.setEnabled(bool(self.snap) and not altrove)
 
     def _cambia_bersaglio(self, i):
         if 0 <= i < len(self.bersagli):

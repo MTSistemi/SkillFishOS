@@ -11,5 +11,9 @@
 //
 // And before that, the snapshots of an update of kernel, systemd or GRUB are marked as
 // important: snapper keeps those on a count of their own.
+//
+// The last one: GRUB updated between a restore and the restart must still start the
+// system restored, not the one being left.
 DPkg::Post-Invoke { "if [ -x /usr/local/bin/skillfish-snapshot-important ]; then /usr/local/bin/skillfish-snapshot-important || true; fi"; };
 DPkg::Post-Invoke { "if [ -x /usr/local/bin/skillfish-snapshot-menu ]; then /usr/local/bin/skillfish-snapshot-menu || true; fi"; };
+DPkg::Post-Invoke { "if [ -x /usr/local/bin/skillfish-rollback ]; then /usr/local/bin/skillfish-rollback --after-apt || true; fi"; };

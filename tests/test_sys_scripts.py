@@ -549,8 +549,28 @@ def test_a_held_kernel_is_purged_not_deleted_by_hand(box, status):
     s = box.script(BIN / "skillfish-kernel-helper", **{"/boot": boot})
     r = box.run("bash", s, "uninstall", "1.0-old")
     assert "purging: linux-image-1.0-old" in r.stdout, r.stdout + r.stderr
-    assert box.called("apt-get purge -y linux-image-1.0-old")
+    assert box.called("apt-get -o DPkg::Lock::Timeout=300 purge -y linux-image-1.0-old")
+    assert not box.called("apt-get autoremove")       # nobody asked for more than this kernel
     assert (boot / "vmlinuz-1.0-old").exists()        # apt's job, not rm's
+
+
+def test_a_kernel_that_stays_keeps_its_hold_and_its_place(box):
+    boot, grub = box.tmp / "boot", box.tmp / "grub"
+    boot.mkdir()
+    for v in ("1.0-old", "2.0-new"):
+        (boot / ("vmlinuz-" + v)).write_text("")
+    line = 'GRUB_DEFAULT="gnulinux-advanced-a>gnulinux-1.0-old-advanced-a"\n'
+    grub.write_text(line)
+    box.fake("uname", "echo 2.0-new")
+    box.fake("dpkg-query", '[[ "$*" == *linux-image-1.0-old ]] && printf "hold ok installed"')
+    box.fake("apt-mark", '[ "$1" = showhold ] && echo linux-image-1.0-old; exit 0')
+    box.fake("apt-get", "exit 100")
+    for c in ("update-grub", "grub-mkconfig"):
+        box.fake(c)
+    s = box.script(BIN / "skillfish-kernel-helper", **{"/boot": boot, "G=/etc/default/grub": "G=%s" % grub})
+    r = box.run("bash", s, "uninstall", "1.0-old")
+    assert r.returncode == 6 and "FAILED" in r.stdout
+    assert grub.read_text() == line and box.called("apt-mark hold linux-image-1.0-old")
 
 
 def test_removing_a_kernel_leaves_the_default_of_another(box):

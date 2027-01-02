@@ -35,6 +35,17 @@ if command -v findmnt >/dev/null 2>&1; then
     printf 'SPAZIO\t%s\t%s\n' "${LIB:-0}" "${TOT:-0}"
 fi
 
+# --- a root that cannot have snapshots ---------------------------------------
+# The window used to promise "one before every install" on ext4 too, where there is
+# nothing to take them with and nothing would ever be found on a bad day.
+in_live() {
+    [ -d /run/live ] && return 0
+    [ "$(findmnt -no FSTYPE / 2>/dev/null)" = "overlay" ] && return 0
+    return 1
+}
+FS=$(findmnt -no FSTYPE / 2>/dev/null)
+if [ -n "$FS" ] && [ "$FS" != btrfs ] && ! in_live; then printf 'SENZA\t%s\n' "$FS"; fi
+
 # --- the previous system, set aside by a restore ----------------------------
 # skillfish-rollback does not delete the system it replaces: it leaves it as
 # @rootfs-rotto-<data>. The application must be able to say so, and offer to go
@@ -91,15 +102,16 @@ fi
 # ⚠️ NO ARGUMENTS, see the note at the top: this program looks for the disks
 # itself, the caller does not point it to them.
 #
-# The live session is recognized by two independent signs: the root is an
-# overlay and /run/live exists. Either one is enough.
-in_live() {
-    [ -d /run/live ] && return 0
-    [ "$(findmnt -no FSTYPE / 2>/dev/null)" = "overlay" ] && return 0
-    return 1
-}
-
+# The live session is recognized by two independent signs (in_live, above): the
+# root is an overlay and /run/live exists. Either one is enough.
 if in_live; then
+    printf 'LIVE\n'
+    # An encrypted disk nobody has opened yet hides its system completely: without
+    # this line the window said there were no snapshots, to someone who came here
+    # exactly because they need them.
+    for dev in $(blkid -t TYPE=crypto_LUKS -o device 2>/dev/null | sort); do
+        lsblk -nro TYPE "$dev" 2>/dev/null | grep -qx crypt || printf 'CHIUSO\t%s\n' "$dev"
+    done
     VIVO=$(findmnt -no SOURCE / 2>/dev/null | sed 's/\[.*//')
     for dev in $(blkid -t TYPE=btrfs -o device 2>/dev/null | sort); do
         [ "$dev" = "$VIVO" ] && continue

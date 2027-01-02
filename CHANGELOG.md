@@ -43,6 +43,12 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The Dolby package works with several versions of WirePlumber, the one of Debian 13 included, and no longer holds back its updates. Its two files moved out of `/etc`.
 
 ### Fixed
+- Snapshots, from the USB stick: an encrypted disk still closed is named, with what to do, instead of "there are no snapshots" (`skillfish-rollback --disks` too).
+- Snapshots, on a system installed on ext4: it says there are none to go back to, instead of promising one before every update.
+- GRUB updated between a restore and the restart: the machine went on starting the system just left, and would not have started at all once that was discarded.
+- Removing a kernel takes away that kernel and nothing else, and when it fails the kernel keeps its hold and its place in the boot menu.
+- A BC-250 whose modified BIOS lost the name of the board no longer has its boot parameters removed.
+- Hub: adding a repository with a key no longer freezes the window.
 - **Hub: after an update cut short** (power, a crash) it said *Everything is up to date* and had no button to finish it. Now it says so, *Update all* picks it up again and repairs what was left without its parts. The same in the browser.
 - **Hub: packages that an update or an installation removes** are listed before, and nothing is touched without a yes. If the list has changed in the meantime the operation stops and shows the new one. The same in the browser.
 - **Tuner: a new GPU curve on trial was not the one running.** The old one was put back on the disk before the governor had read the new one, so the 25 seconds of the trial, and *Keep*, were about a curve nobody had tried. Now the trial starts when the governor says it is using it, and when it does not take it that is said. Going back no longer freezes the window.

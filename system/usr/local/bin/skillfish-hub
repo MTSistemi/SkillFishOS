@@ -3205,24 +3205,37 @@ class Hub(QMainWindow):
                                                            "There is already a repository called %s: choose another name.") % nm)
             return
         import base64
-        signed = ""
-        if keyurl.text().strip():
-            # The address is an argument, never a piece of a shell command. And
-            # without the key the repository is not added: apt would refuse it, or
-            # worse, take it on the word of another key.
-            rc, o, e = run(["curl", "-fsSL", "--proto", "=https,http", "--max-time", "25",
-                            "--", keyurl.text().strip()], 30)
+        address, where, what, key = uri.text().strip(), suite.text().strip(), comps.text().strip(), keyurl.text().strip()
+
+        def fetch():
+            # The address is an argument, never a piece of a shell command.
+            rc, o, e = run(["curl", "-fsSL", "--proto", "=https,http", "--max-time", "25", "--", key], 30)
             if rc == 0 and o:
                 rc, _o, e = run(["pkexec", LOCALE, "key-add", nm, base64.b64encode(o.encode()).decode()], 120)
-            if rc != 0 or not o:
+            return rc == 0 and bool(o), e
+
+        def go(answer):
+            # Without the key the repository is not added: apt would refuse it, or
+            # worse, take it on the word of another key.
+            ok, e = answer or (False, "")
+            if not ok:
                 QMessageBox.warning(self, "SkillFishOS Hub",
                                     L("La chiave non è stata aggiunta, e quindi nemmeno il repository.",
                                       "The key was not added, and so neither was the repository.")
                                     + ("\n\n" + e.strip()[-300:] if e.strip() else ""))
                 return
-            signed = "Signed-By: /usr/share/keyrings/%s.gpg\n" % nm
-        content = "Types: deb\nURIs: %s\nSuites: %s\nComponents: %s\n%sEnabled: yes\n" % (uri.text().strip(), suite.text().strip(), comps.text().strip(), signed)
-        self._run_op(["pkexec", LOCALE, "repo-add", nm, base64.b64encode(content.encode()).decode()], L("Aggiungo il repository…", "Adding the repository…"))
+            signed = "Signed-By: /usr/share/keyrings/%s.gpg\n" % nm if key else ""
+            content = "Types: deb\nURIs: %s\nSuites: %s\nComponents: %s\n%sEnabled: yes\n" % (address, where, what, signed)
+            self._run_op(["pkexec", LOCALE, "repo-add", nm, base64.b64encode(content.encode()).decode()], L("Aggiungo il repository…", "Adding the repository…"))
+
+        if not key:
+            go((True, ""))
+            return
+        # a server that does not answer takes half a minute, and the password as long as
+        # it takes: the window must not look dead in the meantime
+        self._rw = Worker(fetch)
+        self._rw.done.connect(go)
+        self._rw.start()
     def repo_remove(self, name):
         if QMessageBox.question(self, "SkillFishOS", L("Rimuovere il repository '%s'?", "Remove the '%s' repository?") % (name,)) == QMessageBox.StandardButton.Yes:
             self._run_op(["pkexec", LOCALE, "repo-remove", name], L("Rimuovo il repository…", "Removing the repository…"))

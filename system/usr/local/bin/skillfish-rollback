@@ -121,7 +121,14 @@ if [ "${1:-}" = "--dischi" ] || [ "${1:-}" = "--disks" ]; then
         fi
         rmdir "$t" 2>/dev/null
     done
-    [ "$trovati" = 0 ] && echo "$(L "nessun sistema installato trovato su questi dischi" "no installed system found on these disks")"
+    chiusi=0
+    for dev in $(blkid -t TYPE=crypto_LUKS -o device 2>/dev/null | sort); do
+        lsblk -nro TYPE "$dev" 2>/dev/null | grep -qx crypt && continue
+        chiusi=$((chiusi+1))
+        echo "$(Lf "%s  disco cifrato ancora chiuso: aprilo con  sudo cryptsetup open %s disco  e rifai la ricerca" \
+                   "%s  encrypted disk, still closed: open it with  sudo cryptsetup open %s disk  and look again" "$dev" "$dev")"
+    done
+    [ "$trovati$chiusi" = 00 ] && echo "$(L "nessun sistema installato trovato su questi dischi" "no installed system found on these disks")"
     exit 0
 fi
 
@@ -178,6 +185,28 @@ if [ -z "$BERSAGLIO" ]; then
     [ -n "$SOTTOVOL" ] || errore "$(L "la radice non sta su un sottovolume: non so cosa ripristinare" "the system is not on a subvolume: nothing that can be restored")"
 else
     SOTTOVOL=""
+fi
+
+# Between a restore and the restart the system that runs is the one set aside, and an
+# update of GRUB done then writes that name in the small grub.cfg of the EFI partition:
+# the machine would go on starting the system just left, and would not start at all once
+# it is discarded. The name goes back to the one of the system that has to start.
+ESP=${SKF_ESP:-/boot/efi}
+efi_al_suo_posto() { # efi_al_suo_posto <name to take out>
+    [ -n "$1" ] && [ "$1" != "$SOTTOVOL" ] || return 0
+    for f in "$ESP"/EFI/*/grub.cfg; do
+        [ -f "$f" ] && grep -qF "/$1/" "$f" || continue
+        sed -i "s#/$1/#/$SOTTOVOL/#g" "$f" && sync -f "$f"
+        echo "$(Lf "%s rimandava a «%s»: corretto" "%s pointed to «%s»: put right" "$f" "$1")"
+    done
+}
+
+# After every apt transaction (99-skillfish-snapshots).
+if [ "${1:-}" = "--after-apt" ]; then
+    case "$(sottovol_da_mount)" in
+        *-rotto-*|*-annullato-*) efi_al_suo_posto "$(sottovol_da_mount)" ;;
+    esac
+    exit 0
 fi
 
 # Safety net: if the name of a set-aside system came out anyway, better to stop
@@ -303,6 +332,7 @@ case "${1:-}" in
         for m in "$RADICE/boot/grub/grub.cfg" "$RADICE/boot/grub/grub-btrfs.cfg"; do
             [ -f "$m" ] && grep -qF "$VECCHIO" "$m" && sed -i "s/$VECCHIO/$SOTTOVOL/g" "$m"
         done
+        efi_al_suo_posto "$VECCHIO"
         segna_spento_bene "$RADICE"
         kernel_in_attesa pending.aside pending
         sync -f "$CIMA" 2>/dev/null
@@ -318,6 +348,7 @@ case "${1:-}" in
                 usati=$((usati+1))
                 continue
             fi
+            [ -n "$BERSAGLIO" ] || efi_al_suo_posto "$(basename "$v")"
             if btrfs subvolume delete "$v" >/dev/null 2>&1; then
                 echo "$(L cancellato deleted) $(basename "$v")"
                 n=$((n+1))

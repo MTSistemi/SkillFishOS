@@ -64,10 +64,12 @@ case "$ACTION" in
     # If it is the current GRUB default, move the default to the running kernel first.
     # By its entry, not by its name alone: 7.4.0-skillfishos is also the beginning of
     # 7.4.0-skillfishos-x64, and removing one changed the default of the other.
+    MOVED=
     if grep "^GRUB_DEFAULT=" "$G" 2>/dev/null | grep -qF "gnulinux-${KV}-advanced-"; then
       RK="$(uname -r)"; RT=$(grub_target "$RK" || echo "0")
       cp -f "$G" "${G}.skf-kernel.bak"
       sed -i "s|^GRUB_DEFAULT=.*|GRUB_DEFAULT=\"${RT}\"|" "$G"
+      MOVED=1
       echo "note: default moved to running kernel ${RK}"
     fi
 
@@ -83,10 +85,17 @@ case "$ACTION" in
 
     if [ -n "$PKGS" ]; then
       echo "purging:${PKGS}"
-      # un-hold first so purge isn't blocked, then purge
+      # un-hold first so purge isn't blocked, then purge. Only this kernel: the
+      # "autoremove" that used to follow took away other packages without a word.
+      HELD=$(apt-mark showhold $PKGS 2>/dev/null || true)
       apt-mark unhold $PKGS >/dev/null 2>&1 || true
-      DEBIAN_FRONTEND=noninteractive apt-get purge -y $PKGS
-      apt-get autoremove -y >/dev/null 2>&1 || true
+      if ! DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 purge -y $PKGS; then
+        # it is still here: as it was, hold and default included
+        [ -z "$HELD" ] || apt-mark hold $HELD >/dev/null 2>&1 || true
+        [ -z "$MOVED" ] || cp -f "${G}.skf-kernel.bak" "$G"
+        echo "FAILED: ${KV} was not removed"
+        exit 6
+      fi
     else
       echo "not dpkg-managed; removing files for ${KV}"
       rm -f "/boot/vmlinuz-${KV}" "/boot/initrd.img-${KV}" "/boot/System.map-${KV}" "/boot/config-${KV}"
