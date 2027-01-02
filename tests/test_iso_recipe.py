@@ -3,7 +3,8 @@ December 2026 found missing must not go missing again."""
 import pathlib
 import re
 
-ISO = pathlib.Path(__file__).resolve().parents[1] / "iso"
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+ISO = ROOT / "iso"
 LISTS = ISO / "config" / "package-lists"
 MODULES = ISO / "config" / "includes.chroot" / "etc" / "calamares" / "modules"
 BOARD, PC = "30-hardware-bc250.list.chroot", "31-hardware-pc.list.chroot"
@@ -107,3 +108,42 @@ def test_a_new_user_has_favourites_in_the_menu():
     ours = [x for x in listed if x.startswith("os.skillfish.")]
     shipped = {p.name for p in root.rglob("os.skillfish.*.desktop")}
     assert len(ours) >= 4 and set(ours) <= shipped
+
+
+def test_the_checks_before_a_build_are_about_this_tree():
+    """One of them asked a hook for a line that had moved to a package: no build could start."""
+    text = (ROOT / "scripts/build-live-iso.sh").read_text(encoding="utf-8")
+    checks = re.findall(r"^controlla \"[^\"]+\" \\\n\s+'?([^'\s]+)'? '([^']+)'", text, re.M)
+    assert len(checks) == text.count("\ncontrolla ")
+    for path, wanted in checks:
+        assert wanted in (ROOT / "iso" / path).read_text(encoding="utf-8"), path
+
+
+def test_the_fan_driver_is_forced_on_the_board_only():
+    conf = (ROOT / "system/etc/modprobe.d/skillfish-nct6686.conf").read_text(encoding="utf-8")
+    lines = [x for x in conf.splitlines() if x and x[0] != "#"]
+    assert lines[0] == "blacklist nct6683" and len(lines) == 2
+    assert lines[1].startswith("install nct6687 if /usr/local/bin/skillfish-is-bc250; then ")
+    assert lines[1].split(" else ")[0].count("force=1") == 1 and "force" not in lines[1].split(" else ")[1]
+    hook = (ROOT / "iso/config/hooks/normal/0050-nct6687.hook.chroot").read_text(encoding="utf-8")
+    assert "options nct6687" not in hook and "/etc/modules" not in hook
+
+
+def test_an_old_image_never_gets_the_name_of_the_new_one(tmp_path):
+    import os
+    import subprocess
+    text = (ROOT / "iso/build.sh").read_text(encoding="utf-8")
+    part = text[text.index('LB_ISO="'):]
+    (tmp_path / "bin").mkdir()
+    lb = tmp_path / "bin/lb"
+    env = dict(os.environ, PATH="%s:%s" % (tmp_path / "bin", os.environ["PATH"]), ISO_FINALE="SkillFishOS-2-Generic-amd64.iso")
+    (tmp_path / "SkillFishOS-1-BC250-amd64.iso").write_text("the other edition")
+    (tmp_path / "SkillFishOS-amd64.hybrid.iso").write_text("left behind")
+    for body, good in (("exit 1", False), ("exit 0", False), ("echo new > SkillFishOS-amd64.hybrid.iso", True)):
+        lb.write_text("#!/bin/sh\n%s\n" % body)
+        lb.chmod(0o755)
+        r = subprocess.run(["bash", "-ec", part], cwd=tmp_path, env=env, capture_output=True, text=True)
+        assert (r.returncode == 0) is good, r.stderr
+        assert (tmp_path / env["ISO_FINALE"]).exists() is good
+    assert (tmp_path / env["ISO_FINALE"]).read_text() == "new\n"
+    assert (tmp_path / "SkillFishOS-1-BC250-amd64.iso").read_text() == "the other edition"

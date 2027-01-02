@@ -17,7 +17,8 @@
 # "Could not resolve symbol \_PR.C000" messages in dmesg are NOT from these tables:
 # they still appear with CST removed, so they come from the board's own firmware.
 #
-#   skillfish-acpi-pstates auto     <- enable on the BC-250, disable elsewhere
+#   skillfish-acpi-pstates auto     <- enable on the BC-250, unless it was turned off by
+#                                      hand; disable elsewhere
 #   skillfish-acpi-pstates enable   (default)
 #   skillfish-acpi-pstates disable
 #   skillfish-acpi-pstates status
@@ -34,6 +35,8 @@ set -e
 AMLDIR=/usr/share/skillfish/acpi
 AML="$AMLDIR/SSDT-PST.aml"
 CPIO=/boot/SkillFishOS-acpi.cpio
+# There when somebody turned the table off. "auto" runs at every update, and put it back.
+OFF=/etc/skillfish/acpi-pstates-off
 GRUBDEF=/etc/default/grub
 ACTION="${1:-enable}"
 
@@ -45,7 +48,7 @@ need_root() { [ "$(id -u)" = 0 ] || { echo "$(L 'serve root' 'this needs root')"
 # The table hard-codes this board's P-state ladder and attaches to \_PR.P000..P00F.
 # On any other machine that is at best useless and at worst a conflict with the
 # firmware's own _PSS, so refuse unless we really are on a BC-250.
-is_bc250() { grep -q 'AMD BC-250' /proc/cpuinfo 2>/dev/null; }
+is_bc250() { grep -q 'AMD BC-250' /proc/cpuinfo 2>/dev/null || /usr/local/bin/skillfish-is-bc250 2>/dev/null; }
 
 # ⚠️ GRUB names the table in every entry, and an entry that names a file which is not
 # there starts no kernel at all. So whether the menu was written again is asked, not
@@ -61,13 +64,14 @@ case "$ACTION" in
   auto)
     need_root
     if is_bc250; then
+      [ -e "$OFF" ] && exit 0
       exec "$0" enable
     fi
     # Not a BC-250. If the table is not there, there is nothing to do and we exit
     # silently; if it is (it came with the image), it has to be removed.
     if [ -f "$CPIO" ] || grep -q '^GRUB_EARLY_INITRD_LINUX_CUSTOM=' "$GRUBDEF" 2>/dev/null; then
       echo "not a BC-250: removing the ACPI table that came with the image"
-      exec "$0" disable
+      exec "$0" disable --package
     fi
     exit 0
     ;;
@@ -101,6 +105,7 @@ case "$ACTION" in
     sed -i '/^GRUB_EARLY_INITRD_LINUX_CUSTOM=/d' "$GRUBDEF"
     echo "GRUB_EARLY_INITRD_LINUX_CUSTOM=\"$(basename "$CPIO")\"" >> "$GRUBDEF"
     new_menu || { echo "$(L "il menu di avvio non si e' potuto riscrivere: i P-states non sono attivi" "the boot menu could not be written again: the P-states are not on")" >&2; exit 1; }
+    rm -f "$OFF"
     echo "$(L "P-states ACPI attivati — hanno effetto al prossimo riavvio." "ACPI P-states on: they take effect at the next restart.")"
     ;;
 
@@ -115,6 +120,11 @@ case "$ACTION" in
       exit 1
     fi
     rm -f "$CPIO.off"
+    # asked by a person and not by the package: it stays so
+    if [ "${2:-}" != "--package" ]; then
+      mkdir -p "$(dirname "$OFF")"
+      echo "# The ACPI table of the CPU was turned off by hand. \"skillfish-acpi-pstates enable\" puts it back." > "$OFF"
+    fi
     echo "$(L "P-states ACPI disattivati — al prossimo riavvio si torna al comportamento del firmware." "ACPI P-states off: the next restart goes back to what the firmware does.")"
     ;;
 

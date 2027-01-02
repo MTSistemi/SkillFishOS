@@ -2,7 +2,7 @@
 
 skillfish-grub-passphrase does the work and says why; here it gets the passphrase, which
 only the installer knows. It runs right after the disk is mounted and before the system is
-copied: a passphrase GRUB can never receive stops the installation now, with the reason,
+copied: a passphrase GRUB would not take stops the installation now, with the reason,
 instead of leaving a computer that does not start.
 """
 import os
@@ -29,6 +29,19 @@ def encrypted_root(partitions):
     return root
 
 
+def stopped(said, lang):
+    """The installation ends here, before anything was copied."""
+    if (lang or "").startswith("it"):
+        return ("GRUB", (said + "\n\n" if said else "") +
+                "GRUB non potrebbe aprire il disco con questa password. Ricomincia e scegline una di "
+                "sole lettere e numeri che stanno allo stesso posto sulla tastiera americana, oppure "
+                "la tastiera americana.")
+    return ("GRUB", (said + "\n\n" if said else "") +
+            "GRUB could not open the disk with this passphrase. Start again and choose one made only of "
+            "letters and digits that are in the same place on an American keyboard, or the American "
+            "keyboard.")
+
+
 def run():
     gs = libcalamares.globalstorage
     root = encrypted_root(gs.value("partitions"))
@@ -39,6 +52,8 @@ def run():
     if gs.value("keyboardAdditionalLayout"):
         layouts.append(gs.value("keyboardAdditionalLayout"))
         variants.append(gs.value("keyboardAdditionalVariant") or "")
+    # GRUB reads an American keyboard as it is: there the second key is not needed
+    american = layouts == ["us"] and variants == [""]
     env = dict(os.environ)
     lang = (gs.value("localeConf") or {}).get("LANG")
     if lang:
@@ -52,8 +67,10 @@ def run():
                            env=env, timeout=300)
     except (OSError, subprocess.TimeoutExpired) as e:
         libcalamares.utils.warning(f"grubpassphrase: {e}")
-        return None
+        return None if american else stopped("", lang)
     libcalamares.utils.debug(f"grubpassphrase: {r.returncode} {r.stdout} {r.stderr}")
     if r.returncode == 3:                    # a character GRUB cannot receive
         return ("GRUB", r.stderr.strip())
+    if r.returncode and not american:
+        return stopped(r.stderr.strip(), lang)
     return None

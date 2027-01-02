@@ -199,17 +199,21 @@ if [ -f "$BLI" ] && ! grep -q 'SKF-patched' "$BLI"; then
 fi
 # --------------------------------------------------------------------------
 
+# ⚠️ What an earlier build left is set aside first, and only the name live-build gives
+# is taken afterwards. Any *.iso in the folder used to do: after a build that failed, or
+# the other edition, an old image got the name and the checksum of the new one.
+LB_ISO="SkillFishOS-amd64.hybrid.iso"
+for VECCHIA in "$LB_ISO" "$ISO_FINALE"; do
+    [ ! -e "$VECCHIA" ] || mv -f "$VECCHIA" "$VECCHIA.precedente"
+done
 echo ">>> Running lb build ..."
-lb build noauto 2>&1 | tee build.log
+set -o pipefail
+if ! lb build noauto 2>&1 | tee build.log || [ ! -f "$LB_ISO" ]; then
+    echo "No ISO: look at build.log" >&2
+    exit 1
+fi
 echo ""
 echo "=== Build complete ==="
-USCITA=$(ls -1 *.hybrid.iso SkillFishOS*.iso 2>/dev/null | head -1)
-if [ -n "$USCITA" ] && [ "$USCITA" != "$ISO_FINALE" ]; then
-    mv "$USCITA" "$ISO_FINALE"
-fi
-if [ -f "$ISO_FINALE" ]; then
-    sha256sum "$ISO_FINALE" | tee "$ISO_FINALE.sha256"
-    ls -lh "$ISO_FINALE"
-else
-    echo "No ISO: look at build.log"
-fi
+mv "$LB_ISO" "$ISO_FINALE"
+sha256sum "$ISO_FINALE" | tee "$ISO_FINALE.sha256"
+ls -lh "$ISO_FINALE"

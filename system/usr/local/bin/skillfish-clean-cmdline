@@ -26,6 +26,10 @@
 #     machine it is written on is a question somebody will waste an hour on.
 #   tsc=directsync  the board's clock workaround. Nothing to do elsewhere.
 #
+# ON A BC-250 it takes out one thing, once: the 6 GiB of ttm.* those images carried.
+# The fragment leaves alone a key that is there, so who had installed from them and
+# kept updating stayed at 6 GiB where a new installation gives the GPU 13.5.
+#
 # ⚠️ IT ONLY REMOVES VALUES WE ARE KNOWN TO HAVE SHIPPED. A ttm.pages_limit with
 # any other number was chosen by whoever runs the machine and is none of our
 # business. Same reason split_lock_detect=off is NOT in the list: it is a
@@ -38,6 +42,7 @@
 set -u
 G=/etc/default/grub
 SALVA=/etc/default/grub.prima-di-skillfish-boot
+FATTO=/var/lib/skillfish/ttm-6gib-retired
 
 PROVA=0
 [ "${1:-}" = "--prova" ] && PROVA=1
@@ -47,11 +52,19 @@ TOGLI="amdgpu.bc250_cc_write_mode=3 amdgpu.bc250_cc_write_mode=1 amdgpu.bc250_cc
 
 prodotto=$(cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null || echo "")
 # A modified BIOS can have lost that name: then the processor and the GPU say it.
+BOARD=0
 if [ "$prodotto" = "AMD BC-250" ] || /usr/local/bin/skillfish-is-bc250 2>/dev/null; then
-    [ "$PROVA" = 1 ] && echo "this IS a BC-250: nothing is removed"
-    exit 0
+    BOARD=1
+    TOGLI="ttm.pages_limit=1572864 ttm.page_pool_size=1572864"
+    # skillfish-gtt leaves its copy of the file: written after the installation, somebody
+    # chose the amount, and 6 GiB may be just what they want
+    if [ -e "$FATTO" ] || [ "$G.skf-gtt.bak" -nt /etc/machine-id ]; then
+        [ "$PROVA" = 1 ] && echo "this IS a BC-250: nothing is removed"
+        exit 0
+    fi
 fi
 [ -f "$G" ] || exit 0
+fatto() { [ "$BOARD" = 0 ] || [ "$PROVA" = 1 ] || { mkdir -p "${FATTO%/*}" && : > "$FATTO"; } 2>/dev/null; }
 
 TMP=$(mktemp) || exit 0
 # ⚠️ The log of what was removed goes to a second mktemp file, not to a fixed
@@ -99,6 +112,7 @@ CAMBIATO=$?
 if [ "$CAMBIATO" != 0 ]; then
     rm -f "$TMP" "$RIGHE"
     [ "$PROVA" = 1 ] && echo "nothing to remove"
+    fatto
     exit 0
 fi
 
@@ -131,6 +145,11 @@ if ! { cp -p "$VERO" "$VERO.skillfish-tmp" && cat "$TMP" > "$VERO.skillfish-tmp"
     exit 0
 fi
 rm -f "$TMP" "$RIGHE"
-echo "this machine is not a BC-250: parameters of the board removed from $G"
+fatto
+if [ "$BOARD" = 1 ]; then
+    echo "the GPU had the 6 GiB of an earlier image: it takes the present amount at the next restart"
+else
+    echo "this machine is not a BC-250: parameters of the board removed from $G"
+fi
 echo "earlier copy in $SALVA"
 exit 0

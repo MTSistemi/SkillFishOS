@@ -243,10 +243,22 @@ def test_the_installer_hands_over_the_passphrase(step):
     assert step.calls[1][0][4:7] == ["us,ua", "--variant", ","]
 
 
-def test_the_installer_stops_only_for_a_passphrase_grub_cannot_read(step):
+def test_the_installer_stops_for_a_passphrase_grub_would_not_take(step, monkeypatch):
     step.answer.returncode, step.answer.stderr = 3, "AltGr\n"
     assert step.run() == ("GRUB", "AltGr")
-    step.answer.returncode = 1
+    # the key could not be made: the system would be copied, and never open
+    step.answer.returncode, step.answer.stderr = 1, "no second key\n"
+    title, text = step.run()
+    assert title == "GRUB" and text.startswith("no second key\n\nGRUB non potrebbe")
+    step.data["localeConf"] = {"LANG": "de_DE.UTF-8"}
+    assert "GRUB could not open" in step.run()[1]
+
+    def late(*a, **k):
+        raise step.subprocess.TimeoutExpired("x", 300)
+    monkeypatch.setattr(step.subprocess, "run", late)
+    assert step.run()[1].startswith("GRUB could not open")
+    # an American keyboard is what GRUB reads: the second key is not needed
+    step.data["keyboardLayout"] = "us"
     assert step.run() is None
 
 

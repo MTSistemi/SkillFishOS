@@ -1271,7 +1271,16 @@ if [ -d /run/systemd/system ]; then
   # and the recovery entries in the menu, right away
   [ -x /usr/local/bin/skillfish-snapshot-menu ] && /usr/local/bin/skillfish-snapshot-menu || true
   modprobe sp5100_tco 2>/dev/null || true
-  modprobe nct6687 force=1 2>/dev/null || true
+  # Images built with live-build took a second pair of snapshots at every apt run, beside
+  # the one of Debian: two updates filled the room meant for three.
+  if [ -f /etc/apt/apt.conf.d/80snapper ] && [ -f /etc/apt/apt.conf.d/80-btrfs-snapshot ]; then
+    rm -f /etc/apt/apt.conf.d/80-btrfs-snapshot /usr/local/bin/skillfish-apt-snapshot
+  fi
+  # The image wrote this one too, with force=1 for every machine: ours above asks the
+  # board first, and the options of a second file would be added all the same.
+  OLDNCT=/etc/modprobe.d/skillfish-nct6687.conf
+  if grep -qs "^# The BC-250 fan sensor" "$OLDNCT"; then rm -f "$OLDNCT"; fi
+  modprobe nct6687 2>/dev/null || true
   systemctl daemon-reexec || true
 fi
 
@@ -1441,7 +1450,7 @@ cat > "$OUT/$P/DEBIAN/prerm" <<'PRERM'
 #!/bin/sh
 set -e
 if [ "$1" = remove ] || [ "$1" = purge ]; then
-  [ -x /usr/local/bin/skillfish-acpi-pstates ] && /usr/local/bin/skillfish-acpi-pstates disable || true
+  [ -x /usr/local/bin/skillfish-acpi-pstates ] && /usr/local/bin/skillfish-acpi-pstates disable --package || true
   # the entry of the 8-core unlock is in the firmware: nothing else would take it out
   [ -x /usr/local/bin/skillfish-coreunlock-efi ] && /usr/local/bin/skillfish-coreunlock-efi togli >/dev/null 2>&1 || true
 fi
@@ -1736,6 +1745,7 @@ put $P 0755 system/usr/local/bin/skillfish-sessione-x11 usr/local/bin/skillfish-
 # only on a BC-250, which is right, but does not remove those that the published
 # images already wrote into /etc/default/grub by cloning it from a board. Tried
 # on 17/09/2026: on a Generic install the fragment alone left the line identical.
+# On a BC-250 it takes out, once, the 6 GiB those images gave to the GPU.
 put $P 0755 system/usr/local/bin/skillfish-clean-cmdline usr/local/bin/skillfish-clean-cmdline
 # ⚠️ shim-signed AND grub-efi-amd64-signed ARE THE PART THAT COUNTS.
 # The image chroot only had grub-efi-amd64-unsigned: we signed the kernels and
@@ -1759,8 +1769,7 @@ if [ -d /run/systemd/system ]; then
     skillfish-acpi-pstates auto >/dev/null 2>&1 || true
   fi
   # ⚠️ BEFORE update-grub, not after: this way the menu is regenerated only once,
-  # from the already cleaned file. On a real BC-250 the script exits right away
-  # without touching anything.
+  # from the already cleaned file.
   if [ -x /usr/local/bin/skillfish-clean-cmdline ]; then
     /usr/local/bin/skillfish-clean-cmdline || true
   fi

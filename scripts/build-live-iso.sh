@@ -113,7 +113,7 @@ controlla() {   # $1 = description, $2 = file, $3 = text that must be there
     fi
 }
 controlla "Flatpak does not download into the RAM of the live system" \
-    config/hooks/normal/0070-flatpak-setup.hook.chroot 'ConditionKernelCommandLine=!boot=live'
+    ../system/etc/systemd/system/skillfish-firstboot-flatpaks.service 'ConditionKernelCommandLine=!boot=live'
 controlla "vmlinuz rewritten without holes (issue #12)" \
     'config/includes.chroot/etc/calamares/modules/shellprocess@boot_reconfigure.conf' 'skillfish-fix-boot-extents'
 controlla "Kbuild for the nct6687 module (issue #30)" \
