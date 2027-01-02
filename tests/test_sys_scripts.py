@@ -10,6 +10,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import time
 
@@ -322,6 +323,23 @@ def test_the_voltage_regulators_are_read_where_they_are(box):
     # an older kernel: the sensor the board has near them, and nothing made up
     assert everything(chips(box.tmp / "old", near)) == ["48", "", "", "", ""]
     assert everything(chips(box.tmp / "pc", {"name": "coretemp", "temp1_input": 50000})) == [""] * 5
+
+
+def test_the_panel_reads_its_sensors_without_starting_programs(box):
+    """Ten values every two seconds: with a cat and an awk for each it was the most expensive
+    thing of ours on the desktop."""
+    top = drm(box.tmp, 0)
+    chip = {"name": "nct6686", "fan1_input": 0, "fan2_input": 1387, "fan3_input": 640}
+    hwmon = chips(box.tmp / "hw", {"name": "k10temp", "temp1_input": 52500}, chip, {"name": "amdgpu", "fan1_input": 900})
+    (hwmon / "hwmon2" / "device" / "drm").mkdir(parents=True)
+    (box.tmp / "run").mkdir(exist_ok=True)
+    (box.tmp / "run/skillfish-gpu-freq").write_text("1850\n")
+    hud = box.script(BIN / "skillfish-hud-val", **{"/sys/class/drm": top, "/sys/class/hwmon": hwmon,
+                                                   "/run/": "%s/run/" % box.tmp})
+    for key, value in {"cpu_temp": "53", "gpu_temp": "47", "gpu_freq": "1850 MHz", "vram": "64",
+                       "fan": "1387", "fan_all": "1387 · 640"}.items():
+        p = subprocess.run([shutil.which("bash"), str(hud), key], env={"PATH": "/nowhere"}, capture_output=True, text=True, timeout=20)
+        assert (p.stdout.strip(), p.stderr) == (value, ""), key
 
 
 def test_the_cluster_reads_the_gpu_whatever_its_number(box):

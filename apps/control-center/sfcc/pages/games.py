@@ -408,8 +408,8 @@ class Pagina(PaginaBase):
         self.c_mesa.aggiungi(self.e_mesa)
 
         # --- scheduler
-        self.c_scx = Scheda(L("Schedulatore", "Scheduler"), L("scx_bpfland solo mentre gira un gioco (lo alza GameMode): +1,5-2% in Cyberpunk. Espulso due volte dal kernel, si ferma finché non azzeri.",
-            "scx_bpfland only while a game runs (GameMode raises it): +1.5-2% in Cyberpunk. Ejected twice by the kernel, it stops until you reset."))
+        self.c_scx = Scheda(L("Schedulatore", "Scheduler"), L("scx_bpfland solo mentre gira un gioco (lo alza GameMode): in Cyberpunk i minimi (1%) salgono da 64 a 74 fps, la media non cambia. Espulso due volte dal kernel, si ferma finché non azzeri.",
+            "scx_bpfland only while a game runs (GameMode raises it): in Cyberpunk the 1% lows rise from 64 to 74 fps, the average does not change. Ejected twice by the kernel, it stops until you reset."))
         self.b_scx = Stato("", "quieto")
         self.c_scx.testa.insertWidget(self.c_scx.testa.count() - 1, self.b_scx)
         self.s_armato = QCheckBox(L("Nei giochi", "While gaming"))
