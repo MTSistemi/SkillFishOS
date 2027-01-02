@@ -2146,7 +2146,7 @@ def launch_app(cmd):
     except (OSError, subprocess.SubprocessError) as e:
         return {"ok": False, "error": str(e)}
     if p.returncode != 0:
-        return {"ok": False, "error": (p.stderr.strip().splitlines() or ["systemd-run"])[-1]}
+        return {"ok": False, "error": (p.stderr.strip().splitlines() or ["systemd-run"])[0]}
     return {"ok": True}
 
 
