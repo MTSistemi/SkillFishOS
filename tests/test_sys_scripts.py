@@ -669,6 +669,26 @@ def test_a_failed_user_flatpak_update_is_not_a_success(box):
     assert box.called("dpkg --force-confdef --force-confold --configure -a")
 
 
+def test_an_update_repairs_first_and_asks_before_removing(box):
+    share = ROOT / "system/usr/share/skillfish"
+    log = box.tmp / "apt.log"
+    box.fake("apt-get", 'echo "$*" >> %s\ncase "$*" in *--assume-no*) printf "%%s\\n" "The following packages will be REMOVED:" "   kate (1)";; esac' % log)
+    r, state, *_ = engine(box, "esegui_azione aggiorna", **{"/usr/share/skillfish": share})
+    steps = [x for x in log.read_text().splitlines() if "--assume-no" not in x]
+    assert r.returncode == 75 and json.loads((state / "tx.json").read_text())["rc"] == 75
+    assert any("--no-remove --fix-broken install" in x for x in steps)
+    assert not any("full-upgrade" in x for x in steps), "kate was nobody's choice"
+    log.unlink()
+    r, *_ = engine(box, "esegui_azione aggiorna --agreed kate", **{"/usr/share/skillfish": share})
+    steps = [x for x in log.read_text().splitlines() if "--assume-no" not in x]
+    assert r.returncode == 0 and any(x.endswith("full-upgrade") for x in steps)
+    log.unlink()
+    r, *_ = engine(box, "esegui_azione installa vlc --agreed kate", **{"/usr/share/skillfish": share})
+    assert r.returncode == 0 and "-y" in log.read_text().split(" install vlc")[1]
+    r, *_ = engine(box, "esegui_azione aggiorna --agreed -oX=y", **{"/usr/share/skillfish": share})
+    assert r.returncode == 2
+
+
 def test_a_repository_that_does_not_work_is_not_ok(box):
     box.fake("apt-get", "exit 100")
     r, _s, src, _k = engine(box, "repo_aggiungi prova VHlwZXM6IGRlYgo=")

@@ -58,6 +58,21 @@ nomi_pacchetto() {
       || { echo "not a valid package name: $n" >&2; return 1; }
   done
 }
+# The arguments of an action, split where "--agreed" is: before it PACCHETTI, what the
+# action is about; after it CONCORDATI, what the person has accepted to lose with it.
+separa_concordati() {
+  PACCHETTI=(); CONCORDATI=()
+  local dopo=0 a
+  for a in "$@"; do
+    if [ "$a" = --agreed ]; then dopo=1; continue; fi
+    if [ $dopo = 1 ]; then CONCORDATI+=("$a"); else PACCHETTI+=("$a"); fi
+  done
+}
+# apt, unless it would remove something nobody was told about (then 75, and nothing
+# is touched): see apt_updates.py.
+apt_concordato() {
+  python3 /usr/share/skillfish/apt_updates.py --agreed "${CONCORDATI[*]-}" -- apt-get "${APTOPT[@]}" "$@"
+}
 # fwupd: the id of a device is a SHA-1, or a GUID.
 id_dispositivi() {
   local d
@@ -153,8 +168,13 @@ esegui_azione() {
       # An update cut short (power, a crash) leaves dpkg halfway, and then apt
       # refuses everything until this is done. With nothing to finish it is a no-op.
       dpkg --force-confdef --force-confold --configure -a || true
+      separa_concordati "$@"
+      nomi_pacchetto ${CONCORDATI[@]+"${CONCORDATI[@]}"} || exit 2
       apt-get "${ATTESA[@]}" update || RC=$?
-      apt-get "${APTOPT[@]}" full-upgrade || RC=$?
+      # ... and packages unpacked without what they need. Never by removing: that
+      # is for the person to decide.
+      apt-get "${APTOPT[@]}" --no-remove --fix-broken install || true
+      apt_concordato full-upgrade || RC=$?
       if command -v flatpak >/dev/null 2>&1; then
         flatpak update -y --noninteractive || RC=$?
         # ⚠️ AND THEN REMOVE WHAT NOBODY NEEDS ANY MORE. A runtime abandoned by
@@ -171,10 +191,11 @@ esegui_azione() {
       fi
       ;;
     installa)
-      [ $# -ge 1 ] || { echo "no package given"; exit 2; }
-      nomi_pacchetto "$@" || exit 2
+      separa_concordati "$@"
+      [ ${#PACCHETTI[@]} -ge 1 ] || { echo "no package given"; exit 2; }
+      nomi_pacchetto "${PACCHETTI[@]}" ${CONCORDATI[@]+"${CONCORDATI[@]}"} || exit 2
       apt-get "${ATTESA[@]}" update || true
-      apt-get "${APTOPT[@]}" install "$@" || RC=$?
+      apt_concordato install "${PACCHETTI[@]}" || RC=$?
       ;;
     rimuovi)
       [ $# -ge 1 ] || { echo "no package given"; exit 2; }

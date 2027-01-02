@@ -128,6 +128,7 @@ def window(hub, qapp, monkeypatch, tmp_path):
     monkeypatch.setattr(hub.Loader, "start", lambda self: None)       # no catalogue of this machine
     monkeypatch.setattr(hub, "run", lambda cmd, t=0: (1, "", ""))
     monkeypatch.setattr(hub, "tx_in_corso", lambda: False)
+    monkeypatch.setattr(hub, "arrival", lambda pkgid: [])
     said = []
     for how in ("information", "warning"):
         monkeypatch.setattr(hub.QMessageBox, how, lambda *a, _h=how: said.append((_h, a[2])))
@@ -177,6 +178,42 @@ def test_a_request_that_starts_is_followed(hub, window, monkeypatch):
     window.do_op(window.cat.apps["apt:org.vlc.desktop"], "install")
     spin(lambda: followed)
     assert "VLC" in followed[0] and not window.said
+
+
+def test_packages_that_go_away_are_said_before(hub, window, monkeypatch):
+    started = []
+    monkeypatch.setattr(window, "_avvia_transazione", lambda action, args, title: started.append((action, args)))
+    monkeypatch.setattr(hub, "arrival", lambda pkgid: ["kate", "okular"])
+    app = window.cat.apps["apt:org.vlc.desktop"]
+    window.cat.apt = {"removed": ["konsole"], "halfway": False, "error": ""}
+    window.do_op(app, "install")
+    spin(lambda: window.said)
+    assert "kate, okular" in window.said[0][1]
+    window.update_all()
+    assert "konsole" in window.said[1][1] and not started, "nobody said yes"
+    monkeypatch.setattr(hub.QMessageBox, "warning", lambda *a: hub.QMessageBox.StandardButton.Yes)
+    window.do_op(app, "install")
+    spin(lambda: started)
+    window.update_all()
+    assert started == [("installa", ["vlc", "--agreed", "kate", "okular"]), ("aggiorna", ["--agreed", "konsole"])]
+
+
+def test_an_update_cut_short_can_be_finished_from_the_window(hub, window):
+    from PyQt6.QtWidgets import QLabel, QPushButton
+
+    def page(**apt):
+        window.cat.apt = dict({"removed": [], "halfway": False, "error": ""}, **apt)
+        window._updates_done([], window._vtok)
+        return (" ".join(x.text() for x in window.p_host.findChildren(QLabel)),
+                [b for b in window.p_host.findChildren(QPushButton) if b.text() in ("Update all", "Aggiorna tutto")])
+    text, button = page()
+    assert "\N{CHECK MARK}" in text and not button
+    hub.QApplication.sendPostedEvents(None, 52)          # the page before is really gone
+    for trouble in ({"halfway": True}, {"error": "E: Unmet <dependencies>"}):
+        text, button = page(**trouble)
+        assert "\N{CHECK MARK}" not in text and button, trouble
+        assert trouble.get("error", "") in text
+        hub.QApplication.sendPostedEvents(None, 52)
 
 
 def test_the_search_shows_what_was_just_installed(hub, window):

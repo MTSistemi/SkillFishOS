@@ -131,9 +131,12 @@ async function pollJob(){const j=await api("/api/hub/log");
   const l=$("#joblog"),end=l.scrollHeight-l.scrollTop-l.clientHeight<40;l.textContent=j.log;if(end)l.scrollTop=9e9;
   if(j.title&&!$("#jtitle").textContent)$("#jtitle").textContent=j.title;
   if(!j.running&&j.done&&jobPoll){clearInterval(jobPoll);jobPoll=null;$("#jspin").style.display="none";$("#jclose").style.display="inline-block";
-    $("#jtitle").textContent+=j.rc===0?"  ✓":"  ⚠ "+(j.rc===-1?C("interrupted before the end"):C("not completed"));refreshBadge();render();}}
+    $("#jtitle").textContent+=j.rc===0?"  ✓":"  ⚠ "+(j.rc===-1?C("interrupted before the end"):j.rc===75?C("nothing was changed: apt would now remove other packages. Try again, they are shown first."):C("not completed"));refreshBadge();render();}}
 $("#jclose").onclick=()=>$("#job").classList.remove("show");
-async function doOp(op,backend,pkg,title){const r=await api("/api/hub/op",{op,backend,pkg});if(r.ok)startJob(title);else alert(r.error);}
+// the packages that go away are always said before; what was said goes back with the yes
+function goneList(l){return l.slice(0,20).join(", ")+(l.length>20?"…":"");}
+function goneSaid(l){return C("These packages will be removed (%d):").replace("%d",l.length)+"\n"+goneList(l);}
+async function doOp(op,backend,pkg,title,agreed){const r=await api("/api/hub/op",{op,backend,pkg,agreed:agreed||[]});if(r.ok)startJob(title);else alert(r.error);}
 
 function card(a){
   const ic=iconUrl(a);
@@ -195,13 +198,21 @@ function bindToolbar(){
 
 async function viewUpdates(){
   const m=$("#main"),on=still();m.innerHTML='<div class="stub">'+sfT("p_checkupd")+'</div>';
-  const u=await api("/api/hub/updates");if(!on())return;const ups=u.updates||[];
-  let h='<div class="toolbar"><h2 style="margin:0">'+(ups.length?sfT("p_nupdates").replace("{x}",ups.length):sfT("p_alluptodate"))+'</h2><span class="sp" style="flex:1"></span>'+
-    '<button class="btn green" id="ua"'+(ups.length?"":" disabled")+'>'+C("Update all")+'</button></div>';
+  const u=await api("/api/hub/updates");if(!on())return;const ups=u.updates||[],apt=u.apt||{},gone=apt.removed||[];
+  // an empty list means nothing when apt could not make it
+  const broken=apt.halfway||apt.error;
+  let h='<div class="toolbar"><h2 style="margin:0">'+(ups.length?sfT("p_nupdates").replace("{x}",ups.length):broken?C("The updates need a repair"):sfT("p_alluptodate"))+'</h2><span class="sp" style="flex:1"></span>'+
+    '<button class="btn green" id="ua"'+(ups.length||broken?"":" disabled")+'>'+C("Update all")+'</button></div>';
+  const say=t=>h+='<div class="stub" style="text-align:left;white-space:pre-line">'+esc(t)+'</div>';
+  if(apt.halfway)say(C("The last update stopped halfway. Press “Update all” to finish it."));
+  else if(apt.error)say(C("apt cannot tell what there is to update. “Update all” tries to put it right.")+"\n"+apt.error);
+  if(gone.length)say(goneSaid(gone));
   ups.forEach(p=>h+='<div class="card" style="cursor:default"><div class="ic">📦</div><div style="flex:1"><div class="nm">'+esc(p.pkg)+'</div>'+
     '<div class="sm">'+backendBadge(p.backend)+' '+esc(p.old?p.old+" → ":"")+esc(p.new)+'</div></div></div>');
   m.innerHTML=h||'<div class="stub">'+sfT("p_alluptodate2")+'</div>';
-  if($("#ua"))$("#ua").onclick=()=>doOp("upgrade","","",sfT("p_updall"));
+  if($("#ua"))$("#ua").onclick=()=>{
+    if(gone.length&&!confirm(C("Update everything?")+"\n\n"+goneSaid(gone)))return;
+    doOp("upgrade","","",sfT("p_updall"),gone);};
 }
 
 async function viewSources(){
@@ -240,7 +251,13 @@ async function openApp(key){
   if((a.reviews||[]).length)h+='<div class="sec"><h3>'+C("Reviews")+'</h3>'+a.reviews.map(rv=>'<div class="rev"><div class="rh"><span class="stars">'+stars(Math.round((rv.rating||0)/20))+'</span><span class="ru">'+esc(rv.user)+'</span></div><div style="font-weight:600">'+esc(rv.summary)+'</div><div class="desc">'+esc(rv.description)+'</div></div>').join("")+'</div>';
   m.innerHTML=h;
   $("#back").onclick=render;
-  $("#act").onclick=async()=>{const inst=a.installed;
+  $("#act").onclick=async()=>{const inst=a.installed;let gone=[];
+    if(!inst&&a.backend==="apt"){
+      $("#act").disabled=true;
+      gone=(await api("/api/hub/arrival?pkg="+encodeURIComponent(a.pkgid))).others||[];if(!on())return;
+      $("#act").disabled=false;
+      if(gone.length&&!confirm(C("Install %s?").replace("%s",a.name)+"\n\n"+goneSaid(gone)))return;
+    }
     if(inst){
       let q=sfT("p_removeq").replace("{x}",a.name);
       if(a.backend==="apt"){
@@ -250,11 +267,11 @@ async function openApp(key){
         $("#act").disabled=false;
         if(w.allowed===false){alert(C("%s cannot be removed: parts the system needs would go away with it.").replace("%s",a.name));return;}
         const o=w.others||[];
-        if(o.length)q+="\n\n"+C("These packages go away too (%d):").replace("%d",o.length)+"\n"+o.slice(0,20).join(", ")+(o.length>20?"…":"");
+        if(o.length)q+="\n\n"+C("These packages go away too (%d):").replace("%d",o.length)+"\n"+goneList(o);
       }
       if(!confirm(q))return;
     }
-    doOp(inst?"remove":"install",a.backend,a.pkgid,C(inst?"Removing %s":"Installing %s").replace("%s",a.name));};
+    doOp(inst?"remove":"install",a.backend,a.pkgid,C(inst?"Removing %s":"Installing %s").replace("%s",a.name),gone);};
 }
 // The description of a program is written by whoever publishes it. Only these tags are
 // kept, without attributes, and everything else becomes its text: a list of what to
