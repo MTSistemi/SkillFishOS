@@ -889,18 +889,18 @@ def snapshots_page(window, monkeypatch, **where):
 
 def test_a_system_without_snapshots_promises_none(window, monkeypatch):
     s, text = snapshots_page(window, monkeypatch, fs="ext4")
-    assert "ext4" in text and not s.bcrea.isEnabled() and not s.schede.isTabEnabled(1)
+    assert "ext4" in text and not s.bcrea.isEnabled() and not s.schede.isTabVisible(1)
 
 
 def test_a_closed_disk_is_not_a_disk_without_snapshots(window, monkeypatch):
     s, text = snapshots_page(window, monkeypatch, live=True, chiusi=["/dev/sda3"])
     assert not s.chiuso.isHidden() and "/dev/sda3" in s.chiuso_testo.text()
-    assert "btrfs" not in text and not s.bcrea.isEnabled()
+    assert "btrfs" not in text and not s.bcrea.isEnabled() and s.lista.itemAt(0).widget().isHidden()
 
 
 def test_the_normal_system_sees_neither_notice(window, monkeypatch):
     s, _text = snapshots_page(window, monkeypatch)
-    assert s.chiuso.isHidden() and s.bcrea.isEnabled() and s.schede.isTabEnabled(1)
+    assert s.chiuso.isHidden() and s.bcrea.isEnabled() and s.schede.isTabVisible(1)
 
 
 def test_a_snapshot_is_made_off_the_gui_thread(window, monkeypatch):
