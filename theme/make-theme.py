@@ -9,8 +9,8 @@ icons. What is made is kept in the repository, so that building a package needs 
 
 Icons: the folders and the small system icons are the drawings of Abyss in the colours of
 the theme. The applications have pictures (theme/looks/<name>/<subject>.webp), made with
-Z-Image Turbo, cut out here with the outline every icon has. One that is missing is drawn
-like those of Abyss. --pictures takes new ones from the 1024x1024 originals in
+Z-Image Turbo, cut out here with the outline every icon has. Small ones, and any that is
+missing, are drawn like those of Abyss: a picture of 22 pixels is a dark spot. --pictures takes new ones from the 1024x1024 originals in
 FOLDER/<name>/<subject>.png, and the wallpaper from FOLDER/<name>/wallpaper.png. The fish is ours and is never redrawn.
 """
 import argparse
@@ -45,7 +45,8 @@ SUBJECTS = {
     "snapshots": ["skillfish-snapshots"], "theme": ["skillfish-theme"], "tuner": ["skillfish-tuner"],
     "encoder": ["skillfish-vaapi-encoder"], "archive-keyring": ["skillfishos-archive-keyring"],
 }
-SIZES = (22, 32, 48, 64, 128, 256, 512)
+SIZES = (22, 32, 48, 64, 128, 256)
+DRAWN = (22, 32)                         # the sizes at which an app wears the drawing
 
 
 def triple(colour):
@@ -232,6 +233,24 @@ def png(picture, size):
     return buf.getvalue()
 
 
+def drawing(text, size):
+    """An SVG as a picture. For one name KDE looks at every PNG first and only then at the
+    SVGs, whatever their sizes: the small ones have to be PNG like the others."""
+    from PyQt6.QtCore import QBuffer, QIODevice
+    from PyQt6.QtGui import QImage, QPainter
+    from PyQt6.QtSvg import QSvgRenderer
+    image = QImage(size * 8, size * 8, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(0)
+    painter = QPainter(image)
+    QSvgRenderer(text.encode()).render(painter)
+    painter.end()
+    buf = QBuffer()
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    image.save(buf, "PNG")
+    from PIL import Image
+    return png(Image.open(io.BytesIO(bytes(buf.data()))), size)
+
+
 def fish(p):
     """Our fish on a tile of the theme: on the light one too the tile is dark, or the
     brass would fade into it."""
@@ -254,6 +273,26 @@ def fish(p):
     return tile
 
 
+def closer(picture):
+    """The square around the subject, with some air: a generated picture leaves it far away."""
+    from PIL import Image, ImageChops
+    w = picture.width
+    ring = [picture.getpixel(at) for k in range(0, w, 16) for at in ((k, 4), (4, k), (w - 5, k))]
+    ground = tuple(sorted(c)[len(c) // 2] for c in zip(*ring, strict=True))
+    far = ImageChops.difference(picture, Image.new("RGB", picture.size, ground)).split()
+    far = ImageChops.lighter(ImageChops.lighter(far[0], far[1]), far[2]).point(lambda v: 255 if v > 70 else 0)
+    # not the frame some have on the border, nor a light on the floor: lines with little in them
+    edge = w // 24
+    grid = far.crop((edge, edge, w - edge, w - edge)).resize((64, 64), Image.Resampling.BOX).point(lambda v: 255 if v > 25 else 0)
+    box = grid.getbbox()
+    if not box:
+        return picture
+    box = [edge + v * (w - 2 * edge) / 64 for v in box]
+    side = min(w, round(max(box[2] - box[0], box[3] - box[1]) / 0.76))
+    left, top = (min(max(0, round((box[i] + box[i + 2] - side) / 2)), w - side) for i in (0, 1))
+    return picture.crop((left, top, left + side, top + side))
+
+
 def take_pictures(name, folder):
     """The originals, at the size that is kept in the repository."""
     from PIL import Image
@@ -262,7 +301,7 @@ def take_pictures(name, folder):
     for subject in SUBJECTS:
         found = sorted(folder.glob(subject + ".png"))
         if found:
-            Image.open(found[0]).convert("RGB").resize((512, 512), Image.Resampling.LANCZOS).save(kept / (subject + ".webp"), quality=88, method=6)
+            closer(Image.open(found[0]).convert("RGB")).resize((512, 512), Image.Resampling.LANCZOS).save(kept / (subject + ".webp"), quality=88, method=6)
     wall = folder / "wallpaper.png"
     if wall.exists():
         spec = importlib.util.spec_from_file_location("abyss_wallpaper", HERE / "abyss" / "make-wallpaper.py")
@@ -308,8 +347,9 @@ def make(name, pictures=None):
         n += 1
         tile = on_tile(Image.open(picture), p)
         for icon in wearers:
-            files.pop(f"scalable/apps/{icon}.svg", None)
-        for size in SIZES:
+            text = files.pop(f"scalable/apps/{icon}.svg")
+            files.update({f"{size}x{size}/apps/{icon}.png": drawing(text, size) for size in DRAWN})
+        for size in set(SIZES) - set(DRAWN):
             data = png(tile, size)
             for icon in wearers:
                 files[f"{size}x{size}/apps/{icon}.png"] = data

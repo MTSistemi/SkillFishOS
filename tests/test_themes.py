@@ -34,7 +34,7 @@ def test_every_app_of_ours_has_its_icon(icons):
 
 def test_an_icon_is_a_drawing_or_a_picture_in_every_size(icons):
     drawn = names(icons / "scalable" / "apps")
-    for size in (22, 32, 48, 64, 128, 256, 512):
+    for size in (22, 32, 48, 64, 128, 256):
         pictures = names(icons / f"{size}x{size}")
         assert pictures == names(icons / "256x256") and not pictures & drawn
 
