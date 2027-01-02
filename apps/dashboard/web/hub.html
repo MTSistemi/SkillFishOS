@@ -265,6 +265,7 @@ async function openApp(key){
         $("#act").disabled=true;
         const w=await api("/api/hub/removal?pkg="+encodeURIComponent(a.pkgid));if(!on())return;
         $("#act").disabled=false;
+        if(w.error){alert(w.error);return;}
         if(w.allowed===false){alert(C("%s cannot be removed: parts the system needs would go away with it.").replace("%s",a.name));return;}
         const o=w.others||[];
         if(o.length)q+="\n\n"+C("These packages go away too (%d):").replace("%d",o.length)+"\n"+goneList(o);

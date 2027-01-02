@@ -939,9 +939,11 @@ class Pagina(PaginaBase):
         # guessing 3500 MHz here would undo an overclock that was working.
         r = self.demone.cmd(insisti=False, cmd="get")
         cfg = (r.get("data") or {}).get("cpu") if r.get("ok") else None
-        if cfg:
-            self.demone.cmd(insisti=False, cmd="apply-cpu", mhz=cfg.get("frequency", 3500),
-                            scale=cfg.get("scale", 0), temp=cfg.get("max_temperature", 95))
+        if cfg and not self.demone.cmd(insisti=False, cmd="apply-cpu", mhz=cfg.get("frequency", 3500),
+                                       scale=cfg.get("scale", 0), temp=cfg.get("max_temperature", 95)).get("ok"):
+            self.et_cpu.setText(L("I valori di prima non sono stati rimessi: premi Applica, o riavvia.",
+                                  "The previous values could not be put back: press Apply, or restart."))
+            return
         if fermata:
             self.et_cpu.setText(L("Fermato. Valori di prima rimessi.", "Stopped. Previous values are back."))
             return

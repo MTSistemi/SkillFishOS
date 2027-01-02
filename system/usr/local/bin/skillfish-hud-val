@@ -144,7 +144,8 @@ get(){
               fi ;;
     gpu_util) u=$(primo /run/skillfish-gpu-util)
               [ -z "$u" ] && u=$(primo "$(drm_any gpu_busy_percent)")
-              echo "${u:-0}" ;;
+              # nobody measures it: no answer, and not a GPU at rest
+              [ -n "$u" ] && echo "$u" ;;
     gpu_temp) v=$(primo "$GHW/temp1_input")
               [ -z "$v" ] && v=$(primo "$(drm_any temp1_input)")
               div "$v" 1000 ;;

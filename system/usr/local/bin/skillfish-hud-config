@@ -91,7 +91,7 @@ INTERVALLO=$(pref intervallo 2)
 
 # ce <key>: true if the value is not empty and not a placeholder
 ce(){ v=$("$VAL" "$1" 2>/dev/null); [ -n "$v" ] && [ "$v" != "?" ] && [ "$v" != "0" ]; }
-# gpu_util returns 0 even when the data is missing: tell apart by looking at the source
+# a load of 0 is a GPU at rest and ce() would hide it: look at the source instead
 ce_util(){ [ -r /run/skillfish-gpu-util ] || \
            for d in /sys/class/drm/card[0-9]/device/gpu_busy_percent; do [ -e "$d" ] && return 0; done
            [ -r /run/skillfish-gpu-util ]; }

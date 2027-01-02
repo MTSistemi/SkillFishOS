@@ -972,6 +972,8 @@ def calibra_ferma():
     # ⚠️ Stopping is not enough: the curve being TESTED stays applied, and that
     # is the one that may not hold. `ripristina` puts back the starting one and
     # removes the marker.
+    if not calibra_in_corso():
+        return calibra_stato()      # nothing on trial: the curve in use is the good one
     try:
         subprocess.run(["pkill", "-f", "skillfish-gpu-calibrate (taratura|calibrate)"], timeout=10)
         subprocess.run([CALIBRA, "ripristina"], timeout=60,
@@ -1446,8 +1448,11 @@ def user_read(user, path):
         p = pwd.getpwnam(user)
     except KeyError:
         raise OSError("no such user: %s" % user)
-    r = subprocess.run(["cat", "--", path], capture_output=True, timeout=30, cwd="/",
-                       env={"PATH": "/usr/bin:/bin"}, **_as(p))
+    try:
+        r = subprocess.run(["cat", "--", path], capture_output=True, timeout=10, cwd="/",
+                           env={"PATH": "/usr/bin:/bin"}, **_as(p))
+    except subprocess.TimeoutExpired:
+        raise OSError("no answer from %s" % path)       # a pipe in the place of the file
     if r.returncode != 0:
         raise OSError("cannot read %s" % path)
     return r.stdout.decode("utf-8", "replace")
@@ -1562,7 +1567,7 @@ def _cc_proton_dir(dove):
 
 
 sys.path.insert(0, "/usr/share/skillfish")
-import ai_fit, apt_updates, chat_stream, steamconf
+import ai_fit, apt_updates, chat_stream, steamconf, studio_user
 from hub_search import best, relevance
 
 
@@ -1624,9 +1629,10 @@ def cc_proton():
             out[dove] = []
     out["default_heroic"] = ""
     try:
-        with open(os.path.join(user_home(), ".var/app/com.heroicgameslauncher.hgl/config/heroic/config.json")) as f:
-            out["default_heroic"] = (json.load(f).get("defaultSettings", {}).get("wineVersion") or {}).get("name", "")
-    except (OSError, json.JSONDecodeError):
+        c = json.loads(user_read(desktop_user(), os.path.join(
+            user_home(), ".var/app/com.heroicgameslauncher.hgl/config/heroic/config.json")))
+        out["default_heroic"] = (c.get("defaultSettings", {}).get("wineVersion") or {}).get("name", "")
+    except (OSError, ValueError, AttributeError):
         # Heroic not installed, or its config is mid-write: report the "" above
         out["default_heroic"] = ""
     out["default_steam"] = ""
@@ -1636,8 +1642,8 @@ def cc_proton():
     out["d3d12"] = [d for d in sorted(set(out["steam"] + out["heroic"]))
                     if _re.fullmatch(r"GE-Proton11-(1[3-9]|20)(-x86_64)?", d)] if e_bc250() else []
     try:
-        with open(os.path.join(user_home(), ".var/app/com.valvesoftware.Steam/data/Steam/config/config.vdf"), encoding="utf-8", errors="replace") as f:
-            out["default_steam"] = steamconf.default_tool(f.read())
+        out["default_steam"] = steamconf.default_tool(user_read(desktop_user(), os.path.join(
+            user_home(), ".var/app/com.valvesoftware.Steam/data/Steam/config/config.vdf")))
     except OSError:
         # Steam not installed, or no config.vdf yet: report the "" above
         out["default_steam"] = ""
@@ -1794,7 +1800,7 @@ class ProvaCpuWeb:
         with self.lock:
             return {"ok": True, "attiva": self.attiva, "etichetta": self.etichetta, "resto": self.resto,
                     "esiti": list(self.esiti), "migliore": self.migliore, "finita": self.finita,
-                    "fermata": self.fermata}
+                    "fermata": self.fermata, "tornati": self.tornati}
 
     def avvia(self, passi, temp):
         if not shutil.which("sysbench"):
@@ -1802,7 +1808,7 @@ class ProvaCpuWeb:
         with self.lock:
             if self.attiva:
                 return {"ok": False, "err": "A test is already running."}
-            self.attiva, self.stop, self.finita, self.fermata = True, False, False, False
+            self.attiva, self.stop, self.finita, self.fermata, self.tornati = True, False, False, False, True
             self.esiti, self.migliore, self.etichetta, self.resto = [], None, "", 0
             self.temp = int(temp)
         th = threading.Thread(target=self._giro, args=(list(passi),), daemon=True)
@@ -1870,14 +1876,18 @@ class ProvaCpuWeb:
             if not tenuto:
                 break
         # back to the applied values, whatever happened
+        back = False
         try:
-            cfg = (tuner_cmd([{"cmd": "get"}]).get("data") or {}).get("cpu") or {}
-            tuner_cmd([{"cmd": "apply-cpu", "mhz": int(cfg.get("frequency", 3500)),
-                        "scale": int(cfg.get("scale", 0)), "temp": int(cfg.get("max_temperature", 95))}])
-        except Exception:
-            # best-effort restore after the trial: a failure here should not crash the run
-            pass
+            said = tuner_cmd([{"cmd": "get"}])
+            cfg = (said.get("data") or {}).get("cpu") or {}
+            back = bool(said.get("ok")) and bool(tuner_cmd([{"cmd": "apply-cpu", "mhz": int(cfg.get("frequency", 3500)),
+                                    "scale": int(cfg.get("scale", 0)),
+                                    "temp": int(cfg.get("max_temperature", 95))}]).get("ok"))
+        except Exception as e:
+            # the page says it: the values of the trial may still be in use
+            sys.stderr.write("dashboard: the values from before the CPU test: %r\n" % e)
         with self.lock:
+            self.tornati = back
             self.fermata = self.stop
             self.attiva, self.finita, self.etichetta, self.resto = False, True, "", 0
 
@@ -2061,10 +2071,16 @@ def _profile_in_use(p, now, bc250):
 
 def cc_profili():
     profili = {}
-    for p in (CC_PROFILI_SISTEMA, os.path.join(user_home(), ".config/skillfish/profili.json")):
+    def of_the_system():
+        with open(CC_PROFILI_SISTEMA, encoding="utf-8") as f:
+            return f.read()
+
+    def of_the_user():
+        return user_read(desktop_user(), os.path.join(user_home(), ".config/skillfish/profili.json"))
+
+    for text in (of_the_system, of_the_user):
         try:
-            with open(p, encoding="utf-8") as f:
-                d = json.load(f)
+            d = json.loads(text())
             if isinstance(d, dict):
                 profili.update({k: v for k, v in d.items() if isinstance(v, dict)})
         except (OSError, ValueError):
@@ -2109,14 +2125,29 @@ def cc_profilo_applica(chiave):
 
 
 def launch_app(cmd):
+    """Opens a program on the desktop of the board, as a unit of that user: a child of
+    this service would be closed with it, at every change of the cards."""
+    import pwd
+    if not os.access(cmd[0], os.X_OK):
+        return _no("%s is not installed.", os.path.basename(cmd[0]))
     u = desktop_user()
+    session = hud_ambiente(u)
+    if not session:
+        return _no("Nobody is logged in at the desktop.")
+    if cmd[0].endswith("/skillfish-gaming-mode") and steamconf.launcher_open("steam"):
+        # a second Steam hands over to the one that is open and ends, and the console with it
+        return _no("Steam is open on the desktop, and the console opens its own: close it first.")
+    session.setdefault("XDG_RUNTIME_DIR", "/run/user/%d" % pwd.getpwnam(u).pw_uid)
     try:
-        subprocess.Popen(["sudo", "-u", u, "env"] + ["%s=%s" % (k, v) for k, v in user_env().items()]
-                         + ["setsid", "nohup"] + cmd,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return {"ok": True}
-    except Exception as e:
+        p = subprocess.run(["runuser", "-u", u, "--", "env"] + ["%s=%s" % kv for kv in session.items()]
+                           + ["systemd-run", "--user", "--collect", "--service-type=exec"]
+                           + ["--setenv=" + k for k in session] + ["--"] + cmd,
+                           capture_output=True, text=True, timeout=30, cwd="/")
+    except (OSError, subprocess.SubprocessError) as e:
         return {"ok": False, "error": str(e)}
+    if p.returncode != 0:
+        return {"ok": False, "error": (p.stderr.strip().splitlines() or ["systemd-run"])[-1]}
+    return {"ok": True}
 
 
 # ---------------- Hub (full app store: apt + flatpak + snap) ----------------
@@ -2322,7 +2353,8 @@ def hub_removal(pkg):
         p = subprocess.run(["env", "LC_ALL=C", "apt-get", "-s", "purge", "--autoremove", "--", pkg],
                            capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.SubprocessError):
-        return {"ok": True, "allowed": True, "others": []}
+        # without the list the page would ask to remove one package and take along forty
+        return _no("apt does not answer: try again in a moment.")
     if "essential packages will be removed" in p.stdout:
         return {"ok": True, "allowed": False, "others": []}
     gone = re.findall(r"^(?:Purg|Remv) (\S+)", p.stdout, re.M) if p.returncode == 0 else []
@@ -2850,9 +2882,8 @@ def _unsloth_first_login():
     if not st.get("requires_password_change"):
         return {"user": st.get("default_username", "")}
     try:
-        with open(_unsloth_bootstrap()) as f:
-            pw = f.read().strip()
-    except Exception:
+        pw = _first_password()
+    except OSError:
         pw = ""
     return {"user": st.get("default_username", "unsloth"), "password": pw,
             "must_change": True}
@@ -2890,8 +2921,6 @@ UNSLOTH_UPDATE_BIN = "/usr/local/bin/skillfish-unsloth-update"
 def _unsloth_home():
     """The home of the user Unsloth is installed for, "" when there is none."""
     import pwd
-    sys.path.insert(0, "/usr/share/skillfish")
-    import studio_user
     u = studio_user.find()
     return pwd.getpwnam(u).pw_dir if u else ""
 
@@ -2899,6 +2928,12 @@ def _unsloth_home():
 def _unsloth_bootstrap():
     h = _unsloth_home()
     return os.path.join(h, ".unsloth", "studio", "auth", ".bootstrap_password") if h else UNSLOTH_BOOTSTRAP
+
+
+def _first_password():
+    """Read as the account of Studio: in its home root would follow a link anywhere,
+    and this text goes to the page."""
+    return user_read(studio_user.find() or "root", _unsloth_bootstrap()).strip()
 
 
 def _studio(path, data=None, key=None, t=8, method=None):
@@ -3207,8 +3242,7 @@ def ai_setup(new_password):
     if not new_password or len(new_password) < 8:
         return {"ok": False, "error": "The password needs at least 8 characters."}
     try:
-        with open(_unsloth_bootstrap()) as f:
-            old = f.read().strip()
+        old = _first_password()
     except OSError:
         return {"ok": False, "error": "The first password was not found: sign in to Unsloth Studio."}
     r = _studio("/api/auth/login", {"username": "unsloth", "password": old})
@@ -3927,8 +3961,11 @@ def zt_join(nwid):
 
 
 def zt_leave(nwid):
-    if re.match(r"^[0-9a-fA-F]{16}$", (nwid or "").strip()):
-        _zt(["leave", nwid.strip()])
+    if not re.match(r"^[0-9a-fA-F]{16}$", (nwid or "").strip()):
+        return {"ok": False, "error": "Invalid network ID: it is made of 16 digits, 0-9 and a-f."}
+    said = _zt(["leave", nwid.strip()])
+    if "200" not in said:
+        return {"ok": False, "error": said.splitlines()[-1]} if said else _no("ZeroTier does not answer.")
     return {"ok": True}
 
 
@@ -4135,7 +4172,10 @@ def hud_accendi(utente, home, acceso):
     ⚠️ They are two separate things. Turning off without stopping it leaves the
     HUD on screen until reboot; stopping it without writing brings it back by
     itself tomorrow. Making them one is wrong both ways.
+
+    Returns why it was not done, "" when it was.
     """
+    why = ""
     auto = hud_dati.percorso_autostart(home)
     skel = "/etc/skel/.config/autostart/skillfish-conky.desktop"
     cartella = os.path.dirname(auto)
@@ -4159,12 +4199,15 @@ def hud_accendi(utente, home, acceso):
         try:
             user_write(utente, auto, testo)
         except OSError as e:
-            sys.stderr.write("dashboard: %s\n" % e)
+            why = str(e)
     subprocess.run(["pkill", "-u", utente, "-x", "conky"], capture_output=True)
     if acceso:
         amb = hud_ambiente(utente)
         if amb:
-            hud_come_utente(utente, [HUD_AVVIO], amb, aspetta=False)
+            rc, said = hud_come_utente(utente, [HUD_AVVIO], amb, aspetta=False)
+            if rc != 0:
+                why = why or said
+    return why
 
 
 def hud_scrivi(pref_in):
@@ -4192,10 +4235,13 @@ def hud_scrivi(pref_in):
     rc, uscita = hud_come_utente(utente, [HUD_GEN])
     if rc != 0:
         return {"ok": False, "errore": uscita[:400] or "The HUD settings could not be written."}
-    hud_accendi(utente, u.pw_dir, pref["mostra"])
+    why = hud_accendi(utente, u.pw_dir, pref["mostra"])
+    if why:
+        return {"ok": False, "errore": why}
     return {"ok": True, "pref": pref, "utente": utente}
 
 
+STILL_SECS = 5      # how often an open terminal or remote desktop asks if it may stay
 BODY_MAX = 4 * 1024 * 1024      # a long chat with the local model is the largest
 
 
@@ -4345,7 +4391,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json(403, {"error": "This card is turned off in the settings."}); return False
         return True
 
-    def _proxy(self, port, strip_prefix=None):
+    def _still_allowed(self, mod):
+        """What _guard() asked at the beginning, for a connection that stays open: the
+        session may have been closed since, and the card turned off."""
+        return bool(self._user() and self._mod(mod))
+
+    def _proxy(self, port, strip_prefix=None, mod=None):
         """Reverse-proxy this request to a localhost backend (ttyd/websockify), tunnelling
         WebSocket upgrades as raw TCP. Auth is already enforced by the caller (single sign-on:
         the dashboard session gates these, so the backends need no auth of their own)."""
@@ -4387,13 +4438,22 @@ class Handler(BaseHTTPRequestHandler):
             # on one of those fails as soon as the buffer is full: a screen that
             # changed a lot, or a long listing in the terminal, cut the connection.
             cli.settimeout(60)
+            asked = quiet = time.monotonic()
             try:
                 while True:
+                    now = time.monotonic()
+                    if now - asked >= STILL_SECS:
+                        asked = now
+                        if mod and not self._still_allowed(mod):
+                            break
                     # TLS may hold data already read from the socket: select() does not
                     # see it, and would wait for more with a key press in its pocket
-                    r = [cli] if cli.pending() else select.select([cli, b], [], [], 300)[0]
+                    r = [cli] if cli.pending() else select.select([cli, b], [], [], STILL_SECS)[0]
                     if not r:
-                        break
+                        if time.monotonic() - quiet >= 300:
+                            break
+                        continue
+                    quiet = time.monotonic()
                     gone = False
                     for s in r:
                         try:
@@ -4440,7 +4500,7 @@ class Handler(BaseHTTPRequestHandler):
                 r = terminal_start()
                 if not r["ok"]:
                     return self._json(502, r)
-            return self._proxy(TTYD_SOCK)
+            return self._proxy(TTYD_SOCK, mod="terminal")
         if path == "/kvm" or path.startswith("/kvm/"):
             if not self._guard("kvm"):
                 return
@@ -4451,7 +4511,7 @@ class Handler(BaseHTTPRequestHandler):
                 r = kvm_start()
                 if not r["ok"]:
                     return self._json(502, r)
-            return self._proxy(KVM_SOCK, "/kvm")
+            return self._proxy(KVM_SOCK, "/kvm", mod="kvm")
         if path in ("/", "/index.html"):
             return self._serve_file("index.html", "text/html; charset=utf-8")
         if path.startswith("/static/"):
@@ -5011,6 +5071,9 @@ class Handler(BaseHTTPRequestHandler):
             mod = data.get("module")
             if mod in MODULE_META:
                 CONFIG.setdefault("modules", {})[mod] = bool(data.get("on"))
+                if not data.get("on"):
+                    # the program behind the card goes away with it
+                    {"terminal": terminal_stop, "kvm": kvm_stop}.get(mod, dict)()
                 return self._json(200, {**_saved(save_conf()), "modules": CONFIG["modules"]})
             return self._json(400, {"error": "Invalid request."})
         if path == "/api/ai/pull":
@@ -5149,7 +5212,7 @@ class Handler(BaseHTTPRequestHandler):
         self._start_stream()
         st = [None]
         try:
-            while True:
+            while self._still_allowed("telemetry"):
                 vals = read_all()
                 vals["cpu_load"] = cpu_load(st)
                 vals["cpu_threads"] = cpu_threads()
@@ -5158,6 +5221,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
                 time.sleep(0.5)
         except Exception:
+            # the page went away: it asks again when it comes back
             return
 
 

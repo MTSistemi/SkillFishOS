@@ -12,11 +12,18 @@ SVC = "skillfish-dashboard.service"
 
 
 def load():
-    try:
-        with open(CONF) as f:
-            return json.load(f)
-    except Exception:
-        return {"bind": "0.0.0.0", "port": 8443, "user": "skillfish", "modules": {}}
+    """Like the service: the copy when the file is damaged. Starting from nothing, one
+    box ticked would have lost the port, the networks and the other boxes."""
+    for path in (CONF, CONF + ".bak"):
+        try:
+            with open(path) as f:
+                c = json.load(f)
+            if isinstance(c, dict):
+                return c
+        except (OSError, ValueError):
+            # missing or damaged: the next one
+            continue
+    return {"bind": "0.0.0.0", "port": 8443, "user": "skillfish", "modules": {}}
 
 
 def save(c):
@@ -28,12 +35,13 @@ def save(c):
     # A new file in the place of the old one: never half of it after a power cut, and
     # with the ordinary permissions whatever the old one had.
     os.umask(0o022)
-    new = "%s.%d" % (CONF, os.getpid())
-    with open(new, "w") as f:
-        json.dump(c, f, indent=2)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(new, CONF)
+    for path in (CONF, CONF + ".bak"):
+        new = "%s.%d" % (path, os.getpid())
+        with open(new, "w") as f:
+            json.dump(c, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(new, path)
 
 
 def login_name(c):
