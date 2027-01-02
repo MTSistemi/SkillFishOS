@@ -933,6 +933,8 @@ put $P 0644 system/etc/ssh/sshd_config.d/10-skillfish.conf        etc/ssh/sshd_c
 put $P 0644 system/etc/systemd/coredump.conf.d/10-skillfish.conf  etc/systemd/coredump.conf.d/10-skillfish.conf
 # A crash with no desktop to show it must not mark the system as degraded.
 put $P 0644 system/usr/lib/systemd/system/drkonqi-coredump-processor@.service.d/10-skillfish-no-desktop.conf usr/lib/systemd/system/drkonqi-coredump-processor@.service.d/10-skillfish-no-desktop.conf
+# and its socket, which systemd tried to start without end for root and the login screen
+put $P 0755 system/usr/lib/systemd/user-generators/skillfish-drkonqi-quiet usr/lib/systemd/user-generators/skillfish-drkonqi-quiet
 put $P 0644 system/etc/systemd/system/skillfish-core-unlock.service   etc/systemd/system/skillfish-core-unlock.service
 put $P 0755 system/usr/local/bin/skillfish-gpu-freq-sampler           usr/local/bin/skillfish-gpu-freq-sampler
 put $P 0644 system/etc/systemd/system/skillfish-gpu-freq.service      etc/systemd/system/skillfish-gpu-freq.service
@@ -2412,6 +2414,7 @@ check skillfish-base_${VER}_all.deb          ./etc/systemd/system/skillfish-sshd
 check skillfish-base_${VER}_all.deb          ./etc/ssh/sshd_config.d/10-skillfish.conf PasswordAuthentication
 check skillfish-base_${VER}_all.deb          ./etc/systemd/coredump.conf.d/10-skillfish.conf ExternalSizeMax
 check skillfish-base_${VER}_all.deb          ./usr/lib/systemd/system/drkonqi-coredump-processor@.service.d/10-skillfish-no-desktop.conf ConditionPathExistsGlob
+check skillfish-base_${VER}_all.deb          ./usr/lib/systemd/user-generators/skillfish-drkonqi-quiet 'sockets.target.upholds'
 # The three faults found installing 26.06.4 in a virtual machine.
 # 1. The snapshot service must decide by looking at the filesystem: if it goes back
 #    to trusting the marker alone, the ISO carries it over from the build machine
