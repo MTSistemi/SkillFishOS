@@ -43,6 +43,11 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The Dolby package works with several versions of WirePlumber, the one of Debian 13 included, and no longer holds back its updates. Its two files moved out of `/etc`.
 
 ### Fixed
+- **Memory of the GPU on boards installed from the 26.06 images**: they stayed at 6 GiB, where a new installation gives it 13.5. The amount those images wrote is taken out once, at the update, and the present one holds from the next restart. An amount chosen in the AI page is not touched.
+- **On a normal PC** the fan driver of the BC-250 took any Nuvoton chip of the same family and wrote in its registers. It is forced on the BC-250 only; elsewhere it loads for the chips it knows, and the sensors of the others show again.
+- The CPU frequency table turned off with `skillfish-acpi-pstates disable` came back at the next update.
+- First start: where Flathub is missing it is added before the applications are downloaded.
+- Images: an encrypted installation stops, with the reason, if GRUB could not open the disk; each `apt` run takes one pair of snapshots and not two, so the earlier restore points last; a build without the restore points in the boot menu or without Flathub stops; an old image can no longer take the name of the new one.
 - **Our Mesa, turned off for the whole system**: root wrote by itself in the folder of each user, where a link could send it to any file. It does so as the owner of the folder now, a broken or strange file no longer stops the others, and a library path the user wrote stays.
 - **Games page**: a click on Steam no longer changes what was set by hand for Heroic, and the other way round; the state of the driver is read off the window, which stopped for a moment every five seconds.
 - **Console**: with Steam already open on the desktop the screen went black for a moment and nothing started. The page offers to close it first.

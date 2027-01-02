@@ -47,7 +47,6 @@ rinuncia() {
     echo "[nct6687] A broken module left in the registry would make every future"
     echo "[nct6687] kernel update fail on the user's computer."
     dkms remove -m nct6687d -v "$V" --all >/dev/null 2>&1
-    sed -i '/^nct6687$/d' /etc/modules 2>/dev/null
 }
 
 # ⚠️ We look at the Makefile, not Kbuild: in the source we ship `obj-m` is in
@@ -60,18 +59,8 @@ fi
 
 if costruisci_e_verifica; then
     echo "[nct6687] module built and installed for $KVER"
-    # ⚠️ nct6687, NOT nct6683: the stock one accepts PWM commands and silently
-    # does not carry them out. Ours must be loaded with force=1.
-    grep -q '^nct6687$' /etc/modules 2>/dev/null || echo nct6687 >> /etc/modules
-    install -d /etc/modprobe.d
-    cat > /etc/modprobe.d/skillfish-nct6687.conf <<'CONF'
-# The BC-250 fan sensor. force=1 because the chip does not report an ID that
-# the driver recognizes by itself.
-options nct6687 force=1
-# And the stock driver must be kept out: it accepts PWM commands and does not
-# carry them out.
-blacklist nct6683
-CONF
+    # ⚠️ It is loaded by skillfish-base (modules-load.d and modprobe.d), with force=1
+    # on the BC-250 only. A file written here gave that option to every PC.
 else
     rinuncia
 fi

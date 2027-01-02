@@ -32,6 +32,7 @@ class Box:
             text = text.replace(old, str(new))
         f = self.tmp / name
         f.write_text(text, encoding="utf-8")
+        f.chmod(0o755)
         shell = "bash" if text.startswith("#!/bin/bash") else "sh"
         return subprocess.run([shell, str(f), *args], capture_output=True, text=True, timeout=60,
                               env=dict(os.environ, PATH="%s:%s" % (self.bin, os.environ["PATH"]), **dict(env)))
@@ -83,7 +84,9 @@ def acpi(box):
     box.cpio = boot / "SkillFishOS-acpi.cpio"
     box.acpi = lambda *a: box.run("skillfish-acpi-pstates", *a, paths={
         "/boot/SkillFishOS": boot / "SkillFishOS", "/etc/default/grub": box.tmp / "grub",
-        "/usr/share/skillfish/acpi": box.tmp, "sync ": "true "})
+        "/usr/share/skillfish/acpi": box.tmp, "sync ": "true ", "/etc/skillfish/": box.tmp / "etc-skillfish",
+        "/proc/cpuinfo": box.tmp / "cpuinfo", "/usr/local/bin/skillfish-is-bc250": box.tmp / "none"})
+    (box.tmp / "cpuinfo").write_text("model name : AMD BC-250\n")
     return box
 
 
@@ -97,6 +100,16 @@ def test_a_menu_that_cannot_be_written_keeps_its_table(acpi):
     r = acpi.acpi("disable")
     assert r.returncode == 1 and r.stderr
     assert [f.name for f in acpi.cpio.parent.iterdir()] == ["SkillFishOS-acpi.cpio"]
+
+
+def test_a_table_turned_off_by_hand_stays_off(acpi):
+    acpi.fake("cpio", "printf new")
+    assert acpi.acpi("disable").returncode == 0
+    assert acpi.acpi("auto").returncode == 0 and not acpi.cpio.exists(), "every update runs auto"
+    assert acpi.acpi("enable").returncode == 0 and acpi.cpio.exists()
+    # the package going away is not a choice: installed again, the table comes back
+    assert acpi.acpi("disable", "--package").returncode == 0 and not acpi.cpio.exists()
+    assert acpi.acpi("auto").returncode == 0 and acpi.cpio.exists()
 
 
 def test_a_full_disk_does_not_cut_the_table_short(acpi):
@@ -117,6 +130,31 @@ def test_what_follows_the_quote_stays_where_it_is(box, line, want):
     r = box.run("skillfish-clean-cmdline", paths={"/etc/default/grub": grub,
                 "/sys/devices/virtual/dmi/id/product_name": box.tmp / "none"})
     assert r.returncode == 0 and grub.read_text().splitlines()[0] == want, r.stderr
+
+
+def test_a_board_from_an_old_image_gets_the_memory_of_a_new_one(box):
+    grub, mark, mid = box.tmp / "etc-grub", box.tmp / "state/mark", box.tmp / "machine-id"
+    old = 'GRUB_CMDLINE_LINUX_DEFAULT="quiet ttm.pages_limit=1572864 ttm.page_pool_size=1572864 tsc=directsync"\n'
+    new = 'GRUB_CMDLINE_LINUX_DEFAULT="quiet tsc=directsync"\n'
+    dmi = box.tmp / "dmi"
+    dmi.write_text("AMD BC-250\n")
+    grub.write_text(old)
+    mid.write_text("x")
+    clean = lambda *a: box.run("skillfish-clean-cmdline", *a, paths={                       # noqa: E731
+        "/etc/default/grub": grub, "/sys/devices/virtual/dmi/id/product_name": dmi,
+        "/var/lib/skillfish/ttm-6gib-retired": mark, "/etc/machine-id": mid, "sync ": "true "})
+    assert clean("--prova").returncode == 0 and grub.read_text() == old and not mark.exists()
+    assert clean().returncode == 0 and grub.read_text() == new and mark.exists()
+    grub.write_text(old)                    # chosen afterwards: it is theirs
+    clean()
+    assert grub.read_text() == old
+    # the amount was set by hand after the installation, before this version
+    mark.unlink()
+    backup = box.tmp / "etc-grub.skf-gtt.bak"
+    backup.write_text("x")
+    os.utime(mid, (1, 1))
+    clean()
+    assert grub.read_text() == old
 
 
 @pytest.mark.parametrize("crypttab,splash", [("", True), ("# only a comment\n", True), ("luks-1 UUID=1 none luks\n", False)])

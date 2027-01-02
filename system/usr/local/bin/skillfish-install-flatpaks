@@ -172,6 +172,11 @@ if [ -n "$LIBERI" ] && [ "$LIBERI" -lt 3000 ]; then
 fi
 
 wait_for_network -1
+# The image adds it, and the line may have dropped while it was being built: without it
+# every installation below fails, five starts in a row.
+flatpak remote-add --system --if-not-exists flathub \
+    https://dl.flathub.org/repo/flathub.flatpakrepo >> /var/log/skillfish-flatpaks.log 2>&1 \
+    || log "WARNING: Flathub could not be added"
 scrivi_stato 0 0 "inizio"
 
 for i in "${!IDS[@]}"; do

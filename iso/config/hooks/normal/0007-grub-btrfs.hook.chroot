@@ -1,10 +1,15 @@
 #!/bin/bash
 # grub-btrfs is not packaged in Debian -> install from source (Antynea/grub-btrfs).
+# ⚠️ One commit, the one on our machines: whatever upstream had that day used to end up
+# in the image. And a failure stops the build: without it no restore point is in the
+# boot menu, and who needs one finds out when the system does not start.
+COMMIT=efece5eeb292a52a93dde8cabb6dde40a04e1b1a
 echo "[grub-btrfs] installing from source"
 TMP=$(mktemp -d); cd "$TMP"
-if git clone --depth 1 https://github.com/Antynea/grub-btrfs.git; then
-    cd grub-btrfs
-    make install && echo "[grub-btrfs] installed" || echo "[grub-btrfs] make install failed (non-fatal)"
+if git init -q grub-btrfs && cd grub-btrfs \
+        && git fetch -q --depth 1 https://github.com/Antynea/grub-btrfs.git "$COMMIT" \
+        && git checkout -q FETCH_HEAD && make install && [ -x /etc/grub.d/41_snapshots-btrfs ]; then
+    echo "[grub-btrfs] installed"
     # grub-btrfsd stays OFF and masked, on purpose (issue #29): it failed at
     # every boot with "Error during grub menu creation" and the pre-update
     # snapshot did not show in the menu, so it was missing when needed. The
@@ -13,7 +18,8 @@ if git clone --depth 1 https://github.com/Antynea/grub-btrfs.git; then
     systemctl disable grub-btrfsd 2>/dev/null || true
     systemctl mask grub-btrfsd 2>/dev/null || true
 else
-    echo "[grub-btrfs] clone failed (non-fatal)"
+    echo "[grub-btrfs] NOT INSTALLED: the image would have no restore points in the boot menu" >&2
+    exit 1
 fi
 cd /; rm -rf "$TMP"
 true

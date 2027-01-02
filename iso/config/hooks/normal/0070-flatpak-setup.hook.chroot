@@ -8,8 +8,9 @@ set -e
 # other things held a Ryujinx id dead for months and failed silently. Now the
 # service, the list and the window that asks come from the skillfish-primo-avvio
 # package, so they are fixed with an update instead of a new ISO.
+# A failure stops the build: an image without it looks fine and installs no browser.
 flatpak remote-add --system --if-not-exists flathub \
-    https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
+    https://dl.flathub.org/repo/flathub.flatpakrepo
 
 # The service is enabled by the package postinst; here we only check that it
 # arrived, because without it a freshly installed system is left without Steam
