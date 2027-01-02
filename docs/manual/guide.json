@@ -2476,6 +2476,12 @@
          ]
         },
         {
+         "note": {
+          "it": "Se Steam è già aperto sul desktop, una finestra ti chiede se chiuderlo: se hai un gioco in corso salva prima, poi premi **Sì**. Senza chiuderlo la console non può partire.",
+          "en": "If Steam is already open on the desktop, a window asks whether to close it: if a game is running save first, then press **Yes**. The console cannot start without closing it."
+         }
+        },
+        {
          "p": {
           "it": "Per partire sempre così, nella schermata dove scrivi la password scegli in basso la sessione **SkillFishOS Console**.",
           "en": "To always start like this, on the screen where you type the password choose the session **SkillFishOS Console** at the bottom."
@@ -3400,8 +3406,8 @@
             "en": "There is no sound."
            },
            {
-            "it": "Premi l'icona dell'altoparlante in basso a destra e scegli l'uscita giusta. Con un adattatore attivo verso HDMI l'audio non passa: usane uno passivo, le cuffie Bluetooth o una scheda audio USB.",
-            "en": "Press the speaker icon at the bottom right and choose the right output. Sound does not go through an active adapter to HDMI: use a passive one, Bluetooth headphones or a USB sound card."
+            "it": "Premi l'icona dell'altoparlante in basso a destra e scegli l'uscita giusta. Con un adattatore attivo verso HDMI l'audio non passa: usane uno passivo, le cuffie Bluetooth o una scheda audio USB. Se spegni lo schermo HDMI che hai scelto, l'audio passa all'altra uscita collegata e torna indietro quando lo riaccendi.",
+            "en": "Press the speaker icon at the bottom right and choose the right output. Sound does not go through an active adapter to HDMI: use a passive one, Bluetooth headphones or a USB sound card. If you turn off the HDMI display you chose, the sound goes to the other output connected and comes back when you turn it on again."
            }
           ],
           [
@@ -4673,8 +4679,8 @@
             "en": "ttm.pages_limit, ttm.page_pool_size"
            },
            {
-            "it": "Memoria di sistema usabile dalla GPU, in pagine da 4 KiB (3538944 = 13,5 GiB).",
-            "en": "System memory the GPU may use, in 4 KiB pages (3538944 = 13.5 GiB)."
+            "it": "Memoria di sistema usabile dalla GPU, in pagine da 4 KiB (3538944 = 13,5 GiB). Le immagini 26.06 scrivevano 1572864 (6 GiB) in `/etc/default/grub`: l'aggiornamento lo toglie una volta sola.",
+            "en": "System memory the GPU may use, in 4 KiB pages (3538944 = 13.5 GiB). The 26.06 images wrote 1572864 (6 GiB) in `/etc/default/grub`: the update takes it out, once."
            }
           ]
          ]
@@ -5145,8 +5151,8 @@
         },
         {
          "p": {
-          "it": "• Sessione firmata di 8 ore in un cookie `HttpOnly; Secure; SameSite=Strict`; **Esci** la revoca sul server.",
-          "en": "• Signed 8-hour session in an `HttpOnly; Secure; SameSite=Strict` cookie; **Log out** revokes it on the server."
+          "it": "• Sessione firmata di 8 ore in un cookie `HttpOnly; Secure; SameSite=Strict`; **Esci** la revoca sul server. Un terminale, un desktop remoto o un grafico aperto si chiude entro 5 secondi da quando la sessione finisce o la sua scheda viene spenta.",
+          "en": "• Signed 8-hour session in an `HttpOnly; Secure; SameSite=Strict` cookie; **Log out** revokes it on the server. An open terminal, remote desktop or graph closes within 5 seconds from the end of the session, or when its card is turned off."
          }
         },
         {

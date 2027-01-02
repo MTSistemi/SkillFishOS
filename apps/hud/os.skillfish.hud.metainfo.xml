@@ -73,15 +73,15 @@
   <releases>
     <release version="26.12.8" date="2026-12-31">
       <description>
-        <p>On a machine without Bluetooth the panel stayed an empty square in the corner. It now appears at once.</p>
-        <p xml:lang="it">Su una macchina senza Bluetooth il pannello restava un quadratino vuoto nell'angolo. Ora compare subito.</p>
-        <p xml:lang="fr">Sur une machine sans Bluetooth, le panneau restait un petit carré vide dans le coin. Il s'affiche maintenant tout de suite.</p>
-        <p xml:lang="es">En un equipo sin Bluetooth el panel se quedaba en un cuadradito vacío en la esquina. Ahora aparece enseguida.</p>
-        <p xml:lang="pt">Numa máquina sem Bluetooth o painel ficava um quadradinho vazio no canto. Agora aparece logo.</p>
-        <p xml:lang="de">Auf einem Rechner ohne Bluetooth blieb die Anzeige ein leeres Quadrat in der Ecke. Jetzt erscheint sie sofort.</p>
-        <p xml:lang="pl">Na komputerze bez Bluetooth panel pozostawał pustym kwadracikiem w rogu. Teraz pojawia się od razu.</p>
-        <p xml:lang="ru">На компьютере без Bluetooth панель оставалась пустым квадратиком в углу. Теперь она появляется сразу.</p>
-        <p xml:lang="uk">На комп'ютері без Bluetooth панель лишалася порожнім квадратиком у кутку. Тепер вона з'являється одразу.</p>
+        <p>On a machine without Bluetooth the panel stayed an empty square in the corner. It now appears at once. On the BC-250 a new line shows the 12 V input, the amperes of the GPU and the temperature of the voltage regulators.</p>
+        <p xml:lang="it">Su una macchina senza Bluetooth il pannello restava un quadratino vuoto nell'angolo. Ora compare subito. Sulla BC-250 una riga nuova mostra i 12 V in ingresso, gli ampere della GPU e la temperatura dei regolatori di tensione.</p>
+        <p xml:lang="fr">Sur une machine sans Bluetooth, le panneau restait un petit carré vide dans le coin. Il s'affiche maintenant tout de suite. Sur la BC-250, une nouvelle ligne montre l'entrée 12 V, les ampères du GPU et la température des régulateurs de tension.</p>
+        <p xml:lang="es">En un equipo sin Bluetooth el panel se quedaba en un cuadradito vacío en la esquina. Ahora aparece enseguida. En la BC-250 una línea nueva muestra la entrada de 12 V, los amperios de la GPU y la temperatura de los reguladores de tensión.</p>
+        <p xml:lang="pt">Numa máquina sem Bluetooth o painel ficava um quadradinho vazio no canto. Agora aparece logo. Na BC-250 uma linha nova mostra a entrada de 12 V, os amperes da GPU e a temperatura dos reguladores de tensão.</p>
+        <p xml:lang="de">Auf einem Rechner ohne Bluetooth blieb die Anzeige ein leeres Quadrat in der Ecke. Jetzt erscheint sie sofort. Auf der BC-250 zeigt eine neue Zeile den 12-V-Eingang, den Strom der GPU und die Temperatur der Spannungsregler.</p>
+        <p xml:lang="pl">Na komputerze bez Bluetooth panel pozostawał pustym kwadracikiem w rogu. Teraz pojawia się od razu. Na BC-250 nowy wiersz pokazuje wejście 12 V, prąd GPU i temperaturę regulatorów napięcia.</p>
+        <p xml:lang="ru">На компьютере без Bluetooth панель оставалась пустым квадратиком в углу. Теперь она появляется сразу. На BC-250 новая строка показывает вход 12 В, ток GPU и температуру регуляторов напряжения.</p>
+        <p xml:lang="uk">На комп'ютері без Bluetooth панель лишалася порожнім квадратиком у кутку. Тепер вона з'являється одразу. На BC-250 новий рядок показує вхід 12 В, струм GPU і температуру регуляторів напруги.</p>
       </description>
     </release>
     <release version="26.12.3" date="2026-12-07">

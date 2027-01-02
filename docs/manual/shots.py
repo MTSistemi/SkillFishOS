@@ -55,7 +55,7 @@ from PyQt6.QtCore import QPoint                                                 
 from PyQt6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QLabel,  # noqa: E402
                              QLineEdit, QScrollArea, QTabBar, QWidget)
 
-for module in ("i18n", "palette"):      # the ones of this tree, before a program puts the installed ones in front
+for module in ("i18n", "palette", "hud_dati"):      # the ones of this tree, before a program puts the installed ones in front
     importlib.import_module(module)
 app = QApplication(["manual"])
 
