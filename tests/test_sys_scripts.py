@@ -1142,3 +1142,11 @@ def test_the_crash_socket_is_held_up_for_people_only(box, uid, held):
     assert r.returncode == 0
     link = early / "sockets.target.upholds/drkonqi-coredump-launcher.socket"
     assert (os.path.islink(link) and os.readlink(link) == "/dev/null") is held
+
+
+def test_the_running_managers_of_the_system_read_the_new_generator():
+    """Without it the journal goes on filling after the upgrade, until the next restart."""
+    text = (ROOT / "scripts/build-debs-ci.sh").read_text(encoding="utf-8")
+    loop = text[text.index("for M in $(systemctl list-units --plain --no-legend 'user@*.service'"):]
+    loop = loop[:loop.index("done")]
+    assert '"$U" -lt 1000' in loop and 'systemctl reload "$M"' in loop
