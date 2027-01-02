@@ -649,6 +649,31 @@ def test_zerotier_is_installed_from_its_own_archive_with_the_key_we_ship(dash, m
     assert started[0][:2] == ("hub", "ZeroTier") and started[0][2][1][-1] == "zerotier-one"
 
 
+def test_a_zerotier_network_without_a_name_is_read_right(dash, monkeypatch):
+    nets = [{"id": "a" * 16, "nwid": "a" * 16, "name": "", "mac": "02:00", "status": "REQUESTING_CONFIGURATION", "assignedAddresses": []},
+            {"nwid": "b" * 16, "name": "two words", "status": "OK", "assignedAddresses": ["10.0.0.2/24", "fd00::1/64"]}]
+    asked = []
+
+    def run(cmd, **k):
+        asked.append(cmd)
+        return types.SimpleNamespace(stdout=json.dumps(nets) if "listnetworks" in cmd else "200 info abcdef0123 1.14.0 ONLINE")
+    monkeypatch.setattr(dash.shutil, "which", lambda n: "/usr/sbin/" + n)
+    monkeypatch.setattr(dash.subprocess, "run", run)
+    s = dash.zt_status()
+    assert [(n["name"], n["status"], n["ip"]) for n in s["networks"]] == [
+        ("", "REQUESTING_CONFIGURATION", "-"), ("two words", "OK", "10.0.0.2, fd00::1")]
+    assert s["online"] and ["zerotier-cli", "-j", "listnetworks"] in asked
+
+
+def test_a_studio_that_does_not_answer_has_not_finished_downloading(dash, monkeypatch):
+    monkeypatch.setattr(dash, "_unsloth_key", lambda: "k")
+    monkeypatch.setattr(dash, "_studio_up", lambda: True)
+    for said, answered in ((None, False), ({"_error": 500}, False), ({"downloads": []}, True)):
+        monkeypatch.setattr(dash, "_studio", lambda *a, **k: said)
+        d = dash.ai_downloads()
+        assert d["answered"] is answered and d["downloads"] == []
+
+
 def test_an_archive_of_zerotier_already_there_is_left_alone(dash, tmp_path):
     (tmp_path / "sources.list.d").mkdir()
     old = tmp_path / "sources.list.d/zerotier.list"

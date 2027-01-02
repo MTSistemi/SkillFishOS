@@ -306,7 +306,8 @@ async function caricaGov(){
 $("#govcb").onchange=async e=>{ const x=await api("/api/tuner/gov",{azione:"attiva",on:e.target.checked}); if(!x.ok) toast(x.error); setTimeout(caricaGov,1500); };
 // Apply = trial with countdown. The board may hang: the old curve stays on disk.
 let provaTimer=null, provaResto=0;
-async function provaFine(tieni){ clearInterval(provaTimer); provaTimer=null; $("#prova").style.display="none"; $("#gpuapply").disabled=false;
+async function provaFine(tieni){ if(!provaTimer) return;   // answered already: the last second and the button can come together
+  clearInterval(provaTimer); provaTimer=null; $("#prova").style.display="none"; $("#gpuapply").disabled=false;
   const x=await api("/api/tuner/gov",{azione:tieni?"conferma":"annulla"});
   toast(!x.ok?x.error:tieni?C("applied"):C("cancelled: the previous curve is back")); toccata=false; $("#gpunota").textContent=""; setTimeout(caricaGov,2000); }
 $("#provasi").onclick=()=>provaFine(true); $("#provano").onclick=()=>provaFine(false);

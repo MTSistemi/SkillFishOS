@@ -3254,9 +3254,11 @@ def ai_download(repo, variant):
 
 def ai_downloads():
     key = _unsloth_key()
-    if not key or not _studio_up():
-        return {"ok": True, "downloads": []}
-    att = (_studio("/api/hub/active-downloads", key=key, t=6) or {}).get("downloads") or []
+    # answered: an empty list of a Studio that is busy, or off, is not "all downloaded"
+    said = _studio("/api/hub/active-downloads", key=key, t=6) if key and _studio_up() else None
+    if not said or said.get("_error"):
+        return {"ok": True, "downloads": [], "answered": False}
+    att = said.get("downloads") or []
     out = []
     for d in att:
         repo = d.get("repo_id") or ""
@@ -3268,7 +3270,7 @@ def ai_downloads():
         pct = int(100.0 * done / tot) if tot else None
         out.append({"repo_id": repo, "variant": d.get("variant"), "state": d.get("state"),
                     "percent": pct, "downloaded_bytes": done, "total_bytes": tot})
-    return {"ok": True, "downloads": out}
+    return {"ok": True, "downloads": out, "answered": True}
 
 
 def _unsloth_cached():
@@ -3885,7 +3887,7 @@ def _zt(args):
         if not re.match(r"^[0-9a-fA-F]{16}$", a):  # only 16-hex network IDs
             return ""
     try:
-        return subprocess.run(["zerotier-cli"] + list(args), capture_output=True,
+        return subprocess.run(["zerotier-cli"] + (["-j"] if args[0] == "listnetworks" else []) + list(args), capture_output=True,
                               text=True, timeout=8).stdout.strip()
     except Exception:
         return ""
@@ -3901,12 +3903,16 @@ def zt_status():
     parts = info.split()
     address = parts[2] if len(parts) > 2 else ""
     nets = []
-    for ln in _zt(["listnetworks"]).splitlines():
-        p = ln.split()
-        # 200 listnetworks <nwid> <name> <mac> <status> <type> <dev> <ips>
-        if len(p) >= 8 and p[1] == "listnetworks" and p[2] != "<nwid>":
-            ip = p[8] if len(p) > 8 else "-"
-            nets.append({"nwid": p[2], "name": p[3], "status": p[5], "ip": ip})
+    # As JSON: in the columns a network with no name yet, or with a space in it, moved
+    # all the others, and the page showed the address of the card as the state.
+    try:
+        rows = json.loads(_zt(["listnetworks"]) or "[]")
+    except ValueError:
+        rows = []
+    for n in rows if isinstance(rows, list) else []:
+        if isinstance(n, dict) and (n.get("nwid") or n.get("id")):
+            nets.append({"nwid": n.get("nwid") or n["id"], "name": n.get("name") or "", "status": n.get("status") or "",
+                         "ip": ", ".join(str(a).split("/")[0] for a in n.get("assignedAddresses") or []) or "-"})
     return {"ok": True, "installed": True, "address": address, "online": "ONLINE" in info, "networks": nets}
 
 

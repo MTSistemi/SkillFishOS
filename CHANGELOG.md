@@ -43,6 +43,11 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - The Dolby package works with several versions of WirePlumber, the one of Debian 13 included, and no longer holds back its updates. Its two files moved out of `/etc`.
 
 ### Fixed
+- Hub in the browser: Flatpak applications can be installed and removed (the answer was "Invalid name.") and the installed ones are shown as such. The size was a thousand times too large.
+- Fan, in the browser: what is changed in the three boxes survives opening another one, renaming a sensor no longer erases the names of the others, and a PWM test that could not run is not told as a fan that does not answer.
+- Fan: the values written by hand in the configuration stay there when a page saves, and a service that does not start is said, instead of "applied".
+- Remote Manager, AI: an update that fails says so and leaves its last lines on the page; a download is no longer "finished" when Studio just does not answer; a context length written by hand, and the lack of a chosen model, are shown as they are instead of being overwritten.
+- Remote Manager: ZeroTier networks without a name yet are read correctly, the telemetry page follows the chosen language, and *Keep* pressed in the last second of a curve trial is no longer followed by the way back.
 - Snapshots, from the USB stick: an encrypted disk still closed is named, with what to do, instead of "there are no snapshots" (`skillfish-rollback --disks` too).
 - Snapshots, on a system installed on ext4: it says there are none to go back to, instead of promising one before every update.
 - GRUB updated between a restore and the restart: the machine went on starting the system just left, and would not have started at all once that was discarded.

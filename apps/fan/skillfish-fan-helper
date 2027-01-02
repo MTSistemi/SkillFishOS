@@ -95,7 +95,10 @@ def pulisci(d):
         if curva[i][1] < curva[i - 1][1]:
             curva[i][1] = curva[i - 1][1]
 
-    p = d.get("predittivo") or {}
+    # Who saves from a page sends the fields that page has: the others stay as they are
+    # in the file, or a value written by hand was lost at the first Apply.
+    saved = leggi_json(CONF).get("predittivo")
+    p = dict(saved if isinstance(saved, dict) else {}, **(d.get("predittivo") or {}))
     pulito = {
         "attivo": bool(d.get("attivo")),
         "pwm": _chiave(d.get("pwm") or ""),
@@ -134,6 +137,23 @@ def complete(d):
     output, sources = hwmon.suggested(canali, uscite)
     chosen = d.get("pwm") if isinstance(d.get("pwm"), str) else ""
     return dict(d, pwm=hwmon.right_output(chosen, canali, uscite) or output, sorgente=d.get("sorgente") or sources)
+
+
+def leggi_json(percorso):
+    try:
+        with io.open(percorso, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def start_service():
+    """Starts the service now and at every start, and sees that it stays up."""
+    rc = subprocess.call(["systemctl", "enable", "--now", SERVIZIO])
+    time.sleep(1)
+    if rc != 0 or subprocess.call(["systemctl", "is-active", "--quiet", SERVIZIO]) != 0:
+        errore("The fan control did not start: the reason is in the logs.")
 
 
 def scrivi_json(percorso, dati):
@@ -258,7 +278,7 @@ def main():
         # The daemon notices the changed file by itself (it checks the date), but
         # if it is off it must be started: who saves a curve expects it to apply.
         if c["attivo"]:
-            subprocess.call(["systemctl", "enable", "--now", SERVIZIO])
+            start_service()
         print("OK")
         return 0
 
@@ -269,11 +289,15 @@ def main():
             errore("Invalid request.")
         if not isinstance(d, dict):
             errore("Invalid request.")
-        pulite = {}
+        # Added to the ones there are: the page in the browser sends the one that
+        # changed, and the others disappeared. An empty name takes it away.
+        pulite = leggi_json(ETICHETTE)
         for k, v in list(d.items())[:200]:
             k2 = _chiave(k)
-            if k2 and isinstance(v, str) and v.strip():
-                pulite[k2] = v.strip()[:40]
+            if k2 and isinstance(v, str):
+                pulite.pop(k2, None)
+                if v.strip():
+                    pulite[k2] = v.strip()[:40]
         scrivi_json(ETICHETTE, pulite)
         print("OK")
         return 0
@@ -287,7 +311,7 @@ def main():
 
     if azione in ("accendi", "spegni"):
         if azione == "accendi":
-            subprocess.call(["systemctl", "enable", "--now", SERVIZIO])
+            start_service()
         else:
             subprocess.call(["systemctl", "disable", "--now", SERVIZIO])
         print("OK")
