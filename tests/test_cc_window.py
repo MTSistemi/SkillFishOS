@@ -812,9 +812,38 @@ def test_the_emulators_page_is_not_drawn_twice(window, monkeypatch):
 
 
 # ----------------------------------------------------------------- snapshots --
+HERE_ALL_RIGHT = {"fs": "", "live": False, "chiusi": []}
+
+
+def snapshots_page(window, monkeypatch, **where):
+    snapshots = module("snapshots")
+    monkeypatch.setattr(snapshots, "leggi_tutto", lambda: (
+        [], ("1", "2"), snapshots.DaParte(), {}, None, None, [], None, dict(HERE_ALL_RIGHT, **where)))
+    s = window("snapshots").pagine["snapshots"]
+    spin(s.scelta_bersaglio.isEnabled)
+    spin(lambda: s.lista.count())
+    return s, s.lista.itemAt(0).widget().text()
+
+
+def test_a_system_without_snapshots_promises_none(window, monkeypatch):
+    s, text = snapshots_page(window, monkeypatch, fs="ext4")
+    assert "ext4" in text and not s.bcrea.isEnabled() and not s.schede.isTabEnabled(1)
+
+
+def test_a_closed_disk_is_not_a_disk_without_snapshots(window, monkeypatch):
+    s, text = snapshots_page(window, monkeypatch, live=True, chiusi=["/dev/sda3"])
+    assert not s.chiuso.isHidden() and "/dev/sda3" in s.chiuso_testo.text()
+    assert "btrfs" not in text and not s.bcrea.isEnabled()
+
+
+def test_the_normal_system_sees_neither_notice(window, monkeypatch):
+    s, _text = snapshots_page(window, monkeypatch)
+    assert s.chiuso.isHidden() and s.bcrea.isEnabled() and s.schede.isTabEnabled(1)
+
+
 def test_a_snapshot_is_made_off_the_gui_thread(window, monkeypatch):
     snapshots = module("snapshots")
-    empty = ([], None, snapshots.DaParte(), {}, None, None, [], None)
+    empty = ([], None, snapshots.DaParte(), {}, None, None, [], None, HERE_ALL_RIGHT)
     threads = []
     monkeypatch.setattr(snapshots, "leggi_tutto", lambda: threads.append(threading.current_thread()) or empty)
     monkeypatch.setattr(snapshots.QInputDialog, "getText", lambda *a: ("before a test", True))
@@ -840,7 +869,7 @@ def test_the_running_system_cannot_be_discarded(window, monkeypatch):
     snapshots = module("snapshots")
     aside = snapshots.DaParte(["@-rotto-20261229-200000"])
     aside.in_uso = True
-    monkeypatch.setattr(snapshots, "leggi_tutto", lambda: ([], None, aside, {}, None, None, [], None))
+    monkeypatch.setattr(snapshots, "leggi_tutto", lambda: ([], None, aside, {}, None, None, [], None, HERE_ALL_RIGHT))
     s = window("snapshots").pagine["snapshots"]
     spin(s.bcrea.isEnabled)
     back, discard = s.b_avviso

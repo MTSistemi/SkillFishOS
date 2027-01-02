@@ -46,7 +46,8 @@ PROVA=0
 TOGLI="amdgpu.bc250_cc_write_mode=3 amdgpu.bc250_cc_write_mode=1 amdgpu.bc250_cc_write_mode=2 amdgpu.bc250_cc_write_mode=4 ttm.pages_limit=1572864 ttm.page_pool_size=1572864 ttm.pages_limit=3538944 ttm.page_pool_size=3538944 tsc=directsync"
 
 prodotto=$(cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null || echo "")
-if [ "$prodotto" = "AMD BC-250" ]; then
+# A modified BIOS can have lost that name: then the processor and the GPU say it.
+if [ "$prodotto" = "AMD BC-250" ] || /usr/local/bin/skillfish-is-bc250 2>/dev/null; then
     [ "$PROVA" = 1 ] && echo "this IS a BC-250: nothing is removed"
     exit 0
 fi

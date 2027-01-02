@@ -83,6 +83,49 @@ def test_going_back_needs_a_restore(disk):
     assert (disk / "@").is_dir()
 
 
+@pytest.fixture
+def esp(tmp_path, monkeypatch):
+    """What grub-install writes while the system set aside is the one running."""
+    f = tmp_path / "efi/EFI/debian/grub.cfg"
+    f.parent.mkdir(parents=True)
+    f.write_text("search.fs_uuid 1234 root\nset prefix=($root)'/%s/boot/grub'\nconfigfile $prefix/grub.cfg\n" % NAME)
+    monkeypatch.setenv("SKF_ESP", str(tmp_path / "efi"))
+    return f
+
+
+def test_grub_updated_before_the_restart_still_starts_the_system_restored(disk, esp, monkeypatch):
+    monkeypatch.setenv("RUNNING", NAME)
+    assert run(TOOL, "--after-apt").returncode == 0
+    assert "'/@/boot/grub'" in esp.read_text()
+
+
+def test_an_ordinary_update_leaves_the_efi_partition_alone(disk, esp):
+    before = esp.read_text()
+    assert run(TOOL, "--after-apt").returncode == 0
+    assert esp.read_text() == before
+
+
+def test_what_is_discarded_is_not_what_starts(disk, esp):
+    (disk / NAME).mkdir()
+    assert run(TOOL, "--pulisci").returncode == 0
+    assert NAME not in esp.read_text() and deleted(disk) == [NAME]
+
+
+def test_an_encrypted_disk_still_closed_is_said(disk, tmp_path):
+    fake = tmp_path / "bin"
+    (fake / "blkid").write_text('#!/bin/bash\ncase "$*" in *LUKS*) echo /dev/sda3; echo /dev/sdb3 ;; esac\n')
+    (fake / "lsblk").write_text('#!/bin/bash\necho part\n[ "${!#}" = /dev/sdb3 ] && echo crypt\nexit 0\n')
+    for name in ("blkid", "lsblk"):
+        (fake / name).chmod(0o755)
+    said = run(TOOL, "--dischi").stdout
+    assert "/dev/sda3" in said and "/dev/sdb3" not in said and "cryptsetup" in said
+
+
+def test_a_root_without_snapshots_is_said(disk, tmp_path):
+    (tmp_path / "bin/findmnt").write_text("#!/bin/bash\ncase \"$*\" in *FSTYPE*) echo ext4 ;; *) echo /dev/fake ;; esac\n")
+    assert "SENZA\text4" in run(READER).stdout.splitlines()
+
+
 def test_going_back_swaps_the_two(disk):
     (disk / "@" / "new").write_text("")
     (disk / "@-rotto-20261229-200000").mkdir()
