@@ -49,7 +49,8 @@ set -u
 #
 # 12: Bluetooth decided by conky at run time (see b_bluetooth). Raising the
 #     number is what rewrites the configurations that lost the section.
-VERSIONE=13
+# 14: conky no longer rereads the file by itself (see disable_auto_reload).
+VERSIONE=14
 VAL=/usr/local/bin/skillfish-hud-val
 OUT="${1:-$HOME/.config/conky/skillfish.conf}"
 PREF="${SKILLFISH_HUD_PREF:-$HOME/.config/skillfish/hud.json}"
@@ -295,6 +296,9 @@ cat <<TESTA
 -- parent process exits, systemd considers the service finished and cleans up the
 -- whole group, killing the child too.
 background = false,
+-- Conky can die while it rereads this file (XAllocColor inside the reload). Whoever
+-- writes it, the editor, the web panel or the theme, starts conky again anyway.
+    disable_auto_reload = true,
     double_buffer = true,
     update_interval = $INTERVALLO,
     cpu_avg_samples = 2,
