@@ -2966,6 +2966,42 @@
        ]
       },
       {
+       "id": "rm-theme",
+       "title": {
+        "it": "Cambiare il tema del desktop",
+        "en": "Changing the theme of the desktop"
+       },
+       "blocks": [
+        {
+         "steps": [
+          {
+           "do": {
+            "it": "Nel riquadro **Stato sistema**, sulla riga **Tema del desktop**, premi **Cambia**.",
+            "en": "In the **System status** box, on the line **Desktop theme**, press **Change**."
+           },
+           "shot": "web-theme",
+           "mark": {
+            "it": "Cambia",
+            "en": "Change"
+           }
+          },
+          {
+           "do": {
+            "it": "Premi il disegno del tema che ti piace.",
+            "en": "Press the picture of the theme you like."
+           },
+           "shot": "web-theme",
+           "mark": "Coral",
+           "then": {
+            "it": "Il desktop sulla scheda cambia colore in pochi secondi, e questa pagina con lui. Se leggi che non c'è nessun desktop aperto, entra prima nella sessione sulla scheda.",
+            "en": "The desktop on the board changes colour in a few seconds, and this page with it. If it says that no desktop is open, log in on the board first."
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
        "id": "rm-away",
        "title": {
         "it": "Usarlo da fuori casa",

@@ -35,7 +35,7 @@ The same package holds four more themes. They have simple icons for the system a
 | **SkillFish Medusa** | dark, indigo and violet | 26.12.8 |
 | **SkillFish Pearl** | light, white and ocean blue | 26.12.8 |
 
-Choose one in the Control Center, **Status**, where each has its picture, in **System Settings → Global Theme**, or from a terminal:
+Choose one in the Control Center, **Status**, where each has its picture, in the Remote Manager, card *System status*, in **System Settings → Global Theme**, or from a terminal:
 
 ```
 skillfish-theme coral        # steampunk, abyss, coral, medusa or pearl

@@ -99,6 +99,13 @@ var SF = (function () {
       try { localStorage.setItem(KEY, name); } catch (e) { /* it lasts for this page only */ }
       apply();
     },
+    // the desktop has another theme: its colours are asked again
+    refresh: function () {
+      var s = document.createElement("script");
+      s.src = "/api/theme.js?" + Date.now();
+      s.onload = function () { apply(); s.remove(); };
+      document.head.appendChild(s);
+    },
     // text into HTML, attributes included: names of apps, networks and folders are
     // written by somebody else
     esc: function (s) {

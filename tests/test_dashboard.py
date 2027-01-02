@@ -920,3 +920,33 @@ def test_what_is_out_of_place_is_asked_once_a_minute(dash, monkeypatch):
     dash._HEALTH["when"] -= 61
     monkeypatch.setattr(health, "findings", lambda: 1 / 0)
     assert dash.out_of_place() == []
+
+
+def test_the_theme_of_the_desktop_is_changed_by_its_user(server, dash, monkeypatch, tmp_path):
+    for name in ("abyss", "pearl"):
+        folder = tmp_path / ("org.skillfish." + name) / "contents/previews"
+        folder.mkdir(parents=True)
+        (folder / "preview.png").write_bytes(b"png " + name.encode())
+    monkeypatch.setitem(dash.CONFIG, "modules", {"status": True})
+    monkeypatch.setattr(dash, "LOOKS", str(tmp_path))
+    monkeypatch.setattr(dash, "THEME_CMD", str(tmp_path))
+    monkeypatch.setattr(dash, "hud_utente", lambda: "anna")
+    session = {}
+    done = []
+    monkeypatch.setattr(dash, "hud_ambiente", lambda user: session)
+    monkeypatch.setattr(dash, "hud_come_utente", lambda *a: done.append(a) or (0, ""))
+    cookie = "sfdash=" + dash.make_token(ME)
+    assert dash.desktop_themes()["themes"] == ["abyss", "pearl"]
+    assert ask(server, "GET", "/api/theme/picture?name=pearl", Cookie=cookie)[0] == 200
+    for name in ("coral", "../abyss", ""):
+        assert ask(server, "GET", "/api/theme/picture?name=" + name, Cookie=cookie)[0] == 404
+    assert ask(server, "GET", "/api/theme/picture?name=pearl")[0] == 401
+    assert ask(server, "POST", "/api/theme/desktop", '{"name": "pearl"}')[0] == 401
+    refused = dash.desktop_theme_set("pearl")
+    assert not refused["ok"] and "No desktop" in refused["error"] and done == []
+    session["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/run/user/1000/bus"
+    assert ask(server, "POST", "/api/theme/desktop", '{"name": "pearl"}', Cookie=cookie)[0] == 200
+    assert done == [("anna", [str(tmp_path), "pearl"], session)]
+    for name in ("coral", "--sync", None, ["pearl"]):
+        assert dash.desktop_theme_set(name)["ok"] is False
+    assert len(done) == 1
