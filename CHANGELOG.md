@@ -66,6 +66,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Hub on the web: removing a package says first which others go away with it; the Flatpak apps installed by a user (the emulators, for one) are shown as installed, updated and removed; an app just installed is shown as such at once.
 - Going back to a snapshot that was made under another name of the system (by `skillfish-move`, on trial or set aside) gave a system that did not start.
 - `skillfish-move` from the USB stick on an encrypted disk that was opened by hand under a name of its own: the new system could not open it at the start.
+- BC-250: the watts of the chip, CPU and GPU started again from zero every 65.5, in the HUD, over the games and in Monitor: 125 W of GPU were shown as 59, and a busy CPU made the whole chip go down to 3 W.
 - Half of the journal of a night on a BC-250 was one line of the KDE crash handler, tried again without end for root and the login screen, where it never runs. It no longer is.
 - New `skillfish-report`: one text with versions, settings of the board, errors and unclean
   shutdowns, to attach to a bug report. Names, network addresses and serial numbers are taken
