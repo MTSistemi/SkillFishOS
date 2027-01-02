@@ -404,8 +404,10 @@ def governor(helper, monkeypatch, tmp_path):
     monkeypatch.setattr(helper, "GOV_STATO", str(state))
     monkeypatch.setattr(helper, "GOV_PROVA", str(tmp_path / "trial.json"))
     monkeypatch.setattr(helper, "GOV_BUONO", str(tmp_path / "good.json"))
-    monkeypatch.setattr(helper, "gov_scrivi",
-                        lambda c, path=str(conf): open(path, "w").write(json.dumps(c)) and None)
+
+    def save(c, path=str(conf)):
+        pathlib.Path(path).write_text(json.dumps(c))
+    monkeypatch.setattr(helper, "gov_scrivi", save)
     monkeypatch.setattr(helper, "gov_leggi", lambda *a: json.loads(conf.read_text()))
     return g
 

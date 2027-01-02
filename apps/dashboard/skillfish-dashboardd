@@ -2263,8 +2263,8 @@ def hub_updates():
             m = re.match(r"Inst (\S+) \[([^\]]*)\] \(([^ ]+)", ln)
             if m:
                 ups.append({"backend": "apt", "pkg": m.group(1), "old": m.group(2), "new": m.group(3)})
-    except Exception:
-        pass
+    except (OSError, subprocess.SubprocessError) as e:      # the Flatpak ones can still be told
+        sys.stderr.write("dashboard: no list of updates from apt (%s)\n" % e)
     for flatpak, which in [(["flatpak"], "--system")] + [(flatpak_as(*u), "--user") for u in flatpak_users()]:
         try:
             out = subprocess.run(flatpak + [which, "remote-ls", "--updates", "--columns=application,version"],
@@ -3459,17 +3459,23 @@ def wol_enable(on):
 
 
 def wol_send(mac):
-    if not re.match(r"^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$", mac or ""):
+    """The packet a sleeping network card waits for: six FF and its address, sixteen times."""
+    if not re.fullmatch(r"([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}", str(mac or "")):
         return {"ok": False, "error": "Invalid MAC address."}
+    packet = b"\xff" * 6 + bytes.fromhex(re.sub("[:-]", "", mac)) * 16
     try:
-        return {**_ran(["wakeonlan", mac]), "mac": mac}
-    except (OSError, subprocess.SubprocessError) as e:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            for _ in range(3):           # nobody answers, and one may get lost
+                s.sendto(packet, ("255.255.255.255", 9))
+    except OSError as e:
         return {"ok": False, "error": str(e)}
+    return {"ok": True, "mac": mac}
 
 
 def power_schedule(action, minutes):
     try:
-        m = max(1, int(minutes))
+        m = max(1, min(int(minutes), 7 * 24 * 60))
     except Exception:
         m = 1
     args = {"cancel": ["-c"], "reboot": ["-r", "+%d" % m],

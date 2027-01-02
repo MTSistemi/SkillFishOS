@@ -106,6 +106,14 @@ def load_ratings():
     return out
 
 
+def said(ask):
+    """A field of the component: one that is damaged is empty, and the others still count."""
+    try:
+        return ask() or ""
+    except Exception:
+        return ""
+
+
 def _icon(c):
     """Return (remote_url, local_path)."""
     try:
@@ -292,25 +300,10 @@ def build():
                 remote, local = _icon(c)
                 if backend == "apt" and pkgid in ours and not remote and not os.path.isfile(local):
                     local = _icon_from_name(OUR_ICONS.get(pkgid, pkgid))
-                lic = dev = home = ""
-                try:
-                    lic = c.get_project_license() or ""
-                except Exception:
-                    pass
-                try:
-                    d = c.get_developer()
-                    dev = (d.get_name() if d else "") or ""
-                except Exception:
-                    pass
-                try:
-                    home = c.get_url(AS.UrlKind.HOMEPAGE) or ""
-                except Exception:
-                    pass
-                keywords = ""
-                try:
-                    keywords = " ".join(c.get_keywords() or [])
-                except Exception:
-                    pass
+                lic = said(c.get_project_license)
+                dev = said(lambda: c.get_developer().get_name())
+                home = said(lambda: c.get_url(AS.UrlKind.HOMEPAGE))
+                keywords = " ".join(said(c.get_keywords))
                 installed = False
                 ver = ""
                 size = 0

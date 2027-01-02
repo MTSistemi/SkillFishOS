@@ -378,7 +378,7 @@ def disk(tool, tmp_path, monkeypatch):
     monkeypatch.setattr(tool, "running", lambda: ("/dev/x", "@"))
     real = tool.run
     monkeypatch.setattr(tool, "run", lambda *c, **k: subprocess.CompletedProcess(c, 0, "1234\n") if c[0] in ("blkid", "btrfs") else real(*c, **k))
-    monkeypatch.setattr(tool, "delete_subvolume", lambda path: shutil.rmtree(path))
+    monkeypatch.setattr(tool, "delete_subvolume", shutil.rmtree)
     return top
 
 

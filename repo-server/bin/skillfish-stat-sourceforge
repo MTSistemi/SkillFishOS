@@ -11,6 +11,7 @@ the page just reads the ready-made result.
 The result goes to OVH, in .sfstats/sf-dettaglio.json, next to the statistics
 database.
 """
+import contextlib
 import json
 import pathlib
 import re
@@ -102,10 +103,8 @@ def carica_su_ovh(testo):
     with s.open(REMOTO + ".nuovo", "w") as f:
         f.write(testo)
     # last-moment replacement: the page must never read a half-written file
-    try:
+    with contextlib.suppress(IOError):   # the first time there is nothing to replace
         s.remove(REMOTO)
-    except IOError:
-        pass
     s.rename(REMOTO + ".nuovo", REMOTO)
     s.close()
     t.close()
