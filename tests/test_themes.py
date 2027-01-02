@@ -137,6 +137,42 @@ def test_what_the_generator_makes_is_what_is_kept(look, monkeypatch):
                 assert make.pal.contrast(hexa[key], hexa["BackgroundNormal"]) >= 3, (block[:30], key)
 
 
+def konsole(look):
+    text = (ROOT / "theme" / "konsole" / f"SkillFish{look}.colorscheme").read_text(encoding="utf-8")
+    return text, {k: "#%02x%02x%02x" % tuple(int(x) for x in v.split(",")) for k, v in re.findall(r"^\[(\w+)\]\nColor=([\d,]+)$", text, re.M)}
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_terminal_of_a_theme_can_be_read(look, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "system/usr/share/skillfish"))
+    spec = importlib.util.spec_from_file_location("make_theme", ROOT / "theme" / "make-theme.py")
+    make = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(make)
+    text, colours = konsole(look)
+    assert text == make.terminal(look.lower(), make.pal.OWN[look.lower()])
+    assert (ROOT / "theme/konsole" / f"SkillFish{look}.profile").read_text(encoding="utf-8") == make.profile(look.lower())
+    for key, colour in colours.items():
+        least = 3 if "Faint" in key or key == "Color7" else 4.5
+        if not key.startswith(("Background", "Color0")):
+            assert make.pal.contrast(colour, colours["Background"]) >= least, key
+
+
+@pytest.mark.parametrize("written, moves", [
+    (None, True), ("[MainWindow]\nState=AAA\n", True), ("[Desktop Entry]\nDefaultProfile=SkillFishSteampunk.profile\n", True),
+    ("[Desktop Entry]\nDefaultProfile=Mine.profile\n", False)])
+def test_a_terminal_profile_of_the_user_stays(tmp_path, monkeypatch, written, moves):
+    theme, ran = command(), []
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setattr(theme, "run", lambda *c: ran.append(c) or 0)
+    if written:
+        (tmp_path / "konsolerc").write_text(written)
+    theme.terminal("coral")
+    assert [c[-1] for c in ran] == (["SkillFishCoral.profile"] if moves else [])
+    for name in theme.THEMES:
+        profile = (ROOT / "theme/konsole" / f"SkillFish{name.capitalize()}.profile").read_text(encoding="utf-8")
+        assert (ROOT / "theme/konsole" / (re.search(r"^ColorScheme=(.*)$", profile, re.M).group(1) + ".colorscheme")).is_file()
+
+
 def test_only_our_colours_and_pictures_change(tmp_path, monkeypatch):
     theme = command()
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
@@ -149,6 +185,7 @@ def test_only_our_colours_and_pictures_change(tmp_path, monkeypatch):
     theme.take_along("abyss")
     assert (tmp_path / "conky" / "skillfish.conf").read_text() == "default_color = '2fb8a6', color3 = 'FF00AA'"
     assert not [c for c in ran if c[0] == "plasma-apply-wallpaperimage"]
+    assert [c[-1] for c in ran if "konsolerc" in c] == ["SkillFishAbyss.profile"]
     assert [c for c in ran if "kscreenlockerrc" in c and c[-1].endswith("SkillFishAbyss/contents/images/3840x2160.jpg")]
 
 

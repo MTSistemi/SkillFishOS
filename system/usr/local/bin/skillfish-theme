@@ -7,9 +7,9 @@
     skillfish-theme --hud FILE      give a HUD configuration the theme's colours
 
 Plasma changes colours, icons, panel and window borders by itself. It leaves
-behind the wallpaper, the lock screen, the HUD and the GTK colours, because
-every home has its own copy of those. They are taken along here, and only while
-they are still ours: a picture or a colour the user has chosen is not touched.
+behind the wallpaper, the lock screen, the HUD, the terminal and the GTK colours,
+because every home has its own copy of those. They are taken along here, and only
+while they are still ours: what the user has chosen is not touched.
 """
 import configparser
 import os
@@ -167,6 +167,20 @@ def accent(theme):
     run("kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", "AccentColor", rgb)
 
 
+def terminal(theme):
+    """Konsole opens in the colours of the theme, unless the user has a profile of their own."""
+    def name(key):
+        return f"SkillFish{key.capitalize()}.profile"
+    ini = configparser.RawConfigParser(strict=False, allow_no_value=True, delimiters=("=",))
+    try:
+        ini.read_string((config() / "konsolerc").read_text(encoding="utf-8", errors="replace"))
+    except (OSError, configparser.Error):
+        pass                             # never opened: nothing chosen
+    used = ini.get("Desktop Entry", "DefaultProfile", fallback=None)
+    if not used or used in map(name, THEMES):
+        run("kwriteconfig6", "--file", "konsolerc", "--group", "Desktop Entry", "--key", "DefaultProfile", name(theme))
+
+
 def take_along(theme):
     """What Plasma leaves behind."""
     data, home = THEMES[theme], config()
@@ -180,6 +194,7 @@ def take_along(theme):
     for version in ("gtk-3.0", "gtk-4.0"):
         rewrite(home / version / "gtk.css", GTK, theme)
     hud(home / "conky" / "skillfish.conf", theme)
+    terminal(theme)
     # the home has the accent of the theme before, and the accent beats the
     # colours of whatever theme comes after
     run("plasma-apply-colorscheme", "--accent-color", data["accent"])

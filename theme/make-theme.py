@@ -5,13 +5,15 @@ usage: make-theme.py [--pictures FOLDER] [name ...]
 
 The colours are those of system/usr/share/skillfish/palette.py: the desktop and our own
 windows cannot drift apart. From there come the colour scheme, the global theme and the
-icons. What is made is kept in the repository, so that building a package needs nothing.
+icons, and the colours of the terminal (those of Abyss too, which has nothing else from
+here). What is made is kept in the repository, so that building a package needs nothing.
 
 Icons: the folders and the small system icons are the drawings of Abyss in the colours of
 the theme. The applications have pictures (theme/looks/<name>/<subject>.webp), made with
 Z-Image Turbo, cut out here with the outline every icon has. Small ones, and any that is
-missing, are drawn like those of Abyss: a picture of 22 pixels is a dark spot. --pictures takes new ones from the 1024x1024 originals in
-FOLDER/<name>/<subject>.png, and the wallpaper from FOLDER/<name>/wallpaper.png. The fish is ours and is never redrawn.
+missing, are drawn like those of Abyss: a picture of 22 pixels is a dark spot. --pictures
+takes new ones from the 1024x1024 originals in FOLDER/<name>/<subject>.png, and the
+wallpaper from FOLDER/<name>/wallpaper.png. The fish is ours and is never redrawn.
 """
 import argparse
 import importlib.util
@@ -120,6 +122,28 @@ inactiveBackground={triple(pal.mix(window, deep, 0.12 if dark else 0.03))}
 inactiveBlend={triple(p['text2'])}
 inactiveForeground={triple(p['text2'])}
 """
+
+
+def terminal(name, p):
+    """The colours of Konsole. Each can be read on the background, yellow on white included;
+    on white "white" is a grey, or what a program writes in it would be gone."""
+    dark = p["dark"]
+    ground = pal.mix(p["bg"], "#000000", 0.14) if dark else "#ffffff"
+    end, less = ("#ffffff", 0.24) if dark else ("#000000", 0.18)
+    hues = [pal.readable(p[r], ground, 4.5) for r in ("bad", "good", "yellow", "blue", "violet", "teal")]
+    black = (pal.mix(ground, p["text"], 0.16), p["text3"]) if dark else (p["text"], p["text2"])
+    white = (pal.mix(p["text"], ground, 0.16), pal.mix(p["text"], end, 0.6)) if dark else (p["text3"], p["text2"])
+    rows = [("Background", ground, p["card"] if dark else p["card_hi"]), ("Foreground", p["text"], pal.mix(p["text"], end, 0.5)),
+            ("Color0", *black), *((f"Color{n}", c, pal.mix(c, end, less)) for n, c in enumerate(hues, 1)), ("Color7", *white)]
+    text = "".join(f"[{key}]\nColor={triple(a)}\n\n[{key}Faint]\nColor={triple(a if key == 'Background' else pal.mix(a, ground, 0.24))}\n\n"
+                   f"[{key}Intense]\nColor={triple(b)}\n\n" for key, a, b in rows)
+    return text + f"[General]\nDescription=SkillFish {name.capitalize()}\nOpacity=1\nWallpaper=\n"
+
+
+def profile(name):
+    """What Konsole opens with this theme."""
+    title = name.capitalize()
+    return f"[Appearance]\nColorScheme=SkillFish{title}\n\n[General]\nName=SkillFish {title}\nParent=FALLBACK/\n"
 
 
 def look(name):
@@ -365,8 +389,12 @@ def main():
     parser.add_argument("--pictures", type=pathlib.Path)
     parser.add_argument("names", nargs="*", default=[])
     options = parser.parse_args()
-    for name in options.names or THEMES:
-        make(name, options.pictures / name if options.pictures else None)
+    for name in options.names or ("abyss", *THEMES):
+        title = "SkillFish" + name.capitalize()
+        (HERE / "konsole" / (title + ".colorscheme")).write_bytes(terminal(name, pal.OWN[name]).encode())
+        (HERE / "konsole" / (title + ".profile")).write_bytes(profile(name).encode())
+        if name in THEMES:
+            make(name, options.pictures / name if options.pictures else None)
 
 
 if __name__ == "__main__":

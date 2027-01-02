@@ -41,9 +41,9 @@ Choose one in the Control Center, **Status**, where each has its picture, in **S
 skillfish-theme coral        # steampunk, abyss, coral, medusa or pearl
 ```
 
-To draw one more, see `theme/make-theme.py`: it makes the colors, the icons, the Kvantum style and the global theme from a handful of colors and a folder of pictures.
+To draw one more, see `theme/make-theme.py`: it makes the colors, the icons, the colors of the terminal and the global theme from a handful of colors and a folder of pictures.
 
-Wallpaper, lock screen, HUD and GTK programs follow. The login screen, GRUB and the boot splash are still brass.
+Wallpaper, lock screen, HUD, GTK programs and the terminal (Konsole, as long as you have no default profile of your own) follow. The login screen, GRUB and the boot splash are still brass.
 
 Since 26.12.8 our own programs follow too, and not only between our own themes: the Hub, the Control Center and the Remote Manager take their colours from whatever color scheme the desktop is using, light or dark. If you change it while they are open, the Hub repaints itself and the Control Center offers to open again on the section you were in.
 
