@@ -908,6 +908,7 @@ put $P 0644 system/usr/share/skillfish/steamconf.py                  usr/share/s
 # The answer of the AI engine while it is being written: the same two.
 put $P 0644 system/usr/share/skillfish/chat_stream.py                usr/share/skillfish/chat_stream.py
 # What comes first in a search of the Hub: its window and its web page.
+put $P 0644 system/usr/share/skillfish/apt_updates.py                usr/share/skillfish/apt_updates.py
 put $P 0644 system/usr/share/skillfish/hub_search.py                 usr/share/skillfish/hub_search.py
 for _l in system/usr/share/skillfish/i18n/*.json; do
   put $P 0644 "$_l" "usr/share/skillfish/i18n/$(basename "$_l")"
@@ -2352,6 +2353,7 @@ check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/hwmon.py 'def
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/steamconf.py 'def with_default'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/chat_stream.py 'def pieces'
 check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/hub_search.py 'def relevance'
+check skillfish-base_${VER}_all.deb          ./usr/share/skillfish/apt_updates.py 'def updates'
 # The fan. The daemon must contain its brakes: the emergency that does not go
 # through the curve, and the restore called by ExecStopPost. These are the two
 # lines that make the difference between a fan and a cooked board.

@@ -245,7 +245,7 @@ conta_aggiornamenti() {   # conta_aggiornamenti [dentro]
     echo "a transaction is running: not counting"; exit 0
   fi
   apt-get "${ATTESA[@]}" update >/dev/null 2>&1 || true
-  APT=$(apt-get -s full-upgrade 2>/dev/null | grep -c '^Inst ')
+  APT=$(python3 /usr/share/skillfish/apt_updates.py 2>/dev/null | grep -c .)
   FLAT=0; SNAP=0; FW=0
   if command -v flatpak >/dev/null 2>&1; then
     # ⚠️ THE LOCAL COPY IS REFRESHED FIRST. `remote-ls --updates` answers from the
