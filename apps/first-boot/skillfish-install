@@ -102,7 +102,7 @@ class Window(QWidget):
         self.on_show = on_show
         self.source, self.start_installer = source, start_installer or self.installer
         self.system, self.busy, self.output = None, False, ""
-        self.getting, self.release = None, None
+        self.getting, self.release, self.stays = None, None, []
         self.setWindowTitle("SkillFishOS")
         self.setWindowIcon(QIcon.fromTheme("skillfish-installer", QIcon(ICON)))
         self.resize(860, 700)
@@ -285,8 +285,10 @@ class Window(QWidget):
                 self.say(L("Cerco i sistemi installati…", "Looking for installed systems…"))
                 self.look()
                 return
-            if code == 0:
-                os.unlink(path)
+            if code:
+                self.trouble(L("Non riesco a controllare il file scaricato", "The downloaded file cannot be checked"), path, code)
+                return
+            os.unlink(path)
             self.trouble(L("Il file scaricato è rovinato", "The downloaded file is damaged"),
                          L("L'ho cancellato: riprova.", "It was deleted: try again."), code)
         self.run_tool("sha256sum", [path], end)
@@ -320,16 +322,20 @@ class Window(QWidget):
 
     def found(self, code, output):
         try:
-            systems = json.loads(output[output.index("["):]) if code == 0 else []
+            systems, wrong = json.loads(output[output.index("["):]) if code == 0 else [], code != 0
         except ValueError:
-            systems = []
-        if not systems and LIVE:
+            systems, wrong = [], True
+        if not systems and LIVE and not wrong:
             self.start_installer()
             return
         self.show()
         cards = []
         for s in systems:
             cards.append(self.closed(s) if s.get("locked") else self.keep(s))
+        if wrong and LIVE:
+            # not the installer by itself: whoever has a system here would think it cannot be kept
+            cards.append(self.card(L("Non sono riuscito a cercare i sistemi installati", "The installed systems could not be looked for"),
+                                   output.strip()[-600:], button(L("Riprova", "Try again"), self.look)))
         if LIVE:
             cards.append(self.card(
                 L("Installa da zero", "Install from scratch"),
@@ -387,7 +393,7 @@ class Window(QWidget):
         self.system = s
         self.say(L("Guardo che cosa c'è da portare…", "Looking at what there is to take along…"))
         self.page()
-        self.ask(["--look", "--check", "--json", "--disk", s["device"]], self.reviewed)
+        self.ask(["--look", "--check", "--json", "--disk", s["device"], "--subvolume", s["subvolume"]], self.reviewed)
 
     def reviewed(self, code, output):
         try:
@@ -407,6 +413,13 @@ class Window(QWidget):
             L("File personali, giochi e salvataggi: tutti, al loro posto", "Personal files, games and saves: all of them, where they are"),
             L("Flatpak, reti Wi-Fi, Bluetooth, stampanti e impostazioni", "Flatpaks, Wi-Fi networks, Bluetooth, printers and settings"),
             L("Programmi aggiunti da rimettere: {}", "Added programs to install again: {}").format(len(what["packages"]))]))]
+        # on the running system, where /home or /games are part of it
+        self.stays = [] if LIVE else what.get("inside", [])
+        if self.stays:
+            cards.append(self.card(L("Chiudi gli altri programmi", "Close the other programs"),
+                                   L("Su questo sistema {} non sta per conto suo: quello che salvi lì da adesso al riavvio resta nel sistema di prima. Chiudi i programmi e riavvia appena è finito.",
+                                     "On this system {} is not on its own: what you save there from now until the restart stays in the earlier system. Close your programs and restart as soon as it is done.")
+                                   .format(", ".join(self.stays))))
         if not network():
             cards.append(self.card(L("Non vedo la rete", "No network here"),
                                    L("I programmi aggiunti si scaricano di nuovo. Collegati adesso, oppure falli rimettere dopo con «skillfish-move --packages».",
@@ -427,7 +440,8 @@ class Window(QWidget):
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.page(self.bar, self.doing, self.log)
-        self.ask(["--from", self.source, "--disk", self.system["device"], "--yes"], self.finished, line=self.line)
+        self.ask(["--from", self.source, "--disk", self.system["device"], "--subvolume", self.system["subvolume"], "--yes"],
+                 self.finished, line=self.line)
 
     def line(self, row):
         m = STEP.match(row)
@@ -458,7 +472,8 @@ class Window(QWidget):
             cards.append(self.card(L("Programmi che nel sistema nuovo non ci sono", "Programs that are not in the new system"), missing.group(1)))
         if again:
             cards.append(self.card(L("Programmi da compilare di nuovo", "Programs to compile again"), again.group(1)))
-        self.page(*cards, low=(button(L("Più tardi", "Later"), self.close), None, button(L("Riavvia", "Restart"), self.restart, main=True)))
+        later = None if self.stays else button(L("Più tardi", "Later"), self.close)
+        self.page(*cards, low=(later, None, button(L("Riavvia", "Restart"), self.restart, main=True)))
 
     @staticmethod
     def restart():

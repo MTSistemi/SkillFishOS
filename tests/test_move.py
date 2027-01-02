@@ -406,6 +406,129 @@ def test_a_menu_that_cannot_be_written_brings_the_earlier_system_back(tool, disk
     assert (tmp_path / "efi/EFI/BOOT/BOOTX64.EFI").read_text() == "old core"
 
 
+def test_a_menu_written_while_it_was_aside_is_right_after_the_way_back(tool, disk, tmp_path, monkeypatch):
+    """An update of anything writes the menu again, with the name the system has then."""
+    monkeypatch.setattr(tool, "start_from", lambda *a: None)
+    gone = tool.swap(str(disk), "/dev/x", "@")
+    put(disk, {f"{gone}/boot/grub/grub.cfg": f"linux /{gone}/boot/vmlinuz rootflags=subvol={gone}\n", "@/boot/grub/x86_64-efi/normal.mod": "new grub"})
+    seen = []
+    monkeypatch.setattr(tool, "start_from", lambda *a: seen.append((a, text(disk, "@/boot/grub/x86_64-efi/normal.mod"))))
+    tool.undo(str(disk), "@", "/dev/x")
+    assert text(disk, "@/boot/grub/grub.cfg") == "linux /@/boot/vmlinuz rootflags=subvol=@\n"
+    # with the power off before GRUB is installed again, its modules are the ones of the one there
+    assert seen == [(("/dev/x", "@"), "new grub")] and os.listdir(disk / "@/boot/grub") .count("x86_64-efi.own") == 0
+
+
+def test_the_way_back_leaves_the_others_on_the_efi_partition_alone(tool, disk, tmp_path, monkeypatch):
+    windows = tmp_path / "efi/EFI/Microsoft/Boot/BCD"
+    put(tmp_path / "efi", {"EFI/Microsoft/Boot/BCD": "of that day"})
+    monkeypatch.setattr(tool, "start_from", lambda *a: None)
+    gone = tool.swap(str(disk), "/dev/x", "@")
+    assert os.listdir(disk / gone / tool.STATE / "EFI") == ["BOOT"]
+    put(disk / gone, {f"{tool.STATE}/EFI/Microsoft/Boot/BCD": "of that day"})          # from a version that kept all of it
+    windows.write_text("updated since")
+    (tmp_path / "efi/EFI/BOOT/BOOTX64.EFI").write_text("new core")
+
+    def full(*_a):
+        raise tool.Stop("no space left")
+    monkeypatch.setattr(tool, "start_from", full)
+    tool.undo(str(disk), "@", "/dev/x")
+    assert windows.read_text() == "updated since" and (tmp_path / "efi/EFI/BOOT/BOOTX64.EFI").read_text() == "old core"
+    assert text(disk, "@/boot/grub/x86_64-efi/normal.mod") == "old grub"
+
+
+@pytest.mark.parametrize("breaks", [1, 2])
+def test_names_that_cannot_be_exchanged_go_back(tool, disk, monkeypatch, breaks):
+    real, calls = tool.exchange, []
+
+    def exchange(a, b):
+        calls.append(a)
+        if len(calls) == breaks:
+            raise OSError("no")
+        real(a, b)
+    monkeypatch.setattr(tool, "exchange", exchange)
+    with pytest.raises(OSError):
+        tool.swap(str(disk), "/dev/x", "@")
+    assert sorted(os.listdir(disk)) == ["@", "@-trial", "@cache", "@cache-trial"]
+    assert text(disk, "@/who") == text(disk, "@cache/x") == "old" and "subvol=/@-trial," in text(disk, "@-trial/etc/fstab")
+
+
+def test_a_closed_terminal_does_not_stop_the_work(tool, monkeypatch):
+    def gone(*_a, **_k):
+        raise OSError(5, "Input/output error")
+    monkeypatch.setattr("builtins.print", gone)
+    tool.say("x")
+    tool.step(5, "x")
+    import signal
+    was = signal.getsignal(signal.SIGHUP)
+    with tool.calm():
+        os.kill(os.getpid(), signal.SIGHUP)
+    assert signal.getsignal(signal.SIGHUP) == was
+
+
+def test_clean_first_makes_the_computer_start_from_what_stays(tool, disk, tmp_path, monkeypatch):
+    done = []
+    monkeypatch.setattr(tool, "start_from", lambda *a: done.append(a))
+    put(disk, {"@-before-20270102-010101/usr/x": "", "web-trial/x": "of the user"})
+    put(tmp_path / "efi", {"EFI/skillfishos/grub.cfg": "set prefix=($root)'/@/boot/grub'\n"})
+    assert tool.doomed(str(disk), "@") == ["@-before-20270102-010101", "@-trial", "@cache-trial"]
+    with monkeypatch.context() as m:
+        m.setattr(tool, "delete_subvolume", lambda path: None)
+        tool.clean(str(disk), "@", "/dev/x")
+        assert not done
+        put(tmp_path / "efi", {"EFI/skillfishos/grub.cfg": "set prefix=($root)'/@-before-20270102-010101/boot/grub'\n"})
+        tool.clean(str(disk), "@", "/dev/x")
+    assert done == [("/dev/x", "@")]
+
+
+def test_what_was_kept_elsewhere_or_in_var_follows(tool, old, new):
+    put(old, {"var/lib/flatpak": "->/mnt/big/flatpak", "var/opt/program/data": "x", "var/games/scores": "9", "var/mine/x": "x",
+              "var/lib/private/thing/x": "x", "var/cache/junk": "x", "boot/grub/custom.cfg": "menuentry Windows {}\n",
+              "etc/grub.d/42_mine": "#!/bin/sh\n", "etc/grub.d/13_skillfish_before": "x",
+              "etc/keys/games.key": "K", "etc/samba/nas": "user=me"})
+    with (old / "etc/fstab").open("a") as f:
+        f.write("//nas/x /mnt/nas cifs credentials=/etc/samba/nas,nofail 0 0\n")
+    (old / "etc/crypttab").write_text("games UUID=3 /etc/keys/games.key luks\n# old /etc/hostname\n")
+    put(new, {"var/lib/flatpak/repo/config": "", "var/lib/private/.x": "", "var/opt/.x": "", "var/games/.x": "", "var/cache/.x": "",
+              "etc/grub.d/00_header": ""})
+    what = moved(tool, old, new)
+    assert os.readlink(new / "var/lib/flatpak") == "/mnt/big/flatpak"
+    assert all((new / n).exists() for n in ("var/opt/program/data", "var/games/scores", "var/mine/x", "var/lib/private/thing/x",
+                                            "etc/keys/games.key", "etc/samba/nas")) and not (new / "var/cache/junk").exists()
+    assert "Windows" in text(new, "boot/grub/custom.cfg")
+    assert "/etc/grub.d/42_mine" in what["left"] and "/etc/grub.d/13_skillfish_before" not in what["left"]
+
+
+def test_a_number_that_disagrees_with_the_name_leaves_fstab(tool, tmp_path):
+    put(tmp_path, {"etc/fstab": "UUID=1 / btrfs subvolid=256,subvol=/@,ro 0 0\nUUID=1 /var/cache btrfs subvol=/@cache,subvolid=258 0 0\nUUID=1 /home btrfs subvolid=257,subvol=/@home 0 0\n"})
+    tool.rename_in_fstab(str(tmp_path), {"@": "@-trial", "@cache": "@cache-trial"})
+    assert text(tmp_path, "etc/fstab") == ("UUID=1 / btrfs subvol=/@-trial,ro 0 0\nUUID=1 /var/cache btrfs subvol=/@cache-trial 0 0\n"
+                                           "UUID=1 /home btrfs subvolid=257,subvol=/@home 0 0\n")
+
+
+def test_who_used_a_shell_that_is_not_there_can_still_log_in(tool, old, new):
+    tool.merge_accounts(str(old), str(new))
+    put(new, {"bin/bash": ""})
+    assert tool.shells(str(new)) == {"mattia": "/usr/bin/fish"}
+    users = tool.table(str(new), "passwd")
+    assert users["mattia"][6] == "/bin/bash" and users["sddm"][6] == "/n" and users["mattia"][4] == "Mattia,,,"
+    assert tool.shells(str(new)) == {}
+
+
+def test_a_line_for_nis_is_nobody(tool, old):
+    with (old / "etc/passwd").open("a") as f:
+        f.write("+::::::\n+@team\n")
+    assert "+" not in tool.table(str(old), "passwd")
+    assert tool.plan(str(old), tool.Packages(str(old)))["users"] == ["mattia"]
+
+
+def test_home_inside_the_system_is_told(tool, tmp_path):
+    put(tmp_path, {"etc/fstab": "UUID=1 / btrfs subvol=/@ 0 0\nUUID=1 /home btrfs subvol=/@home 0 0\n", "home/ann/x": "", "games/x": ""})
+    assert tool.inside_the_system(str(tmp_path)) == ["/games"]
+    (tmp_path / "etc/fstab").write_text("UUID=1 / btrfs subvol=/@rootfs 0 0\n")
+    assert tool.inside_the_system(str(tmp_path)) == ["/home", "/games"]
+
+
 def test_clean_deletes_what_was_only_tried_but_never_what_is_running(tool, disk, monkeypatch):
     put(disk, {"@-before-20270102-010101/usr/x": "", "@cache-before-20270102-010101/x": ""})
     tool.trial_in_menu(str(disk / "@"), "@-trial")

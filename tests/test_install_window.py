@@ -71,12 +71,33 @@ def press(w, text):
     next(b for b in w.pages.currentWidget().findChildren(QPushButton) if b.text() == text).click()
 
 
-@pytest.mark.parametrize("answer", [(0, "[]"), (1, "broken"), (0, "nonsense [")])
-def test_without_a_system_to_keep_the_installer_opens_by_itself(make, answer):
-    w = make(True, {"--systems": answer})
+def test_without_a_system_to_keep_the_installer_opens_by_itself(make):
+    w = make(True, {"--systems": (0, "[]")})
     w.look()
     until(lambda: w.opened)
     assert not w.isVisible()
+
+
+@pytest.mark.parametrize("answer", [(1, "broken"), (0, "nonsense [")])
+def test_a_search_that_failed_is_told(make, answer):
+    """The installer alone would say: there is nothing to keep here."""
+    w = make(True, {"--systems": answer})
+    w.look()
+    until(w.isVisible)
+    assert not w.opened and "could not be looked for" in words(w) and answer[1] in words(w)
+    press(w, "Open the installer")
+    assert w.opened
+
+
+@pytest.mark.parametrize("live, inside, told", [(False, ["/home"], True), (False, [], False), (True, ["/home"], False)])
+def test_files_saved_after_the_move_would_stay_behind(make, live, inside, told):
+    w = make(live, {"--check": (0, json.dumps({**WHAT, "inside": inside})), "--from": (0, "[100%] Done. Restart\n")})
+    w.review(OURS)
+    until(lambda: "Ready to update" in words(w))
+    assert ("Close the other programs" in words(w)) is told
+    press(w, "Update now")
+    until(lambda: w.title.text() == "Done")
+    assert any(b.text() == "Later" for b in w.pages.currentWidget().findChildren(QPushButton)) is not told
 
 
 def test_on_an_installed_system_nobody_is_sent_to_the_installer(make):
@@ -100,7 +121,8 @@ def test_the_whole_way(make):
     until(lambda: w.title.text() == "Done")
     assert "cowsay" in words(w) and w.bar is not None and not w.busy
     asked = w.asked.read_text().splitlines()
-    assert asked == ["--look --systems --json", "--look --check --json --disk /dev/nvme0n1p2", "--from live --disk /dev/nvme0n1p2 --yes"]
+    assert asked == ["--look --systems --json", "--look --check --json --disk /dev/nvme0n1p2 --subvolume @",
+                     "--from live --disk /dev/nvme0n1p2 --subvolume @ --yes"]
 
 
 def test_an_error_is_shown_and_the_way_back_is_open(make):
