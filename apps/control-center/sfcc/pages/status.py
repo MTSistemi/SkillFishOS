@@ -177,8 +177,8 @@ class Pagina(PaginaBase):
         self.c_azioni.bottoni((L("Riavvia", "Reboot"), lambda: self._spegni("riavvia"), False),
                               (L("Spegni", "Shut down"), lambda: self._spegni("spegni"), False))
         self.c_azioni.bottoni((L("Segnala un problema", "Report a problem"), self._report, False))
-        self._scelta_tema()
         v.addWidget(griglia_schede(self.c_sys, self.c_boot, self.c_azioni, colonne=3))
+        self._scelta_tema(v)
         v.addStretch(1)
         self._statico()
         in_sfondo(self._leggi_mesa, self._mesa_letta, self)
@@ -390,9 +390,9 @@ class Pagina(PaginaBase):
             self.r_ventola_chi.setText(L("controllo non attivo", "controller not running"))
 
     # ---- the theme -------------------------------------------------------------
-    def _scelta_tema(self):
-        """One button per installed theme, the one in use pressed. With a single
-        theme there is nothing to choose, so nothing is shown."""
+    def _scelta_tema(self, page):
+        """A card with one button per installed theme, the one in use pressed. With a
+        single theme there is nothing to choose, so nothing is shown."""
         self.b_temi = {}
         temi = temi_installati()
         if len(temi) < 2:
@@ -405,7 +405,7 @@ class Pagina(PaginaBase):
             b.setText(testo)
             b.setAccessibleName(L("Tema", "Theme") + " " + testo)
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-            b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)     # never wider than the page
             reader = QImageReader(theme_picture(nome))
             reader.setScaledSize(QSize(256, 144))
             b.setIcon(QIcon(QPixmap.fromImage(reader.read())))
@@ -419,8 +419,9 @@ class Pagina(PaginaBase):
             b.clicked.connect(lambda _c=False, n=nome: self._cambia_tema(n))
             self.b_temi[nome] = b
             r.addWidget(b, 1)
-        self.c_azioni.aggiungi(QLabel(L("Tema", "Theme")))
-        self.c_azioni.aggiungi(r)
+        card = Scheda(L("Tema", "Theme"))
+        card.aggiungi(r)
+        page.addWidget(card)
 
     def _segna_tema(self, attivi=True):
         for n, b in self.b_temi.items():

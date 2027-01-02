@@ -53,7 +53,7 @@ sys.path[:0] = [HERE, ROOT + "/apps/control-center", ROOT + "/system/usr/share/s
 import demo                                                                       # noqa: E402
 from PyQt6.QtCore import QPoint                                                   # noqa: E402
 from PyQt6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QLabel,  # noqa: E402
-                             QLineEdit, QTabBar, QWidget)
+                             QLineEdit, QScrollArea, QTabBar, QWidget)
 
 for module in ("i18n", "palette"):      # the ones of this tree, before a program puts the installed ones in front
     importlib.import_module(module)
@@ -221,6 +221,11 @@ def control_center():
         replies = json.load(f)
     cc_helper.Demone.cmd = lambda self, insisti=True, **kw: replies.get(kw.get("cmd"), {"ok": False, "err": "?"})
 
+    # the themes of this tree
+    common.CMD_TEMA = ROOT + "/system/usr/local/bin/skillfish-theme"
+    for look in (common.temi_installati, common.theme_picture):
+        look.__defaults__ = (ROOT + "/theme/look-and-feel",)
+
     # nor of what is out of place on the machine of the developers
     status.health.findings = lambda: []
 
@@ -268,6 +273,12 @@ def control_center():
     s = page
     versions(s)
     photo("status", w)
+    if not wanted or "status-theme" in wanted:
+        bar = s.findChild(QScrollArea).verticalScrollBar()
+        bar.setValue(bar.maximum())
+        spin(1)
+        photo("status-theme", w)
+        bar.setValue(0)
 
     if not wanted or "report" in wanted:
         replies["report"] = {"ok": True, "text": problem_report(release.release)}
