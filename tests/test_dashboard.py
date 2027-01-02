@@ -991,4 +991,5 @@ def test_the_password_of_the_desktop_is_not_in_the_request():
     page = (pathlib.Path(__file__).resolve().parents[1] / "apps" / "dashboard" / "web" / "app.js").read_text(encoding="utf-8")
     [address] = re.findall(r'openFrame\("Desktop \(KVM\)", (.*?)\)\);', page)
     # after the "#" it stays in the browser: no log of the server has it
-    assert "#password=" in address and "&password=" not in address
+    sent, _, kept = address.partition("#")
+    assert "j.password" in kept and "password" not in sent

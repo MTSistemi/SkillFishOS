@@ -577,6 +577,11 @@ WRITE_TESTS = {
     "ventola": lambda ctx, h: "%s; %s" % (t_fan(ctx, h, "scrivi", "/etc/skillfish/ventola.json"),
                                            t_fan(ctx, h, "etichette", "/etc/skillfish/sensori.json")),
 }
+# What stops the governor or writes clocks, volts and units to the SMU. Nothing of
+# this has hung an idle board so far, but when one hangs somebody must press its
+# button: --calm leaves these out, for a check with nobody in front of the machine.
+SOMEBODY_THERE = {"gov-set", "gov-prova", "gov-annulla", "gov-conferma", "apply-gpu", "gov-attiva",
+                  "apply-cpu", "persist-cpu", "cpu-volatile", "cu-apply", "test-gpu", "test-cpu", "suggest-uv", "cu-test"}
 LONG_TESTS = {"cu-test": t_cu_test, "test-gpu": t_test_gpu, "test-cpu": t_test_cpu, "suggest-uv": t_suggest_uv}
 
 
@@ -589,7 +594,9 @@ def run(ctx):
     try:
         for cmd, kind in coverage.CC_COMMANDS.items():
             name = "cc-helper %s" % cmd
-            if kind == "read":
+            if ctx.calm and cmd in SOMEBODY_THERE:
+                ctx.add(name, "skip", "--calm: wants somebody in front of the machine")
+            elif kind == "read":
                 ctx.run(name, t_read, ctx, h, cmd)
             elif kind == "write":
                 fn = WRITE_TESTS.get(cmd)
