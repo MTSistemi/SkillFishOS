@@ -137,3 +137,17 @@ def test_every_finding_for_the_user_is_translated():
             assert table[en].count("%s") == en.count("%s"), (path.name, name)
             if path.name == "it.json":
                 assert table[en] == it
+
+
+def test_the_memory_that_ran_out(machine):
+    machine.files["/proc/vmstat"] = "pgfault 12\noom_kill 0\noom_kill_x 9"
+    assert ids(machine) == []
+    # closed long ago, or the journal cannot be read: only in the report
+    machine.files["/proc/vmstat"] = "pgfault 12\noom_kill 8"
+    [f] = machine.findings()
+    assert f["id"] == "memory-count" and f["values"] == ["8"] and not f["user"]
+    machine.said["journalctl"] = "\n".join(
+        "Out of memory: Killed process %d (%s) total-vm:336404kB, anon-rss:324kB, UID:1001" % (n, name)
+        for n, name in enumerate(("heroic", "Web Content (x)", "heroic", "a", "b", "c", "d", "e")))
+    [f] = machine.findings()
+    assert f["user"] and f["values"] == ["heroic, Web Content (x), a, b, c, d, …"]

@@ -163,3 +163,13 @@ def test_the_crashed_programs_come_without_their_path(rep, monkeypatch):
         "08e9e52bef Fri 2027-01-01 14:39:26 CET 1353 1001 1001 SIGABRT present /home/giovanna/game.x86_64 227.4K\n"
         "Fri 2027-01-02 18:18:36 CET   77976 1001 1001 SIGSEGV none     /usr/bin/plasmashell -"))
     assert rep.crashed_programs() == "      2027-01-02 SIGSEGV plasmashell\n      2027-01-01 SIGABRT game.x86_64"
+
+
+def test_a_memory_dump_is_two_lines(rep):
+    dump = ["python3 invoked oom-killer: order=0", "Call Trace:", " <TASK>", "Mem-Info:"]
+    end = "Out of memory: Killed process 7 (heroic) total-vm:1kB"
+    other = "amdgpu: ring gfx_0.0.0 timeout"
+    assert rep.without_memory_dumps([other, *dump, end, other]) == [other, dump[0], end, other]
+    # without its end nothing is thrown away
+    assert rep.without_memory_dumps([*dump, *dump, end]) == [*dump, dump[0], end]
+    assert rep.without_memory_dumps([other, *dump]) == [other, *dump]
