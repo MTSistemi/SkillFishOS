@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import QApplication                        # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "system/usr/share/skillfish"))
+import aiuto                                                     # noqa: E402 - ours, not the installed one
 APP = QApplication.instance() or QApplication([])
 
 
@@ -60,6 +61,8 @@ def test_the_open_window_follows_a_change_of_theme(hud):
             assert w.elenco.item(0).foreground().color().name() == text
             assert w.anteprima.CHIARO.name() == hud.HUD_COLOURS.get(name, hud.BRASS_HUD)[1]
             assert text in APP.palette().windowText().color().name()
+            sheets = {b.styleSheet() for b in w.findChildren(hud.Aiuto)}
+            assert sheets == {palette.restyle(aiuto._BRASS, palette.OWN[name])}
         w.grab()
     finally:
         palette.adopt(before)

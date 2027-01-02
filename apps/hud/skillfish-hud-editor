@@ -638,6 +638,9 @@ class Finestra(QMainWindow):
         QApplication.setPalette(qt_palette())
         self.et_stato.setStyleSheet("color:%s;" % PALETTE["text2"])
         self.anteprima.colori()
+        for w in self.findChildren(Aiuto):
+            if hasattr(w, "colori"):        # not in the one of an older skillfish-base
+                w.colori()
         self.segna_disponibili()
         self.ridisegna()
 

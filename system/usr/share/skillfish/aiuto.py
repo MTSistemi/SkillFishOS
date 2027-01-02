@@ -57,17 +57,17 @@ def _(en):
         return en
 
 # The brass theme colors, the same as the other applications.
-_STILE = ("QToolButton{color:#c8a45c;border:1px solid #7a6034;border-radius:9px;"
+_BRASS = ("QToolButton{color:#c8a45c;border:1px solid #7a6034;border-radius:9px;"
           "min-width:18px;max-width:18px;min-height:18px;max-height:18px;"
           "font-weight:700;padding:0;}"
           "QToolButton:hover{color:#f1e3c6;border-color:#c8a45c;}")
 try:
     # the same button in the colours of the theme in use
     from palette import restyle
-    _STILE = restyle(_STILE)
 except Exception:
     # without the palette the button keeps the brass it was drawn with
-    pass
+    def restyle(sheet):
+        return sheet
 
 
 class Aiuto(QToolButton):
@@ -105,8 +105,12 @@ class Aiuto(QToolButton):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAccessibleName(self.testo)      # for screen readers
         self.setToolTip(self._ricco())
-        self.setStyleSheet(_STILE)
+        self.colori()
         self.clicked.connect(self._mostra)
+
+    def colori(self):
+        """The colours of the theme in use: also for a window open while it changes."""
+        self.setStyleSheet(restyle(_BRASS))
 
     def _ricco(self):
         # ⚠️ Two things together:
