@@ -1666,6 +1666,10 @@ sf_enable skillfish-firstboot-flatpaks.service
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
 fi
+# our old variable, which took their look away from the GNOME programs
+if grep -qx 'GTK_THEME=Adwaita-dark' /var/lib/flatpak/overrides/global 2>/dev/null; then
+  /usr/local/bin/skillfish-giochi-cartella look || true
+fi
 exit 0
 POSTPA
 chmod 0755 "$OUT/$P/DEBIAN/postinst"
@@ -2486,6 +2490,7 @@ check skillfish-primo-avvio_${VER}_all.deb     ./usr/local/bin/skillfish-giochi-
 # and that first boot ADDS to the overrides instead of rewriting them: rewritten,
 # they wiped the permissions set by the other packages.
 notcheck skillfish-primo-avvio_${VER}_all.deb  ./usr/local/bin/skillfish-giochi-cartella '> "/var/lib/flatpak/overrides'
+notcheck skillfish-primo-avvio_${VER}_all.deb  ./usr/local/bin/skillfish-giochi-cartella 'env=GTK_THEME'
 check skillfish-dashboard_${VER}_all.deb     ./usr/local/bin/skillfish-dashboardd     "SkillFish Remote"
 # The AI engine must no longer point to /root: it does not exist in the image, and
 # as a result on a fresh install it started for nobody.

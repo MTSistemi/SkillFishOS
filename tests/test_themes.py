@@ -76,10 +76,16 @@ def test_in_plasma_the_theme_decides_and_not_a_variable(tmp_path):
 
     ours = {k: v for k, v in re.findall(r"^(\w+)=(.*)$", (
         ROOT / "system/etc/skel/.config/environment.d/20-theme.conf").read_text(encoding="utf-8"), re.M)}
-    assert ours == {"QT_STYLE_OVERRIDE": "kvantum", "GTK_THEME": "Adwaita-dark"}
+    assert ours == {"QT_STYLE_OVERRIDE": "kvantum"}
+    # a home from before: the GNOME programs look broken even with that variable empty
+    old = conf / "environment.d" / "20-theme.conf"
+    old.parent.mkdir()
+    old.write_text("# ours\nQT_STYLE_OVERRIDE=kvantum\nGTK_THEME=Adwaita-dark\nMINE=1\n")
+    ours["GTK_THEME"] = "Adwaita-dark"
     (conf / "kdedefaults" / "kcminputrc").write_text("[Mouse]\ncursorTheme=breeze_cursors\n")
     now = session(**ours)
-    assert now["QT_STYLE_OVERRIDE"] == now["GTK_THEME"] == "" and now["XCURSOR_THEME"] == "breeze_cursors"
+    assert now["QT_STYLE_OVERRIDE"] == "" and "GTK_THEME" not in now and now["XCURSOR_THEME"] == "breeze_cursors"
+    assert old.read_text() == "# ours\nQT_STYLE_OVERRIDE=kvantum\nMINE=1\n"
     (conf / "kcminputrc").write_text("[Keyboard]\ncursorTheme=no\n[Mouse]\ncursorTheme=Mine\n")
     now = session(QT_STYLE_OVERRIDE="Fusion", GTK_THEME="Other")
     assert (now["QT_STYLE_OVERRIDE"], now["GTK_THEME"], now["XCURSOR_THEME"]) == ("Fusion", "Other", "Mine")
