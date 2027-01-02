@@ -1137,6 +1137,13 @@ if [ -d /run/systemd/system ] && [ -f /var/backups/skillfish/00recommends.live-b
 fi
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
+  # The managers of root and of the login screen that are running read our generator
+  # skillfish-drkonqi-quiet only now: without this the journal goes on filling until the
+  # next restart.
+  for M in $(systemctl list-units --plain --no-legend 'user@*.service' 2>/dev/null | cut -d' ' -f1); do
+    U=${M#user@}; U=${U%.service}
+    [ "$U" -lt 1000 ] 2>/dev/null && systemctl reload "$M" >/dev/null 2>&1 || true
+  done
   # Up to 26.12.7 that unit also started ssh.service at every boot, enabled or
   # not, and some older images had it disabled: without this line, whoever reaches
   # such a machine only over the network would be locked out by the next reboot.
