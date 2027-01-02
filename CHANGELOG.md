@@ -12,7 +12,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - **AI mode**: how much text the model keeps in mind, a faster mode for editing code, and, if asked, what the engine has already read kept on the SSD across restarts.
 - **GE-Proton 11-20**: *Fix Direct3D 12* makes a corrected copy of this release too.
 - **Guide**: the user manual and the technical manual, with a picture for every step, in the Control Center and in the Remote Manager, in Italian and in English.
-- **Three more themes**: Coral, Medusa and Pearl, the first light one. The Control Center shows a picture of each, and the terminal and the login screen take the colours of the theme too.
+- **Three more themes**: Coral, Medusa and Pearl, the first light one. The first-start window lets you choose one and the Control Center shows a picture of each, and the terminal and the login screen take the colours of the theme too.
 - Abyss and the new themes draw the small folders and places (side bar of Dolphin, panel) as lines: at that size the pictures could not be told apart.
 - The login screen: a wrong password is told in the language of the system (it was always in Italian), Caps Lock is pointed out, and the drop-downs are no longer white.
 - The colours of every window, of the Remote Manager pages and of the Hub follow the theme of the desktop.

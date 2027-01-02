@@ -99,3 +99,37 @@ def test_the_end_of_the_last_start_is_not_the_end_of_this_one(first):
     assert not page.t.isActive() and "did not download" in page.nota.text()
     assert "failed" in page.righe["Firefox"].stato.text()
     page.deleteLater()
+
+
+@pytest.mark.parametrize("works", [True, False])
+def test_a_theme_can_be_chosen_and_the_ticks_stay(first, monkeypatch, tmp_path, works):
+    command = tmp_path / "skillfish-theme"
+    command.write_text('#!/bin/sh\necho "$@" >> %s/asked\n%s\n' % (tmp_path, "exit 0" if works else "echo no Plasma >&2; exit 1"))
+    command.chmod(0o755)
+    monkeypatch.setattr(first, "THEME", str(command))
+    monkeypatch.setattr(first, "LOOKS", str(ROOT / "theme/look-and-feel/org.skillfish.%s/contents/defaults"))
+    monkeypatch.setattr(first, "IN_USE", "steampunk")
+    again, told = [], []
+    monkeypatch.setattr(first.os, "execv", lambda *a: again.append(a))
+    monkeypatch.setattr(first.QMessageBox, "warning", lambda *a: told.append(a[-1]))
+    w = first.Finestra()
+    assert [b.text() for b in w.scelta.looks] == ["Steampunk", "Abyss", "Coral", "Medusa", "Pearl"]
+    assert [b.isChecked() for b in w.scelta.looks] == [True, False, False, False, False]
+    w.scelta.looks[0].click()                                   # the one in use: nothing to do
+    assert not (tmp_path / "asked").exists() and w.scelta.looks[0].isChecked()
+    w.scelta.segna(["com.valvesoftware.Steam"])
+    w.scelta.looks[2].click()
+    assert (tmp_path / "asked").read_text() == "coral\n"
+    if works:
+        assert [a[1][2:] for a in again] == [["--chosen", "com.valvesoftware.Steam"]] and not told
+    else:
+        assert not again and told == ["no Plasma"]
+        assert w.scelta.isEnabled() and [b.isChecked() for b in w.scelta.looks] == [True, False, False, False, False]
+    w.deleteLater()
+
+
+def test_without_our_themes_nothing_is_asked(first, monkeypatch):
+    monkeypatch.setattr(first, "THEME", "/nowhere")
+    w = first.Finestra()
+    assert w.scelta.looks == []
+    w.deleteLater()

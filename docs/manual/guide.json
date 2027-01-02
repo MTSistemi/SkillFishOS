@@ -937,6 +937,18 @@
          "steps": [
           {
            "do": {
+            "it": "In alto, sotto **Tema**, premi il disegno che ti piace: sono i colori del desktop. Se ti va bene **Steampunk**, non toccare niente.",
+            "en": "At the top, under **Theme**, press the picture you like: these are the colours of the desktop. If **Steampunk** is fine for you, leave it."
+           },
+           "shot": "first-start",
+           "mark": "Abyss",
+           "then": {
+            "it": "Il desktop cambia colore e questa finestra si riapre da sola.",
+            "en": "The desktop changes colour and this window opens again by itself."
+           }
+          },
+          {
+           "do": {
             "it": "I programmi già spuntati vanno bene per quasi tutti: **Steam**, **Heroic** (per i giochi Epic e GOG), **ProtonUp-Qt** (le versioni di Proton), **Firefox** e **OnlyOffice** (documenti). Premi una casella per aggiungere o togliere.",
             "en": "The programs already ticked suit almost everybody: **Steam**, **Heroic** (for Epic and GOG games), **ProtonUp-Qt** (the versions of Proton), **Firefox** and **OnlyOffice** (documents). Press a box to add or remove."
            },
@@ -1287,8 +1299,8 @@
            "shot": "status",
            "mark": "Abyss",
            "then": {
-            "it": "Il desktop cambia colore e questa finestra si riapre. I programmi già aperti cambiano quando li riapri.",
-            "en": "The desktop changes colour and this window opens again. Programs already open change when you open them again."
+            "it": "Il desktop cambia colore e questa finestra si riapre. I programmi già aperti cambiano quando li riapri, la schermata di accesso al prossimo avvio.",
+            "en": "The desktop changes colour and this window opens again. Programs already open change when you open them again, the login screen at the next start."
            }
           }
          ]

@@ -353,6 +353,8 @@ def first_start():
     if getattr(m, "qt_palette", None):
         app.setPalette(m.qt_palette())
     m.governor_is_off = lambda: True
+    m.THEME, m.LOOKS = ROOT + "/system/usr/local/bin/skillfish-theme", ROOT + "/theme/look-and-feel/org.skillfish.%s/contents/previews/preview.png"
+    m.IN_USE = m.IN_USE or "steampunk"
     f = m.Finestra()
     f.show()
     spin(1.5)
