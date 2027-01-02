@@ -211,7 +211,7 @@ def test_only_a_clock_that_went_in_is_marked(apply_mod):
 
 # --- from the old guard to the new one ------------------------------------------
 
-def migrate(tmp_path, file_mhz, target, ours, ran):
+def migrate(tmp_path, file_mhz, target, ours, ran, status=0):
     """The step of the postinst of skillfish-base, on fake /etc, /var and /run."""
     with open(os.path.join(ROOT, "scripts/build-debs-ci.sh"), encoding="utf-8") as f:
         step = f.read().split("# BEGIN guard-migration\n")[1].split("# END guard-migration")[0]
@@ -225,7 +225,7 @@ def migrate(tmp_path, file_mhz, target, ours, ran):
     (tmp_path / "cpuinfo").write_text("cpu MHz\t\t: 1400.000\ncpu MHz\t\t: 3499.000\n")
     (tmp_path / "bin").mkdir()
     fake = tmp_path / "bin/systemctl"
-    fake.write_text(f"#!/bin/sh\n[ \"$1\" = show ] && echo {ran}\nexit 0\n")
+    fake.write_text(f"#!/bin/sh\ncase \"$*\" in *MainStatus*) echo {status};; show*) echo {ran};; esac\nexit 0\n")
     fake.chmod(0o755)
     env = dict(os.environ, PATH=f"{tmp_path}/bin:{os.environ['PATH']}")
     r = subprocess.run(["sh", "-ec", step, "postinst", "configure", "26.12.7"], env=env, capture_output=True, text=True)
@@ -239,6 +239,11 @@ def test_an_update_gives_back_the_clock_the_old_guard_had_taken(tmp_path):
     assert "frequency = 3800\n" in conf and "scale = -16" in conf
     assert mark == "frequency=3600\nscale=-16\nmax_temperature=95\nstamp=1\n"     # what is running now
     assert state == "obiettivo=3800\nnostro=1\n"
+
+
+def test_an_overclock_the_smu_refused_is_not_the_one_in_use(tmp_path):
+    _conf, mark, _state = migrate(tmp_path, 3900, 3900, 3900, ran=81234567, status=1)
+    assert mark is None
 
 
 def test_an_update_touches_nothing_where_the_guard_had_done_nothing(tmp_path):

@@ -1052,6 +1052,9 @@ applications read. It is also the one place that asks the SMU how much power the
 board, the CPU and the GPU are drawing, and publishes the three numbers for
 everything else to read. It pulls in skillfish-boot, which keeps the kernel
 command line honest: the board's parameters on a board, and off everything else."
+# The thermal guard of the CPU works from the mark bc250_apply.py leaves since
+# 26.12.8: next to an older one it would run without ever lowering the clock.
+sed -i 's/^Depends: .*/&\nBreaks: skillfish-smu-oc (<< 26.12.8~)/' "$OUT/$P/DEBIAN/control"
 # Issue #103: the images carry a kernel but not skillfishos-kernel, the package
 # that apt upgrades and that fetches every newer kernel. Without it the Hub never
 # offers one: installs from 26.06.5 sat on 7.2.5 while 7.2.6 was out.
@@ -1395,8 +1398,10 @@ if [ "$1" = configure ] && [ -f /var/lib/skillfish/thermal-guard ]; then
   sf_target=$(sf_num obiettivo /var/lib/skillfish/thermal-guard)
   sf_ours=$(sf_num nostro /var/lib/skillfish/thermal-guard)
   sf_freq=$(sf_num frequency /etc/bc250-smu-oc.conf)
-  # applied in this boot? the service says so, or a clock no stock CPU reaches
+  # applied in this boot? the service says so (and that it worked: a start that was
+  # refused has an end too), or a clock no stock CPU reaches
   sf_ran=$(systemctl show -p ExecMainExitTimestampMonotonic --value bc250-smu-oc.service 2>/dev/null || true)
+  [ "$(systemctl show -p ExecMainStatus --value bc250-smu-oc.service 2>/dev/null || true)" = 0 ] || sf_ran=0
   sf_mhz=$(awk -F: "/^cpu MHz/ {m = (\$2 > m) ? \$2 : m} END {printf \"%d\", m}" /proc/cpuinfo 2>/dev/null || true)
   if [ -n "$sf_freq" ] && [ ! -e /run/skillfish-cpu-applied ] &&
      { [ "${sf_ran:-0}" -gt 0 ] || [ "${sf_mhz:-0}" -gt 3550 ]; } 2>/dev/null; then
@@ -2321,6 +2326,8 @@ check skillfish-base_${VER}_all.deb ./usr/share/skillfish/next-release.json '"de
 # empty apt indices, Debian's conky launcher in the menu, no Recommends.
 check skillfish-base_${VER}_all.deb ./etc/systemd/system/skillfish-apt-lists.service 'ConditionPathExistsGlob=!/var/lib/apt/lists/\*_Packages'
 check skillfish-base_${VER}_all.deb ./usr/local/share/applications/conky.desktop '^NoDisplay=true$'
+grep -q '^Breaks: skillfish-smu-oc (<< 26.12.8~)$' "$OUT/skillfish-base/DEBIAN/control" \
+  || { echo "::error:: skillfish-base goes with any skillfish-smu-oc: the thermal guard of the CPU would do nothing"; exit 1; }
 grep -q '^Depends:.*alsa-ucm-conf' "$OUT/skillfish-base/DEBIAN/control" \
   && echo "OK  skillfish-base: depends on alsa-ucm-conf" \
   || { echo "FAIL skillfish-base: alsa-ucm-conf missing from Depends" >&2; exit 1; }

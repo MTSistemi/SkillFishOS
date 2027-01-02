@@ -1793,6 +1793,7 @@ class ProvaCpuWeb:
         self.migliore = None
         self.finita = False
         self.fermata = False
+        self.tornati = True
         self.proc = None
         self.temp = 85
 

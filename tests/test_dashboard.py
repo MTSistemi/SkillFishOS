@@ -1158,6 +1158,7 @@ def test_a_pipe_in_the_place_of_a_file_is_an_error(dash, monkeypatch, tmp_path):
 
 def test_values_that_did_not_come_back_are_said(dash, monkeypatch):
     p = dash.ProvaCpuWeb()
+    assert p.stato()["tornati"] is True                 # asked by the page before any test
     monkeypatch.setattr(dash, "tuner_cmd", lambda reqs, timeout=60: {"ok": reqs[0]["cmd"] == "get"})
     p._giro([(3500, 0, 60)])
     assert p.stato()["tornati"] is False

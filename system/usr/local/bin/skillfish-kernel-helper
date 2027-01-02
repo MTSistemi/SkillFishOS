@@ -89,13 +89,15 @@ case "$ACTION" in
       # "autoremove" that used to follow took away other packages without a word.
       HELD=$(apt-mark showhold $PKGS 2>/dev/null || true)
       apt-mark unhold $PKGS >/dev/null 2>&1 || true
-      if ! DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 purge -y $PKGS; then
+      if ! DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 purge -y $PKGS && [ -e "/boot/vmlinuz-${KV}" ]; then
         # it is still here: as it was, hold and default included
         [ -z "$HELD" ] || apt-mark hold $HELD >/dev/null 2>&1 || true
         [ -z "$MOVED" ] || cp -f "${G}.skf-kernel.bak" "$G"
         echo "FAILED: ${KV} was not removed"
         exit 6
       fi
+      # apt may also fail over another package, with this kernel gone: then the menu
+      # follows, and the default stays on the one in use
     else
       echo "not dpkg-managed; removing files for ${KV}"
       rm -f "/boot/vmlinuz-${KV}" "/boot/initrd.img-${KV}" "/boot/System.map-${KV}" "/boot/config-${KV}"
