@@ -2,7 +2,7 @@
 """SkillFishOS release check: run on a test machine, as root, after the
 packages of the release have been installed on it.
 
-    python3 run.py --kind bc250|x64 --version 26.09.44 [--long] [--report out.json]
+    python3 run.py --kind bc250|x64 --version 26.09.44 [--long] [--calm] [--report out.json]
 
 WHY THIS EXISTS. Between 11/09 and 22/09/2026 three bugs reached users in
 packages that had passed CI: every write to /sys from the Control Center failed
@@ -42,10 +42,11 @@ MODULES = (checks_system, checks_exec, checks_helper, checks_gui)
 
 
 class Ctx:
-    def __init__(self, kind, version, long_tests):
+    def __init__(self, kind, version, long_tests, calm=False):
         self.kind = kind
         self.version = version
         self.long = long_tests
+        self.calm = calm
         self.results = []
 
     def add(self, name, status, detail=""):
@@ -71,11 +72,12 @@ def main():
     ap.add_argument("--kind", required=True, choices=("bc250", "x64"))
     ap.add_argument("--version", required=True)
     ap.add_argument("--long", action="store_true", help="also the slow benchmarks (cu-test, test-gpu)")
+    ap.add_argument("--calm", action="store_true", help="nothing that stops the governor or writes to the SMU")
     ap.add_argument("--report", default="/root/release-check-report.json")
     a = ap.parse_args()
     if os.geteuid() != 0:
         sys.exit("run it as root")
-    ctx = Ctx(a.kind, a.version, a.long)
+    ctx = Ctx(a.kind, a.version, a.long, a.calm)
     t0 = time.time()
     for m in MODULES:
         try:
@@ -88,7 +90,8 @@ def main():
     counts = {s: sum(1 for r in ctx.results if r["status"] == s) for s in ("pass", "fail", "skip", "manual")}
     report = {"version": a.version, "kind": a.kind, "host": platform.node(), "kernel": platform.release(),
               "started": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0)),
-              "seconds": int(time.time() - t0), "long": a.long, "counts": counts, "results": ctx.results}
+              "seconds": int(time.time() - t0), "long": a.long, "calm": a.calm,
+              "counts": counts, "results": ctx.results}
     with open(a.report, "w") as f:
         json.dump(report, f, indent=1)
     print("\n%s on %s (%s): %d passed, %d FAILED, %d skipped, %d manual, %d s"

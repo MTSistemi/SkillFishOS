@@ -22,7 +22,7 @@ lints; it cannot press the button that changes the CPU cores of a BC-250.
 On the build VM, after `scripts/build-debs-ci.sh <version>`:
 
 ```
-tests/release/release-check.sh <version> [--long] [extra.deb ...]
+tests/release/release-check.sh <version> [--long] [--calm] [extra.deb ...]
 ```
 
 It installs `/tmp/sfx-debs/out/*_<version>_all.deb`, plus any extra package
@@ -30,6 +30,8 @@ given (skillfish-vkpeak, the governor, our Mesa, the encoder), on every
 machine in `hosts.conf`. Then it runs `suite/run.py` there as root and brings
 the reports back to `~/release-reports/<version>/`. `--long` adds the
 benchmarks that take minutes (cu-test, test-gpu, test-cpu, suggest-uv).
+`--calm` leaves out what stops the governor or writes to the SMU, for a check
+with nobody in front of the board; such a report is not enough to publish.
 
 Then publish as usual. `publish-apt.sh` calls `gate.py` first.
 

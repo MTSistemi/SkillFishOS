@@ -94,6 +94,8 @@ def main(debs):
                 continue
             if r.get("counts", {}).get("fail"):
                 problems.append("%s: the %s check has %d failures" % (os.path.basename(deb), k, r["counts"]["fail"]))
+            if r.get("calm"):
+                problems.append("%s: the %s check was a calm one, without the governor" % (os.path.basename(deb), k))
     problems = sorted(set(problems))
     if not problems:
         print(">>> release check: every package passed on every machine")

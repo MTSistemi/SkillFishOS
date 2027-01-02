@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install a release on the test machines and run the release check on them.
 #
-#     tests/release/release-check.sh <version> [--long] [--only bc250|x64] [extra.deb ...]
+#     tests/release/release-check.sh <version> [--long] [--calm] [--only bc250|x64] [extra.deb ...]
 #
 # Takes /tmp/sfx-debs/out/*_<version>_all.deb (what scripts/build-debs-ci.sh
 # just built) plus any extra .deb given on the command line (skillfish-vkpeak,
@@ -16,14 +16,15 @@
 # our Mesa off and on, and puts each one back.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
-VER="${1:?usage: $0 <version> [--long] [--only kind] [extra.deb ...]}"
+VER="${1:?usage: $0 <version> [--long] [--calm] [--only kind] [extra.deb ...]}"
 shift
 LONG=""
 ONLY=""
 EXTRA=()
 while [ $# -gt 0 ]; do
   case "$1" in
-    --long) LONG="--long" ;;
+    --long) LONG="$LONG --long" ;;
+    --calm) LONG="$LONG --calm" ;;
     --only) ONLY="$2"; shift ;;
     *.deb) EXTRA+=("$1") ;;
     *) echo "unknown argument $1" >&2; exit 2 ;;

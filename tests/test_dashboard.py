@@ -985,3 +985,11 @@ def test_the_chat_does_not_load_a_model_that_does_not_fit(dash, monkeypatch):
     monkeypatch.setattr(dash.urllib.request, "urlopen", lambda *a, **k: asked.append(a))
     r = dash.localized(dash.ai_chat("Big", [{"role": "user", "content": "hi"}]), "it")
     assert r["ok"] is False and "20.5 GB" in r["error"] and "troppo grande" in r["error"] and not asked
+
+
+def test_the_password_of_the_desktop_is_not_in_the_request():
+    page = (pathlib.Path(__file__).resolve().parents[1] / "apps" / "dashboard" / "web" / "app.js").read_text(encoding="utf-8")
+    [address] = re.findall(r'openFrame\("Desktop \(KVM\)", (.*?)\)\);', page)
+    # after the "#" it stays in the browser: no log of the server has it
+    sent, _, kept = address.partition("#")
+    assert "j.password" in kept and "password" not in sent

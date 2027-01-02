@@ -485,7 +485,22 @@ function openFrame(title, url, mid) {
     document.addEventListener("keydown", e => { if (e.key === "Escape" && m.style.display === "flex") close(); });
   }
   $(".fr-title", m).textContent = title;
-  const f = $(".fr-if", m); f.dataset.url = url; f.src = url; m.dataset.mid = mid || ""; m.style.display = "flex";
+  const f = $(".fr-if", m);
+  // the scroll bars of a page that is not ours follow the theme too
+  f.onload = () => { try { f.contentDocument.documentElement.style.colorScheme = getComputedStyle(document.documentElement).colorScheme; } catch (e) { /* not reachable: as it is */ } };
+  f.dataset.url = url; f.src = url; m.dataset.mid = mid || ""; m.style.display = "flex";
+}
+// The terminal is a program of its own, gray whatever the theme: it takes its colors
+// from the address. On a light background its bright ones could not be read.
+function terminalLook() {
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  const look = { background: v("--inset"), foreground: v("--cream"), cursor: v("--gold"), cursorAccent: v("--inset"),
+                 selectionBackground: "rgba(" + v("--gold-rgb") + ",.35)" };
+  if (cs.colorScheme === "light") {
+    const ink = { black: "#22303a", red: "#b3261e", green: "#1f7a3d", yellow: "#8a6100", blue: "#1f5fbf", magenta: "#8a3ba0", cyan: "#0b7285", white: "#5b6670" };
+    for (const [k, c] of Object.entries(ink)) { look[k] = c; look["bright" + k[0].toUpperCase() + k.slice(1)] = c; }
+  }
+  return "?theme=" + encodeURIComponent(JSON.stringify(look));
 }
 function redraw(id) {
   const card = id && $('#grid .mod[data-mid="' + id + '"]');
@@ -804,11 +819,11 @@ const RENDER = {
   kvm(card) {
     card.innerHTML = '<h3>🖥️ Desktop (KVM)</h3><div class="brow"><button class="dbtn" id="kvmgo">' + T("k_open") + '</button></div><div class="stub" id="kvmi" style="margin-top:8px">' + T("k_hint") + "</div>";
     $("#kvmgo", card).onclick = async () => { const j = await action("/api/kvm/start", {}, T("k_ready"));
-      if (j && j.password != null) { openFrame("Desktop (KVM)", "/kvm/vnc.html?autoconnect=1&resize=scale&reconnect=1&path=" + encodeURIComponent("kvm/websockify") + "&password=" + encodeURIComponent(j.password)); $("#kvmi", card).innerHTML = T("k_vncpw") + copyable(j.password); } };
+      if (j && j.password != null) { openFrame("Desktop (KVM)", "/kvm/vnc.html?autoconnect=1&resize=scale&reconnect=1&path=" + encodeURIComponent("kvm/websockify") + "#password=" + encodeURIComponent(j.password)); $("#kvmi", card).innerHTML = T("k_vncpw") + copyable(j.password); } };
   },
   terminal(card) {
     card.innerHTML = "<h3>⌨️ " + (T("m_term")) + '</h3><div class="brow"><button class="dbtn" id="tgo">' + T("term_open") + '</button></div><div class="stub" style="margin-top:8px">' + T("term_hint") + "</div>";
-    $("#tgo", card).onclick = () => openFrame(T("m_term"), "/terminal/");
+    $("#tgo", card).onclick = () => openFrame(T("m_term"), "/terminal/" + terminalLook());
   },
   ai(card) {
     const it = LANG === "it";
