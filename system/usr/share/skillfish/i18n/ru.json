@@ -1878,6 +1878,7 @@
  "the command «{}» did not succeed:\n{}": "команда «{}» не сработала:\n{}",
  "the copy failed": "копирование не удалось",
  "the curve": "кривая",
+ "the encrypted disk is open as «{}», but the installed system calls it «{}». Close it and open it with that name.": "зашифрованный диск открыт как «{}», а установленная система называет его «{}». Закройте его и откройте под этим именем.",
  "the fan is the firmware's: the curve is not in charge": "вентилятор у прошивки: кривая не управляет",
  "the fan still belongs to the firmware: the curve is not in charge": "вентилятор по-прежнему принадлежит прошивке: кривая не командует",
  "the firmware": "прошивка",

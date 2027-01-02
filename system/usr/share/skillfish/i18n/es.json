@@ -1878,6 +1878,7 @@
  "the command «{}» did not succeed:\n{}": "la orden «{}» no ha funcionado:\n{}",
  "the copy failed": "la copia ha fallado",
  "the curve": "la curva",
+ "the encrypted disk is open as «{}», but the installed system calls it «{}». Close it and open it with that name.": "el disco cifrado está abierto como «{}», pero el sistema instalado lo llama «{}». Ciérralo y ábrelo con ese nombre.",
  "the fan is the firmware's: the curve is not in charge": "el ventilador es del firmware: la curva no manda",
  "the fan still belongs to the firmware: the curve is not in charge": "el ventilador sigue siendo del firmware: la curva no manda",
  "the firmware": "el firmware",

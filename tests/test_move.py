@@ -575,3 +575,40 @@ def test_a_swap_file_of_the_system_is_made_again(tool, tmp_path, monkeypatch):
     (tmp_path / "swaps").write_text(f"Filename Type Size Used Priority\n/dev/zram0 partition 1 0 100\n{tmp_path}/gone file 1 0 -1\n{__file__} file 1 0 -1\n")
     monkeypatch.setattr(tool.os, "stat", lambda p, real=os.stat, **k: real(__file__) if p == "/" else real(p, **k))
     assert tool.swap_in_use(str(tmp_path / "swaps")) == [__file__]
+
+
+NUMBER = "bf7dd6f1b6604137bd90c5dfd8687e89"
+
+
+@pytest.mark.parametrize("text, name", [
+    ("# luks-x UUID=bf7dd6f1-b660-4137-bd90-c5dfd8687e89\nluks-bf UUID=bf7dd6f1-b660-4137-bd90-c5dfd8687e89 /key luks\n", "luks-bf"),
+    ("cassa /dev/disk/by-uuid/BF7DD6F1-b660-4137-bd90-c5dfd8687e89 none\n", "cassa"),
+    ("other UUID=00000000-b660-4137-bd90-c5dfd8687e89 none luks\n", None), ("", None)])
+def test_the_name_an_installed_system_gives_to_its_disk(tool, text, name):
+    assert tool.own_name(text, NUMBER) == name
+
+
+@pytest.mark.parametrize("opened, renamed", [("foo", True), ("luks-bf", False)])
+def test_an_encrypted_disk_has_its_own_name_while_we_work(tool, tmp_path, monkeypatch, opened, renamed):
+    put(tmp_path, {"@/etc/crypttab": "luks-bf UUID=bf7dd6f1-b660-4137-bd90-c5dfd8687e89 none luks\n"})
+    done = []
+
+    def run(*command, **_more):
+        done.append(command)
+        out = f"{opened} CRYPT-LUKS1-{NUMBER}-{opened}\n" if command[:2] == ("dmsetup", "info") else ""
+        return subprocess.CompletedProcess(command, 0, out, "")
+    monkeypatch.setattr(tool, "run", run)
+    monkeypatch.setattr(tool, "running", lambda: (None, ""))
+    monkeypatch.setattr(tool, "find_root", lambda *a: "@")
+    monkeypatch.setattr(tool, "mounted", lambda *a, **k: tool.contextlib.nullcontext(str(tmp_path)))
+    with pytest.raises(ZeroDivisionError), tool.as_it_calls_it(f"/dev/mapper/{opened}") as device:
+        assert device == "/dev/mapper/luks-bf"
+        1 / 0
+    names = [c[2:] for c in done if c[:2] == ("dmsetup", "rename")]
+    assert names == ([("foo", "luks-bf"), ("luks-bf", "foo")] if renamed else [])
+
+
+def test_a_disk_that_is_not_encrypted_is_left_alone(tool, monkeypatch):
+    monkeypatch.setattr(tool, "run", lambda *c, **_k: subprocess.CompletedProcess(c, 1, "", "Device not found"))
+    with tool.as_it_calls_it("/dev/sda2") as device:
+        assert device == "/dev/sda2"

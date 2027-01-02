@@ -676,6 +676,38 @@ def unlock(device, passphrase):
     return f"/dev/mapper/luks-{uuid}"
 
 
+def own_name(text, number):
+    """What a crypttab calls the encrypted disk with this LUKS number (without dashes)."""
+    for line in text.splitlines():
+        part = line.split()
+        if len(part) > 1 and not part[0].startswith("#") and number in part[1].replace("-", "").lower():
+            return part[0]
+    return None
+
+
+@contextlib.contextmanager
+def as_it_calls_it(device, subvolume=None):
+    """An encrypted disk opened by hand may have any name, and what starts the computer is
+    made with the name it has now: while we work it has the one the installed system gives it."""
+    info = run("dmsetup", "info", "-c", "--noheadings", "--separator", " ", "-o", "name,uuid", device, check=False).stdout.split()
+    m = re.match(r"CRYPT-LUKS\d-([0-9a-f]{32})-", info[1]) if len(info) == 2 else None
+    wanted = None
+    if m and device != running()[0]:
+        with mounted(device, "-o", "ro,subvolid=5") as top:
+            wanted = own_name(read(f"{top}/{find_root(top, device, subvolume)}/etc/crypttab"), m.group(1))
+    if not wanted or wanted == info[0]:
+        yield device
+        return
+    if run("dmsetup", "rename", info[0], wanted, check=False).returncode:
+        raise Stop(L("il disco cifrato è aperto come «{}», ma il sistema installato lo chiama «{}». Chiudilo e aprilo con quel nome.",
+                     "the encrypted disk is open as «{}», but the installed system calls it «{}». Close it and open it with that name.").format(info[0], wanted))
+    try:
+        run("udevadm", "settle", check=False)
+        yield f"/dev/mapper/{wanted}"
+    finally:
+        run("dmsetup", "rename", wanted, info[0], check=False)
+
+
 def find_root(top, device, asked=None):
     """The subvolume of the system that starts from this disk, or the one asked for."""
     here, name = running()
@@ -1444,7 +1476,8 @@ def main(args):
     device = o.disk or running()[0]
     if not device:
         raise Stop(L("il sistema che gira non è su btrfs: dalla chiavetta usa --disk", "the running system is not on btrfs: from the USB stick use --disk"))
-    with awake(), mounted(device, "-o", "subvolid=5") as top:
+    with awake(), contextlib.nullcontext(device) if o.check else as_it_calls_it(device, o.subvolume) as device, \
+            mounted(device, "-o", "subvolid=5") as top:
         name = find_root(top, device, o.subvolume)
         asking = not o.yes and sys.stdin.isatty()
         within = inside_the_system(f"{top}/{name}")
