@@ -300,12 +300,22 @@ def fish(p):
     return tile
 
 
+def middle(colours):
+    """The median of each channel."""
+    return tuple(sorted(c)[len(c) // 2] for c in zip(*colours, strict=True))
+
+
+def ground_of(picture):
+    """The colour behind the subject, from the border of the picture."""
+    w = picture.width
+    return middle([picture.getpixel(at) for k in range(0, w, 16) for at in ((k, 4), (4, k), (w - 5, k))])
+
+
 def closer(picture):
     """The square around the subject, with some air: a generated picture leaves it far away."""
     from PIL import Image, ImageChops
     w = picture.width
-    ring = [picture.getpixel(at) for k in range(0, w, 16) for at in ((k, 4), (4, k), (w - 5, k))]
-    ground = tuple(sorted(c)[len(c) // 2] for c in zip(*ring, strict=True))
+    ground = ground_of(picture)
     far = ImageChops.difference(picture, Image.new("RGB", picture.size, ground)).split()
     far = ImageChops.lighter(ImageChops.lighter(far[0], far[1]), far[2]).point(lambda v: 255 if v > 70 else 0)
     # not the frame some have on the border, nor a light on the floor: lines with little in them
@@ -325,10 +335,14 @@ def take_pictures(name, folder):
     from PIL import Image
     kept = HERE / "looks" / name
     kept.mkdir(parents=True, exist_ok=True)
-    for subject in SUBJECTS:
-        found = sorted(folder.glob(subject + ".png"))
-        if found:
-            closer(Image.open(found[0]).convert("RGB")).resize((512, 512), Image.Resampling.LANCZOS).save(kept / (subject + ".webp"), quality=88, method=6)
+    found = {s: Image.open(folder / (s + ".png")).convert("RGB") for s in SUBJECTS if (folder / (s + ".png")).exists()}
+    # side by side in a menu, a ground a little lighter than the others is seen at once
+    grounds = {s: ground_of(p) for s, p in found.items()}
+    common = middle(grounds.values()) if grounds else ()
+    for subject, picture in found.items():
+        shift = [a - b for a, b in zip(common, grounds[subject], strict=True)]
+        picture = picture.point([max(0, min(255, v + by)) for by in shift for v in range(256)])
+        closer(picture).resize((512, 512), Image.Resampling.LANCZOS).save(kept / (subject + ".webp"), quality=88, method=6)
     wall = folder / "wallpaper.png"
     if wall.exists():
         spec = importlib.util.spec_from_file_location("abyss_wallpaper", HERE / "abyss" / "make-wallpaper.py")
