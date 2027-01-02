@@ -64,23 +64,25 @@ def test_index_lists_every_folder(icons):
 
 
 @pytest.mark.skipif(os.name == "nt" or not shutil.which("sh"), reason="needs a POSIX shell")
-@pytest.mark.parametrize("user, defaults, expected", [
-    ("[KDE]\nwidgetStyle=kvantum\n", None, "kvantum"),
-    ("[KDE]\nwidgetStyle=Breeze\n", None, "Breeze"),
-    ("[General]\nwidgetStyle=wrong\n[KDE]\ncontrast=4\n", "[KDE]\nwidgetStyle=Breeze\n", "Breeze"),
-    (None, None, "kvantum"),
-])
-def test_the_style_follows_the_theme(tmp_path, user, defaults, expected):
+def test_in_plasma_the_theme_decides_and_not_a_variable(tmp_path):
+    """A name in those variables beats the theme: Dolphin stayed brown after a change."""
     conf = tmp_path / ".config"
     (conf / "kdedefaults").mkdir(parents=True)
-    if user:
-        (conf / "kdeglobals").write_text(user)
-    if defaults:
-        (conf / "kdedefaults" / "kdeglobals").write_text(defaults)
-    env = {"HOME": str(tmp_path), "PATH": os.environ["PATH"], "QT_STYLE_OVERRIDE": "kvantum"}
-    out = subprocess.run(["sh", "-c", f'. "{ENV}"; printf %s "$QT_STYLE_OVERRIDE"'],
-                         env=env, capture_output=True, text=True, check=True).stdout
-    assert out == expected
+
+    def session(**env):
+        out = subprocess.run(["sh", "-c", f'. "{ENV}"; env'], capture_output=True, text=True, check=True,
+                             env={"HOME": str(tmp_path), "PATH": os.environ["PATH"], **env}).stdout
+        return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+
+    ours = {k: v for k, v in re.findall(r"^(\w+)=(.*)$", (
+        ROOT / "system/etc/skel/.config/environment.d/20-theme.conf").read_text(encoding="utf-8"), re.M)}
+    assert ours == {"QT_STYLE_OVERRIDE": "kvantum", "GTK_THEME": "Adwaita-dark"}
+    (conf / "kdedefaults" / "kcminputrc").write_text("[Mouse]\ncursorTheme=breeze_cursors\n")
+    now = session(**ours)
+    assert now["QT_STYLE_OVERRIDE"] == now["GTK_THEME"] == "" and now["XCURSOR_THEME"] == "breeze_cursors"
+    (conf / "kcminputrc").write_text("[Keyboard]\ncursorTheme=no\n[Mouse]\ncursorTheme=Mine\n")
+    now = session(QT_STYLE_OVERRIDE="Fusion", GTK_THEME="Other")
+    assert (now["QT_STYLE_OVERRIDE"], now["GTK_THEME"], now["XCURSOR_THEME"]) == ("Fusion", "Other", "Mine")
 
 
 def command():

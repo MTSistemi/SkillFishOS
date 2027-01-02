@@ -50,6 +50,21 @@ def test_nothing_chosen_stays_nothing(hud):
     assert w.scelte() == [] and w.larghezza.value() == 300
 
 
+def test_the_open_window_follows_a_change_of_theme(hud):
+    import palette
+    before, w = dict(palette.PALETTE), hud.Finestra()
+    try:
+        for name in ("pearl", "steampunk"):
+            w.tema_nuovo(palette.OWN[name])
+            text = palette.OWN[name]["text"]
+            assert w.elenco.item(0).foreground().color().name() == text
+            assert w.anteprima.CHIARO.name() == hud.HUD_COLOURS.get(name, hud.BRASS_HUD)[1]
+            assert text in APP.palette().windowText().color().name()
+        w.grab()
+    finally:
+        palette.adopt(before)
+
+
 def test_the_preview_has_the_colours_the_hud_gets():
     """One list for the real HUD, in skillfish-theme, and the same here."""
     theme = (ROOT / "system/usr/local/bin/skillfish-theme").read_text(encoding="utf-8")

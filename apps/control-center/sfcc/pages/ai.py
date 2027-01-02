@@ -804,7 +804,8 @@ class Pagina(PaginaBase):
         self.r_gtt.setText("%s %s / %s" % (gb(gu), L("usato", "used"), gb(gt)) if gt else L("n/d", "n/a"))
         self.r_ram.setText("%s %s / %s" % (gb(m.get("MemAvailable")), L("libera", "free"), gb(m.get("MemTotal"))))
         self.r_swap.setText(L("%s libera / %s", "%s free / %s") % (gb(m.get("SwapFree")), gb(m.get("SwapTotal"))) if m.get("SwapTotal") else L("nessuno", "none"))
-        self.r_budget.setText(gb((vt or 0) + (gt or 0)) if (vt and gt) else "—")
+        # on the board the one the models are checked against, elsewhere what the GPU can reach
+        self.r_budget.setText(gb(ai_fit.largest() or (vt or 0) + (gt or 0)) if (vt and gt) else "—")
         if not getattr(self, "_gtt_pronto", False):
             cur, leva = gtt_richiesto()
             # the same limit as skillfish-gtt, which refuses what goes over it:
