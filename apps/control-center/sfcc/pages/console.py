@@ -7,15 +7,29 @@ desktop" inside it, brings the desktop back with every window where it was.
 """
 import os
 import subprocess
+import time
 
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel
+import steamconf
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QMessageBox
 
 from ..common import IMPOSTAZIONI, L, leggi_json, scrivi_json, sh
+from ..helper import in_sfondo
 from ..window import PaginaBase
 from ..style import Scheda, Stato, griglia_schede, intestazione
 
 GAMING_MODE = "/usr/local/bin/skillfish-gaming-mode"
 SESSIONE = "/usr/share/wayland-sessions/skillfish-gaming.desktop"
+
+
+def close_steam(wait=30):
+    """Ask the open Steam to end, and wait for it. True when it is gone."""
+    sh("flatpak run com.valvesoftware.Steam -shutdown", 20)
+    end = time.monotonic() + wait
+    while steamconf.launcher_open("steam"):
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.5)
+    return True
 
 
 class Pagina(PaginaBase):
@@ -97,6 +111,27 @@ class Pagina(PaginaBase):
         if not self.steam and sh("flatpak info com.valvesoftware.Steam --show-ref 2>/dev/null", 10)[0] != 0:
             self.toast(L("%s non è installato", "%s is not installed") % "Steam", 6)
             return
+        # a second Steam hands over to the one that is open and ends, and gamescope
+        # with it: the screen went black for a moment and nothing else happened
+        if steamconf.launcher_open("steam"):
+            if QMessageBox.question(self, "Steam", L(
+                    "Steam è già aperto sul desktop, e la console ne apre uno suo. Lo chiudo e avvio la console? "
+                    "Se c'è un gioco in corso, salva prima.",
+                    "Steam is already open on the desktop, and the console opens its own. Close it and start the "
+                    "console? If a game is running, save first.")) != QMessageBox.StandardButton.Yes:
+                return
+            self.toast(L("Chiudo Steam…", "Closing Steam…"))
+            in_sfondo(close_steam, self._steam_chiuso, self)
+            return
+        self._parti()
+
+    def _steam_chiuso(self, chiuso):
+        if chiuso:
+            self._parti()
+        else:
+            self.toast(L("Steam è ancora aperto: chiudilo e riprova.", "Steam is still open: close it and try again."), 8)
+
+    def _parti(self):
         c = self._salva_misura()
         env = dict(os.environ, GAMESCOPE_W=str(c["w"]), GAMESCOPE_H=str(c["h"]), GAMESCOPE_R=str(c["r"]))
         subprocess.Popen([GAMING_MODE], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

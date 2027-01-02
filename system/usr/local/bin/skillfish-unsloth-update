@@ -33,6 +33,10 @@ AZIONE="${1:-aggiorna}"
 
 # --- who the real user is -----------------------------------------------------
 utente_vero() {
+    # the Studio the service runs, before whoever asks: a second user would get another
+    # 4 GB in their home, and the one in use would stay as it was
+    u=$(python3 /usr/share/skillfish/studio_user.py 2>/dev/null)
+    [ -n "$u" ] && { echo "$u"; return; }
     if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then echo "$SUDO_USER"; return; fi
     # launched through pkexec from the Control Center: the caller is the user
     if [ -n "${PKEXEC_UID:-}" ] && [ "$PKEXEC_UID" != 0 ]; then id -un "$PKEXEC_UID"; return; fi
@@ -42,10 +46,7 @@ utente_vero() {
         # the file we ship says "skillfish": on most machines that account does not exist
         [ -n "$u" ] && id -u "$u" >/dev/null 2>&1 && { echo "$u"; return; }
     fi
-    # who already has Studio, who is sitting here (the login screen is not a person),
-    # the first account
-    u=$(python3 /usr/share/skillfish/studio_user.py 2>/dev/null)
-    [ -n "$u" ] && { echo "$u"; return; }
+    # who is sitting here (the login screen is not a person), the first account
     for u in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $3}') \
              $(getent passwd | awk -F: '$3>=1000 && $3<65534 {print $1}'); do
         n=$(id -u "$u" 2>/dev/null) || continue

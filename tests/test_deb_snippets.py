@@ -231,6 +231,35 @@ def test_a_single_launcher_passes_the_gate_too(mesa):
     assert mesa.app_attiva(mesa.APP[0])
 
 
+def test_turning_it_off_leaves_what_the_user_wrote(mesa):
+    f = pathlib.Path(mesa.cartelle_utenti()[0]) / mesa.APP[0]
+    f.write_text("[Context]\nfilesystems=/mnt/games;\n\n[Environment]\nLD_LIBRARY_PATH=/home/me/lib\n")
+    before = f.read_text().split()
+    f.chmod(0o600)
+    mesa.spento_a_mano()
+    assert f.read_text().split() == before and f.stat().st_mode & 0o777 == 0o600
+    assert [p.name for p in f.parent.iterdir()] == [f.name]         # nothing left beside it
+
+
+def test_a_pipe_or_a_broken_file_does_not_hold_the_boot(mesa):
+    home = pathlib.Path(mesa.cartelle_utenti()[0])
+    os.mkfifo(home / mesa.APP[0])
+    (home / mesa.APP[1]).write_text("not an ini\n")
+    assert not mesa.lanciatori_accesi()
+
+
+def test_root_writes_in_a_home_as_its_owner(mesa, monkeypatch):
+    """A link there can lead anywhere: with the rights of its owner it leads nowhere new."""
+    asked = []
+    monkeypatch.setattr(mesa, "as_the_owner", lambda folder, work, wait=20: asked.append(folder))
+    home = pathlib.Path(mesa.cartelle_utenti()[0])
+    (home / mesa.APP[0]).write_text("[Environment]\nLD_LIBRARY_PATH=%s\n" % mesa.LIBS)
+    before = (home / mesa.APP[0]).read_text()
+    mesa.migra_utenti()
+    mesa.spegni_tutto(zitto=True)
+    assert asked == [str(home)] * 3 and (home / mesa.APP[0]).read_text() == before
+
+
 def test_a_stock_kernel_takes_the_launchers_back_too(mesa):
     # only a launcher is on ours: its RADV opens the compute queues just the same
     mesa.spento_a_mano()

@@ -469,6 +469,17 @@ def test_only_a_whole_installer_is_run(box, body, runs):
     assert (r.returncode == 0) == runs and (box.tmp / "done").exists() == runs
 
 
+def test_the_update_is_for_the_studio_in_use(box):
+    """A second user pressing the button got 4 GB of their own, and the one in use stayed old."""
+    text = (BIN / "skillfish-unsloth-update").read_text(encoding="utf-8")
+    body = text[text.index("utente_vero() {"):text.index("\n}\n") + 3] + "utente_vero\n"
+    for owner, expected in (("ann", "ann"), ("", "bob")):
+        box.fake("python3", "echo '%s'" % owner)
+        r = subprocess.run(["bash", "-c", body], capture_output=True, text=True,
+                           env=dict(os.environ, SUDO_USER="bob", PATH="%s:%s" % (box.bin, os.environ["PATH"])))
+        assert r.stdout.strip() == expected
+
+
 # ------------------------------------------------- boot menu, SSD cleanup, fan --
 MENU = """menuentry 'SkillFish OS' --class debian $menuentry_id_option 'gnulinux-simple-aa-bb' {
 }

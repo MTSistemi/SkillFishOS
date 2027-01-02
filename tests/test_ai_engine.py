@@ -351,12 +351,37 @@ def cluster(tmp_path, monkeypatch):
 
     monkeypatch.setattr(m, "ssh", ssh)
     monkeypatch.setattr(m, "telemetria", m.units.append)
+    m.ran, real = [], subprocess.run
+    monkeypatch.setattr(m.subprocess, "run", lambda c, *a, **k: m.ran.append(list(c)) or (
+        subprocess.CompletedProcess(c, 0, "", "") if c[0] in ("ssh-keygen", "runuser") else real(c, *a, **k)))
     m.tmp = tmp_path
     return m
 
 
 def two_boards(m):
     m.scrivi({"schede": [{"ip": "10.0.0.2", "utente": "root"}, {"ip": "10.0.0.3", "utente": "anna"}]})
+
+
+def test_a_board_installed_again_can_come_back(cluster):
+    two_boards(cluster)
+    cluster.answers["echo vivo"] = (255, "", "@@@@@@@@\n@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @\n"
+                                    "Host key verification failed.\n")
+    r = cluster.aggiungi("10.0.0.2", "root", "pw")
+    assert not r["ok"] and "remove the board and add it again" in r["passi"][0]["nota"]
+    cluster.togli("10.0.0.2")
+    assert ["ssh-keygen", "-R", "10.0.0.2"] in cluster.ran
+    cluster.ran.clear()
+    cluster.togli("-f/etc/passwd")
+    assert not cluster.ran
+
+
+def test_root_does_not_load_what_a_user_built(cluster):
+    """ldd hands the file to the loader, and a library named inside it can run code."""
+    built = cluster.tmp / "ggml-rpc-server"
+    built.write_text("")
+    built.chmod(0o755)
+    assert cluster._parte(str(built), ["runuser", "-u", "anna", "--"])
+    assert cluster.ran == [["runuser", "-u", "anna", "--", "ldd", str(built)]]
 
 
 def test_a_node_that_does_not_start_is_not_a_success(cluster, monkeypatch):

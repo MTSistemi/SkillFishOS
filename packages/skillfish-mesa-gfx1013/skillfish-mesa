@@ -75,8 +75,12 @@ import glob
 import json
 import os
 import pwd
+import signal
+import stat
 import subprocess
 import sys
+import tempfile
+import time
 
 sys.path.insert(0, "/usr/share/skillfish")
 try:
@@ -234,11 +238,58 @@ def cartelle_utenti():
     return [d for d in fuori if os.path.isdir(d)]
 
 
+def as_the_owner(folder, work, wait=20):
+    """Run `work` with the identity of the person whose home `folder` is in.
+
+    Root must not write there by itself: what a name leads to is up to the user, who
+    could put a link to a file of the system in its place. Whatever goes wrong stays
+    in the child, and the next user is done all the same."""
+    home = os.stat(folder.split("/.local/", 1)[0])
+    if os.geteuid() != 0 or home.st_uid == 0:
+        work()
+        return True
+    try:
+        gid = pwd.getpwuid(home.st_uid).pw_gid
+    except KeyError:
+        gid = home.st_gid
+    sys.stdout.flush()
+    pid = os.fork()
+    if pid == 0:
+        rc = 1
+        try:
+            os.setgroups([])
+            os.setgid(gid)
+            os.setuid(home.st_uid)
+            work()
+            rc = 0
+        except BaseException as e:      # a child must end here, whatever happened
+            os.write(2, ("skillfish-mesa: %s: %s\n" % (folder, e)).encode("utf-8", "replace"))
+        finally:
+            os._exit(rc)
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        done, status = os.waitpid(pid, os.WNOHANG)
+        if done:
+            return status == 0
+        time.sleep(0.05)
+    os.kill(pid, signal.SIGKILL)
+    os.waitpid(pid, 0)
+    return False
+
+
 def leggi(f):
     """configparser with the key case kept: environment names are case sensitive."""
     c = configparser.RawConfigParser()
     c.optionxform = str
-    c.read(f)
+    try:
+        # a pipe in place of the file must not hold the boot service
+        fd = os.open(f, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError:
+        fd = -1         # not there yet, as most of the time
+    if fd >= 0:
+        with open(fd, encoding="utf-8") as fh:
+            if stat.S_ISREG(os.fstat(fd).st_mode):
+                c.read_file(fh)
     for s in ("Context", "Environment"):
         if not c.has_section(s):
             c.add_section(s)
@@ -246,9 +297,21 @@ def leggi(f):
 
 
 def scrivi(c, f):
-    os.makedirs(os.path.dirname(f), exist_ok=True)
-    with open(f, "w", encoding="utf-8", newline="\n") as fh:
-        c.write(fh, space_around_delimiters=False)
+    """Beside and swapped: cut short, the file would lose what the user allowed the
+    launcher to see, a library on another disk for one."""
+    vero = os.path.realpath(f)
+    os.makedirs(os.path.dirname(vero), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(vero), prefix=".skillfish-")
+    try:
+        with open(fd, "w", encoding="utf-8", newline="\n") as fh:
+            c.write(fh, space_around_delimiters=False)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.chmod(tmp, stat.S_IMODE(os.stat(vero).st_mode) if os.path.exists(vero) else 0o644)
+        os.replace(tmp, vero)
+    except BaseException:
+        os.unlink(tmp)
+        raise
 
 
 def pulisci_unset(c):
@@ -294,14 +357,14 @@ def accendi(app, dove=None):
 def migra_utenti():
     """Users' overrides written by 26.12.1 or older still say LD_LIBRARY_PATH=LIBS,
     and a user override wins over the system one: as root, bring those along.
-    Only files that already carry our old value are touched. Symlinks are not
-    followed: this is root writing inside a directory the user controls."""
-    for dove in cartelle_utenti():
+    Only files that already carry our old value are touched, as their owner."""
+    def uno(dove):
         for a in APP:
             f = os.path.join(dove, a)
-            if os.path.isfile(f) and not os.path.islink(f) and \
-                    leggi(f).get("Environment", "LD_LIBRARY_PATH", fallback="") == LIBS:
+            if os.path.isfile(f) and leggi(f).get("Environment", "LD_LIBRARY_PATH", fallback="") == LIBS:
                 accendi(a, dove)
+    for dove in cartelle_utenti():
+        as_the_owner(dove, lambda d=dove: uno(d))
 
 
 def spegni(app, dove=None):
@@ -311,7 +374,9 @@ def spegni(app, dove=None):
     c = leggi(f)
     pulisci_unset(c)
     for n in NOSTRE:
-        if c.has_option("Environment", n):
+        v = c.get("Environment", n, fallback=None)
+        # empty is what "flatpak override --unset-env" leaves; another value is the user's
+        if v is not None and (not v or v.startswith(PREFISSO)):
             c.remove_option("Environment", n)
     scrivi(c, f)
 
@@ -332,8 +397,11 @@ def lanciatori_accesi():
     for dove in cartelle_utenti():
         for a in APP:
             f = os.path.join(dove, a)
-            if os.path.isfile(f) and leggi(f).get("Environment", "VK_DRIVER_FILES", fallback="") == ICD:
-                return True
+            try:
+                if os.path.isfile(f) and leggi(f).get("Environment", "VK_DRIVER_FILES", fallback="") == ICD:
+                    return True
+            except (configparser.Error, ValueError):
+                continue        # a file nobody can read turns nothing on
     return False
 
 
@@ -376,9 +444,11 @@ def spegni_tutto(zitto=False):
     if radice():
         host_spegni()
         # off means off: the launchers of every user, not just this one
-        for dove in set(cartelle_utenti() + [SISTEMA_OVERRIDE]):
+        for a in APP:
+            spegni(a, SISTEMA_OVERRIDE)
+        for dove in cartelle_utenti():
             for a in APP:
-                spegni(a, dove)
+                as_the_owner(dove, lambda a=a, d=dove: spegni(a, d))
     else:
         for dove in cartelle_override():
             for a in APP:

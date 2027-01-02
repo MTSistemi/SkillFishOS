@@ -18,11 +18,13 @@ The second comes before the third because in AI mode nobody is sitting there.
 import json
 import os
 import pwd
+import re
 import subprocess
 
 DASHBOARD = "/etc/skillfish/dashboard.json"
 # Written by skillfish-unsloth, as root, each time it starts Studio.
 LAST = "/var/lib/skillfish/unsloth-user"
+SETTINGS = "/etc/default/skillfish-unsloth"
 
 
 def _has_studio(name):
@@ -65,6 +67,37 @@ def find():
         if name and _has_studio(name):
             return name
     return ""
+
+
+def port():
+    """Where Studio answers: 8888, or UNSLOTH_PORT of the settings of the service."""
+    try:
+        with open(SETTINGS, encoding="utf-8", errors="replace") as f:
+            found = re.findall(r"^\s*UNSLOTH_PORT=[\"']?(\d{1,5})[\"']?\s*$", f.read(), re.M)
+    except OSError:
+        found = []
+    return int(found[-1]) if found and 0 < int(found[-1]) < 65536 else 8888
+
+
+def listener_uid(number):
+    """The account whose program answers on that port of this machine, or None."""
+    found = {}
+    for name in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            with open(name) as f:
+                rows = f.read().splitlines()[1:]
+        except OSError:
+            continue                            # no IPv6 here
+        for row in rows:
+            c = row.split()
+            addr, _, p = c[1].rpartition(":")
+            if c[3] == "0A" and int(p, 16) == number:
+                found[addr] = int(c[7])
+    # the exact address wins over "every address", as it does for the kernel
+    for addr in ("0100007F", "0000000000000000FFFF00000100007F", "0" * 8, "0" * 32):
+        if addr in found:
+            return found[addr]
+    return None
 
 
 if __name__ == "__main__":

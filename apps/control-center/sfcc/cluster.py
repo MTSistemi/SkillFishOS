@@ -41,6 +41,9 @@ def in_words(text):
         "no answer": L("non risponde", "no answer"),
         "unreadable answer": L("risposta non leggibile", "unreadable answer"),
         "Invalid address or user.": L("Indirizzo o utente non valido.", "Invalid address or user."),
+        "This address used to be another system: remove the board and add it again.": L(
+            "Questo indirizzo prima era un altro sistema: togli la scheda e aggiungila di nuovo.",
+            "This address used to be another system: remove the board and add it again."),
         "sshpass is not installed": L("sshpass non è installato", "sshpass is not installed"),
         "the build failed": L("la compilazione non è riuscita", "the build failed"),
         "the address of the main board is not known": L("non si sa l'indirizzo della scheda principale", "the address of the main board is not known"),

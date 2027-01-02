@@ -561,6 +561,27 @@ def test_a_name_that_was_not_saved_is_not_shown(window, monkeypatch):
 
 
 # --------------------------------------------------------------------- games --
+def test_a_click_on_one_launcher_leaves_the_other(window, monkeypatch, tmp_path):
+    games = module("games")
+    monkeypatch.setattr(games, "OVERRIDES", str(tmp_path / "overrides"))
+    (tmp_path / "overrides").mkdir()
+    steam = tmp_path / "overrides" / games.STEAM_APP
+    steam.write_text("[Environment]\nPROTON_FSR4_UPGRADE=1\n")
+    page = window("giochi").pagine["giochi"]
+    page.f_heroic.click()
+    assert steam.read_text() == "[Environment]\nPROTON_FSR4_UPGRADE=1\n"
+    assert games._fsr4_stato(games.HEROIC_APP) and not games._fsr4_stato(games.STEAM_APP)
+    switched = []
+    fake = types.SimpleNamespace(accendi=lambda a: switched.append(a), spegni=lambda a: switched.append("off " + a),
+                                 app_attiva=lambda a: a in switched)
+    monkeypatch.setattr(games, "_mesa_modulo", lambda: fake)
+    page.m_steam.setEnabled(True)
+    page.m_steam.click()
+    assert switched == [games.STEAM_APP]
+    spin(lambda: not page._mesa_legge)
+    assert page.m_steam.isChecked() and not page.m_heroic.isChecked()
+
+
 def tarball(path, name, files):
     with tarfile.open(path, "w:gz") as t:
         for f, data in files.items():
@@ -1229,8 +1250,36 @@ def test_the_console_size_is_kept_and_a_missing_steam_is_said(window, monkeypatc
     page._salva_misura()
     assert json.loads(settings.read_text()) == {"other": 1, "console": {"w": 3840, "h": 2160, "r": 60}}
     page.steam = True
+    monkeypatch.setattr(console.steamconf, "launcher_open", lambda which: False)
     page._avvia()
     assert started
+
+
+@pytest.mark.parametrize("closes", [True, False])
+def test_the_console_waits_for_the_steam_of_the_desktop(window, monkeypatch, tmp_path, closes):
+    from sfcc.pages import console
+    started, said, steam = [], [], [True]
+    monkeypatch.setattr(console, "IMPOSTAZIONI", str(tmp_path / "control-center.json"))
+    monkeypatch.setattr(console, "GAMING_MODE", str(tmp_path))
+    monkeypatch.setattr(console.steamconf, "launcher_open", lambda which: steam[0])
+    monkeypatch.setattr(console.subprocess, "Popen", lambda *a, **k: started.append(a))
+    real = console.close_steam
+    monkeypatch.setattr(console, "close_steam", lambda: real(0.1))
+
+    def sh(cmd, *a, **k):
+        if "-shutdown" in cmd:
+            steam[0] = not closes
+        return 0, "", ""
+    monkeypatch.setattr(console, "sh", sh)
+    page = window("console").pagine["console"]
+    monkeypatch.setattr(page, "toast", lambda t, *a: said.append(t))
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)
+    page._avvia()
+    assert not started and not said and steam[0]
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    page._avvia()
+    spin(lambda: started or len(said) > 1)
+    assert bool(started) == closes
 
 
 def test_a_late_no_about_the_old_key_does_not_wipe_the_new_one(window, monkeypatch):

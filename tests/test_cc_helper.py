@@ -20,6 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 HELPER = ROOT / "apps" / "control-center" / "skillfish-cc-helper"
 EFI = ROOT / "system" / "usr" / "local" / "bin" / "skillfish-coreunlock-efi"
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Linux only")
+sys.path.append(str(ROOT / "system/usr/share/skillfish"))       # studio_user, as the helper finds it
 
 
 @pytest.fixture()
@@ -335,10 +336,43 @@ def test_a_password_refused_by_studio_is_not_repeated(helper, monkeypatch):
         body = json.dumps({"detail": "too weak", "input": json.loads(req.data)}).encode()
         raise urllib.error.HTTPError(req.full_url, 422, "no", {}, io.BytesIO(body))
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    import studio_user
+    monkeypatch.setattr(helper, "_unsloth_utente", lambda: "")
+    monkeypatch.setattr(studio_user, "listener_uid", lambda port: 0)
     it, en, values = helper._studio_cambia_password("OldOneGenerated", chosen)
     text = en % values
     assert "422" in text and "too weak" in text and "***" in text
     assert "corto" not in text and "OldOneGenerated" not in text
+
+
+def test_the_password_goes_to_studio_and_to_nobody_else(helper, monkeypatch, tmp_path):
+    import urllib.request
+    import studio_user
+    sent = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: sent.append(req.full_url) or io.BytesIO(b"{}"))
+    monkeypatch.setattr(helper, "_unsloth_utente", lambda: "ann")
+    monkeypatch.setattr(helper.pwd, "getpwnam", lambda u: types.SimpleNamespace(pw_uid=1000))
+    monkeypatch.setattr(studio_user, "SETTINGS", str(tmp_path / "settings"))
+    (tmp_path / "settings").write_text("UNSLOTH_BIND=0.0.0.0\n#UNSLOTH_PORT=1\nUNSLOTH_PORT='9000'\n")
+    for who in (1001, None):            # another account, or nobody yet
+        monkeypatch.setattr(studio_user, "listener_uid", lambda port, who=who: who)
+        with pytest.raises(OSError):
+            helper._studio_call("/api/auth/login", {"password": "secret"})
+    assert not sent
+    monkeypatch.setattr(studio_user, "listener_uid", lambda port: 1000)
+    helper._studio_call("/api/auth/login", {"password": "secret"})
+    assert sent == ["http://127.0.0.1:9000/api/auth/login"]
+
+
+def test_who_listens_on_a_port(helper):
+    import socket
+    import studio_user
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen(1)
+        port = s.getsockname()[1]
+        assert studio_user.listener_uid(port) == os.getuid()
+    assert studio_user.listener_uid(port) is None
 
 
 def test_a_window_that_is_gone_ends_the_helper(helper, monkeypatch):

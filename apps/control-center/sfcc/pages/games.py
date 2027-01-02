@@ -70,10 +70,25 @@ def _programma(percorso, *args, timeout):
         return {"ok": False, "errore": str(e)}
 
 
+_mesa_letto = {}        # the switch as loaded, by date of the file: an update changes it
+
+
 def _mesa_modulo():
     """The switch script, loaded as a module (it has no .py extension)."""
-    if not os.path.exists(MESA_CLI):
+    try:
+        quando = os.stat(MESA_CLI).st_mtime_ns
+    except OSError:
         return None
+    if quando not in _mesa_letto:
+        m = _mesa_carica()
+        if m is None:
+            return None
+        _mesa_letto.clear()
+        _mesa_letto[quando] = m
+    return _mesa_letto[quando]
+
+
+def _mesa_carica():
     try:
         loader = importlib.machinery.SourceFileLoader("skillfish_mesa", MESA_CLI)
         spec = importlib.util.spec_from_loader("skillfish_mesa", loader)
@@ -95,9 +110,23 @@ def _override(app):
 
 
 def _scrivi_override(app, c):
-    os.makedirs(OVERRIDES, exist_ok=True)
-    with open(os.path.join(OVERRIDES, app), "w", encoding="utf-8", newline="\n") as fh:
-        c.write(fh, space_around_delimiters=False)
+    """Beside and swapped: cut short, the file would lose what the user allowed the
+    launcher to see, a library on another disk for one."""
+    vero = os.path.realpath(os.path.join(OVERRIDES, app))
+    os.makedirs(os.path.dirname(vero), exist_ok=True)
+    nuovo = vero + ".skillfish-new"
+    try:
+        with open(nuovo, "w", encoding="utf-8", newline="\n") as fh:
+            c.write(fh, space_around_delimiters=False)
+            fh.flush()
+            os.fsync(fh.fileno())
+        if os.path.exists(vero):
+            shutil.copymode(vero, nuovo)
+        os.replace(nuovo, vero)
+    except OSError:
+        if os.path.exists(nuovo):
+            os.unlink(nuovo)
+        raise
 
 
 def _mesa_stato(app):
@@ -113,14 +142,20 @@ def _mesa_stato(app):
             return bool(m.app_attiva(app))
         except Exception:
             pass
-    c = _override(app)
+    try:
+        c = _override(app)
+    except (configparser.Error, ValueError):
+        return False            # not a file flatpak can read either
     icd = c.get("Environment", "VK_DRIVER_FILES", fallback=None)
     unset = c.get("Context", "unset-environment", fallback="")
     return icd == m.ICD and "VK_DRIVER_FILES" not in unset
 
 
 def _fsr4_stato(app):
-    c = _override(app)
+    try:
+        c = _override(app)
+    except (configparser.Error, ValueError):
+        return False            # not a file flatpak can read either
     return all(c.get("Environment", k, fallback="") == "1" for k in FSR4_ENV)
 
 
@@ -372,6 +407,7 @@ class Pagina(PaginaBase):
         self.bc250 = None      # asked once, when the Proton list is drawn
         self._scarica = None
         self._mesa_in_corso = False
+        self._mesa_giro, self._mesa_legge = 0, False
 
     def chiudi(self):
         # the window is going away: long enough to drop the half tarball
@@ -621,9 +657,34 @@ class Pagina(PaginaBase):
             self.e_ffg.setText(L("Non riuscito: %s", "Failed: %s") % (r.get("errore") or "?")[-500:])
 
     # ---- Mesa ---------------------------------------------------------------------
-    def aggiorna(self):
-        m = _mesa_modulo()
-        if m is None:
+    def aggiorna(self, di_nuovo=False):
+        """The state of Mesa is read off the window: it asks for the libraries of the
+        driver one by one, and with a game running that takes seconds. `di_nuovo` after
+        a click, when what is being read is already old."""
+        if di_nuovo or not self._mesa_legge:
+            self._mesa_giro += 1
+            self._mesa_legge = True
+            in_sfondo(lambda n=self._mesa_giro: (n, self._mesa_leggi()), self._mesa_letta, self)
+        for cb, app in ((self.f_steam, STEAM_APP), (self.f_heroic, HEROIC_APP)):
+            cb.blockSignals(True)
+            cb.setChecked(_fsr4_stato(app))
+            cb.blockSignals(False)
+        self._scx_aggiorna()
+
+    def _mesa_leggi(self):
+        if _mesa_modulo() is None:
+            return None
+        # never through the helper: it answers one command at a time, and a
+        # snapshot or a kernel being removed would keep us waiting
+        return dict(self._mesa_sistema_senza_root(),
+                    lanciatori={a: bool(_mesa_stato(a)) for a in (STEAM_APP, HEROIC_APP)})
+
+    def _mesa_letta(self, r):
+        giro, st = r
+        if giro != self._mesa_giro:
+            return                  # a click came after it
+        self._mesa_legge = False
+        if st is None:
             self.b_mesa.setText(L("non installata", "not installed"))
             self.b_mesa.tono("quieto")
             for cb in (self.m_steam, self.m_heroic, self.m_sistema):
@@ -631,11 +692,8 @@ class Pagina(PaginaBase):
         else:
             for cb, app in ((self.m_steam, STEAM_APP), (self.m_heroic, HEROIC_APP)):
                 cb.blockSignals(True)
-                cb.setChecked(bool(_mesa_stato(app)))
+                cb.setChecked(st["lanciatori"][app])
                 cb.blockSignals(False)
-            # never through the helper: it answers one command at a time, and a
-            # snapshot or a kernel being removed would freeze the window here
-            st = self._mesa_sistema_senza_root()
             self.m_sistema.blockSignals(True)
             if not self._mesa_in_corso:
                 self.m_sistema.setChecked(bool(st.get("attivo")))
@@ -647,7 +705,8 @@ class Pagina(PaginaBase):
             for cb in (self.m_steam, self.m_heroic):
                 # what is refused cannot be ticked, what is on can always go off
                 cb.setEnabled(not sistema_on and (cb.isChecked() or not st.get("motivo")))
-            if sistema_on and not self._mesa_in_corso:
+            # what the last click said stays: this comes a moment after it
+            if sistema_on and not self._mesa_in_corso and not self.e_mesa.text():
                 self.e_mesa.setText(L("Con il driver di sistema acceso, i lanciatori lo prendono da lì.",
                                       "With the system driver on, the launchers take it from there."))
             self.r_mesa_ver.setText(st.get("versione") or "?")
@@ -656,11 +715,6 @@ class Pagina(PaginaBase):
             dove = [n for n, on in (("Steam", self.m_steam.isChecked()), ("Heroic", self.m_heroic.isChecked()), (L("sistema", "system"), self.m_sistema.isChecked())) if on]
             self.b_mesa.setText(L("nostra: %s", "ours: %s") % ", ".join(dove) if dove else L("di serie", "stock"))
             self.b_mesa.tono("bene" if dove else "quieto")
-        for cb, app in ((self.f_steam, STEAM_APP), (self.f_heroic, HEROIC_APP)):
-            cb.blockSignals(True)
-            cb.setChecked(_fsr4_stato(app))
-            cb.blockSignals(False)
-        self._scx_aggiorna()
 
     def _mesa_sistema_senza_root(self):
         """What can be known without the helper: reading the state needs no root."""
@@ -677,12 +731,14 @@ class Pagina(PaginaBase):
             return
         said = L("Vale dal prossimo avvio del lanciatore.", "Takes effect the next time the launcher starts.")
         for cb, app in ((self.m_steam, STEAM_APP), (self.m_heroic, HEROIC_APP)):
+            if cb is not self.sender():
+                continue            # the other one may have been set by hand
             try:
                 (m.accendi if cb.isChecked() else m.spegni)(app)
             except Exception as e:
                 said = str(e)
         self.e_mesa.setText(said)
-        self.aggiorna()
+        self.aggiorna(True)
 
     def _mesa_sistema(self, on):
         if on and QMessageBox.question(self, L("Driver di sistema", "System driver"), L(
@@ -701,7 +757,7 @@ class Pagina(PaginaBase):
     def _mesa_sistema_fatto(self, r):
         self._mesa_in_corso = False
         self.m_sistema.setEnabled(True)
-        self.aggiorna()             # puts the box back to what the system really runs
+        self.aggiorna(True)         # puts the box back to what the system really runs
         if r.get("ok"):
             self.e_mesa.setText(L("Vale per i programmi avviati da adesso.", "Applies to programs started from now on."))
         else:
@@ -771,6 +827,8 @@ class Pagina(PaginaBase):
     # ---- FSR 4 -----------------------------------------------------------------------
     def _fsr4(self):
         for cb, app in ((self.f_steam, STEAM_APP), (self.f_heroic, HEROIC_APP)):
+            if cb is not self.sender():
+                continue            # the other one may have been set by hand
             try:
                 _fsr4_set(app, cb.isChecked())
             except Exception as e:

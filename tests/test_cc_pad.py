@@ -17,7 +17,8 @@ for folder in (ROOT / "apps/control-center", ROOT / "system/usr/share/skillfish"
         sys.path.append(str(folder))
 
 from evdev import AbsInfo, ecodes as E                 # noqa: E402
-from PyQt6.QtWidgets import QApplication               # noqa: E402
+from PyQt6.QtWidgets import (QApplication, QComboBox, QListWidget, QPushButton,  # noqa: E402
+                             QVBoxLayout, QWidget)
 
 from sfcc import pad                                   # noqa: E402
 
@@ -93,6 +94,45 @@ def wait(until, seconds=6):
         app.processEvents()
         time.sleep(0.005)
     assert until()
+
+
+def test_the_arrows_walk_a_list_and_then_leave_it():
+    w = QWidget()
+    v = QVBoxLayout(w)
+    games, after = QListWidget(), QPushButton("after")
+    games.addItems(["one", "two", "three"])
+    v.addWidget(games)
+    v.addWidget(after)
+    w.show()
+    w.activateWindow()
+    games.setFocus()
+    wait(lambda: QApplication.focusWidget() is games)
+    seen = []
+    for name in ("giu", "giu", "su", "giu"):
+        pad.invia_tasto(name)
+        app.processEvents()
+        seen.append(games.currentRow())
+    assert seen == [1, 2, 1, 2]             # the first row is current as soon as the list has the focus
+    pad.invia_tasto("giu")
+    wait(lambda: QApplication.focusWidget() is after)
+    w.close()
+
+
+def test_a_drop_down_is_opened_and_picked():
+    c = QComboBox()
+    c.addItems(["1080", "1440", "2160"])
+    c.show()
+    c.activateWindow()
+    c.setFocus()
+    wait(lambda: QApplication.focusWidget() is c)
+    pad.invia_tasto("ok")
+    wait(lambda: QApplication.activePopupWidget() is not None)
+    for name in ("giu", "giu", "ok"):
+        pad.invia_tasto(name)
+        app.processEvents()
+    wait(lambda: QApplication.activePopupWidget() is None)
+    assert c.currentText() == "2160"
+    c.close()
 
 
 def test_every_pad_moves_the_window(pads):
