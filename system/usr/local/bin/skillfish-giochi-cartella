@@ -20,6 +20,26 @@ set -u
 GIOCHI=/games
 log() { echo "[skillfish-giochi] $*"; }
 
+# --- the look of the flatpak applications -----------------------------------
+# They live outside the system and know nothing of our settings: the colors of the
+# theme are in the GTK folders of the home, which they may read and not write.
+# ⚠️ NEVER GTK_THEME: where it exists, even empty, libadwaita leaves out its own
+# style sheet, and GNOME programs lose their shape. We used to write it here, so
+# it is taken out of the machines that have it; another value is the user's.
+GLOBAL=/var/lib/flatpak/overrides/global
+flatpak_look() {
+    [ ! -f "$GLOBAL" ] || sed -i '/^GTK_THEME=Adwaita-dark$/d' "$GLOBAL"
+    flatpak override --system \
+        --filesystem=xdg-config/gtk-3.0:ro --filesystem=xdg-config/gtk-4.0:ro \
+        --env=QT_QPA_PLATFORMTHEME=xdgdesktopportal \
+        && log "look of the applications" || log "WARNING: look of the applications not written"
+}
+# from the package, on the machines already set up: only this
+if [ "${1:-}" = look ]; then
+    flatpak_look
+    exit 0
+fi
+
 # --- the real user ----------------------------------------------------------
 # The first human user: the one created by the installer. We look at the uid
 # rather than the name because whoever installs chooses the name.
@@ -103,10 +123,7 @@ if ha net.davidotek.pupgui2; then
         --filesystem="$GIOCHI" --env=QT_XCB_GL_INTEGRATION=none
 fi
 
-# The theme for flatpak applications, which live outside the system and know
-# nothing of our settings.
-override global \
-    --env=GTK_THEME=Adwaita-dark --env=QT_QPA_PLATFORMTHEME=xdgdesktopportal
+flatpak_look
 
 # --- where Heroic installs --------------------------------------------------
 # ⚠️ Written only if the file is not there yet: if the user has already opened

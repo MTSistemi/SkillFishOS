@@ -73,6 +73,22 @@ def test_the_games_folder_follows_the_owner_of_games():
     assert "net.lutris.Lutris" in source
 
 
+def test_the_flatpaks_read_our_colors_and_lose_the_old_variable(box):  # noqa: F811
+    box.fake("flatpak")
+    settings = box.tmp / "global"
+    s = box.script(BIN / "skillfish-giochi-cartella", **{"/var/lib/flatpak/overrides/global": settings})
+    for before, after in (("[Environment]\nGTK_THEME=Adwaita-dark\nA=b\n", "[Environment]\nA=b\n"),
+                          ("[Environment]\nGTK_THEME=Mine\n", "[Environment]\nGTK_THEME=Mine\n"), (None, None)):
+        settings.unlink(missing_ok=True)
+        if before:
+            settings.write_text(before)
+        box.calls.write_text("")
+        assert box.run("bash", s, "look").returncode == 0
+        assert (settings.read_text() if settings.exists() else None) == after
+        call, = box.called("flatpak ")
+        assert "gtk-3.0:ro" in call and "gtk-4.0:ro" in call and "GTK_THEME" not in call
+
+
 # --------------------------------------------------------- the first applications --
 def install(box, state, broken):  # noqa: F811
     box.fake("df", 'printf "Avail\\n 90000M\\n"')

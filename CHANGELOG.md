@@ -42,6 +42,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 
 ### Fixed
 - After a change of theme the file manager, the settings and the other programs kept the brown widgets, and the GTK ones the dark ones, until the next login. Now they follow the theme, most of them while they are open.
+- GNOME programs (the ones made with libadwaita, Flatpaks included) had lost their own look since our theme exists: flat buttons of the wrong size and no colors of their own. The variable that caused it leaves every home at the next login, and the settings of Flatpak with the update. Flatpak applications made with GTK take the colors of the theme too.
 - First start: the bar of each application shows how much has arrived. It always moved back and forth, because Flatpak had changed the line it was read from.
 - Encrypted installations: with a keyboard that is not American, the first question at power on refused the right passphrase. New installations open with it; on the others run `sudo skillfish-grub-passphrase` once. Characters typed with AltGr, and < and > where they have a key of their own, cannot work there: the installer now says so.
 - *Boot once* in the Kernel section: on btrfs with an older GRUB, and on an encrypted disk, a kernel that hung was started again at every power on. Now it is tried once.
