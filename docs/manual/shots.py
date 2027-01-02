@@ -222,7 +222,6 @@ def control_center():
     cc_helper.Demone.cmd = lambda self, insisti=True, **kw: replies.get(kw.get("cmd"), {"ok": False, "err": "?"})
 
     # the themes of this tree
-    common.CMD_TEMA = ROOT + "/system/usr/local/bin/skillfish-theme"
     for look in (common.temi_installati, common.theme_picture):
         look.__defaults__ = (ROOT + "/theme/look-and-feel",)
 

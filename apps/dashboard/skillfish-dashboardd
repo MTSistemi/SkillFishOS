@@ -274,9 +274,13 @@ LOOKS = "/usr/share/plasma/look-and-feel"
 
 
 def theme_picture(name):
-    """The preview of one of our themes, or "": the name comes from the browser."""
-    path = os.path.join(LOOKS, "org.skillfish." + name, "contents/previews/preview.png")
-    return path if name in THEME_NAMES and os.path.isfile(path) else ""
+    """The preview of one of our themes, or "". The name comes from the browser: what
+    goes on is the one of the list."""
+    for known in THEME_NAMES:
+        path = os.path.join(LOOKS, "org.skillfish." + known, "contents/previews/preview.png")
+        if known == name and os.path.isfile(path):
+            return path
+    return ""
 
 
 def desktop_themes():
@@ -292,13 +296,14 @@ def desktop_themes():
 
 def desktop_theme_set(name):
     """Changes it as the user, in their session: a theme belongs to the desktop."""
-    if name not in desktop_themes()["themes"]:
+    known = next((n for n in desktop_themes()["themes"] if n == name), None)
+    if not known:
         return _no("%s is not installed.", str(name)[:40])
     user = hud_utente()
     env = hud_ambiente(user) if user else {}
     if not env.get("DBUS_SESSION_BUS_ADDRESS"):
         return _no("No desktop is open now: log in on the board, then change the theme.")
-    rc, out = hud_come_utente(user, [THEME_CMD, name], env)
+    rc, out = hud_come_utente(user, [THEME_CMD, known], env)
     _theme_cache[:] = [0, ""]            # the pages ask for the new colours at once
     if rc != 0:
         sys.stderr.write("dashboard: theme: %s\n" % out[-300:])
