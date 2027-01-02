@@ -89,7 +89,9 @@ BRAND = re.compile(r"/etc/(debian_version|issue|issue\.net|os-release|skel/.*|xd
 # go too, apart from the book-keeping of the package system.
 VARLIB = ["bluetooth", "NetworkManager", "flatpak", "AccountsService", "alsa", "skillfish", "skillfish-*",
           "sddm", "samba", "colord", "fprint", "upower", "cups", "systemd/linger", "systemd/backlight",
-          "systemd/rfkill", "systemd/random-seed", "libvirt", "docker", "containerd", "waydroid", "lxc"]
+          "systemd/rfkill", "systemd/random-seed", "libvirt", "docker", "containerd", "waydroid", "lxc", "private"]
+# ... and folders of /var that each system makes for itself
+NOT_VAR = ("backups", "cache", "crash", "lib", "lock", "log", "run", "spool", "tmp")
 NOT_VARLIB = ["apt", "aptitude", "dpkg", "dkms", "ucf", "dictionaries-common", "python", "snapd", "live",
               "os-prober", "initramfs-tools", "calamares", "swcatalog", "app-info", "man-db", "systemd"]
 ROOT_OF_ALL = {"bin", "boot", "dev", "etc", "home", "lib", "lib32", "lib64", "libx32", "lost+found", "media", "mnt",
@@ -110,12 +112,14 @@ class Stop(Exception):
 
 
 def say(words, *args):
-    print(words.format(*args), flush=True)
+    with contextlib.suppress(OSError):   # the terminal was closed: the work still has to end well
+        print(words.format(*args), flush=True)
 
 
 def step(percent, words, *args):
     """A line for the eye, which a window can read too."""
-    print(f"[{percent:3d}%] " + words.format(*args), flush=True)
+    with contextlib.suppress(OSError):
+        print(f"[{percent:3d}%] " + words.format(*args), flush=True)
 
 
 def run(*command, check=True, **more):
@@ -209,7 +213,7 @@ class Packages:
 def table(root, name):
     """passwd, group, shadow, gshadow -> {name: [fields]}, in their order."""
     return {line.split(":")[0]: line.split(":") for line in read(f"{root}/etc/{name}").splitlines()
-            if ":" in line and not line.startswith("#")}
+            if line.count(":") > 2 and line[0] not in "#+-"}      # "+" is for NIS: nobody of this computer
 
 
 def person(number):
@@ -340,9 +344,15 @@ def take(before, root, rel, replace=True):
             os.chown(b, st.st_uid, st.st_gid)
             os.chmod(b, stat.S_IMODE(st.st_mode))
         return sum(take(before, root, f"{rel}/{n}", replace) for n in sorted(os.listdir(a)))
-    if not replace or (os.path.isdir(b) and not os.path.islink(b)):
+    if not replace:
         return 0
-    os.unlink(b)
+    if os.path.isdir(b) and not os.path.islink(b):
+        # a folder somebody keeps on another disk, with a link to it in its place
+        if not os.path.islink(a) or rel.startswith("etc/"):
+            return 0
+        shutil.rmtree(b)
+    else:
+        os.unlink(b)
     os.rename(a, b)
     return 1
 
@@ -377,9 +387,13 @@ def etc_of_the_user(before, packages):
             continue                     # a second name, made by systemctl enable
         if matches(rel, ETC) and not matches(rel, NOT_ETC):
             go.append(rel)
-        elif path in packages.sums and not os.path.islink(real) and not BRAND.match(path):
+        elif not os.path.islink(real) and not BRAND.match(path) and (path in packages.sums or (
+                rel.startswith("grub.d/") and path not in packages.files and not rel.endswith("_skillfish_before"))):
             stay.append(path)
-    return sorted(go), sorted(stay)
+    # the keys and passwords the disks are opened with: without them the computer stops at start
+    lines = [x for name in ("crypttab", "fstab") for x in read(f"{before}/etc/{name}").splitlines() if not x.lstrip().startswith("#")]
+    keys = {k for line in lines for k in re.findall(r"/etc/([^\s,]+)", line) if os.path.isfile(f"{before}/etc/{k}")}
+    return sorted({*go, *keys}), sorted({*stay} - {f"/etc/{k}" for k in keys})
 
 
 def etc_of_the_added(before, root, packages, what):
@@ -440,8 +454,15 @@ def plan(before, packages):
     etc, left = etc_of_the_user(before, packages)
     people = [n for n, e in table(before, "passwd").items() if person(e[2])]
     return {"from": release(before).get("PRETTY_NAME", "?"), "debian": debian(before), "users": people,
-            "etc": etc, "left": left, "sources": foreign_sources(before),
+            "etc": etc, "left": left, "sources": foreign_sources(before), "inside": inside_the_system(before),
             "packages": sorted(p for p in packages.asked_for() if not NOT_PACKAGES.match(p))}
+
+
+def inside_the_system(root):
+    """/home and /games, where they are not on a subvolume or a disk of their own: what is
+    written there goes with the system it was written in."""
+    return [f"/{n}" for n in ("home", "games") if f"/{n}" not in fstab(root)
+            and os.path.isdir(f"{root}/{n}") and not os.path.islink(f"{root}/{n}") and os.listdir(f"{root}/{n}")]
 
 
 def take_along(before, root, packages, what):
@@ -465,10 +486,17 @@ def take_along(before, root, packages, what):
     for name in VARLIB:
         if "/" in name:
             take(before, root, f"var/lib/{name}")
-    for rel in ("var/spool/cron/crontabs", "var/mail", "var/www"):
-        take(before, root, rel)
+    take(before, root, "var/spool/cron/crontabs")
+    for name in sorted(os.listdir(f"{before}/var")):
+        if name not in NOT_VAR and (name in ("games", "local", "mail", "opt", "www") or not os.path.lexists(f"{root}/var/{name}")):
+            take(before, root, f"var/{name}")
+    take(before, root, "boot/grub/custom.cfg")           # entries of the user for the boot menu
+    trial_in_menu(root)
     # programs put there by hand, not by a package: those come back with their package
     for top in ("opt", "usr/local"):
+        if os.path.islink(f"{before}/{top}"):            # kept somewhere else: the link is what goes
+            take(before, root, top)
+            continue
         owned = {p[len(top) + 2:] for p in packages.files if p.startswith(f"/{top}/")}
         for name in sorted(os.listdir(f"{before}/{top}")) if os.path.isdir(f"{before}/{top}") else ():
             if not any(p == name or p.startswith(name + "/") for p in owned):
@@ -518,8 +546,21 @@ def rename_in_fstab(root, names):
         part = line.split()
         if len(part) >= 4 and not line.lstrip().startswith("#") and subvol(part[3]) in names:
             line = re.sub(r"(subvol=/*)[^,\s]+", lambda m: m.group(1) + names[subvol(part[3])], line, count=1)
+            # the number is of the other one, and btrfs refuses a name and a number that disagree
+            line = re.sub(r"\bsubvolid=\d+,|,subvolid=\d+\b", "", line)
         out.append(line)
     write(f"{root}/etc/fstab", "\n".join(out) + "\n")
+
+
+def rename_in_menu(root, names):
+    """The same in the boot menu, for names that nothing else can have in it ("@-trial")."""
+    for name in ("grub.cfg", "grub-btrfs.cfg"):
+        path = f"{root}/boot/grub/{name}"
+        text = new = read(path)
+        for old, now in names.items():
+            new = new.replace(old, now)
+        if new != text:
+            write(path, new)
 
 
 def new_swap_files(root):
@@ -566,6 +607,18 @@ def alone():
     service that starts meanwhile would keep a copy of its own, and the disk busy."""
     os.unshare(os.CLONE_NEWNS)
     run("mount", "--make-rprivate", "/")
+
+
+@contextlib.contextmanager
+def calm():
+    """Nobody stops this half way: not Ctrl+C, nor a terminal that is closed. The programs
+    started meanwhile do not listen either."""
+    before = {n: signal.signal(n, signal.SIG_IGN) for n in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
+    try:
+        yield
+    finally:
+        for number, what in before.items():
+            signal.signal(number, what)
 
 
 @contextlib.contextmanager
@@ -623,9 +676,13 @@ def unlock(device, passphrase):
     return f"/dev/mapper/luks-{uuid}"
 
 
-def find_root(top, device):
-    """The subvolume of the system that starts from this disk."""
+def find_root(top, device, asked=None):
+    """The subvolume of the system that starts from this disk, or the one asked for."""
     here, name = running()
+    if asked:
+        if not looks_like_ours(f"{top}/{asked}") or SET_ASIDE.search(asked) or "/" in asked:
+            raise Stop(L("{} non è una SkillFishOS installata", "{} is not an installed SkillFishOS").format(asked))
+        return asked
     if here == device and name and looks_like_ours(f"{top}/{name}"):
         # after a swap and until the restart the system runs under the name it has aside
         return re.sub(rf"({BEFORE}|{AFTER})\d.*$|{TRIAL}$", "", name) if not name.startswith(".") else name
@@ -637,7 +694,8 @@ def find_root(top, device):
 
 def aside(top, root_name, mark=BEFORE):
     """The systems set aside, the last one at the end."""
-    return sorted(n for n in os.listdir(top) if n.startswith(root_name + mark) and os.path.isdir(f"{top}/{n}/usr"))
+    # the whole name: skillfish-rollback adds its own mark to one that was put back to a snapshot
+    return sorted(n for n in os.listdir(top) if re.fullmatch(re.escape(root_name + mark) + r"\d{8}-\d{6}", n) and os.path.isdir(f"{top}/{n}/usr"))
 
 
 def nested(top, name):
@@ -899,6 +957,17 @@ def add_packages(chroot, root, wanted, old=None):
     return good, sorted(bad)
 
 
+def shells(root):
+    """Who used a shell that is not here any more could not log in: they get bash, and their
+    own back with --packages. Returns {user: shell}."""
+    lost = {n: e[6] for n, e in table(root, "passwd").items() if len(e) > 6 and (person(e[2]) or n == "root")
+            and e[6].startswith("/") and not os.path.lexists(f"{root}{e[6]}")}
+    if lost:
+        write(f"{root}/etc/passwd", "".join(
+            (x.rsplit(":", 1)[0] + ":/bin/bash" if x.split(":")[0] in lost else x) + "\n" for x in read(f"{root}/etc/passwd").splitlines()))
+    return lost
+
+
 def later():
     """The programs that could not be installed during the move, now that there is a network."""
     path = f"/{STATE}/report.json"
@@ -911,24 +980,34 @@ def later():
     say(L("Rimessi: {}", "Installed again: {}"), " ".join(added) or "-")
     if missing:
         say(L("Non ci sono nel sistema nuovo: {}", "Not there in the new system: {}"), " ".join(missing))
+    wait = {n: s for n, s in report.get("shells", {}).items()
+            if not os.access(s, os.X_OK) or run("usermod", "-s", s, n, check=False).returncode}
     if report:
-        write(path, json.dumps({**report, "added": report["added"] + added, "missing": missing}, indent=1, ensure_ascii=False) + "\n", 0o600)
+        write(path, json.dumps({**report, "added": report["added"] + added, "missing": missing, "shells": wait}, indent=1, ensure_ascii=False) + "\n", 0o600)
     return 0
 
 
 # ----------------------------------------------------------------------------- the work --
+def check_space(top):
+    st = os.statvfs(top)
+    if st.f_bavail * st.f_frsize < NEED:
+        raise Stop(L("servono {} GB liberi sul disco, ce ne sono {}", "{} GB free on the disk are needed, there are {}")
+                   .format(NEED // 2 ** 30, st.f_bavail * st.f_frsize // 2 ** 30))
+
+
 def check_target(top, root_name):
     root, mounts = f"{top}/{root_name}", fstab(f"{top}/{root_name}")
     if "/boot" in mounts:
         raise Stop(L("/boot è su una partizione sua: questo caso non è previsto", "/boot is on a partition of its own: this is not handled"))
     if "/boot/efi" not in mounts:
         raise Stop(L("questo sistema non parte in modo UEFI: questo caso non è previsto", "this system does not start the UEFI way: this is not handled"))
+    if os.path.islink(f"{root}/usr/local"):
+        raise Stop(L("/usr/local è un collegamento a un'altra cartella: questo caso non è previsto", "/usr/local is a link to another folder: this is not handled"))
     if subvol(mounts.get("/", ("", "", ""))[2]) != root_name:
         raise Stop(L("fstab non parla di {}: mi fermo", "fstab does not speak of {}: stopping here").format(root_name))
-    st = os.statvfs(top)
-    if st.f_bavail * st.f_frsize < NEED:
-        raise Stop(L("servono {} GB liberi sul disco, ce ne sono {}", "{} GB free on the disk are needed, there are {}")
-                   .format(NEED // 2 ** 30, st.f_bavail * st.f_frsize // 2 ** 30))
+    # a system on trial is deleted before another one is made: its room is counted then
+    if not os.path.isdir(root + TRIAL):
+        check_space(top)
     used = swap_in_use() if running()[1] == root_name else []
     if used:
         raise Stop(L("il file di swap {0} è dentro il sistema: spegnilo con «sudo swapoff {0}» e riprova",
@@ -973,14 +1052,19 @@ def prepare(top, device, root_name, source, packages_too=True):
     new = f"{top}/{new_name}"
     cache = subvol(mounts.get("/var/cache", ("", "", ""))[2])
     names = {root_name: new_name, **({cache: cache + TRIAL} if cache else {})}
-    for name in names.values():
-        if os.path.isdir(f"{top}/{name}"):
-            delete_subvolume(f"{top}/{name}")
+    left = [n for n in names.values() if os.path.isdir(f"{top}/{n}")]
+    for name in left:
+        delete_subvolume(f"{top}/{name}")
+    if left:
+        run("btrfs", "subvolume", "sync", top, check=False)      # the room comes back a little later
+        check_space(top)
     if not looks_like_ours(source) and not os.path.isfile(f"{source}/var/lib/dpkg/info/skillfish-base.list"):
         raise Stop(L("{} non contiene una SkillFishOS", "there is no SkillFishOS in {}").format(source))
     try:
         step(2, L("guardo che cosa c'è da portare", "looking at what there is to take along"))
         snapshot(top, root_name, new_name)
+        # a file somebody locked (resolv.conf, often) can be neither moved nor deleted
+        run("chattr", "-R", "-f", "-i", f"{new}/etc", check=False)
         before = f"{new}/{ASIDE}"
         os.mkdir(before, 0o700)
         for name in os.listdir(new):
@@ -1013,6 +1097,10 @@ def prepare(top, device, root_name, source, packages_too=True):
         state = f"{new}/{STATE}"
         os.makedirs(state, exist_ok=True)
         os.chmod(state, 0o700)
+        # those of an earlier move: with its report this one would look ready before it is
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(f"{state}/report.json")
+        shutil.rmtree(f"{state}/EFI", ignore_errors=True)
         shutil.rmtree(f"{state}/etc", ignore_errors=True)
         os.rename(keep, f"{state}/etc")
         # the logs are shared: only the folders the new system wants and does not find
@@ -1048,6 +1136,7 @@ def prepare(top, device, root_name, source, packages_too=True):
             if packages_too and missing:
                 step(65, L("rimetto i programmi aggiunti", "installing the added programs again"))
                 added, missing = add_packages(chroot, root, missing, Packages(old))
+            lost = shells(root)
             step(85, L("preparo l'avvio", "preparing the start-up"))
             chroot("/usr/local/bin/skillfish-acpi-pstates", "auto", check=False)
             boot_files(root, chroot)
@@ -1059,7 +1148,7 @@ def prepare(top, device, root_name, source, packages_too=True):
                 chroot("chmod", "750", "/.snapshots", check=False)
         report = {**what, "to": release(new).get("PRETTY_NAME", "?"), "to_debian": debian(new), "added": added,
                   "missing": missing, "too_new": too_new(new), "on": on, "off": off, "borrowed_kernel": borrowed,
-                  "root": root_name, "names": names,
+                  "root": root_name, "names": names, "shells": lost,
                   "when": datetime.datetime.now().isoformat(timespec="seconds")}
         write(f"{state}/report.json", json.dumps(report, indent=1, ensure_ascii=False) + "\n", 0o600)
         write(f"{new}/var/lib/skillfish/clean-shutdown", datetime.datetime.now().isoformat() + "\n")
@@ -1102,6 +1191,45 @@ def exchange(a, b):
         raise OSError(ctypes.get_errno(), os.strerror(ctypes.get_errno()), a)
 
 
+OURS = ("skillfishos", "BOOT")           # what start_from() writes in the folder EFI
+MODULES = "boot/grub/x86_64-efi"
+
+
+def efi_copy(source, target):
+    """Only the two folders that are ours to write: the others are of Windows, or of another
+    Linux, and may have changed since."""
+    for name in OURS:
+        if os.path.isdir(f"{source}/{name}"):
+            shutil.copytree(f"{source}/{name}", f"{target}/{name}", dirs_exist_ok=True)
+
+
+def start_names(root, names, change=True):
+    """The GRUB of the EFI partition has the name of a system in it: the one it was installed
+    from, which an update of GRUB inside another makes that other. It gets the name that is
+    going to be there. Returns whether it had one of these."""
+    source, kind, _options = fstab(root)["/boot/efi"]
+    found = False
+    with mounted(source, "-t", kind) as efi:
+        for folder in OURS:
+            path = f"{efi}/EFI/{folder}/grub.cfg"
+            text = new = read(path)
+            for old, now in names.items():
+                new = new.replace(f"/{old}/", f"/{now}/")
+            if new != text:
+                found = True
+                if change:
+                    write(path, new)
+    return found
+
+
+def modules_of(root, other):
+    """The GRUB of the EFI partition is the one of `other` until it is installed again: it
+    looks for its modules in `root`, and wants its own."""
+    if os.path.isdir(f"{other}/{MODULES}"):
+        shutil.rmtree(f"{root}/{MODULES}", ignore_errors=True)
+        run("cp", "-a", "--reflink=auto", f"{other}/{MODULES}", f"{root}/boot/grub/")
+
+
 def swap(top, device, root_name):
     """The system made by prepare() takes the name of the present one, which goes aside."""
     new_name = root_name + TRIAL
@@ -1115,26 +1243,27 @@ def swap(top, device, root_name):
     source, kind, _options = fstab(old)["/boot/efi"]
     with mounted(source, "-t", kind) as efi:
         shutil.rmtree(f"{old}/{STATE}/EFI", ignore_errors=True)
-        shutil.copytree(f"{efi}/EFI", f"{old}/{STATE}/EFI")
+        efi_copy(f"{efi}/EFI", f"{old}/{STATE}/EFI")
     uuid = run("blkid", "-o", "value", "-s", "UUID", device).stdout.strip()
 
     step(92, L("scambio i due sistemi", "swapping the two systems"))
     rename_in_fstab(new, {v: k for k, v in names.items()})
-    grub = f"{new}/boot/grub/grub.cfg"
-    write(grub, read(grub).replace(f"{new_name}/", f"{root_name}/").replace(f"subvol={new_name}", f"subvol={root_name}"))
-    # until it is installed again, the GRUB of the EFI partition is the one of the earlier
-    # system: it looks for its modules here, and wants its own
-    if os.path.isdir(f"{old}/boot/grub/x86_64-efi"):
-        shutil.rmtree(f"{new}/boot/grub/x86_64-efi", ignore_errors=True)
-        run("cp", "-a", "--reflink=auto", f"{old}/boot/grub/x86_64-efi", f"{new}/boot/grub/")
+    rename_in_menu(new, {v: k for k, v in names.items()})
+    pointed = start_names(old, {new_name: root_name}, change=False)
+    if not pointed:                      # or it is the new one already, updated while it was tried
+        modules_of(new, old)
     os.sync()
     done = []
     try:
+        if pointed:
+            start_names(old, {new_name: root_name})
         for name, other in names.items():
-            exchange(f"{top}/{name}", f"{top}/{other}")
-            done.append((exchange, f"{top}/{name}", f"{top}/{other}"))
+            # in this order the present system never has the name of one on trial, which the
+            # next --from would delete
             os.rename(f"{top}/{other}", f"{top}/{gone[name]}")
             done.append((os.rename, f"{top}/{gone[name]}", f"{top}/{other}"))
+            exchange(f"{top}/{name}", f"{top}/{gone[name]}")
+            done.append((exchange, f"{top}/{name}", f"{top}/{gone[name]}"))
         rename_in_fstab(f"{top}/{gone[root_name]}", gone)
         os.sync()
     except OSError:
@@ -1163,8 +1292,10 @@ def start_from(device, root_name, old=None, old_name=None, uuid=None):
     os.sync()
 
 
-def undo(top, root_name):
-    """The last system set aside comes back; the one that is leaving goes aside in turn."""
+def undo(top, root_name, device=None):
+    """The last system set aside comes back; the one that is leaving goes aside in turn.
+    With the device its GRUB is installed again: it may have been updated since, and an old
+    core with new modules does not start. Without, the EFI partition goes back as it was."""
     last = aside(top, root_name)
     if not last:
         raise Stop(L("non c'è nessun sistema di prima", "there is no earlier system"))
@@ -1172,41 +1303,92 @@ def undo(top, root_name):
     back = {n[:-len(BEFORE + stamp)]: n for n in os.listdir(top) if n.endswith(BEFORE + stamp)}
     now = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     leaving = {name: f"{name}{AFTER}{now}" for name in back}
+    # what has to be right at the first start is right before the names change. Its menu too:
+    # while it ran under the other name, an update of anything wrote that one in it.
+    root, earlier = f"{top}/{root_name}", f"{top}/{last[-1]}"
+    rename_in_fstab(earlier, {v: k for k, v in back.items()})
+    rename_in_menu(earlier, {v: k for k, v in back.items()})
+    own = f"{earlier}/{MODULES}.own"
+    pointed = device and start_names(earlier, {last[-1]: root_name}, change=False)
+    if device and not pointed and os.path.isdir(f"{root}/{MODULES}") and os.path.isdir(f"{earlier}/{MODULES}"):
+        if not os.path.isdir(own):
+            os.rename(f"{earlier}/{MODULES}", own)
+        modules_of(earlier, root)
+    os.sync()
+    if pointed:                          # its name goes away: from here on GRUB looks for the one that stays
+        start_names(earlier, {last[-1]: root_name})
+        os.sync()
     for name, other in back.items():
         if os.path.isdir(f"{top}/{name}"):
             exchange(f"{top}/{name}", f"{top}/{other}")
             os.rename(f"{top}/{other}", f"{top}/{leaving[name]}")
         else:
             os.rename(f"{top}/{other}", f"{top}/{name}")
-    root = f"{top}/{root_name}"
-    rename_in_fstab(f"{top}/{leaving[root_name]}", leaving)
-    rename_in_fstab(root, {v: k for k, v in back.items()})
+    if os.path.isdir(f"{top}/{leaving[root_name]}"):
+        rename_in_fstab(f"{top}/{leaving[root_name]}", leaving)
     write(f"{root}/var/lib/skillfish/clean-shutdown", datetime.datetime.now().isoformat() + "\n")
-    source, kind, _options = fstab(root)["/boot/efi"]
-    with mounted(source, "-t", kind) as efi:
-        shutil.copytree(f"{root}/{STATE}/EFI", f"{efi}/EFI", dirs_exist_ok=True)
+    own = f"{root}/{MODULES}.own"
+    try:
+        if not device:
+            raise Stop
+        step(95, L("scrivo il menu d'avvio", "writing the boot menu"))
+        start_from(device, root_name)
+    except (Stop, OSError):
+        if os.path.isdir(own):
+            shutil.rmtree(f"{root}/{MODULES}", ignore_errors=True)
+            os.rename(own, f"{root}/{MODULES}")
+        source, kind, _options = fstab(root)["/boot/efi"]
+        with mounted(source, "-t", kind) as efi:
+            efi_copy(f"{root}/{STATE}/EFI", f"{efi}/EFI")
+        start_names(root, {root_name + TRIAL: root_name, last[-1]: root_name})
+    shutil.rmtree(own, ignore_errors=True)
     os.sync()
     return leaving[root_name]
 
 
-def clean(top, root_name):
-    """Deletes what moves and undos left, and a system that was only tried. The boot menu
-    forgets them at its next writing. The one that is running stays, with its folders."""
-    n = 0
+def doomed(top, root_name):
+    """What --clean deletes: what moves and undos left, and a system that was only tried. Not
+    the one that is running, nor its folders."""
     mark = re.compile(rf"(?:{BEFORE}|{AFTER})\d{{8}}-\d{{6}}$|{TRIAL}$")
     here = mark.search(running()[1])
-    for name in sorted(os.listdir(top)):
-        found = mark.search(name)
-        if found and not (here and found[0] == here[0]):
-            delete_subvolume(f"{top}/{name}")
-            say(L("cancellato {}", "deleted {}"), name)
-            n += 1
+    trial = {root_name + TRIAL, subvol(fstab(f"{top}/{root_name}").get("/var/cache", ("", "", ""))[2]) + TRIAL}
+    names = [(n, mark.search(n)) for n in sorted(os.listdir(top))]
+    return [n for n, found in names if found and not (here and found[0] == here[0]) and (found[0] != TRIAL or n in trial)]
+
+
+def clean(top, root_name, device=None):
+    """The boot menu forgets them at its next writing."""
+    names = doomed(top, root_name)
+    efi = fstab(f"{top}/{root_name}").get("/boot/efi")
+    if names and device and efi:
+        with mounted(efi[0], "-t", efi[1]) as part:      # not "ro": where it is mounted already that is refused
+            # in a text file with the signed GRUB, inside the program with the other one
+            said = "".join(read(f"{part}/EFI/{folder}/{name}") for folder in OURS if os.path.isdir(f"{part}/EFI/{folder}")
+                           for name in os.listdir(f"{part}/EFI/{folder}") if name.lower().endswith((".cfg", ".efi")))
+        # an update of GRUB in one of these made the computer start from there
+        if any(f"/{n}/boot/grub" in said for n in names):
+            start_from(device, root_name)
+    for name in names:
+        delete_subvolume(f"{top}/{name}")
+        say(L("cancellato {}", "deleted {}"), name)
     if not os.path.isdir(f"{top}/{root_name}{TRIAL}"):
         trial_in_menu(f"{top}/{root_name}")
     with contextlib.suppress(FileNotFoundError):
         if not aside(top, root_name):
             os.unlink(f"{top}/{root_name}/etc/grub.d/13_skillfish_before")
-    return n
+    return len(names)
+
+
+def sure():
+    """The answer to "go on?"."""
+    return input(L("\nProcedo? scrivi «si» per confermare: ", "\nGo on? type «yes» to confirm: ")).strip().lower() in ("si", "sì", "s", "y", "yes")
+
+
+def stays_behind(inside):
+    """What to know where /home or /games are part of the system."""
+    return L("Su questo sistema {} non sta per conto suo: quello che salvi lì da adesso al riavvio resta nel sistema di prima. Chiudi i programmi e riavvia appena è finito.",
+             "On this system {} is not on its own: what you save there from now until the restart stays in the earlier system. Close your programs and restart as soon as it is done."
+             ).format(", ".join(inside))
 
 
 def show(what, out=say):
@@ -1233,6 +1415,7 @@ def main(args):
     p.add_argument("--try", dest="trial", action="store_true")
     p.add_argument("--from", dest="source")
     p.add_argument("--disk")
+    p.add_argument("--subvolume", help="with --disk, when it holds more than one system")
     o = p.parse_args(args)
     if os.geteuid():
         raise Stop(L("serve essere root (usa sudo)", "this needs root (use sudo)"))
@@ -1262,24 +1445,42 @@ def main(args):
     if not device:
         raise Stop(L("il sistema che gira non è su btrfs: dalla chiavetta usa --disk", "the running system is not on btrfs: from the USB stick use --disk"))
     with awake(), mounted(device, "-o", "subvolid=5") as top:
-        name = find_root(top, device)
+        name = find_root(top, device, o.subvolume)
+        asking = not o.yes and sys.stdin.isatty()
+        within = inside_the_system(f"{top}/{name}")
+        if "/home" in within and (o.trial or (o.keep and not o.source)):
+            raise Stop(L("su questo sistema /home non sta per conto suo: un sistema in prova avrebbe i file di quando è stato fatto, e non quelli salvati dopo. Usa --from senza --try e riavvia appena è finito.",
+                         "on this system /home is not on its own: a system on trial would have the files of when it was made, and not the ones saved later. Use --from without --try and restart as soon as it is done."))
         if o.check:
             root, _mounts = check_target(top, name)
             what = plan(root, Packages(root))
             print(json.dumps(what, ensure_ascii=False)) if o.json else show(what)
             return 0
         if o.undo:
+            with calm():
+                gone = undo(top, name, device)
             say(L("Fatto: al prossimo riavvio torna il sistema di prima. Quello che lascia il posto è {}.",
-                  "Done: the earlier system is back at the next restart. The one that leaves is {}."), undo(top, name))
+                  "Done: the earlier system is back at the next restart. The one that leaves is {}."), gone)
             return 0
         if o.clean:
-            if not clean(top, name):
+            names = doomed(top, name)
+            if names and asking:
+                say(L("Cancello per sempre {}, con quello che c'è solo lì: programmi, impostazioni e file scritti fuori da /home e /games.",
+                      "Deleting for good {}, with what is only in there: programs, settings and files written outside /home and /games."), ", ".join(names))
+                for other in names:
+                    for folder in inside_the_system(f"{top}/{other}"):
+                        say(L("Attenzione: in {} c'è anche una sua {}, che non è quella di adesso.", "Mind: {} also has a {} of its own, which is not the present one."), other, folder)
+                if not sure():
+                    return 1
+            if not clean(top, name, device):
                 say(L("non c'era niente da cancellare", "there was nothing to delete"))
             return 0
         if o.source:
-            if not o.yes and sys.stdin.isatty():
+            if within and running()[1] == name:
+                say("{}", stays_behind(within))
+            if asking:
                 show(plan(f"{top}/{name}", Packages(f"{top}/{name}")))
-                if input(L("\nProcedo? scrivi «si» per confermare: ", "\nGo on? type «yes» to confirm: ")).strip().lower() not in ("si", "sì", "s", "y", "yes"):
+                if not sure():
                     return 1
             with source_tree(o.source) as source:
                 report = prepare(top, device, name, source, not o.no_packages)
@@ -1289,6 +1490,8 @@ def main(args):
             if report["too_new"]:
                 say(L("Compilati sul sistema di prima e da compilare di nuovo: {}", "Compiled on the earlier system, to be compiled again: {}"),
                     " ".join(report["too_new"]))
+            for who, shell in report["shells"].items():
+                say(L("{} entra con bash: {} nel sistema nuovo non c'è ancora.", "{} logs in with bash: {} is not in the new system yet."), who, shell)
             if o.trial:
                 trial_in_menu(f"{top}/{name}", name + TRIAL)
                 say(L("Pronto in {}: il sistema di adesso non è cambiato. «skillfish-move --keep» gli dà il suo posto.",
@@ -1297,10 +1500,15 @@ def main(args):
         elif running()[1] != name + TRIAL:
             made = json.loads(read(f"{top}/{name}{TRIAL}/{STATE}/report.json") or "{}").get("when", "")
             if made:
-                say(L("Il sistema pronto è del {}: programmi, impostazioni e password cambiati qui dopo quel momento non ci sono. Per averli rifai --from.",
-                      "The system that is ready was made on {}: programs, settings and passwords changed here after that are not in it. To have them do --from again."),
+                say(L("Il sistema pronto è del {}: programmi, impostazioni, password e file fuori da /home cambiati qui dopo quel momento non ci sono. Per averli rifai --from.",
+                      "The system that is ready was made on {}: programs, settings, passwords and files outside /home changed here after that are not in it. To have them do --from again."),
                     made.replace("T", " ")[:16])
-        gone = swap(top, device, name)
+                if "/games" in within:
+                    say(L("Nemmeno i giochi e i salvataggi in /games.", "Nor are the games and the saves in /games."))
+                if asking and not sure():
+                    return 1
+        with calm():
+            gone = swap(top, device, name)
         step(100, L("Fatto. Riavvia per entrare nel sistema nuovo. Quello di prima resta nel menu d'avvio ({}) finché non lo cancelli con «skillfish-move --clean»; «skillfish-move --undo» lo rimette al suo posto.",
                     "Done. Restart to enter the new system. The earlier one stays in the boot menu ({}) until you delete it with «skillfish-move --clean»; «skillfish-move --undo» gives it its place back."), gone)
     return 0

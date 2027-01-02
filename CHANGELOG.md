@@ -64,6 +64,7 @@ Waiting for Mesa 26.3.4 and kernel 7.4.1.
 - Page of the desktop panel on the web: all in Italian for who uses it in Italian (half was in English), and its entries are moved with two buttons too, since a finger cannot always drag them. Names and descriptions of the profiles are translated.
 - Hub on the web: reviews are shown in the language of the page, for Flatpak apps that are not installed too, as in the window.
 - Hub on the web: removing a package says first which others go away with it; the Flatpak apps installed by a user (the emulators, for one) are shown as installed, updated and removed; an app just installed is shown as such at once.
+- Going back to a snapshot that was made under another name of the system (by `skillfish-move`, on trial or set aside) gave a system that did not start.
 - Half of the journal of a night on a BC-250 was one line of the KDE crash handler, tried again without end for root and the login screen, where it never runs. It no longer is.
 - New `skillfish-report`: one text with versions, settings of the board, errors and unclean
   shutdowns, to attach to a bug report. Names, network addresses and serial numbers are taken

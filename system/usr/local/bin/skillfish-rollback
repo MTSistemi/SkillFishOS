@@ -388,6 +388,21 @@ if [ -d "$DAPARTE/.snapshots" ]; then
     mv "$DAPARTE/.snapshots" "$RADICE/.snapshots" \
         || echo "$PROG: $(L "attenzione, non ho potuto spostare la cronologia degli snapshot" "warning, the history of the snapshots could not be moved")" >&2
 fi
+# A snapshot made while the system had another name (on trial, or set aside by
+# skillfish-move) has that name in fstab and in its boot menu: it gets the present one.
+sottovol_in() { # sottovol_in <root> <mount point>: the subvolume fstab gives it
+    awk -v m="$2" '!/^#/ && $2 == m && match($4, /subvol=[^,]+/) {
+        s = substr($4, RSTART + 7, RLENGTH - 7); sub(/^\/+/, "", s); print s; exit }' "$1/etc/fstab" 2>/dev/null
+}
+for punto in / /var/cache; do
+    era=$(sottovol_in "$RADICE" "$punto")
+    ora=$SOTTOVOL; [ "$punto" = / ] || ora=$(sottovol_in "$DAPARTE" "$punto")
+    [ -n "$era" ] && [ -n "$ora" ] && [ "$era" != "$ora" ] || continue
+    sed -i -E "s#(subvol=/*)$era([,[:space:]]|\$)#\1$ora\2#" "$RADICE/etc/fstab"
+    for m in "$RADICE/boot/grub/grub.cfg" "$RADICE/boot/grub/grub-btrfs.cfg"; do
+        [ -f "$m" ] && sed -i -E "s#/$era/#/$ora/#g; s#(subvol=/*)$era([,[:space:]\"']|\$)#\1$ora\2#g" "$m"
+    done
+done
 segna_spento_bene "$RADICE"
 CHIESTO=$(versione_kernel "$RADICE")
 if [ -z "$CHIESTO" ] || [ "$CHIESTO" != "$(versione_kernel "$DAPARTE")" ]; then

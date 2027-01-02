@@ -4200,6 +4200,12 @@
          "code": "sudo skillfish-move --check                    # what would go along; changes nothing\nsudo skillfish-move --from SkillFishOS.iso --try  # ready beside the present one, in the boot menu\nsudo skillfish-move --keep                     # the system on trial takes its place\nsudo skillfish-move --undo                     # the earlier one comes back\nsudo skillfish-move --clean                    # delete what was set aside, and a system only tried\nsudo skillfish-move --packages                 # added programs, if there was no network"
         },
         {
+         "p": {
+          "it": "`--undo` installa di nuovo GRUB dal sistema che torna e ne riscrive il menu; sulla partizione EFI tocca solo `EFI/skillfishos` e `EFI/BOOT`. `--clean` dice che cosa cancella e chiede conferma (`--yes` negli script). Se `/home` non è un sottovolume o un disco a parte, `--try` e il solo `--keep` sono rifiutati: il sistema in prova avrebbe i file del giorno in cui è stato fatto. Chi usava una shell che nel sistema nuovo manca entra con bash, e `--packages` gli rimette la sua.",
+          "en": "`--undo` installs GRUB again from the system that comes back and writes its menu; on the EFI partition it touches only `EFI/skillfishos` and `EFI/BOOT`. `--clean` says what it deletes and asks first (`--yes` in scripts). Where `/home` is not a subvolume or a disk of its own, `--try` and `--keep` alone are refused: the system on trial would have the files of the day it was made. Who used a shell that the new system does not have logs in with bash, and `--packages` brings theirs back."
+         }
+        },
+        {
          "table": [
           [
            {

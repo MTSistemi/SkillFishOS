@@ -13,7 +13,7 @@ READER = os.path.join(HERE, "..", "apps", "snapshots", "skillfish-snapshots-read
 STUBS = {
     "id": "echo 0",
     # --fstab says what boots next, the plain question says what is mounted now
-    "findmnt": 'case "$*" in *--fstab*) echo subvol=@ ;; *FSTYPE*) echo btrfs ;; '
+    "findmnt": 'case "$*" in *--fstab*) echo "subvol=${FSTAB_IS:-@}" ;; *FSTYPE*) echo btrfs ;; '
                '*) echo "/dev/fake[/$RUNNING]" ;; esac',
     "mount": 'for last; do :; done; rmdir "$last"; ln -s "$DISK" "$last"',
     "umount": 'rm "$1"',
@@ -180,3 +180,31 @@ def test_the_hour_is_the_one_of_the_clock_on_the_wall(disk):
     # a date nobody can read is shown as it is
     info.write_text("<date>yesterday, more or less</date>\n")
     assert "yesterday, more or less" in run(TOOL, "--list").stdout
+
+
+@pytest.mark.parametrize("name, now", [("@-trial", "@"), ("@-before-20270102-010101", "@"), ("@", "@-trial")])
+def test_a_snapshot_made_under_another_name_starts_too(disk, tmp_path, monkeypatch, name, now):
+    """One of a system that was on trial: skillfish-move has given it its real name since.
+    And the other way round: one from before, for a system that is still on trial."""
+    monkeypatch.setenv("FSTAB_IS", now)
+    cache, cache_now = name.replace("@", "@cache"), now.replace("@", "@cache")
+    (disk / "@/etc").mkdir(exist_ok=True)
+    (disk / "@/etc/fstab").write_text("UUID=1 / btrfs subvol=/%s 0 0\nUUID=1 /var/cache btrfs subvol=/%s 0 0\n" % (now, cache_now))
+    if now != "@":
+        (disk / "@").rename(disk / now)
+        box = disk / now
+    else:
+        box = disk / "@"
+    one = box / ".snapshots/4/snapshot"
+    (one / "boot/grub").mkdir(parents=True)
+    (one / "etc").mkdir()
+    (one / "etc/fstab").write_text("UUID=1 / btrfs noatime,subvol=/%s 0 0\nUUID=1 /home btrfs subvol=/@home 0 0\n"
+                                   "UUID=1 /var/cache btrfs subvol=%s,noatime 0 0\n" % (name, cache))
+    (one / "boot/grub/grub.cfg").write_text("linux /%s/boot/vmlinuz rootflags=subvol=%s\nlinux /@-before-20260101-010101/boot/vmlinuz\n" % (name, name))
+    btrfs = tmp_path / "bin" / "btrfs"
+    btrfs.write_text('#!/bin/bash\n[ "$2" = snapshot ] && cp -a "$3" "$4"\n')
+    r = run(TOOL, "4", "--yes")
+    assert r.returncode == 0, r.stderr
+    assert (box / "etc/fstab").read_text() == ("UUID=1 / btrfs noatime,subvol=/%s 0 0\nUUID=1 /home btrfs subvol=/@home 0 0\n"
+                                               "UUID=1 /var/cache btrfs subvol=%s,noatime 0 0\n" % (now, cache_now))
+    assert (box / "boot/grub/grub.cfg").read_text() == ("linux /%s/boot/vmlinuz rootflags=subvol=%s\nlinux /@-before-20260101-010101/boot/vmlinuz\n" % (now, now))
