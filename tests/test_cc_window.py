@@ -518,16 +518,33 @@ def test_ai_mode_says_when_nothing_would_be_left_running(window, monkeypatch, on
 def test_a_slow_sampler_is_kept_until_it_ends(window, monkeypatch):
     """Let go while it runs, Qt ended the whole program."""
     monitor = module("monitor")
-    gate = threading.Event()
-    monkeypatch.setattr(monitor, "leggi_tutto", lambda bc250: gate.wait(20) and {} or {})
+    gate, reading = threading.Event(), threading.Event()
+
+    def slow_reading(bc250):
+        reading.set()
+        gate.wait(20)
+        return {}
+    monkeypatch.setattr(monitor, "leggi_tutto", slow_reading)
     m = window("monitor").pagine["monitor"]
     s = m.campionatore
-    spin(s.isRunning)
+    spin(reading.is_set)
     monkeypatch.setattr(s, "wait", lambda ms=0: False)
     m._ferma_campionatore()
     assert m.campionatore is None and s in monitor._ending
     gate.set()
     spin(lambda: s not in monitor._ending)
+
+
+def test_a_sampler_that_ends_at_the_last_moment_is_not_kept(window, monkeypatch):
+    monitor = module("monitor")
+    monkeypatch.setattr(monitor, "leggi_tutto", lambda bc250: {})
+    m = window("monitor").pagine["monitor"]
+    s = m.campionatore
+    spin(s.isRunning)
+    really = s.wait
+    monkeypatch.setattr(s, "wait", lambda ms=0: really(5000) and False)      # gone, but the answer was "not yet"
+    m._ferma_campionatore()
+    assert s not in monitor._ending
 
 
 def test_a_name_that_was_not_saved_is_not_shown(window, monkeypatch):

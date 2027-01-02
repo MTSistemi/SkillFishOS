@@ -354,6 +354,11 @@ class BarreCore(QWidget):
 _ending = []            # samplers told to stop that have not stopped yet
 
 
+def _ended(sampler):
+    if sampler in _ending:
+        _ending.remove(sampler)
+
+
 class Campionatore(QThread):
     campione = pyqtSignal(dict)
 
@@ -1245,7 +1250,9 @@ class Pagina(PaginaBase):
                 slow = self.campionatore
                 slow.campione.disconnect(self._campione)
                 _ending.append(slow)
-                slow.finished.connect(lambda: _ending.remove(slow))
+                slow.finished.connect(lambda: _ended(slow))
+                if slow.isFinished():       # just now, before anybody was listening
+                    _ended(slow)
             self.campionatore = None
 
     def chiudi(self):
